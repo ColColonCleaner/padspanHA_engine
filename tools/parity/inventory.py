@@ -196,11 +196,13 @@ def build() -> dict:
     for c in commands:
         c["panel_files"], c["test_files"], c["tool_files"] = by_panel[c["type"]], by_test[c["type"]], by_tool[c["type"]]
 
-    defaults, ranges = ref.default_settings(), ref.setting_ranges()
-    keys = sorted(defaults)
+    # A setting is a key of DEFAULT_SETTINGS, or a key that the save command's schema accepts with no default.
+    defaults, ranges, schema = ref.default_settings(), ref.setting_ranges(), set(ref.schema_keys())
+    keys = sorted(ref.setting_keys())
     in_py, in_js, in_tests = (files_naming(keys, src, True) for src in (py_text, js, tests))
-    settings = [{"key": k, "default": defaults[k], "range": ranges.get(k, ""), "python_files": in_py[k],
-                 "panel_files": in_js[k], "test_files": in_tests[k]} for k in keys]
+    settings = [{"key": k, "has_default": k in defaults, "default": defaults.get(k), "in_schema": k in schema,
+                 "range": ranges.get(k, ""), "python_files": in_py[k], "panel_files": in_js[k], "test_files": in_tests[k]}
+                for k in keys]
 
     stores = stored_keys(trees)
     store_tests = files_naming([s["key"] for s in stores], tests, False)
@@ -244,6 +246,14 @@ def markdown(inv: dict) -> str:
               "| Command | Module | Test files | Tool files |", "|---|---|---|---|"]
     lines += [f"| `{c['type']}` | `{c['module']}` | {len(c['test_files'])} | {len(c['tool_files'])} |" for c in unused]
     quiet = [s for s in inv["settings"] if not s["panel_files"]]
+    no_default = [s for s in inv["settings"] if not s["has_default"]]
+    no_schema = [s for s in inv["settings"] if not s["in_schema"]]
+    lines += ["", "## Settings with no default", "",
+              f"{len(no_default)} keys that the save command accepts and that `DEFAULT_SETTINGS` does not hold: "
+              + ", ".join(f"`{s['key']}`" for s in no_default) + ".", "",
+              "## Settings that the save command does not accept", "",
+              f"{len(no_schema)} keys of `DEFAULT_SETTINGS` that are not in the schema of `padspan_ha/settings_set`: "
+              + ", ".join(f"`{s['key']}`" for s in no_schema) + "."]
     lines += ["", "## Settings that no panel file names", "", f"{len(quiet)} settings out of {len(inv['settings'])}.", "",
               "| Setting | Default | Python files | Test files |", "|---|---|---|---|"]
     lines += [f"| `{s['key']}` | `{json.dumps(s['default'])}` | {len(s['python_files'])} | {len(s['test_files'])} |" for s in quiet]

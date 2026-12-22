@@ -95,10 +95,16 @@ def test_callers_counts_the_name_with_and_without_its_prefix():
     assert inv.callers(["padspan_ha/map_get"], sources) == {"padspan_ha/map_get": ["a.js", "b.js"]}
 
 
-def test_settings_equal_the_default_settings(built):
+def test_settings_hold_each_default_and_each_key_that_the_save_command_accepts(built):
     ref = inv.manual_reference()
-    assert [s["key"] for s in built["settings"]] == sorted(ref.default_settings())
-    assert all(s["python_files"] for s in built["settings"]), "each default is named in settings_store.py at least"
+    by_key = {s["key"]: s for s in built["settings"]}
+    assert sorted(by_key) == sorted(ref.setting_keys())
+    assert all(s["python_files"] for s in built["settings"]), "each key is named in a Python file at least"
+    # The save command's schema accepts keys that DEFAULT_SETTINGS does not hold. The panel writes them, so they count.
+    extra = set(ref.schema_keys()) - set(ref.default_settings())
+    assert extra, "the schema holds keys with no default"
+    assert all(not by_key[k]["has_default"] and by_key[k]["in_schema"] for k in extra)
+    assert all(by_key[k]["has_default"] for k in ref.default_settings())
 
 
 def test_stored_keys_views_and_storage_hold_rows(built):
