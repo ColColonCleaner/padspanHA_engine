@@ -63,6 +63,35 @@ def test_browser_storage_follows_a_key_that_a_constant_holds():
     assert inv.browser_storage_unresolved(js) == [{"storage": "sessionStorage", "name": "someName", "files": ["other.js"]}]
 
 
+def test_browser_storage_never_takes_a_lower_case_name_for_a_constant():
+    # A helper takes its key as a parameter. A lower-case const of that name elsewhere is no answer for it.
+    js = {"panel.js": "const key = \"a PadSpan Pro key\";\nfunction _store(key, value){ localStorage.setItem(key, value); }"}
+    assert inv.browser_storage(js) == []
+    assert inv.browser_storage_unresolved(js) == [{"storage": "localStorage", "name": "key", "files": ["panel.js"]}]
+
+
+def test_storage_key_constants_lists_a_key_that_reaches_storage_through_a_helper():
+    js = {"screens.js": "const ID_KEY = \"padspan_screen_id\", NAME_KEY = \"padspan_screen_name\";\n"
+                        "function _store(key, value){ localStorage.setItem(key, value); }\n_store(ID_KEY, 1);",
+          "direct.js": "const LAST_KEY = \"padspan_robot_last\";\nlocalStorage.getItem(LAST_KEY);",
+          "plain.js": "const NAME = \"padspan_not_storage\";"}
+    assert inv.storage_key_constants(js) == [
+        {"name": "ID_KEY", "value": "padspan_screen_id", "file": "screens.js"},
+        {"name": "NAME_KEY", "value": "padspan_screen_name", "file": "screens.js"}]
+
+
+def test_browser_storage_reads_each_constant_of_one_declaration():
+    js = {"screens.js": "const ID_KEY = \"padspan_screen_id\", NAME_KEY = \"padspan_screen_name\";\n"
+                        "localStorage.getItem(ID_KEY); localStorage.setItem(NAME_KEY, name);"}
+    assert [b["key"] for b in inv.browser_storage(js)] == ["padspan_screen_id", "padspan_screen_name"]
+    assert inv.browser_storage_unresolved(js) == []
+
+
+def test_browser_storage_takes_a_constant_whose_name_starts_with_an_underscore():
+    js = {"panel.js": "const _DATA_MODE_KEY = \"padspan_data_mode\";\nlocalStorage.getItem(_DATA_MODE_KEY);"}
+    assert [b["key"] for b in inv.browser_storage(js)] == ["padspan_data_mode"]
+
+
 def test_view_addresses_reads_both_separators():
     assert [v["view"] for v in inv.view_addresses({"p.js": "'?view=devices' + '&view=live-aboard'"})] == ["devices", "live-aboard"]
 

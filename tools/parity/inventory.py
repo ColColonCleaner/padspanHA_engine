@@ -38,7 +38,11 @@ STORAGE_CALL = re.compile(r"\b(localStorage|sessionStorage)\.(?:getItem|setItem|
 VIEW_ADDRESS = re.compile(r"[?&]view=([a-z0-9_\-]+)")
 IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 STORAGE_NAME = re.compile(r"\b(localStorage|sessionStorage)\.(?:getItem|setItem|removeItem)\(\s*([A-Za-z_$][\w$]*)\s*[,)]")
-JS_CONSTANT = re.compile(r"\bconst\s+([A-Za-z_$][\w$]*)\s*=\s*(['\"])([^'\"\n]+)\2\s*;")
+# One name of a const declaration with its string value. A declaration can hold several names, as in
+# const ID_KEY = "a", NAME_KEY = "b"; so a name follows the word const or a comma, and a comma or a semicolon ends it.
+JS_CONSTANT = re.compile(r"(?:\bconst\s+|,\s*)([A-Za-z_$][\w$]*)\s*=\s*(['\"])([^'\"\n]+)\2(?=\s*[,;])")
+CAPITALS = re.compile(r"^_*[A-Z][A-Z0-9_]*$")
+STORAGE_KEY_VALUE = re.compile(r"^padspan[a-z0-9_]*$")
 
 
 def manual_reference():
@@ -190,12 +194,35 @@ def network_modules(trees: dict[str, ast.Module]) -> list[dict]:
     return out
 
 
+def _js_constants(js: dict[str, str]) -> dict[str, dict[str, str]]:
+    """For each file, its constants in capitals that hold a string."""
+    return {name: {n: v for n, _q, v in JS_CONSTANT.findall(text) if CAPITALS.match(n)} for name, text in js.items()}
+
+
+def storage_key_constants(js: dict[str, str]) -> list[dict]:
+    """Each constant that looks like a storage key, in a file that uses browser storage, and that no storage call names.
+
+    A helper such as _store(key, value) hides its key from the call, so the key shows only as the constant
+    that a caller passes. Each row is a lead for a reader, who opens the file.
+    """
+    known = {(b["key"]) for b in browser_storage(js)}
+    out = []
+    for name, per_file in _js_constants(js).items():
+        if "localStorage" not in js[name] and "sessionStorage" not in js[name]:
+            continue
+        for const, value in per_file.items():
+            if STORAGE_KEY_VALUE.match(value) and value not in known:
+                out.append({"name": const, "value": value, "file": name})
+    return sorted(out, key=lambda c: (c["file"], c["name"]))
+
+
 def _storage_uses(js: dict[str, str]):
     """Each use of browser storage: the storage, the key or None, the name that holds an unresolved key, the file.
 
     A key is a string at the call, or a name whose constant the same file or exactly one other file declares.
+    Only a name in capitals counts as a constant: a lower-case name at the call is often a helper's parameter.
     """
-    constants: dict[str, dict[str, str]] = {name: dict((n, v) for n, _q, v in JS_CONSTANT.findall(text)) for name, text in js.items()}
+    constants = _js_constants(js)
     values: dict[str, set[str]] = defaultdict(set)
     for per_file in constants.values():
         for const, value in per_file.items():
@@ -282,6 +309,7 @@ def build() -> dict:
         "panels": calls_matching(trees, lambda n: "register" in call_name(n) and "panel" in call_name(n)),
         "browser_storage": browser_storage(js),
         "browser_storage_unresolved": browser_storage_unresolved(js),
+        "storage_key_constants": storage_key_constants(js),
         "view_addresses": view_addresses(js),
         "network_modules": network_modules(trees),
     }
@@ -293,7 +321,7 @@ def markdown(inv: dict) -> str:
     lines = ["# Parity inventories", "", "Made by `tools/parity/inventory.py` from the source. `inventories.json` holds each row whole.", "",
              "| Inventory | Count |", "|---|---|"]
     for name in ("commands", "settings", "stored_keys", "store_calls", "config_paths", "entities", "services", "events",
-                 "http_views", "http_registrations", "static_paths", "panels", "browser_storage", "browser_storage_unresolved", "view_addresses", "network_modules"):
+                 "http_views", "http_registrations", "static_paths", "panels", "browser_storage", "browser_storage_unresolved", "storage_key_constants", "view_addresses", "network_modules"):
         lines.append(f"| {name} | {len(inv[name])} |")
     lines += ["", "## Commands that no panel file names", "",
               f"{len(unused)} commands out of {len(cmds)}, counted with the `padspan_ha/` prefix and without it. "
@@ -326,6 +354,10 @@ def markdown(inv: dict) -> str:
               "A reader must open each file to find the key.", "", "| Storage | Name at the call | Files |", "|---|---|---|"]
     lines += [f"| {b['storage']} | `{b['name']}` | {', '.join('`' + f.rsplit('/', 1)[-1] + '`' for f in b['files'])} |"
               for b in inv["browser_storage_unresolved"]]
+    lines += ["", "## Constants that look like a storage key", "",
+              "Each one sits in a file that uses browser storage, and no storage call names it. A helper can pass it on.", "",
+              "| Constant | Value | File |", "|---|---|---|"]
+    lines += [f"| `{c['name']}` | `{c['value']}` | `{c['file'].rsplit('/', 1)[-1]}` |" for c in inv["storage_key_constants"]]
     lines += ["", "## Modules that reach the network", "", "| Module | Through |", "|---|---|"]
     lines += [f"| `{n['module'].rsplit('/', 1)[-1]}` | {', '.join('`' + t + '`' for t in n['through'])} |" for n in inv["network_modules"]]
     return "\n".join(lines) + "\n"
