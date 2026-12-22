@@ -121,6 +121,15 @@ def test_stored_keys_say_whether_a_store_call_uses_them():
         "padspan_ha.cal": True, "padspan_ha.direct": True, "padspan_ha.dump_devices": False}
 
 
+def test_static_paths_take_the_integrations_own_helper_too():
+    trees = {"panel.py": ast.parse("async def _register_static(hass, d, url):\n    hass.http.register_static_path(url, str(d), False)\n"),
+             "models.py": ast.parse("async def serve(hass):\n    await _register_static(hass, folder, url=MODELS_URL)\n"),
+             "other.py": ast.parse("x = static_value()\n")}
+    assert [(c["module"], c["call"]) for c in inv.calls_matching(trees, inv.is_static_path)] == [
+        ("panel.py", "hass.http.register_static_path(url, str(d), False)"),
+        ("models.py", "_register_static(hass, folder, url=MODELS_URL)")]
+
+
 def test_network_modules_names_the_import_or_the_call():
     trees = {"a.py": ast.parse("import aiohttp\n"), "b.py": ast.parse("s = async_get_clientsession(hass)\n"),
              "c.py": ast.parse("import json\n")}

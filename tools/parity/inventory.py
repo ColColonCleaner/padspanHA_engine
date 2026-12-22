@@ -163,6 +163,12 @@ def is_config_path(node: ast.Call) -> bool:
     return isinstance(f, ast.Attribute) and f.attr == "path" and isinstance(f.value, ast.Attribute) and f.value.attr == "config"
 
 
+def is_static_path(node: ast.Call) -> bool:
+    """A call that serves a folder: Home Assistant's own functions, and the integration's helper _register_static."""
+    name = call_name(node)
+    return "register" in name and "static" in name
+
+
 def http_views(trees: dict[str, ast.Module]) -> list[dict]:
     """Each class with a url attribute, which is how a Home Assistant HTTP view names its route."""
     out = []
@@ -305,7 +311,7 @@ def build() -> dict:
         "screen_tabs": ref.screen_tabs_in_code(),
         "http_views": http_views(trees),
         "http_registrations": calls_matching(trees, lambda n: call_name(n) == "register_view" or "webhook" in ast.unparse(n.func)),
-        "static_paths": calls_matching(trees, lambda n: "static_path" in call_name(n)),
+        "static_paths": calls_matching(trees, is_static_path),
         "panels": calls_matching(trees, lambda n: "register" in call_name(n) and "panel" in call_name(n)),
         "browser_storage": browser_storage(js),
         "browser_storage_unresolved": browser_storage_unresolved(js),
