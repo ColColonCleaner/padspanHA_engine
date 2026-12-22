@@ -83,6 +83,15 @@ def test_config_path_and_store_and_view_are_found_in_python():
                                       "extra_urls": "", "requires_auth": "False"}]
 
 
+def test_stored_keys_say_whether_a_store_call_uses_them():
+    trees = {"const.py": ast.parse("STORAGE_KEY_CAL = 'padspan_ha.cal'\n"),
+             "cal.py": ast.parse("from .const import STORAGE_KEY_CAL\nstore = Store(hass, 1, STORAGE_KEY_CAL)\n"),
+             "direct.py": ast.parse("store = Store(hass, 1, 'padspan_ha.direct')\n"),
+             "note.py": ast.parse("notify(title='padspan_ha.dump_devices', notification_id='x')\n")}
+    assert {s["key"]: s["in_store_call"] for s in inv.stored_keys(trees)} == {
+        "padspan_ha.cal": True, "padspan_ha.direct": True, "padspan_ha.dump_devices": False}
+
+
 def test_network_modules_names_the_import_or_the_call():
     trees = {"a.py": ast.parse("import aiohttp\n"), "b.py": ast.parse("s = async_get_clientsession(hass)\n"),
              "c.py": ast.parse("import json\n")}

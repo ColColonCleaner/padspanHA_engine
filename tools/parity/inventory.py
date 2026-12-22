@@ -33,6 +33,7 @@ SKIP_JS = ("vendor", "lib")
 NETWORK_IMPORTS = ("aiohttp", "requests", "httpx", "urllib.request", "socket", "websockets", "http.client")
 NETWORK_CALLS = ("async_get_clientsession", "async_create_clientsession")
 STORE_KEY = re.compile(r"^padspan_ha\.[a-z0-9_.]+$")
+STORE_CALLS = ("Store", "SafeStore")
 STORAGE_CALL = re.compile(r"\b(localStorage|sessionStorage)\.(?:getItem|setItem|removeItem)\(\s*(['\"`])([^'\"`$]+)\2")
 VIEW_ADDRESS = re.compile(r"[?&]view=([a-z0-9_\-]+)")
 IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -115,13 +116,33 @@ def call_name(node: ast.Call) -> str:
 
 
 def stored_keys(trees: dict[str, ast.Module]) -> list[dict]:
-    """Each padspan_ha.<name> string in the Python source, with the modules that hold it."""
+    """Each padspan_ha.<name> string in the Python source, with the modules that hold it.
+
+    Such a string is a store's key only when a Store call holds it, as a string or through the constant that names it.
+    The others are a folder under .storage, a notification title or a key that a helper builds, so each row says which.
+    """
     found: dict[str, set[str]] = defaultdict(set)
+    named: dict[str, set[str]] = defaultdict(set)    # the constant names that hold each key
+    in_call: set[str] = set()                        # the keys and the names that a Store( call holds
     for module, tree in trees.items():
         for node in ast.walk(tree):
             if isinstance(node, ast.Constant) and isinstance(node.value, str) and STORE_KEY.match(node.value):
                 found[node.value].add(module)
-    return [{"key": k, "modules": sorted(v)} for k, v in sorted(found.items())]
+            elif isinstance(node, (ast.Assign, ast.AnnAssign)) and isinstance(node.value, ast.Constant) \
+                    and isinstance(node.value.value, str) and STORE_KEY.match(node.value.value):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                named[node.value.value].update(t.id for t in targets if isinstance(t, ast.Name))
+            elif isinstance(node, ast.Call) and call_name(node) in STORE_CALLS:
+                for arg in list(node.args) + [k.value for k in node.keywords]:
+                    for part in ast.walk(arg):
+                        if isinstance(part, ast.Constant) and isinstance(part.value, str):
+                            in_call.add(part.value)
+                        elif isinstance(part, ast.Name):
+                            in_call.add(part.id)
+                        elif isinstance(part, ast.Attribute):
+                            in_call.add(part.attr)
+    return [{"key": k, "modules": sorted(v), "in_store_call": k in in_call or bool(named[k] & in_call)}
+            for k, v in sorted(found.items())]
 
 
 def calls_matching(trees: dict[str, ast.Module], test) -> list[dict]:
@@ -291,9 +312,12 @@ def markdown(inv: dict) -> str:
     lines += ["", "## Settings that no panel file names", "", f"{len(quiet)} settings out of {len(inv['settings'])}.", "",
               "| Setting | Default | Python files | Test files |", "|---|---|---|---|"]
     lines += [f"| `{s['key']}` | `{json.dumps(s['default'])}` | {len(s['python_files'])} | {len(s['test_files'])} |" for s in quiet]
-    lines += ["", "## Stored keys", "", "| Key | Modules | Test files |", "|---|---|---|"]
-    lines += [f"| `{s['key']}` | {', '.join('`' + m.rsplit('/', 1)[-1] + '`' for m in s['modules'])} | {len(s['test_files'])} |"
-              for s in inv["stored_keys"]]
+    lines += ["", "## Stored keys", "",
+              "Each `padspan_ha.<name>` string in the Python source. A key with no Store call names a folder, a title or "
+              "another thing, and a reader must open its module.", "",
+              "| Key | Modules | A Store call uses it | Test files |", "|---|---|---|---|"]
+    lines += [f"| `{s['key']}` | {', '.join('`' + m.rsplit('/', 1)[-1] + '`' for m in s['modules'])} | "
+              f"{'yes' if s['in_store_call'] else 'no'} | {len(s['test_files'])} |" for s in inv["stored_keys"]]
     lines += ["", "## HTTP views", "", "| Module | Class | URL | Needs a login |", "|---|---|---|---|"]
     lines += [f"| `{v['module'].rsplit('/', 1)[-1]}` | `{v['class']}` | `{v['url']}` | `{v['requires_auth'] or 'default'}` |" for v in inv["http_views"]]
     lines += ["", "## Browser storage keys", "", "| Storage | Key | Files |", "|---|---|---|"]
