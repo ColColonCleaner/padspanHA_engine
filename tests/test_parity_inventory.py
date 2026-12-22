@@ -1,0 +1,118 @@
+# PadSpan HA — BLE Room-Presence Tracking for Home Assistant
+# Copyright (C) 2026 Garry Broeckling
+# Licensed under the GNU General Public License v3.0
+"""tools/parity/inventory.py: the parity inventories read the source and miss nothing that the manual's generator reads."""
+from __future__ import annotations
+
+import ast
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _load():
+    spec = importlib.util.spec_from_file_location("parity_inventory", ROOT / "tools" / "parity" / "inventory.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+inv = _load()
+
+
+@pytest.fixture(scope="module")
+def built() -> dict:
+    return inv.build()
+
+
+def test_files_naming_takes_whole_words_only_when_asked():
+    sources = {"a.js": "x = poll_interval_s + 1", "b.js": "y = my_poll_interval_s", "c.js": "nothing"}
+    assert inv.files_naming(["poll_interval_s"], sources, True) == {"poll_interval_s": ["a.js"]}
+    assert inv.files_naming(["poll_interval_s"], sources, False) == {"poll_interval_s": ["a.js", "b.js"]}
+
+
+def test_files_naming_gives_each_token_a_row_also_when_no_file_holds_it():
+    assert inv.files_naming(["padspan_ha/gone"], {"a.js": "padspan_ha/other"}, False) == {"padspan_ha/gone": []}
+
+
+def test_files_naming_prefers_the_longer_of_two_tokens_that_share_a_start():
+    found = inv.files_naming(["padspan_ha/map", "padspan_ha/map_get"], {"a.js": "send('padspan_ha/map_get')"}, False)
+    assert found == {"padspan_ha/map": [], "padspan_ha/map_get": ["a.js"]}
+
+
+def test_browser_storage_reads_each_quote_style_and_skips_a_built_key():
+    js = {"v.js": "localStorage.getItem('one'); sessionStorage.setItem(\"two\", 1); localStorage.removeItem(`three`);"
+                  " localStorage.getItem(`pre_${id}`); localStorage.getItem(name)"}
+    assert [(b["storage"], b["key"]) for b in inv.browser_storage(js)] == [
+        ("localStorage", "one"), ("localStorage", "three"), ("sessionStorage", "two")]
+
+
+def test_view_addresses_reads_both_separators():
+    assert [v["view"] for v in inv.view_addresses({"p.js": "'?view=devices' + '&view=live-aboard'"})] == ["devices", "live-aboard"]
+
+
+def test_config_path_and_store_and_view_are_found_in_python():
+    tree = ast.parse(
+        "class MapImage(HomeAssistantView):\n"
+        "    url = '/api/demo/{map_id}'\n"
+        "    requires_auth = False\n"
+        "def f(hass):\n"
+        "    store = Store(hass, 1, 'padspan_ha.demo')\n"
+        "    return hass.config.path('demo', 'maps')\n")
+    trees = {"m.py": tree}
+    assert [s["key"] for s in inv.stored_keys(trees)] == ["padspan_ha.demo"]
+    assert len(inv.calls_matching(trees, inv.is_config_path)) == 1
+    assert len(inv.calls_matching(trees, lambda n: inv.call_name(n) == "Store")) == 1
+    assert inv.http_views(trees) == [{"module": "m.py", "class": "MapImage", "url": "'/api/demo/{map_id}'",
+                                      "extra_urls": "", "requires_auth": "False"}]
+
+
+def test_network_modules_names_the_import_or_the_call():
+    trees = {"a.py": ast.parse("import aiohttp\n"), "b.py": ast.parse("s = async_get_clientsession(hass)\n"),
+             "c.py": ast.parse("import json\n")}
+    assert inv.network_modules(trees) == [{"module": "a.py", "through": ["aiohttp"]},
+                                          {"module": "b.py", "through": ["async_get_clientsession"]}]
+
+
+def test_commands_equal_the_manual_generators_list(built):
+    ref = inv.manual_reference()
+    assert [c["type"] for c in built["commands"]] == [c["type"] for c in ref.ws_commands_in_code()]
+    assert len(built["commands"]) > 300
+    by_type = {c["type"]: c for c in built["commands"]}
+    assert by_type["padspan_ha/settings_get"]["panel_files"], "the panel reads its settings through this command"
+    # A view calls call("cleanup_get", ...), and the helper adds the prefix, so the bare name counts as a caller too.
+    assert any(f.endswith("cleanup_card.js") for f in by_type["padspan_ha/cleanup_get"]["panel_files"])
+
+
+def test_callers_counts_the_name_with_and_without_its_prefix():
+    sources = {"a.js": "send({type: 'padspan_ha/map_get'})", "b.js": "call('map_get', {})", "c.js": "remap_get()"}
+    assert inv.callers(["padspan_ha/map_get"], sources) == {"padspan_ha/map_get": ["a.js", "b.js"]}
+
+
+def test_settings_equal_the_default_settings(built):
+    ref = inv.manual_reference()
+    assert [s["key"] for s in built["settings"]] == sorted(ref.default_settings())
+    assert all(s["python_files"] for s in built["settings"]), "each default is named in settings_store.py at least"
+
+
+def test_stored_keys_views_and_storage_hold_rows(built):
+    assert len(built["stored_keys"]) >= 40
+    assert all(k["key"].startswith("padspan_ha.") for k in built["stored_keys"])
+    assert "MapImageView" in {v["class"] for v in built["http_views"]}, "the signed map image route is a view"
+    assert built["http_registrations"], "the view is registered somewhere"
+    assert built["browser_storage"] and built["view_addresses"] and built["network_modules"] and built["panels"]
+
+
+def test_outputs_are_json_and_the_check_sees_a_stale_file(built, tmp_path, monkeypatch):
+    monkeypatch.setattr(inv, "build", lambda: built)
+    assert inv.main(["--out", str(tmp_path)]) == 0
+    assert json.loads((tmp_path / "inventories.json").read_text(encoding="utf-8"))["commands"]
+    assert inv.main(["--check", str(tmp_path)]) == 0
+    (tmp_path / "inventories.md").write_text("old\n", encoding="utf-8")
+    assert inv.main(["--check", str(tmp_path)]) == 1
