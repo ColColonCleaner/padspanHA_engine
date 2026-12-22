@@ -36,6 +36,8 @@ STORE_KEY = re.compile(r"^padspan_ha\.[a-z0-9_.]+$")
 STORAGE_CALL = re.compile(r"\b(localStorage|sessionStorage)\.(?:getItem|setItem|removeItem)\(\s*(['\"`])([^'\"`$]+)\2")
 VIEW_ADDRESS = re.compile(r"[?&]view=([a-z0-9_\-]+)")
 IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+STORAGE_NAME = re.compile(r"\b(localStorage|sessionStorage)\.(?:getItem|setItem|removeItem)\(\s*([A-Za-z_$][\w$]*)\s*[,)]")
+JS_CONSTANT = re.compile(r"\bconst\s+([A-Za-z_$][\w$]*)\s*=\s*(['\"])([^'\"\n]+)\2\s*;")
 
 
 def manual_reference():
@@ -167,12 +169,43 @@ def network_modules(trees: dict[str, ast.Module]) -> list[dict]:
     return out
 
 
-def browser_storage(js: dict[str, str]) -> list[dict]:
-    found: dict[tuple[str, str], set[str]] = defaultdict(set)
+def _storage_uses(js: dict[str, str]):
+    """Each use of browser storage: the storage, the key or None, the name that holds an unresolved key, the file.
+
+    A key is a string at the call, or a name whose constant the same file or exactly one other file declares.
+    """
+    constants: dict[str, dict[str, str]] = {name: dict((n, v) for n, _q, v in JS_CONSTANT.findall(text)) for name, text in js.items()}
+    values: dict[str, set[str]] = defaultdict(set)
+    for per_file in constants.values():
+        for const, value in per_file.items():
+            values[const].add(value)
     for name, text in js.items():
         for storage, _quote, key in STORAGE_CALL.findall(text):
+            yield storage, key, None, name
+        for storage, const in STORAGE_NAME.findall(text):
+            if const in constants[name]:
+                yield storage, constants[name][const], None, name
+            elif len(values.get(const, ())) == 1:
+                yield storage, next(iter(values[const])), None, name
+            else:
+                yield storage, None, const, name
+
+
+def browser_storage(js: dict[str, str]) -> list[dict]:
+    found: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for storage, key, _const, name in _storage_uses(js):
+        if key is not None:
             found[(storage, key)].add(name)
     return [{"storage": s, "key": k, "files": sorted(v)} for (s, k), v in sorted(found.items())]
+
+
+def browser_storage_unresolved(js: dict[str, str]) -> list[dict]:
+    """Each storage use whose key is a name that no constant settles, so a reader must open the file."""
+    found: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for storage, key, const, name in _storage_uses(js):
+        if key is None:
+            found[(storage, const)].add(name)
+    return [{"storage": s, "name": c, "files": sorted(v)} for (s, c), v in sorted(found.items())]
 
 
 def view_addresses(js: dict[str, str]) -> list[dict]:
@@ -227,6 +260,7 @@ def build() -> dict:
         "static_paths": calls_matching(trees, lambda n: "static_path" in call_name(n)),
         "panels": calls_matching(trees, lambda n: "register" in call_name(n) and "panel" in call_name(n)),
         "browser_storage": browser_storage(js),
+        "browser_storage_unresolved": browser_storage_unresolved(js),
         "view_addresses": view_addresses(js),
         "network_modules": network_modules(trees),
     }
@@ -238,7 +272,7 @@ def markdown(inv: dict) -> str:
     lines = ["# Parity inventories", "", "Made by `tools/parity/inventory.py` from the source. `inventories.json` holds each row whole.", "",
              "| Inventory | Count |", "|---|---|"]
     for name in ("commands", "settings", "stored_keys", "store_calls", "config_paths", "entities", "services", "events",
-                 "http_views", "http_registrations", "static_paths", "panels", "browser_storage", "view_addresses", "network_modules"):
+                 "http_views", "http_registrations", "static_paths", "panels", "browser_storage", "browser_storage_unresolved", "view_addresses", "network_modules"):
         lines.append(f"| {name} | {len(inv[name])} |")
     lines += ["", "## Commands that no panel file names", "",
               f"{len(unused)} commands out of {len(cmds)}, counted with the `padspan_ha/` prefix and without it. "
@@ -264,6 +298,10 @@ def markdown(inv: dict) -> str:
     lines += [f"| `{v['module'].rsplit('/', 1)[-1]}` | `{v['class']}` | `{v['url']}` | `{v['requires_auth'] or 'default'}` |" for v in inv["http_views"]]
     lines += ["", "## Browser storage keys", "", "| Storage | Key | Files |", "|---|---|---|"]
     lines += [f"| {b['storage']} | `{b['key']}` | {len(b['files'])} |" for b in inv["browser_storage"]]
+    lines += ["", "## Browser storage uses with a key that no constant settles", "",
+              "A reader must open each file to find the key.", "", "| Storage | Name at the call | Files |", "|---|---|---|"]
+    lines += [f"| {b['storage']} | `{b['name']}` | {', '.join('`' + f.rsplit('/', 1)[-1] + '`' for f in b['files'])} |"
+              for b in inv["browser_storage_unresolved"]]
     lines += ["", "## Modules that reach the network", "", "| Module | Through |", "|---|---|"]
     lines += [f"| `{n['module'].rsplit('/', 1)[-1]}` | {', '.join('`' + t + '`' for t in n['through'])} |" for n in inv["network_modules"]]
     return "\n".join(lines) + "\n"

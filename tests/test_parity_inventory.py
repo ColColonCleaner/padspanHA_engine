@@ -53,6 +53,16 @@ def test_browser_storage_reads_each_quote_style_and_skips_a_built_key():
         ("localStorage", "one"), ("localStorage", "three"), ("sessionStorage", "two")]
 
 
+def test_browser_storage_follows_a_key_that_a_constant_holds():
+    js = {"fleet.js": "export const LAST_KEY = \"padspan_robot_last\";\nlocalStorage.setItem(LAST_KEY, id);",
+          "card.js": "import { LAST_KEY } from './fleet.js';\nconst v = localStorage.getItem(LAST_KEY);",
+          "other.js": "sessionStorage.getItem(someName)"}
+    found = inv.browser_storage(js)
+    assert [(b["storage"], b["key"], b["files"]) for b in found] == [
+        ("localStorage", "padspan_robot_last", ["card.js", "fleet.js"])]
+    assert inv.browser_storage_unresolved(js) == [{"storage": "sessionStorage", "name": "someName", "files": ["other.js"]}]
+
+
 def test_view_addresses_reads_both_separators():
     assert [v["view"] for v in inv.view_addresses({"p.js": "'?view=devices' + '&view=live-aboard'"})] == ["devices", "live-aboard"]
 
