@@ -70,53 +70,8 @@ def _wrong(n=12, who="keys", pinned=(2.0, 2.0), really=(10.5, 8.0), label="[auto
     return [{**_pt(i, who, *really, rng, label=label), "id": f"auto_{who}{i}", "x_m": pinned[0], "y_m": pinned[1]} for i in range(n)]
 
 
-# ── the one test ─────────────────────────────────────────────────────────────
-
-def test_the_test_prefers_the_stays_model_where_beacons_differ_and_says_so_on_both_sets():
-    res = fj.judge(_walked(), _site(), fj.rooms(ROOMS), readings=_robot())
-    own, rob = res["own"], res["robot"]
-    assert own["visits"]["loss"] < own["lines"]["loss"] - fj.MARGIN and own["visits"]["loss"] < own["default"]["loss"]
-    assert rob["visits"]["rooms_right"] >= rob["lines"]["rooms_right"] and rob["visits"]["spots"] >= 35
-    assert fj.choose(res, "lines") == ("visits", "better") and fj.choose(res, "visits") == ("visits", "kept")
-
-
 def _s(loss, n=50):
     return {"loss": loss, "spots": n, "room_spots": n, "rooms_right": int(n * (1 - loss)), "median_m": 3.0}
-
-
-def test_the_kind_in_use_stays_unless_another_is_clearly_better_and_worse_for_nobody():
-    r = lambda own, rob, n=50, m=50: {"own": {k: _s(v, n) for k, v in own.items()}, "robot": {k: _s(v, m) for k, v in rob.items()}}  # noqa: E731
-    assert fj.choose(r({"lines": .50, "visits": .49}, {"lines": .5, "visits": .4}), "lines") == ("lines", "kept")
-    assert fj.choose(r({"lines": .50, "visits": .40}, {"lines": .5, "visits": .6}), "lines") == ("lines", "kept")
-    # The best is worse on the other set, the next best is not.
-    assert fj.choose(r({"lines": .50, "visits_robot": .38, "visits": .40}, {"lines": .5, "visits_robot": .6, "visits": .5}),
-                     "lines") == ("visits", "better")
-    # Too few of the owner's spots: the robot's decide; too few of both: as it was.
-    assert fj.choose(r({"lines": .5, "visits": .6}, {"lines": .5, "visits": .4}, n=3), "lines") == ("visits", "better")
-    assert fj.choose(r({"lines": .5, "visits": .1}, {"lines": .5, "visits": .1}, n=3, m=3), "lines") == ("lines", "too_few")
-
-
-def test_a_change_is_judged_on_the_same_spots_before_and_after():
-    pts, site, at = _walked(), _site(), fj.rooms(ROOMS)
-    gone = {pts[0]["id"]}
-    before = fj.judge(pts, site, at, readings=_robot(), kinds=("visits",), leave=gone)
-    after = fj.judge(pts[1:], site, at, readings=_robot(), kinds=("visits",), leave=gone)
-    got = fj.compared(before, after, "visits")
-    assert got["n"] == sum(before[k]["visits"]["room_spots"] for k in before) and got["worse"] is False
-    # A receiver moved to the wrong end of the house is worse, and says so.
-    wrong = fj.moved_receivers(site, {"e": {"x_m": 0.6, "y_m": 8.4, "floor_id": "main"}, "a": {"x_m": 11, "y_m": 8}})
-    bad = fj.compared(before, fj.judge(pts, wrong, at, readings=_robot(), kinds=("visits",), leave=gone), "visits")
-    assert bad["worse"] is True and bad["after"] < bad["before"]
-    assert site.positions["e"] == (6.0, 4.5, "main")                            # tried, never stored
-
-
-def test_the_calibration_pages_test_scores_the_model_in_use():
-    pts, site = _walked(), _site()
-    at = fj.rooms(ROOMS)
-    lines = evaluate(pts, room_at=at, site=site)["spatial"]
-    site.kind = "visits"
-    mine = evaluate(pts, room_at=at, site=site)["spatial"]
-    assert mine["median_error_m"] < lines["median_error_m"]
 
 
 # ── made again by itself ─────────────────────────────────────────────────────

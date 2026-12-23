@@ -27,16 +27,17 @@ import time
 from datetime import datetime
 from typing import Any
 
-from homeassistant.core import HomeAssistant
+from .context import Engine
 
 from . import location_truth as LT
 from .const import DATA_CALIBRATION, DATA_LOCATION_TRUTH, DATA_MODEL, DOMAIN, LOCATION_TRUTH_STORE_KEY
 from .quiet_errors import note as _quiet_error
 from .shared_beacons import pinned_keys
+from .storage.stored import Store, async_load_readable
 
 _LOGGER = logging.getLogger(__name__)
 
-DATA_WATCH = "location_truth_watch"     # hass.data[DOMAIN]: {"next", "busy"}
+DATA_WATCH = "location_truth_watch"     # engine.data[DOMAIN]: {"next", "busy"}
 LOOK_S = 600.0
 FIRST_S = 30.0                          # after a start
 RETRY_S = 3600.0                        # a try that failed is not made again before this
@@ -49,8 +50,8 @@ def _now() -> float:
 
 
 def _local(ts: float) -> datetime:
-    """Home Assistant's own time zone."""
-    from homeassistant.util import dt as dt_util  # noqa: PLC0415
+    """Home Assistant's own time zone, which the engine's clock holds."""
+    from . import clock as dt_util  # noqa: PLC0415
     return dt_util.as_local(dt_util.utc_from_timestamp(ts))
 
 
@@ -94,10 +95,9 @@ def _clean(value: Any) -> dict[str, Any]:
 class LocationTruthStore:
     """padspan_ha.location_truth. `.data` is what a backup saves and a restore replaces (ws_common._DATA_KEY_MAP)."""
 
-    def __init__(self, hass: HomeAssistant) -> None:
-        from homeassistant.helpers.storage import Store  # noqa: PLC0415
-        self.hass = hass
-        self.store = Store(hass, 1, LOCATION_TRUTH_STORE_KEY)
+    def __init__(self, engine: Engine) -> None:
+        self.engine = engine
+        self.store = Store(engine.database, LOCATION_TRUTH_STORE_KEY)
         self.made: str | None = None            # the last day worked out, in this run
         self.wrong: frozenset[str] = frozenset()
         self._data: dict[str, Any] = {"days": {}}
@@ -120,7 +120,6 @@ class LocationTruthStore:
         self.wrong = LT.wrong_rooms(self.days, today())
 
     async def async_load(self) -> dict[str, Any]:
-        from .safe_store import async_load_readable  # noqa: PLC0415
         self.data = await async_load_readable(self.store, lambda d: isinstance(d, dict))
         return self._data
 
@@ -129,16 +128,16 @@ class LocationTruthStore:
         return self.made != t.date().isoformat() and (t.hour, t.minute) >= DUE
 
 
-async def async_get_store(hass: HomeAssistant) -> LocationTruthStore:
-    """The store, loaded on first use and kept in hass.data. Loading only reads."""
-    dom = hass.data.setdefault(DOMAIN, {})
+async def async_get_store(engine: Engine) -> LocationTruthStore:
+    """The store, loaded on first use and kept in engine.data. Loading only reads."""
+    dom = engine.data.setdefault(DOMAIN, {})
     st = dom.get(DATA_LOCATION_TRUTH)
     if isinstance(st, LocationTruthStore):
         return st
     async with dom.setdefault(_LOAD_LOCK, asyncio.Lock()):
         st = dom.get(DATA_LOCATION_TRUTH)
         if not isinstance(st, LocationTruthStore):
-            st = LocationTruthStore(hass)
+            st = LocationTruthStore(engine)
             await st.async_load()
             dom[DATA_LOCATION_TRUTH] = st
     return st
@@ -149,8 +148,8 @@ async def async_get_store(hass: HomeAssistant) -> LocationTruthStore:
 def watch(coord: Any) -> None:
     """From the coordinator after each poll. Cheap, and never raises into it."""
     try:
-        hass = coord.hass
-        dom = hass.data.setdefault(DOMAIN, {})
+        engine = coord.engine
+        dom = engine.data.setdefault(DOMAIN, {})
         now = time.monotonic()
         st = dom.setdefault(DATA_WATCH, {"next": now + FIRST_S})
         if st.get("busy") or now < st["next"]:
@@ -160,14 +159,14 @@ def watch(coord: Any) -> None:
         if store is not None and not store.due():
             return
         st["busy"] = True
-        hass.async_create_background_task(_run(coord, st), "padspan_ha location checks")
+        engine.async_create_background_task(_run(coord, st), "padspan_ha location checks")
     except Exception:  # noqa: BLE001 - positions go on without them
         _quiet_error("location_truth:watch")
 
 
 async def _run(coord: Any, st: dict) -> None:
     try:
-        store = await async_get_store(coord.hass)
+        store = await async_get_store(coord.engine)
         if store.due():
             await async_make(coord, store)
     except Exception as err:  # noqa: BLE001 - as watch()
@@ -182,7 +181,7 @@ async def async_make(coord: Any, store: LocationTruthStore) -> None:
     """The robovac's readings of the days that can still change, and today's look at the calibration spots."""
     from . import robot_beacon_store as BS  # noqa: PLC0415
     from .vacuum_run import HELD_DAYS  # noqa: PLC0415
-    hass = coord.hass
+    engine = coord.engine
     now = _now()
     day = _day(now)
     # A reading held for the owner's answer counts up to HELD_DAYS later, so those days are scored again; and every day
@@ -190,20 +189,20 @@ async def async_make(coord: Any, store: LocationTruthStore) -> None:
     start = _day(now - (HELD_DAYS + 1) * 86400.0)
     since = min(start, max(store.days)) if store.days else ""
     from_ts = (datetime.fromisoformat(since).timestamp() - 2 * 86400.0) if since else 0.0    # wide enough for any time zone
-    records = await (await BS.store_for(hass)).async_records(since=from_ts)
+    records = await (await BS.store_for(engine)).async_records(since=from_ts)
     spots = _spots(coord)
 
     def work() -> dict[str, dict]:
         return LT.day_rows(LT.robovac_checks(records, _day) + (LT.spot_checks(day=day, **spots) if spots else []))
-    rows = await hass.async_add_executor_job(work)
+    rows = await engine.async_add_executor_job(work)
     if not records:
         since = "9999"                  # no reading to be had (none, or unreadable): every day kept stays
     old = store.days
     store.data = {"days": LT.kept(old, rows, since, day)}
     store.made = day
     if store.wrong:                     # once a day, as this is
-        from .telemetry import bump  # noqa: PLC0415
-        bump(hass, "adaptive:held_back")
+        from .report import bump  # noqa: PLC0415
+        bump(engine, "adaptive:held_back")
     if store.days != old:
         await store.store.async_save(store.data)
     if (LT.week(store.days, day) or {"well": True})["well"]:
@@ -213,7 +212,7 @@ async def async_make(coord: Any, store: LocationTruthStore) -> None:
     if any(s in LT.ROBOVAC for row in store.days.values() for s in row):
         from . import cleanup  # noqa: PLC0415
         try:
-            await cleanup.async_check(hass)
+            await cleanup.async_check(engine)
         except Exception:  # noqa: BLE001 - the card works it out when opened
             _quiet_error("location_truth:cleanup")
 
@@ -222,47 +221,47 @@ def _spots(coord: Any) -> dict[str, Any] | None:
     """What the owner's spots are tested with, copied here on the event loop; None without the solver or any point."""
     from . import fabric_judge as fj  # noqa: PLC0415
     from . import fabric_refresh as fr  # noqa: PLC0415
-    dom = coord.hass.data.get(DOMAIN, {})
+    dom = coord.engine.data.get(DOMAIN, {})
     cal, mdl = dom.get(DATA_CALIBRATION), dom.get(DATA_MODEL)
     points = list((getattr(cal, "data", None) or {}).get("points") or [])
     if len(points) < LT.SPOTS_MIN or mdl is None or not hasattr(coord, "spatial_site"):
         return None
-    floors = fr.radio(coord.hass).get("floors") or {}
+    floors = fr.radio(coord.engine).get("floors") or {}
     return {"points": points, "site": coord.spatial_site(list(mdl.scanner_positions_m() or {}), walls=mdl.rf_barriers_m() or []),
-            "weighed": (dict(mdl.room_geometry_m() or {}), tuple(floors["weights"])) if fr.floors_on(coord.hass) and floors.get("use") is True else None,
+            "weighed": (dict(mdl.room_geometry_m() or {}), tuple(floors["weights"])) if fr.floors_on(coord.engine) and floors.get("use") is True else None,
             "room_at": fj.rooms(dict(mdl.room_geometry_m() or {})), "kind": fr.in_use(cal),
-            "pinned": sorted(pinned_keys(coord.hass, mdl.beacon_positions_m())), "excluded": cal.excluded_sources()}
+            "pinned": sorted(pinned_keys(coord.engine, mdl.beacon_positions_m())), "excluded": cal.excluded_sources()}
 
 
 # ── The Overview's line ───────────────────────────────────────────────────────
 
-def _action(hass: HomeAssistant, days: dict[str, dict], day: str, source: str) -> dict | None:
+def _action(engine: Engine, days: dict[str, dict], day: str, source: str) -> dict | None:
     """The one thing most worth doing, or None. First a plan that gives rooms the wrong place or size (System Critics;
     everything after it is wrong with it), then calibration points the robovac's readings speak against (the Cleanup
     card), then the room PadSpan is least often right in. Never a receiver: the owner doesn't want to be asked where
     one is, and a guess about it is not a finding."""
     from . import cleanup  # noqa: PLC0415
     from .ws_diagnostics import geometry_critics  # noqa: PLC0415
-    worst = next((c for c in geometry_critics(hass) if c["severity"] == "critical"), None)
+    worst = next((c for c in geometry_critics(engine) if c["severity"] == "critical"), None)
     if worst:
         return {"kind": "plan", **{k: worst[k] for k in ("title", "title_key", "args", "go") if k in worst}}
-    n = cleanup.points_listed(hass)
+    n = cleanup.points_listed(engine)
     if n:
         return {"kind": "points", "n": n, "go": {"to": "cleanup"}}
     room = LT.worst_room(days, day, source)
     return {"kind": "room", **room, "go": {"to": "calibrate"}} if room else None
 
 
-async def async_health(hass: HomeAssistant, history: bool = False) -> dict[str, Any]:
+async def async_health(engine: Engine, history: bool = False) -> dict[str, Any]:
     """{"week": location_truth.week's answer or None, "action": the one finding or None (none while all is well)};
     with history, "days" too: every day kept, without its rooms."""
-    store = await async_get_store(hass)
+    store = await async_get_store(engine)
     day = today()
     wk = LT.week(store.days, day)
     out: dict[str, Any] = {"week": wk, "action": None}
     if wk and not wk["well"]:
         try:
-            out["action"] = _action(hass, store.days, day, wk["source"])
+            out["action"] = _action(engine, store.days, day, wk["source"])
         except Exception:  # noqa: BLE001 - the score alone
             _quiet_error("location_truth:action")
     if history:

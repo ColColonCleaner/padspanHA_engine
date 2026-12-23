@@ -1,6 +1,8 @@
 {
- "about": "Each legacy test that stays in its legacy file although its module is in the engine package. tools/conversion/split_tests.py reads this table. A row names a test of a rule that left the engine's module for the bridge, so the test waits in the legacy suite for the bridge's code.",
+ "about": "Each legacy test that stays in its legacy file although its module is in the engine package. tools/conversion/split_tests.py reads this table. A row names a test of a rule that left the engine's module for the bridge, so the test waits in the legacy suite for the bridge's code. A row can also name a test that runs an import which waits for its module (imports-waiting.json): the row goes when that module moves.",
  "kept": [
+  {"test": "test_location_truth.py::test_the_spots_guess_their_floor_by_the_live_rule", "why": "location_truth.live_floor imports the solver's class, and presence_coordinator.py is not in the engine yet"},
+  {"test": "test_location_truth.py::test_only_the_owners_own_spots_are_truth", "why": "location_truth.live_floor imports the solver's class, and presence_coordinator.py is not in the engine yet"},
   {"test": "test_maker_address_rules.py::test_the_proxy_version_is_read_from_its_scanner_or_its_config_entry", "why": "the bridge reads an ESPHome proxy's firmware version from Home Assistant, and the engine gets it in the input message receivers"}
  ]
 }
