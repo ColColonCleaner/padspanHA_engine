@@ -197,34 +197,6 @@ def _coord(**settings):
 BUF = {"s1": [-60.0] * 3, "s2": [-70.0] * 3}
 
 
-@pytest.mark.parametrize("settings, taken", [
-    ({"beacon_auto_calibrate": True}, 1),
-    ({"beacon_auto_calibrate": True, "adaptive_learning_enabled": True}, 1),
-    ({"beacon_auto_calibrate": False}, 0),
-    ({"beacon_auto_calibrate": False, "adaptive_learning_enabled": True}, 0),
-    ({"adaptive_learning_enabled": True}, 0),
-    ({}, 0),
-])
-async def test_off_takes_none_with_adaptive_learning_on_or_off(settings, taken):
-    pin = {"room": "Kitchen", "x_m": 1.0, "y_m": 2.0, "floor_id": "f1"}
-    coord, cal = _coord(**settings)
-    coord._beacon_autocal_buf = {"ble:B1": copy.deepcopy(BUF)}
-    await coord._inject_beacon_calibration(time.monotonic() + 1e6, {"ble:B1": pin}, {"ble:B1": {"room": "Kitchen", "address": "B1"}}, {}, {})
-    assert cal.async_add_point.await_count == taken
-    # A map save (a restore, a revert) takes none either, from what was gathered before the press.
-    coord, cal = _coord(**settings)
-    coord._beacon_autocal_buf = {"ble:B1": copy.deepcopy(BUF)}
-    assert await coord.inject_immediate_calibration([{"key": "ble:B1"}], "m1", "f1", {}) == taken
-    assert cal.async_add_point.await_count == taken
-
-
-async def test_readings_gathered_before_the_press_are_dropped():
-    coord, _cal = _coord(beacon_auto_calibrate=False)
-    coord._beacon_autocal_buf = {"ble:B1": copy.deepcopy(BUF)}
-    await coord._inject_beacon_calibration(time.monotonic() + 1e6, {}, {}, {}, {})
-    assert coord._beacon_autocal_buf == {}
-
-
 def test_only_the_two_paths_in_the_coordinator_make_such_a_point():
     makers = {p.name for p in _CC.glob("*.py") if re.search(r'"label": f"\[auto\]', p.read_text(encoding="utf-8"))}
     assert makers == {"presence_coordinator.py"}

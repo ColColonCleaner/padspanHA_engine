@@ -6,14 +6,12 @@ PresenceCoordinator class.
 """
 
 from __future__ import annotations
-
-from collections import deque
 from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
 
-from custom_components.padspan_ha.const import (
+from padspan_engine.const import (
     DEFAULT_KALMAN_Q,
     DEFAULT_KALMAN_R,
     DEFAULT_PATH_LOSS_EXP,
@@ -22,7 +20,7 @@ from custom_components.padspan_ha.const import (
     DATA_SETTINGS,
     DATA_CALIBRATION,
 )
-from custom_components.padspan_ha.presence_coordinator import (
+from padspan_engine.presence_coordinator import (
     PresenceCoordinator,
     _VOTE_WINDOW,
     _VOTE_THRESHOLD,

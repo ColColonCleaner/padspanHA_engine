@@ -1,0 +1,5243 @@
+# PadSpan HA — BLE Room-Presence Tracking for Home Assistant
+# Copyright (C) 2026 Garry Broeckling
+# Licensed under the GNU General Public License v3.0
+# See LICENSE file or https://www.gnu.org/licenses/gpl-3.0.html
+"""
+PadSpan HA — Presence Coordinator
+===================================
+A DataUpdateCoordinator that polls the live snapshot and provides
+{key: object_dict} data to sensor and device_tracker entities.
+
+SMOOTHING PIPELINE (BLE objects only)
+──────────────────────────────────────
+Raw BLE RSSI is extremely noisy — a device standing still can swing ±10 dBm
+between consecutive advertisements.  Without smoothing, the "current room" flickers
+between adjacent rooms every few seconds.
+
+Three-stage pipeline applied each poll cycle:
+
+  Stage 1 — Kalman-filtered RSSI per source
+    Replaces the fixed-alpha EMA with an adaptive Kalman filter that adjusts
+    its gain based on estimated uncertainty.  This makes the filter more
+    responsive to genuine movement while still rejecting momentary RF spikes.
+
+    Kalman update per (device, scanner) pair:
+        K = P / (P + R)                  # Kalman gain
+        x = x + K * (rssi_raw - x)       # filtered estimate
+        P = (1 - K) * P + Q              # error covariance
+
+    Q (process noise) — how much the true RSSI is expected to vary per poll.
+      Default 0.125.  Increase for faster response; decrease for more smoothing.
+    R (measurement noise) — how noisy the raw measurement is.
+      Default 8.0.  Increase for more smoothing; decrease for faster response.
+
+    Sources that stop reporting are decayed toward -100 dBm and pruned when they
+    fall below -95 dBm (~4–5 polls after last seen).
+
+  Stage 1.5 — Room candidate
+    Path A, spatial: with scanner positions and room geometry in the fabric,
+    the device's (x, y) is solved from the on-floor scanners' distances
+    (path-loss from ref_power / path_loss_exp) and the room whose polygon
+    contains that point is the candidate. Path B, fallback: the room whose
+    assigned scanner hears the device strongest (effective RSSI, with any
+    learned cross-floor attenuation applied). A Gaussian distance scorer with
+    a configurable width was described here for a long time; it was never
+    what ran, and the knob has been removed.
+
+    Optional k-NN override: if calibration fingerprint data (≥5 points) exists,
+    at least two live scanners are in the query, and the k-NN confidence
+    exceeds 0.30, the fingerprint result replaces the candidate.
+
+  Stage 2 — Majority-vote window
+    At each poll, the candidate room (from Stage 1.5 or k-NN) is added to a
+    rolling window sized from Room Change Delay (room_change_delay_s, default
+    40 s) over the poll interval (presence_poll_interval_s, default 5 s): 40 s
+    at 5 s is a window of 8, and a room needs a simple majority (5) to win.
+    A delay of 0 is a window of 1 — the first poll that agrees switches.
+    _VOTE_WINDOW (5) / _VOTE_THRESHOLD (3) are only the fallback if that
+    sizing fails. Stricter gates (indoor↔outdoor, distant rooms, a short
+    dwell) can still ask for every vote in the window.
+
+    The vote window is cleared when a device re-appears after being away, preventing
+    stale votes from the previous location from influencing re-entry assignment.
+
+HOME/AWAY PERSISTENCE
+─────────────────────
+Devices that disappear from the live snapshot are kept in the result dict for a
+fixed grace of _AWAY_GRACE_S (120 s, converted to polls) so a momentary signal
+gap does not end their presence; after it they are evicted.  Their age_s goes
+on from the age they were last listed with, so one that was already away stays
+away, and one evicted while still present is reported as departed.  (The old
+signal_loss_linger_s setting that tuned this was retired in 0.20.16 and is not
+read.)  Labelled devices also stay in the list through the object history, with
+an age_s that keeps growing.  Entities read age_s and return "not_home" when
+it exceeds the configured away timeout (Settings → Presence → Away timeout;
+default 300 s / 5 min).  Entities never go "unavailable" — "not_home" is a
+permanently valid HA state.
+
+When ALL scanners go silent simultaneously (total signal dropout), the Kalman
+filter decays toward -95 dBm instead of -100 dBm, preserving state ~3× longer
+(~200-250 s vs ~70-80 s).  When some scanners are still active (genuine movement),
+losing scanners still decay rapidly at -100 dBm for fast room switching.  The vote
+window also skips None candidates during total silence, preserving the last
+confirmed room assignment.
+
+CONFIDENCE SCORE
+─────────────────
+Each poll computes room_confidence ∈ [0, 1] based on how decisive the vote window is:
+    confidence = top_room_vote_count / vote_window_size
+At 1.0 the device has been in the same room for every poll in the window.
+At 0.33 (with window=3) only one poll agreed.  Surface in automations via the
+extra_state_attributes of sensor.{device}_area.
+"""
+from __future__ import annotations
+
+import logging
+import math
+import os
+import time
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from typing import Any
+
+from .context import Engine
+from .ha_views import area_registry as ar, device_registry as dr, entity_registry as er
+from .update_coordinator import DataUpdateCoordinator, UpdateFailed
+
+from .const import (
+    DOMAIN, DATA_SETTINGS, DATA_CALIBRATION, DATA_ADAPTIVE, DATA_MODEL,
+    DATA_OBJECTS, DATA_CAPTURE, DATA_TRACEBACK, DATA_LOCATION_TRUTH, DATA_MAPS,
+    DEFAULT_KALMAN_Q, DEFAULT_KALMAN_R,
+    DEFAULT_REF_POWER, DEFAULT_PATH_LOSS_EXP,
+)
+from . import fabric_truth as _fabric_truth, still_watch as _still_watch
+from . import tx_scale as _tx_scale
+from . import tx_strength as _tx_strength
+from .beacon_drift import compute_drift_m, drift_severity
+from .perf_sampler import record_duration
+from .presence_rules import below_floor as _below_floor
+from .ripple_kinds import KEPT_OUT as _RIPPLE_KEPT_OUT, kinds as _ripple_kinds
+from .report import enabled as _telemetry_on
+from .presence_rules import (
+    indoor_coverage_floor, is_outdoor_floor, modelled_coverage_floor, room_change_delay_s,
+    coverage_evidence, coverage_window_polls, loud_indoors, loudest_two, outdoor_attribution,
+    outside_by_coverage, away_timeout_s, is_away, required_votes as _required_votes,
+)
+from .quiet_errors import COUNTS as _QUIET_COUNTS, note as _quiet_error
+from .receiver_beacons import is_receiver_beacon_key as _is_receiver_beacon_key
+from .object_store import is_generic_beacon_label as _is_generic_beacon_label
+from .solve_geometry import (  # noqa: F401 - the solver's geometry, also read by heldout.py in the child process
+    _POSITION_MAX_SIGMA_M, _barrier_attenuation, _position_sigma_m, _range_weight, _slant_to_horizontal,
+    _wls_refine,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+
+def is_receiver_beacon(key: object) -> bool:
+    """The key is a receiver's own iBeacon. A receiver never hears its own advertisement (T0389: no kiosk is
+    among the hearers of its own beacon), so the receiver that hears such a beacon loudest always sits
+    elsewhere, and the beacon says nothing about whether that receiver points to the right room."""
+    return _is_receiver_beacon_key(str(key or ""))
+
+
+def _auto_point_name(obj: Any, key: str) -> str:
+    """The name that a pinned beacon's [auto] point carries: the owner's label, else its key, which is unique. A
+    generic beacon name, `iBeacon fde3b150`, names every beacon of one UUID, so it gives way: the kiosks' beacons all
+    carried it, and their points read as one device's (Projects T0389 A228)."""
+    o = obj if isinstance(obj, dict) else {}
+    name = str(o.get("user_label") or "").strip()
+    return name if name and not _is_generic_beacon_label(name) else key
+
+_SCAN_INTERVAL = timedelta(seconds=10)
+# The per-object loop runs on Home Assistant's event loop in cpu_mode
+# "shared". Once one has taken longer than this, it runs on the compute
+# worker from then on (#91: a house next to a street took 13 s a cycle, with
+# Home Assistant answering nothing meanwhile). A house's own few hundred
+# devices take a few milliseconds and never get there.
+_LOOP_ON_LOOP_MAX_S = 0.5
+
+# ── Kalman / smoothing constants ─────────────────────────────────────────────
+# Defaults — overridable via Settings → Presence → Signal Filter
+_KALMAN_Q: float = DEFAULT_KALMAN_Q   # process noise
+_KALMAN_R: float = DEFAULT_KALMAN_R   # measurement noise
+
+# Rolling window for majority-vote room confirmation.
+# Candidate room must win VOTE_THRESHOLD out of the last VOTE_WINDOW polls.
+# At 10s/poll, window=5 means a room switch needs ~30s of consistent dominance.
+_VOTE_WINDOW: int = 5
+_VOTE_THRESHOLD: int = 3
+
+# Adaptive learning: a room is learned from, and a move into it counts, once the device has been in it this long...
+ADAPTIVE_DWELL_S: float = 120.0
+# ...and it is a move only from a room left at most this long before (longer: it was away, not on its way).
+ADAPTIVE_MOVE_GAP_S: float = 600.0
+# A room whose motion sensor says nobody is there just now is asked again this often, for as long as the device stays.
+ADAPTIVE_MOVE_ASK_S: float = 30.0
+# Shown in another room for less than this and straight back: flicker. Longer, and somebody may really have gone there.
+ADAPTIVE_BOUNCE_S: float = 45.0
+# The calibration points' match says something about a floor from here (it may overrule a room from here too).
+_KNN_SAYS: float = 0.30
+
+# ── Floor selection ──────────────────────────────────────────────────────────
+# A floor decision needs the same temporal discipline the other two stages
+# already have: RSSI will not decay before _SILENCE_GRACE consecutive misses,
+# and a room will not change before it wins the vote window. Floor selection
+# had neither — it was recomputed from scratch every poll and compared on equal
+# terms whether fifteen scanners had reported or two.
+#
+# All three numbers are in the same currency (dB of RSSI) and belong together,
+# because a change of one without the others is what makes a floor either
+# jittery or stuck.
+_FLOOR_STICKY_DB: float = 4.0    # head start the currently-confirmed floor gets
+_FLOOR_SWITCH_DB: float = 2.0    # margin a challenger needs BEYOND that head start
+# How much of its USUAL evidence a device must hear before a floor CHANGE is
+# allowed. Not an absolute count: a first attempt used one, and it was dead
+# code — floor selection is only reached when at least three positioned
+# scanners reported, so a floor of three could never bind. The quantity that
+# actually distinguishes a gap from a move is RELATIVE. A device that normally
+# hears twelve scanners and hears four this poll is in a gap; a device that
+# only ever hears four is not, and must not be frozen for it.
+_FLOOR_EVIDENCE_FRACTION: float = 0.5
+# How fast that per-device expectation forgets. It rises to a new high at once
+# and decays slowly, so one collapsed poll cannot drag the baseline down and
+# re-open the very gap this exists to close, while a scanner genuinely removed
+# from the house is adapted to within a minute or two.
+_FLOOR_EVIDENCE_DECAY: float = 0.98
+
+# ── Position plausibility ────────────────────────────────────────────────────
+# The apparent speed a position step would imply, above which the step is
+# treated as a bad measurement rather than as movement. Twice the α-β filter's
+# 2.5 m/s walk clamp: the aim is to reject the impossible, not to argue with
+# someone moving quickly, and a device in a car is genuinely fast.
+_XY_JUMP_SPEED_MS: float = 5.0
+# Consecutive rejections before an implausible position is believed anyway.
+# A device switched off and carried elsewhere really does teleport, so the
+# gate has to be stubborn, not immovable — the same shape as _SILENCE_GRACE.
+_XY_JUMP_TOLERATE: int = 3
+
+# RSSI threshold below which a silent source is pruned from the Kalman cache.
+# Relaxed from -95 to -98 to preserve Kalman state longer across silent periods,
+# giving ~7-8 polls (~70-80s) of memory instead of ~4-5 polls.
+_EMA_PRUNE_DBM: float = -98.0
+
+# Phantom RSSI injected each poll for sources that have gone silent (drives decay).
+_EMA_SILENCE_DBM: float = -100.0
+
+# A reading more than this many standard deviations (of the estimate plus
+# the measurement noise) above a scanner's estimate is taken as movement and
+# followed with at least _RISE_GAIN (_smooth_room, Stage 1).
+_RISE_SIGMAS: float = 3.0
+_RISE_GAIN: float = 0.8
+# A drop further than this many standard deviations, with no move behind it,
+# counts only as far as this: a multipath fade must not drag the estimate.
+_FADE_SIGMAS: float = 2.0
+
+# A source counts as silent after this many times its longest recent gap
+# between adverts from the device (at least the 20 s grace, at most
+# _SILENCE_CAP_S; _smooth_room). The record of the longest gap fades by
+# _SILENCE_GAP_FADE with each new advert, so a scanner retuned to hear more
+# is trusted again within a few minutes.
+_SILENCE_GAPS: float = 2.5
+_SILENCE_CAP_S: float = 120.0
+_SILENCE_GAP_FADE: float = 0.9
+
+# Number of consecutive missed polls before a device starts accumulating age_s.
+# Away grace is expressed in SECONDS and converted to polls at runtime —
+# poll-count constants would silently retune whenever the user changes
+# presence_poll_interval_s (e.g. 12 polls = 2 min at 10 s but 12 min at 60 s).
+_AWAY_GRACE_S: float = 120.0
+
+# ── Background objects (issue #91) ───────────────────────────────────────────
+# Near a busy street the object list holds thousands of devices nobody has
+# identified, nearly all of them not heard for minutes or hours (the object
+# history replays a day of them). Smoothing one of those works out a room
+# nobody looks at, and doing it for all of them every poll was most of
+# PadSpan's CPU: ~1,770 smoothing runs a poll for ~210 devices on the air.
+# An unidentified BLE or iBeacon object not heard for this long is listed as
+# it is, unsmoothed, and its smoothing state is let go. Heard again, it starts
+# fresh — exactly what the re-entry reset below does for one back from away.
+_BACKGROUND_AGE_S: float = 60.0
+
+
+def obj_is_identified(obj: dict) -> bool:
+    """Someone's object: labelled, identified, or a phone resolved through an IRK."""
+    return bool(
+        obj.get("user_label")
+        or obj.get("identified")
+        or obj.get("kind") == "private_ble"  # phone with IRK
+    )
+
+
+def is_background_object(obj: dict, pinned: Any, followed: set[str]) -> bool:
+    """An object the per-object pipeline skips (see _BACKGROUND_AGE_S): a BLE
+    or iBeacon object nobody has identified, pinned or followed, not heard
+    for _BACKGROUND_AGE_S. No age — an entity tracker, a test object — is
+    never background."""
+    if obj.get("kind") not in ("ble", "ibeacon") or obj_is_identified(obj):
+        return False
+    age = obj.get("age_s")
+    if not isinstance(age, (int, float)) or age < _BACKGROUND_AGE_S:
+        return False
+    key = str(obj.get("key") or "")
+    if key in pinned:
+        return False
+    if followed and (key.upper() in followed
+                     or str(obj.get("address") or "").upper() in followed):
+        return False
+    return True
+
+# ── Velocity gate ────────────────────────────────────────────────────────────
+# Prevents "teleportation" — objects jumping to non-adjacent rooms faster than
+# physically possible.  After a room change is confirmed, any subsequent change
+# within the cooldown window requires UNANIMOUS vote agreement (all votes must
+# agree) instead of the normal majority threshold.  This makes it progressively
+# harder to hop rooms in rapid succession.
+#
+# The distance component uses room centroids: distant rooms (centroid distance
+# > _VG_ADJACENT_THRESHOLD in normalised [0,1] coords) also require unanimous
+# agreement regardless of timing.  This catches slow-drift teleportation where
+# a device creeps across the building over 30+ seconds without passing through
+# intermediate rooms.
+_VG_ADJACENT_THRESHOLD: float = 0.30  # normalised centroid distance — rooms within this are "adjacent"
+_VG_ADJACENT_THRESHOLD_M: float = 8.0  # metres — Phase 2 real-world adjacency threshold
+_ADJACENCY_SIGMOID_MID_M: float = 8.0  # metres — Phase 2 adjacency prior sigmoid midpoint
+
+# ── Outdoor / isolated scanner penalties ─────────────────────────────────
+_OUTDOOR_SCORE_DAMPING: float = 0.30  # multiply outdoor room scores by this when device is indoors
+_ISOLATED_SCANNER_DAMPING: float = 0.50  # damping for scanners that are the only one on their floor
+_ISOLATED_SCANNER_STRONG_DBM: float = -65.0  # RSSI above this = strong enough to override isolation damping
+
+# ── Per-scanner reliability scoring (Phase 3) ────────────────────────────────
+# Each scanner accumulates a rolling "disagreement" count — how often its best
+# RSSI implies a different room than the consensus (confirmed room). A scanner
+# implies a room for an object only when it is the one that hears that object
+# best: it is judged on those objects, and not on the ones it merely overhears
+# from another room.
+# reliability = 1 / (1 + disagreement_rate)  where rate ∈ [0, 1].
+# Shown only (the poll's scanner health, System Critics): it is not applied to
+# any reading. It used to weaken a low scanner's readings in room scoring. But
+# the figure takes the solve's own answer as the truth, so as a weight it
+# weakened scanners that were right when the solve was wrong, and measured, it
+# did not put more devices in the right room.
+_RELIABILITY_WINDOW: int = 30         # rolling window size (polls)
+_RELIABILITY_MIN_POLLS: int = 6       # min observations before the figure differs from 1.0
+
+# ── k-NN live fingerprint gating ─────────────────────────────────────────────
+# Minimum calibration points before k-NN is consulted for live room assignment.
+_KNN_MIN_POINTS: int = 5
+# Minimum LIVE scanners in the query vector before k-NN is consulted at all.
+# One reading against several hundred fingerprints has no discriminating
+# power: it matches whichever stored point happens to have that one scanner
+# at about that level, and on a real house that was routinely an OUTDOOR
+# point — so a beacon sitting in the Entry, heard by one scanner at -97 dBm
+# for a poll, was assigned floor "__outside__" by k-NN while the room vote
+# (correctly) never moved. Seventeen of twenty-two floor flips in a ten-minute
+# capture were exactly this. Two is the smallest vector that can prefer one
+# location over another; below it, k-NN has nothing to say and must say so.
+_KNN_MIN_LIVE_SCANNERS: int = 2
+# Minimum k-NN confidence [0, 1] required to override the Gaussian candidate.
+# With the normalized confidence formula (mean-sq-error / REF_VARIANCE), a
+# per-scanner RMS error of ~8 dBm gives ~28% confidence, ~5 dBm gives ~50%.
+_KNN_LIVE_THRESHOLD: float = 0.15
+# The trained model's query also takes a receiver that missed this poll while its grace holds its last real reading
+# (_grace): a receiver that skips one poll then no longer leaves the query, and its stored points no longer pay the
+# missing-receiver penalty for that poll. A decayed reading never joins. Projects T0389 A198.
+_KNN_QUERY_HELD: bool = True
+# positioning_unsure: the nearest fingerprint's RSSI-shape confidence below
+# which it is a poor match — 1/(1+mean_sq/25) at 8 dB RMS per scanner, the
+# per-scanner spread calibration_store flags as high (HIGH_STD_DBM).
+_UNSURE_FP_CONF: float = 1.0 / (1.0 + 8.0 ** 2 / 25.0)
+# positioning_unsure: polls in a row of thin evidence for the same new room
+# after which it counts anyway (a 2-scanner corner must still change rooms).
+_UNSURE_HOLD_POLLS: int = 5
+# A move whose new room's strongest scanner leads the shown room's by this
+# much is a clear move: held for half of Room Change Delay (at least two
+# polls) it is shown then, if the room is next door (_smooth_room). Well over
+# the 3 dB hysteresis, so a doorway's near-tie is never clear.
+_CLEAR_LEAD_DB: float = 8.0
+# A move counts as one this house usually makes when at least this share of
+# the moves out of the room (adaptive learning's counts) went there.
+_USUAL_MOVE_SHARE: float = 0.10
+# positioning_sensor_fusion: rooms within this many dB of the candidate's
+# strongest scanner are close enough for sensors to break the tie.
+_FUSION_MARGIN_DB: float = 3.0
+
+
+# _room_centroids_from_maps and _room_from_bounds removed.
+# Fabric is the sole authority: model.room_centroids_m() and model.beacon_room_from_geometry().
+
+
+_MIN_RANGE_CAP_M = 50.0
+
+# How far past the fabric's own room extent a solved position may sit before
+# it stops being a position and becomes a solver artifact.  Covers wall
+# thickness, doorways and approximate geometry — not 6 m into the garden.
+_SITE_MARGIN_M = 3.0
+
+
+def _site_range_cap(positions: dict[str, tuple[float, float, str]]) -> float:
+    """Largest distance a single RSSI reading may claim, scaled to the site.
+
+    The cap stops a noise-floor reading handing the solver a distance the
+    building could never contain.  It has to follow the site: a house spans
+    ~15 m, while one 100,000 m² commercial floor spans ~450 m corner to
+    corner, and a fixed ceiling would flatten every genuinely distant scanner
+    onto the same weight.
+
+    Twice the scanner bounding-box diagonal, never below the historic 50 m —
+    so every domestic install keeps exactly the behaviour it has today.
+    """
+    if not positions:
+        return _MIN_RANGE_CAP_M
+    xs = [p[0] for p in positions.values()]
+    ys = [p[1] for p in positions.values()]
+    diagonal = math.hypot(max(xs) - min(xs), max(ys) - min(ys))
+    return max(_MIN_RANGE_CAP_M, 2.0 * diagonal)
+
+
+# How far into the next room a solved position must be before it counts for
+# that room rather than the one the device is shown in (_smooth_room, Path A):
+# the metre twin of the strongest-scanner path's 3 dB.
+_SPATIAL_HYST_M: float = 0.75
+
+# ...or, for a room that reaches only a little way past the one shown, this
+# share of that reach. A 2 m bathroom along a bedroom wall cannot be entered
+# 0.75 m deep often enough: the solve scatters a metre or two, so a position
+# in its far 1.25 m was too rare for a real stay to win the vote. A quarter of
+# the way in counts there (0.5 m for 2 m); rooms reaching 3 m or more keep
+# 0.75 m. A corridor reaches its whole length past a room beside it, so it
+# keeps 0.75 m: in a corridor, a stay and a device just inside the next
+# room's doorway look alike to the solve and to the scanners, and only the
+# margin tells them apart.
+_SPATIAL_HYST_SHARE: float = 0.25
+
+
+def _spatial_hyst_m(new_geo: dict | None, shown_geo: dict | None) -> float:
+    """How far into new_geo a solved position must be to count for it while
+    the device is shown in shown_geo (_smooth_room, Path A)."""
+    reach = _fabric_truth.room_reach_m(new_geo, shown_geo)
+    if reach is None:
+        return _SPATIAL_HYST_M
+    return min(_SPATIAL_HYST_M, _SPATIAL_HYST_SHARE * reach)
+
+
+def _floor_bounds_from_geometry(
+    room_geometry: dict[str, Any],
+) -> dict[str, tuple[float, float, float, float]]:
+    """Per-floor (min_x, max_x, min_y, max_y) of the fabric's room polygons.
+
+    This is the building's own extent, straight from the metric fabric — the
+    only thing that knows how far the structure actually reaches.
+    """
+    bounds: dict[str, list[float]] = {}
+    for geo in (room_geometry or {}).values():
+        if not isinstance(geo, dict):
+            continue
+        fl = str(geo.get("floor_id", "") or "")
+        pts: list[tuple[float, float]] = []
+        if geo.get("type") == "circle":
+            try:
+                cx = float(geo.get("cx_m", 0))
+                cy = float(geo.get("cy_m", 0))
+                r = abs(float(geo.get("r_m", 0)))
+            except (TypeError, ValueError):
+                continue
+            pts = [(cx - r, cy - r), (cx + r, cy + r)]
+        else:
+            for p in (geo.get("points_m") or []):
+                try:
+                    pts.append((float(p[0]), float(p[1])))
+                except (TypeError, ValueError, IndexError):
+                    continue
+        if not pts:
+            continue
+        b = bounds.get(fl)
+        for px, py in pts:
+            if b is None:
+                b = [px, px, py, py]
+                bounds[fl] = b
+            else:
+                if px < b[0]:
+                    b[0] = px
+                if px > b[1]:
+                    b[1] = px
+                if py < b[2]:
+                    b[2] = py
+                if py > b[3]:
+                    b[3] = py
+    return {f: (b[0], b[1], b[2], b[3]) for f, b in bounds.items()}
+
+
+def _within_floor_bounds(
+    x: float,
+    y: float,
+    floor_id: str,
+    bounds: dict[str, tuple[float, float, float, float]],
+    margin: float = _SITE_MARGIN_M,
+) -> bool:
+    """Is this estimate inside the floor's own extent, plus a margin?
+
+    A floor with no geometry cannot judge, so it accepts — never let a missing
+    polygon suppress a position.
+    """
+    b = bounds.get(str(floor_id or ""))
+    if not b:
+        return True
+    return (b[0] - margin) <= x <= (b[1] + margin) and (b[2] - margin) <= y <= (b[3] + margin)
+
+
+class FollowNotifyNotSent(Exception):
+    """A Follow alert (or Follow's Test) was not sent. `code` is why:
+    not_found (the chosen target is not in HA), send_failed (its call
+    failed), no_notify (nothing chosen and nothing to pick), not_allowed
+    (not a kind of target the picker offers)."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+    """Central BLE room-presence engine for PadSpan HA.
+
+    Polls the live BLE snapshot every 10 seconds and runs each advertisement
+    through a multi-stage pipeline:
+        1. Kalman filter (per-scanner RSSI smoothing)
+        2. Gaussian room scoring (distance-weighted room assignment)
+        3. Majority-vote window (temporal stabilization)
+
+    The result dict maps object keys to enriched dicts containing the
+    confirmed room, confidence scores, and optional k-NN sub-room position.
+    Sensor and device_tracker entities consume this via HA's coordinator
+    pattern (async_config_entry_first_refresh / async_add_listener).
+    """
+
+    def __init__(self, engine: Engine) -> None:
+        super().__init__(
+            engine,
+            _LOGGER,
+            name="PadSpan HA Presence",
+            update_interval=_SCAN_INTERVAL,
+        )
+        # ── CPU mode (settings: cpu_mode = shared|single|dedicated) ─────────
+        # single/dedicated run the per-object smoothing loop on this one-thread
+        # executor so HA's event loop stays responsive; dedicated additionally
+        # pins that thread to one core (Linux sched_setaffinity).
+        self._compute_executor: ThreadPoolExecutor | None = None
+        self._compute_executor_mode: str | None = None
+        # The per-object loop moved off the event loop after a slow one (#91).
+        self._loop_off_event_loop = False
+        # A cycle is running: one asked for meanwhile is skipped (#91).
+        self._cycle_running = False
+        # ── home/away persistence ────────────────────────────────────────────
+        # {key: monotonic_ts}  — when each object was last in the live snapshot
+        self._last_seen: dict[str, float] = {}
+        # {key: obj_dict}  — most recent live copy of each object
+        self._known_objs: dict[str, dict[str, Any]] = {}
+        # {key: int}  — consecutive polls the object has been absent
+        self._away_miss: dict[str, int] = {}
+        # {source: receiver display name}, from each poll's snapshot
+        self.radio_names: dict[str, str] = {}
+
+        # ── Kalman smoothing state (keyed by addr/key) ───────────────────────
+        # {addr: {source: filtered_rssi}}  — Kalman state estimate x
+        self._ema_rssi: dict[str, dict[str, float]] = {}
+        # {addr: {source: error_covariance}}  — Kalman state P
+        self._kalman_p: dict[str, dict[str, float]] = {}
+        # {addr: {source: consecutive_miss_count}} — silence grace tracking
+        self._silence_miss: dict[str, dict[str, int]] = {}
+        # {(addr, source): last_seen} — the advert each reading came from on
+        # the last poll, so the next one uses it only once (_async_poll).
+        self._adverts_used: dict[tuple[str, str], Any] = {}
+        # {addr: {source: polls}} — how many polls apart this scanner's new
+        # adverts from the device usually are (its silence grace scales with it)
+        self._advert_gap: dict[str, dict[str, float]] = {}
+        # Sources masked out of positioning (issue #59), read from settings.
+        self._excluded_cache: frozenset[str] = frozenset()
+        self._floor_cache: dict[str, float] = {}
+        # {key: addr} — object key → Kalman state key (RPA-resolved address
+        # for ble/private_ble).  Lets _evict_object clean the address-keyed
+        # Kalman dicts above, which are NOT keyed by object key.
+        self._kalman_addr_key: dict[str, str] = {}
+
+        # ── Room-vote state (keyed by object key) ────────────────────────────
+        # {key: deque of recent candidate rooms}
+        self._room_votes: dict[str, deque] = {}
+        # {key: confirmed_room | None}  — the current stable room assignment
+        self._confirmed_room: dict[str, str | None] = {}
+        # {key: float}  — vote-window confidence ∈ [0, 1]
+        self._room_confidence: dict[str, float] = {}
+        # {key: float}  — RSSI margin confidence ∈ [0, 1] (gap between best and 2nd-best scanner)
+        self._rssi_margin_confidence: dict[str, float] = {}
+        # {key: dict}  — latest k-NN fingerprint result (x_frac, y_frac, confidence, nearest_room)
+        self._knn_position: dict[str, dict] = {}
+        # {key: (x, y)}  — EMA-smoothed position for k-NN (stable map display)
+        self._smooth_xy: dict[str, tuple[float, float]] = {}
+        # Honest accuracy (0.38.165), all off by default. {key: reason} while
+        # positioning_unsure holds a device's room on thin evidence.
+        self._room_unsure: dict[str, str] = {}
+        self._unsure_run: dict[str, tuple[str | None, int]] = {}
+        # {key: (room, polls)} — polls in a row a move to `room` has been clear
+        # (_CLEAR_LEAD_DB ahead of the shown room); a clear move is shown sooner.
+        self._clear_run: dict[str, tuple[str, int]] = {}
+        # {room: (monotonic, corroborated)} — motion/occupancy/presence per
+        # area for positioning_sensor_fusion, looked up at most every 5 s.
+        self._corr_cache: dict[str, tuple[float, bool | None]] = {}
+        # Polls this cycle where fusion changed the candidate room (report only).
+        self._fusion_nudges = 0
+        # Held-out accuracy (heldout.py), recomputed at most hourly and only
+        # while something uses it; the method positioning_pick_better prefers.
+        self._heldout: dict[str, Any] | None = None
+        self._heldout_mono = 0.0
+        self._heldout_running = False
+        # Re-tests asked for by a calibration change (a saved walk), and the
+        # last one a finished run covers: a run reads the points it started
+        # with, so one asked for mid-run waits for the next.
+        self._heldout_want = 0
+        self._heldout_seq = 0
+        self._heldout_again = False
+        self._preferred_method = "spatial"
+        # positioning_signal_map: the house's signal map and its devices' paths (signal_locator.py).
+        from .signal_locator import SignalLocator  # noqa: PLC0415
+        self.signal = SignalLocator(engine)
+        # {scanner: area} from the last poll, for the held-out test.
+        self._last_source_to_area: dict[str, str] = {}
+        # {addr: {source: metres}} — ESPresense node-calibrated distances from
+        # this poll's ads (rebuilt each poll; consumed by the spatial path)
+        self._espresense_dist: dict[str, dict[str, float]] = {}
+        # {addr: tx_power} and {source: {rssi_1m, n}} — per-poll caches for
+        # per-tag / per-receiver path-loss in the spatial distance conversion
+        self._addr_tx_power: dict[str, int] = {}
+        self._pl_fits: dict[str, dict[str, Any]] = {}
+        # {key: dict}  — spatial IDW centroid position (independent of k-NN)
+        self._spatial_position: dict[str, dict] = {}
+        # {key: distance scale} — each device's own strength under radio kind "scale" (tx_scale.py), carried
+        # from one solve to the next as ESPresense Companion carries it.
+        self._tx_k: dict[str, float] = {}
+        self._radio_kind: str = ""
+        self._tx_1m: dict[str, Any] = {}   # the calibration store's "tx_1m": devices' and types' strength at 1m
+        # {key: (x, y)}  — EMA-smoothed position for spatial (independent of k-NN)
+        self._spatial_smooth_xy: dict[str, tuple[float, float]] = {}
+        # {key: str}  — spatial debug info (why centroid succeeded/failed)
+        self._spatial_debug: dict[str, str] = {}
+        # Per device: how many positioned scanners it USUALLY hears. Floor
+        # selection compares against this to tell a gap in the data from a
+        # genuine move — see _select_floor.
+        self._floor_evidence: dict[str, float] = {}
+        # Outside by the site's coverage envelope (docs/outside-attribution-plan.md):
+        # the coverage floor learned once per poll, and each object's held state.
+        self._coverage_floor: float | None = None
+        self._coverage_floor_src: str = "inactive"
+        self._coverage_stamp: tuple | None = None
+        self._outside_by_cov: dict[str, bool] = {}
+        # Trailing best-RSSI per object, so the outside rule is not decidable by
+        # a single poll in which the strongest scanner happened to be silent.
+        self._coverage_hist: dict[str, list[float]] = {}
+        # Room geometry per floor — the building footprint itself, not a box.
+        self._floor_rooms: dict[str, dict] = {}
+        # Objects whose per-object pipeline raised on the last poll. Kept so a
+        # persistent failure logs its traceback once rather than every 10s, and
+        # so the failure is reportable instead of silent.
+        self._object_failures: list[str] = []
+        # Objects smoothed / listed as background in the last poll (issue #91).
+        self.last_object_counts: dict[str, int] = {}
+        # {key: dict}  — last candidate info for diagnostics
+        self._last_candidate: dict[str, dict[str, Any]] = {}
+        # Throttle: {key: monotonic_ts} — last alert sent time per object
+        self._alert_last_sent: dict[str, float] = {}
+        _ALERT_COOLDOWN_S = 60  # min seconds between alerts for same device
+
+        # ── Beacon auto-calibration rate-limit ──────────────────────────────────
+        # {key: monotonic_ts} — last auto-calibration injection time per beacon
+        self._beacon_autocal_last: dict[str, float] = {}
+        # Raw per-scanner samples accumulated between injections, per pinned
+        # beacon: {key: {source: [rssi, ...]}}. A calibration point is a
+        # FINGERPRINT — several scanners, several samples each — and one poll
+        # of one Kalman value per scanner is not one.
+        self._beacon_autocal_buf: dict[str, dict[str, list[float]]] = {}
+
+        # ── Velocity gate state ────────────────────────────────────────────────
+        # {key: monotonic_ts} — when each device last changed rooms
+        self._last_room_change_mono: dict[str, float] = {}
+        # {key: monotonic_ts} — when each device entered its current confirmed room
+        self._room_dwell_start: dict[str, float] = {}
+        # {key: monotonic_ts} — when each device arrived on its current floor
+        self._floor_dwell_start: dict[str, float] = {}
+        # {key: floor_id} — each device's current confirmed floor
+        self._device_floor: dict[str, str] = {}
+        # positioning_room_floor (robot_beacon_tighten.room_floor_step): the room's floor decided on its own, per
+        # device, and the solve's own last floor (which then holds the solve, not the room's floor).
+        self._room_floor_state: dict[str, dict] = {}
+        self._solve_floor: dict[str, str] = {}
+        # positioning_stay_put, per device: how long its signal has been the same, and what it said in that time
+        # (still_watch.py).
+        self._still: dict[str, dict] = {}
+        # ...and the receivers that heard anything new this poll (None: not known, or the choice is off).
+        self._heard_now: set[str] | None = None
+        # ...and what it did since the last poll's count, a word each (telemetry.STAY_PUT_WORDS).
+        self._stay_did: list[str] = []
+        # positioning_floor_choice: what else to weigh a floor by and how (floor_choice.py), where this house's own
+        # test says so; and what that was worked out from.
+        self._floor_house: tuple[Any, tuple[float, ...]] | None = None
+        # {key: dB} — how far the floor picked that way led the next one ("Floor unsure" only where that is close).
+        self._floor_lead: dict[str, float] = {}
+        self._floor_house_of: tuple | None = None
+        # {room_name: (cx, cy, map_id)} — room centroids (rebuilt each poll)
+        self._room_centroids: dict[str, tuple[float, float, str]] = {}
+        # RF barrier data for Gaussian scoring penalty (rebuilt each poll)
+        # {scanner_source: (x, y, map_id)} — scanner positions from map receivers
+        self._scanner_positions: dict[str, tuple[float, float, str]] = {}
+        # 3D positioning (issue #54): absolute scanner heights + floor stack
+        self._scanner_abs_z: dict[str, float] = {}
+        self._floor_bases: dict[str, float] = {}
+        self._floor_stack_idx: dict[str, int] = {}
+        # Largest distance one RSSI reading may claim; scaled to the site.
+        self._max_range_m: float = 50.0
+        # {floor_id: (min_x, max_x, min_y, max_y)} — the building's extent
+        # from the fabric, used to reject solver artifacts.
+        self._floor_bounds: dict[str, tuple[float, float, float, float]] = {}
+        # List of barrier dicts: [{points, attenuation_dbm, map_id}, ...]
+        self._rf_barriers: list[dict] = []
+        # {linked_entity_id: (raw_state, consecutive_count, confirmed_state)}
+        # — 2-poll debounce for door/window barrier attenuation overrides.
+        self._door_debounce: dict[str, tuple[str | None, int, str | None]] = {}
+        # Phase 2: True when spatial data is in metres (not map fractions)
+        self._use_metres: bool = False
+
+        # ── Per-scanner reliability (Phase 3) ─────────────────────────────────
+        # {source: deque of bools} — True = scanner agreed with consensus this poll
+        self._scanner_agree: dict[str, deque] = {}
+        # {source: float} — reliability figure ∈ [0.5, 1.0], shown only
+        self._scanner_reliability: dict[str, float] = {}
+
+        # ── Adjacency co-visibility learning (Phase 1) ────────────────────────
+        # Accumulates scanner co-visibility counts between rooms.
+        # Key: frozenset({roomA, roomB}), value: count of polls where both rooms
+        # heard the same device with RSSI > -80.
+        self._co_visible: dict[frozenset, int] = {}
+        # Poll counter for adjacency learning (compute every 50 polls)
+        self._adj_learn_polls: int = 0
+
+        # ── Adaptive learning rate-limit ───────────────────────────────────────
+        # {key: monotonic_ts} — last adaptive observation time per device
+        self._adaptive_last_obs: dict[str, float] = {}
+        # {key: {source: rssi}} — RSSI vector of the last RECORDED observation,
+        # for novelty gating (a stationary tag must not collapse the room
+        # fingerprint to a single physical spot)
+        self._adaptive_last_vec: dict[str, dict[str, float]] = {}
+        # {key: (room, monotonic s it was last seen there)} — the last room each device stayed in (_adaptive_move)
+        self._adaptive_settled: dict[str, tuple[str, float]] = {}
+        # {key: (the other room it is in for now, monotonic s since when), or when (monotonic s) its new room's sensors
+        # last said nobody is there}
+        self._adaptive_look: dict[str, tuple[str, float] | float] = {}
+        # Save counter — only persist to disk every N observations (not every poll)
+        self._adaptive_save_counter: int = 0
+        # ── Automation tracking ───────────────────────────────────────────────
+        # Set of device keys present in the previous poll result (for arrive/depart)
+        self._prev_present: set[str] = set()
+        # The same, by device: one label on two keys (the phone wizard's
+        # iBeacon + IRK) is one device - group -> its present keys, freshest
+        # first. Arrive/depart is decided here, not per key.
+        self._prev_groups: dict[str, list[str]] = {}
+        self._prev_away_s: float | None = None
+        # The first poll after a start only records who is present (see the
+        # arrive/depart block): without it every device "arrived" at startup.
+        self._presence_primed = False
+        # A confirmed room cleared by a short gap (quiet 60 s, never away):
+        # the "from" room of the next confirmation, or that move was lost.
+        self._room_before_gap: dict[str, str] = {}
+        # When each of those rooms was cleared (monotonic s). Read only by
+        # held_room() for the display-only hold_last_room_s setting.
+        self._room_gap_mono: dict[str, float] = {}
+        # Follow room alerts held by the 60 s cooldown, and the last room
+        # each one reported (sent when the cooldown ends, as tag events are).
+        self._room_alert_held: dict[str, str] = {}
+        self._room_alert_reported: dict[str, str] = {}
+        # Objects that went quiet for a real absence while still in the result
+        # (labelled ones, replayed by the object history): heard again, they
+        # get the re-entry reset (see _object_loop).
+        self._quiet_keys: set[str] = set()
+        # {key: room} — this poll's pinned objects whose pin names a real room
+        # (rebuilt each poll). Their room is the pin's: the vote does not
+        # change it (_smooth_room).
+        self._pin_rooms: dict[str, str] = {}
+        # {key: height above its floor (m)} — this poll's pinned objects whose height the owner gave
+        self._pin_heights: dict[str, float] = {}
+
+        # Suspend: when set, use only raw radio + spatial centroid (no k-NN, no adaptive)
+        self._suspend_until: float = 0.0  # monotonic timestamp when suspend ends
+        self._suspend_permanent: bool = False  # persisted via settings store
+
+        # Restore persistent suspend from settings
+        try:
+            _st_init = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+            if _st_init and _st_init.data.get("databases_suspended"):
+                self._suspend_permanent = True
+                _LOGGER.info("Databases suspended (restored from settings)")
+        except Exception:
+            _quiet_error("presence:init")
+            pass
+
+    # ── Suspend / reset smoothing state ─────────────────────────────────────
+
+    @property
+    def suspended(self) -> bool:
+        """True when databases are suspended — raw radio + spatial only."""
+        return self._suspend_permanent or time.monotonic() < self._suspend_until
+
+    def suspend_databases(self, minutes: int = 60) -> None:
+        """Suspend all learned/cached databases for N minutes.
+
+        Clears all smoothing state and disables k-NN, adaptive learning,
+        and scanner reliability for the duration.  Only raw radio RSSI +
+        spatial weighted centroid is used for positioning.
+
+        Also persists the flag so it survives HA restarts.
+        """
+        self.clear_smoothing_state()
+        self._suspend_permanent = True
+        self._suspend_until = time.monotonic() + minutes * 60
+        # Persist so it survives restarts
+        try:
+            _st = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+            if _st:
+                _st.data["databases_suspended"] = True
+                self.engine.async_create_task(_st.store.async_save(_st.data))
+        except Exception:
+            _quiet_error("presence:suspend_databases")
+            pass
+        _LOGGER.info(
+            "Databases suspended for %d minutes — raw radio + spatial centroid only",
+            minutes,
+        )
+
+    def unsuspend_databases(self) -> None:
+        """End suspension early — resume normal pipeline."""
+        self._suspend_until = 0.0
+        self._suspend_permanent = False
+        self.clear_smoothing_state()  # start fresh when resuming too
+        # Persist
+        try:
+            _st = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+            if _st:
+                _st.data.pop("databases_suspended", None)
+                self.engine.async_create_task(_st.store.async_save(_st.data))
+        except Exception:
+            _quiet_error("presence:unsuspend_databases")
+            pass
+        _LOGGER.info("Database suspension ended — full pipeline resumed")
+
+    def clear_smoothing_state(self) -> None:
+        """Wipe all accumulated smoothing state — fresh start from raw radio.
+
+        Clears: Kalman RSSI, vote windows, confirmed rooms, k-NN cache,
+        smooth XY, scanner reliability, velocity gate, silence tracking.
+        Persistent stores (calibration, adaptive learning) are NOT touched.
+        """
+        self._ema_rssi.clear()
+        self._kalman_p.clear()
+        self._silence_miss.clear()
+        self._advert_gap.clear()
+        self._kalman_addr_key.clear()
+        self._room_votes.clear()
+        self._confirmed_room.clear()
+        self._room_confidence.clear()
+        self._room_unsure.clear()
+        self._unsure_run.clear()
+        self._clear_run.clear()
+        self._rssi_margin_confidence.clear()
+        self._knn_position.clear()
+        self._smooth_xy.clear()
+        self._spatial_position.clear()
+        self._spatial_smooth_xy.clear()
+        self._tx_k.clear()
+        self._scanner_agree.clear()
+        self._scanner_reliability.clear()
+        self._last_room_change_mono.clear()
+        self._room_dwell_start.clear()
+        self._floor_dwell_start.clear()
+        self._device_floor.clear()
+        self._room_floor_state.clear()
+        self._solve_floor.clear()
+        self._still.clear()
+        self._floor_lead.clear()
+        self._co_visible.clear()
+        self._adj_learn_polls = 0
+        self._adaptive_last_obs.clear()
+        self._adaptive_last_vec.clear()
+        self._adaptive_settled.clear()
+        self._adaptive_look.clear()
+        self.signal.fresh()
+        _LOGGER.info("Smoothing state cleared — fresh positioning from raw radio")
+
+    # ── main update ──────────────────────────────────────────────────────────
+
+    # ── CPU mode helpers ─────────────────────────────────────────────────────
+
+    @staticmethod
+    def cpu_pinning_supported() -> bool:
+        """True when per-thread core pinning is available (Linux)."""
+        return hasattr(os, "sched_setaffinity")
+
+    def _effective_cpu_mode(self) -> str:
+        """Resolve the cpu_mode setting, downgrading dedicated→single off-Linux."""
+        st = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+        mode = str((st.data if st else {}).get("cpu_mode") or "shared").strip().lower()
+        if mode not in ("shared", "single", "dedicated"):
+            mode = "shared"
+        if mode == "dedicated" and not self.cpu_pinning_supported():
+            mode = "single"
+        return mode
+
+    @staticmethod
+    def _pin_compute_thread() -> None:
+        """Executor initializer: pin the calling worker thread to one core.
+
+        sched_setaffinity(0, …) applies to the calling *thread* on Linux, so
+        only the compute worker is pinned — HA's loop and other threads keep
+        their full mask.  Uses the highest-numbered available core (HA's own
+        work skews toward low-numbered cores).
+        """
+        try:
+            cpus = os.sched_getaffinity(0)
+            if len(cpus) > 1:
+                os.sched_setaffinity(0, {max(cpus)})
+        except Exception:  # never let pinning failure kill the worker
+            _quiet_error("presence:pin_compute_thread")
+            pass
+
+    def _compute_executor_for(self, mode: str) -> ThreadPoolExecutor:
+        """Return the single-thread compute executor, rebuilding on mode change."""
+        if self._compute_executor is not None and self._compute_executor_mode == mode:
+            return self._compute_executor
+        if self._compute_executor is not None:
+            self._compute_executor.shutdown(wait=False)
+        self._compute_executor = ThreadPoolExecutor(
+            max_workers=1,
+            thread_name_prefix="padspan_compute",
+            initializer=self._pin_compute_thread if mode == "dedicated" else None,
+        )
+        self._compute_executor_mode = mode
+        return self._compute_executor
+
+    def shutdown_compute_executor(self) -> None:
+        """Tear down the compute executor (config-entry unload)."""
+        self.signal.stop()
+        if self._compute_executor is not None:
+            self._compute_executor.shutdown(wait=False)
+            self._compute_executor = None
+            self._compute_executor_mode = None
+
+    def _excluded_sources(self) -> frozenset[str]:
+        """Scanner sources the user has masked out of positioning (issue #59).
+
+        Read fresh each poll so toggling exclusion takes effect immediately,
+        with the last good value kept if settings are momentarily unavailable.
+        """
+        try:
+            from .presence_rules import excluded_sources  # noqa: PLC0415
+
+            _st = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+            self._excluded_cache = excluded_sources((_st.data if _st else {}) or {})
+            from .presence_rules import scanner_floors  # noqa: PLC0415
+            self._floor_cache = scanner_floors((_st.data if _st else {}) or {})
+        except Exception:
+            _QUIET_COUNTS["presence:excluded_sources"] += 1
+            pass
+        return self._excluded_cache
+
+    async def _async_update_data(self) -> dict[str, Any]:
+        """One poll, timed for the opt-in report (perf_sampler.py: a no-op
+        while the report is off, never raises) — the poll itself unchanged.
+
+        Never two at once (#91): a refresh asked for while one is still
+        running (an entity's update, the timer once a slow cycle yields to
+        the event loop) is skipped and hands back the last result. The
+        smoothing state is one cycle's at a time."""
+        if self._cycle_running:
+            from .report import bump  # noqa: PLC0415
+            bump(self.engine, "poll_skipped_busy")
+            return self.data if isinstance(self.data, dict) else {}
+        self._cycle_running = True
+        _t0 = time.perf_counter()
+        try:
+            result = await self._async_poll()
+            self._note_steadiness(result)
+            # How each phone is followed and how well, for the opt-in report (phone_report.py; nothing while it is off).
+            from . import phone_report as _phones  # noqa: PLC0415
+            _phones.note_poll(self.engine, result, self.is_identified_object)
+            self._fusion_nudges = 0
+            self._count_stay_put()
+            self._maybe_refresh_heldout()
+            # Calibration, a receiver or a wall changed: the radio model made again (fabric_refresh.py).
+            from . import fabric_refresh as _fr  # noqa: PLC0415
+            _fr.watch(self)
+            # How often PadSpan is right, worked out once a day (location_truth_store.py).
+            from . import location_truth_store as _lt  # noqa: PLC0415
+            _lt.watch(self)
+            return result
+        finally:
+            self._cycle_running = False
+            record_duration(self.engine, "cycle", (time.perf_counter() - _t0) * 1000.0)
+
+    def _note_steadiness(self, result: Any) -> None:
+        """How steady the house's own objects sit, for the opt-in report
+        (0.38.133; perf_sampler, a no-op while it is off). Per poll: how many
+        identified objects, the share with no room, the receivers hearing each
+        in the last 30 s; one "pos_chg" per room change (read as changes per
+        hour). Identified only, so it is the house and not the street. A
+        change is room to another room; losing the room counts as unknown."""
+        try:
+            if not isinstance(result, dict) or not _telemetry_on(self.engine):
+                return
+            prev = getattr(self, "_steady_rooms", None)
+            if prev is None:
+                prev = self._steady_rooms = {}
+            n = unknown = heard = 0
+            for key, obj in result.items():
+                if not isinstance(obj, dict) or not self.is_identified_object(key):
+                    continue
+                n += 1
+                room = str(obj.get("room") or "")
+                if not room:
+                    unknown += 1
+                else:
+                    was = prev.get(key)
+                    if was and was != room:
+                        record_duration(self.engine, "pos_chg", 1.0)
+                    prev[key] = room
+                heard += sum(1 for x in (obj.get("sources") or ())
+                             if isinstance(x, dict) and float(x.get("age_s") or 0) <= 30)
+            if n:
+                record_duration(self.engine, "pos_n", float(n))
+                record_duration(self.engine, "pos_unk", 100.0 * unknown / n)
+                record_duration(self.engine, "pos_heard", heard / n)
+            # Field signals for the honest-accuracy settings, each only while
+            # its setting is on: the share of the house's objects marked
+            # unsure, and one "fusion_chg" per poll fusion changed a room.
+            _d = (getattr(self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS), "data", None) or {})
+            if n and _d.get("positioning_unsure") is True:
+                unsure = sum(1 for key, obj in result.items()
+                             if isinstance(obj, dict) and obj.get("room_unsure")
+                             and self.is_identified_object(key))
+                record_duration(self.engine, "pos_unsure", 100.0 * unsure / n)
+            if _d.get("positioning_sensor_fusion") is True:
+                for _ in range(min(self._fusion_nudges, 1000)):
+                    record_duration(self.engine, "fusion_chg", 1.0)
+        except Exception:
+            _QUIET_COUNTS["presence:note_steadiness"] += 1
+            pass
+
+    def _count_stay_put(self) -> None:
+        """positioning_stay_put's and adaptive learning's counts handed to the opt-in report, from the event loop."""
+        did, self._stay_did = self._stay_did, []
+        if not did:
+            return
+        from .report import bump  # noqa: PLC0415
+        if "held" in did:
+            bump(self.engine, "stay_put:held", did.count("held"))
+        if "corrected" in did:
+            bump(self.engine, "stay_put:corrected", did.count("corrected"))
+        if "gap_kept" in did:
+            bump(self.engine, "stay_put:gap_kept", did.count("gap_kept"))
+        if "moved" in did:
+            bump(self.engine, "adaptive:moved", did.count("moved"))
+        if "flicker" in did:
+            bump(self.engine, "adaptive:flicker", did.count("flicker"))
+
+    async def _async_poll(self) -> dict[str, Any]:
+        """Main poll loop — called every _SCAN_INTERVAL (10s) by HA's coordinator.
+
+        High-level flow:
+          1. Fetch the live BLE snapshot (advertisements + radios + objects)
+          2. Resolve rotating private addresses (RPA) to canonical IDs
+          3. Build per-device, per-scanner RSSI maps and source-to-area lookups
+          4. For each BLE/iBeacon object, run the smoothing pipeline (_smooth_room)
+          5. Apply pinned-beacon overrides for beacons with known map positions
+          6. Carry forward stale objects for home/away persistence
+          7. Fire follow-alerts and record movement history for room changes
+
+        Returns {object_key: enriched_obj_dict} consumed by HA entities.
+        """
+        from .live_snapshot import _live_snapshot  # noqa: PLC0415
+        from .private_ble_resolver import get_resolver  # noqa: PLC0415
+
+        try:
+            snap = await _live_snapshot(self.engine)
+        except Exception as err:
+            raise UpdateFailed(f"PadSpan snapshot error: {err}") from err
+
+        # Each receiver's display name by source, for the per-receiver
+        # distance sensors' names (sensor.PadSpanScannerDistanceSensor).
+        try:
+            from .ws_common import radio_names_by_source  # noqa: PLC0415
+            self.radio_names = radio_names_by_source((snap.get("ble") or {}).get("radios"))
+        except Exception:
+            _QUIET_COUNTS["presence:radio_names"] += 1
+
+        now = time.monotonic()
+
+        # ── Dynamic poll interval from settings ──────────────────────────────
+        try:
+            _st_pi = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+            _pi = int((_st_pi.data if _st_pi else {}).get("presence_poll_interval_s") or 5)
+            _pi = max(1, min(60, _pi))
+            _new_interval = timedelta(seconds=_pi)
+            if self.update_interval != _new_interval:
+                self.update_interval = _new_interval
+        except Exception:
+            _QUIET_COUNTS["presence:poll_interval"] += 1
+            pass
+
+        # Accumulates (key, old_room, new_room) tuples during this poll cycle;
+        # processed at the end for alerts, movement history, and HA tag events.
+        self._pending_room_changes: list[tuple[str, str | None, str]] = []
+        # Who was present after the last poll, by device, kept aside as that
+        # poll left it: an object dropped during this poll (_evict_object) is
+        # taken out of self._prev_groups, and one dropped while present was
+        # then never reported as departed.
+        _prev_groups = {_g: list(_ks) for _g, _ks in self._prev_groups.items()}
+
+        # ── Resolve rotating MACs to canonical IDs ────────────────────────────
+        # Build a mapping {raw_addr_upper → canonical_key} so that all rotating
+        # MACs from the same phone merge into one Kalman state entry.
+        resolver = await get_resolver(self.engine)
+        _rpa_map: dict[str, str] = {}  # raw_addr → canonical_key
+        if resolver.has_devices():
+            for ad in (snap.get("ble") or {}).get("advertisements") or []:
+                raw = str(ad.get("address") or "").upper()
+                if raw and raw not in _rpa_map:
+                    res = resolver.resolve_address(raw)
+                    if res:
+                        _rpa_map[raw] = str(res["canonical_id"]).upper()
+
+        # ── Build per-device RSSI maps from raw advertisements ────────────
+        # addr_src_rssi: {canonical_addr: {scanner_source: best_rssi}}
+        # addr_tx_power: {canonical_addr: tx_power_level}
+        # For resolved RPAs, the canonical_id is the key so all rotating MACs
+        # from the same physical phone share one Kalman filter state.
+        addr_src_rssi: dict[str, dict[str, float]] = {}
+        addr_tx_power: dict[str, int] = {}
+        # Stale-ad gate: only readings younger than ~3 polls may enter the
+        # positioning fusion.  Without this, a receiver that last heard the
+        # tag minutes ago keeps re-injecting its old RSSI every poll and
+        # drags the position toward where the tag USED to be.  (The snapshot
+        # keeps its wide age window for the UI object list — this gate only
+        # protects the Kalman/spatial inputs.)
+        _max_ad_age_s = 3.0 * self.update_interval.total_seconds()
+        # Radios the user marked lost/disabled must not vote in positioning
+        # (their handlers document this; the UI decoration keeps showing them)
+        # One rule, one implementation — this used to know about lost and
+        # disabled but not about excluded_scanners, so a receiver the user had
+        # masked went on entering the RSSI maps while the smoothed-state purge
+        # a few lines below was busy removing it.
+        _excluded_srcs: set[str] = set(self._excluded_sources())
+        # Per-receiver minimum signal (opt-in; presence_rules.scanner_floors),
+        # read with the masks above. Empty: nothing below changes.
+        _floors: dict[str, float] = getattr(self, "_floor_cache", None) or {}
+        _floor_drops = 0
+        # The same readings with nothing floored, for auto-calibration only:
+        # a floor is a positioning choice and must never change what is saved
+        # as a calibration point. With no floors set it IS addr_src_rssi.
+        _cal_rssi: dict[str, dict[str, float]] = {} if _floors else addr_src_rssi
+        _cal_ages: dict[tuple[str, str], float] = {}
+        _es_map: dict[str, dict[str, float]] = {}
+        _ad_ages: dict[tuple[str, str], float] = {}
+        _ad_seen: dict[tuple[str, str], Any] = {}
+        for ad in (snap.get("ble") or {}).get("advertisements") or []:
+            raw_addr = str(ad.get("address") or "").upper()
+            addr = _rpa_map.get(raw_addr, raw_addr)  # canonical or raw
+            src  = ad.get("source")
+            rssi = ad.get("rssi")
+            # Capture TX Power Level from the advertisement (BLE AD type 0x0A)
+            # — a static device property, safe to take from an old ad.
+            tx_pwr = ad.get("tx_power")
+            if addr and tx_pwr is not None and addr not in addr_tx_power:
+                addr_tx_power[addr] = int(tx_pwr)
+            _age = ad.get("age_s")
+            if isinstance(_age, (int, float)) and _age > _max_ad_age_s:
+                continue
+            if src and str(src) in _excluded_srcs:
+                continue
+            _floored = bool(_floors) and _below_floor(_floors, src, rssi)
+            if _floored:
+                _floor_drops += 1
+            if addr and src and rssi is not None:
+                # For merged RPAs, prefer the FRESHEST reading per scanner —
+                # keeping the strongest let an old strong ad from a previous
+                # rotating-MAC generation permanently outrank the live weaker
+                # one.  Near-simultaneous readings (±0.5 s) break strongest.
+                _k2 = (addr, str(src))
+                _a = float(_age) if isinstance(_age, (int, float)) else 0.0
+                if not _floors:
+                    _targets = ((addr_src_rssi, _ad_ages),)
+                elif _floored:            # calibration still takes it
+                    _targets = ((_cal_rssi, _cal_ages),)
+                else:
+                    _targets = ((addr_src_rssi, _ad_ages), (_cal_rssi, _cal_ages))
+                for _map, _ages in _targets:
+                    existing = _map.setdefault(addr, {})
+                    _prev_a = _ages.get(_k2)
+                    if (str(src) not in existing
+                            or _a < _prev_a - 0.5
+                            or (abs(_a - _prev_a) <= 0.5 and float(rssi) > existing[str(src)])):
+                        existing[str(src)] = float(rssi)
+                        _ages[_k2] = _a
+                        if _ages is _ad_ages:
+                            _ad_seen[_k2] = ad.get("last_seen")
+            if _floored:
+                continue
+            # ESPresense nodes publish a node-calibrated, node-filtered
+            # distance — collect it so the spatial path can use it directly
+            # instead of re-deriving distance via the global path-loss model.
+            _es_d = ad.get("espresense_distance")
+            if addr and src and _es_d is not None:
+                try:
+                    _es_map.setdefault(addr, {})[str(src)] = float(_es_d)
+                except (TypeError, ValueError):
+                    pass
+        self._espresense_dist = _es_map
+        # ── Each advert once ────────────────────────────────────────────────
+        # A reading is kept for positioning while it is under three polls old,
+        # so a scanner with nothing new handed the Kalman the same advert two
+        # or three polls running, and each time the filter took it as fresh
+        # evidence: the old reading pulled harder than one reading should, and
+        # the filter grew surer than it was. An advert the last poll already
+        # used (the same scanner, the same time heard) is left out now; to the
+        # Kalman that scanner simply has nothing new this poll, which its
+        # silence grace already handles. Readings with no time are kept.
+        _used_prev = self._adverts_used
+        self._adverts_used = {k: v for k, v in _ad_seen.items() if v}
+        for (_ua, _us), _seen in self._adverts_used.items():
+            if _used_prev.get((_ua, _us)) == _seen:
+                (addr_src_rssi.get(_ua) or {}).pop(_us, None)
+        # positioning_stay_put: a receiver's silence about a device says something only while it hears others.
+        self._heard_now = ({_s for _m in addr_src_rssi.values() for _s in _m}
+                           if self._choice_on("positioning_stay_put") else None)
+        if _floors:
+            # Readings the receivers' floors kept out this poll (opt-in report).
+            record_duration(self.engine, "floor_drop", float(_floor_drops))
+        self._addr_tx_power = addr_tx_power
+        # Per-receiver path-loss fits (metres-based) from the calibration
+        # store, refreshed once per poll for the spatial distance conversion.
+        try:
+            _calib_pl = self.engine.data.get(DOMAIN, {}).get(DATA_CALIBRATION)
+            if _calib_pl and hasattr(_calib_pl, "path_loss_by_source"):
+                self._pl_fits = _calib_pl.path_loss_by_source() or {}
+            else:
+                self._pl_fits = {}
+            # The kind of radio model the house's test chose (fabric_refresh.py): "scale" solves each device's
+            # strength beside its place.
+            _radio = (getattr(_calib_pl, "data", None) or {}).get("radio") if _calib_pl else None
+            self._radio_kind = str(_radio.get("kind") or "") if isinstance(_radio, dict) else ""
+            # Each device's own strength at 1m and each type's amount (ws_tx_strength.py).
+            _t1 = (getattr(_calib_pl, "data", None) or {}).get("tx_1m") if _calib_pl else None
+            self._tx_1m = _t1 if isinstance(_t1, dict) else {}
+        except Exception:
+            _QUIET_COUNTS["presence:poll_path_loss_fits"] += 1
+            self._pl_fits = {}
+            self._radio_kind = ""
+            self._tx_1m = {}
+
+        # ── Build source-to-area and source-to-floor lookups ──────────────
+        # Phase 1: read from the positioning fabric (ModelStore) when available.
+        # In auto mode, also write-back any new radios from the snapshot.
+        source_to_area: dict[str, str] = {}
+        source_to_floor: dict[str, str] = {}
+        _model = self.engine.data.get(DOMAIN, {}).get(DATA_MODEL)
+        if _model:
+            # The building's floors come from the HA floor registry, and the
+            # positioning side needs them PERSISTED — floor_stack_index reads
+            # the stored list, not the panel's live view of the registry, and
+            # an unsynced list makes every storey collapse onto one slab.
+            # Idempotent: it only writes when the set actually changed.
+            try:
+                from .ha_views import floor_registry as _fr_helper  # noqa: PLC0415
+                _fr = _fr_helper.async_get(self.engine)
+                await _model.async_sync_floors([
+                    {"id": f.floor_id, "name": f.name, "level": getattr(f, "level", None)}
+                    for f in _fr.async_list_floors()
+                ])
+            except Exception as _fl_err:
+                _QUIET_COUNTS["presence:poll_floor_registry"] += 1
+                _LOGGER.debug("Floor registry sync: %s", _fl_err)
+
+            # In auto mode, sync snapshot radios into the fabric
+            _radios = (snap.get("ble") or {}).get("radios") or []
+            if _model.sync_mode() == "auto" and _radios:
+                try:
+                    await _model.async_sync_from_snapshot(_radios)
+                    # One-time prune: remove ha_sync entries that aren't actual radios
+                    if not getattr(self, "_fabric_pruned", False):
+                        _radio_srcs = {str(r.get("source")) for r in _radios if r.get("source")}
+                        _pruned = await _model.async_prune_non_radio_scanners(_radio_srcs)
+                        self._fabric_pruned = True
+                        if _pruned:
+                            _LOGGER.info("Fabric: pruned %d non-radio scanner entries", _pruned)
+                except Exception as _sync_err:
+                    _LOGGER.warning("Fabric sync error: %s", _sync_err)
+            # Read scanner mappings from fabric (includes both ha_sync and manual)
+            source_to_area, source_to_floor = _model.get_scanner_mappings()
+
+        # Fallback: if fabric has no scanners yet, build from snapshot directly
+        # (first poll before fabric is populated)
+        if not source_to_area:
+            _area_to_floor: dict[str, str] = {}
+            try:
+                from .ha_views import area_registry as _ar_reg  # noqa: PLC0415
+                for _a in _ar_reg.async_get(self.engine).async_list_areas():
+                    _fl = getattr(_a, "floor_id", None)
+                    if _a.name and _fl:
+                        _area_to_floor[_a.name] = str(_fl)
+            except Exception as _area_err:
+                _QUIET_COUNTS["presence:poll_area_registry"] += 1
+                _LOGGER.debug("Area registry floor lookup: %s", _area_err)
+            for r in (snap.get("ble") or {}).get("radios") or []:
+                src  = r.get("source")
+                area = r.get("area_name") or r.get("area")
+                if src and area:
+                    source_to_area[str(src)] = str(area)
+                    fl = _area_to_floor.get(str(area))
+                    if fl:
+                        source_to_floor[str(src)] = fl
+
+        # ── Apply per-scanner RSSI calibration offsets ────────────────────
+        # Users can set per-scanner dBm offsets in Settings → Presence to
+        # compensate for hardware differences between ESPHome boards.
+        try:
+            _st = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+            _scanner_offsets: dict[str, float] = ((_st.data if _st else {}).get("scanner_offsets") or {})
+            if _scanner_offsets:
+                for _am in (list(addr_src_rssi.values())
+                            + (list(_cal_rssi.values()) if _cal_rssi is not addr_src_rssi else [])):
+                    for _src in _am:
+                        _off = _scanner_offsets.get(_src)
+                        if _off:
+                            _am[_src] = _am[_src] + float(_off)
+        except Exception as _off_err:
+            _QUIET_COUNTS["presence:poll_scanner_offsets"] += 1
+            _LOGGER.debug("Scanner offset application: %s", _off_err)
+
+        # ── Mask excluded scanners (issue #59) ───────────────────────────
+        # A scanner that physically moves reports readings that are actively
+        # misleading rather than merely absent, so the user can mask it out.
+        # This is the single ingestion choke point: every matcher downstream
+        # (k-NN, RSSI fallback voting, floor selection, trilateration) reads
+        # from addr_src_rssi, so dropping the source here removes its
+        # influence everywhere at once.
+        #
+        # The smoothed state must be purged too, not just the live readings:
+        # an entry in _ema_rssi survives a silent source for ~5 minutes,
+        # decaying while it still votes — so masking only the live map would
+        # leave the excluded scanner influencing rooms long after exclusion.
+        # Nothing stored is modified: un-excluding restores the source's
+        # influence on the next poll.
+        _excluded = self._excluded_sources()
+        if _excluded:
+            # Also drop it as a room/floor ANCHOR, not just as a reading: left
+            # in source_to_area it still defines a known room and counts toward
+            # the per-floor scanner census, so a wandering scanner would keep
+            # steering floor selection and the k-NN room-override gate even
+            # with all its readings gone.
+            for _src in _excluded:
+                source_to_area.pop(_src, None)
+                source_to_floor.pop(_src, None)
+            for _am in (list(addr_src_rssi.values())
+                        + (list(_cal_rssi.values()) if _cal_rssi is not addr_src_rssi else [])):
+                for _src in _excluded:
+                    _am.pop(_src, None)
+            for _sm in self._ema_rssi.values():
+                for _src in _excluded:
+                    _sm.pop(_src, None)
+            for _kpm in self._kalman_p.values():
+                for _src in _excluded:
+                    _kpm.pop(_src, None)
+
+        # ── Dynamic vote-window sizing from room_change_delay_s setting ───
+        # The user sets a desired delay in seconds; we convert that to a
+        # vote window size and simple-majority threshold.  E.g. 20s at 10s
+        # poll → window=2, threshold=2 (must win 2 of last 2 polls).
+        try:
+            _st2 = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+            _delay_s = room_change_delay_s(_st2.data if _st2 else {})
+            _delay_s = max(0.0, min(300.0, _delay_s))
+            _dyn_vote_window = max(1, round(_delay_s / self.update_interval.total_seconds()))
+            _dyn_vote_threshold = _dyn_vote_window // 2 + 1
+        except Exception:
+            _QUIET_COUNTS["presence:poll_vote_settings"] += 1
+            _dyn_vote_window = _VOTE_WINDOW
+            _dyn_vote_threshold = _VOTE_THRESHOLD
+
+        objects: list[dict[str, Any]] = (snap.get("objects") or {}).get("list") or []
+        result: dict[str, Any] = {}
+
+        # ── Load pinned beacons from fabric (floor-based, no maps) ─────────
+        # Receivers as pinned beacons (receiver_beacons.py): each placed receiver's own iBeacon is a stored pin at
+        # the receiver, kept in step with it here before the pins are read. A pin the owner set for that key stays.
+        try:
+            _st_rb = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+            if _model and _st_rb is not None:
+                await _model.async_sync_receiver_beacon_pins(bool(_st_rb.data.get("receiver_beacons", False)))
+        except Exception:
+            _QUIET_COUNTS["presence:poll_receiver_beacons"] += 1
+        # Once per start: a receiver's own beacon that an earlier re-derive placed on a plan leaves every plan, so
+        # Calibration lists it no more (receiver_beacons.is_receiver_placement).
+        if not getattr(self, "_rx_placements_cleared", False):
+            self._rx_placements_cleared = True
+            _maps_rb = self.engine.data.get(DOMAIN, {}).get(DATA_MAPS)
+            if _maps_rb is not None and hasattr(_maps_rb, "async_remove_beacons"):
+                from .receiver_beacons import is_receiver_placement  # noqa: PLC0415
+                try:
+                    await _maps_rb.async_remove_beacons(is_receiver_placement)
+                except Exception:
+                    _QUIET_COUNTS["presence:poll_receiver_placements"] += 1
+        _pinned: dict[str, dict[str, Any]] = {}
+        try:
+            if _model:
+                for _bk_key, _bk_pos in _model.beacon_positions_m().items():
+                    if not isinstance(_bk_pos, dict):
+                        continue
+                    _pinned[_bk_key] = {
+                        "room": _bk_pos.get("room", ""),
+                        "floor_id": _bk_pos.get("floor_id", ""),
+                        "x_m": _bk_pos.get("x_m"),
+                        "y_m": _bk_pos.get("y_m"),
+                        # Its height above its floor, when the owner gave one (fabric beacon_heights_m).
+                        "z_m": _bk_pos.get("z_m"),
+                    }
+        except Exception:
+            _QUIET_COUNTS["presence:poll_pinned_beacons"] += 1
+            pass
+
+        # Floor-based room set from fabric geometry, and each room's floor —
+        # the fabric is the one place that relationship is authoritative.
+        _fabric_rooms: set[str] = set()
+        _floor_of_room: dict[str, str] = {}
+        if _model:
+            _geo_all = _model.room_geometry_m()
+            _fabric_rooms = set(_geo_all.keys())
+            _floor_of_room = {r: str((g or {}).get("floor_id") or "")
+                              for r, g in _geo_all.items() if isinstance(g, dict)}
+
+        # ── Spatial data from fabric (metre-space, floor-based, no maps) ──
+        self._use_metres = False
+        try:
+            if _model:
+                self._room_centroids = _model.room_centroids_m()
+                self._scanner_positions = {
+                    src: (pos["x_m"], pos["y_m"], pos.get("floor_id", ""))
+                    for src, pos in _model.scanner_positions_m().items()
+                }
+                self._max_range_m = _site_range_cap(self._scanner_positions)
+                _geo_all = _model.room_geometry_m()
+                self._floor_bounds = _floor_bounds_from_geometry(_geo_all)
+                # The building footprint is the UNION OF THE ROOMS. _floor_bounds
+                # is a box around them — a superset, useful only to reject early.
+                self._floor_rooms = {}
+                for _rn, _rg in (_geo_all or {}).items():
+                    self._floor_rooms.setdefault(str((_rg or {}).get("floor_id") or "main"), {})[_rn] = _rg
+                # 3D: absolute scanner heights + floor stack (issue #54)
+                self._scanner_abs_z = _model.scanner_absolute_z_m()
+                self._floor_bases = _model.floor_base_elevations_m()
+                self._floor_stack_idx = _model.floor_stack_index()
+                _mb = _model.rf_barriers_m()
+                self._rf_barriers = [
+                    {
+                        "points": [(float(p[0]), float(p[1])) for p in (b.get("points_m") or [])],
+                        "attenuation_dbm": float(b.get("attenuation_dbm", 6)),
+                        "material": str(b.get("material", "custom")),
+                        "floor_id": str(b.get("floor_id", "")),
+                        "linked_entity_id": b.get("linked_entity_id"),
+                    }
+                    for b in _mb if len(b.get("points_m") or []) >= 2
+                ]
+                self._resolve_door_attenuation()
+                if self._room_centroids or self._scanner_positions:
+                    self._use_metres = True
+        except Exception:
+            _QUIET_COUNTS["presence:poll_model_geometry"] += 1
+            pass
+
+        await self._async_floor_house(_model)
+
+        # ── The site's coverage floor (outside attribution) ─────────────────
+        # Measured from indoor calibration points when there are enough;
+        # modelled from scanner geometry as the fallback; inactive on a site
+        # with no outdoor floor at all. Recomputed only when its inputs move.
+        try:
+            self._refresh_coverage_floor(_model, source_to_floor)
+        except Exception as _cov_err:
+            _QUIET_COUNTS["presence:poll_coverage_floor"] += 1
+            _LOGGER.debug("Coverage floor: %s", _cov_err)
+
+        # Followed objects are never background (is_background_object). Read
+        # here, on the event loop: the loop below may run on the executor.
+        _st_bg = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+        _followed_bg = {str(f).upper() for f in ((_st_bg.data if _st_bg else {}).get("followed_addrs") or [])}
+        _counts = {"smoothed": 0, "background": 0}
+
+        # The poll's scanner -> area map, kept for the held-out test (heldout.py).
+        self._last_source_to_area = dict(source_to_area)
+
+        # Pinned objects whose room is the pin's. A pin's room must be a real
+        # room. Legacy pins stamped a device LABEL into room when geometry
+        # couldn't resolve — confirming those creates phantom "rooms" on the
+        # overview.
+        self._pin_rooms = {
+            _pk: _pp["room"] for _pk, _pp in _pinned.items()
+            if _pp["room"] and (_pp["room"] in _fabric_rooms or _pp["room"] in self._room_centroids)
+        }
+        # Pinned objects whose height above their floor is known: their solve takes it in place of the assumed
+        # carry height of a person's device (assumed_device_height_m).
+        self._pin_heights = {
+            _pk: float(_pp["z_m"]) for _pk, _pp in _pinned.items()
+            if isinstance(_pp.get("z_m"), (int, float)) and not isinstance(_pp.get("z_m"), bool) and 0.0 <= _pp["z_m"] <= 10.0
+        }
+        # The height of a pinned object with no height of its own, as the model's points take it.
+        from .calibration_store import carry_height_m  # noqa: PLC0415
+        _carry_h = carry_height_m(self)
+
+        # positioning_signal_map: each own device's step over the signal map, worked out before the loop reads it.
+        # With the databases suspended it is silent like every other method that learned from them.
+        if self.suspended:
+            self.signal.rest()
+        else:
+            await self.signal.async_poll(self._signal_devices(objects, addr_src_rssi, _pinned, _rpa_map) if self.signal.on() else {})
+
+        def _object_loop() -> None:
+            """CPU-heavy per-object smoothing pipeline (Kalman + k-NN + votes).
+
+            Runs inline in shared CPU mode, or on the one-thread compute
+            executor in single/dedicated modes so HA's event loop stays
+            responsive.  Coordinator refreshes are serialized and only this
+            worker touches the smoothing state, so no locking is needed.
+            """
+            _failed: list[str] = []
+            _prev_failed = set(self._object_failures)
+            for obj in objects:
+                key = obj.get("key", "")
+                if not key:
+                    continue
+                try:
+
+                    # ── Background objects: listed as they are (issue #91) ───────────
+                    if is_background_object(obj, _pinned, _followed_bg):
+                        if key in self._known_objs:
+                            self._evict_object(key)
+                        _counts["background"] += 1
+                        result[key] = obj
+                        continue
+
+                    # ── Re-entry detection: clear stale smoothing state ──────────────
+                    # If this device was absent (stale) in the previous poll and is now
+                    # back, reset the vote window and Kalman state so old-location votes
+                    # don't slow down re-assignment.
+                    # A labelled object never leaves the result (the object
+                    # history replays it), so the grace loop never marks it
+                    # _stale and its old room's votes survived a ten-hour
+                    # absence: back through the hall, it was reported in the
+                    # bedroom it left from. The grace loop's own rule — a real
+                    # absence is over 60 s — applies to it here.
+                    _age_q = obj.get("age_s")
+                    _quiet_now = isinstance(_age_q, (int, float)) and _age_q >= 60.0
+                    _back = key in self._quiet_keys and not _quiet_now
+                    if _quiet_now:
+                        self._quiet_keys.add(key)
+                    elif _back:
+                        self._quiet_keys.discard(key)
+                    if (self._known_objs.get(key, {}).get("_stale") or _back) and not self._still_there(
+                            key, obj, addr_src_rssi, _rpa_map):
+                        self._room_votes.pop(key, None)
+                        self._room_confidence.pop(key, None)
+                        self._room_unsure.pop(key, None)
+                        self._unsure_run.pop(key, None)
+                        self._clear_run.pop(key, None)
+                        # A device that was away and is back must not be judged on
+                        # readings from before it left. That applies to every kind
+                        # of location evidence, not just the coverage window —
+                        # the floor it was last on is a claim about where it was,
+                        # and an absence is exactly when that claim expires.
+                        self._coverage_hist.pop(key, None)
+                        self._outside_by_cov.pop(key, None)
+                        self._floor_evidence.pop(key, None)
+                        self._device_floor.pop(key, None)
+                        self._room_floor_state.pop(key, None)
+                        self._solve_floor.pop(key, None)
+                        self._still.pop(key, None)
+                        self._floor_lead.pop(key, None)
+                        # A stale room must not anchor first-poll attribution —
+                        # clear the confirmed room and the adaptive novelty vector too.
+                        # Back from a short gap (quiet, never away): the room
+                        # is kept as the next confirmation's "from" room, or
+                        # Kitchen -> Garden after 90 s unheard was never reported.
+                        # The same for one the snapshot stopped listing for a
+                        # minute or two (the _stale mark): it was shown in that
+                        # room all the while, and the next room was reported
+                        # as a first placement, from nowhere.
+                        _was_room = self._confirmed_room.pop(key, None)
+                        if _was_room and key in self._prev_present:
+                            self._room_before_gap[key] = _was_room
+                            self._room_gap_mono[key] = time.monotonic()
+                        self._adaptive_last_vec.pop(key, None)
+                        self._knn_position.pop(key, None)
+                        self._smooth_xy.pop(key, None)
+                        self._spatial_position.pop(key, None)
+                        self._spatial_smooth_xy.pop(key, None)
+                        if obj.get("kind") in ("ble", "private_ble"):
+                            # For private_ble, use canonical_id as Kalman key.
+                            # A Find My tag's address is the one it was named
+                            # by; its live one is current_address (findmy.py).
+                            _raw_addr = str(obj.get("current_address") or obj.get("address") or "").upper()
+                            addr_clear = _rpa_map.get(_raw_addr, _raw_addr)
+                            self._ema_rssi.pop(addr_clear, None)
+                            self._kalman_p.pop(addr_clear, None)
+                            self._silence_miss.pop(addr_clear, None)
+                            self._advert_gap.pop(addr_clear, None)
+                        elif obj.get("kind") == "ibeacon":
+                            self._ema_rssi.pop(key, None)
+                            self._kalman_p.pop(key, None)
+                            self._silence_miss.pop(key, None)
+                            self._advert_gap.pop(key, None)
+
+                    # Cache the live copy for home/away persistence
+                    self._last_seen[key] = now
+                    self._away_miss[key] = 0  # reset grace counter — device is present
+
+                    self._known_objs[key] = dict(obj)
+
+                    # ── Per-object smoothing pipeline ──────────────────────────────
+                    # Only BLE and iBeacon objects go through our Kalman + Gaussian +
+                    # vote pipeline.  Entity-based trackers (e.g. Bermuda) arrive
+                    # pre-smoothed from their own integration.
+                    if obj.get("kind") in ("ble", "private_ble"):
+                        obj = dict(obj)  # copy — don't mutate the snapshot list in place
+                        # The address being heard now: a Find My tag's object
+                        # keeps the address it was named by, and its live one
+                        # in current_address — smoothing the named one froze
+                        # its room after the first change (round 9).
+                        raw_addr = str(obj.get("current_address") or obj.get("address") or "").upper()
+                        # For private_ble, use canonical_id as Kalman state key so all
+                        # rotating MACs share one continuous smoothing state.
+                        smooth_addr = _rpa_map.get(raw_addr, raw_addr)
+                        self._rekey_kalman_state(key, smooth_addr)
+                        smoothed_room = self._smooth_room(
+                            key, smooth_addr, addr_src_rssi, source_to_area,
+                            _dyn_vote_window, _dyn_vote_threshold, source_to_floor,
+                            _fabric_rooms, now)
+                        if smoothed_room:
+                            obj["room"] = smoothed_room
+                        obj["_smoothed"] = True
+                        _counts["smoothed"] += 1
+                        obj["room_confidence"] = self._room_confidence.get(key, 0.0)
+                        obj["rssi_margin_confidence"] = self._rssi_margin_confidence.get(key, 0.0)
+                        # Propagate sub-room position — prefer spatial (real-time geometry)
+                        # over k-NN (historical calibration that may be stale), unless
+                        # Pick the better method found k-NN better in this house.
+                        _pos = self._drawn_position(key)
+                        if key in self._room_unsure:
+                            obj["room_unsure"] = self._room_unsure[key]
+                        if _pos:
+                            obj.update(self._placed(key, _pos))
+                            obj["knn_confidence"] = _pos.get("confidence")
+                        # Metres only: where the thing is, not where it lands
+                        # on some photo. Drawing that is the panel's job.
+                        self._apply_drawn_place(obj, _pos)
+                        if _pos:
+                            # k-NN's weighted room vote, normalised to fractions —
+                            # the "why this room" breakdown. Only present when
+                            # _pos came from k-NN (spatial has no vote to show).
+                            if _pos.get("room_scores"):
+                                obj["room_scores"] = _pos["room_scores"]
+                            # The guess before a robot room correction moved it (robot_tighten.py).
+                            if _pos.get("tighten_from"):
+                                obj["tighten_from"] = _pos["tighten_from"]
+                        # Store Kalman-smoothed per-source RSSI for scanner distance sensors
+                        obj["_source_rssi"] = dict(self._ema_rssi.get(smooth_addr, {}))
+                        # Propagate TX power if seen in advertisements
+                        if smooth_addr in addr_tx_power:
+                            obj.setdefault("tx_power", addr_tx_power[smooth_addr])
+                        elif raw_addr in addr_tx_power:
+                            obj.setdefault("tx_power", addr_tx_power[raw_addr])
+                        obj["source_distances_m"] = self._source_distances_m(obj["_source_rssi"], obj)
+                        self._known_objs[key] = dict(obj)  # refresh with smoothed data
+                    elif obj.get("kind") == "ibeacon":
+                        obj = dict(obj)
+                        # iBeacons may advertise from multiple MAC addresses (rotation).
+                        # Merge RSSI across all known addresses, keeping the strongest
+                        # per scanner, then feed the merged dict into _smooth_room under
+                        # the UUID-based key (not a MAC address).
+                        merged_src: dict[str, float] = {}
+                        for a in (obj.get("all_addresses") or []):
+                            for src, rssi in addr_src_rssi.get(str(a).upper(), {}).items():
+                                if src not in merged_src or rssi > merged_src[src]:
+                                    merged_src[src] = rssi
+                        # Pass merged RSSI under the UUID key as a synthetic single-addr dict
+                        synthetic = {key: merged_src} if merged_src else {}
+                        smoothed_room = self._smooth_room(
+                            key, key, synthetic, source_to_area,
+                            _dyn_vote_window, _dyn_vote_threshold, source_to_floor,
+                            _fabric_rooms, now)
+                        if smoothed_room:
+                            obj["room"] = smoothed_room
+                        obj["_smoothed"] = True
+                        _counts["smoothed"] += 1
+                        obj["room_confidence"] = self._room_confidence.get(key, 0.0)
+                        obj["rssi_margin_confidence"] = self._rssi_margin_confidence.get(key, 0.0)
+                        # Propagate sub-room position — prefer spatial over k-NN
+                        # (or k-NN, when Pick the better method chose it)
+                        _pos_ib = self._drawn_position(key)
+                        if key in self._room_unsure:
+                            obj["room_unsure"] = self._room_unsure[key]
+                        if _pos_ib:
+                            obj.update(self._placed(key, _pos_ib))
+                            obj["knn_confidence"] = _pos_ib.get("confidence")
+                        self._apply_drawn_place(obj, _pos_ib)
+                        if _pos_ib:
+                            if _pos_ib.get("room_scores"):
+                                obj["room_scores"] = _pos_ib["room_scores"]
+                            if _pos_ib.get("tighten_from"):
+                                obj["tighten_from"] = _pos_ib["tighten_from"]
+                        # Store Kalman-smoothed per-source RSSI for scanner distance sensors
+                        obj["_source_rssi"] = dict(self._ema_rssi.get(key, {}))
+                        obj["source_distances_m"] = self._source_distances_m(obj["_source_rssi"], obj)
+                        self._known_objs[key] = dict(obj)  # refresh with smoothed data
+
+                    # ── Pinned beacon room override ──────────────────────────────────
+                    if key in _pinned:
+                        _pin = _pinned[key]
+                        obj = dict(obj)  # copy — the snapshot is shared via the TTL cache
+                        _pin_room = self._pin_rooms.get(key)
+                        if _pin_room:
+                            obj["room"] = _pin_room
+                            # The room it is SHOWN in changed (first shown
+                            # here, or just pinned): that is its room change,
+                            # reported as any other is. _smooth_room reports
+                            # none for it. It did: the pin put the confirmed
+                            # room back every poll, so each poll the vote was
+                            # met was "pin room -> solved room" again, with an
+                            # alert, a history row and a tag event each time,
+                            # for a beacon whose shown room never changed.
+                            _was_room = self._confirmed_room.get(key)
+                            if _was_room != _pin_room:
+                                _from_room = _was_room if _was_room is not None else self._room_before_gap.pop(key, None)
+                                if _from_room != _pin_room:
+                                    self._pending_room_changes.append((key, _from_room, _pin_room))
+                                self._last_room_change_mono[key] = now
+                                self._room_dwell_start[key] = now
+                            self._confirmed_room[key] = _pin_room
+                        obj["_pinned"] = True
+                        # Drift (gap #6, best-in-class roadmap): this branch
+                        # only ever overrides room — x_m/y_m above is still
+                        # the solver's own live SOLVED position, computed the
+                        # same way as for any other object. The pin's x_m/y_m
+                        # is the declared TRUE position. The gap between them
+                        # is a continuously-refreshed ground-truth check a
+                        # one-off calibration walk point can never give.
+                        if _pin.get("x_m") is not None:
+                            obj["anchor_true_x_m"] = _pin["x_m"]
+                            obj["anchor_true_y_m"] = _pin["y_m"]
+                            obj["anchor_true_floor_id"] = _pin.get("floor_id", "")
+                            # At the model's 3D place, the drift is in 3D: each height is its floor's base plus
+                            # the height above it, the pin's own or the carry height (Projects T0389 A199).
+                            _solved_z = _true_z = None
+                            if self._is_model_place(obj):
+                                _solved_z = self._floor_bases.get(obj.get("floor_id") or "", 0.0) + float(obj["z_m"])
+                                _true_z = (self._floor_bases.get(_pin.get("floor_id") or "", 0.0)
+                                           + self._pin_heights.get(key, _carry_h))
+                            obj["anchor_drift_m"] = compute_drift_m(
+                                obj.get("x_m"), obj.get("y_m"), _pin["x_m"], _pin["y_m"],
+                                solved_z_m=_solved_z, true_z_m=_true_z,
+                            )
+                            obj["anchor_drift_severity"] = drift_severity(obj["anchor_drift_m"])
+
+                    # Every object, whichever branch produced it — BLE, iBeacon,
+                    # a pinned beacon, an entity tracker that arrived pre-smoothed
+                    # from its own integration — is on the floor of its room. One
+                    # site, after every way the room can be set, so a pin applied
+                    # last or a kind with no branch cannot leave the solver's
+                    # floor (or none) beside a room the fabric places elsewhere.
+                    _fl = self._object_floor(obj.get("room"), obj.get("floor_id"), _floor_of_room,
+                                             model_place=self._is_model_place(obj))
+                    _outside_now = bool(self._outside_by_cov.get(key))
+                    if _fl != (obj.get("floor_id") or "") or _outside_now != bool(obj.get("outside")):
+                        obj = dict(obj)  # copy — the snapshot is shared via the TTL cache
+                        obj["floor_id"] = _fl
+                        # Outside the covered building, by the site's coverage
+                        # envelope — stated on the object so nothing has to infer
+                        # it from a room name.
+                        obj["outside"] = _outside_now
+
+                    result[key] = obj
+
+                except Exception as _obj_err:
+                    # One object's failure is ONE OBJECT's failure. Without this
+                    # boundary any exception in the per-object pipeline escaped to
+                    # _async_update_data, the coordinator never assigned self.data,
+                    # and EVERY entity in the install froze at its last value — a
+                    # whole-product outage caused by one device's state. A house
+                    # full of working sensors must not go dark because one tag is
+                    # in a shape the solver did not expect.
+                    _failed.append(key)
+                    self._spatial_debug[key] = (
+                        f"object_failed:{type(_obj_err).__name__}:{_obj_err}"[:200]
+                    )
+                    if key in _prev_failed:
+                        _LOGGER.debug("PadSpan: object %s still failing", key, exc_info=True)
+                    else:
+                        _LOGGER.exception("PadSpan: object %s failed this poll", key)
+                    # Emit it unrefined rather than dropping it. A device we could
+                    # not improve is still a device that is here.
+                    result.setdefault(key, obj)
+
+            _prev = self._object_failures
+            self._object_failures = _failed
+            if _failed and set(_failed) != set(_prev):
+                _LOGGER.warning(
+                    "PadSpan: %d of %d objects failed this poll (%s); the rest updated normally",
+                    len(_failed), len(objects), ", ".join(_failed[:5]),
+                )
+        _cpu_mode = self._effective_cpu_mode()
+        if _cpu_mode == "shared" and self._loop_off_event_loop:
+            _cpu_mode = "single"     # moved off after a slow loop (#91)
+        _t_loop = time.perf_counter()
+        if _cpu_mode == "shared":
+            _object_loop()
+        else:
+            await self.engine.loop.run_in_executor(
+                self._compute_executor_for(_cpu_mode), _object_loop)
+        _loop_s = time.perf_counter() - _t_loop
+        # The opt-in report's view of the work: how long the per-object
+        # pipeline took, and how many objects it smoothed vs. listed as-is.
+        record_duration(self.engine, "loop", _loop_s * 1000.0)
+        if _cpu_mode == "shared" and _loop_s > _LOOP_ON_LOOP_MAX_S:
+            # Home Assistant answered nothing for that long: the next loops
+            # run on the compute worker, as cpu_mode "single" does.
+            self._loop_off_event_loop = True
+            from .report import bump  # noqa: PLC0415
+            bump(self.engine, "poll_loop_moved_off")
+        # A big crowd (#91): the strangers the update leaves out are background
+        # objects (none is anyone's, all past _BACKGROUND_AGE_S), counted as the
+        # whole list counted them.
+        _counts["background"] += int((((snap.get("objects") or {}).get("summary") or {}).get("held_shown")) or 0)
+        self.last_object_counts = dict(_counts)
+
+        # ── RSSI vector capture (opt-in, session-scoped, off by default) ─────
+        # Observer only: it reads this poll's finished state and writes it to a
+        # session file.  Nothing here feeds back into positioning, and when no
+        # session is running the cost is one dict lookup and one bool read.
+        #
+        # It sits here rather than inside _object_loop for two reasons: one
+        # site covers all three object kinds, and this is the event loop —
+        # inside the loop we may be on the compute executor, where awaiting a
+        # flush is not legal.
+        _cap = self.engine.data.get(DOMAIN, {}).get(DATA_CAPTURE)
+        if _cap is not None and _cap.recording:
+            try:
+                _st_f = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+                _followed_addrs = set((_st_f.data if _st_f else {}).get("followed_addrs") or [])
+                _cap.record_frame(
+                    result, addr_src_rssi, _rpa_map,
+                    source_to_area, source_to_floor,
+                    poll_s=self.update_interval.total_seconds(),
+                    vote_window=_dyn_vote_window, vote_threshold=_dyn_vote_threshold,
+                    pinned=_pinned, followed=_followed_addrs, coord=self)
+                await _cap.async_maybe_flush()
+            except Exception as err:
+                _QUIET_COUNTS["presence:poll_capture_frame"] += 1
+                _LOGGER.debug("Capture frame failed: %s", err)
+
+        # ── Auto-calibration from pinned beacons ─────────────────────────────
+        if _pinned:
+            await self._inject_beacon_calibration(now, _pinned, result, _cal_rssi, _rpa_map)
+
+        # ── Grace period for missing objects ──────────────────────────────────
+        # Devices that vanish from BLE get a 120s grace period (12 polls) to
+        # cover normal BLE advertisement gaps.  After grace expires, the device
+        # is evicted immediately — no lingering stale objects on the map.
+        _evict_keys: list[str] = []
+        _poll_s = max(1.0, self.update_interval.total_seconds())
+        _away_grace_polls = max(2, round(_AWAY_GRACE_S / _poll_s))
+        for key, last_obj in list(self._known_objs.items()):
+            if key in result:
+                continue
+            miss = self._away_miss.get(key, 0) + 1
+            self._away_miss[key] = miss
+            if miss < _away_grace_polls:
+                # Grace period — kept in the result as it was last listed,
+                # its age going on from there. The age was set to 0 here
+                # ("just heard"), so a device that had been silent for hours
+                # or days, away all that time, "arrived" at the moment the
+                # snapshot stopped listing it: an arrival alert and the
+                # arrive rules for a device nobody had heard.
+                grace = dict(last_obj)
+                _age0 = last_obj.get("age_s")
+                if isinstance(_age0, (int, float)) and not isinstance(_age0, bool):
+                    grace["age_s"] = float(_age0) + max(0.0, now - self._last_seen.get(key, now))
+                else:
+                    grace["age_s"] = 0.0
+                # After a REAL absence (>60 s, not a routine 1-2 poll ad gap),
+                # mark the cached copy stale so re-entry gets a fresh vote /
+                # Kalman state instead of resuming old-location votes.  This
+                # is what arms the re-entry cleanup branch, which previously
+                # never fired because nothing set _stale.
+                if miss * _poll_s >= 60.0:
+                    grace["_stale"] = True
+                    self._known_objs[key]["_stale"] = True
+                result[key] = grace
+                continue
+            # Grace expired — evict
+            _evict_keys.append(key)
+        for key in _evict_keys:
+            self._evict_object(key)
+
+        # ── PadSpan automations: arrive/depart triggers ──────────────────────
+        # Present = in the result AND not past the away timeout — the trackers'
+        # own rule (presence_rules.is_away). It was every key in the result,
+        # and the object history replays a labelled device forever, so a
+        # tagged phone never left it: "arrived" fired once, the first time it
+        # was seen, and "departed" never — no on_arrive/on_depart alerts, no
+        # padspan_device_arrived/departed events, no arrive/depart rules.
+        # Departed is "was present, now not": gone quiet, or evicted.
+        _away_s = away_timeout_s(self.engine)
+        _cur_present = {k for k, o in result.items()
+                        if isinstance(o, dict) and not is_away(o, _away_s)}
+        # By device: a label on two keys "left" when one key went quiet while
+        # the other was still heard (depart alert and rules with the phone home).
+        _cur_groups: dict[str, list[str]] = {}
+        # Freshest first; two keys of the same age in key order (they came in
+        # the order of a set, which is not the same from one start to the next).
+        for _k in sorted(_cur_present, key=lambda k: ((result[k].get("age_s")
+                         if isinstance(result[k].get("age_s"), (int, float)) else 1e12), k)):
+            _lbl = str(result[_k].get("user_label") or "").strip().lower()
+            _cur_groups.setdefault(f"label:{_lbl}" if _lbl else _k, []).append(_k)
+        # Every key a label is on, present or not: a rule or alert saved under
+        # the key that went quiet first still matches the device's departure.
+        _label_keys: dict[str, set[str]] = {}
+        for _k, _o in result.items():
+            _lbl = str((_o or {}).get("user_label") or "").strip().lower() if isinstance(_o, dict) else ""
+            if _lbl:
+                _label_keys.setdefault(f"label:{_lbl}", set()).add(_k)
+        _members: dict[str, set[str]] = {}
+        if self._presence_primed and _away_s == self._prev_away_s:
+            _arrived, _departed = set(), set()
+            # A device whose label changed (named, renamed, the wizard naming
+            # its second key) is a new group with a key that was already
+            # present: not an arrival, and the old group is not a departure.
+            for _g in _cur_groups.keys() - _prev_groups.keys():
+                if any(_k in self._prev_present for _k in _cur_groups[_g]):
+                    continue
+                _arrived.add(_cur_groups[_g][0])
+                _members[_cur_groups[_g][0]] = set(_cur_groups[_g]) | _label_keys.get(_g, set())
+            for _g in _prev_groups.keys() - _cur_groups.keys():
+                if any(_k in _cur_present for _k in _prev_groups[_g]):
+                    continue
+                _departed.add(_prev_groups[_g][0])
+                _members[_prev_groups[_g][0]] = set(_prev_groups[_g]) | _label_keys.get(_g, set())
+        else:
+            # First poll since start: a baseline, not an arrival of everyone
+            # (that sent every on_arrive alert on each Home Assistant restart).
+            # The same when the away timeout changed: raised, every device
+            # heard within it "arrived"; lowered, they all "departed".
+            self._presence_primed = True
+            _arrived, _departed = set(), set()
+        # A key that went away has no short-gap room to carry (a homecoming
+        # starts fresh, BUG_LOG #30).
+        for _k in self._prev_present - _cur_present:
+            self._room_before_gap.pop(_k, None)
+        self._prev_present = _cur_present
+        self._prev_groups = _cur_groups
+        self._prev_away_s = _away_s
+
+        # ── Traceback: recorded from the poll ────────────────────────────────
+        # It was recorded from the panel's live_snapshot request, so playback
+        # had nothing for any time no PadSpan panel was open. The poll always
+        # runs, and its result holds the smoothed room, metres and confidence
+        # the panel's overlay copied in. Away objects keep their last room
+        # here (the snapshot clears it), so they are left out by the same rule.
+        _tb = self.engine.data.get(DOMAIN, {}).get(DATA_TRACEBACK)
+        if _tb is not None:
+            try:
+                _st_tb = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+                _tb_followed = {str(f).upper() for f in ((_st_tb.data if _st_tb else {}).get("followed_addrs") or [])}
+                _tb.record_frame([o for k, o in result.items() if k in _cur_present], followed_set=_tb_followed)
+                await _tb.async_maybe_save()
+            except Exception as _tb_err:
+                _QUIET_COUNTS["presence:poll_traceback"] += 1
+                _LOGGER.debug("Traceback record failed: %s", _tb_err)
+
+        if _arrived or _departed:
+            try:
+                await self._run_automations(_arrived, _departed, result, now, _members)
+            except Exception as _auto_err:
+                _LOGGER.warning("Automations error (non-fatal): %s", _auto_err)
+
+        # ── Guest tags (guest_tags.py): returns at once while they are off ──
+        try:
+            from .guest_tags import async_poll as _guest_poll  # noqa: PLC0415
+            await _guest_poll(self.engine, result, _cur_present)
+        except Exception as _guest_err:
+            _LOGGER.warning("Guest tags (non-fatal): %s", _guest_err)
+
+        # ── The features that act on Home Assistant at a poll's end ──
+        # Yesterday at home, Lights follow people, Tell a person and the MQTT publish ran from this poll. Each
+        # one acts on Home Assistant alone and gives the solver nothing back. So the bridge runs them at each
+        # poll's result (PollEndFeatures in the legacy file). `poll_end` holds what they took beside the result:
+        # the present keys, each key's candidate room, and the rooms of the receivers.
+        self.poll_end = {"present": sorted(_cur_present), "candidates": dict(self._last_candidate),
+                         "receiver_rooms": sorted({str(r) for r in self._last_source_to_area.values() if r})}
+
+        # ── Adjacency co-visibility learning (Phase 1) ────────────────────────
+        # In auto mode, when no map-derived adjacency exists, learn room
+        # adjacency from scanner co-visibility patterns.
+        if _model and _model.sync_mode() == "auto" and not self._room_centroids:
+            _CO_VIS_RSSI_THRESHOLD = -80.0
+            for _addr, _src_rssi in addr_src_rssi.items():
+                # Collect rooms that heard this device strongly
+                _heard_rooms: set[str] = set()
+                for _src, _rssi in _src_rssi.items():
+                    if _rssi > _CO_VIS_RSSI_THRESHOLD:
+                        _rm = source_to_area.get(_src)
+                        if _rm:
+                            _heard_rooms.add(_rm)
+                # Every pair of rooms that heard the same device = co-visible
+                _rl = sorted(_heard_rooms)
+                for _i in range(len(_rl)):
+                    for _j in range(_i + 1, len(_rl)):
+                        _pair = frozenset({_rl[_i], _rl[_j]})
+                        self._co_visible[_pair] = self._co_visible.get(_pair, 0) + 1
+
+            self._adj_learn_polls += 1
+            if self._adj_learn_polls >= 50:
+                self._adj_learn_polls = 0
+                # Compute adjacency from co-visibility counts above median
+                if self._co_visible:
+                    _counts = sorted(self._co_visible.values())
+                    _median = _counts[len(_counts) // 2] if _counts else 0
+                    _learned_adj: dict[str, list[str]] = {}
+                    for _pair, _cnt in self._co_visible.items():
+                        if _cnt >= max(_median, 2):  # at least 2 observations
+                            _rooms = list(_pair)
+                            _learned_adj.setdefault(_rooms[0], []).append(_rooms[1])
+                            _learned_adj.setdefault(_rooms[1], []).append(_rooms[0])
+                    # Write to ModelStore (only if we learned something)
+                    if _learned_adj:
+                        for _rm_name, _neighbors in _learned_adj.items():
+                            try:
+                                await _model.async_set_adjacency(_rm_name, sorted(set(_neighbors)))
+                            except Exception:
+                                _QUIET_COUNTS["presence:poll_adjacency"] += 1
+                                pass
+                    self._co_visible.clear()
+
+        # ── Fire follow-alerts for room changes ────────────────────────────────
+        if self._pending_room_changes:
+            await self._process_room_alerts(now, result)
+            await self._record_movement(result)
+            # Emit HA tag events for room changes (Feature 1)
+            try:
+                from .const import DATA_TAG_INTEGRATION
+                tag_int = self.engine.data.get(DOMAIN, {}).get(DATA_TAG_INTEGRATION)
+                if tag_int:
+                    await tag_int.async_emit_room_changes(
+                        self._pending_room_changes, result
+                    )
+            except Exception:
+                _QUIET_COUNTS["presence:poll_tag_events"] += 1
+                pass
+            self._pending_room_changes.clear()
+        # Follow room alerts held back by their cooldown.
+        if self._room_alert_held:
+            try:
+                await self._flush_held_room_alerts(now, result)
+            except Exception as _held_err:
+                _QUIET_COUNTS["presence:poll_held_room_alerts"] += 1
+                _LOGGER.debug("Held room alerts: %s", _held_err)
+        # Room changes the tag events held back during their cooldown.
+        try:
+            from .const import DATA_TAG_INTEGRATION
+            _ti = self.engine.data.get(DOMAIN, {}).get(DATA_TAG_INTEGRATION)
+            if _ti is not None and _ti.has_held():
+                await _ti.async_emit_held(result)
+        except Exception:
+            _QUIET_COUNTS["presence:poll_tag_events_held"] += 1
+            pass
+
+        # ── Proactive state cleanup ─────────────────────────────────────────────
+        # Every 100 polls (~16 min at 10s interval), sweep all per-object state
+        # dicts and evict keys that haven't been seen recently. This prevents
+        # unbounded memory growth from transient BLE devices.
+        if not hasattr(self, "_cleanup_counter"):
+            self._cleanup_counter = 0
+        self._cleanup_counter += 1
+        if self._cleanup_counter >= 100:
+            self._cleanup_counter = 0
+            _stale_keys = []
+            _cutoff = time.monotonic() - 1800.0  # 30 min
+            for _k, _ts in list(self._last_seen.items()):
+                if _ts < _cutoff and _k not in result:
+                    _stale_keys.append(_k)
+            for _k in _stale_keys:
+                self._evict_object(_k)
+            if _stale_keys:
+                _LOGGER.debug("Proactive cleanup: evicted %d stale objects", len(_stale_keys))
+
+        # ── Scanner health summary (Phase 3) ──────────────────────────────────
+        # Expose per-scanner reliability figures for the UI to display.
+        # Stored under a special key that won't collide with object keys.
+        _sh: dict[str, Any] = {}
+        for _src, _rel in self._scanner_reliability.items():
+            _q = self._scanner_agree.get(_src)
+            _polls = len(_q) if _q else 0
+            _agree_pct = round(sum(_q) / _polls * 100, 0) if _polls else 100
+            _sh[_src] = {
+                "reliability": _rel,
+                "agree_pct": _agree_pct,
+                "polls": _polls,
+                "room": source_to_area.get(_src, ""),
+            }
+        result["__scanner_health__"] = _sh
+
+        return result
+
+    # ── smoothing helpers ─────────────────────────────────────────────────────
+
+    def _refresh_coverage_floor(self, model: Any, source_to_floor: dict[str, str]) -> None:
+        """Learn the coverage floor for this poll, cheaply.
+
+        Inactive when nothing on the site is outdoors (no outdoor scanner and
+        no outdoor room): a site with no notion of outside cannot attribute to
+        it. Otherwise measured (indoor_coverage_floor) when the calibration has
+        enough indoor points, else modelled from scanner geometry. Cached on
+        the inputs — point count, scanner set, path-loss settings — so it costs
+        nothing on the polls where nothing changed.
+        """
+        has_outdoors = any(is_outdoor_floor(f) for f in (source_to_floor or {}).values())
+        rooms_m = model.room_geometry_m() if model else {}
+        if not has_outdoors:
+            has_outdoors = any(is_outdoor_floor((g or {}).get("floor_id")) for g in rooms_m.values())
+        if not has_outdoors:
+            self._coverage_floor, self._coverage_floor_src, self._coverage_stamp = None, "inactive:no_outdoors", None
+            return
+        _calib = self.engine.data.get(DOMAIN, {}).get(DATA_CALIBRATION)
+        points = list((_calib.data.get("points") or [])) if _calib else []
+        _st = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+        _d = (_st.data if _st else {}) or {}
+        ref = float(_d.get("ref_power", DEFAULT_REF_POWER))
+        n_exp = float(_d.get("path_loss_exp", DEFAULT_PATH_LOSS_EXP))
+        stamp = (len(points), tuple(sorted(self._scanner_positions)), ref, n_exp, len(rooms_m))
+        if stamp == self._coverage_stamp:
+            return
+        self._coverage_stamp = stamp
+        floor = indoor_coverage_floor(points)
+        if floor is not None:
+            self._coverage_floor, self._coverage_floor_src = floor, f"measured:{len(points)}pts"
+            return
+        floor = modelled_coverage_floor(rooms_m, self._scanner_positions, ref, n_exp, self._floor_stack_idx)
+        self._coverage_floor = floor
+        self._coverage_floor_src = "modelled" if floor is not None else "inactive:no_data"
+
+    @staticmethod
+    def _apply_drawn_place(obj: dict[str, Any], pos: dict[str, Any] | None) -> None:
+        """Copy the drawn place onto the object: x, y and floor, and the trained model's height above that floor
+        (z_m). Only the model's place holds a height, so a spatial place, or no place, leaves the object with none
+        (Projects T0389 A199)."""
+        if pos and pos.get("x_m") is not None:
+            obj["x_m"] = pos["x_m"]
+            obj["y_m"] = pos["y_m"]
+            obj["floor_id"] = pos.get("floor_id", obj.get("floor_id", ""))
+            z = pos.get("z_m")
+            if isinstance(z, (int, float)) and not isinstance(z, bool):
+                obj["z_m"] = z
+                return
+        obj.pop("z_m", None)
+
+    @staticmethod
+    def _is_model_place(obj: dict[str, Any]) -> bool:
+        """The object sits at the trained model's 3D place: _apply_drawn_place gave it the model's height."""
+        z = obj.get("z_m")
+        return isinstance(z, (int, float)) and not isinstance(z, bool)
+
+    @staticmethod
+    def _object_floor(room: str | None, solver_floor: str | None,
+                      floor_of_room: dict[str, str], model_place: bool = False) -> str:
+        """The floor an object is on: the model's floor at the model's place, else the floor of the room it is in.
+
+        The trained model gives one 3D place, and its floor follows from its height (Projects T0389 A199). The
+        positioning work judges that place alone, not rooms, so the room does not move it to another floor.
+
+        The room is the vote's answer — the most defended output of this
+        pipeline — and the solvers' per-poll floor was a second, undefended
+        one: as evidence thinned, spatial (sticky) and k-NN (raw) took turns
+        supplying it, and the FLOOR flipped upper↔main every few polls on a
+        beacon whose ROOM never left the closet. Measured: 26 floor-change
+        events in a 55-frame capture, all but three on objects whose room did
+        not change. Away from the model's place, the solver's floor stands only
+        for an object whose room the fabric cannot place.
+        """
+        if model_place and solver_floor:
+            return solver_floor
+        return floor_of_room.get(room or "", "") or (solver_floor or "")
+
+    def _select_floor(
+        self,
+        key: str,
+        src_list: list[tuple[str, float, float, float, str]],
+        sticky: str,
+        scores: dict[str, float] | None = None,
+    ) -> str:
+        """Which floor is this device on? scores: every floor's, where the house weighs more than the loudest two
+        (_judged_floor); the guards are the same.
+
+        Scored from AGGREGATE evidence — the mean of a floor's top-2 RSSI, with
+        a lone scanner taking a small handicap. A single-strongest rule let one
+        cross-floor bleed (a scanner directly above, loud through the slab) flip
+        the whole centroid, after which the slab penalty punished the true
+        floor's scanners.
+
+        The part that was missing is a sense of HOW MUCH evidence there was.
+        The score was recomputed from scratch every poll and compared on equal
+        terms whether fifteen scanners had reported or two, with a flat +4 dB
+        nudge for the current floor as the only damping. Measured on a real
+        house: in a poll where the scanner count fell from ~15 to 4, three of
+        ten tracked objects changed floor at once, and four more changed back
+        on the next poll. Every device shares these inputs, so they move as a
+        group — which is what "the beacons jump together" looks like from the
+        outside, and it is not a per-device problem at all.
+
+        So a floor change now has to clear the same kind of bar the other two
+        stages already impose — `_SILENCE_GRACE` before RSSI decays, the vote
+        window before a room is confirmed. Two conditions, both about evidence
+        rather than about the answer:
+
+          EVIDENCE  a floor change needs this device to have heard a fair share
+                    of what it USUALLY hears. Relative, not absolute: an
+                    absolute floor cannot work here, because floor selection is
+                    only reached once at least three positioned scanners have
+                    reported, so any constant at or below three is unreachable.
+                    What separates a gap from a move is that the device heard
+                    far less than its own norm.
+          MARGIN    the challenger must beat the incumbent by `_FLOOR_SWITCH_DB`
+                    beyond the stickiness bonus, so a floor changes on a real
+                    difference rather than on noise.
+
+        With no sticky floor (a device we have never placed) the best score
+        wins outright — there is nothing to hold on to, and refusing to answer
+        would be worse than answering.
+        """
+        # What this device usually hears. Rises to a new high immediately,
+        # forgets slowly — see _FLOOR_EVIDENCE_DECAY. Updated every poll,
+        # including the thin ones, so a real reduction is eventually adopted.
+        heard = len(src_list)
+        baseline = max(self._floor_evidence.get(key, 0.0) * _FLOOR_EVIDENCE_DECAY,
+                       float(heard))
+        self._floor_evidence[key] = baseline
+
+        if scores is None:
+            scores = loudest_two((_sf, _rssi) for _src, _sx, _sy, _rssi, _sf in src_list)
+        if not scores:
+            return sticky
+
+        if sticky not in scores:
+            # Nothing to hold: either a first placement, or the sticky floor has
+            # gone completely silent and holding it would strand the device.
+            return max(scores, key=lambda f: scores[f])
+
+        challenger = max(scores, key=lambda f: scores[f])
+        if challenger == sticky:
+            return sticky
+
+        # Far less heard than this device normally hears: a gap, not a move.
+        if heard < baseline * _FLOOR_EVIDENCE_FRACTION:
+            self._spatial_debug[key] = (
+                f"floor_held:evidence {heard}<{baseline * _FLOOR_EVIDENCE_FRACTION:.1f}"
+                f" (usual {baseline:.1f})")
+            return sticky
+
+        if scores[challenger] - scores[sticky] < _FLOOR_STICKY_DB + _FLOOR_SWITCH_DB:
+            self._spatial_debug[key] = (
+                f"floor_held:margin {scores[challenger] - scores[sticky]:.1f}dB"
+                f"<{_FLOOR_STICKY_DB + _FLOOR_SWITCH_DB:.1f}")
+            return sticky
+        return challenger
+
+    def _smooth_room(
+        self,
+        key: str,
+        addr: str,
+        addr_src_rssi: dict[str, dict[str, float]],
+        source_to_area: dict[str, str],
+        vote_window: int = _VOTE_WINDOW,
+        vote_threshold: int = _VOTE_THRESHOLD,
+        source_to_floor: dict[str, str] | None = None,
+        fabric_rooms: set[str] | None = None,
+        now: float | None = None,
+    ) -> str | None:
+        """Run one poll cycle of the full smoothing pipeline for a single BLE device.
+
+        Pipeline stages executed in order:
+          1. Kalman filter — smooth raw RSSI per (device, scanner) pair
+          2. Gaussian room scoring — convert smoothed RSSI to distance-weighted
+             room scores, with hysteresis to prevent boundary flickering
+          3. Floor stickiness — require extra margin for cross-floor transitions
+          4. Adaptive blend — mix in learned fingerprint similarity (if enabled)
+          5. k-NN override — use calibration fingerprints when confident enough
+          6. Majority vote — temporal window for final room confirmation
+
+        Args:
+            key: Object key (used for vote state and confidence tracking)
+            addr: Kalman state key (canonical address or UUID for iBeacons)
+            addr_src_rssi: Full {addr: {source: rssi}} map for this poll cycle
+            source_to_area: {scanner_source: HA_area_name}
+            vote_window / vote_threshold: Dynamic sizing from room_change_delay_s
+            source_to_floor: {scanner_source: floor_id} for cross-floor logic
+            fabric_rooms: Room names from fabric geometry (tie-breaking)
+            now: the poll's time (monotonic seconds); a replay passes the
+                recorded time, so a dwell is measured in the recording's
+                seconds, not in how fast the replay runs. Default: now.
+            (Map-centric parameters removed — fabric is the sole authority)
+
+        Returns the confirmed (stable) room name, or None if not yet established.
+        Side-effects: updates self._room_confidence, _rssi_margin_confidence,
+        _knn_position, _confirmed_room, and _room_votes for this key.
+        """
+        # Normalize optional maps once — spot guards existed at most (not
+        # all) access sites; a None source_to_floor crashed the
+        # _scanners_per_floor loop below.
+        source_to_floor = source_to_floor or {}
+        _t_now = time.monotonic() if now is None else float(now)
+        # Phase 1/2: resolve ModelStore for fabric adjacency + metre thresholds
+        _model = self.engine.data.get(DOMAIN, {}).get(DATA_MODEL)
+
+        # Build room→floor lookup for outdoor/floor logic
+        _room_to_floor: dict[str, str] = {}
+        if source_to_floor:
+            for _src2, _area2 in source_to_area.items():
+                _fl2 = source_to_floor.get(_src2)
+                if _fl2 and _area2 not in _room_to_floor:
+                    _room_to_floor[_area2] = _fl2
+
+        # Count scanners per floor (for isolated scanner detection)
+        _scanners_per_floor: dict[str, int] = {}
+        for _src2 in source_to_area:
+            _fl2 = source_to_floor.get(_src2, "")
+            if _fl2:
+                _scanners_per_floor[_fl2] = _scanners_per_floor.get(_fl2, 0) + 1
+
+        live_srcs = addr_src_rssi.get(addr, {})
+
+        # ── Stage 1: Kalman-filtered RSSI per source ─────────────────────────
+        if addr not in self._ema_rssi:
+            self._ema_rssi[addr] = {}
+        if addr not in self._kalman_p:
+            self._kalman_p[addr] = {}
+        ema = self._ema_rssi[addr]
+        kp  = self._kalman_p[addr]
+
+        # Read Q/R from settings (allows runtime tuning without restart)
+        try:
+            _st = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+            _d = (_st.data if _st else {}) or {}
+            _Q = float(_d.get("kalman_q", _KALMAN_Q))
+            _R = float(_d.get("kalman_r", _KALMAN_R))
+        except Exception:
+            _QUIET_COUNTS["presence:smooth_kalman_settings"] += 1
+            _Q = _KALMAN_Q
+            _R = _KALMAN_R
+        # Process noise accumulates per unit TIME — scale Q with the poll
+        # interval (tuned at the historical 10 s poll) so filter lag stays
+        # constant when the user changes presence_poll_interval_s.
+        _poll_s = max(1.0, self.update_interval.total_seconds())
+        _Q = _Q * (_poll_s / 10.0)
+
+        # positioning_stay_put: has the signal changed, or is it ordinary noise? None when off.
+        # Of the house's own devices only: nobody looks at a passer-by's room.
+        _still = (self._still_step(key, live_srcs, _R)
+                  if self._choice_on("positioning_stay_put") and self.is_identified_object(key) else None)
+        _kept_floor = ""        # the floor a settled device's room is kept on, where this poll judged one
+
+        if addr not in self._silence_miss:
+            self._silence_miss[addr] = {}
+        _miss = self._silence_miss[addr]
+
+        def _p_now(src: str) -> float:
+            # The held value is as old as the polls the scanner had nothing
+            # new: its uncertainty grew by Q for each, so the first reading
+            # after a quiet spell counts for more.
+            return kp.get(src, _R) + _Q * _miss.get(src, 0)
+
+        def _jump(src: str, rssi: float) -> float:
+            # How far a reading is from the estimate, in standard deviations
+            # of the estimate plus the measurement noise.
+            _rs = _R * 0.25 if src.startswith("espresense_") else _R
+            return (rssi - ema[src]) / math.sqrt(_p_now(src) + _rs)
+
+        # Far stronger than the noise allows at some scanner: the device came
+        # closer to it, so it moved. BLE noise is lopsided — a multipath fade
+        # takes 10 dB off a reading, nothing adds 10 dB — so a reading that far
+        # ABOVE the estimate is movement and is followed at once, and so is a
+        # drop that size elsewhere in the same poll (the scanner it walked away
+        # from). A drop alone may be a fade and keeps the ordinary gain.
+        _moved = any(src in ema and _jump(src, rssi) > _RISE_SIGMAS for src, rssi in live_srcs.items())
+        _first_heard = {src for src in live_srcs if src not in ema}
+
+        # Kalman update for sources that reported this poll.
+        # K (Kalman gain) adapts automatically: high P (uncertainty) → K≈1
+        # (trust new measurement); low P → K≈0 (trust existing estimate).
+        for src, rssi in live_srcs.items():
+            # ESPresense readings are already filtered at the node — trust
+            # them more (lower measurement noise) instead of double-smoothing
+            # with the same R as raw proxy advertisements.
+            _r_src = _R * 0.25 if src.startswith("espresense_") else _R
+            if src in ema:
+                p = _p_now(src)
+                K = p / (p + _r_src)                    # Kalman gain
+                _nu = rssi - ema[src]
+                _z = _jump(src, rssi)
+                if _moved and abs(_z) > _RISE_SIGMAS:
+                    K = max(K, _RISE_GAIN)
+                elif _z < -_FADE_SIGMAS:
+                    # A drop with no move behind it: most likely a fade. It
+                    # counts, but only as far as a drop the noise allows.
+                    _nu = -_FADE_SIGMAS * math.sqrt(p + _r_src)
+                ema[src] = ema[src] + K * _nu           # state update
+                kp[src] = (1.0 - K) * p + _Q            # covariance update
+            else:
+                ema[src] = rssi   # first observation — seed directly
+                kp[src] = _r_src  # initialize at max uncertainty
+
+        # Decay sources that did NOT report.  BLE advertisements are probabilistic
+        # — a scanner can miss 1-2 polls even when the device is stationary nearby.
+        # To prevent phantom room switches from normal BLE jitter, we only start
+        # decaying after a source has been silent for _SILENCE_GRACE consecutive
+        # polls.  This means a single missed advertisement doesn't affect scoring.
+        #
+        # Total silence (no scanners reporting) uses a gentler -95 dBm target;
+        # partial silence (some scanners active = possible movement) uses -100 dBm.
+        # ~20 s of silence before decay starts, expressed in polls at the
+        # current interval (2 at the historical 10 s poll, 4 at 5 s)
+        _SILENCE_GRACE = max(1, round(20.0 / _poll_s))
+        # ...or longer for a scanner that goes longer between adverts from
+        # this device. A proxy left at ESPHome's default scan window catches
+        # about one advert in ten, so 20-60 s without one is normal while the
+        # device sits beside it; counting that as silence decayed the room's
+        # own scanner and moved a still device next door. Silence is now
+        # judged against the longest gaps this scanner has had lately
+        # (_SILENCE_GAPS times them, up to _SILENCE_CAP_S). A device that
+        # really leaves shows up elsewhere: that ends the grace at once (the
+        # move rule below), so a long grace does not hold a departure.
+        _gaps = self._advert_gap.setdefault(addr, {})
+        _grace_cap = max(_SILENCE_GRACE, round(_SILENCE_CAP_S / _poll_s))
+
+        def _grace(src: str) -> int:
+            _g = _gaps.get(src, 0.0)
+            if _g <= 1.0:                      # heard every poll: the plain grace
+                return _SILENCE_GRACE
+            return max(_SILENCE_GRACE, min(_grace_cap, math.ceil(_SILENCE_GAPS * _g)))
+
+        _all_silent = len(live_srcs) == 0 and len(ema) > 0
+        _decay_target = -95.0 if _all_silent else _EMA_SILENCE_DBM
+
+        # Reset miss counter for sources that reported this poll, after
+        # noting how many polls this advert came after: a slowly fading
+        # record of the longest gap.
+        for src in live_srcs:
+            _gap = _miss.pop(src, 0) + 1
+            if src not in _first_heard:        # a first reading follows no gap
+                _gaps[src] = max(float(_gap), _gaps.get(src, 0.0) * _SILENCE_GAP_FADE)
+
+        for src in list(ema):
+            if src not in live_srcs:
+                _miss[src] = _miss.get(src, 0) + 1
+                # The grace holds a scanner's last reading on the assumption
+                # that the device is where it was. It has just moved (above):
+                # a held reading now says where it WAS, so the grace is over
+                # for every scanner with nothing new.
+                if _moved:
+                    _miss[src] = max(_miss[src], _grace(src))
+                if _miss[src] < _grace(src):
+                    continue  # grace period — hold RSSI steady, don't decay
+                # Hard cap: the all-silent decay target (-95) sits ABOVE the
+                # -98 prune threshold, so entries asymptotically approach -95
+                # and were never pruned.  ~5 min of silence is decisive.
+                if _miss[src] >= max(6, round(300.0 / _poll_s)):
+                    del ema[src]
+                    kp.pop(src, None)
+                    _miss.pop(src, None)
+                    _gaps.pop(src, None)
+                    continue
+                p = kp.get(src, _R)
+                K = p / (p + _R)
+                ema[src] = ema[src] + K * (_decay_target - ema[src])
+                kp[src] = (1.0 - K) * p + _Q
+                if ema[src] < _EMA_PRUNE_DBM:
+                    del ema[src]
+                    kp.pop(src, None)
+                    _miss.pop(src, None)
+                    _gaps.pop(src, None)
+
+        # Live subset: only sources that reported THIS poll.  Synthetic
+        # hold/decay values stay in `ema` for room-score hysteresis and
+        # display, but must not feed fingerprint (k-NN/RF) or adaptive
+        # queries as if they were real measurements.
+        _live_ema = {s: v for s, v in ema.items() if _miss.get(s, 0) == 0}
+        # The model's query: the live subset, and each receiver whose last real reading its grace still holds.
+        _knn_query = ({s: v for s, v in ema.items() if _miss.get(s, 0) < _grace(s)} if _KNN_QUERY_HELD
+                      else dict(_live_ema))
+
+        # ── Stage 1.5 prep: read path-loss model parameters ────────────────
+        # ref_power: RSSI at 1 meter (typically -59 to -65 dBm)
+        # path_loss_exp: environment factor (2.0 = free space, 3-4 = indoors)
+        try:
+            _st_pl = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+            _d_pl  = (_st_pl.data if _st_pl else {}) or {}
+            _ref   = float(_d_pl.get("ref_power",    DEFAULT_REF_POWER))
+            _n_exp = float(_d_pl.get("path_loss_exp", DEFAULT_PATH_LOSS_EXP))
+            _floor_on = bool(_d_pl.get("adaptive_floor_detection", False))
+            _dev_h = max(0.0, min(3.0, float(_d_pl.get("assumed_device_height_m", 1.0))))
+        except Exception:
+            _QUIET_COUNTS["presence:smooth_path_loss_settings"] += 1
+            _ref   = DEFAULT_REF_POWER
+            _n_exp = DEFAULT_PATH_LOSS_EXP
+            _floor_on = False
+            _dev_h = 1.0
+
+        # ── Room scoring ──────────────────────────────────────────────────
+        # Two scoring paths:
+        #   A) Spatial: when scanner positions + room geometry are available,
+        #      estimate the device's (x, y) via inverse-distance-weighted
+        #      centroid of scanner positions, then check which room polygon
+        #      contains that point.  This is true indoor positioning — it
+        #      works even for rooms without a dedicated scanner.
+        #   B) Fallback: strongest effective RSSI per room (original method).
+        # Both paths feed into the same hysteresis + vote pipeline below.
+        candidate: str | None = None
+        rssi_margin_confidence: float = 0.0
+        room_scores: dict[str, float] = {}
+        _spatial_xy: tuple[float, float, str] | None = None  # (x_m, y_m, floor_id)
+        _spatial_candidate: str | None = None  # room from geometry check
+        _tight_from: list[float] | None = None  # the guess a robot room correction moved (robot_tighten.py)
+        _cur_confirmed = self._confirmed_room.get(key)
+
+        # ── Outside, by the site's coverage envelope ─────────────────────────
+        # Strongest FRESH reading against the floor the site learned about
+        # itself. Below it, no scanner hears this device well enough for it to
+        # be inside the covered building; if an outdoor scanner hears it, that
+        # scanner's area is the answer and the indoor solve is not run — an x/y
+        # for an outdoor device from indoor scanners is a centroid inside the
+        # house, which is exactly how a parked vehicle came to live in a
+        # closet. Without outdoor evidence the rule changes nothing.
+        _live_fresh = {s_: v_ for s_, v_ in ema.items() if _miss.get(s_, 0) < _grace(s_)}
+        _best_live = max(_live_fresh.values()) if _live_fresh else None
+        # Decide from the trailing window, not this poll. A scanner dropping out
+        # of the silence grace takes the instantaneous max down with it, and the
+        # rule cannot tell that from the device leaving — see coverage_evidence.
+        # The window is a duration; how many polls that is depends on this
+        # install's poll rate, which the user can set.
+        _cov_hist, _best_recent = coverage_evidence(
+            self._coverage_hist.get(key), _best_live,
+            window=coverage_window_polls(self.update_interval.total_seconds()
+                                         if self.update_interval else None),
+        )
+        self._coverage_hist[key] = _cov_hist
+        _outside = outside_by_coverage(_best_recent, self._coverage_floor, self._outside_by_cov.get(key, False))
+        self._outside_by_cov[key] = _outside
+        _outside_area: str | None = None
+        if _outside:
+            _outside_area = outdoor_attribution(_live_fresh, source_to_area, source_to_floor or {})
+            # The verdict is made from `_best_recent`, so that is what this line
+            # reports. `_best_live` is a SEPARATE fact — what was heard THIS
+            # poll — and it is None whenever nothing was heard inside the
+            # silence grace. Since the rule stopped being decided by one poll,
+            # "outside and silent right now" is a normal state, not an
+            # impossible one, and the string has to be able to say it.
+            _live_txt = "silent" if _best_live is None else f"{_best_live:.0f}"
+            self._spatial_debug[key] = (
+                f"outside_by_coverage:best={_live_txt},recent={_best_recent:.0f},"
+                f"floor={self._coverage_floor:.0f},"
+                f"area={_outside_area or 'none'}"
+            )
+        if ema:
+            # RSSI margin confidence (for entity attributes)
+            sorted_vals = sorted(ema.values(), reverse=True)
+            if len(sorted_vals) >= 2:
+                # 15.0 dBm is the best-vs-second-best scanner gap treated as
+                # fully (1.0) confident; confidence tapers linearly to 0.0 as
+                # the gap closes. No empirical derivation for this figure is
+                # recorded in history or elsewhere in this file.
+                rssi_margin_confidence = round(
+                    min(1.0, max(0.0, (sorted_vals[0] - sorted_vals[1]) / 15.0)), 2
+                )
+            else:
+                rssi_margin_confidence = 1.0
+
+            # ── Path A: spatial positioning via weighted centroid ─────────
+            # Requires ≥3 scanners with known positions and live RSSI.
+            # Converts RSSI → distance via path-loss model, then computes
+            # inverse-distance² weighted centroid of scanner positions.
+            if not (self._use_metres and self._scanner_positions and _model) and not _outside:
+                self._spatial_debug[key] = f"disabled:metres={self._use_metres},pos={len(self._scanner_positions)},model={bool(_model)}"
+            # Below the coverage floor the indoor solve does not run at all:
+            # an x/y from readings weaker than any indoor calibration ever
+            # produced is a centroid inside the house, whatever the device is
+            # doing outside it. Path B (strongest scanner) still names the
+            # nearest room, and obj.outside says what that room is worth.
+            if self._use_metres and self._scanner_positions and _model and not _outside:
+                # Collect scanners with known positions.  A source is excluded
+                # once it is DECAYING — not merely because it missed a poll.
+                #
+                # The principle behind the old rule was right: a decayed value
+                # is synthetic and must not steer the estimate.  It was applied
+                # one stage too early.  Within the grace window the Kalman
+                # stage above holds the last REAL measurement unchanged (see
+                # `if _miss[src] < _SILENCE_GRACE: continue` — it holds, it
+                # does not fabricate); only past the window does it start
+                # pulling the value toward the silence target.  Dropping an
+                # anchor on its first missed poll therefore discarded a genuine
+                # measurement that the stage before had deliberately preserved,
+                # and the two stages contradicted each other inside one
+                # function.
+                #
+                # The cost was not subtle.  BLE advertisements are
+                # probabilistic, so scanners miss polls constantly and every
+                # device loses the SAME scanner on the SAME poll — the anchor
+                # set changes for all of them at once and they move as a group,
+                # in whichever part of the house that scanner anchors.
+                # Measured with the capture harness: a poll where the heard
+                # count fell from ~15 to 4 moved three of ten tracked objects,
+                # and four more moved back on the recovery poll.
+                _src_list: list[tuple[str, float, float, float, str]] = []
+                for _src, _rssi in ema.items():
+                    if _miss.get(_src, 0) >= _grace(_src):
+                        continue
+                    _sp = self._scanner_positions.get(_src)
+                    if not _sp:
+                        continue
+                    _src_list.append((_src, _sp[0], _sp[1], _rssi, _sp[2]))
+
+                if len(_src_list) < 3:
+                    self._spatial_debug[key] = f"need_3_pos_scanners:got_{len(_src_list)}_of_{len(ema)}_ema"
+                if len(_src_list) >= 3:
+                    _fl_sticky = self._device_floor.get(key) or _room_to_floor.get(_cur_confirmed or "", "")
+                    # The room's floor decided on its own (positioning_room_floor, off by default): the solve then
+                    # holds its OWN last floor, not the room's, so it picks its receivers as it always did.
+                    _rf_on = self._room_floor_setting() and _still is None
+                    if _rf_on:
+                        _fl_sticky = self._solve_floor.get(key) or _fl_sticky
+                    # The house's own weighing is worked out for its own devices only: a street's passers-by cost too much.
+                    _weigh = self._floor_house is not None and self.is_identified_object(key)
+                    if _still is None and not _weigh:
+                        _best_floor = self._select_floor(key, _src_list, _fl_sticky)
+                    else:
+                        _best_floor = self._judged_floor(key, _src_list, _fl_sticky, _still, _weigh)
+                        _kept_floor = _still["floor"] if _still is not None else ""
+
+                    # Cross-floor scanners take a slab penalty per SLAB CROSSED
+                    # (issue #54), and — the part that matters for accuracy —
+                    # they only join the x/y solve when the chosen floor cannot
+                    # solve on its own.
+                    #
+                    # A scanner one storey away hears the device THROUGH the
+                    # slab. Its RSSI says something about which floor the
+                    # device is on and almost nothing about where on that floor
+                    # it is: the path went mostly vertical, and the slab
+                    # penalty is a single average number standing in for
+                    # concrete, joists, ducting and whatever furniture is
+                    # stacked over the ceiling. Feeding those readings into a
+                    # horizontal centroid as if they were on-floor ranges is
+                    # what let two garage scanners at -74 drag a device that
+                    # its own closet scanner heard at -63 down a storey and
+                    # into a point outside every room. Position wandered while
+                    # the room vote — which never used them that way — stayed
+                    # put. So the on-floor set solves position whenever it can;
+                    # cross-floor readings are the fallback for a floor too
+                    # thinly covered to solve alone, not a routine input.
+                    _SLAB_PENALTY_DB = 10.0  # dBm penalty per slab crossed
+                    _dev_floor_idx = self._floor_stack_idx.get(_best_floor)
+
+                    def _slabs_crossed(_sf: str) -> int:
+                        if _sf == _best_floor:
+                            return 0
+                        _si = self._floor_stack_idx.get(_sf)
+                        if _si is None or _dev_floor_idx is None:
+                            return 1  # unknown stacking — legacy flat penalty
+                        return abs(_si - _dev_floor_idx)
+
+                    # Assumed device height: carry height above the estimated
+                    # floor's walking surface (pocketed phone ~1.0 m).
+                    # A pinned device whose height is known sits at it (self._pin_heights).
+                    _dev_abs_z = self._floor_bases.get(_best_floor, 0.0) + self._pin_heights.get(key, _dev_h)
+                    # ESPresense nodes publish a node-calibrated distance —
+                    # use it directly instead of the global path-loss model.
+                    # Slab penalty translates to distance space as a
+                    # multiplier (d ∝ 10^(-rssi/(10n))).
+                    _es_direct_raw = self._espresense_dist.get(addr) or {}
+                    _cf_mult = 10.0 ** (_SLAB_PENALTY_DB / (10.0 * _n_exp))
+                    _es_direct: dict[str, float] = {}
+                    _all_scanners: list[tuple[str, float, float, float, float]] = []
+                    _on_floor: list[tuple[str, float, float, float, float]] = []
+                    for _src, _sx, _sy, _rssi, _sf in _src_list:
+                        _n_slabs = _slabs_crossed(_sf)
+                        if _src in _es_direct_raw:
+                            _es_direct[_src] = _es_direct_raw[_src] * (_cf_mult ** _n_slabs)
+                        _adj_rssi = _rssi - _SLAB_PENALTY_DB * _n_slabs
+                        # Vertical offset scanner ↔ device, for slant→horizontal
+                        # correction (falls back to the legacy 2.4 m default z).
+                        _dz = self._scanner_abs_z.get(_src, 2.4) - _dev_abs_z
+                        _entry = (_src, _sx, _sy, _adj_rssi, _dz)
+                        _all_scanners.append(_entry)
+                        if _n_slabs == 0:
+                            _on_floor.append(_entry)
+
+                    # On-floor scanners solve position when there are enough of
+                    # them; the cross-floor set is only admitted when there are
+                    # not. Three is the solve's own minimum (below it there is
+                    # no plane to fit), so the fallback engages exactly when
+                    # the on-floor evidence could not have produced a position
+                    # by itself.
+                    if len(_on_floor) >= 3:
+                        _all_scanners = _on_floor
+
+                    if len(_all_scanners) >= 2:
+                        # The device's own strength at 1m (tx_strength.py, ESPresense's order): its own value, an
+                        # iBeacon's advertised one, its type's, its TX Power Level added to the house's, or the
+                        # house's. As a difference from the house's strength, added to every receiver's own value.
+                        _tx_obj = dict(self._known_objs.get(key) or {})
+                        if _tx_obj.get("tx_power") is None and self._addr_tx_power.get(addr) is not None:
+                            _tx_obj["tx_power"] = self._addr_tx_power[addr]
+                        _dev_1m, _dev_src = _tx_strength.strength(_tx_obj, key, _ref, self._tx_1m)
+                        _dev_db = _dev_1m - _ref
+                        _k_cell = [1.0]   # the distance scale of kind "scale" (below), 1 for every other kind
+
+                        # ── Two-pass IDW centroid with RF barrier correction ──
+                        def _scanner_dists(scanners, ref_pt=None):
+                            """Per-scanner HORIZONTAL distance estimates (metres).
+
+                            RSSI (and node-calibrated distance) measures the
+                            SLANT range; the centroid/WLS solve in the
+                            horizontal plane, so the vertical offset is
+                            deducted: d_h = sqrt(d² − dz²).  A ceiling scanner
+                            directly overhead reads d≈2.4 m but d_h≈0 — the
+                            2D code pushed the estimate 2.4 m sideways.
+                            """
+                            _out: list[tuple[float, float, float]] = []
+                            for _s_src, _sx, _sy, _rssi, _dz in scanners:
+                                _att = 0.0
+                                if ref_pt and self._rf_barriers:
+                                    _att = _barrier_attenuation(
+                                        _sx, _sy, _best_floor,
+                                        ref_pt[0], ref_pt[1], _best_floor,
+                                        self._rf_barriers,
+                                    )
+                                # Strength at 1m / exponent: the receiver's own numbers from calibration
+                                # where it has them, else the settings', each with the device's own
+                                # difference from the house's strength.
+                                _fit = self._pl_fits.get(_s_src)
+                                if _fit:
+                                    _ref_s = float(_fit.get("rssi_1m", _ref)) + _dev_db
+                                    _n_s = float(_fit.get("n", _n_exp))
+                                else:
+                                    _ref_s = _ref + _dev_db
+                                    _n_s = _n_exp
+                                _dd = _es_direct.get(_s_src)
+                                if _dd is not None:
+                                    # Node distance includes wall attenuation →
+                                    # overestimated; correct in distance space.
+                                    _d = _dd * (10.0 ** (-_att / (10.0 * _n_s)))
+                                else:
+                                    # A wall makes measured RSSI weaker than free
+                                    # space; recover the geometric distance by
+                                    # ADDING the attenuation back (the old -=
+                                    # doubled the through-wall error instead).
+                                    _d = 10.0 ** ((_ref_s - (_rssi + _att)) / (10.0 * _n_s))
+                                # The device's own strength (radio model kind "scale", tx_scale.py): a scale k on
+                                # every distance, solved per device below. 1 elsewhere.
+                                _d = _d / _k_cell[0]
+                                _d_slant = _d
+                                _d = _slant_to_horizontal(_d, _dz)
+                                _out.append((
+                                    _sx, _sy,
+                                    max(0.3, min(_d, self._max_range_m)),
+                                    _range_weight(_d, _d_slant),
+                                ))
+                            return _out
+
+                        def _idw_centroid(scanners, ref_pt=None):
+                            _wx = 0.0; _wy = 0.0; _wt = 0.0
+                            for _sx, _sy, _d, _w in _scanner_dists(scanners, ref_pt):
+                                _wx += _sx * _w
+                                _wy += _sy * _w
+                                _wt += _w
+                            return (_wx / _wt, _wy / _wt) if _wt > 0 else None
+
+                        # Kind "scale" (tx_scale.py, ESPresense Companion's scale): each device's own strength,
+                        # solved beside its place. The scales one step either side of the device's last one are
+                        # tried (every scale on its first solve), each placed as below, and the one with the least
+                        # error is kept for this solve and the next.
+                        _k_cell[0] = 1.0
+                        if self._radio_kind == "scale" and len(_all_scanners) >= 3:
+                            def _place_at(_k):
+                                _k_cell[0] = _k
+                                _q = _idw_centroid(_all_scanners)
+                                if not _q:
+                                    return None, []
+                                if self._rf_barriers:
+                                    _q = _idw_centroid(_all_scanners, ref_pt=_q) or _q
+                                _m = _scanner_dists(_all_scanners, ref_pt=_q if self._rf_barriers else None)
+                                _qx, _qy = _wls_refine(_q[0], _q[1], _m)
+                                if _position_sigma_m(_qx, _qy, _m) > _POSITION_MAX_SIGMA_M:
+                                    _qx, _qy = _q
+                                _k_cell[0] = 1.0
+                                _pairs = []
+                                for (_s_src, _sx, _sy, _rssi, _dz), (_mx, _my, _md, _mw) in zip(
+                                        _all_scanners, _scanner_dists(_all_scanners, ref_pt=(_qx, _qy) if self._rf_barriers else None)):
+                                    _pairs.append((math.sqrt((_qx - _sx) ** 2 + (_qy - _sy) ** 2 + _dz * _dz),
+                                                   math.sqrt(_md * _md + _dz * _dz)))
+                                return (_qx, _qy), _pairs
+                            _k_prev = self._tx_k.get(key)
+                            _k_xy, _k_best = _tx_scale.best(
+                                _place_at, _tx_scale.near(_k_prev) if _k_prev else _tx_scale.SCALES)
+                            self._tx_k[key] = _k_best
+                            _k_cell[0] = _k_best
+                        _p1 = _idw_centroid(_all_scanners)
+                        if _p1:
+                            _p2 = _idw_centroid(_all_scanners, ref_pt=_p1) if self._rf_barriers else _p1
+                            _est_x, _est_y = _p2 or _p1
+                            # ── WLS multilateration refinement ────────────
+                            # The IDW centroid cannot leave the receivers'
+                            # convex hull and snaps toward the strongest one.
+                            # Gauss-Newton over the same distances, seeded by
+                            # the centroid, can place the tag between or
+                            # outside receivers (3+ ranges constrain a point).
+                            if len(_all_scanners) >= 3:
+                                _meas = _scanner_dists(
+                                    _all_scanners,
+                                    ref_pt=(_est_x, _est_y) if self._rf_barriers else None,
+                                )
+                                _rx, _ry = _wls_refine(_est_x, _est_y, _meas)
+                                # A least-squares solve returns a point whether
+                                # or not the geometry determines one. That is
+                                # the flaw, and it is in the ESTIMATOR, not in
+                                # where the point landed: when every receiver
+                                # lies in roughly one direction the residual is
+                                # flat along it, the minimiser slides out, and
+                                # there is no evidence out there to pull it
+                                # back. A beacon cannot be triangulated into a
+                                # region no receiver can see past.
+                                #
+                                # It was "fixed" with a bounding box, which is
+                                # neither the building nor the evidence. The
+                                # estimator now reports its own uncertainty —
+                                # the covariance of the fit — and an estimate
+                                # that is not determined is not a position.
+                                # The seed, a convex combination of receiver
+                                # positions, is what the evidence supports.
+                                _sigma = _position_sigma_m(_rx, _ry, _meas)
+                                _sigma_note = ""
+                                if _sigma <= _POSITION_MAX_SIGMA_M:
+                                    _est_x, _est_y = _rx, _ry
+                                else:
+                                    # The ranges do not determine a point
+                                    # there. The seed is "somewhere among
+                                    # these radios", which is all the
+                                    # evidence actually says.
+                                    # Recorded on the line the poll actually
+                                    # publishes. Written here on its own it was
+                                    # overwritten by the "computed:" assignment
+                                    # a few statements below, so the gate could
+                                    # fire on every poll and never be seen.
+                                    _sigma_note = (
+                                        f"|wls_undetermined:sigma={_sigma:.1f}m"
+                                        f"@({_rx:.1f},{_ry:.1f})"
+                                    )
+                            # Smooth BEFORE the room decision — the raw
+                            # per-poll estimate jitters across polygon
+                            # boundaries; the room lookup must see the same
+                            # stabilized position the user sees on the map.
+                            # With the room's floor on its own the published floor can differ from the
+                            # solve's: the filter starts afresh when the SOLVE's floor changes.
+                            if _rf_on:
+                                _prev_sp_fl = self._solve_floor.get(key)
+                                self._solve_floor[key] = _best_floor
+                            else:
+                                _prev_sp_fl = (self._spatial_position.get(key) or {}).get("floor_id")
+                            if _prev_sp_fl and _prev_sp_fl != _best_floor:
+                                self._spatial_smooth_xy.pop(key, None)  # floor change → fresh state
+                            # Keep the filter state so a rejected solve can be
+                            # rolled back out of it — see below.
+                            _smooth_before = self._spatial_smooth_xy.get(key)
+                            _est_x, _est_y = self._ab_smooth_xy(
+                                self._spatial_smooth_xy, key, _est_x, _est_y
+                            )
+                            self._spatial_debug[key] = (
+                                f"computed:({_est_x:.1f},{_est_y:.1f})@{_best_floor}"
+                                + (_sigma_note if len(_all_scanners) >= 3 else "")
+                            )
+
+                            # The floor the room is named on (and so the floor shown): the solve's, unless the
+                            # room's floor is decided on its own. Then the robot's room corrections, when on
+                            # (robot_tighten.py): a shift of the smoothed guess only, the filter untouched.
+                            _room_fl = _best_floor
+                            if _rf_on:
+                                _room_fl = self._room_floor_pick(key, _src_list, _best_floor)
+                                if _room_fl != _best_floor:
+                                    self._spatial_debug[key] += f"|room_floor={_room_fl}"
+                            _moved = self._tighten_xy(_model, _room_fl, _est_x, _est_y)
+                            if _moved is not None:
+                                _tight_from = [round(_est_x, 3), round(_est_y, 3)]
+                                _est_x, _est_y = _moved
+                                self._spatial_debug[key] += "|tightened"
+
+                            _geo_room = _model.beacon_room_from_geometry(
+                                _est_x, _est_y, _room_fl
+                            )
+                            _in_building = _fabric_truth.inside_building_footprint(
+                                _est_x, _est_y, self._floor_rooms.get(str(_room_fl or "main"))
+                            )
+                            # Hysteresis, as the strongest-scanner path has in
+                            # dB: a position only just over the line into the
+                            # next room is still the room it is in. A still
+                            # device's solved position wanders a metre or two
+                            # with the noise, and with no margin every wander
+                            # across a wall was a vote for next door.
+                            # (positioning_stay_put: a settled device's votes are
+                            # judged together, which is margin enough. With both,
+                            # one shown in the wrong room by a wall stayed there.)
+                            if (_geo_room and _cur_confirmed and _geo_room != _cur_confirmed
+                                    and not (_still is not None and _still_watch.settled(_still))):
+                                _fl_rooms = self._floor_rooms.get(str(_room_fl or "main")) or {}
+                                _d_cur = _fabric_truth.room_distance_m(
+                                    _fl_rooms.get(_cur_confirmed), _est_x, _est_y)
+                                if _d_cur is not None and _d_cur < _spatial_hyst_m(
+                                        _fl_rooms.get(_geo_room), _fl_rooms.get(_cur_confirmed)):
+                                    self._spatial_debug[key] += f">{_geo_room}(held:{_d_cur:.1f}m)"
+                                    _geo_room = _cur_confirmed
+                            if _geo_room:
+                                # Inside a drawn room: position AND room.
+                                _spatial_xy = (_est_x, _est_y, _room_fl)
+                                _spatial_candidate = _geo_room
+                                self._spatial_debug[key] += f">{_geo_room}"
+                            elif _in_building:
+                                # Inside the footprint but in no drawn room —
+                                # a hallway, a landing, a stairwell. That is a
+                                # real place in the house, so the POSITION
+                                # stands; only the room name is left to RSSI
+                                # scoring, which uses every scanner rather than
+                                # just the positioned ones.
+                                _spatial_xy = (_est_x, _est_y, _room_fl)
+                                self._spatial_debug[key] += ">between_rooms"
+                            else:
+                                # The solve landed OUTSIDE THE BUILDING — not
+                                # merely between rooms, but beyond the union of
+                                # them plus a tolerance. That is a FAILED SOLVE,
+                                # not a position.
+                                #
+                                # This used to reject the point as evidence for
+                                # the ROOM — correctly, RSSI scoring decides
+                                # instead — and then publish its coordinates
+                                # anyway. The same computation was distrusted
+                                # for the room and trusted for the x/y in the
+                                # same breath, so a device got a sensible room
+                                # and was DRAWN in a field: "computed:(3.8,
+                                # -13.2)@main>NO_GEOMETRY_HIT" on a car that
+                                # had not moved.
+                                #
+                                # Leaving _spatial_xy unset routes this into
+                                # the hold branch below, which already handles
+                                # "no solve this poll" properly: keep the last
+                                # good position for the grace window, then drop
+                                # it honestly. A gap in the evidence is not
+                                # evidence of movement.
+                                #
+                                # The filter state is rolled back too — a point
+                                # we refuse to publish must not drag the next
+                                # good solve toward itself.
+                                if _smooth_before is None:
+                                    self._spatial_smooth_xy.pop(key, None)
+                                else:
+                                    self._spatial_smooth_xy[key] = _smooth_before
+                                self._spatial_debug[key] += ">OUTSIDE_FOOTPRINT>held"
+                        else:
+                            self._spatial_debug[key] = "idw_returned_none"
+
+            # ── Path B: RSSI-based room scoring (always computed) ────────
+            # This provides the fallback and also feeds the debug log.
+            # Scanners silent past the hold grace carry DECAYED synthetic
+            # values — those must not vote against live signals (the spatial
+            # path already excludes non-reporting scanners; this is the same
+            # discipline, softened to tolerate normal BLE advertisement loss:
+            # a held-fresh value inside the grace still votes). One window,
+            # the same one the RSSI stage holds through.
+            for _src, _rssi in ema.items():
+                if _miss.get(_src, 0) > _grace(_src):
+                    continue
+                _room = source_to_area.get(_src)
+                if not _room:
+                    continue
+                _eff_rssi = _rssi
+                # Cross-floor attenuation
+                if _floor_on and source_to_floor:
+                    _src_fl = source_to_floor.get(_src, "")
+                    _room_fl = _room_to_floor.get(_room, "")
+                    if _src_fl and _room_fl and _src_fl != _room_fl:
+                        _applied_floor_atten = False
+                        try:
+                            _ad_s = self.engine.data.get(DOMAIN, {}).get(DATA_ADAPTIVE)
+                            if _ad_s:
+                                _learned_delta = _ad_s.learned_floor_attenuation(_room_fl, _src_fl)
+                                if _learned_delta is not None and self._learned_ok(_room):
+                                    _eff_rssi += _learned_delta
+                                    _applied_floor_atten = True
+                        except Exception as _fl_err:
+                            _QUIET_COUNTS["presence:smooth_floor_attenuation"] += 1
+                            _LOGGER.debug("Floor attenuation error: %s", _fl_err)
+                        if not _applied_floor_atten:
+                            _eff_rssi -= 10.0  # default cross-floor penalty
+                # A scanner's reliability figure is not applied here. A
+                # scanner under 0.8 had up to 5 dB taken off its reading; see
+                # _RELIABILITY_WINDOW for why that stopped.
+                # Outdoor penalty: -15 dBm for indoor→outdoor transitions only.
+                # Skip when device has no confirmed room yet (first placement)
+                # so outdoor devices aren't forced indoors on initial detection.
+                _cur_confirmed = self._confirmed_room.get(key)
+                _cur_floor_id = _room_to_floor.get(_cur_confirmed, "") if _cur_confirmed else ""
+                if _cur_confirmed and not is_outdoor_floor(_cur_floor_id) and is_outdoor_floor(_room_to_floor.get(_room)):
+                    _eff_rssi -= 15.0
+                # Keep best per room
+                if _room not in room_scores or _eff_rssi > room_scores[_room]:
+                    room_scores[_room] = _eff_rssi
+
+            # ── Merge spatial + RSSI scoring ─────────────────────────────
+            # Spatial positioning (Path A) is preferred when available —
+            # it uses actual geometry instead of just nearest-scanner.
+            # Fall back to RSSI scoring (Path B) when spatial can't resolve.
+            _cur_confirmed = self._confirmed_room.get(key)
+            if _spatial_candidate:
+                # Spatial centroid resolved a position inside a room polygon.
+                # This is the primary positioning path — geometry-based.
+                # Goes through the vote window like everything else.
+                candidate = _spatial_candidate
+            elif room_scores:
+                # RSSI-only fallback: strongest signal per room with hysteresis
+                _best_room = max(room_scores, key=lambda r: room_scores[r])
+                if _cur_confirmed and _cur_confirmed in room_scores and _best_room != _cur_confirmed:
+                    _hyst = 3.0  # base dBm hysteresis
+                    _best_fl = _room_to_floor.get(_best_room, "")
+                    _cur_fl = _room_to_floor.get(_cur_confirmed, "")
+                    if _best_fl and _cur_fl and _best_fl != _cur_fl:
+                        if is_outdoor_floor(_best_fl) or is_outdoor_floor(_cur_fl):
+                            _hyst = 8.0  # indoor↔outdoor
+                        else:
+                            _hyst = 5.0  # cross-floor
+                    else:
+                        # Same floor — increase hysteresis for distant rooms
+                        _c_cur = self._room_centroids.get(_cur_confirmed)
+                        _c_best = self._room_centroids.get(_best_room)
+                        if _c_cur and _c_best and _c_cur[2] == _c_best[2]:
+                            _dx = _c_cur[0] - _c_best[0]
+                            _dy = _c_cur[1] - _c_best[1]
+                            _d = math.sqrt(_dx * _dx + _dy * _dy)
+                            if not self._use_metres:
+                                _d *= 20.0
+                            if _d > 6.0:
+                                _hyst = 5.0
+                    _best_rssi = room_scores.get(_best_room)
+                    _cur_rssi = room_scores.get(_cur_confirmed)
+                    if _best_rssi is not None and _cur_rssi is not None:
+                        if _best_rssi - _cur_rssi < _hyst:
+                            candidate = _cur_confirmed
+                        else:
+                            candidate = _best_room
+                    else:
+                        candidate = _cur_confirmed if _cur_confirmed else _best_room
+                else:
+                    candidate = _best_room
+        if _outside_area:
+            candidate = _outside_area
+
+        # ── Comprehensive diagnostic for labelled devices ─────────────────────
+        _obj_label = (self._known_objs.get(key) or {}).get("user_label")
+        if _obj_label:
+            # Scanner data: which scanners see this device, their RSSI, position, floor, room
+            _scanner_detail = []
+            for _src, _rssi in sorted(ema.items(), key=lambda x: -x[1]) if ema else []:
+                _sp = self._scanner_positions.get(_src)
+                _rm = source_to_area.get(_src, "?")
+                _fl = source_to_floor.get(_src, "?") if source_to_floor else "?"
+                _pos_str = f"({_sp[0]:.1f},{_sp[1]:.1f})" if _sp else "NO_POS"
+                _scanner_detail.append(f"{_src[:18]}={_rssi:.0f}dBm pos={_pos_str} fl={_fl} rm={_rm}")
+
+            # Spatial centroid details
+            _spatial_detail = "NONE"
+            if _spatial_xy:
+                _spatial_detail = f"({_spatial_xy[0]:.1f},{_spatial_xy[1]:.1f}) floor={_spatial_xy[2]} room={_spatial_candidate or 'OUTSIDE_ALL_ROOMS'}"
+
+            # Room geometry check
+            _geo_rooms = []
+            if _model and _spatial_xy:
+                for _rn, _geo in _model.room_geometry_m().items():
+                    if isinstance(_geo, dict) and _geo.get("floor_id") == _spatial_xy[2]:
+                        _geo_rooms.append(_rn)
+
+            _LOGGER.debug(
+                "DIAG [%s] label=%s | scanners(%d): %s",
+                key[:30], _obj_label, len(_scanner_detail),
+                " | ".join(_scanner_detail[:8]),
+            )
+            _LOGGER.debug(
+                "DIAG [%s] spatial=%s | rooms_on_floor=%s | barriers=%d | "
+                "use_metres=%s | scanner_positions=%d | candidate=%s | confirmed=%s",
+                key[:30], _spatial_detail,
+                ",".join(_geo_rooms) if _geo_rooms else "NONE",
+                len(self._rf_barriers),
+                self._use_metres, len(self._scanner_positions),
+                candidate, _cur_confirmed,
+            )
+            if room_scores:
+                _top5 = sorted(room_scores.items(), key=lambda x: -x[1])[:5]
+                _LOGGER.debug(
+                    "DIAG [%s] rssi_scores: %s",
+                    key[:30],
+                    ", ".join(f"{r}={s:.0f}dBm" for r, s in _top5),
+                )
+
+        # ── Adaptive tie-break ────────────────────────────────────────────────
+        # Adaptive learning is consulted ONLY as a tie-breaker when the
+        # Gaussian scorer can't decide (candidate == current because margin
+        # wasn't met).  This prevents the learned model from overriding
+        # physics — it can only help when physics is ambiguous.
+        try:
+            _st_ad = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+            _d_ad = (_st_ad.data if _st_ad else {}) or {}
+            _adaptive_on = bool(_d_ad.get("adaptive_learning_enabled", False))
+        except Exception:
+            _QUIET_COUNTS["presence:smooth_adaptive_setting"] += 1
+            _adaptive_on = False
+        if self.suspended:
+            _adaptive_on = False
+
+        if _adaptive_on and _live_ema and room_scores and candidate == _cur_confirmed:
+            try:
+                _ad_store = self.engine.data.get(DOMAIN, {}).get(DATA_ADAPTIVE)
+                if _ad_store and _ad_store.maturity() > 0.20:
+                    _ad_scores = _ad_store.score_rooms(dict(_live_ema), source_to_area)
+                    if _ad_scores:
+                        _ad_best = max(_ad_scores, key=lambda r: _ad_scores[r])
+                        # Only override if adaptive strongly favors a different room
+                        # AND the Gaussian scorer had that room as a close second.
+                        # room_scores are dBm; the deficit the adaptive store may
+                        # override scales with its maturity — a barely-trained
+                        # store only breaks near-exact ties (1 dBm), a fully
+                        # mature one may override up to 3 dBm.
+                        _ad_rssi_gap = room_scores.get(_ad_best, -999) - room_scores.get(candidate, -999)
+                        _ad_max_gap = -(1.0 + 2.0 * _ad_store.maturity())
+                        if (_ad_best != candidate
+                                and _ad_best in room_scores
+                                and _ad_scores.get(_ad_best, 0) > 0.7
+                                and _ad_rssi_gap > _ad_max_gap
+                                and self._learned_ok(_ad_best)
+                                # positioning_stay_put: a near tie between rooms says nothing about the floor.
+                                and (_still is None or not _spatial_candidate or self._room_floor_of(_ad_best)
+                                     in ("", self._room_floor_of(_spatial_candidate)))):
+                            candidate = _ad_best
+            except Exception as _ad_err:
+                _LOGGER.warning("Adaptive tie-break error for %s: %s", key[:30], _ad_err, exc_info=True)
+
+        # ── Honest accuracy (0.38.165): three settings, all off by default ──
+        # Off, none of the lines they guard runs and the room, the position
+        # and every vote are what they were (tests/test_honest_accuracy.py).
+        try:
+            _st_ha = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+            _d_ha = (_st_ha.data if _st_ha else {}) or {}
+            _pick_on = _d_ha.get("positioning_pick_better") is True
+            _unsure_on = _d_ha.get("positioning_unsure") is True
+            _fusion_on = _d_ha.get("positioning_sensor_fusion") is True
+        except Exception:
+            _QUIET_COUNTS["presence:smooth_fusion_settings"] += 1
+            _pick_on = _unsure_on = _fusion_on = False
+        # The held-out test found fingerprints better in this house: k-NN's
+        # room may override a spatial one (heldout.next_preferred, hysteresis).
+        _prefer_knn = _pick_on and self._preferred_method == "knn"
+        _unsure_knn: dict[str, Any] | None = None
+
+        # ── Fingerprint positioning (k-NN or Random Forest) ─────────────────
+        # When the user has collected calibration data (>= _KNN_MIN_POINTS),
+        # the system can use fingerprint matching instead of (or on top of)
+        # the Gaussian model.  k-NN compares the current RSSI vector against
+        # calibration points and returns the nearest match with a confidence
+        # score.  If confidence >= _KNN_LIVE_THRESHOLD (15%), the fingerprint
+        # result overrides the Gaussian candidate.
+        #
+        # This also provides sub-room positioning (x_frac, y_frac) for the
+        # map dot display.  The position is EMA-smoothed to prevent jumping.
+        #
+        # Room boundary check: the k-NN (x, y) is tested against the correct
+        # map's room_bounds (not necessarily the master) since coordinates are
+        # in the calibration map's coordinate space.
+        try:
+            _calib = self.engine.data.get(DOMAIN, {}).get(DATA_CALIBRATION)
+            if (_calib and not self.suspended
+                    and len(_calib.data.get("points", [])) >= _KNN_MIN_POINTS
+                    and len(_live_ema) >= _KNN_MIN_LIVE_SCANNERS):
+                # Choose algorithm based on setting
+                _st2 = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+                _algo = ((_st2.data if _st2 else {}).get("positioning_algorithm") or "knn")
+                if _algo == "rf" and _calib.rf_trained:
+                    _knn = _calib.rf_locate(dict(_knn_query))
+                else:
+                    _knn = _calib.knn_locate(dict(_knn_query))
+                # Periodic debug log (first object each cycle)
+                if not hasattr(self, "_knn_log_count"):
+                    self._knn_log_count = 0
+                self._knn_log_count += 1
+                if self._knn_log_count <= 10 or self._knn_log_count % 50 == 0:
+                    _cal_srcs = set()
+                    for _cp in _calib.data.get("points", []):
+                        for _cr in (_cp.get("scanner_readings") or []):
+                            if _cr.get("source"):
+                                _cal_srcs.add(_cr["source"])
+                    _overlap = set(ema.keys()) & _cal_srcs
+                    _LOGGER.debug(
+                        "k-NN [%s] addr=%s: ema=%d, cal_src=%d, overlap=%d, "
+                        "result=%s, conf=%s, room=%s, positions_stored=%d",
+                        key[:30], addr[:20], len(ema), len(_cal_srcs),
+                        len(_overlap),
+                        "yes" if _knn else "None",
+                        _knn.get("confidence") if _knn else "N/A",
+                        _knn.get("nearest_room", "") if _knn else "N/A",
+                        len(self._knn_position),
+                    )
+                _knn_conf = _knn.get("confidence", 0.0) if _knn else 0.0
+                if _unsure_on and not (_algo == "rf" and _calib.rf_trained):
+                    _unsure_knn = _knn
+                if _knn and _knn_conf >= _KNN_LIVE_THRESHOLD:
+                    _knn_room = _knn.get("nearest_room") or ""
+                    # Room boundary check using fabric geometry (metres)
+                    if _knn.get("x_m") is not None and _model:
+                        _knn_fl = _knn.get("floor_id", "")
+                        _geo_room = _model.beacon_room_from_geometry(
+                            float(_knn["x_m"]), float(_knn["y_m"]), _knn_fl
+                        )
+                        if _geo_room:
+                            _knn_room = _geo_room
+                    # EMA smooth in metre space (floor-based)
+                    # Metres only. Smoothing a position in a photo's fraction
+                    # space meant the filter's idea of "half a metre" changed
+                    # with the picture; and a result with no metres has no
+                    # position worth smoothing.
+                    if _knn.get("x_m") is None:
+                        self._knn_position.pop(key, None)
+                        _knn = None
+                    if _knn is not None:
+                        self._keep_knn_position(key, _knn)
+                    # k-NN room override: only when spatial didn't resolve.
+                    # Spatial (IDW centroid + room geometry) is the primary
+                    # positioning method.  k-NN uses historical calibration
+                    # data which may be stale — it should not fight spatial.
+                    # k-NN still provides sub-room (x,y) position above.
+                    # Guard: the nearest sample's room label must be a REAL
+                    # room — device-anchored auto-calibration samples carry
+                    # the anchor device's LABEL as their room, and confirming
+                    # one teleports the beacon into a phantom room.
+                    if _knn_room and _knn_conf >= _KNN_SAYS and (not _spatial_candidate or _prefer_knn):
+                        _known_rooms = set(self._room_centroids) | set(source_to_area.values())
+                        if _knn_room in _known_rooms:
+                            candidate = _knn_room
+                elif _knn and _knn.get("x_m") is not None:
+                    # The trained model's place is drawn at any confidence: one place per device, the model's (the
+                    # owner, Projects T0389 A190). Only its room override waits for _KNN_LIVE_THRESHOLD above.
+                    self._keep_knn_position(key, _knn)
+                else:
+                    self._knn_position.pop(key, None)
+                    self._smooth_xy.pop(key, None)
+            else:
+                self._knn_position.pop(key, None)
+                self._smooth_xy.pop(key, None)
+        except Exception as _knn_err:
+            _LOGGER.warning("k-NN error for %s: %s", key[:30], _knn_err, exc_info=True)
+            self._knn_position.pop(key, None)
+            self._smooth_xy.pop(key, None)
+
+        # ── The signal map knows this place (positioning_signal_map) ─────
+        # Its room is the candidate; the votes, the hold and everything after them stay as they are. Outside, or in a room
+        # that is none here any more, its answer does not stand, and its place is not shown either.
+        _by_map = self._map_says(key)
+        if _by_map:
+            if not _outside and _by_map["nearest_room"] in set(self._room_centroids) | set(source_to_area.values()):
+                candidate = _by_map["nearest_room"]
+            else:
+                self.signal.now.pop(key, None)
+
+        # ── Motion sensors + usual moves (positioning_sensor_fusion) ─────
+        # A tie-breaker among rooms the radios already put within a few dB of
+        # the candidate; never a room no scanner hears.
+        if _fusion_on and candidate and room_scores and not _outside_area and not self.suspended:
+            _nudged = self._fusion_nudge(candidate, _cur_confirmed, room_scores)
+            if _nudged != candidate:
+                candidate = _nudged
+                if self.is_identified_object(key):
+                    self._fusion_nudges += 1
+
+        # ── A settled device's room is on its floor (positioning_stay_put) ──
+        # However the room was found: the strongest receiver, a fingerprint, or adaptive learning's tie-break, which
+        # learned a wrong floor from PadSpan's own wrong answers and went on voting for it.
+        # With nothing on that floor to name a room by, there is no vote: the room shown does not vote for itself.
+        _said = candidate
+        if _kept_floor and candidate and not _outside_area and self._room_floor_of(candidate) not in ("", _kept_floor):
+            candidate = next((r for r in (_spatial_candidate, *sorted(room_scores, key=lambda r: -room_scores[r]))
+                              if r and self._room_floor_of(r) == _kept_floor), None)
+        if _still is not None and not _kept_floor:
+            _still["floor"] = ""            # too few placed receivers to judge one: none is held
+
+        # ── Unsure (positioning_unsure) ─────────────────────────────────
+        # Fewer than three scanners heard it, or its nearest fingerprint is a
+        # poor match: the room it had is kept, and flagged, rather than moved
+        # on that evidence.
+        _unsure: str | None = None
+        if _unsure_on and not _outside_area:
+            if len(_live_fresh) < 3:
+                _unsure = "few_scanners"
+            elif _unsure_knn and _unsure_knn.get("confidence") is not None:
+                _cov = min(max(int(_unsure_knn.get("shared_scanners") or 1), 1), 4) / 4.0
+                if float(_unsure_knn["confidence"]) / _cov < _UNSURE_FP_CONF:
+                    _unsure = "far_fingerprint"
+        if _unsure:
+            self._room_unsure[key] = _unsure
+        else:
+            self._room_unsure.pop(key, None)
+
+        # ── Spatial position: independent from k-NN ─────────────────────
+        # Spatial uses real-time RSSI + known scanner geometry.  It writes
+        # to its own dict so k-NN failure/success never destroys spatial
+        # state and vice versa.  The propagation code prefers spatial over
+        # k-NN for dot rendering (spatial is real-time, k-NN can be stale).
+        if _spatial_xy:
+            _sx_est, _sy_est, _sf_est = _spatial_xy
+            # Already α-β smoothed before the room decision — no second pass
+            _sp_entry: dict[str, Any] = {
+                "x_m": round(_sx_est, 3),
+                "y_m": round(_sy_est, 3),
+                "floor_id": _sf_est,
+                # A fresh solve; any hold from a thin poll ends here.
+                "_held_polls": 0,
+                "confidence": rssi_margin_confidence,
+                "room": _spatial_candidate or "",
+                "source": "spatial",
+            }
+            if _tight_from is not None:
+                _sp_entry["tighten_from"] = _tight_from
+            # Convert metres to map fracs for rendering
+            if _model:
+                for _mid, _t in (_model.data.get("map_transforms") or {}).items():
+                    if _t.get("floor_id") == _sf_est:
+                        _fracs = _model.metres_to_map_frac(_sx_est, _sy_est, _mid)
+                        if _fracs and 0.0 <= _fracs[0] <= 1.0 and 0.0 <= _fracs[1] <= 1.0:
+                            _sp_entry["x_frac"] = round(_fracs[0], 4)
+                            _sp_entry["y_frac"] = round(_fracs[1], 4)
+                            _sp_entry["map_id"] = _mid
+                            break
+            self._spatial_position[key] = _sp_entry
+        else:
+            # No spatial solve this poll — HOLD the last position, do not
+            # discard it.
+            #
+            # A poll with fewer than three positioned scanners is a gap in the
+            # evidence, not evidence of movement — the same distinction the
+            # RSSI stage draws when it holds a value through the silence grace
+            # instead of decaying it. Popping the position here handed the
+            # object straight to whatever k-NN said from one faint reading,
+            # which on a real house was routinely an outdoor fingerprint: the
+            # room vote stayed put while the floor flipped to "__outside__"
+            # and back. Seventeen of twenty-two floor flips in a ten-minute
+            # capture were this, on beacons that had not moved an inch.
+            #
+            # The hold expires: past the same window the RSSI stage uses to
+            # give up on a silent source, a stale position is genuinely stale
+            # and dropping it is the honest answer.
+            _sp_prev = self._spatial_position.get(key)
+            if _sp_prev is not None:
+                _held = int(_sp_prev.get("_held_polls", 0)) + 1
+                if _held <= _SILENCE_GRACE:
+                    _sp_prev["_held_polls"] = _held
+                else:
+                    self._spatial_position.pop(key, None)
+                    self._spatial_smooth_xy.pop(key, None)
+
+        # ── Store candidate info for diagnostics ─────────────────────────────
+        _cand_source = "none"
+        if candidate == _spatial_candidate and _spatial_candidate:
+            _cand_source = "spatial"
+        elif candidate and self._knn_position.get(key) and candidate == (self._knn_position[key].get("room") or self._knn_position[key].get("nearest_room")):
+            _cand_source = "knn"
+        elif candidate:
+            _cand_source = "rssi"
+        _rssi_best = max(room_scores, key=lambda r: room_scores[r]) if room_scores else None
+        self._last_candidate[key] = {
+            "candidate": candidate,
+            "source": _cand_source,
+            "spatial_room": _spatial_candidate,
+            "spatial_xy": _spatial_xy,
+            "rssi_best": _rssi_best,
+            "rssi_top3": sorted(room_scores.items(), key=lambda x: -x[1])[:3] if room_scores else [],
+        }
+
+        # ── Stage 2: majority-vote room confirmation ──────────────────────────
+        # ALL candidates (spatial, k-NN, or RSSI-based) go through the vote
+        # window.  This provides temporal stabilization — a room must win a
+        # majority of recent polls before it becomes the confirmed room.
+        existing = self._room_votes.get(key)
+        if existing is None or existing.maxlen != vote_window:
+            prev = list(existing) if existing else []
+            self._room_votes[key] = deque(prev[-vote_window:], maxlen=vote_window)
+        votes = self._room_votes[key]
+
+        # Skip None candidates (total signal dropout) — preserves the last
+        # known room instead of diluting the window with empty votes. An
+        # unsure poll is skipped the same way once there is a room to keep,
+        # for its first _UNSURE_HOLD_POLLS polls: the same room that many
+        # times in a row is consistent evidence, thin or not, and is voted.
+        #
+        # No fresh reading is skipped the same way. Fresh: some scanner had a
+        # new advert from it in this poll or one of the few before it, up to
+        # one poll short of the silence grace (_SILENCE_GRACE, about 20 s:
+        # two polls back at the default 5 s poll, so an advert at most 15 s
+        # old). The grace is how long a missing advert is taken as ordinary
+        # loss and a reading is held as it was; on its last poll every
+        # scanner that missed the device's last advert has already begun to
+        # decay, so the vote stops one poll sooner. Longer than that with
+        # nothing new from any scanner and there is no news of where it is:
+        # the scanners that hear it every poll let go of their readings, and
+        # what is left is an old reading or two held by scanners that seldom
+        # hear it (their grace is longer, _grace above). Those alone were
+        # voted, and moved a device that had left the house to the room of
+        # whichever scanner had heard it least often, another floor
+        # included. It keeps its room until it is heard again.
+        _unheard = min((_miss.get(_src, 0) for _src in ema), default=0)
+        _hold = False
+        if _unheard >= max(1, _SILENCE_GRACE - 1):
+            _hold = True
+        elif _unsure and self._confirmed_room.get(key):
+            _prev_run = self._unsure_run.get(key)
+            _run = _prev_run[1] + 1 if _prev_run and _prev_run[0] == candidate else 1
+            self._unsure_run[key] = (candidate, _run)
+            _hold = _run < _UNSURE_HOLD_POLLS
+        elif self._unsure_run:
+            self._unsure_run.pop(key, None)
+        if candidate is not None and not _hold:
+            votes.append(candidate)
+            if _still is not None:
+                _still_watch.vote(_still, candidate)
+
+        # ── A clear move ─────────────────────────────────────────────────────
+        # This poll's room is a clear move when its strongest scanner leads the
+        # shown room's by _CLEAR_LEAD_DB (and the solved position, if there is
+        # one, is in it too). Held for half of Room Change Delay (at least two
+        # polls), a clear move to a next-door room is shown then, rather than
+        # after the full vote; a close call, a far room, another floor or
+        # outdoors still waits for all of it. A doorway reads about the same
+        # from both sides, so it is never clear, which is what Room Change
+        # Delay is there for.
+        _shown = self._confirmed_room.get(key)
+        _clear_n = 0
+        if (_shown and candidate and candidate != _shown and not _hold
+                and room_scores.get(candidate) is not None
+                and (not _spatial_candidate or _spatial_candidate == candidate)
+                and room_scores[candidate] - room_scores.get(_shown, _EMA_SILENCE_DBM) >= _CLEAR_LEAD_DB):
+            _prev_clear = self._clear_run.get(key)
+            _clear_n = _prev_clear[1] + 1 if _prev_clear and _prev_clear[0] == candidate else 1
+            self._clear_run[key] = (candidate, _clear_n)
+        else:
+            self._clear_run.pop(key, None)
+        # Half of Room Change Delay, in polls (four at the default 40 s).
+        _fast_n = min(vote_threshold, max(2, round(vote_window / 2)))
+
+        # Count votes per room and check if any room meets the threshold
+        counts: dict[str, int] = {}
+        for v in votes:
+            if v:
+                counts[v] = counts.get(v, 0) + 1
+
+        confirmed = self._confirmed_room.get(key)
+        confidence = 0.0
+        if counts:
+            # Tie-break: prefer the currently confirmed room over dict order
+            top_room = max(counts, key=lambda r: (counts[r], r == confirmed))
+            top_count = counts[top_room]
+            # Confidence = fraction of the FULL window agreeing on the top
+            # room (0.0–1.0).  Divide by window size, not current fill — a
+            # single poll after a state reset must not report 1.0 and satisfy
+            # the adaptive-learning / scanner-reliability confidence gates.
+            confidence = round(top_count / vote_window, 2)
+            # A clear move is judged on its own room, even while the shown
+            # room still holds as many votes.
+            _clear_move = _clear_n >= _fast_n
+            if _clear_move:
+                top_room, top_count = candidate, counts.get(candidate, 0)
+            # A pinned object's room is its pin's (_async_poll puts it there
+            # and reports that change): what the vote says is never a change.
+            if (top_count >= vote_threshold or _clear_move) and key not in self._pin_rooms:
+                if top_room != confirmed and confirmed and _still is not None \
+                        and (confirmed in self._room_centroids or confirmed in source_to_area.values()) \
+                        and not _still_watch.allows(_still, confirmed, top_room):
+                    if _still["held"] != top_room:      # its signal has not changed: one swing is not a move
+                        _still["held"] = top_room
+                        self._stayed(key, "held")
+                elif top_room != confirmed:
+                    # ── Velocity gate ────────────────────────────────────
+                    # Three checks prevent teleportation:
+                    #  1. Rapid-fire: if device changed rooms very recently,
+                    #     require UNANIMOUS vote (all votes agree).
+                    #  2. Distance: if rooms are far apart (non-adjacent),
+                    #     also require unanimous vote.
+                    #  3. Indoor↔outdoor: crossing the outdoor boundary
+                    #     always requires unanimous vote.
+                    # All checks are soft: they raise the bar for evidence,
+                    # not block transitions entirely.
+                    _vg_block = False
+                    if confirmed is not None:
+                        _now_mono = _t_now
+                        # Check 1: dwell-proportional transition gate
+                        # Short dwell (<30s): require unanimous (just arrived, likely noise)
+                        # Medium dwell (30-120s): require supermajority
+                        # Long dwell (>120s): normal threshold (device is settled)
+                        _last_change = self._last_room_change_mono.get(key, 0.0)
+                        _elapsed = _now_mono - _last_change if _last_change else 999.0
+                        _dwell = _now_mono - self._room_dwell_start.get(key, 0.0) if self._room_dwell_start.get(key) else 999.0
+                        _is_rapid = _dwell < 30.0  # short dwell = high bar
+                        # Check 2: room distance (non-adjacent)
+                        _is_distant = False
+                        _c1 = self._room_centroids.get(confirmed)
+                        _c2 = self._room_centroids.get(top_room)
+                        if _c1 and _c2:
+                            # Centroid-based distance check
+                            if _c1[2] == _c2[2]:
+                                _dx = _c1[0] - _c2[0]
+                                _dy = _c1[1] - _c2[1]
+                                _cdist = math.sqrt(_dx * _dx + _dy * _dy)
+                                _vg_thresh = _VG_ADJACENT_THRESHOLD_M if self._use_metres else _VG_ADJACENT_THRESHOLD
+                                _is_distant = _cdist > _vg_thresh
+                            else:
+                                _is_distant = True  # different maps → always "distant"
+                        elif _model:
+                            # Fallback: fabric adjacency list (no map needed)
+                            _vg_adj = _model.adjacency()
+                            if _vg_adj and confirmed in _vg_adj:
+                                _is_distant = top_room not in _vg_adj[confirmed]
+                            # else: no adjacency data → _is_distant stays False (no gate)
+                        # Check 3: indoor↔outdoor transition
+                        _is_outdoor_cross = False
+                        _conf_fl = _room_to_floor.get(confirmed, "")
+                        _top_fl = _room_to_floor.get(top_room, "")
+                        if _conf_fl and _top_fl:
+                            _conf_outside = is_outdoor_floor(_conf_fl)
+                            _top_outside = is_outdoor_floor(_top_fl)
+                            if _conf_outside != _top_outside:
+                                _is_outdoor_cross = True
+
+                        # Cross-floor transitions: require higher evidence when dwell is short
+                        _is_cross_floor = False
+                        if _conf_fl and _top_fl and _conf_fl != _top_fl:
+                            _is_cross_floor = True
+                        # Determine required vote count based on dwell + context.
+                        # When spatial centroid agrees with the new room, relax
+                        # requirements — geometry-confirmed transitions shouldn't
+                        # need unanimous votes to escape the current room.
+                        _spatial_confirms_new = (_spatial_candidate == top_room) if _spatial_candidate else False
+                        _required = _required_votes(
+                            n_votes=len(votes), threshold=vote_threshold, dwell_s=_dwell,
+                            outdoor_cross=_is_outdoor_cross, cross_floor=_is_cross_floor,
+                            rapid_or_distant=bool(_is_rapid or _is_distant), spatial_confirms=_spatial_confirms_new)
+                        # The clear move (above) needs no more, unless it
+                        # is to a far room, another floor or outdoors. A
+                        # move this house usually makes counts as near.
+                        _fast_ok = (_clear_move and not _is_outdoor_cross and not _is_cross_floor
+                                    and (not _is_distant or self._usual_move(confirmed, top_room)))
+                        if not _fast_ok and (top_count < _required or top_count < vote_threshold):
+                            _vg_block = True
+                            _LOGGER.debug(
+                                "Velocity gate blocked %s: %s → %s (dwell=%.0fs, rapid=%s, distant=%s, cross_floor=%s, votes=%d/%d need %d)",
+                                key[:30], confirmed, top_room, _dwell,
+                                _is_rapid, _is_distant, _is_cross_floor, top_count, len(votes), _required,
+                            )
+                    if not _vg_block:
+                        _LOGGER.debug(
+                            "Room confirmed for %s: %s → %s (votes %s, confidence %.0f%%)",
+                            key, confirmed, top_room, dict(counts), confidence * 100,
+                        )
+                        # Track room change for alert processing
+                        _from_room = confirmed if confirmed is not None else self._room_before_gap.pop(key, None)
+                        if _from_room != top_room:
+                            self._pending_room_changes.append((key, _from_room, top_room))
+                        _change_mono = _t_now
+                        self._last_room_change_mono[key] = _change_mono
+                        self._room_dwell_start[key] = _change_mono
+                        # Floor transition learning
+                        _old_fl = _room_to_floor.get(confirmed, "")
+                        _new_fl = _room_to_floor.get(top_room, "")
+                        if _old_fl and _new_fl and _old_fl != _new_fl:
+                            _fl_dwell = _change_mono - self._floor_dwell_start.get(key, _change_mono)
+                            self._floor_dwell_start[key] = _change_mono
+                            self._device_floor[key] = _new_fl
+                            # Record to adaptive store for learning
+                            try:
+                                _ad = self.engine.data.get(DOMAIN, {}).get(DATA_ADAPTIVE)
+                                if _ad:
+                                    _ad.record_floor_transition(_old_fl, _new_fl, _fl_dwell)
+                            except Exception:
+                                _QUIET_COUNTS["presence:smooth_floor_transition"] += 1
+                                pass
+                        elif _new_fl:
+                            self._device_floor[key] = _new_fl
+                        confirmed = top_room
+
+        # positioning_stay_put: while the votes say another room than the one shown, the confidence is the shown one's.
+        if _still is not None and counts and confirmed and top_room != confirmed:
+            confidence = round(counts.get(confirmed, 0) / vote_window, 2)
+        # ...and nothing is learned of a room while what is heard says another.
+        if _still is not None and _said and _said != confirmed:
+            _adaptive_on = False
+        self._confirmed_room[key] = confirmed
+        self._room_confidence[key] = confidence
+        self._rssi_margin_confidence[key] = rssi_margin_confidence
+
+        # ── Phase 3: per-scanner reliability update ──────────────────────────
+        # Only learn reliability when we're VERY confident the confirmed room
+        # is correct: high vote confidence AND spatial centroid agrees.
+        # This prevents the negative feedback loop where a wrong room assignment
+        # poisons scanner reliability scores, making it impossible to recover.
+        # Skip when suspended — don't pollute reliability with potentially wrong data.
+        # A receiver's own beacon judges no receiver (is_receiver_beacon).
+        _spatial_agrees = (_spatial_candidate == confirmed) if _spatial_candidate else False
+        if (confirmed and confidence >= 0.9 and _spatial_agrees and ema and not self.suspended
+                and not is_receiver_beacon(key)):
+            # Only the scanner that hears the object best is judged: it is the
+            # one whose reading says "in my room". Every scanner that heard
+            # the object at all used to be marked, and marked wrong unless the
+            # object was in its own room: with objects in several rooms each
+            # scanner was "wrong" about all the ones next door, so every
+            # scanner in a house sank to about 0.5 and was reported as
+            # disagreeing. A reading past its
+            # silence grace is left out, as room scoring leaves it out (Path B
+            # above): a decayed value says nothing.
+            _claim: str | None = None
+            for _src, _rssi in ema.items():
+                if _miss.get(_src, 0) > _grace(_src) or not source_to_area.get(_src):
+                    continue
+                if _claim is None or _rssi > ema[_claim]:
+                    _claim = _src
+            if _claim is not None:
+                _agreed = (source_to_area[_claim] == confirmed)
+                _q = self._scanner_agree.get(_claim)
+                if _q is None:
+                    _q = deque(maxlen=_RELIABILITY_WINDOW)
+                    self._scanner_agree[_claim] = _q
+                _q.append(_agreed)
+                if len(_q) >= _RELIABILITY_MIN_POLLS:
+                    _agree_rate = sum(_q) / len(_q)
+                    _disagree = 1.0 - _agree_rate
+                    _w = 1.0 / (1.0 + _disagree)
+                    # 1 / (1 + disagreement) lies in [0.5, 1]: a scanner is never zeroed out.
+                    self._scanner_reliability[_claim] = round(_w, 3)
+                else:
+                    self._scanner_reliability[_claim] = 1.0
+
+        # ── Adaptive learning: record observation ────────────────────────────
+        # Feed confirmed room assignments back into the adaptive store so it
+        # can improve over time.  Only record from identified devices (phones
+        # with IRK, labelled objects) — random BLE devices at random positions
+        # inflate variance and make the fingerprint useless.
+        # Also require confidence >= 0.7 (stable) and rate-limit to 1 per
+        # device per 5 min to keep data compact.  Beyond that, three quality
+        # gates (dwell stability, novelty, ground-truth corroboration) keep
+        # self-reinforcing or redundant observations out of the fingerprints
+        # — see _adaptive_obs_quality_ok.  And nothing is learned of a room the
+        # daily location checks find PadSpan often wrong about (_learned_ok).
+        # A pinned beacon (an owner's pin, or a receiver's own beacon at its
+        # receiver, receiver_beacons.py) is in its pin's room for certain: its
+        # room is declared, not solved. So it records whatever the vote's
+        # confidence, identified or not, and with no motion check (T0389).
+        _is_identified_device = self.is_identified_object(key)
+        if _adaptive_on and confirmed and confidence >= 0.7 and _live_ema and _is_identified_device:
+            self._adaptive_move(key, confirmed, _t_now)
+        _pin_room = self._pin_rooms.get(key)
+        _learn_room = _pin_room or confirmed
+        _sure_room = bool(_pin_room)
+        if (_adaptive_on and _learn_room and _live_ema and (
+                _sure_room or (confidence >= 0.7 and _is_identified_device))
+                and self._learned_ok(_learn_room)):
+            try:
+                _now_mono = _t_now
+                _last = self._adaptive_last_obs.get(key, 0.0)
+                if (_now_mono - _last >= 300.0
+                        and self._adaptive_obs_quality_ok(key, _learn_room, dict(_live_ema), _now_mono,
+                                                          sure_room=_sure_room)):
+                    self._adaptive_last_obs[key] = _now_mono
+                    self._adaptive_last_vec[key] = dict(_live_ema)
+                    _ad = self.engine.data.get(DOMAIN, {}).get(DATA_ADAPTIVE)
+                    if _ad:
+                        # The learned room's floor: the floor of a receiver in that room.
+                        _conf_floor = None
+                        if source_to_floor:
+                            for _src, _area in source_to_area.items():
+                                if _area == _learn_room and _src in (source_to_floor or {}):
+                                    _conf_floor = source_to_floor[_src]
+                                    break
+                        _ad.observe(_learn_room, _conf_floor, dict(_live_ema), source_to_area, source_to_floor or {})
+                        self._adaptive_saved(_ad)
+            except Exception as _obs_err:
+                _LOGGER.warning("Adaptive observe error for %s: %s", key[:30], _obs_err, exc_info=True)
+
+        return confirmed
+
+    # ── Position smoothing (α-β constant-velocity filter) ────────────────
+
+    def _ab_smooth_xy(
+        self, store: dict[str, tuple], key: str, x: float, y: float
+    ) -> tuple[float, float]:
+        """Smooth an x/y estimate with a 2D α-β (constant-velocity) filter.
+
+        Replaces the fixed/velocity-gated EMAs: an EMA either lags a walking
+        target (~60 s convergence at alpha 0.15 / 0.1 Hz) or freezes
+        sub-metre movement entirely (alpha 0.03).  The α-β filter carries a
+        velocity state so it follows walking motion yet still damps
+        stationary jitter.  Velocity is clamped to a fast walk (2.5 m/s);
+        state lives in `store` as (x, y, vx, vy) per object key.
+        """
+        _dt = max(1.0, self.update_interval.total_seconds())
+        st = store.get(key)
+        if not st or len(st) < 4:
+            store[key] = (x, y, 0.0, 0.0, 0)
+            return x, y
+        px, py, vx, vy = st[0], st[1], st[2], st[3]
+        rejected = st[4] if len(st) > 4 else 0
+        pred_x = px + vx * _dt
+        pred_y = py + vy * _dt
+        rx = x - pred_x
+        ry = y - pred_y
+
+        # ── Plausibility gate ────────────────────────────────────────────────
+        # This was the one stage of the pipeline with no outlier rejection.
+        # RSSI has a Kalman covariance and a silence grace; rooms have to win a
+        # vote window. Position accepted HALF of any residual unconditionally
+        # (_A below), so a spurious 8 m jump moved the dot 4 m on the spot —
+        # and because the same residual drives the velocity term, one bad
+        # measurement also handed the dot momentum in the wrong direction and
+        # it carried on travelling on the next poll. The 2.5 m/s clamp bounds
+        # the velocity STATE; it never bounded the step.
+        #
+        # A residual implies an apparent speed. Above what the thing being
+        # tracked can physically do, that is not evidence of movement — it is
+        # evidence the measurement is bad, and the honest response is to coast
+        # on the prediction and wait, exactly as the RSSI stage holds a value
+        # through a missed poll instead of believing the silence.
+        #
+        # Bounded stubbornness: a device switched off and carried elsewhere
+        # really does teleport, so after _XY_JUMP_TOLERATE consecutive
+        # rejections the measurement is accepted and the filter re-seeds there.
+        apparent_speed = math.hypot(rx, ry) / _dt
+        if apparent_speed > _XY_JUMP_SPEED_MS and rejected < _XY_JUMP_TOLERATE:
+            store[key] = (pred_x, pred_y, vx, vy, rejected + 1)
+            return pred_x, pred_y
+        if apparent_speed > _XY_JUMP_SPEED_MS:
+            # Believed at last: re-seed rather than easing toward it, because
+            # the velocity state describes a journey that never happened.
+            store[key] = (x, y, 0.0, 0.0, 0)
+            return x, y
+
+        _A = 0.5   # position gain
+        _B = 0.15  # velocity gain
+        nx = pred_x + _A * rx
+        ny = pred_y + _A * ry
+        nvx = vx + (_B / _dt) * rx
+        nvy = vy + (_B / _dt) * ry
+        _spd = math.hypot(nvx, nvy)
+        if _spd > 2.5:
+            nvx *= 2.5 / _spd
+            nvy *= 2.5 / _spd
+        store[key] = (nx, ny, nvx, nvy, 0)
+        return nx, ny
+
+    # ── Adaptive observation quality gates ───────────────────────────────
+
+    def _adaptive_saved(self, ad: Any) -> None:
+        """One thing more learned: written to disk every 20, not every poll. call_soon_threadsafe because _smooth_room
+        runs on the compute-executor thread in single/dedicated CPU mode: async_create_task straight from a thread is
+        not allowed."""
+        self._adaptive_save_counter += 1
+        if self._adaptive_save_counter >= 20:
+            self._adaptive_save_counter = 0
+            self.engine.loop.call_soon_threadsafe(self.engine.async_create_task, ad.async_save_periodic())
+
+    def _adaptive_move(self, key: str, room: str, now_mono: float) -> None:
+        """A move between rooms, learned once it has held: the device has been in `room` as long as an observation
+        wants (ADAPTIVE_DWELL_S), and came from the last room it stayed in that long, with no more than
+        ADAPTIVE_MOVE_GAP_S between leaving one and reaching the other (longer: it was away, not on its way).
+
+        Until 2026-12-14 a move was added beside an observation, at the poll the room changed: the one poll where the
+        two minutes an observation wants are never up, so none was added from the day those two minutes came in. A
+        device flickering between two rooms never settles, so it never makes the flicker a usual move
+        (transition_prior lets one through the velocity gate more easily): shown in another room for less than
+        ADAPTIVE_BOUNCE_S and straight back is counted as that, a bounce, which System Critics reads as two rooms mixed
+        up (ws_diagnostics); a minute or two there is somebody's errand, and counts as neither. Only
+        polls that heard the device (the caller's _live_ema): one that is away stays listed in its last room, and its
+        coming back elsewhere is no move. Rooms PadSpan is often wrong about count none (_learned_ok); one whose own
+        sensors say nobody is there is asked again while the device stays (_room_corroborated: a motion sensor clears
+        once somebody sits down)."""
+        ad = self.engine.data.get(DOMAIN, {}).get(DATA_ADAPTIVE)
+        start = self._room_dwell_start.get(key)
+        was = self._adaptive_settled.get(key)
+        if was and was[0] == room:
+            self._adaptive_settled[key] = (room, now_mono)
+            seen = self._adaptive_look.pop(key, None)
+            if ad and isinstance(seen, tuple) and now_mono - seen[1] < ADAPTIVE_BOUNCE_S:
+                ad.record_bounce(room, seen[0])
+                self._stay_did.append("flicker")
+                self._adaptive_saved(ad)
+            return
+        if start and now_mono - start < ADAPTIVE_DWELL_S:
+            seen = self._adaptive_look.get(key)
+            if was and not (isinstance(seen, tuple) and seen[0] == room):
+                self._adaptive_look[key] = (room, now_mono)
+            return
+        move = was is not None and bool(start) and start - was[1] <= ADAPTIVE_MOVE_GAP_S and bool(ad) \
+            and self._learned_ok(was[0]) and self._learned_ok(room)
+        if move:
+            asked = self._adaptive_look.get(key)
+            if isinstance(asked, float) and now_mono - asked < ADAPTIVE_MOVE_ASK_S:
+                return
+            if self._room_corroborated(room) is False:
+                self._adaptive_look[key] = now_mono
+                return
+            ad.record_transition(was[0], room)
+            self._stay_did.append("moved")
+            self._adaptive_saved(ad)
+        self._adaptive_look.pop(key, None)
+        self._adaptive_settled[key] = (room, now_mono)
+
+    def _adaptive_obs_quality_ok(
+        self, key: str, room: str, ema: dict[str, float], now_mono: float, *, sure_room: bool = False
+    ) -> bool:
+        """Quality gates for adaptive-learning observations.
+
+        The adaptive store learns from the system's own confirmed rooms, so
+        a wrong-but-confident assignment reinforces itself.  These gates keep
+        low-quality observations out of the fingerprints:
+
+        1. Dwell stability — the device must have been in its confirmed room
+           for >= 2 min; mid-transition polls pollute fingerprints.  A device
+           with no recorded room change (stationary since startup) passes.
+        2. Novelty — skip if the RSSI vector is nearly identical to the last
+           RECORDED observation; a tag parked on a charger must not collapse
+           the room fingerprint to that one spot (the fingerprint EMA window
+           is only ~20 samples).
+        3. Ground truth — if the room's HA area has motion/occupancy/presence
+           sensors, one must corroborate.  Rooms without such sensors record
+           as before (no evidence either way is not counted against).
+           sure_room (a pinned beacon's declared room) skips this gate: motion
+           says whether a person is there, and the beacon's room is known.
+        """
+        _dwell_start = self._room_dwell_start.get(key)
+        if _dwell_start and now_mono - _dwell_start < ADAPTIVE_DWELL_S:
+            return False
+
+        _prev = self._adaptive_last_vec.get(key)
+        if _prev and set(_prev) == set(ema) and all(
+            abs(ema[s] - _prev[s]) < 2.0 for s in ema
+        ):
+            return False
+
+        return sure_room or self._room_corroborated(room) is not False
+
+    def _room_corroborated(self, room: str) -> bool | None:
+        """Check for independent HA evidence that a person is in `room`.
+
+        Returns True if a motion/occupancy/presence binary_sensor in the
+        room's area is 'on' (or switched off within the last 30 s), False if
+        such sensors exist but none corroborate, None if the area has no such
+        sensors.  Fails open (None) on registry errors — never block learning
+        on lookup problems.  A Ripple switch's or line's motion (ripple.py)
+        is not the area's: it may be someone in another room.
+        """
+        try:
+            _area = next(
+                (a for a in ar.async_get(self.engine).async_list_areas()
+                 if (a.name or "").strip().lower() == room.strip().lower()),
+                None,
+            )
+            if _area is None:
+                return None
+            _ent_reg = er.async_get(self.engine)
+            # Entities assigned to the area directly, plus entities that
+            # inherit the area from their device.
+            _entity_ids = {
+                e.entity_id for e in er.async_entries_for_area(_ent_reg, _area.id)
+            }
+            for _dev in dr.async_entries_for_area(dr.async_get(self.engine), _area.id):
+                for e in er.async_entries_for_device(_ent_reg, _dev.id):
+                    if e.area_id is None:
+                        _entity_ids.add(e.entity_id)
+            _ripple = _ripple_kinds(self.engine)
+            _entity_ids = {e for e in _entity_ids if _ripple.get(e) not in _RIPPLE_KEPT_OUT}
+
+            _found_sensor = False
+            for _eid in _entity_ids:
+                if not _eid.startswith("binary_sensor."):
+                    continue
+                _state = self.engine.states.get(_eid)
+                if _state is None:
+                    continue
+                if _state.attributes.get("device_class") not in (
+                    "motion", "occupancy", "presence",
+                ):
+                    continue
+                _found_sensor = True
+                if _state.state == "on":
+                    return True
+                # Recently cleared counts too — motion sensors switch off
+                # while the person is still in the room.
+                if _state.state == "off":
+                    _age = time.time() - _state.last_changed.timestamp()
+                    if _age <= 30.0:
+                        return True
+            return False if _found_sensor else None
+        except Exception as _corr_err:
+            _QUIET_COUNTS["presence:room_corroborated"] += 1
+            _LOGGER.debug("Corroboration check for %s failed: %s", room, _corr_err)
+            return None
+
+    def _learned_ok(self, room: str) -> bool:
+        """Whether what adaptive learning made of this room may count, and more be learned of it: not where the daily
+        location checks find PadSpan often wrong about the room (location_truth.wrong_rooms), because what was learned
+        there was learned from those wrong answers. A room with no checks, or too few, is as it always was."""
+        st = self.engine.data.get(DOMAIN, {}).get(DATA_LOCATION_TRUTH)
+        return st is None or room not in st.wrong
+
+    def _usual_move(self, from_room: str, to_room: str) -> bool:
+        """A move this house makes often (adaptive learning's transition
+        counts, kept only while Adaptive learning is on)."""
+        if not (self._learned_ok(from_room) and self._learned_ok(to_room)):
+            return False
+        try:
+            _ad = self.engine.data.get(DOMAIN, {}).get(DATA_ADAPTIVE)
+            if _ad is None or not hasattr(_ad, "transition_prior"):
+                return False
+            return float((_ad.transition_prior(from_room, [to_room]) or {}).get(to_room, 0.0)) >= _USUAL_MOVE_SHARE
+        except Exception:
+            _QUIET_COUNTS["presence:usual_move"] += 1
+            return False
+
+    # ── Still things stay (positioning_stay_put), the floor by the house's test (positioning_floor_choice) ──
+
+    def _choice_on(self, setting: str) -> bool:
+        try:
+            _d = (getattr(self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS), "data", None) or {})
+            return _d.get(setting) is True
+        except Exception:
+            _QUIET_COUNTS["presence:choice_setting"] += 1
+            return False
+
+    def _stayed(self, key: str, what: str) -> None:
+        """One more for the report, of the house's own devices only."""
+        if self.is_identified_object(key):
+            self._stay_did.append(what)
+
+    def _still_step(self, key: str, readings: dict[str, float], noise: float) -> dict[str, Any]:
+        """This device's state (still_watch.py) with this poll's new adverts in it."""
+        st = self._still.get(key)
+        window = _still_watch.window_polls(self.update_interval.total_seconds())
+        if st is None or st["window"] != window:
+            st = self._still[key] = _still_watch.fresh(window)
+        _still_watch.step(st, readings, noise, self._heard_now)
+        return st
+
+    def _still_there(self, key: str, obj: dict, addr_src_rssi: dict[str, dict[str, float]], rpa_map: dict[str, str]) -> bool:
+        """Heard again after a gap too short to have been away, and as before it: the gap is no reason to place the
+        device afresh. A tag outside that is heard once a minute was placed again each time, from whichever one or two
+        receivers heard it first, and changed room with them."""
+        if not self._choice_on("positioning_stay_put") or not self._confirmed_room.get(key) or key not in self._prev_present:
+            return False
+        if obj.get("kind") == "ibeacon":
+            addrs = [str(a).upper() for a in obj.get("all_addresses") or []]
+        else:
+            raw = str(obj.get("current_address") or obj.get("address") or "").upper()
+            addrs = [rpa_map.get(raw, raw)]
+        now: dict[str, float] = {}
+        for a in addrs:
+            for src, rssi in (addr_src_rssi.get(a) or {}).items():
+                now[src] = max(rssi, now.get(src, rssi))
+        same = _still_watch.same_as_before(self._still.get(key), now, _KALMAN_R)
+        if same:
+            self._stayed(key, "gap_kept")
+        return same
+
+    def _room_floor_of(self, room: str | None) -> str:
+        """The floor a room is drawn on; "" when it isn't drawn."""
+        return next((fl for fl, rooms in self._floor_rooms.items() if room in rooms), "")
+
+    def _judged_floor(self, key: str, src_list: list[tuple[str, float, float, float, str]], sticky: str,
+                      still: dict[str, Any] | None, weigh: bool = False) -> str:
+        """_select_floor, by what this house's test says to weigh (weigh: _floor_house), and for a device whose signal
+        has not changed (still) the floor everything since says together.
+
+        For that one the floor held is the shown room's own. _device_floor follows only rooms with a receiver in them,
+        so a device shown in a room without one went on being judged from the floor it was on before.
+        """
+        if still is not None:
+            sticky = self._room_floor_of(self._confirmed_room.get(key)) or sticky
+        loud = loudest_two((_sf, _rssi) for _src, _sx, _sy, _rssi, _sf in src_list)
+        if is_outdoor_floor(sticky) or is_outdoor_floor(max(loud, key=lambda f: loud[f], default="")):
+            if still is not None:
+                still["floor"] = ""         # outdoors stays the loudest two's, and its rooms are not kept out
+            return self._select_floor(key, src_list, sticky, loud)
+        scores = loud_indoors(loud, {*loud, *self._floor_rooms})
+        if weigh and self._floor_house is not None:
+            house, weights = self._floor_house
+            loud = scores = house.scores(scores, {s: r for s, _x, _y, r, _f in src_list}, weights)
+        best = self._select_floor(key, src_list, sticky, loud)
+        # A gap in the data says nothing about a floor (_select_floor held it).
+        if still is not None and len(src_list) >= self._floor_evidence.get(key, 0.0) * _FLOOR_EVIDENCE_FRACTION:
+            before = still["floor"] or sticky
+            kept = _still_watch.floor(still, scores, sticky, _FLOOR_STICKY_DB + _FLOOR_SWITCH_DB)
+            if kept:
+                best, scores = kept, _still_watch.means(still)
+                if kept != before:
+                    self._stayed(key, "corrected")
+        if weigh and best in scores:
+            self._floor_lead[key] = scores[best] - max((v for f, v in scores.items() if f != best), default=-math.inf)
+        return best
+
+    async def _async_floor_house(self, model: Any) -> None:
+        """What this house's own test says to weigh a floor by besides its loudest receivers (floor_choice.py), made
+        ready in the executor when that test was last made again (fabric_refresh.py). None: the loudest two alone."""
+        cal = self.engine.data.get(DOMAIN, {}).get(DATA_CALIBRATION)
+        radio = (getattr(cal, "data", None) or {}).get("radio") or {}
+        floors = radio.get("floors") or {}
+        if model is None or floors.get("use") is not True or not self._choice_on("positioning_floor_choice"):
+            self._floor_house = self._floor_house_of = None
+            return
+        of = (radio.get("made"), hash(repr((model.room_geometry_m(), self._scanner_positions, model.rf_barriers_m()))))
+        if of == self._floor_house_of:
+            return
+        self._floor_house_of = of
+        try:
+            from .floor_choice import House  # noqa: PLC0415
+            site = self.spatial_site(list(self._scanner_positions), walls=model.rf_barriers_m() or [])
+            house = await self.engine.async_add_executor_job(
+                House, site, dict(model.room_geometry_m() or {}), list(cal.match_points()), cal.excluded_sources(),
+                {s: (f["rssi_1m"], f["n"]) for s, f in self._pl_fits.items()})
+            self._floor_house = (house, tuple(floors["weights"])) if house.usable else None
+        except Exception as err:  # noqa: BLE001 - the loudest two go on deciding
+            self._floor_house = None
+            _quiet_error("presence:floor_house")
+            _LOGGER.debug("Floor choice: %s", err)
+
+    def _room_floor_setting(self) -> bool:
+        """positioning_room_floor: the room's floor decided on its own (robot_beacon_tighten.room_floor_step)."""
+        try:
+            _d = (getattr(self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS), "data", None) or {})
+            return _d.get("positioning_room_floor") is True
+        except Exception:
+            _QUIET_COUNTS["presence:room_floor_setting"] += 1
+            return False
+
+    def _room_floor_pick(self, key: str, src_list: list[tuple[str, float, float, float, str]], base: str) -> str:
+        """The floor a device's room is named on, decided apart from the solve's floor (the deep dig's fix 1).
+
+        Next to an open stairwell the floor above hears the room below louder than that room's own floor does:
+        on the owner's house the two loudest receivers in the Entry were both upstairs, on the stairwell's edge,
+        so the solve's floor (and with it the room) went upstairs 81-87 % of the time while the x/y was often
+        within a metre. Moving the solve to the right floor is no fix: it would then solve on that floor's
+        receivers only, and those were 5-8 m away. So the solve keeps its floor and its receivers, and the room
+        is looked up on a second floor choice: each floor's single loudest receiver, with a floor taken from
+        another only on a clear lead held for two polls, and given back once the lead shrinks.
+        """
+        from . import robot_beacon_tighten as _rbt  # noqa: PLC0415 — off by default; loaded once it is used
+        from . import robot_tighten as _rt  # noqa: PLC0415
+        top1: dict[str, float] = {}
+        for _src, _sx, _sy, _rssi, _sf in src_list:
+            if _sf and (_sf not in top1 or _rssi > top1[_sf]):
+                top1[_sf] = _rssi
+        prev = self._room_floor_state.get(key)
+        fl, st = _rbt.room_floor_step(prev, base, top1, is_outdoor_floor)
+        fl = fl or base
+        st["apart"] = fl != base
+        self._room_floor_state[key] = st
+        try:
+            _rt.note_room_floor(self.engine, bool(prev and prev.get("floor") and prev.get("floor") != fl),
+                                st["apart"] and not (prev or {}).get("apart"))
+        except Exception:
+            _QUIET_COUNTS["presence:room_floor_count"] += 1
+        return fl
+
+    def _tighten_xy(self, model: Any, floor_id: str, x: float, y: float) -> tuple[float, float] | None:
+        """A guess moved by the robot's room corrections (robot_tighten.py: on only with its switch, the add-on
+        and a batch with an applied room), or None. Never while the databases are suspended."""
+        try:
+            from . import robot_beacon_tighten as _rbt  # noqa: PLC0415 — off by default; loaded once it is used
+            from . import robot_tighten as _rt  # noqa: PLC0415
+            a = _rt.active(self.engine)
+            if not a or self.suspended:
+                return None
+            moved = _rbt.shifted(a["shifts"], model.beacon_room_from_geometry,
+                                 self._floor_rooms.get(str(floor_id or "main")), str(floor_id or ""),
+                                 float(x), float(y))
+            if moved is not None:
+                _rt.note_applied(self.engine)
+            return moved
+        except Exception:
+            _QUIET_COUNTS["presence:smooth_tighten"] += 1
+            return None
+
+    def _placed(self, key: str, pos: dict[str, Any]) -> dict[str, Any]:
+        """What placed a device, for the words the panel shows (views/placed.js): {"placed_by": "points" (its
+        calibration points' match) | "receivers" (the solve from their places), "floor_split": True where the two
+        answers are on different floors}. knn_confidence is whichever one's own, so it is only a match where "points".
+        The points say another floor only with a match worth something (_KNN_SAYS) and points on the solve's floor too:
+        on a floor nobody has calibrated, every match is on another one. Where this house's own test lets the points
+        have their say in the floor (_floor_house), they have had it: only a close call is still in doubt."""
+        if pos is self._map_says(key):
+            return {"placed_by": "map"}
+        knn, spatial = self._knn_position.get(key), self._spatial_position.get(key)
+        out: dict[str, Any] = {"placed_by": "points" if pos is knn else "receivers"}
+        a, b = (knn or {}).get("floor_id"), (spatial or {}).get("floor_id")
+        if a and b and a != b and float((knn or {}).get("confidence") or 0.0) >= _KNN_SAYS:
+            cal = self.engine.data.get(DOMAIN, {}).get(DATA_CALIBRATION)
+            sure = self._floor_house is not None and self._floor_lead.get(key, 0.0) >= _FLOOR_STICKY_DB + _FLOOR_SWITCH_DB
+            if cal is not None and b in cal.point_floors() and not sure:
+                out["floor_split"] = True
+        return out
+
+    def _map_says(self, key: str) -> dict[str, Any] | None:
+        """This poll's answer of the signal map for a device, where it has one that stands (signal_locator.speaks)."""
+        signal = getattr(self, "signal", None)
+        return signal.now.get(key) if signal is not None else None
+
+    def _signal_devices(self, objects: list[dict], addr_src_rssi: dict[str, dict[str, float]], pinned: dict,
+                        rpa_map: dict[str, str]) -> dict[str, tuple[set[str], dict[str, float]]]:
+        """The house's own devices heard in this poll, for the signal map: {key: (its addresses, this poll's reading)}.
+        The addresses as they are on the air, to listen to; the reading is filed under a resolved phone's own name
+        (rpa_map). Without the receivers' adjustments (scanner_offsets): the map and every packet are as heard."""
+        adjust = (getattr(self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS), "data", None) or {}).get("scanner_offsets") or {}
+        out: dict[str, tuple[set[str], dict[str, float]]] = {}
+        for obj in objects:
+            key = str(obj.get("key") or "")
+            if not key or key in pinned or obj.get("kind") not in ("ble", "private_ble", "ibeacon") \
+                    or not obj_is_identified(self._known_objs.get(key) or obj):
+                continue
+            adrs = {str(a).upper() for a in (obj.get("all_addresses") or ()) if a} if obj.get("kind") == "ibeacon" \
+                else {str(obj.get("current_address") or obj.get("address") or "").upper()} - {""}
+            one: dict[str, float] = {}
+            for a in adrs:
+                for src, rssi in (addr_src_rssi.get(rpa_map.get(a, a)) or {}).items():
+                    one[src] = max(rssi - float(adjust.get(src) or 0.0), one.get(src, -200.0))
+            if adrs and (one or key in self.signal.now):
+                out[key] = (adrs, one)
+        return out
+
+    def _keep_knn_position(self, key: str, knn: dict[str, Any]) -> None:
+        """The fingerprint place, α-β smoothed in metres, kept as this device's model place (_knn_position). A move
+        to another floor starts the smoothing afresh."""
+        _prev_fl = (self._knn_position.get(key) or {}).get("floor_id", "")
+        if _prev_fl and _prev_fl != knn.get("floor_id", ""):
+            self._smooth_xy.pop(key, None)  # new floor → fresh state
+        # α-β filtered (replaces the velocity-aware EMA whose
+        # 0.03 near-stationary alpha froze sub-metre movement)
+        _sx, _sy = self._ab_smooth_xy(self._smooth_xy, key, float(knn["x_m"]), float(knn["y_m"]))
+        _knn_smoothed = dict(knn)
+        _knn_smoothed["x_m"] = round(_sx, 3)
+        _knn_smoothed["y_m"] = round(_sy, 3)
+        self._knn_position[key] = _knn_smoothed
+
+    def _drawn_position(self, key: str) -> dict[str, Any] | None:
+        """The place the map draws for a device: the signal map's answer where it has one that stands (_map_says),
+        else the trained model's when _prefer_knn_now, the spatial solve's only where the model has none."""
+        _map = self._map_says(key)
+        if _map:
+            return _map
+        if self._prefer_knn_now():
+            return self._knn_position.get(key) or self._spatial_position.get(key)
+        return self._spatial_position.get(key) or self._knn_position.get(key)
+
+    def _prefer_knn_now(self) -> bool:
+        """The trained model draws the map's dot: the fingerprint place (the k-NN match, or the forest in the learned
+        mode), trained on the stored readings at known places, whenever the calibration holds enough points for it.
+        The spatial solve draws only a device the model has no place for. The owner, 2026-12-17: "There should only be
+        one place the model thinks a device is ... ABC is what gets drawn on the map" (Projects T0389 A190). Upstream
+        drew the solve unless positioning_pick_better was on and the held-out test chose k-NN."""
+        try:
+            cal = self.engine.data.get(DOMAIN, {}).get(DATA_CALIBRATION)
+            return cal is not None and len((cal.data or {}).get("points") or []) >= _KNN_MIN_POINTS
+        except Exception:
+            _QUIET_COUNTS["presence:prefer_knn_now"] += 1
+            return False
+
+    def _corroborated_cached(self, room: str) -> bool | None:
+        """_room_corroborated, looked up at most every 5 s per room — fusion
+        asks for several rooms per device per poll."""
+        now = time.monotonic()
+        hit = self._corr_cache.get(room)
+        if hit is not None and now - hit[0] < 5.0:
+            return hit[1]
+        val = self._room_corroborated(room)
+        self._corr_cache[room] = (now, val)
+        return val
+
+    def _fusion_nudge(self, candidate: str, confirmed: str | None,
+                      room_scores: dict[str, float]) -> str:
+        """positioning_sensor_fusion: break a near-tie between rooms the radios
+        already hear, HMM-style — a motion/occupancy/presence sensor on in a
+        room counts for it, sensors there that all say empty count against,
+        and a move this device has never made from its room (the learned
+        transition prior, adaptive_store.transition_prior) counts against.
+
+        Only rooms whose strongest scanner is within _FUSION_MARGIN_DB of the
+        candidate's can win, and only by a strictly better score, so a room
+        with no BLE evidence is never chosen and an even score keeps the
+        candidate."""
+        ref = room_scores.get(candidate)
+        if ref is None:
+            ref = max(room_scores.values())
+        close = [r for r, v in room_scores.items() if v >= ref - _FUSION_MARGIN_DB]
+        if candidate not in close:
+            close.append(candidate)
+        if len(close) < 2:
+            return candidate
+        prior: dict[str, float] = {}
+        if confirmed and all(map(self._learned_ok, (confirmed, *close))):   # the prior weighs the rooms against each other
+            try:
+                _ad = self.engine.data.get(DOMAIN, {}).get(DATA_ADAPTIVE)
+                if _ad is not None and hasattr(_ad, "transition_prior"):
+                    prior = _ad.transition_prior(confirmed, close) or {}
+            except Exception:
+                _QUIET_COUNTS["presence:fusion_nudge"] += 1
+                prior = {}
+
+        def _score(r: str) -> float:
+            sc = 0.0
+            corr = self._corroborated_cached(r)
+            if corr is True:
+                sc += 1.0
+            elif corr is False:
+                sc -= 1.0
+            if prior and r != confirmed:
+                p = float(prior.get(r, 0.0))
+                sc += 0.5 * p if p > 0 else -0.5
+            return sc
+
+        scores = {r: _score(r) for r in close}
+        best = max(close, key=lambda r: (scores[r], r == candidate))
+        return best if scores[best] > scores[candidate] else candidate
+
+    # ── Held-out accuracy (heldout.py) ───────────────────────────────────
+
+    def heldout_compute(self) -> dict[str, Any] | None:
+        """Score k-NN and the spatial solve on calibration spots they have
+        not seen. Read-only on calibration data."""
+        job = self._heldout_job()
+        return job() if job else None
+
+    def _heldout_job(self):
+        """Everything the held-out run reads, copied here on the event loop;
+        the returned call only touches those copies, so it is safe on an
+        executor thread. None when there is nothing to score."""
+        from functools import partial  # noqa: PLC0415
+        from . import heldout as _ho  # noqa: PLC0415
+        dom = self.engine.data.get(DOMAIN, {})
+        cal = dom.get(DATA_CALIBRATION)
+        if cal is None:
+            return None
+        pts = list((getattr(cal, "data", None) or {}).get("points") or [])
+        if not pts:
+            return None
+        model = dom.get(DATA_MODEL)
+        # The rooms copied here, on the event loop: the run reads only the copy,
+        # never the live fabric from the executor thread.
+        room_at = None
+        if model is not None and hasattr(model, "room_geometry_m"):
+            try:
+                import copy as _copy  # noqa: PLC0415
+                from .model_store import room_from_geometry  # noqa: PLC0415
+                room_at = partial(room_from_geometry, _copy.deepcopy(model.room_geometry_m()))
+            except Exception:
+                _quiet_error("presence:heldout_job_rooms")
+                room_at = None
+        site = self.spatial_site(set(self._pl_fits)) if self._scanner_positions else None
+        try:
+            excluded = cal.excluded_sources()
+        except Exception:
+            _quiet_error("presence:heldout_job_excluded")
+            excluded = frozenset()
+        return partial(_ho.evaluate, pts, excluded=excluded, room_at=room_at, site=site,
+                       source_area=dict(self._last_source_to_area))
+
+    def spatial_site(self, fit_sources, walls: list[dict] | None = None):
+        """The solver's own inputs as heldout.SpatialSite, copied here on the event loop. walls: the fabric's as drawn
+        (no door's state on them, for a model made from readings of any day); else the walls as they stand now."""
+        from . import heldout as _ho  # noqa: PLC0415
+        try:
+            _d = (getattr(self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS), "data", None) or {})
+            ref = float(_d.get("ref_power", DEFAULT_REF_POWER))
+            n_exp = float(_d.get("path_loss_exp", DEFAULT_PATH_LOSS_EXP))
+            dev_h = max(0.0, min(3.0, float(_d.get("assumed_device_height_m", 1.0))))
+        except Exception:
+            _quiet_error("presence:heldout_job_settings")
+            ref, n_exp, dev_h = DEFAULT_REF_POWER, DEFAULT_PATH_LOSS_EXP, 1.0
+        barriers = list(self._rf_barriers) if walls is None else [
+            {"points": [(float(p[0]), float(p[1])) for p in b.get("points_m") or ()],
+             "attenuation_dbm": float(b.get("attenuation_dbm", 6)), "floor_id": str(b.get("floor_id", ""))}
+            for b in walls if len(b.get("points_m") or ()) >= 2]
+        site = _ho.SpatialSite(
+            positions=dict(self._scanner_positions), fit_sources=set(fit_sources),
+            ref=ref, n_exp=n_exp, stack_idx=dict(self._floor_stack_idx),
+            abs_z=dict(self._scanner_abs_z), floor_bases=dict(self._floor_bases),
+            dev_h=dev_h, barriers=barriers, max_range_m=self._max_range_m,
+            kind=_ho.model_kind(self.engine.data.get(DOMAIN, {}).get(DATA_CALIBRATION)),
+        )
+        # Each device's own strength at 1m, so the house's test judges what the live solve does (fabric_judge).
+        site.tx_1m = {"devices": dict((getattr(self, "_tx_1m", None) or {}).get("devices") or {})}
+        return site
+
+    async def async_heldout(self, max_age_s: float = 600.0) -> dict[str, Any] | None:
+        """The held-out result, recomputed in the executor when older than
+        max_age_s. One run at a time; a caller during a run gets the last.
+        A run that fails or finds nothing waits out max_age_s too, so it is
+        not retried every poll."""
+        if (self._heldout_mono and time.monotonic() - self._heldout_mono < max_age_s) \
+                or self._heldout_running:
+            return self._heldout
+        self._heldout_running = True
+        seq = self._heldout_want
+        try:
+            cal = self.engine.data.get(DOMAIN, {}).get(DATA_CALIBRATION)
+            walk = self._walk_awaiting_after(cal)
+            job = self._heldout_job()
+            res = await self.engine.async_add_executor_job(job) if job else None
+            from . import heldout as _ho  # noqa: PLC0415
+            self._heldout = res
+            self._heldout_seq = seq
+            self._preferred_method = _ho.next_preferred(self._preferred_method, res)
+            # The first score with the last walk in, kept beside the one from
+            # before it, so the report's up/same/down is the walk's own.
+            if walk is not None and res and cal.data.get("room_walk") is walk:
+                walk["after"] = {"knn": {"rooms_right_pc": (res.get("knn") or {}).get("rooms_right_pc")}}
+                await cal.store.async_save(cal.data)
+        except Exception as _ho_err:
+            _quiet_error("presence:heldout")
+            _LOGGER.debug("Held-out accuracy failed: %s", _ho_err)
+        finally:
+            self._heldout_mono = time.monotonic()
+            self._heldout_running = False
+            if self._heldout_again:
+                self._heldout_again = False
+                self.engine.async_create_task(self.async_heldout(0.0))
+        return self._heldout
+
+    @staticmethod
+    def _walk_awaiting_after(cal) -> dict[str, Any] | None:
+        """The last saved walk's record (ws_calibration room_walk_save) while
+        it has no "after" yet and its points are in, so a run reading them
+        scores it; None otherwise."""
+        data = getattr(cal, "data", None) or {}
+        rw = data.get("room_walk")
+        if not isinstance(rw, dict) or "after" in rw or not rw.get("walk_id"):
+            return None
+        wid = rw["walk_id"]
+        return rw if any(p.get("walk_id") == wid for p in data.get("points") or []) else None
+
+    def heldout_rerun(self) -> int:
+        """A re-test for a calibration change: now, or straight after the
+        run in progress (which read the points from before). Returns the
+        stamp ("seq") the result covering the change will carry."""
+        self._heldout_want += 1
+        if self._heldout_running:
+            self._heldout_again = True
+        else:
+            self.engine.async_create_task(self.async_heldout(0.0))
+        return self._heldout_want
+
+    def heldout_cached(self, max_age_s: float = 600.0) -> dict[str, Any] | None:
+        """The last held-out result straight away, with its age in seconds.
+        Older than max_age_s (or none yet) starts a recompute in the
+        background for the next ask; the caller never waits for one."""
+        now = time.monotonic()
+        if not self._heldout_running and (
+                not self._heldout_mono or now - self._heldout_mono >= max_age_s):
+            self.engine.async_create_task(self.async_heldout(max_age_s))
+        if self._heldout is None:
+            return None
+        out = {**self._heldout, "age_s": int(now - self._heldout_mono)}
+        if self._heldout_want:      # only once a re-test was asked for
+            out["seq"] = self._heldout_seq
+        return out
+
+    def _maybe_refresh_heldout(self) -> None:
+        """Hourly, and only while something uses the result: Pick the better
+        method (positioning_pick_better) or the opt-in report. Neither on,
+        nothing runs."""
+        try:
+            _d = (getattr(self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS), "data", None) or {})
+            if not (_d.get("positioning_pick_better") is True or _d.get("telemetry_enabled") is True):
+                return
+            if self._heldout_running or (self._heldout_mono
+                                         and time.monotonic() - self._heldout_mono < 3600.0):
+                return
+            self.engine.async_create_task(self.async_heldout(3600.0))
+        except Exception:
+            _QUIET_COUNTS["presence:maybe_refresh_heldout"] += 1
+            pass
+
+    # ── Door/window barrier attenuation (IDEA_DOOR_WINDOW_BARRIERS.md step 4) ──
+
+    def _resolve_door_attenuation(self) -> None:
+        """Override a linked steel door/window barrier's live attenuation.
+
+        Closed leaves the barrier's authored (material) attenuation_dbm
+        alone; open drops it to ~0. Resolved here, once, server-side, so the
+        solver and the client-side what-if preview — which only ever reads
+        attenuation_dbm — stay correct automatically. A non-metal or
+        unlinked barrier is untouched, unconditionally.
+
+        Debounced across 2 consecutive polls: a flip must be read twice in a
+        row before it's applied, so a flapping sensor can't jitter the
+        solver right at a transition.
+        """
+        for _bar in self._rf_barriers:
+            _eid = _bar.get("linked_entity_id")
+            if not _eid or _bar.get("material") != "metal":
+                continue
+            try:
+                _state = self.engine.states.get(_eid)
+                _raw = _state.state if _state is not None else None
+                if _raw not in ("on", "off"):
+                    continue
+                _prev_raw, _count, _confirmed = self._door_debounce.get(
+                    _eid, (None, 0, None)
+                )
+                _count = _count + 1 if _raw == _prev_raw else 1
+                if _count >= 2:
+                    _confirmed = _raw
+                self._door_debounce[_eid] = (_raw, _count, _confirmed)
+                # binary_sensor door/window device_class: "on" == open.
+                if _confirmed == "on":
+                    _bar["attenuation_dbm"] = 0.0
+            except Exception as _door_err:
+                _QUIET_COUNTS["presence:resolve_door_attenuation"] += 1
+                _LOGGER.debug("Door attenuation resolve for %s failed: %s", _eid, _door_err)
+
+    # ── Object state cleanup ─────────────────────────────────────────────
+
+    def _evict_object(self, key: str) -> None:
+        """Remove all cached state for a single object key.
+
+        Called when an object has been stale longer than _STALE_EVICT_S, or
+        explicitly via clear_object_state().  Cleans up Kalman, vote, k-NN,
+        confidence, and alert state to prevent unbounded memory growth.
+        """
+        self._known_objs.pop(key, None)
+        self._quiet_keys.discard(key)
+        self._room_before_gap.pop(key, None)
+        self._room_gap_mono.pop(key, None)
+        self._room_alert_held.pop(key, None)
+        self._room_alert_reported.pop(key, None)
+        self._pin_rooms.pop(key, None)      # rebuilt every poll from the pins
+        self._pin_heights.pop(key, None)    # the same
+        # Out of its device group (rebuilt every poll, but not before the
+        # next one, and an unlabelled key is its own group).
+        self._prev_groups.pop(key, None)
+        for _g, _ks in list(self._prev_groups.items()):
+            if key in _ks:
+                _ks.remove(key)
+                if not _ks:
+                    del self._prev_groups[_g]
+        self._last_seen.pop(key, None)
+        self._away_miss.pop(key, None)
+        self._room_votes.pop(key, None)
+        self._confirmed_room.pop(key, None)
+        self._room_confidence.pop(key, None)
+        self._rssi_margin_confidence.pop(key, None)
+        self._room_unsure.pop(key, None)
+        self._unsure_run.pop(key, None)
+        self._clear_run.pop(key, None)
+        self._knn_position.pop(key, None)
+        self._smooth_xy.pop(key, None)
+        self._spatial_position.pop(key, None)
+        self._spatial_smooth_xy.pop(key, None)
+        self._tx_k.pop(key, None)
+        self._beacon_autocal_last.pop(key, None)
+        self._beacon_autocal_buf.pop(key, None)
+        self._adaptive_last_obs.pop(key, None)
+        self._adaptive_last_vec.pop(key, None)
+        self._adaptive_settled.pop(key, None)
+        self._adaptive_look.pop(key, None)
+        self._last_room_change_mono.pop(key, None)
+        self._room_dwell_start.pop(key, None)
+        self._floor_dwell_start.pop(key, None)
+        self._device_floor.pop(key, None)
+        self._room_floor_state.pop(key, None)
+        self._solve_floor.pop(key, None)
+        self._still.pop(key, None)
+        self._floor_lead.pop(key, None)
+        # Cooldowns are kept per alert type ("<key>:room/arrive/depart").
+        self._alert_last_sent.pop(key, None)
+        for _sfx in ("room", "arrive", "depart"):
+            self._alert_last_sent.pop(f"{key}:{_sfx}", None)
+        self._last_candidate.pop(key, None)
+        self._spatial_debug.pop(key, None)
+        self._floor_evidence.pop(key, None)
+        self._outside_by_cov.pop(key, None)
+        self._coverage_hist.pop(key, None)
+        # Per-object state is not always a dict. This one is a list, and a
+        # removed object left in it is reported as failing forever.
+        if key in self._object_failures:
+            self._object_failures = [k for k in self._object_failures if k != key]
+        self._ema_rssi.pop(key, None)
+        self._kalman_p.pop(key, None)
+        self._silence_miss.pop(key, None)
+        self._advert_gap.pop(key, None)
+        # Kalman state for ble/private_ble is keyed by (RPA-resolved) address,
+        # not the object key — pop that too or a returning device resurrects
+        # its pre-departure RSSI and transient devices leak state forever.
+        _addr = self._kalman_addr_key.pop(key, None)
+        if _addr and _addr != key:
+            self._ema_rssi.pop(_addr, None)
+            self._kalman_p.pop(_addr, None)
+            self._silence_miss.pop(_addr, None)
+            self._advert_gap.pop(_addr, None)
+
+    def _rekey_kalman_state(self, key: str, smooth_addr: str) -> None:
+        """Point an object's Kalman state at ``smooth_addr``, dropping any orphan.
+
+        The RSSI smoothing dicts are keyed by (RPA-resolved) address, not object
+        key, so ``_kalman_addr_key`` records the current mapping.  When the
+        mapping changes — the RPA resolver flaps, or a rotation is seen before
+        the resolver has it and falls back to the raw MAC — the superseded
+        address's entries are unreachable: `_evict_object` only ever pops the
+        *current* mapping, so they would leak for the process lifetime, one per
+        change.  Drop them here; the state re-seeds on the next poll.
+        """
+        prev_addr = self._kalman_addr_key.get(key)
+        if prev_addr and prev_addr not in (smooth_addr, key):
+            self._ema_rssi.pop(prev_addr, None)
+            self._kalman_p.pop(prev_addr, None)
+            self._silence_miss.pop(prev_addr, None)
+            self._advert_gap.pop(prev_addr, None)
+        self._kalman_addr_key[key] = smooth_addr
+
+    def _source_distances_m(self, source_rssi: dict[str, float], obj: dict) -> dict[str, float]:
+        """Per-scanner distance estimate (metres) from Kalman-smoothed RSSI.
+
+        Display-only — the spatial solver's own multilateration in
+        _update_positions is the position of record. This mirrors that
+        solver's per-scanner fit selection (self._pl_fits, else the global
+        setting, each with the device's own strength, tx_strength.py) so a
+        ring drawn for a scanner here uses the same number the solve itself
+        would have, without touching the solver's WLS/IDW loop to get it.
+        """
+        if not source_rssi:
+            return {}
+        _st = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+        _sd = (_st.data if _st else {}) or {}
+        _ref = float(_sd.get("ref_power", DEFAULT_REF_POWER))
+        _n_exp = float(_sd.get("path_loss_exp", DEFAULT_PATH_LOSS_EXP))
+        _dev_db = _tx_strength.strength(obj, str(obj.get("key") or ""), _ref, self._tx_1m)[0] - _ref
+        out: dict[str, float] = {}
+        for src, rssi in source_rssi.items():
+            fit = self._pl_fits.get(src)
+            if fit:
+                ref_s = float(fit.get("rssi_1m", _ref)) + _dev_db
+                n_s = float(fit.get("n", _n_exp))
+            else:
+                ref_s = _ref + _dev_db
+                n_s = _n_exp
+            out[src] = round(max(0.0, 10 ** ((ref_s - rssi) / (10.0 * n_s))), 1)
+        return out
+
+    def held_room(self, key: str, hold_s: float) -> str:
+        """The room a device had before a short signal gap cleared it, while
+        that gap is under hold_s seconds old; "" otherwise.
+
+        Display only (hold_last_room_s): it reads the state the re-entry
+        reset already keeps and changes none of it.
+        """
+        if not hold_s or hold_s <= 0:
+            return ""
+        room = self._confirmed_room.get(key) or self._room_before_gap.get(key)
+        since = self._room_gap_mono.get(key)
+        if not room or since is None or key not in self._room_before_gap:
+            return ""
+        return room if time.monotonic() - since < hold_s else ""
+
+    def room_reason(self, key: str) -> dict[str, Any]:
+        """Why a device is in its room, from what the last poll already
+        recorded (the room_reason_attribute setting). Reads, never writes."""
+        reason: dict[str, Any] = {}
+        confirmed = self._confirmed_room.get(key)
+        votes = self._room_votes.get(key)
+        if votes is not None:
+            window = votes.maxlen or len(votes) or 1
+            needed = window // 2 + 1
+            counts: dict[str, int] = {}
+            for v in votes:
+                if v:
+                    counts[v] = counts.get(v, 0) + 1
+            reason["votes_won"] = counts.get(confirmed, 0) if confirmed else 0
+            reason["votes_needed"] = needed
+            reason["vote_window"] = window
+            # A room with enough votes that is still not the confirmed one:
+            # the anti-teleport gate wants more evidence first.
+            top = max(counts, key=lambda r: counts[r]) if counts else None
+            reason["gate_active"] = bool(confirmed and top and top != confirmed
+                                         and counts[top] >= needed)
+        cand = self._last_candidate.get(key) or {}
+        # The RSSI path kept the current room although another room read
+        # stronger: the current-room bias held it.
+        reason["current_room_bias"] = bool(
+            cand.get("source") == "rssi" and confirmed
+            and cand.get("candidate") == confirmed
+            and cand.get("rssi_best") and cand.get("rssi_best") != confirmed)
+        if cand.get("source"):
+            reason["source"] = cand["source"]
+        dbg = self._spatial_debug.get(key)
+        if dbg:
+            reason["positioning"] = dbg
+        return reason
+
+    def is_identified_object(self, key: str) -> bool:
+        """Whether the engine treats this object as someone's — a labelled
+        object, an identified one, or a phone resolved through an IRK.
+
+        The one test for it. Adaptive learning gates on it so strangers'
+        phones at random positions never reach the fingerprints, and the
+        usage report gates its positioning counters on it for the same
+        reason: an ungated "objects positioned" is a count of the
+        neighbourhood, not of the house.
+        """
+        return obj_is_identified(self._known_objs.get(key) or {})
+
+    def clear_object_state(self, key: str) -> None:
+        """Public API: clear all coordinator state for an object.
+
+        Called when a beacon is removed from beacon tune or an object
+        is unfollowed — ensures the object won't linger as stale.
+        """
+        self._evict_object(key)
+        # Also try uppercase variant (keys may differ in case)
+        ku = key.upper()
+        if ku != key:
+            self._evict_object(ku)
+        _LOGGER.debug("Cleared coordinator state for %s", key)
+
+    # ── PadSpan automations ─────────────────────────────────────────────────
+
+    async def _run_automations(
+        self, arrived: set[str], departed: set[str], result: dict[str, Any], now: float,
+        members: dict[str, set[str]] | None = None,
+    ) -> None:
+        """Fire HA events and execute PadSpan automation rules for arrive/depart.
+
+        arrived/departed hold one key per device; members maps it to all of
+        that device's keys (a label on two keys), so an alert saved under
+        either key and a rule naming either key still match."""
+        members = members or {}
+        # Build key→label lookup
+        _obj_store = self.engine.data.get(DOMAIN, {}).get(DATA_OBJECTS)
+        _key_labels: dict[str, str] = {}
+        for k, obj in result.items():
+            lbl = obj.get("user_label") or ""
+            if lbl:
+                _key_labels[k] = lbl
+        if _obj_store:
+            for k, entry in _obj_store.all().items():
+                if isinstance(entry, dict) and entry.get("label"):
+                    _key_labels[str(k)] = entry["label"]
+
+        # ── Fire HA events for labelled arrive/depart ────────────────────
+        # Counted for the opt-in report too (how often tagged devices come and
+        # go — a flapping one shows as a count far above its owner's day).
+        from .report import bump as _bump  # noqa: PLC0415
+        # These events can be used as triggers in HA automations.  Only
+        # labelled (user-tagged) devices fire: every rotating-MAC rotation in
+        # a busy BLE environment registers as a "new" unlabelled arrival, and
+        # firing those flooded the event bus until subscribers hit HA's
+        # 4096-pending-message limit and were disconnected.  PadSpan's own
+        # automation rules below match on the raw arrived/departed sets, so
+        # rules keyed to an unlabelled device still run.
+        for key in arrived:
+            label = _key_labels.get(key, "")
+            if not label:
+                continue
+            room = (result.get(key) or {}).get("room", "")
+            self.engine.bus.async_fire("padspan_device_arrived", {
+                "device_key": key, "label": label, "room": room,
+            })
+            _bump(self.engine, "tagged_arrived")
+            _LOGGER.info("Device arrived: %s (%s) in %s", label, key[:30], room)
+        for key in departed:
+            label = _key_labels.get(key, "")
+            if not label:
+                continue
+            self.engine.bus.async_fire("padspan_device_departed", {
+                "device_key": key, "label": label,
+            })
+            _bump(self.engine, "tagged_departed")
+            _LOGGER.info("Device departed: %s (%s)", label, key[:30])
+
+        # ── Fire follow-alerts for arrive/depart ─────────────────────────
+        # The _arrived/_departed sets were already computed for the HA bus
+        # events above; this reuses the SAME sets and the SAME labelled-only
+        # filter (an unlabelled rotating-MAC "arrival" is noise, not
+        # something worth an email) rather than a second pass. Direct
+        # extension of the existing on_room_change alert pipeline
+        # (alert_store.py's config, _send_follow_notify's dispatch) — same
+        # email/notify_service config, just two more trigger conditions
+        # next to on_room_change.
+        from .const import DATA_ALERTS
+        alert_store = self.engine.data.get(DOMAIN, {}).get(DATA_ALERTS)
+        if alert_store:
+            for key, event, suffix in (
+                *((k, "arrive", "arrive") for k in arrived),
+                *((k, "depart", "depart") for k in departed),
+            ):
+                label = _key_labels.get(key, "")
+                if not label:
+                    continue
+                try:
+                    cfg = None
+                    for _mk in [key, *sorted(members.get(key, set()) - {key})]:
+                        cfg = self._alert_config(alert_store, _mk, result)
+                        if cfg:
+                            break
+                    if not cfg or not cfg.get(f"on_{event}"):
+                        continue
+                    if (now - self._alert_last_sent.get(f"{key}:{suffix}", 0.0)) < 60:
+                        continue
+                    word = "arrived" if event == "arrive" else "left"
+                    if event == "arrive":
+                        room = (result.get(key) or {}).get("room", "")
+                        message = f"{label} {word}" + (f" ({room})" if room else "")
+                    else:
+                        message = f"{label} {word}"
+                    sent = await self._send_follow_notify(
+                        key, cfg, f"PadSpan: {label} {word}", message, now, suffix,
+                    )
+                    if sent:
+                        _LOGGER.info("Follow %s alert sent for %s", event, label)
+                except Exception as err:
+                    _LOGGER.warning("Follow %s alert failed for %s: %s", event, key, err)
+
+        # ── Execute PadSpan automation rules ─────────────────────────────
+        try:
+            _st = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+            rules = (_st.data if _st else {}).get("padspan_automations") or []
+        except Exception:
+            _QUIET_COUNTS["presence:run_automations"] += 1
+            return
+        if not rules:
+            return
+
+        for rule in rules:
+            if not isinstance(rule, dict) or not rule.get("enabled", True):
+                continue
+            trigger = rule.get("trigger")  # "arrive" or "depart"
+            device_key = rule.get("device_key", "")
+            device_label = rule.get("device_label", "")
+            action = rule.get("action", "")  # "turn_on" or "turn_off"
+            entity_id = rule.get("entity_id", "")
+            if not trigger or not entity_id or not action:
+                continue
+
+            # Match by key or label
+            _matched_keys: set[str] = set()
+            if device_key:
+                _matched_keys.add(device_key)
+            if device_label:
+                for k, lbl in _key_labels.items():
+                    if lbl.upper() == device_label.upper():
+                        _matched_keys.add(k)
+
+            # Check trigger (against every key of each device that came or went)
+            _arrived_all = set().union(*(members.get(k, {k}) for k in arrived)) if arrived else set()
+            _departed_all = set().union(*(members.get(k, {k}) for k in departed)) if departed else set()
+            _fire = False
+            if trigger == "arrive" and _matched_keys & _arrived_all:
+                _fire = True
+            elif trigger == "depart" and _matched_keys & _departed_all:
+                _fire = True
+
+            if _fire:
+                parts = entity_id.split(".", 1)
+                # Defense in depth: ws_settings.py already rejects any rule
+                # outside turn_on/turn_off on light/switch/scene/script at
+                # save time (Phase 2i security audit, 2026-09-19 — this call
+                # previously had NO allowlist of its own, so a rule stored
+                # before that fix, or one that somehow bypassed it, could
+                # call any domain/service pair unattended — lock.unlock,
+                # alarm_control_panel.alarm_disarm — with no human
+                # confirmation). Checked again here, at the one place that
+                # actually fires the service, rather than trusted from
+                # storage.
+                if (
+                    len(parts) == 2
+                    and action in ("turn_on", "turn_off")
+                    and parts[0] in ("light", "switch", "scene", "script")
+                ):
+                    try:
+                        # A power team's wall dimmer or bulb is switched as its team, a WLED
+                        # light PadSpan runs with its remembered look (power_team.async_switch).
+                        # The switch is an act on Home Assistant, so the bridge makes it (the request rule_switch),
+                        # and it answers with the entity that it switched.
+                        _answer = await self.engine.bridge.ask(
+                            "rule_switch", {"entity_id": entity_id, "on": action == "turn_on", "source": "presence"})
+                        if not _answer.ok:
+                            raise RuntimeError(_answer.error or "the bridge did not switch it")
+                        entity_id = str(_answer.result or entity_id)
+                        svc_domain = entity_id.split(".", 1)[0]
+                        _LOGGER.info(
+                            "PadSpan automation: %s %s → %s.%s(%s)",
+                            trigger, device_label or device_key,
+                            svc_domain, action, entity_id,
+                        )
+                    except Exception as _svc_err:
+                        _LOGGER.warning(
+                            "PadSpan automation failed: %s → %s",
+                            rule, _svc_err,
+                        )
+
+    # ── Beacon auto-calibration ────────────────────────────────────────────
+
+    def _auto_points_on(self) -> bool:
+        """Whether PadSpan takes calibration points by itself from pinned beacons here: Beacon Tune's Auto-Cal and
+        nothing else, for both paths below. Off is off: Adaptive Learning, on, used to take them all the same. A
+        setting that can't be read takes none. The points already there are never this switch's to touch."""
+        st = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+        return (getattr(st, "data", None) or {}).get("beacon_auto_calibrate") is True
+
+    def _autocal_room(self, pin: dict, live_obj: dict | None) -> str:
+        """A pin's room for an auto point: kept only when the live pass applied it.
+
+        The live pass applies a pin's room only when it is a real room (legacy
+        pins hold a device label there); anything else would put a phantom
+        room into k-NN's room vote. Both auto-calibration paths use this.
+        """
+        if pin.get("room") == (live_obj or {}).get("room"):
+            return pin.get("room", "")
+        if pin.get("room"):
+            # The opt-in report (#149): a pin's room kept off an auto point.
+            from .report import bump  # noqa: PLC0415
+            bump(self.engine, "autocal_pin_room_dropped")
+        return ""
+
+    async def _inject_beacon_calibration(
+        self, now: float, pinned: dict[str, dict], result: dict[str, Any],
+        addr_src_rssi: dict[str, dict[str, float]] | None = None,
+        rpa_map: dict[str, str] | None = None,
+    ) -> None:
+        """Auto-inject calibration points from pinned beacons — as fingerprints.
+
+        A pinned beacon is a continuous calibration source: its position is
+        known, so what the scanners hear from it is a fingerprint of that
+        spot. It used to inject one Kalman value per scanner every ten
+        minutes — including scanners that were only DECAYING toward silence —
+        so every auto point arrived with one sample per source, failed the
+        store's sample gate, and was kept as a single strongest reading
+        flagged undersampled. Four hundred such points on the reference
+        house, fifty of them "-95 dBm from one scanner = Bedroom Closet":
+        one-scanner fingerprints that k-NN matched on any faint reading, and
+        the attractor that dragged a parked vehicle into that closet.
+
+        Now: raw samples accumulate per scanner between injections, from the
+        advertisements actually heard this poll; a point is written when at
+        least two scanners each have MIN_SCANNER_SAMPLES fresh samples — the
+        smallest vector that can prefer one place over another, the same
+        rule the live k-NN query applies to itself.
+        """
+        if not self._auto_points_on():
+            self._beacon_autocal_buf.clear()       # nothing gathered before the press is used after it
+            return
+
+        cal_store = self.engine.data.get(DOMAIN, {}).get(DATA_CALIBRATION)
+        if not cal_store:
+            return
+
+        from .calibration_store import MIN_SCANNER_SAMPLES  # noqa: PLC0415
+        _AUTOCAL_INTERVAL = 600.0  # 10 minutes between injections per beacon
+        _MIN_SOURCES = _KNN_MIN_LIVE_SCANNERS
+        _BUF_CAP = 60              # samples kept per scanner between injections
+
+        addr_src_rssi = addr_src_rssi or {}
+        rpa_map = rpa_map or {}
+        for key, pin in pinned.items():
+            obj = result.get(key)
+            if not obj or obj.get("_stale"):
+                continue
+            # Accumulate this poll's RAW readings for the beacon's addresses.
+            buf = self._beacon_autocal_buf.setdefault(key, {})
+            addrs = [str(a).upper() for a in (obj.get("all_addresses") or [])] or [str(obj.get("address") or "").upper()]
+            for a in addrs:
+                a = rpa_map.get(a, a)
+                for src, rssi in (addr_src_rssi.get(a) or {}).items():
+                    if isinstance(rssi, (int, float)):
+                        lst = buf.setdefault(src, [])
+                        lst.append(float(rssi))
+                        if len(lst) > _BUF_CAP:
+                            del lst[: len(lst) - _BUF_CAP]
+            # Rate limit: at most 1 injection per beacon per 10 minutes
+            last_ts = self._beacon_autocal_last.get(key, 0.0)
+            if now - last_ts < _AUTOCAL_INTERVAL:
+                continue
+            ready = {src: lst for src, lst in buf.items() if len(lst) >= MIN_SCANNER_SAMPLES}
+            if len(ready) < _MIN_SOURCES:
+                continue    # not a fingerprint yet; keep accumulating
+            self._beacon_autocal_last[key] = now
+            self._beacon_autocal_buf[key] = {}
+            try:
+                await cal_store.async_add_point({
+                    "map_id": "",
+                    "x_frac": 0.5,
+                    "y_frac": 0.5,
+                    "x_m": pin.get("x_m"),
+                    "y_m": pin.get("y_m"),
+                    "floor_id": pin.get("floor_id", ""),
+                    "room": self._autocal_room(pin, obj),
+                    # Its height above its floor, when known: the fits read each point at its own height.
+                    **({"device_height_m": float(pin["z_m"])} if isinstance(pin.get("z_m"), (int, float))
+                       and not isinstance(pin.get("z_m"), bool) else {}),
+                    "label": f"[auto] {_auto_point_name(obj, key)}",
+                    "device_id": key,
+                    "duration_s": 10,
+                    "scanner_readings": [
+                        {"source": src, "rssi_samples": list(samples)}
+                        for src, samples in ready.items()
+                    ],
+                }, auto_cap=50)      # the beacon's oldest [auto] points over 50 go in the same save
+            except Exception:
+                _QUIET_COUNTS["presence:beacon_cal_add_point"] += 1
+                _LOGGER.debug("Beacon auto-cal injection failed for %s", key)
+
+    async def inject_immediate_calibration(
+        self, beacons: list[dict], map_id: str, floor_id: str, room_bounds: dict
+    ) -> int:
+        """Inject calibration points for beacons with live RSSI.
+
+        Uses fabric beacon positions (metres) when available.
+        Falls back to map fracs from beacon dict.
+
+        Only a real fingerprint goes in: the raw samples the auto-calibration
+        has buffered, with the same per-scanner and scanner-count minimums.
+        One smoothed reading per scanner was saved as one scanner's single
+        reading — the auto point AUTOCAL_HYGIENE deletes — on every map save
+        that carried beacons (Restore from backup, migration Revert).
+        """
+        if not self._auto_points_on():
+            return 0
+        cal_store = self.engine.data.get(DOMAIN, {}).get(DATA_CALIBRATION)
+        if not cal_store:
+            return 0
+        _model = self.engine.data.get(DOMAIN, {}).get(DATA_MODEL)
+        from .calibration_store import MIN_SCANNER_SAMPLES  # noqa: PLC0415
+
+        injected = 0
+        now = time.monotonic()
+        for bk in beacons:
+            key = bk.get("key", "")
+            if not key:
+                continue
+            ready = {src: list(lst) for src, lst in (self._beacon_autocal_buf.get(key) or {}).items()
+                     if len(lst) >= MIN_SCANNER_SAMPLES}
+            if len(ready) < _KNN_MIN_LIVE_SCANNERS:
+                continue
+            _pt: dict[str, Any] = {
+                "floor_id": floor_id,
+                "label": f"[auto] {_auto_point_name(self._known_objs.get(key), key)}",
+                "device_id": key,
+                "duration_s": 10,
+                "scanner_readings": [
+                    {"source": src, "rssi_samples": samples}
+                    for src, samples in ready.items()
+                ],
+            }
+            # Fabric beacon position (metres, primary)
+            _fb = (_model.beacon_positions_m().get(key) or {}) if _model else {}
+            # The pin's room, checked against the last poll's live object as
+            # the periodic pass checks it (legacy pins hold a device label).
+            _room = self._autocal_room(_fb, (self.data or {}).get(key))
+            if _fb and _fb.get("x_m") is not None:
+                _pt["x_m"] = _fb["x_m"]
+                _pt["y_m"] = _fb["y_m"]
+                _pt["room"] = _room
+                _pt["x_frac"] = 0.5
+                _pt["y_frac"] = 0.5
+                _pt["map_id"] = ""
+            elif bk.get("x") is not None:
+                _pt["map_id"] = map_id
+                _pt["x_frac"] = float(bk.get("x", 0))
+                _pt["y_frac"] = float(bk.get("y", 0))
+                _pt["room"] = _room
+            else:
+                continue
+            self._beacon_autocal_last[key] = now
+            self._beacon_autocal_buf[key] = {}
+            try:
+                await cal_store.async_add_point(_pt, auto_cap=50)   # trimmed in the same save
+                injected += 1
+            except Exception:
+                _quiet_error("presence:immediate_cal_add_point")
+                _LOGGER.debug("Immediate beacon cal injection failed for %s", key)
+        return injected
+
+    # ── Follow-alert processing ────────────────────────────────────────────
+
+    async def _process_room_alerts(
+        self, now: float, result: dict[str, Any],
+        changes: list[tuple[str, str | None, str]] | None = None,
+    ) -> None:
+        """Send notifications for room changes based on Follow tab alert configs.
+
+        Supports both legacy HA notify services (notify.{name}) and the newer
+        entity-based notify (notify.send_message with entity_id).  Falls back
+        to auto-detecting an available service, preferring email/SMTP ones.
+        Rate-limited to one alert per device per 60 seconds.
+        """
+        from .const import DOMAIN, DATA_ALERTS
+
+        alert_store = self.engine.data.get(DOMAIN, {}).get(DATA_ALERTS)
+        if not alert_store:
+            return
+
+        for key, old_room, new_room in (changes if changes is not None else self._pending_room_changes):
+            # A first confirmation (no room before it — after every restart,
+            # or after the re-entry reset) is not a move: it sent "moved from
+            # unknown to Kitchen" for every followed device on each restart.
+            if not old_room:
+                continue
+            try:
+                cfg = self._alert_config(alert_store, key, result)
+                if not cfg:
+                    continue
+                # No email gate here: a phone picked as the notify target needs
+                # none, _send_follow_notify takes email as optional, and the
+                # arrive/depart alerts never required one — a phone-only
+                # room-change alert was silently never sent.
+                email = (cfg.get("email") or "").strip()
+                if not email and not cfg.get("notify_service"):
+                    continue
+                if not cfg.get("on_room_change"):
+                    continue
+
+                # Check watch_rooms filter (empty list = alert on all rooms)
+                watch = cfg.get("watch_rooms") or []
+                if watch and new_room not in watch:
+                    continue
+
+                # A change is still held from the cooldown (Hall -> Kitchen,
+                # never sent): this one is told from the room last reported,
+                # as the held one would have been. Back in that room, there
+                # is nothing to tell. It was sent with the poll's own "from",
+                # so Kitchen -> Hall, back inside the cooldown, and Kitchen ->
+                # Hall again read "moved from Kitchen to Hall" twice running.
+                if key in self._room_alert_held:
+                    _reported = self._room_alert_reported.get(key)
+                    if _reported:
+                        if new_room == _reported:
+                            self._room_alert_held.pop(key, None)
+                            continue
+                        old_room = _reported
+
+                # Rate limit: 60s cooldown per device. Read under the key
+                # _send_follow_notify writes ("<key>:room"); this read the bare
+                # key, which nothing writes, so room changes were never throttled.
+                last = self._alert_last_sent.get(f"{key}:room", 0.0)
+                if now - last < 60:
+                    # Held, not dropped: sent when the cooldown ends if the
+                    # device is still away from the room last reported.
+                    _LOGGER.debug("Alert throttled for %s (%.0fs since last)", key, now - last)
+                    self._room_alert_held[key] = new_room
+                    continue
+
+                # Get display label
+                obj = result.get(key) or self._known_objs.get(key) or {}
+                label = obj.get("user_label") or obj.get("name") or key
+
+                message = f"{label} moved from {old_room or 'unknown'} to {new_room}"
+                sent = await self._send_follow_notify(
+                    key, cfg, f"PadSpan: {label} moved", message, now, "room",
+                )
+                if sent:
+                    self._room_alert_reported[key] = new_room
+                    self._room_alert_held.pop(key, None)
+                    _LOGGER.info(
+                        "Follow alert sent for %s: %s → %s (to %s via %s)",
+                        label, old_room, new_room, email, cfg.get("notify_service") or "auto",
+                    )
+                else:
+                    _LOGGER.warning("Follow alert: all send attempts failed for %s", label)
+            except Exception as err:
+                _LOGGER.warning("Follow alert failed for %s: %s", key, err)
+
+    async def _flush_held_room_alerts(self, now: float, result: dict[str, Any]) -> None:
+        """Room alerts the 60 s cooldown held: once it has passed, sent from
+        the room last reported to where the device is then (Kitchen -> Hall
+        -> Bedroom 20 s apart reported Hall and never Bedroom)."""
+        changes = []
+        for key, held in list(self._room_alert_held.items()):
+            if now - self._alert_last_sent.get(f"{key}:room", 0.0) < 60:
+                continue
+            self._room_alert_held.pop(key, None)
+            cur = (result.get(key) or {}).get("room") or held
+            reported = self._room_alert_reported.get(key)
+            if cur and reported and cur != reported:
+                changes.append((key, reported, cur))
+        if changes:
+            await self._process_room_alerts(now, result, changes)
+
+    def _alert_config(self, alert_store: Any, key: str, result: dict[str, Any]) -> dict[str, Any] | None:
+        """The Follow alert config for this object. Follow saves it under the
+        object's address as the panel showed it; the object key is prefixed
+        ("ble:AA:..", "irk:.."), and an IRK phone's address rotates — so its
+        alerts stopped at the first rotation (~15 min). Tried: the key, the
+        current address, every address the object has used (all_addresses,
+        which keeps the one it was saved under), then a config whose stored
+        padspan_id or key matches the object's identity."""
+        cfg = alert_store.get_config(key)
+        if cfg:
+            return cfg
+        obj = result.get(key) or self._known_objs.get(key) or {}
+        for a in [obj.get("address"), *(obj.get("all_addresses") or [])]:
+            if a:
+                cfg = alert_store.get_config(str(a)) or alert_store.get_config(str(a).upper())
+                if cfg:
+                    return cfg
+        pid, cid = obj.get("padspan_id"), obj.get("canonical_id")
+        for k, c in (getattr(alert_store, "data", None) or {}).items():
+            if isinstance(c, dict) and ((pid and c.get("padspan_id") == pid) or (cid and k == cid)):
+                return c
+        return None
+
+    async def _send_follow_notify(
+        self, key: str, cfg: dict[str, Any], title: str, message: str,
+        now: float, cooldown_suffix: str,
+    ) -> bool:
+        """Send one Follow-alert notification — the shared dispatch logic
+        _process_room_alerts (on_room_change) and _run_automations
+        (on_arrive/on_depart) both call, so the three alert types can never
+        disagree about how a notification actually gets sent, or drift
+        apart as one is fixed and the other forgotten. It sends through
+        async_send_follow_alert, as Follow's Test button does: the
+        configured target only, else to the address typed (and, where Home
+        Assistant doesn't know it, to auto-detection's pick too), else
+        auto-detection (preferring mail/smtp). Returns
+        whether it sent. cooldown_suffix keys the 60s per-device throttle
+        by ALERT TYPE, not just device — a room-change alert and an arrival
+        alert commonly fire in the same poll for a newly-arrived device,
+        and sharing one cooldown key would let the first silently eat the
+        second.
+        """
+        # A tag lent to a guest: its stay sends its own notices (guest_tags.py).
+        try:
+            from .guest_tags import key_in_active_session  # noqa: PLC0415
+            if key_in_active_session(self.engine, key):
+                return False
+        except Exception:  # noqa: BLE001
+            _quiet_error("presence:follow_notify_guest")
+            pass
+        email = (cfg.get("email") or "").strip()
+        preferred = cfg.get("notify_service") or ""
+        try:
+            # The send is an act on Home Assistant, so the bridge makes it, with the link to the device's Follow
+            # page (the request follow_alert). A result that is not ok carries the legacy exception's code and
+            # its message.
+            _answer = await self.engine.bridge.ask("follow_alert", {
+                "notify_service": preferred, "email": email, "title": title, "message": message, "key": key})
+            if not _answer.ok:
+                raise FollowNotifyNotSent(str(_answer.result or "send_failed"), _answer.error)
+            sent = True
+        except FollowNotifyNotSent as err:
+            _LOGGER.warning("Follow alert not sent via %s: %s", preferred or "auto-detect", err)
+            sent = False
+        if sent:
+            self._alert_last_sent[f"{key}:{cooldown_suffix}"] = now
+        # The opt-in report's view of Follow alerts (0.38.108-110 fixed where
+        # they go and when they fire): one count per alert, sent or not.
+        from .report import bump  # noqa: PLC0415
+        if sent:
+            bump(self.engine, "follow_alert_sent")
+        else:
+            bump(self.engine, "follow_alert_failed")
+        return sent
+
+    def clear_scanner(self, source: str) -> int:
+        """Remove a scanner from all devices' Kalman filter state.
+
+        Called when a scanner is removed or reset.  Without this, stale RSSI
+        entries for the removed scanner would decay slowly via the silence
+        mechanism, potentially biasing room scores during that window.
+        Returns the number of device entries that were cleaned.
+        """
+        cleared = 0
+        # Copy-on-write, never indexing after a check: in cpu_mode single or
+        # dedicated the object loop works on these dicts on the compute
+        # executor while Radio Reset runs this on the event loop, and a
+        # popped address raised KeyError (or a deleted source broke the
+        # loop's iteration of that device).
+        for addr in list(self._ema_rssi):
+            ema = self._ema_rssi.get(addr)
+            if not ema or source not in ema:
+                continue
+            cleared += 1
+            rest = {k: v for k, v in ema.items() if k != source}
+            if rest:
+                self._ema_rssi[addr] = rest
+                kp = self._kalman_p.get(addr)
+                if kp and source in kp:
+                    self._kalman_p[addr] = {k: v for k, v in kp.items() if k != source}
+            else:
+                self._ema_rssi.pop(addr, None)
+                self._kalman_p.pop(addr, None)
+        for addr in list(self._silence_miss):
+            sm = self._silence_miss.get(addr)
+            if not sm or source not in sm:
+                continue
+            rest = {k: v for k, v in sm.items() if k != source}
+            if rest:
+                self._silence_miss[addr] = rest
+            else:
+                self._silence_miss.pop(addr, None)
+        for addr in list(self._advert_gap):
+            gp = self._advert_gap.get(addr)
+            if not gp or source not in gp:
+                continue
+            rest = {k: v for k, v in gp.items() if k != source}
+            if rest:
+                self._advert_gap[addr] = rest
+            else:
+                self._advert_gap.pop(addr, None)
+        return cleared
+
+    async def _record_movement(self, result: dict[str, Any]) -> None:
+        """Persist room transitions to the movement history store.
+
+        Movement history powers the Follow tab's movement log and the
+        Manage → History view.  Each transition is recorded with a timestamp,
+        the object's display label, and the old/new room names.
+        """
+        from .const import DOMAIN, DATA_MOVEMENT, DATA_OBJECTS, DATA_DEVICE_REGISTRY
+        try:
+            mv_store = self.engine.data.get(DOMAIN, {}).get(DATA_MOVEMENT)
+            if not mv_store:
+                return
+            obj_store = self.engine.data.get(DOMAIN, {}).get(DATA_OBJECTS)
+            dev_reg = self.engine.data.get(DOMAIN, {}).get(DATA_DEVICE_REGISTRY)
+            for key, old_room, new_room in self._pending_room_changes:
+                label = None
+                pid = None
+                if dev_reg:
+                    pid = dev_reg.resolve(key)
+                    if pid:
+                        label = dev_reg.get_label(pid)
+                if not label and obj_store:
+                    label = obj_store.get_label(key)
+                await mv_store.record(key, old_room, new_room, label=label, padspan_id=pid)
+        except Exception as err:
+            _QUIET_COUNTS["presence:record_movement"] += 1
+            _LOGGER.debug("Movement recording failed: %s", err)

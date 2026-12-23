@@ -1,11 +1,10 @@
 {
  "about": "Each import of an engine module that names a legacy module which has not moved into the engine package yet. The import stands inside a function, so the module loads, and the function fails until the named module moves. tests/engine/test_moved_modules.py fails for an import that is not in this table, and for a row whose module has moved.",
  "waiting": [
-  {"module": "location_truth", "imports": "presence_coordinator", "why": "robovac_checks takes the solver's class for the rule that a reading of the robot counts. The solver is the next module to move"},
   {"module": "location_truth_store", "imports": "robot_beacon_store", "why": "async_make reads the records of the Beacon improvement program for the daily location checks. The store moves with the robot modules"},
   {"module": "location_truth_store", "imports": "cleanup", "why": "async_make brings the Cleanup card's check up to date, and _action reads its count of listed points. cleanup.py splits later, by the file index"},
   {"module": "location_truth_store", "imports": "ws_diagnostics", "why": "_action takes geometry_critics from it for the Overview's one finding. The critics move with the diagnostics"},
-  {"module": "floor_choice", "imports": "presence_coordinator", "why": "House.reading takes _barrier_attenuation from the solver's file, for the walls between a receiver and a spot. The solver is the next module to move, and it imports floor_choice inside a function too"},
+  {"module": "presence_coordinator", "imports": "robot_tighten", "why": "_room_floor_pick and _tighten_xy read the robot's room corrections. robot_tighten.py imports vacuum_import.py and robot_beacon_store.py at its top, which move with the robot modules. The first function runs only with the setting positioning_room_floor, and the second catches the failure and gives no correction"},
   {"module": "signal_locator", "imports": "robot_beacon_store", "why": "_async_refresh reads the records of the Beacon improvement program for the signal map. The store moves with the robot modules"},
   {"module": "signal_locator", "imports": "robot_fleet", "why": "_async_refresh reads each robot's link and its dock. robot_fleet.py moves with the robot modules"},
   {"module": "signal_locator", "imports": "robot_beacon", "why": "_async_refresh asks whether a robot cleans now. robot_beacon.py moves with the robot modules"},

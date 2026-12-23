@@ -25,14 +25,14 @@ from __future__ import annotations
 
 import math
 
-from custom_components.padspan_ha.presence_coordinator import (
+from padspan_engine.presence_coordinator import (
     _SITE_MARGIN_M,
     _floor_bounds_from_geometry,
     _range_weight,
     _slant_to_horizontal,
     _within_floor_bounds,
 )
-from custom_components.padspan_ha.presence_coordinator import _wls_refine
+from padspan_engine.presence_coordinator import _wls_refine
 
 
 def _idw(meas):
@@ -321,7 +321,7 @@ def test_wls_rejects_a_refinement_that_fits_worse_than_the_seed():
 # The polygons are now authoritative for BOTH, and the bbox is only a cheap
 # pre-filter. No position is published that no room contains.
 
-from custom_components.padspan_ha import fabric_truth  # noqa: E402
+from padspan_engine import fabric_truth  # noqa: E402
 
 # An L-shaped floor: two wings meeting at the origin corner. The notch at
 # (12, 12) is inside the bounding box and inside neither wing.
@@ -374,7 +374,7 @@ def test_the_margin_makes_the_gap_wider_not_narrower():
 # determined is not a position. No guard, no hull, no box: the estimator says
 # what it knows.
 
-from custom_components.padspan_ha.presence_coordinator import (  # noqa: E402
+from padspan_engine.presence_coordinator import (  # noqa: E402
     _POSITION_MAX_SIGMA_M,
     _position_sigma_m,
 )

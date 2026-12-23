@@ -12,8 +12,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from custom_components.padspan_ha import presence_coordinator as PC
-from custom_components.padspan_ha.const import DATA_ADAPTIVE, DOMAIN
+from padspan_engine import presence_coordinator as PC
+from padspan_engine.const import DATA_ADAPTIVE, DOMAIN
 
 POLL = 10.0
 
@@ -29,7 +29,7 @@ class House:
         c = self.c = object.__new__(PC.PresenceCoordinator)
         store = SimpleNamespace(record_transition=lambda a, b: self.moves.append((a, b)),
                                 record_bounce=lambda a, b: self.bounces.append((a, b)))
-        c.hass = SimpleNamespace(data={DOMAIN: {DATA_ADAPTIVE: store}})
+        c.engine = SimpleNamespace(data={DOMAIN: {DATA_ADAPTIVE: store}})
         c._room_dwell_start, c._adaptive_settled, c._adaptive_look, c._stay_did = {}, {}, {}, []
         c._learned_ok = lambda room: room not in bad
         def sensor(room):

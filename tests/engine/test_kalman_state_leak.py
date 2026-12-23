@@ -10,12 +10,10 @@ entries leaked for the process lifetime, one per change.
 """
 
 from __future__ import annotations
-
-from typing import Any
 from unittest.mock import MagicMock
 
-from custom_components.padspan_ha.const import DOMAIN, DATA_SETTINGS
-from custom_components.padspan_ha.presence_coordinator import PresenceCoordinator
+from padspan_engine.const import DOMAIN, DATA_SETTINGS
+from padspan_engine.presence_coordinator import PresenceCoordinator
 
 CANON = "irk:aabbccddeeff00112233445566778899"
 RAW_A = "AA:BB:CC:DD:EE:01"
@@ -190,6 +188,7 @@ class TestEvictStillWorks:
             "_last_source_to_area",   # the last poll's scanner -> area map
             "_adverts_used",  # by (address, scanner), replaced every poll
             "_tx_1m",         # the calibration store's strengths at 1m, by "devices" and "types", read every poll
+            "_listeners",     # the base class's listeners for a new result, by a listener's number (update_coordinator.py)
         }
         unexpected = [n for n in leaked if n not in by_other_key]
         assert not unexpected, (

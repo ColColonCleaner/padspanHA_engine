@@ -20,7 +20,7 @@ import math
 
 import pytest
 
-from custom_components.padspan_ha.presence_coordinator import (
+from padspan_engine.presence_coordinator import (
     _MIN_RANGE_CAP_M,
     _site_range_cap,
 )

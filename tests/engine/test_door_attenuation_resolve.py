@@ -15,8 +15,8 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
-from custom_components.padspan_ha.const import DOMAIN, DATA_SETTINGS
-from custom_components.padspan_ha.presence_coordinator import PresenceCoordinator
+from padspan_engine.const import DOMAIN, DATA_SETTINGS
+from padspan_engine.presence_coordinator import PresenceCoordinator
 
 
 def make_coordinator() -> PresenceCoordinator:
@@ -39,11 +39,11 @@ def metal_barrier(entity_id: str = "binary_sensor.front_door") -> dict:
 
 def set_state(coord: PresenceCoordinator, entity_id: str, state: str | None) -> None:
     if state is None:
-        coord.hass.states.get.return_value = None
+        coord.engine.states.get.return_value = None
         return
     mock_state = MagicMock()
     mock_state.state = state
-    coord.hass.states.get.return_value = mock_state
+    coord.engine.states.get.return_value = mock_state
 
 
 # ── debounce: a single reading never applies ────────────────────────────────
@@ -106,7 +106,7 @@ def test_an_unlinked_barrier_is_left_exactly_as_authored():
     coord._resolve_door_attenuation()
 
     assert coord._rf_barriers[0]["attenuation_dbm"] == 12.0
-    coord.hass.states.get.assert_not_called()
+    coord.engine.states.get.assert_not_called()
 
 
 def test_a_non_metal_linked_door_is_left_exactly_as_authored():
@@ -119,7 +119,7 @@ def test_a_non_metal_linked_door_is_left_exactly_as_authored():
     coord._resolve_door_attenuation()
 
     assert coord._rf_barriers[0]["attenuation_dbm"] == 12.0
-    coord.hass.states.get.assert_not_called()
+    coord.engine.states.get.assert_not_called()
 
 
 def test_a_missing_or_unknown_ha_state_leaves_attenuation_untouched():

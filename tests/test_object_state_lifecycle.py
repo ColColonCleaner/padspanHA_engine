@@ -135,11 +135,6 @@ def test_every_dict_is_classified():
     )
 
 
-def test_the_two_classes_do_not_overlap():
-    assert not (SITE_STATE & OBJECT_STATE)
-    assert LOCATION_STATE <= OBJECT_STATE
-
-
 # ── eviction ──────────────────────────────────────────────────────────────────
 
 class TestEviction:

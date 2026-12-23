@@ -12,9 +12,7 @@ reaches its whole length past it and keeps the full margin.
 from __future__ import annotations
 
 import math
-
-from custom_components.padspan_ha import fabric_truth
-from custom_components.padspan_ha.presence_coordinator import (
+from padspan_engine.presence_coordinator import (
     _SPATIAL_HYST_M,
     _SPATIAL_HYST_SHARE,
     _spatial_hyst_m,

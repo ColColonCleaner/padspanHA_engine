@@ -357,7 +357,14 @@ class Result:
 # The acts that the engine asks of the bridge, with the data of each one and what the result holds.
 #   guest_notify   a guest stay's notice: `session` (the stay's id), `target` (the stay's notify target, or empty for
 #                  a notification in Home Assistant), `title` and `message`. The result is true when it went.
-BRIDGE_REQUESTS = ("guest_notify",)
+#   follow_alert   a Follow alert: `notify_service` (the chosen target, or empty), `email`, `title`, `message` and
+#                  `key`, the device's key, for the link to its Follow page. A result that is not ok holds the
+#                  reason's code in `result` (not_found, send_failed, no_notify or not_allowed) and its text in
+#                  `error`.
+#   rule_switch    a rule of the solver switches one entity: `entity_id`, `on` and `source`. The bridge switches a
+#                  power team's member as its team, and the result is the entity id that it switched. The bridge
+#                  refuses an entity that is no light, switch, scene or script, as the engine does before it asks.
+BRIDGE_REQUESTS = ("guest_notify", "follow_alert", "rule_switch")
 # How long the engine waits for a Result. After it, the act counts as not done.
 REQUEST_TIMEOUT_S = 10.0
 

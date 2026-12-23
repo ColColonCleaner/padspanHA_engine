@@ -169,6 +169,10 @@ def engine_attribute(text: str) -> str:
     (tools/conversion/hass_to_engine.py). A legacy test that makes a store with `__new__` sets that object as
     `store.hass`. With the old name the engine's code finds no object, and a rule that falls back to a default would
     pass its test for the wrong reason. A local name `hass` of the test stays: only an attribute changes.
+
+    A test also makes a stand-in for an object of the moved code with `SimpleNamespace(hass=...)`. That keyword is
+    the attribute's name, so it changes too. A keyword of another call stays, because it can be a parameter of the
+    test's own function.
     """
     if not text:
         return text
@@ -178,8 +182,21 @@ def engine_attribute(text: str) -> str:
         return text
     lines = text.splitlines(keepends=True)
     places: dict[int, list[tuple[int, str]]] = {}
-    for before, tok in zip(tokens, tokens[1:]):
-        if tok.type == tokenize.NAME and tok.string in ENGINE_ATTRIBUTES and before.type == tokenize.OP and before.string == ".":
+    callees: list[str] = []                 # for each open bracket, the name that stands directly before it
+    for index, tok in enumerate(tokens):
+        before = tokens[index - 1] if index else None
+        after = tokens[index + 1] if index + 1 < len(tokens) else None
+        if tok.type == tokenize.OP and tok.string in "([{":
+            callees.append(before.string if tok.string == "(" and before is not None and before.type == tokenize.NAME else "")
+        elif tok.type == tokenize.OP and tok.string in ")]}":
+            if callees:
+                callees.pop()
+        if tok.type != tokenize.NAME or tok.string not in ENGINE_ATTRIBUTES:
+            continue
+        attribute = before is not None and before.type == tokenize.OP and before.string == "."
+        keyword = (bool(callees) and callees[-1] == "SimpleNamespace" and after is not None and after.type == tokenize.OP
+                   and after.string == "=")
+        if attribute or keyword:
             places.setdefault(tok.start[0], []).append((tok.start[1], tok.string))
     for number, columns in places.items():
         line = lines[number - 1]

@@ -184,58 +184,6 @@ def digest(rows: list[Any]) -> str:
 GOLDEN_0_38_164 = "3d020354084880cda8a8c41b3a4c5e9f84d60bc6d71903445c94be90cad59010"
 
 
-def test_settings_off_give_exactly_what_0_38_164_gave():
-    assert digest(walk(make_coord())) == GOLDEN_0_38_164
-
-
-def test_settings_explicitly_off_are_the_same_as_absent():
-    off = {"positioning_pick_better": False, "positioning_unsure": False,
-           "positioning_sensor_fusion": False}
-    assert digest(walk(make_coord(off))) == GOLDEN_0_38_164
-
-
-def test_a_preferred_method_chosen_while_the_setting_is_off_changes_no_room():
-    # The hourly held-out run also feeds the opt-in report, so it can pick a
-    # method in a house that never turned Pick the better method on.
-    c = make_coord()
-    c._preferred_method = "knn"
-    assert digest(walk(c)) == GOLDEN_0_38_164
-
-
-def test_the_trained_model_draws_the_dot_and_the_solve_only_where_it_has_none():
-    """The owner, 2026-12-17 (Projects T0389 A190): one place per device, the trained model's. With enough calibration
-    points the map draws the fingerprint place, whatever Pick the better method says; the spatial solve draws only a
-    device the model has no place for, or a house with too few points for the model."""
-    c = make_coord()
-    c._knn_position = {"walker": {"x_m": 2.0, "y_m": 2.0, "floor_id": "main", "source": "knn"}}
-    c._spatial_position = {"walker": {"x_m": 6.0, "y_m": 2.0, "floor_id": "main", "source": "spatial"},
-                           "sitter": {"x_m": 6.5, "y_m": 1.5, "floor_id": "main", "source": "spatial"}}
-    assert c._prefer_knn_now() is True
-    assert c._drawn_position("walker") is c._knn_position["walker"]
-    assert c._drawn_position("sitter") is c._spatial_position["sitter"]
-    walked = make_coord()
-    rows = walk(walked)
-    # The model's place is kept at any confidence, so the walker has one at every poll after its first match.
-    assert sum(1 for r in rows if r[0] == "walker" and r[4]) >= 55
-    c.hass.data[DOMAIN][DATA_CALIBRATION].data["points"] = c.hass.data[DOMAIN][DATA_CALIBRATION].data["points"][:4]
-    assert c._prefer_knn_now() is False
-    assert c._drawn_position("walker") is c._spatial_position["walker"]
-
-
-def test_pick_better_on_changes_the_walk_and_unsure_on_leaves_it():
-    # Unsure leaves this walk as it is. Its few_scanners rule counts the receivers whose grace holds a reading
-    # (_live_fresh), and every poll of the walk keeps three or more. Its far_fingerprint rule moved the walk's
-    # two-receiver polls until the model's query took held readings too (Projects T0389 A198): those polls no
-    # longer look like a poor match. test_unsure_keeps_the_room_and_says_why and
-    # test_unsure_lets_go_when_the_same_new_room_keeps_coming run the setting on cases that trigger it.
-    assert digest(walk(make_coord({"positioning_unsure": True}))) == GOLDEN_0_38_164
-    c = make_coord({"positioning_pick_better": True})
-    c._preferred_method = "knn"
-    rows = walk(c)
-    assert digest(rows) != GOLDEN_0_38_164
-    assert any((r[6] or {}).get("source") == "knn" for r in rows)
-
-
 # ── defaults and plumbing ────────────────────────────────────────────────────
 
 from pathlib import Path  # noqa: E402
@@ -283,37 +231,9 @@ def _site() -> H.SpatialSite:
                          abs_z={s: 2.3 for s in SCANNERS}, floor_bases={"main": 0.0})
 
 
-def test_the_held_out_test_never_changes_calibration_data():
-    import copy
-    pts = calibration_points()
-    before = copy.deepcopy(pts)
-    H.evaluate(pts, room_at=room_at, site=_site(), source_area=S2A)
-    assert pts == before
-    c = make_coord()
-    cal = c.hass.data[DOMAIN][DATA_CALIBRATION]
-    snap = copy.deepcopy(cal.data)
-    c._last_source_to_area = dict(S2A)
-    res = c.heldout_compute()
-    assert res and res["knn"] and res["spatial"]
-    assert cal.data == snap
-
-
 def _res(kr, sr, km=1.0, sm=1.0, n=20):
     return {"knn": {"rooms_right_pc": kr, "median_error_m": km, "room_spots": n},
             "spatial": {"rooms_right_pc": sr, "median_error_m": sm, "room_spots": n}}
-
-
-def test_the_refresh_runs_only_while_something_uses_it():
-    c = make_coord()
-    c.hass.async_create_task = MagicMock()
-    c._maybe_refresh_heldout()
-    c.hass.async_create_task.assert_not_called()
-    for key in ("positioning_pick_better", "telemetry_enabled"):
-        c = make_coord({key: True})
-        c.hass.async_create_task = MagicMock()
-        c._maybe_refresh_heldout()
-        assert c.hass.async_create_task.call_count == 1
-        c.hass.async_create_task.call_args.args[0].close()
 
 
 def test_the_tabs_never_wait_for_a_held_out_run():
@@ -343,43 +263,6 @@ def test_the_tabs_never_wait_for_a_held_out_run():
             and "await _pc.async_heldout" not in src
 
 
-def test_a_failing_run_waits_like_a_good_one_instead_of_every_poll():
-    import asyncio
-    c = make_coord({"positioning_pick_better": True})
-    calls = []
-
-    async def boom(fn, *a):
-        calls.append(fn)
-        raise RuntimeError("no")
-    c.hass.async_add_executor_job = boom
-    asyncio.run(c.async_heldout(3600.0))
-    assert len(calls) == 1 and c._heldout is None and c._heldout_mono > 0
-    asyncio.run(c.async_heldout(3600.0))
-    assert len(calls) == 1 and not c._heldout_running
-    c.hass.async_create_task = MagicMock()
-    c._maybe_refresh_heldout()
-    c.hass.async_create_task.assert_not_called()
-
-
-def test_the_executor_gets_copies_taken_on_the_event_loop():
-    import asyncio
-    c = make_coord()
-    c._last_source_to_area = dict(S2A)
-    seen = []
-
-    async def run(fn, *a):
-        # The loop goes on changing the coordinator while the job runs.
-        c._scanner_positions.clear()
-        c._last_source_to_area.clear()
-        c.hass.data[DOMAIN][DATA_CALIBRATION].data["points"] = []
-        seen.append(fn)
-        return fn(*a)
-    c.hass.async_add_executor_job = run
-    res = asyncio.run(c.async_heldout())
-    assert getattr(seen[0], "func", None) is H.evaluate     # not a bound method reading self
-    assert res and res["knn"]["spots"] == 13 and res["spatial"]
-
-
 def _big_house(n: int, seed: int = 5) -> list[dict]:
     """n points over two floors of the small house, two thirds of them in
     beacon piles of fifty."""
@@ -399,42 +282,6 @@ def _big_house(n: int, seed: int = 5) -> list[dict]:
     return pts
 
 
-# ── unsure ───────────────────────────────────────────────────────────────────
-
-def test_unsure_keeps_the_room_and_says_why():
-    c = make_coord({"positioning_unsure": True})
-    addr = "AA:00:00:00:00:09"
-    with patch.object(pc_mod.time, "monotonic", lambda: 5000.0):
-        for _ in range(4):
-            c._smooth_room("d", addr, {addr: rssi_at(1.5, 2.0, random.Random(1), 0.5)},
-                           S2A, 3, 2, S2F, ROOMS)
-        assert c._confirmed_room["d"] == "Kitchen" and "d" not in c._room_unsure
-        office = dict(sorted(rssi_at(11.5, 2.0, random.Random(2), 0.5).items(),
-                             key=lambda kv: -kv[1])[:2])
-        for _ in range(6):
-            c._smooth_room("d", addr, {addr: office}, S2A, 3, 2, S2F, ROOMS)
-    assert c._room_unsure["d"] == "few_scanners"
-    assert c._confirmed_room["d"] == "Kitchen"
-
-
-def test_unsure_lets_go_when_the_same_new_room_keeps_coming():
-    # A device in a corner only two scanners hear must still change rooms.
-    c = make_coord({"positioning_unsure": True})
-    addr = "AA:00:00:00:00:09"
-    office = dict(sorted(rssi_at(11.5, 2.0, random.Random(2), 0.5).items(),
-                         key=lambda kv: -kv[1])[:2])
-    with patch.object(pc_mod.time, "monotonic", lambda: 5000.0):
-        for _ in range(4):
-            c._smooth_room("d", addr, {addr: rssi_at(1.5, 2.0, random.Random(1), 0.5)},
-                           S2A, 3, 2, S2F, ROOMS)
-        held = []
-        for _ in range(12):
-            c._smooth_room("d", addr, {addr: office}, S2A, 3, 2, S2F, ROOMS)
-            held.append(c._confirmed_room["d"])
-    assert held[:pc_mod._UNSURE_HOLD_POLLS - 1] == ["Kitchen"] * (pc_mod._UNSURE_HOLD_POLLS - 1)
-    assert held[-1] == "Office" and c._room_unsure["d"] == "few_scanners"
-
-
 def test_unsure_reaches_the_entity_and_the_snapshot_only_when_set():
     pkg = Path(H.__file__).parent
     sensor = (pkg / "sensor.py").read_text(encoding="utf-8")
@@ -452,33 +299,6 @@ def _fusion_coord(corr: dict[str, Any], prior: dict[str, float] | None = None):
     ad.transition_prior.return_value = prior or {}
     c.hass.data[DOMAIN][DATA_ADAPTIVE] = ad
     return c
-
-
-def test_fusion_breaks_a_near_tie_toward_the_room_with_motion():
-    c = _fusion_coord({"Hall": True, "Kitchen": False})
-    assert c._fusion_nudge("Kitchen", "Kitchen", {"Kitchen": -60.0, "Hall": -62.0}) == "Hall"
-
-
-def test_fusion_never_picks_a_room_the_radios_put_far_behind_or_do_not_hear():
-    c = _fusion_coord({"Office": True, "Garden": True, "Kitchen": False})
-    assert c._fusion_nudge("Kitchen", None, {"Kitchen": -60.0, "Office": -70.0}) == "Kitchen"
-
-
-def test_fusion_keeps_the_candidate_on_an_even_score():
-    c = _fusion_coord({})
-    assert c._fusion_nudge("Kitchen", "Kitchen", {"Kitchen": -60.0, "Hall": -61.0}) == "Kitchen"
-
-
-def test_fusion_uses_the_learned_moves():
-    # From the Hall this device has gone to the Office, never to the Kitchen.
-    c = _fusion_coord({}, prior={"Office": 1.0, "Kitchen": 0.0})
-    assert c._fusion_nudge("Kitchen", "Hall", {"Kitchen": -60.0, "Office": -61.0}) == "Office"
-
-
-def test_fusion_on_in_a_house_with_no_sensors_changes_nothing():
-    c = make_coord({"positioning_sensor_fusion": True})
-    c._room_corroborated = lambda r: None
-    assert digest(walk(c)) == GOLDEN_0_38_164
 
 
 def test_the_report_refuses_a_heldout_word_off_the_list():

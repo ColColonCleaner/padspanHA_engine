@@ -33,28 +33,6 @@ def _placed(knn, spatial, used, floors=("main", "upper"), lead=None):
     return c._placed("k", knn if used == "knn" else spatial)
 
 
-def test_the_server_says_what_placed_it_and_when_the_two_disagree_on_the_floor():
-    knn, up, down = {"floor_id": "main", "confidence": 0.5}, {"floor_id": "upper"}, {"floor_id": "main"}
-    assert _placed(knn, None, "knn") == {"placed_by": "points"}
-    assert _placed(None, up, "spatial") == {"placed_by": "receivers"}
-    assert _placed(knn, down, "spatial") == {"placed_by": "receivers"}
-    assert _placed(knn, up, "spatial") == {"placed_by": "receivers", "floor_split": True}
-    assert _placed(knn, up, "knn") == {"placed_by": "points", "floor_split": True}
-    # A match worth little says nothing about the floor, and neither does one where the solve's floor has no points:
-    # every match is then on another floor.
-    assert "floor_split" not in _placed({"floor_id": "main", "confidence": 0.2}, up, "spatial")
-    assert "floor_split" not in _placed(knn, up, "spatial", floors=("main",))
-
-
-def test_where_the_points_have_had_their_say_in_the_floor_only_a_close_call_is_unsure():
-    """positioning_floor_choice in use (floor_choice.py): 6 dB is the lead a floor change needs, odds of three to one."""
-    knn, up = {"floor_id": "main", "confidence": 0.5}, {"floor_id": "upper"}
-    assert "floor_split" not in _placed(knn, up, "spatial", lead=9.0)
-    assert _placed(knn, up, "spatial", lead=2.0)["floor_split"] is True
-    assert _placed(knn, up, "spatial", lead=-1.0)["floor_split"] is True         # held on the floor it was on
-    assert "floor_split" not in _placed({"floor_id": "upper", "confidence": 0.5}, up, "spatial", lead=2.0)
-
-
 @pytest.fixture(scope="module")
 def said():
     if _NODE is None:

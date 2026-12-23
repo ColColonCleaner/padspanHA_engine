@@ -222,6 +222,12 @@ def test_a_moved_test_sets_the_engine_attribute_where_the_legacy_test_set_hass()
     assert '    store.engine.data = {"hass": 1}\n' in text and "store.engine is hass" in text
     assert ".hass" not in text
     assert tool.engine_attribute("") == "" and tool.engine_attribute("x = (\n") == "x = (\n"
+    # A stand-in for an object of the moved code, made with the attribute's name as a keyword. A keyword of
+    # another call stays, and so does a comparison and a name inside a nested call.
+    stand_in = tool.engine_attribute("me = SimpleNamespace(hass=None, other=make(hass=1), same=hass == 2)\n"
+                                     "them = types.SimpleNamespace(\n    hass=object(),\n)\nrun(hass=me)\n")
+    assert stand_in == ("me = SimpleNamespace(engine=None, other=make(hass=1), same=hass == 2)\n"
+                        "them = types.SimpleNamespace(\n    engine=object(),\n)\nrun(hass=me)\n")
     # A class that kept the object under a private name: the moved module keeps it as `_engine`.
     private = tool.engine_attribute("r._hass = stand_in\nr._hass.data = {}\n_hass = 1\n")
     assert private == "r._engine = stand_in\nr._engine.data = {}\n_hass = 1\n"

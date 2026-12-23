@@ -31,8 +31,8 @@ import math
 from datetime import timedelta
 from unittest.mock import MagicMock
 
-from custom_components.padspan_ha.const import DATA_SETTINGS, DOMAIN
-from custom_components.padspan_ha.presence_coordinator import (
+from padspan_engine.const import DATA_SETTINGS, DOMAIN
+from padspan_engine.presence_coordinator import (
     _XY_JUMP_SPEED_MS,
     _XY_JUMP_TOLERATE,
     PresenceCoordinator,

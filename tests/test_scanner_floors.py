@@ -30,17 +30,6 @@ def test_off_by_default_and_nothing_is_below_no_floor():
     assert not below_floor({}, "kit", -99) and not below_floor(None, "kit", -99)
 
 
-def test_the_coordinator_reads_floors_with_its_masks():
-    from custom_components.padspan_ha.presence_coordinator import PresenceCoordinator
-    hass = MagicMock()
-    st = MagicMock(); st.data = {"scanner_min_rssi": {"wall": -90}}
-    hass.data = {DOMAIN: {DATA_SETTINGS: st}}
-    c = PresenceCoordinator(hass)
-    assert c._floor_cache == {}
-    c._excluded_sources()
-    assert c._floor_cache == {"wall": -90.0}
-
-
 def _ad(addr, src, rssi):
     # An Apple Nearby advert: what _phone_class takes for a phone.
     return {"address": addr, "source": src, "rssi": rssi, "manufacturer_data": {76: bytes.fromhex("10050b1c")}}

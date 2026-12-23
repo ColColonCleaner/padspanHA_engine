@@ -102,14 +102,6 @@ async def test_a_receiver_beacon_the_owner_named_keeps_its_name(monkeypatch):
     assert reg._devices["ps_1"]["label"] == "Kitchen kiosk" and reg._store.async_save.await_count == 0
 
 
-def test_an_auto_point_never_carries_a_generic_beacon_name():
-    from custom_components.padspan_ha.presence_coordinator import _auto_point_name, is_receiver_beacon
-    assert _auto_point_name({"user_label": GENERIC}, RX[0]) == RX[0], "the key is unique where the name is not"
-    assert _auto_point_name({"user_label": "Keys"}, "ble:AA:BB:CC:DD:EE:01") == "Keys"
-    assert _auto_point_name(None, RX[1]) == RX[1]
-    assert is_receiver_beacon(RX[2]) and not is_receiver_beacon("ble:AA:BB:CC:DD:EE:01")
-
-
 def test_a_receiver_beacon_makes_no_home_assistant_entity():
     """The operator's choice in A228: `No entities`. The label stays (the capture and the traceback read it)."""
     from custom_components.padspan_ha.device_tracker import _labelled

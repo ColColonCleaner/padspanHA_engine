@@ -134,25 +134,6 @@ def _spot_checks(points, **kw) -> list[dict]:
     return LT.spot_checks(points, _site(), fj.rooms(GEO), "lines", "2026-12-10", **kw)
 
 
-def test_the_spots_guess_their_floor_by_the_live_rule():
-    got = LT.day_rows(_spot_checks(_spots()))["2026-12-10"]["spots"]
-    assert got["n"] == got["floor"] == 12 and got["room"] >= 10
-    # One read as if it were upstairs: heldout.py, told the floor, could not see it.
-    bad = _pt(50, 3.0, 4.0, "main", heard_on="upper")
-    worse = LT.day_rows(_spot_checks(_spots() + [bad]))["2026-12-10"]["spots"]
-    assert (worse["n"], worse["floor"]) == (13, 12) and worse["rooms"]["Loft"][2] >= got["rooms"]["Loft"][2] + 1
-    assert LT.live_floor({"a": -80.0, "b": -80.0, "u": -50.0, "v": -52.0}, RX) == "upper"
-
-
-def test_only_the_owners_own_spots_are_truth():
-    auto = [_pt(100 + i, 2.0, 2.0, "main", label="[auto] Keys", who="keys") for i in range(20)]
-    robot = [_pt(200 + i, 1.0 + i, 5.0, "main", label="[robot] bo_1 Kitchen", who="robot") for i in range(9)]
-    pinned = [_pt(300 + i, 9.0, 1.0 + i, "main", who="ble:AA:BB") for i in range(5)]
-    assert len(_spot_checks(_spots() + auto + robot + pinned, pinned=["aa:bb"])) == 12       # "ble:" on one side only
-    assert len(_spot_checks(_spots() + pinned)) == 17
-    assert _spot_checks(_spots(9) + auto + robot) == []                                     # a house with few spots: nothing
-
-
 # ── the store and the daily run ───────────────────────────────────────────────
 
 class _Store(MockStore):

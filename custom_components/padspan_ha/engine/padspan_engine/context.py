@@ -95,11 +95,26 @@ class Engine:
     bus: Bus = field(default_factory=Bus)
     bridge: BridgeCalls = field(default_factory=BridgeCalls)
     background_tasks: set[asyncio.Task] = field(default_factory=set)
+    bound_loop: asyncio.AbstractEventLoop | None = None
 
     @property
     def loop(self) -> asyncio.AbstractEventLoop:
-        """The engine's loop. The engine runs one loop, and each legacy read of `hass.loop` runs on it."""
-        return asyncio.get_running_loop()
+        """The engine's loop. The engine runs one loop, and each legacy read of `hass.loop` runs on it.
+
+        A legacy rule also reads it from a worker thread, for `call_soon_threadsafe`. No loop runs in that thread, so
+        the engine gives the loop that `bind_loop` kept. Code on the loop gets the running loop.
+        """
+        try:
+            return asyncio.get_running_loop()
+        except RuntimeError:
+            if self.bound_loop is None:
+                raise
+            return self.bound_loop
+
+    def bind_loop(self) -> None:
+        """Keeps the running loop as the engine's loop, for a read from a worker thread. The engine's process calls
+        it at its start."""
+        self.bound_loop = asyncio.get_running_loop()
 
     def bump(self, event: str, n: int = 1) -> None:
         """Counts an occurrence for the bridge's opt-in report. The bridge takes the counts, and it decides whether

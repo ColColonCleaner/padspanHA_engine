@@ -689,29 +689,6 @@ async def test_snapshot_builds_are_timed_only_while_the_report_is_on(monkeypatch
     assert ps.window(h).hists["snap"].n == 1
 
 
-def test_presence_polls_are_timed_and_otherwise_unchanged(monkeypatch):
-    from custom_components.padspan_ha.presence_coordinator import PresenceCoordinator
-    hass = MagicMock()
-    hass.data = {DOMAIN: {DATA_SETTINGS: SimpleNamespace(data={"telemetry_enabled": True})}}
-    coord = PresenceCoordinator(hass)
-    result = {"obj": {"room": "x"}}
-
-    async def _poll():
-        return result
-
-    monkeypatch.setattr(coord, "_async_poll", _poll)
-    assert asyncio.run(coord._async_update_data()) is result
-    assert ps.window(hass).hists["cycle"].n == 1
-
-    async def _fails():
-        raise ValueError("poll failed")
-
-    monkeypatch.setattr(coord, "_async_poll", _fails)
-    with pytest.raises(ValueError, match="poll failed"):
-        asyncio.run(coord._async_update_data())
-    assert ps.window(hass).hists["cycle"].n == 2
-
-
 # ── the server's summary ────────────────────────────────────────────────────
 
 def _summary(tmp_path, *reports) -> str:

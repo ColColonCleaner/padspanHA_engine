@@ -37,8 +37,8 @@ from __future__ import annotations
 from datetime import timedelta
 from unittest.mock import MagicMock
 
-from custom_components.padspan_ha.const import DATA_MODEL, DATA_SETTINGS, DOMAIN
-from custom_components.padspan_ha.presence_coordinator import PresenceCoordinator
+from padspan_engine.const import DATA_MODEL, DATA_SETTINGS, DOMAIN
+from padspan_engine.presence_coordinator import PresenceCoordinator
 
 
 def _coord() -> PresenceCoordinator:
@@ -202,7 +202,7 @@ def test_knn_is_not_consulted_on_a_single_reading() -> None:
     the candidate room.
     """
     from unittest.mock import MagicMock
-    from custom_components.padspan_ha.const import DATA_CALIBRATION
+    from padspan_engine.const import DATA_CALIBRATION
 
     c = _coord()
     cal = MagicMock()
@@ -210,7 +210,7 @@ def test_knn_is_not_consulted_on_a_single_reading() -> None:
     cal.rf_trained = False
     cal.knn_locate = MagicMock(return_value={"room": "Garden", "confidence": 0.9,
                                              "x_m": 30.0, "y_m": 30.0, "floor_id": "__outside__"})
-    c.hass.data[DOMAIN][DATA_CALIBRATION] = cal
+    c.engine.data[DOMAIN][DATA_CALIBRATION] = cal
     addr = "AA:BB:CC:DD:EE:01"
 
     # Two readings: k-NN may be asked.

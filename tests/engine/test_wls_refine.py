@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from custom_components.padspan_ha.presence_coordinator import (
+from padspan_engine.presence_coordinator import (
     _range_weight,
     _wls_refine,
 )

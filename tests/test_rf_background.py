@@ -100,32 +100,6 @@ def _store(house: _House, n_points: int = 0) -> CalibrationStore:
     return store
 
 
-async def test_the_poll_never_waits_for_a_training() -> None:
-    """The presence poll's own path: a pinned beacon's automatic point, with
-    the forest's training held. It returns at once in both modes; with k-NN
-    nothing trains at all."""
-    for algorithm, trainings in (("knn", 0), ("rf", 1)):
-        house = _House(algorithm)
-        house.hold = asyncio.Event()
-        store = _store(house, 5)
-        hass = MagicMock()
-        hass.data = house.data
-        coord = PresenceCoordinator(hass)
-        coord._beacon_autocal_buf = {"ble:B1": {"sc_a": [-60.0] * 3, "sc_b": [-70.0] * 3}}
-        pinned = {"ble:B1": {"room": "room0", "x_m": 1.0, "y_m": 2.0, "floor_id": ""}}
-        result = {"ble:B1": {"room": "room0", "address": "B1"}}
-        # The training is held and never finishes: had the poll waited for it,
-        # wait_for would give up. No wall-clock bound beside it (a busy CI runner
-        # ran 10-30 times slower than the work takes).
-        await asyncio.wait_for(
-            coord._inject_beacon_calibration(time.monotonic() + 1e6, pinned, result, {}, {}), 2.0)
-        assert len(store.data["points"]) == 6, algorithm
-        await asyncio.sleep(0.01)
-        assert len(house.trainings) == trainings, algorithm
-        house.hold.set()
-        await house.settle()
-
-
 # ── Switching the setting ────────────────────────────────────────────────────
 
 def _settings_house(algorithm: str, n_points: int) -> tuple[_House, SettingsStore, CalibrationStore]:

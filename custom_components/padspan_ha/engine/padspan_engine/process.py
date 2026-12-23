@@ -248,6 +248,7 @@ class EngineProcess:
         decoder = frames.Decoder()
         next_beat = time.monotonic() + self._heartbeat_s
         if self.engine is not None:
+            self.engine.bind_loop()
             # A task of the engine's own can fire an event or ask the bridge between two frames. An empty piece in
             # the inbox wakes this loop, which then sends what waits. The reader's thread never hands over an empty
             # piece: for it, no bytes mean the end of stdin.
