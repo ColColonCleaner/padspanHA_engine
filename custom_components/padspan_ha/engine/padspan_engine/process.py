@@ -1,0 +1,184 @@
+# PadSpan HA — BLE Room-Presence Tracking for Home Assistant
+# Copyright (C) 2026 Garry Broeckling
+# Licensed under the GNU General Public License v3.0
+"""The engine's process: start, heartbeat and stop (CONVERSION_PLAN.md, section 7).
+
+The bridge writes frames to this process's stdin and reads frames from its
+stdout. The process:
+
+- takes the exclusive lock of its data folder, or says that another engine holds it and exits;
+- sends HELLO with the contract version and its epoch, a number that changes at each start;
+- sends HEARTBEAT at a fixed interval;
+- answers each COMMAND with a REPLY on the same request number;
+- stops on SHUTDOWN, and when stdin ends, so no engine outlives its parent.
+
+Its stdout carries frames only. `sys.stdout` points at stderr from the start,
+so a stray `print` cannot corrupt a frame.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import queue
+import sys
+import threading
+import time
+from pathlib import Path
+from typing import Any, BinaryIO, Callable
+
+from . import codec
+from .contract import CONTRACT_VERSION, frames, messages
+from .contract.frames import Frame, Kind
+from .lock import EngineLock
+
+EXIT_OK = 0
+EXIT_PROTOCOL = 2
+EXIT_LOCKED = 3
+LOCK_NAME = "engine.lock"
+INFO_COMMAND = "engine/info"
+READ_SIZE = 65536
+
+
+def take_stdout() -> BinaryIO:
+    """The binary stream for frames. After the call, `sys.stdout` is stderr."""
+    out = sys.stdout.buffer
+    sys.stdout = sys.stderr
+    return out
+
+
+def stdin_reader() -> Callable[[], bytes]:
+    """A function that gives the next piece of stdin, and no bytes at its end.
+
+    It reads the file descriptor and not `sys.stdin.buffer`. With a thread that waited in the buffered reader, the
+    process ended with exit code 0xC0000005 on Windows at each stop, measured with Python 3.13. A read of the file
+    descriptor takes no lock of a Python object, and the process ends with its own exit code.
+    """
+    fd = sys.stdin.fileno()
+    if os.name == "nt":
+        import msvcrt
+
+        msvcrt.setmode(fd, os.O_BINARY)
+    return lambda: os.read(fd, READ_SIZE)
+
+
+def log(text: str) -> None:
+    print(f"padspan_engine: {text}", file=sys.stderr, flush=True)
+
+
+class Engine:
+    """The frame loop of one engine process."""
+
+    def __init__(self, read: Callable[[], bytes], sink: BinaryIO, heartbeat_s: float = 1.0) -> None:
+        self._read_piece = read
+        self._sink = sink
+        self._heartbeat_s = heartbeat_s
+        self._inbox: queue.Queue[bytes | None] = queue.Queue()
+        self._started = time.monotonic()
+        self.epoch = time.time_ns() // 1_000_000
+        self.init: messages.Init | None = None
+        self.counts = {"unknown_kinds": 0, "not_handled_yet": 0, "bad_payloads": 0}
+
+    def _read(self) -> None:
+        """Runs in its own thread: each piece of stdin goes into the inbox, and None marks its end."""
+        try:
+            while True:
+                data = self._read_piece()
+                if not data:
+                    break
+                self._inbox.put(data)
+        except (OSError, ValueError):
+            pass
+        self._inbox.put(None)
+
+    def _send(self, kind: int, message: Any = None, stream: int = 0, seq: int = 0) -> bool:
+        """Writes one frame. False when the parent no longer reads."""
+        payload = codec.dumps(messages.to_dict(message)) if message is not None else b""
+        try:
+            self._sink.write(frames.encode(Frame(kind, stream, seq, payload)))
+            self._sink.flush()
+        except (OSError, ValueError):
+            return False
+        return True
+
+    def info(self) -> dict[str, Any]:
+        """What the engine says of itself, for the diagnostics and for the import-boundary test."""
+        return {"contract_version": CONTRACT_VERSION, "epoch": self.epoch, "pid": os.getpid(),
+                "uptime_s": round(time.monotonic() - self._started, 3), "init": self.init is not None,
+                "counts": dict(self.counts), "modules": sorted({name.split(".")[0] for name in sys.modules})}
+
+    def _command(self, frame: Frame) -> bool:
+        try:
+            command = messages.from_dict(messages.Command, codec.loads(frame.payload))
+        except (codec.CodecError, messages.ContractError) as err:
+            self.counts["bad_payloads"] += 1
+            return self._send(Kind.REPLY, messages.Reply(ok=False, error=str(err), code="bad_payload"), stream=frame.stream)
+        if command.type == INFO_COMMAND:
+            return self._send(Kind.REPLY, messages.Reply(ok=True, result=self.info()), stream=frame.stream)
+        reply = messages.Reply(ok=False, error=f"the engine has no command {command.type}", code="unknown_command")
+        return self._send(Kind.REPLY, reply, stream=frame.stream)
+
+    def _handle(self, frame: Frame) -> bool | None:
+        """True to go on, False when the parent is gone, None on SHUTDOWN."""
+        if frame.kind == Kind.SHUTDOWN:
+            return None
+        if frame.kind == Kind.COMMAND:
+            return self._command(frame)
+        if frame.kind == Kind.INIT:
+            try:
+                self.init = messages.from_dict(messages.Init, codec.loads(frame.payload))
+            except (codec.CodecError, messages.ContractError) as err:
+                self.counts["bad_payloads"] += 1
+                log(f"an INIT frame that is no Init message: {err}")
+                return True
+            if self.init.contract_version != CONTRACT_VERSION:
+                log(f"the bridge speaks contract version {self.init.contract_version}, and the engine speaks {CONTRACT_VERSION}")
+            return True
+        if frame.kind in (Kind.BATCH, Kind.INPUT, Kind.SUBSCRIBE, Kind.UNSUBSCRIBE):
+            self.counts["not_handled_yet"] += 1
+            return True
+        self.counts["unknown_kinds"] += 1
+        return True
+
+    def run(self) -> int:
+        """Runs until SHUTDOWN, the end of stdin or a frame that breaks the wire format."""
+        threading.Thread(target=self._read, name="padspan-engine-stdin", daemon=True).start()
+        if not self._send(Kind.HELLO, messages.Hello(contract_version=CONTRACT_VERSION, epoch=self.epoch, pid=os.getpid())):
+            return EXIT_OK
+        decoder = frames.Decoder()
+        next_beat = time.monotonic() + self._heartbeat_s
+        while True:
+            try:
+                data = self._inbox.get(timeout=max(0.0, next_beat - time.monotonic()))
+            except queue.Empty:
+                if not self._send(Kind.HEARTBEAT, messages.Heartbeat(uptime_s=round(time.monotonic() - self._started, 3))):
+                    return EXIT_OK
+                next_beat += self._heartbeat_s
+                continue
+            if data is None:
+                return EXIT_OK
+            try:
+                arrived = decoder.feed(data)
+            except frames.FrameError as err:
+                log(f"a frame that breaks the wire format: {err}")
+                return EXIT_PROTOCOL
+            for frame in arrived:
+                result = self._handle(frame)
+                if result is None or result is False:
+                    return EXIT_OK
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="The PadSpan engine. The bridge starts it, and no person runs it by hand.")
+    parser.add_argument("--data-dir", type=Path, required=True, help="the folder that holds the engine's database and its lock")
+    parser.add_argument("--heartbeat-s", type=float, default=1.0, help="the time between two heartbeats")
+    parser.add_argument("--sys-path", default="[]", help="the bridge's sys.path as a JSON list. The launcher uses it")
+    args = parser.parse_args(argv)
+    sink = take_stdout()
+    lock = EngineLock(args.data_dir / LOCK_NAME)
+    if not lock.acquire():
+        log(f"another engine holds the lock {lock.path}. One database takes one engine, so this one stops")
+        return EXIT_LOCKED
+    try:
+        return Engine(stdin_reader(), sink, args.heartbeat_s).run()
+    finally:
+        lock.release()
