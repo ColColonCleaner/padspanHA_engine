@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from custom_components.padspan_ha.model_store import ModelStore
+from padspan_engine.model_store import ModelStore
 
 
 # ---------------------------------------------------------------------------
@@ -19,7 +19,7 @@ from custom_components.padspan_ha.model_store import ModelStore
 def _make_store(transform: dict) -> ModelStore:
     """Create a ModelStore holding a single map transform for map id "m1"."""
     store = ModelStore.__new__(ModelStore)
-    store.hass = MagicMock()
+    store.engine = MagicMock()
     store.store = AsyncMock()
     store.store.async_save = AsyncMock()
     store.data = {"map_transforms": {"m1": dict(transform)}}
@@ -358,16 +358,6 @@ async def test_rotated_stretch_bake_composes_instead_of_invalidating(
         assert wy == pytest.approx(ofy * 60.0, abs=0.06), (ofx, ofy)
 
 
-def _client_inverse(fx, fy, ow, oh, deg, nw, nh, sx=1.0, sy=1.0):
-    """Where a NEW image fraction came from in the OLD image — the inverse of
-    `_client_rot_frac`, which is what the composition has to solve."""
-    rad = math.radians(deg)
-    px, py = fx * nw - nw / 2, fy * nh - nh / 2
-    rx = px * math.cos(rad) + py * math.sin(rad)
-    ry = py * math.cos(rad) - px * math.sin(rad)
-    return ((rx / sx + ow / 2) / ow, (ry / sy + oh / 2) / oh)
-
-
 @pytest.mark.asyncio
 async def test_aspect_change_without_op_invalidates(tmp_path: Path) -> None:
     """An undeclared pixel-aspect-changing replacement drops the scale."""
@@ -536,7 +526,7 @@ async def test_setup_stamps_existing_transforms(tmp_path: Path) -> None:
         },
     }
     store = ModelStore.__new__(ModelStore)
-    store.hass = MagicMock()
+    store.engine = MagicMock()
     store.store = AsyncMock()
     store.store.async_load = AsyncMock(return_value=loaded)
     store.store.async_save = AsyncMock()
@@ -557,7 +547,7 @@ async def test_setup_stamp_is_persisted_even_when_nothing_else_changes(tmp_path:
     import copy as _copy
     # Pass 1: produce a fully-normalized store shape.
     seed = ModelStore.__new__(ModelStore)
-    seed.hass = MagicMock()
+    seed.engine = MagicMock()
     seed.store = AsyncMock()
     seed.store.async_load = AsyncMock(return_value={
         "map_transforms": {
@@ -573,7 +563,7 @@ async def test_setup_stamp_is_persisted_even_when_nothing_else_changes(tmp_path:
     for _t in loaded["map_transforms"].values():
         _t.pop("origin_anchored", None)
     store = ModelStore.__new__(ModelStore)
-    store.hass = MagicMock()
+    store.engine = MagicMock()
     store.store = AsyncMock()
     store.store.async_load = AsyncMock(return_value=loaded)
     store.store.async_save = AsyncMock()
@@ -582,7 +572,7 @@ async def test_setup_stamp_is_persisted_even_when_nothing_else_changes(tmp_path:
     store.store.async_save.assert_awaited()
     # And a fully-stamped reload does NOT rewrite the store (idempotent).
     store2 = ModelStore.__new__(ModelStore)
-    store2.hass = MagicMock()
+    store2.engine = MagicMock()
     store2.store = AsyncMock()
     store2.store.async_load = AsyncMock(return_value=_copy.deepcopy(store.data))
     store2.store.async_save = AsyncMock()

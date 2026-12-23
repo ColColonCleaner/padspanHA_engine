@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from custom_components.padspan_ha.model_store import ModelStore
+from padspan_engine.model_store import ModelStore
 
 
 def _store(floors: list[dict[str, Any]]) -> ModelStore:

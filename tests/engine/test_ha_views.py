@@ -10,8 +10,9 @@ import threading
 
 import pytest
 
-from padspan_engine import presence_rules
+from padspan_engine import ha_views, presence_rules, util
 from padspan_engine.const import DATA_SETTINGS, DOMAIN
+from padspan_engine.contract import messages
 from padspan_engine.context import Engine
 from padspan_engine.ha_views import Areas, States
 from padspan_engine.storage import db
@@ -57,6 +58,101 @@ def test_a_new_message_replaces_the_whole_set() -> None:
     assert areas.async_get_area("den").name == "Den" and areas.async_get_area("attic") is None
     areas.replace([])
     assert areas.async_list_areas() == []
+
+
+DEVICES = [
+    {"id": "dev-receiver", "name": "hall-proxy", "name_by_user": "Hall proxy", "area_id": "hall", "identifiers": [["esphome", "5A5A00000001"]],
+     "connections": [["mac", "02:00:00:5A:5A:01"]], "config_entries": ["entry-esphome"], "config_entry_id": "entry-esphome",
+     "manufacturer": "Example Maker", "model": "Proxy 1", "sw_version": "2026.11.0"},
+    {"id": "dev-lamp", "name": "Den lamp", "area_id": "den", "identifiers": [["example_lights", "lamp-1"], "not a pair"],
+     "config_entries": ["entry-lights", "entry-other"], "via_device_id": "dev-receiver"},
+    {"name": "no id"},
+]
+ENTITIES = [
+    {"entity_id": "sensor.hall_proxy_uptime", "device_id": "dev-receiver", "platform": "esphome", "config_entry_id": "entry-esphome",
+     "unique_id": "5A5A00000001-uptime"},
+    {"entity_id": "light.den_lamp", "device_id": "dev-lamp", "area_id": "den", "platform": "example_lights"},
+    {"entity_id": "switch.den_fan", "area_id": "den"},
+    {"device_id": "no entity id"},
+]
+
+
+def test_the_registries_answer_through_the_names_of_home_assistants_helper_modules(engine) -> None:
+    engine.areas.replace([{"id": "hall", "name": "Hall", "floor_id": "ground"}, {"id": "den", "name": "Den"}])
+    engine.floors.replace([{"floor_id": "ground", "name": "Ground", "level": 0}, {"floor_id": "upper", "name": "Upper", "level": 1},
+                           {"name": "no floor id"}])
+    engine.devices.replace(DEVICES)
+    engine.entities.replace(ENTITIES)
+
+    assert ha_views.area_registry.async_get(engine) is engine.areas
+    floors = ha_views.floor_registry.async_get(engine)
+    assert [(f.floor_id, f.name, f.level) for f in floors.async_list_floors()] == [("ground", "Ground", 0), ("upper", "Upper", 1)]
+
+    devices = ha_views.device_registry.async_get(engine)
+    assert devices is engine.devices and sorted(devices.devices) == ["dev-lamp", "dev-receiver"]
+    receiver = devices.async_get("dev-receiver")
+    assert (receiver.name, receiver.name_by_user, receiver.area_id) == ("hall-proxy", "Hall proxy", "hall")
+    assert receiver.identifiers == {("esphome", "5A5A00000001")} and receiver.connections == {("mac", "02:00:00:5A:5A:01")}
+    assert (receiver.manufacturer, receiver.model, receiver.sw_version) == ("Example Maker", "Proxy 1", "2026.11.0")
+    lamp = devices.async_get("dev-lamp")
+    assert lamp.identifiers == {("example_lights", "lamp-1")} and lamp.via_device_id == "dev-receiver" and lamp.name_by_user is None
+    assert devices.async_get("dev-nothing") is None
+    assert [d.id for d in ha_views.device_registry.async_entries_for_area(devices, "den")] == ["dev-lamp"]
+
+    entities = ha_views.entity_registry.async_get(engine)
+    assert entities is engine.entities and len(entities.entities) == 3
+    uptime = entities.async_get("sensor.hall_proxy_uptime")
+    assert (uptime.device_id, uptime.platform, uptime.config_entry_id, uptime.unique_id, uptime.area_id) == (
+        "dev-receiver", "esphome", "entry-esphome", "5A5A00000001-uptime", None)
+    assert [e.entity_id for e in ha_views.entity_registry.async_entries_for_area(entities, "den")] == ["light.den_lamp", "switch.den_fan"]
+    assert [e.entity_id for e in ha_views.entity_registry.async_entries_for_device(entities, "dev-lamp")] == ["light.den_lamp"]
+    assert entities.async_get("light.nothing") is None
+
+
+def test_a_disabled_entity_and_a_child_device_count_as_in_home_assistant(engine) -> None:
+    """Home Assistant 2026.12: entity_registry.async_entries_for_device leaves a disabled entity out unless the caller
+    asks for it, and device_registry.async_entries_for_area gives a child device that takes its parent's area."""
+    engine.devices.replace(DEVICES + [{"id": "dev-child", "name": "Lamp channel", "via_device_id": "dev-lamp", "effective_area_id": "den"}])
+    engine.entities.replace(ENTITIES + [{"entity_id": "light.den_lamp_night", "device_id": "dev-lamp", "disabled_by": "user"}])
+    for_device = ha_views.entity_registry.async_entries_for_device
+    assert [e.entity_id for e in for_device(engine.entities, "dev-lamp")] == ["light.den_lamp"]
+    assert [e.entity_id for e in for_device(engine.entities, "dev-lamp", include_disabled_entities=True)] == [
+        "light.den_lamp", "light.den_lamp_night"]
+    assert engine.entities.async_get("light.den_lamp").disabled_by is None
+    assert [d.id for d in ha_views.device_registry.async_entries_for_area(engine.devices, "den")] == ["dev-lamp", "dev-child"]
+    assert engine.devices.async_get("dev-child").area_id is None
+
+
+def test_an_input_message_reaches_its_view_and_each_view_reads_the_contracts_keys(engine) -> None:
+    assert ha_views.apply_input(engine, "areas", {"areas": [{"id": "hall", "name": "Hall"}], "floors": [{"floor_id": "ground", "name": "Ground"}]})
+    assert ha_views.apply_input(engine, "entity_states", {"states": STATES})
+    assert ha_views.apply_input(engine, "devices", {"devices": DEVICES})
+    assert ha_views.apply_input(engine, "entities", {"entities": ENTITIES})
+    counts = (len(engine.areas.async_list_areas()), len(engine.floors.async_list_floors()), len(engine.states.async_all()),
+              len(engine.devices.devices), len(engine.entities.entities))
+    assert counts == (1, 1, 3, 2, 3)
+    # A message is whole: a list that it does not hold is empty after it.
+    assert ha_views.apply_input(engine, "areas", {"areas": [{"id": "den", "name": "Den"}]})
+    assert [a.id for a in engine.areas.async_list_areas()] == ["den"] and engine.floors.async_list_floors() == []
+    assert ha_views.apply_input(engine, "devices", {"devices": "no list"}) and engine.devices.devices == {}
+    # A kind that no view holds changes nothing, and the caller learns it.
+    assert not ha_views.apply_input(engine, "receivers", {"receivers": []}) and len(engine.states.async_all()) == 3
+
+    # Each view kind is a kind of the contract, and each view class reads exactly the contract's keys.
+    assert set(messages.VIEW_LISTS) <= set(messages.INPUT_KINDS)
+    for view_class, keys in ((ha_views.AreaEntry, messages.AREA_KEYS), (ha_views.FloorEntry, messages.FLOOR_KEYS),
+                             (ha_views.EntityState, messages.STATE_KEYS), (ha_views.DeviceEntry, messages.DEVICE_KEYS),
+                             (ha_views.EntityEntry, messages.ENTITY_KEYS)):
+        assert set(view_class.__slots__) == set(keys), f"{view_class.__name__} and the contract name other keys"
+
+
+def test_the_legacy_readers_of_a_device_read_the_engines_view(engine) -> None:
+    engine.devices.replace(DEVICES)
+    devices = util.ha_devices(ha_views.device_registry.async_get(engine))
+    assert [d.id for d in devices] == ["dev-receiver", "dev-lamp"]
+    # A device with one config entry of its own gives that entry. A device with no such entry gives its set.
+    assert util.ha_device_config_entries(devices[0]) == {"entry-esphome"}
+    assert util.ha_device_config_entries(devices[1]) == {"entry-lights", "entry-other"}
 
 
 def test_a_moved_rule_reads_the_engines_settings_areas_and_states_with_its_legacy_lines(engine) -> None:

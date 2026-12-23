@@ -19,14 +19,10 @@ test asserts on the fabric, not on the blob.
 """
 
 from __future__ import annotations
-
-from typing import Any
 from unittest.mock import AsyncMock
 
-import pytest
-
-from custom_components.padspan_ha.fabric_store import FabricStore
-from custom_components.padspan_ha.model_store import ModelStore
+from padspan_engine.fabric_store import FabricStore
+from padspan_engine.model_store import ModelStore
 
 
 def _fabric() -> FabricStore:

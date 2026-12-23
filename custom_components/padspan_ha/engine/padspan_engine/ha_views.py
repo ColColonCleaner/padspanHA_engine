@@ -13,6 +13,14 @@ its lines, and it reads `engine.states` and `engine.areas`.
     EntityState   as Home Assistant's State: entity_id, state, attributes, last_changed, last_updated, domain, name
     Areas         as the area registry: async_list_areas, async_get_area
     AreaEntry     as an area of the registry: id, name, floor_id
+    Floors        as the floor registry: async_list_floors
+    Devices       as the device registry: devices, async_get
+    Entities      as the entity registry: entities, async_get
+
+The four classes at the file's end, `area_registry`, `floor_registry`,
+`device_registry` and `entity_registry`, stand for Home Assistant's helper
+modules of those names, so a moved line such as `area_registry.async_get(x)`
+keeps its shape.
 
 Each view is read-only for the rules. `replace` takes the whole content of an
 input message, as the contract's Input sends it. `States.get` and
@@ -117,3 +125,173 @@ class Areas:
 
     def async_get_area(self, area_id: str) -> AreaEntry | None:
         return self._areas.get(str(area_id))
+
+
+class FloorEntry:
+    """The attributes of a floor of Home Assistant's registry that the legacy rules read."""
+
+    __slots__ = ("floor_id", "name", "level")
+
+    def __init__(self, data: dict[str, Any]) -> None:
+        self.floor_id = str(data.get("floor_id") or "")
+        self.name = str(data.get("name") or "")
+        self.level = data.get("level")
+
+
+class Floors:
+    """The floors that the bridge sent, as Home Assistant's floor registry."""
+
+    def __init__(self) -> None:
+        self._floors: dict[str, FloorEntry] = {}
+
+    def replace(self, floors: Iterable[dict[str, Any]]) -> None:
+        """The floors of an input message of the kind `areas`."""
+        self._floors = {floor.floor_id: floor for floor in (FloorEntry(item) for item in floors if isinstance(item, dict))
+                        if floor.floor_id}
+
+    def async_list_floors(self) -> list[FloorEntry]:
+        return list(self._floors.values())
+
+
+def _pairs(value: Any) -> set[tuple[str, str]]:
+    """Identifiers or connections of a device: a set of pairs. A message carries each pair as a list of two texts."""
+    return {(str(pair[0]), str(pair[1])) for pair in value or () if isinstance(pair, (list, tuple)) and len(pair) == 2}
+
+
+class DeviceEntry:
+    """The attributes of a device of Home Assistant's registry that the legacy rules read."""
+
+    __slots__ = ("id", "name", "name_by_user", "area_id", "effective_area_id", "identifiers", "connections", "via_device_id",
+                 "manufacturer", "model", "sw_version", "config_entries", "config_entry_id")
+
+    def __init__(self, data: dict[str, Any]) -> None:
+        self.id = str(data.get("id") or "")
+        self.name = data.get("name")
+        self.name_by_user = data.get("name_by_user")
+        self.area_id = data.get("area_id")
+        # The area of a child device's parent, where the child has no area of its own. The bridge reads it with
+        # Home Assistant's device_registry.async_get_effective_area_id, and no legacy rule reads it by this name.
+        self.effective_area_id = data.get("effective_area_id")
+        self.identifiers = _pairs(data.get("identifiers"))
+        self.connections = _pairs(data.get("connections"))
+        self.via_device_id = data.get("via_device_id")
+        self.manufacturer = data.get("manufacturer")
+        self.model = data.get("model")
+        self.sw_version = data.get("sw_version")
+        self.config_entries = {str(entry) for entry in data.get("config_entries") or ()}
+        # Home Assistant 2026.9 and newer give a device one config entry of its own. util.ha_device_config_entries
+        # reads it first, so it is a text only where the bridge sent one.
+        self.config_entry_id = data.get("config_entry_id")
+
+
+class Devices:
+    """The devices that the bridge sent, as Home Assistant's device registry."""
+
+    def __init__(self) -> None:
+        self.devices: dict[str, DeviceEntry] = {}
+
+    def replace(self, devices: Iterable[dict[str, Any]]) -> None:
+        """The whole set of an input message of the kind `devices`."""
+        self.devices = {device.id: device for device in (DeviceEntry(item) for item in devices if isinstance(item, dict)) if device.id}
+
+    def async_get(self, device_id: str) -> DeviceEntry | None:
+        return self.devices.get(str(device_id))
+
+
+class EntityEntry:
+    """The attributes of an entity of Home Assistant's registry that the legacy rules read."""
+
+    __slots__ = ("entity_id", "device_id", "area_id", "platform", "config_entry_id", "unique_id", "disabled_by")
+
+    def __init__(self, data: dict[str, Any]) -> None:
+        self.entity_id = str(data.get("entity_id") or "")
+        self.device_id = data.get("device_id")
+        self.area_id = data.get("area_id")
+        self.platform = data.get("platform")
+        self.config_entry_id = data.get("config_entry_id")
+        self.unique_id = data.get("unique_id")
+        # The word of Home Assistant's RegistryEntryDisabler, such as "user", or None for an enabled entity.
+        self.disabled_by = data.get("disabled_by") or None
+
+
+class Entities:
+    """The entities that the bridge sent, as Home Assistant's entity registry."""
+
+    def __init__(self) -> None:
+        self.entities: dict[str, EntityEntry] = {}
+
+    def replace(self, entities: Iterable[dict[str, Any]]) -> None:
+        """The whole set of an input message of the kind `entities`."""
+        self.entities = {entity.entity_id: entity for entity in (EntityEntry(item) for item in entities if isinstance(item, dict))
+                         if entity.entity_id}
+
+    def async_get(self, entity_id: str) -> EntityEntry | None:
+        return self.entities.get(str(entity_id))
+
+
+def apply_input(engine: Any, kind: str, data: dict[str, Any]) -> bool:
+    """Puts an input message of the contract into its view. True when the kind is one that a view holds.
+
+    The contract's VIEW_LISTS names the lists of each kind. A list that the message does not hold becomes empty,
+    because each message is whole.
+    """
+    def items(key: str) -> list[Any]:
+        value = data.get(key) if isinstance(data, dict) else None
+        return value if isinstance(value, list) else []
+
+    if kind == "areas":
+        engine.areas.replace(items("areas"))
+        engine.floors.replace(items("floors"))
+    elif kind == "entity_states":
+        engine.states.replace(items("states"))
+    elif kind == "devices":
+        engine.devices.replace(items("devices"))
+    elif kind == "entities":
+        engine.entities.replace(items("entities"))
+    else:
+        return False
+    return True
+
+
+# The legacy code reaches a registry through a helper module of Home Assistant: `area_registry.async_get(hass)`. Each
+# class below stands for one such module, with the functions that the legacy rules call. A moved line changes its
+# import alone: `from .ha_views import area_registry` for `from homeassistant.helpers import area_registry`.
+
+class area_registry:  # noqa: N801 - the name of Home Assistant's module
+    @staticmethod
+    def async_get(engine: Any) -> Areas:
+        return engine.areas
+
+
+class floor_registry:  # noqa: N801 - the name of Home Assistant's module
+    @staticmethod
+    def async_get(engine: Any) -> Floors:
+        return engine.floors
+
+
+class device_registry:  # noqa: N801 - the name of Home Assistant's module
+    @staticmethod
+    def async_get(engine: Any) -> Devices:
+        return engine.devices
+
+    @staticmethod
+    def async_entries_for_area(registry: Devices, area_id: str) -> list[DeviceEntry]:
+        """The devices whose effective area is the area, as Home Assistant 2026.12 gives them: a child device with
+        no area of its own counts for its parent's area."""
+        return [device for device in registry.devices.values() if (device.area_id or device.effective_area_id) == area_id]
+
+
+class entity_registry:  # noqa: N801 - the name of Home Assistant's module
+    @staticmethod
+    def async_get(engine: Any) -> Entities:
+        return engine.entities
+
+    @staticmethod
+    def async_entries_for_area(registry: Entities, area_id: str) -> list[EntityEntry]:
+        return [entity for entity in registry.entities.values() if entity.area_id == area_id]
+
+    @staticmethod
+    def async_entries_for_device(registry: Entities, device_id: str, include_disabled_entities: bool = False) -> list[EntityEntry]:
+        """The entities of a device. A disabled entity counts only on request, as in Home Assistant."""
+        return [entity for entity in registry.entities.values()
+                if entity.device_id == device_id and (include_disabled_entities or not entity.disabled_by)]

@@ -238,7 +238,24 @@ class Input:
     data: dict[str, Any] = field(default_factory=dict)
 
 
-INPUT_KINDS = ("home", "areas", "phone_keys", "entity_states", "bridge_settings", "features", "receivers")
+INPUT_KINDS = ("home", "areas", "phone_keys", "entity_states", "bridge_settings", "features", "receivers", "devices", "entities")
+# The four kinds that hold a part of Home Assistant's state machine or registries. Each one's data holds lists under
+# the keys below, and each list is whole: an entry that is not in a new message is gone. The engine's views of
+# ha_views.py give each entry under the attribute names that Home Assistant gives it.
+#   areas          `areas` and `floors`, from the area registry and the floor registry
+#   entity_states  `states`, the states that the engine's logic reads
+#   devices        `devices`, from the device registry
+#   entities       `entities`, from the entity registry
+VIEW_LISTS = {"areas": ("areas", "floors"), "entity_states": ("states",), "devices": ("devices",), "entities": ("entities",)}
+AREA_KEYS = ("id", "name", "floor_id")
+FLOOR_KEYS = ("floor_id", "name", "level")
+STATE_KEYS = ("entity_id", "state", "attributes", "last_changed", "last_updated")
+# `identifiers` and `connections` are lists of pairs of texts. `effective_area_id` is the area that a child device
+# takes from its parent, which Home Assistant's device_registry.async_get_effective_area_id gives.
+DEVICE_KEYS = ("id", "name", "name_by_user", "area_id", "effective_area_id", "identifiers", "connections", "via_device_id",
+               "manufacturer", "model", "sw_version", "config_entries", "config_entry_id")
+# `disabled_by` is the word of Home Assistant's RegistryEntryDisabler, or null for an enabled entity.
+ENTITY_KEYS = ("entity_id", "device_id", "area_id", "platform", "config_entry_id", "unique_id", "disabled_by")
 # The keys of the input of the kind `receivers`: the list of Home Assistant's scanners, whether the bridge holds Home
 # Assistant's general callback, and whether it follows each address with a callback of its own.
 RECEIVERS_KEYS = ("receivers", "callbacks", "per_address")

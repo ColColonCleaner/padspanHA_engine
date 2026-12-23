@@ -24,7 +24,7 @@ from __future__ import annotations
 from typing import Any
 from unittest.mock import AsyncMock
 
-from custom_components.padspan_ha.model_store import ModelStore
+from padspan_engine.model_store import ModelStore
 
 
 class FakeFabric:

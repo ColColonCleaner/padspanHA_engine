@@ -556,37 +556,6 @@ async def test_issue_67_is_unwritable(tmp_path) -> None:
     assert fabric_truth.room_precedence(older) < fabric_truth.room_precedence(newer)
 
 
-def test_a_singular_placement_is_unwritable() -> None:
-    """The blind spot R3 OPENS, closed before anything relies on it.
-
-    A placement whose two axes lie on one line covers no area:
-    `placement_metres` evaluates it happily and both scales are positive, so
-    `placement_is_readable` said yes. While the stack was stored such a map was
-    caught anyway — it disagreed with the stack that was actually drawing it —
-    and deriving the stack removes that second opinion, so the map would be
-    drawn AS a line with every detector reporting a healthy install.
-    """
-    base = {"origin_x_m": 0.0, "origin_y_m": 0.0, "scale_x_m": 20.0,
-            "scale_y_m": 15.0, "rotation_rad": 0.0}
-    assert fabric_truth.placement_is_readable({**base, "shear_rad": 0.0})
-    for sigma in (math.pi / 2, -math.pi / 2):
-        bad = {**base, "shear_rad": sigma}
-        # It has NO AREA — the whole picture maps onto one segment.
-        o = fabric_truth.placement_metres(bad, 0, 0)
-        x = fabric_truth.placement_metres(bad, 1, 0)
-        y = fabric_truth.placement_metres(bad, 0, 1)
-        det = (x[0] - o[0]) * (y[1] - o[1]) - (x[1] - o[1]) * (y[0] - o[0])
-        assert abs(det) < 1e-9
-        assert not fabric_truth.placement_is_readable(bad)
-        # The two implementations of "is this record usable" agree: the
-        # inverse has always refused it.
-        mdl = _mdl({"m0": bad})
-        assert mdl.metres_to_map_frac(1.0, 1.0, "m0") is None
-        # And the fault report names it.
-        assert [f["terms"] for f in fabric_truth.map_geometry_faults(
-            [_map("m0")], mdl)] == [["unreadable"]]
-
-
 @pytest.mark.asyncio
 async def test_the_commit_refuses_a_singular_placement() -> None:
     """And the writer will not take one, so it cannot reach disk from the UI."""

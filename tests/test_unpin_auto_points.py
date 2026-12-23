@@ -158,33 +158,6 @@ async def test_a_receivers_pin_is_locked_against_each_edit(house):
     assert made.error[0] == "locked" and house.pins["keys"] == {"room": "Bedroom"}
 
 
-async def test_the_sync_stores_each_receiver_pin_once_and_keeps_it_at_its_receiver():
-    # model_store.async_sync_receiver_beacon_pins (T0389): one fabric write for each difference, none while nothing
-    # changed, and every receiver pin removed when the setting goes off.
-    from custom_components.padspan_ha.model_store import ModelStore
-    from custom_components.padspan_ha.receiver_beacons import receiver_beacon_key
-    kiosk = "10:A0:5A:5A:5A:01"
-    rb = receiver_beacon_key(kiosk)
-    scanners = {kiosk: {"x_m": 3.0, "y_m": 4.0, "floor_id": "main"}}
-    stored = {"keys": {"x_m": 1.0, "y_m": 1.0, "floor_id": "main", "kind": "ble"}}
-    writes = []
-
-    async def _update(**kw):
-        writes.append(kw)
-        stored.update(kw.get("set_beacons") or {})
-        for k in kw.get("remove_beacons") or []:
-            stored.pop(k, None)
-    mdl = SimpleNamespace(fabric=SimpleNamespace(async_spatial_update=_update), scanner_positions_m=lambda: scanners,
-                          beacon_positions_m=lambda: dict(stored), beacon_room_from_geometry=lambda x, y, f: "Office")
-    sync = ModelStore.async_sync_receiver_beacon_pins
-    assert await sync(mdl, True) == 1 and stored[rb]["kind"] == "receiver_beacon" and stored[rb]["room"] == "Office"
-    assert await sync(mdl, True) == 0 and len(writes) == 1, "nothing changed: no write"
-    scanners[kiosk]["x_m"] = 5.0
-    assert await sync(mdl, True) == 1 and stored[rb]["x_m"] == 5.0, "the receiver moved: its pin follows"
-    assert await sync(mdl, False) == 1 and rb not in stored and "keys" in stored, "the setting off: only it goes"
-    assert {w["op"] for w in writes} == {"receiver_beacon_sync"}
-
-
 def test_the_panel_gets_no_receiver_pin(monkeypatch):
     """Nothing on a receiver's pin is the owner's to edit, so the model reply that every view reads leaves it out
     (T0389), as the live snapshot sets the receiver beacons aside. Run (websocket.ws_model_get), where this test read

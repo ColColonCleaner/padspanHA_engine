@@ -87,16 +87,6 @@ def _call(h, msg):
     return conn.send_result.call_args[0][1]
 
 
-# ═══ the value ═══════════════════════════════════════════════════════════════
-
-def test_a_height_is_a_finite_number_kept_in_range() -> None:
-    assert room_height(5.6) == 5.6 and room_height(5) == 5.0 and room_height(5.60049) == 5.6
-    assert room_height(0.4) == 1.5 and room_height(1e6) == ROOM_HEIGHT_MAX_M == 30.0 and room_height(30) == 30.0
-    assert room_height(29.9) == 29.9 and room_height(100) == 30.0
-    for bad in (None, True, False, "5.6", math.nan, math.inf, -math.inf, [5.6], {}):
-        assert room_height(bad) is None, bad
-
-
 # ═══ room_height_set ═════════════════════════════════════════════════════════
 
 def test_the_schema_takes_a_number_or_null_and_nothing_else() -> None:
@@ -135,40 +125,6 @@ def test_a_room_not_on_the_map_and_a_nan_are_refused() -> None:
     assert _call(h, {"room": "Nowhere", "height_m": 3.0}) == {"error": "not_found"}
     assert _call(h, {"room": "Kitchen", "height_m": "nan"}) == {"error": "invalid"}
     assert mdl.data == before and not mdl.store.async_save.await_count
-
-
-# ═══ the other room_meta paths keep it ═══════════════════════════════════════
-
-def test_model_update_keeps_a_height_it_was_not_sent() -> None:
-    mdl = _mdl()
-    mdl.data["room_meta"]["Kitchen"]["height_m"] = 5.6
-    # The settings page's colour editor posts floor and colour only.
-    _run(mdl.async_update(room_meta={"Kitchen": {"floor_id": "g", "color": "#445566"}}))
-    assert mdl.room_meta()["Kitchen"] == {"floor_id": "g", "color": "#445566", "height_m": 5.6}
-    _run(mdl.async_update(room_meta={"Kitchen": {"floor_id": "g", "color": "#445566", "height_m": 4.2}}))
-    assert mdl.room_meta()["Kitchen"]["height_m"] == 4.2
-    _run(mdl.async_update(room_meta={"Kitchen": {"floor_id": "g", "color": "#445566", "height_m": None}}))
-    assert "height_m" not in mdl.room_meta()["Kitchen"]
-    _run(mdl.async_update(room_meta={"Kitchen": {"floor_id": "g", "color": "#445566", "height_m": "x"}}))
-    assert "height_m" not in mdl.room_meta()["Kitchen"], "a stray value is never kept"
-
-
-def test_a_load_keeps_it_and_drops_a_stray_one() -> None:
-    mdl = ModelStore.__new__(ModelStore)
-    mdl.hass = MagicMock()
-    mdl.store = AsyncMock()
-    mdl.store.async_load = AsyncMock(return_value={
-        "floors": [{"id": "main", "name": "Main"}],
-        "room_meta": {"Living": {"floor_id": "main", "color": "#aabbcc", "height_m": 5.6},
-                      "Den": {"floor_id": "main", "color": "#ccbbaa", "height_m": "tall"},
-                      "Hall": {"floor_id": "main", "color": "#bbccaa"}}})
-    mdl.store.async_save = AsyncMock()
-    mdl.data = {}
-    _run(mdl.async_setup())
-    rm = mdl.room_meta()      # what model_get hands the panel, as it is
-    assert rm["Living"] == {"floor_id": "main", "color": "#aabbcc", "height_m": 5.6}
-    assert rm["Den"] == {"floor_id": "main", "color": "#ccbbaa"}
-    assert rm["Hall"] == {"floor_id": "main", "color": "#bbccaa"}
 
 
 def test_model_get_sends_room_meta_whole() -> None:
@@ -215,16 +171,6 @@ def test_a_backup_and_its_restore_keep_it(monkeypatch) -> None:
     assert mdl.room_meta()["Kitchen"]["height_m"] == 5.6, "in memory too"
 
 
-# ═══ positioning: exactly as before ══════════════════════════════════════════
-
-def test_floor_elevations_never_read_a_rooms_height() -> None:
-    mdl = _mdl()
-    before = mdl.floor_base_elevations_m()
-    _run(mdl.async_set_room_height("Kitchen", 7.5))
-    _run(mdl.async_set_room_height("Gallery", 2.0))
-    assert mdl.floor_base_elevations_m() == before == {"g": 0.0, "u": 2.8}
-
-
 
 # ── a split level (0.38.190) ──────────────────────────────────────────────────
 
@@ -241,10 +187,3 @@ def test_a_room_raised_above_its_floor_is_kept_beside_its_height_and_cleared_by_
     assert _call(h, {"room": "Kitchen", "floor_raise_m": -4})["floor_raise_m"] == -1.5
     assert _call(h, {"room": "Kitchen", "floor_raise_m": -0.01})["floor_raise_m"] is None, "under 5 cm is level"
     assert "floor_raise_m" not in mdl.room_meta()["Kitchen"]
-
-
-def test_a_raise_survives_a_room_meta_save_that_leaves_it_out() -> None:
-    from custom_components.padspan_ha import model_store as MS
-    assert MS.room_raise(0.75) == 0.75 and MS.room_raise(True) is None and MS.room_raise(float("nan")) is None
-    e = MS._room_meta_entry("u", "#abcdef", None, 0.75)
-    assert e == {"floor_id": "u", "color": "#abcdef", "floor_raise_m": 0.75}

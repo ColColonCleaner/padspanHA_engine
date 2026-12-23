@@ -25,14 +25,6 @@ def _model(pins):
                            metres_to_map_frac=lambda x, y, mid: (x / 10, y / 10))
 
 
-def test_the_rederive_drops_a_placed_receiver_beacon_and_adds_none() -> None:
-    pins = {RX_KEY: {"x_m": 1, "y_m": 1, "kind": RECEIVER_PIN_KIND, "label": "Receiver 90:AB:5A:5A:5A:10"},
-            TAG: {"x_m": 2, "y_m": 2, "label": "Washing Machine"}}
-    plan = {"id": "m1", "beacons": [{"id": f"bk_{RX_KEY}", "key": RX_KEY, "kind": RECEIVER_PIN_KIND, "x": 0.1, "y": 0.1}]}
-    count = asyncio.run(ModelStore.async_rederive_map_fracs(_model(pins), "m1", plan))
-    assert [b["key"] for b in plan["beacons"]] == [TAG] and count >= 1   # so the caller saves the plan
-
-
 def test_a_plan_save_keeps_no_receiver_beacon(tmp_path) -> None:
     from custom_components.padspan_ha.maps_store import MapsStore
     store = MapsStore.__new__(MapsStore)

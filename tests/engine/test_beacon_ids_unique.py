@@ -14,7 +14,7 @@ from __future__ import annotations
 import asyncio
 from types import SimpleNamespace
 
-from custom_components.padspan_ha.model_store import ModelStore
+from padspan_engine.model_store import ModelStore
 
 WASHER, DRYER = "ble:50:A4:5A:5A:5A:06", "ble:50:A4:5A:5A:5A:05"
 

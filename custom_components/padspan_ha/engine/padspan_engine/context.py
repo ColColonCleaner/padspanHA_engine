@@ -12,6 +12,8 @@ its shape and only the object's name changes:
                                           legacy names, so `x.data.get(DOMAIN, {}).get(DATA_SETTINGS)` reads as it did
     engine.states                         as `hass.states`, from the input message `entity_states` (ha_views.py)
     engine.areas                          as Home Assistant's area registry, from the input message `areas`
+    engine.floors, devices, entities      as the floor, device and entity registries. A moved line reaches each one as
+                                          it did, through `area_registry.async_get(engine)` and the like (ha_views.py)
     engine.async_add_executor_job(f, ..)  runs a blocking function off the loop, as the executor did
     engine.async_create_task(coro)        starts a coroutine on the engine's loop
     engine.async_create_background_task(coro, name)   the same, for a task that nothing waits for
@@ -34,7 +36,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Coroutine
 
-from .ha_views import Areas, States
+from .ha_views import Areas, Devices, Entities, Floors, States
 
 
 @dataclass
@@ -48,6 +50,9 @@ class Engine:
     counts: dict[str, int] = field(default_factory=dict)
     states: States = field(default_factory=States)
     areas: Areas = field(default_factory=Areas)
+    floors: Floors = field(default_factory=Floors)
+    devices: Devices = field(default_factory=Devices)
+    entities: Entities = field(default_factory=Entities)
     background_tasks: set[asyncio.Task] = field(default_factory=set)
 
     @property

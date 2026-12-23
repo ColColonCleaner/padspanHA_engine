@@ -1,11 +1,11 @@
-"""Unit tests for custom_components.padspan_ha.adaptive_store."""
+"""Unit tests for padspan_engine.adaptive_store."""
 
 from __future__ import annotations
 
 import asyncio
 from unittest.mock import MagicMock
 
-from custom_components.padspan_ha.adaptive_store import (
+from padspan_engine.adaptive_store import (
     _FP_VERSION,
     AdaptiveStore,
     _empty_data,
@@ -32,7 +32,7 @@ class _MockStore:
 
 def _make_store(store_data: dict | None = None) -> AdaptiveStore:
     ad = AdaptiveStore.__new__(AdaptiveStore)
-    ad.hass = MagicMock()
+    ad.engine = MagicMock()
     ms = _MockStore()
     ms._data = store_data
     ad.store = ms

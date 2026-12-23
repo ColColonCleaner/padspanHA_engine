@@ -40,13 +40,6 @@ def _run(coro):
     return asyncio.new_event_loop().run_until_complete(coro)
 
 
-def test_a_surface_is_one_of_the_known_ones() -> None:
-    assert ROOM_SURFACES == ("pavers_2ft",)
-    assert room_surface("pavers_2ft") == "pavers_2ft"
-    for bad in (None, "", "gravel", "PAVERS_2FT", True, 2, ["pavers_2ft"], {}):
-        assert room_surface(bad) is None, bad
-
-
 def test_the_panel_knows_the_same_list() -> None:
     src = (_WWW / "views" / "outdoor_space.js").read_text(encoding="utf-8")
     assert 'export const SURFACES = ["pavers_2ft"];' in src
@@ -84,23 +77,6 @@ def test_model_update_keeps_a_surface_it_was_not_sent() -> None:
     assert mdl.room_meta()["Kitchen"] == {"floor_id": "g", "color": "#445566", "surface": "pavers_2ft"}
     _run(mdl.async_update(room_meta={"Kitchen": {"floor_id": "g", "color": "#445566", "surface": "gravel"}}))
     assert "surface" not in mdl.room_meta()["Kitchen"], "a stray value is never kept"
-
-
-def test_a_load_keeps_it_and_drops_a_stray_one() -> None:
-    from unittest.mock import AsyncMock, MagicMock
-    mdl = ModelStore.__new__(ModelStore)
-    mdl.hass = MagicMock()
-    mdl.store = AsyncMock()
-    mdl.store.async_load = AsyncMock(return_value={
-        "floors": [{"id": "main", "name": "Main"}],
-        "room_meta": {"Patio": {"floor_id": "main", "color": "#aabbcc", "surface": "pavers_2ft", "floor_raise_m": -0.3},
-                      "Deck": {"floor_id": "main", "color": "#ccbbaa", "surface": "marble"}}})
-    mdl.store.async_save = AsyncMock()
-    mdl.data = {}
-    _run(mdl.async_setup())
-    rm = mdl.room_meta()
-    assert rm["Patio"] == {"floor_id": "main", "color": "#aabbcc", "floor_raise_m": -0.3, "surface": "pavers_2ft"}
-    assert rm["Deck"] == {"floor_id": "main", "color": "#ccbbaa"}
 
 
 def test_the_report_counts_paved_rooms_only_from_a_house_with_one() -> None:

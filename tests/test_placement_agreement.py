@@ -97,21 +97,6 @@ def _four_field_agrees(t: dict, st: dict) -> bool:
     )
 
 
-def test_the_record_is_evaluated_in_exactly_one_place() -> None:
-    """`ModelStore.map_frac_to_metres` is the map_id lookup plus this.
-
-    Two evaluations of the placement model would be two chances to wrap σ
-    differently, and σ is the field a disagreement is invisible in — the same
-    reason `placement_from_columns`, its inverse, is a single function.
-    """
-    s = ModelStore.__new__(ModelStore)
-    s.hass = MagicMock(); s.store = AsyncMock()
-    s.data = {"map_transforms": {"m": _with(rotation_rad=0.7, shear_rad=-0.21)}}
-    for fx, fy in ((0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0), (0.137, 0.911)):
-        assert s.map_frac_to_metres(fx, fy, "m") == fabric_truth.placement_metres(
-            s.data["map_transforms"]["m"], fx, fy)
-
-
 
 
 # ── the site that survives: migration step 1 ─────────────────────────────────
@@ -153,18 +138,3 @@ def test_the_migration_repairs_what_four_fields_called_aligned(_name, record, me
         "step 1 would mark this map already-correct and never look at it again"
     )
     del asyncio
-
-
-def test_a_map_that_really_does_agree_is_left_alone() -> None:
-    """The other half: the predicate must not repair what is already right,
-    or the conversion rewrites every map on every install for nothing."""
-    stack = {"is_master": True, "x_offset": 0.0, "y_offset": 0.0, "scale": 1.0,
-             "scale_x_adj": 1.0, "rotation": 0.0, "ref_ar": 0.75}
-    m = {"id": "m1", "name": "Main", "floor_id": "main",
-         "image": {"width": 800, "height": 600}, "stack": stack}
-    mdl = ModelStore.__new__(ModelStore)
-    mdl.hass = MagicMock(); mdl.store = AsyncMock()
-    mdl.data = {"map_transforms": {"m1": dict(_SQUARE)},
-                "world_gauge": {"m_per_unit": 20.0, "source_map_id": "m1"}}
-    st = fabric_truth.legacy_stack_metre_transform(m, fabric_truth.metre_gauge(mdl))
-    assert fabric_truth.placements_agree(_SQUARE, st)

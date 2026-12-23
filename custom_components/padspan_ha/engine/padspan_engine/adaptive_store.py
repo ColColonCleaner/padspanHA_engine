@@ -59,12 +59,11 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from typing import Any
 
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.storage import Store
+from .context import Engine
 
 from .const import ADAPTIVE_STORE_KEY
 from .quiet_errors import note as _quiet_error
-from .safe_store import async_load_readable
+from .storage.stored import Store, async_load_readable
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -137,7 +136,7 @@ def lately_of(data: dict[str, Any], today: date | None = None) -> dict[str, Any]
 
 @dataclass
 class AdaptiveStore:
-    hass: HomeAssistant
+    engine: Engine
     store: Store
     # default_factory is never actually invoked: __init__ below is defined
     # explicitly in the class body, so @dataclass skips generating its own
@@ -147,9 +146,9 @@ class AdaptiveStore:
     # CalibrationStore) — harmless, just not what it looks like at a glance.
     data: dict[str, Any] = field(default_factory=_empty_data)
 
-    def __init__(self, hass: HomeAssistant) -> None:
-        self.hass = hass
-        self.store = Store(hass, 1, ADAPTIVE_STORE_KEY)
+    def __init__(self, engine: Engine) -> None:
+        self.engine = engine
+        self.store = Store(engine.database, ADAPTIVE_STORE_KEY)
         self.data = _empty_data()
 
     async def async_load(self) -> dict[str, Any]:

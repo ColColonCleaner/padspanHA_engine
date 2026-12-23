@@ -46,13 +46,12 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.storage import Store
+from .context import Engine
 
 from . import fabric_truth
 from .const import MODEL_STORE_KEY, DEFAULT_FLOOR_ID, MAX_HEIGHT_M, LIGHT_SHAPE_KINDS, OUTDOOR_FLOOR_NAMES
 from .presence_rules import ROOM_SPACES
-from .safe_store import async_load_readable, wrap_store
+from .storage.stored import Store, async_load_readable
 from .solve_geometry import room_from_geometry   # pure, so the remake's child process reads it too (T0389)
 from .util import ha_device_config_entries, ha_devices
 from .quiet_errors import note as _quiet_error
@@ -371,14 +370,16 @@ def light_appearance(*, color: Any = "", shape: Any = "", rotation: Any = 0.0,
 
 @dataclass
 class ModelStore:
-    hass: HomeAssistant
+    engine: Engine
     store: Store
     data: dict[str, Any] = field(default_factory=lambda: dict(DEFAULT_DATA))
 
-    def __init__(self, hass: HomeAssistant) -> None:
-        self.hass = hass
-        self._raw_store = Store(hass, 1, MODEL_STORE_KEY)
-        self.store = wrap_store(self._raw_store, hass, "model")
+    def __init__(self, engine: Engine) -> None:
+        self.engine = engine
+        self._raw_store = Store(engine.database, MODEL_STORE_KEY)
+        # The legacy wrapper checked that a save reached the disk. The engine's Store writes in one transaction of
+        # the database, so the store stands for itself.
+        self.store = self._raw_store
         self.data = dict(DEFAULT_DATA)
         self.fabric: Any = None  # FabricStore, attached by __init__ after both load
 
@@ -751,8 +752,8 @@ class ModelStore:
         # Build area_name→floor_id from HA registries
         _area_to_floor: dict[str, str] = {}
         try:
-            from homeassistant.helpers import area_registry as _ar_mod
-            for _a in _ar_mod.async_get(self.hass).async_list_areas():
+            from .ha_views import area_registry as _ar_mod
+            for _a in _ar_mod.async_get(self.engine).async_list_areas():
                 _fl = getattr(_a, "floor_id", None)
                 if _a.name and _fl:
                     _area_to_floor[_a.name] = str(_fl)
@@ -812,15 +813,15 @@ class ModelStore:
         with bluetooth capability). Preserves manual entries.
         """
         try:
-            from homeassistant.helpers import (
+            from .ha_views import (
                 area_registry as ar_mod,
                 device_registry as dr_mod,
             )
         except ImportError:
             return
 
-        dr = dr_mod.async_get(self.hass)
-        ar = ar_mod.async_get(self.hass)
+        dr = dr_mod.async_get(self.engine)
+        ar = ar_mod.async_get(self.engine)
 
         # Build area_id→name and area_id→floor_id maps
         area_id_to_name: dict[str, str] = {}

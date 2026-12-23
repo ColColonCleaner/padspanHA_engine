@@ -37,18 +37,6 @@ def _mdl(transforms: dict, moved: dict | None = None) -> ModelStore:
     return s
 
 
-@pytest.mark.asyncio
-async def test_forgetting_a_map_takes_its_placement_and_note_and_keeps_the_gauge():
-    mdl = _mdl({"gone": dict(_PLACED), "kept": dict(_PLACED)}, {"gone": {"x": 1}})
-    assert await mdl.async_forget_map("gone") is True
-    assert list(mdl.data["map_transforms"]) == ["kept"]
-    assert mdl.data["plans_moved_from"] == {}
-    assert mdl.data["world_gauge"] == _GAUGE, "the house's metre scale is set once and stays"
-    assert mdl.store.async_save.await_count == 1
-    assert await mdl.async_forget_map("never") is False
-    assert mdl.store.async_save.await_count == 1, "nothing went, so nothing is saved"
-
-
 class _Maps:
     def __init__(self, maps: dict) -> None:
         self.maps = maps
