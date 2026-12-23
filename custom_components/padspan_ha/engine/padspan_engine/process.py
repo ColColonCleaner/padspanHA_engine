@@ -93,7 +93,7 @@ class EngineProcess:
         self._started = time.monotonic()
         self.epoch = time.time_ns() // 1_000_000
         self.init: messages.Init | None = None
-        self.counts = {"unknown_kinds": 0, "not_handled_yet": 0, "bad_payloads": 0, "inputs": 0, "events": 0}
+        self.counts = {"unknown_kinds": 0, "not_handled_yet": 0, "bad_payloads": 0, "inputs": 0, "events": 0, "requests": 0}
 
     def _read(self, loop: asyncio.AbstractEventLoop, inbox: asyncio.Queue) -> None:
         """Runs in its own thread: each piece of stdin goes to the loop's inbox, and None marks its end."""
@@ -180,7 +180,22 @@ class EngineProcess:
             if not self._send(Kind.EVENT, event):
                 return False
             self.counts["events"] += 1
+        # Each request of an engine rule to the bridge goes the same way, with its number in the stream field.
+        for number, request in self.engine.bridge.take():
+            if not self._send(Kind.REQUEST, request, stream=number):
+                return False
+            self.counts["requests"] += 1
         return True
+
+    def _result(self, frame: Frame) -> None:
+        """The bridge's answer to one request of an engine rule. It ends that rule's wait."""
+        try:
+            result = messages.from_dict(messages.Result, codec.loads(frame.payload))
+        except (codec.CodecError, messages.ContractError) as err:
+            self.counts["bad_payloads"] += 1
+            result = messages.Result(ok=False, error=f"a RESULT frame that is no Result message: {err}")
+        if self.engine is not None:
+            self.engine.bridge.answer(frame.stream, result)
 
     def _views(self) -> dict[str, int] | None:
         """How many entries each view of Home Assistant holds, for the diagnostics."""
@@ -211,6 +226,9 @@ class EngineProcess:
         if frame.kind == Kind.INPUT:
             self._input(frame)
             return True
+        if frame.kind == Kind.RESULT:
+            self._result(frame)
+            return True
         if frame.kind in (Kind.BATCH, Kind.SUBSCRIBE, Kind.UNSUBSCRIBE):
             self.counts["not_handled_yet"] += 1
             return True
@@ -225,11 +243,15 @@ class EngineProcess:
             return EXIT_OK
         decoder = frames.Decoder()
         next_beat = time.monotonic() + self._heartbeat_s
+        if self.engine is not None:
+            # A task of the engine's own can fire an event or ask the bridge between two frames. An empty piece in
+            # the inbox wakes this loop, which then sends what waits. The reader's thread never hands over an empty
+            # piece: for it, no bytes mean the end of stdin.
+            self.engine.bus.on_waiting = self.engine.bridge.on_waiting = lambda: inbox.put_nowait(b"")
         while True:
             try:
                 data = await asyncio.wait_for(inbox.get(), timeout=max(0.0, next_beat - time.monotonic()))
             except asyncio.TimeoutError:
-                # A task of the engine's own, such as a timer, can fire an event between two frames of the bridge.
                 if not self._send_events():
                     return EXIT_OK
                 if not self._send(Kind.HEARTBEAT, messages.Heartbeat(uptime_s=round(time.monotonic() - self._started, 3))):
@@ -249,6 +271,8 @@ class EngineProcess:
                     return EXIT_OK
                 if not self._send_events():
                     return EXIT_OK
+            if not arrived and not self._send_events():      # a wake of the engine's own, or a piece with no whole frame
+                return EXIT_OK
 
 
 def main(argv: list[str] | None = None) -> int:

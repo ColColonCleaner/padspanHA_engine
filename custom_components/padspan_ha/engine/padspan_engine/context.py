@@ -26,6 +26,7 @@ What has no legacy name:
     engine.database                the engine's database, for a Store
     engine.data_dir, config_dir    the engine's data folder, and Home Assistant's config folder once the bridge named it
     engine.bump(event, n)          counts an occurrence, where the legacy code called the opt-in report's counter
+    engine.bridge.ask(type, data)  asks the bridge for an act on Home Assistant, and gives its result (bridge_calls.py)
 
 It holds no Home Assistant object. A fact of Home Assistant reaches the engine
 as an input message of the contract.
@@ -38,6 +39,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Coroutine
 
+from .bridge_calls import BridgeCalls
 from .contract import messages
 from .ha_views import Areas, Devices, Entities, Floors, States
 
@@ -53,12 +55,16 @@ class Bus:
     def __init__(self) -> None:
         self.outbox: list[messages.Event] = []
         self.refused: dict[str, int] = {}
+        # The engine's process sets it, so an event that a task fires between two frames goes out at once.
+        self.on_waiting: Callable[[], None] | None = None
 
     def async_fire(self, event_type: str, event_data: dict[str, Any] | None = None) -> None:
         if event_type not in messages.BUS_EVENTS:
             self.refused[str(event_type)] = self.refused.get(str(event_type), 0) + 1
             return
         self.outbox.append(messages.Event(type=event_type, data=dict(event_data or {})))
+        if self.on_waiting is not None:
+            self.on_waiting()
 
     def take(self) -> list[messages.Event]:
         """Each event that waits, in the order of its firing. The outbox is empty after it."""
@@ -81,6 +87,7 @@ class Engine:
     devices: Devices = field(default_factory=Devices)
     entities: Entities = field(default_factory=Entities)
     bus: Bus = field(default_factory=Bus)
+    bridge: BridgeCalls = field(default_factory=BridgeCalls)
     background_tasks: set[asyncio.Task] = field(default_factory=set)
 
     @property

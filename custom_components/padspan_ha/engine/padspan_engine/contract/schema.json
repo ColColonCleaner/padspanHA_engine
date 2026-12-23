@@ -15,13 +15,15 @@
   "SUBSCRIBE": 5,
   "UNSUBSCRIBE": 6,
   "SHUTDOWN": 9,
+  "RESULT": 10,
   "HELLO": 17,
   "HEARTBEAT": 18,
   "SNAPSHOT": 19,
   "DELTA": 20,
   "RESYNC": 21,
   "REPLY": 22,
-  "EVENT": 23
+  "EVENT": 23,
+  "REQUEST": 24
  },
  "$defs": {
   "Init": {
@@ -364,6 +366,40 @@
    },
    "required": [
     "type"
+   ],
+   "additionalProperties": true
+  },
+  "Request": {
+   "description": "The engine asks the bridge for one act on Home Assistant, and it reads the answer. `type` is one of BRIDGE_REQUESTS. The frame's stream field carries the request's number.",
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "data": {
+     "type": "object",
+     "additionalProperties": {}
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": true
+  },
+  "Result": {
+   "description": "The bridge's answer to one Request, on the same request number. `error` is empty when `ok` is true.",
+   "type": "object",
+   "properties": {
+    "ok": {
+     "type": "boolean"
+    },
+    "result": {},
+    "error": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "ok"
    ],
    "additionalProperties": true
   }

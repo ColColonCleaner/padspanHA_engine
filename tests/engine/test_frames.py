@@ -85,5 +85,5 @@ def test_the_kinds_of_the_two_directions_do_not_overlap() -> None:
     to_engine = {k for k in Kind if k < 16}
     to_bridge = {k for k in Kind if k > 16}
     assert to_engine | to_bridge == set(Kind)
-    assert {Kind.INIT, Kind.BATCH, Kind.INPUT, Kind.COMMAND, Kind.SUBSCRIBE, Kind.UNSUBSCRIBE, Kind.SHUTDOWN} == to_engine
-    assert {Kind.HELLO, Kind.HEARTBEAT, Kind.SNAPSHOT, Kind.DELTA, Kind.RESYNC, Kind.REPLY, Kind.EVENT} == to_bridge
+    assert {Kind.INIT, Kind.BATCH, Kind.INPUT, Kind.COMMAND, Kind.SUBSCRIBE, Kind.UNSUBSCRIBE, Kind.SHUTDOWN, Kind.RESULT} == to_engine
+    assert {Kind.HELLO, Kind.HEARTBEAT, Kind.SNAPSHOT, Kind.DELTA, Kind.RESYNC, Kind.REPLY, Kind.EVENT, Kind.REQUEST} == to_bridge

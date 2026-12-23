@@ -312,5 +312,31 @@ class Event:
 BUS_EVENTS = ("padspan_device_arrived", "padspan_device_departed", "padspan_ha_guest")
 
 
+@dataclass(frozen=True, slots=True)
+class Request:
+    """The engine asks the bridge for one act on Home Assistant, and it reads the answer. `type` is one of
+    BRIDGE_REQUESTS. The frame's stream field carries the request's number."""
+
+    type: str
+    data: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class Result:
+    """The bridge's answer to one Request, on the same request number. `error` is empty when `ok` is true."""
+
+    ok: bool
+    result: Any = None
+    error: str = ""
+
+
+# The acts that the engine asks of the bridge, with the data of each one and what the result holds.
+#   guest_notify   a guest stay's notice: `session` (the stay's id), `target` (the stay's notify target, or empty for
+#                  a notification in Home Assistant), `title` and `message`. The result is true when it went.
+BRIDGE_REQUESTS = ("guest_notify",)
+# How long the engine waits for a Result. After it, the act counts as not done.
+REQUEST_TIMEOUT_S = 10.0
+
+
 MESSAGES = (Init, Hello, Heartbeat, Command, Reply, Subscribe, Snapshot, Delta, Resync, Batch, Input, SubscribeRequest, Ack, Shutdown,
-            Event)
+            Event, Request, Result)

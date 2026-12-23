@@ -18,6 +18,7 @@ export const Kind = {
   SUBSCRIBE: 5,
   UNSUBSCRIBE: 6,
   SHUTDOWN: 9,
+  RESULT: 10,
   HELLO: 17,
   HEARTBEAT: 18,
   SNAPSHOT: 19,
@@ -25,6 +26,7 @@ export const Kind = {
   RESYNC: 21,
   REPLY: 22,
   EVENT: 23,
+  REQUEST: 24,
 } as const;
 
 /** What the engine needs before it does anything: where its data lives, and Home Assistant's own settings. */
@@ -136,4 +138,17 @@ export interface Shutdown {
 export interface Event {
   type: string;
   data?: Record<string, unknown>;
+}
+
+/** The engine asks the bridge for one act on Home Assistant, and it reads the answer. `type` is one of BRIDGE_REQUESTS. The frame's stream field carries the request's number. */
+export interface Request {
+  type: string;
+  data?: Record<string, unknown>;
+}
+
+/** The bridge's answer to one Request, on the same request number. `error` is empty when `ok` is true. */
+export interface Result {
+  ok: boolean;
+  result?: unknown;
+  error?: string;
 }

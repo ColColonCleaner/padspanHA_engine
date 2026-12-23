@@ -13,7 +13,8 @@ On the wire, a frame is:
 The length counts the header and the payload, and it is at most MAX_FRAME.
 The header lets the bridge route a frame with no decode of its payload. For a
 frame that belongs to no stream, the stream and the seq are 0. A command and
-its reply carry the request's number in the stream field.
+its reply carry the request's number in the stream field. So do a request
+of the engine to the bridge and its result.
 
 A reader takes a kind that it does not know as a frame like any other, and
 the code above it decides what to do with it. So a newer side can send a new
@@ -42,6 +43,7 @@ class Kind(enum.IntEnum):
     SUBSCRIBE = 5
     UNSUBSCRIBE = 6
     SHUTDOWN = 9
+    RESULT = 10
 
     HELLO = 17
     HEARTBEAT = 18
@@ -50,6 +52,7 @@ class Kind(enum.IntEnum):
     RESYNC = 21
     REPLY = 22
     EVENT = 23
+    REQUEST = 24
 
 
 class FrameError(ValueError):
