@@ -42,7 +42,14 @@ def test_a_module_gives_its_side_and_a_split_module_gives_both() -> None:
 
 def test_a_file_of_the_panel_gives_the_client_and_a_view_file_gives_its_name() -> None:
     entry = _place([PKG + "www/padspan-ha/views/calibration.js", PKG + "www/padspan-ha/panel.js", PKG + "www/padspan-ha/styles.css"])
-    assert entry == {"sides": ["client"], "views": ["calibration"], "topic": None}
+    assert entry == {"sides": ["client"], "views": ["calibration"], "topics": []}
+
+
+def test_a_row_takes_the_topic_of_each_of_its_commands_that_is_a_read_of_a_topic() -> None:
+    row = {"id": "P0001", "files": [PKG + "ws_maps.py"], "commands": ["padspan_ha/maps_list", "padspan_ha/status", "padspan_ha/maps_delete"]}
+    topics = {"padspan_ha/maps_list": "maps", "padspan_ha/status": "status"}
+    assert mt.place(row, MODULES, COMMANDS, topics)["topics"] == ["maps", "status"]
+    assert mt.place(row, MODULES, COMMANDS)["topics"] == []
 
 
 def test_a_file_of_handlers_gives_no_side_and_its_command_does() -> None:

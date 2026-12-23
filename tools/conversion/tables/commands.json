@@ -3,12 +3,13 @@
   {
    "admin": "never",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "ws_adaptive.py",
    "side": "engine",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/adaptive_fingerprints_get"
+   "type": "padspan_ha/adaptive_fingerprints_get",
+   "why": "The Overview asks for it once, when a radio map overlay is on. No timer repeats it"
   },
   {
    "admin": "with Enhanced security",
@@ -22,32 +23,35 @@
   {
    "admin": "never",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "ws_adaptive.py",
    "side": "engine",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/adaptive_status_get"
+   "type": "padspan_ha/adaptive_status_get",
+   "why": "Settings asks for it when the page draws. No timer repeats it"
   },
   {
    "admin": "never",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "snapshot_builder.py",
    "side": "engine",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/adverts_held"
+   "type": "padspan_ha/adverts_held",
+   "why": "It lists what the topic devices leaves out, and section 6 gives that list to a paged command. No timer repeats it"
   },
   {
    "admin": "always",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "ai_usage.py",
    "side": "bridge",
    "side_basis": "module table",
-   "type": "padspan_ha/ai_usage_get"
+   "type": "padspan_ha/ai_usage_get",
+   "why": "Settings asks for it when the page draws. No timer repeats it"
   },
   {
    "admin": "always",
@@ -119,12 +123,13 @@
   {
    "admin": "never",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "ws_bright_import.py",
    "side": "engine",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/bright_import_status"
+   "type": "padspan_ha/bright_import_status",
+   "why": "Health asks for it when the page draws. No timer repeats it"
   },
   {
    "admin": "always",
@@ -148,12 +153,13 @@
   {
    "admin": "always",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "c4local_install.py",
    "side": "bridge",
    "side_basis": "module table",
-   "type": "padspan_ha/c4local_status"
+   "type": "padspan_ha/c4local_status",
+   "why": "A card asks for it once for each page load. No timer repeats it"
   },
   {
    "admin": "always",
@@ -167,12 +173,13 @@
   {
    "admin": "never",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "ws_calibration.py",
    "side": "engine",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/calibration_beacon_profiles"
+   "type": "padspan_ha/calibration_beacon_profiles",
+   "why": "Manage asks for it once, and again at the button Refresh Profiles. No timer repeats it"
   },
   {
    "admin": "always",
@@ -499,12 +506,13 @@
   {
    "admin": "never",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "ws_devices.py",
    "side": "engine",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/device_registry_list"
+   "type": "padspan_ha/device_registry_list",
+   "why": "The registry card asks for it when it draws, and after an act on the card. No timer repeats it"
   },
   {
    "admin": "with Enhanced security",
@@ -577,13 +585,13 @@
   {
    "admin": "always",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "energy.py",
    "side": "bridge",
    "side_basis": "module table",
    "type": "padspan_ha/energy_spikes",
-   "why": "It returns who was home at the power spikes"
+   "why": "It returns who was home at the power spikes. A person asks for it with a button. No timer repeats it"
   },
   {
    "admin": "always",
@@ -652,12 +660,13 @@
   {
    "admin": "never",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "ws_fabric.py",
    "side": "engine",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/fabric_health"
+   "type": "padspan_ha/fabric_health",
+   "why": "Health asks for it when the page draws and at a button, and it computes a report on the whole model. No timer repeats it"
   },
   {
    "admin": "with Enhanced security",
@@ -960,12 +969,13 @@
   {
    "admin": "never",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "ws_forensics.py",
    "side": "engine",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/forensics_stats"
+   "type": "padspan_ha/forensics_stats",
+   "why": "Settings asks for it when the page draws. No timer repeats it"
   },
   {
    "admin": "always",
@@ -1151,13 +1161,13 @@
   {
    "admin": "never",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "house3d_models.py",
    "side": "engine",
    "side_basis": "subject of the file",
    "type": "padspan_ha/house3d_models",
-   "why": "It returns each imported library's catalog"
+   "why": "It returns each imported library's catalog. A person asks for it with a button. No timer repeats it"
   },
   {
    "admin": "with Enhanced security",
@@ -1173,12 +1183,13 @@
   {
    "admin": "with Enhanced security",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "ws_house3d_stairs.py",
    "side": "engine",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/house3d_stairs_plans"
+   "type": "padspan_ha/house3d_stairs_plans",
+   "why": "A person asks for it with a menu item. No timer repeats it"
   },
   {
    "admin": "with Enhanced security",
@@ -1310,12 +1321,13 @@
   {
    "admin": "never",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "lights_follow.py",
    "side": "bridge",
    "side_basis": "module table",
-   "type": "padspan_ha/lights_follow_get"
+   "type": "padspan_ha/lights_follow_get",
+   "why": "A Settings card asks for it when it draws. No timer repeats it"
   },
   {
    "admin": "never",
@@ -1409,12 +1421,13 @@
   {
    "admin": "never",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "ws_maps.py",
    "side": "engine",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/maps_image_urls"
+   "type": "padspan_ha/maps_image_urls",
+   "why": "It returns signed links for one user, and section 6 gives a signed link by a command. No timer repeats it"
   },
   {
    "admin": "never",
@@ -1536,24 +1549,24 @@
   {
    "admin": "never",
    "class": "read",
-   "fate": "command",
+   "fate": "topic",
    "fields": 2,
    "module": "websocket.py",
    "side": "engine",
    "side_basis": "override",
    "type": "padspan_ha/movement_history_get",
-   "why": "The engine owns the movement history"
+   "why": "The engine owns the movement history. Follow repeats it every 30s while a device is selected"
   },
   {
    "admin": "never",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "ws_companion.py",
    "side": "bridge",
    "side_basis": "subject of the file",
    "type": "padspan_ha/my_apple_devices",
-   "why": "It returns the signed-in user's own phones"
+   "why": "It returns the signed-in user's own phones. It returns the calling user's own phones, and a stream holds no data of one user. No timer repeats it"
   },
   {
    "admin": "never",
@@ -1597,12 +1610,13 @@
   {
    "admin": "never",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "ws_objects.py",
    "side": "engine",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/object_label_list"
+   "type": "padspan_ha/object_label_list",
+   "why": "Two screens ask for it once each. No timer repeats it"
   },
   {
    "admin": "with Enhanced security",
@@ -1635,12 +1649,13 @@
   {
    "admin": "never",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "snapshot_builder.py",
    "side": "engine",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/objects_held"
+   "type": "padspan_ha/objects_held",
+   "why": "It lists what the topic devices leaves out, and section 6 gives that list to a paged command. No timer repeats it"
   },
   {
    "admin": "never",
@@ -1682,12 +1697,13 @@
   {
    "admin": "always",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "ws_plan_ai.py",
    "side": "bridge",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/plan_ai_plans"
+   "type": "padspan_ha/plan_ai_plans",
+   "why": "The Plans tool asks for it when it opens, and at Read again. No timer repeats it"
   },
   {
    "admin": "always",
@@ -1701,22 +1717,24 @@
   {
    "admin": "always",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "ws_plan_ai.py",
    "side": "bridge",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/plan_ai_rejects_get"
+   "type": "padspan_ha/plan_ai_rejects_get",
+   "why": "A person asks for it with a button. No timer repeats it"
   },
   {
    "admin": "always",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "ws_plan_ai.py",
    "side": "bridge",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/plan_ai_sessions_get"
+   "type": "padspan_ha/plan_ai_sessions_get",
+   "why": "Settings asks for it when the page draws. No timer repeats it"
   },
   {
    "admin": "always",
@@ -1730,12 +1748,13 @@
   {
    "admin": "always",
    "class": "read",
-   "fate": "command",
+   "fate": "topic",
    "fields": 1,
    "module": "ws_plan_ai.py",
    "side": "bridge",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/plan_ai_status"
+   "type": "padspan_ha/plan_ai_status",
+   "why": "The Plans tool repeats it every 3s while a plan read runs"
   },
   {
    "admin": "always",
@@ -1870,12 +1889,13 @@
   {
    "admin": "always",
    "class": "read",
-   "fate": "command",
+   "fate": "topic",
    "fields": 4,
    "module": "ws_plan_ai.py",
    "side": "bridge",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/plan_build_rooms_status"
+   "type": "padspan_ha/plan_build_rooms_status",
+   "why": "The Plans tool repeats it every 3s, and the helper every 4s, while a rooms read runs"
   },
   {
    "admin": "always",
@@ -1917,12 +1937,13 @@
   {
    "admin": "always",
    "class": "read",
-   "fate": "command",
+   "fate": "topic",
    "fields": 2,
    "module": "ws_plan_ai.py",
    "side": "bridge",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/plan_build_scale_status"
+   "type": "padspan_ha/plan_build_scale_status",
+   "why": "The helper repeats it every 4s while a scale read runs"
   },
   {
    "admin": "always",
@@ -1945,12 +1966,13 @@
   {
    "admin": "always",
    "class": "read",
-   "fate": "command",
+   "fate": "topic",
    "fields": 1,
    "module": "ws_plan_ai.py",
    "side": "bridge",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/plan_build_status"
+   "type": "padspan_ha/plan_build_status",
+   "why": "The Plans tool repeats it every 3s while a line-up read runs"
   },
   {
    "admin": "always",
@@ -1992,12 +2014,13 @@
   {
    "admin": "always",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "plan_carry.py",
    "side": "engine",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/plan_carry_list"
+   "type": "padspan_ha/plan_carry_list",
+   "why": "Mapping asks for it when the placement of a plan changed. No timer repeats it"
   },
   {
    "admin": "never",
@@ -2021,12 +2044,13 @@
   {
    "admin": "never",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "power_team.py",
    "side": "bridge",
    "side_basis": "module table",
-   "type": "padspan_ha/power_teams_get"
+   "type": "padspan_ha/power_teams_get",
+   "why": "A card asks for it when it opens, and before a save. No timer repeats it"
   },
   {
    "admin": "always",
@@ -2058,12 +2082,13 @@
   {
    "admin": "never",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "ws_irk.py",
    "side": "bridge",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/private_ble_status"
+   "type": "padspan_ha/private_ble_status",
+   "why": "A card asks for it when it opens, and after an act. No timer repeats it"
   },
   {
    "admin": "always",
@@ -2086,23 +2111,24 @@
   {
    "admin": "never",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "ws_diagnostics.py",
    "side": "engine",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/propagation_health"
+   "type": "padspan_ha/propagation_health",
+   "why": "QA asks for it when the page draws, and it computes a report on the whole model. No timer repeats it"
   },
   {
    "admin": "always",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "ws_diagnostics.py",
    "side": "engine",
    "side_basis": "subject of the file",
    "type": "padspan_ha/quiet_errors",
-   "why": "It returns the errors that PadSpan handled quietly"
+   "why": "It returns the errors that PadSpan handled quietly. Diagnostics asks for it when the page draws, and at Check again. No timer repeats it"
   },
   {
    "admin": "never",
@@ -2443,12 +2469,13 @@
   {
    "admin": "always",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "screens.py",
    "side": "bridge",
    "side_basis": "module table",
-   "type": "padspan_ha/screens_list"
+   "type": "padspan_ha/screens_list",
+   "why": "A Settings card asks for it when it draws, and at Refresh. No timer repeats it"
   },
   {
    "admin": "never",
@@ -2533,12 +2560,13 @@
   {
    "admin": "always",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "ws_backup.py",
    "side": "bridge",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/store_backup_list"
+   "type": "padspan_ha/store_backup_list",
+   "why": "The backup card asks for it when it draws, and after an act. No timer repeats it"
   },
   {
    "admin": "always",
@@ -2589,12 +2617,13 @@
   {
    "admin": "never",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "ws_subzones.py",
    "side": "engine",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/subzones_list"
+   "type": "padspan_ha/subzones_list",
+   "why": "A person opens the Sub-zones tool. No timer repeats it"
   },
   {
    "admin": "with Enhanced security",
@@ -2609,23 +2638,24 @@
   {
    "admin": "never",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "ws_diagnostics.py",
    "side": "engine",
    "side_basis": "subject of the file",
    "type": "padspan_ha/system_critics",
-   "why": "It returns Health's list of problems"
+   "why": "It returns Health's list of problems. Health asks for it when the page draws and at Check again, and it computes a report on the whole model. No timer repeats it"
   },
   {
    "admin": "never",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "websocket.py",
    "side": "bridge",
    "side_basis": "module table",
-   "type": "padspan_ha/tags_status"
+   "type": "padspan_ha/tags_status",
+   "why": "Settings asks for it when the page draws. No timer repeats it"
   },
   {
    "admin": "never",
@@ -2696,12 +2726,13 @@
   {
    "admin": "never",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "tell.py",
    "side": "bridge",
    "side_basis": "module table",
-   "type": "padspan_ha/tell_status"
+   "type": "padspan_ha/tell_status",
+   "why": "A sheet asks for it when it opens. Part of its answer is the calling user's own messages, and a stream holds no data of one user. No timer repeats it"
   },
   {
    "admin": "always",
@@ -2725,12 +2756,13 @@
   {
    "admin": "always",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "ws_tester.py",
    "side": "bridge",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/tester_status"
+   "type": "padspan_ha/tester_status",
+   "why": "Settings asks for it once. No timer repeats it"
   },
   {
    "admin": "always",
@@ -2755,24 +2787,24 @@
   {
    "admin": "never",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "websocket.py",
    "side": "engine",
    "side_basis": "override",
    "type": "padspan_ha/traceback_objects",
-   "why": "It returns the devices in the Traceback history, which the engine owns"
+   "why": "It returns the devices in the Traceback history, which the engine owns. Traceback asks for it when a person chooses a range. No timer repeats it"
   },
   {
    "admin": "always",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "trial_end.py",
    "side": "bridge",
    "side_basis": "module table",
    "type": "padspan_ha/trial_end_used",
-   "why": "Its name holds the word end, and it returns what the home used with Pro"
+   "why": "Its name holds the word end, and it returns what the home used with Pro. A card asks for it once for each page load. No timer repeats it"
   },
   {
    "admin": "always",
@@ -2807,12 +2839,13 @@
   {
    "admin": "never",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "ws_tx_strength.py",
    "side": "engine",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/tx_strength_get"
+   "type": "padspan_ha/tx_strength_get",
+   "why": "A row asks for it once, when it draws. No timer repeats it"
   },
   {
    "admin": "with Enhanced security",
@@ -2836,13 +2869,13 @@
   {
    "admin": "never",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "websocket.py",
    "side": "bridge",
    "side_basis": "module table",
    "type": "padspan_ha/vacation_lights",
-   "why": "It returns the lights that Vacation Mode switches"
+   "why": "It returns the lights that Vacation Mode switches. A person opens the options of Vacation Mode. No timer repeats it"
   },
   {
    "admin": "never",
@@ -2987,12 +3020,13 @@
   {
    "admin": "always",
    "class": "read",
-   "fate": "command",
+   "fate": "topic",
    "fields": 3,
    "module": "ws_vacuum.py",
    "side": "bridge",
    "side_basis": "subject of the file",
-   "type": "padspan_ha/vacuum_robot_status"
+   "type": "padspan_ha/vacuum_robot_status",
+   "why": "The robot card repeats it every 3s while the card is open"
   },
   {
    "admin": "always",
@@ -3084,13 +3118,13 @@
   {
    "admin": "never",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "ws_wled.py",
    "side": "bridge",
    "side_basis": "module table",
    "type": "padspan_ha/wled_devices",
-   "why": "It returns each WLED device that Home Assistant knows"
+   "why": "It returns each WLED device that Home Assistant knows. The team card asks for it when it opens, and after a change. No timer repeats it"
   },
   {
    "admin": "never",
@@ -3213,12 +3247,13 @@
   {
    "admin": "never",
    "class": "read",
-   "fate": "topic",
+   "fate": "command",
    "fields": 0,
    "module": "ws_wled.py",
    "side": "bridge",
    "side_basis": "module table",
-   "type": "padspan_ha/wled_teams_get"
+   "type": "padspan_ha/wled_teams_get",
+   "why": "The team card asks for it when it opens, and after a change. No timer repeats it"
   },
   {
    "admin": "always",
@@ -3246,8 +3281,8 @@
   "engine read": 57
  },
  "fates": {
-  "command": 57,
+  "command": 90,
   "none": 2,
-  "topic": 63
+  "topic": 30
  }
 }

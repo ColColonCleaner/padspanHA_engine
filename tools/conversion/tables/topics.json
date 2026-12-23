@@ -1,0 +1,849 @@
+{
+ "about": "The topics of the contract (CONVERSION_PLAN.md, section 6), written by hand. Each legacy read with the fate `topic` in commands.json is in one topic. A read has that fate when the legacy panel repeats it on a timer, when it is a subscription, or when the panel keeps its answer as state that several screens show. tools/conversion/topic_table.py checks this file and writes topics.json from it, with the fields of each read's reply and the streams of each role. The topics `receivers`, `people`, `jobs` and `map:<id>` of section 6 replace no legacy read as a whole: the topics `devices`, `model` and `maps` name what Phase 2 takes from their reads.",
+ "counts": {
+  "topics": 24,
+  "reads": 30,
+  "engine": 13,
+  "bridge": 11,
+  "each role": 18,
+  "administrator only": 3,
+  "a stream for each role": 3,
+  "reads with an open reply": 3,
+  "commands with a repeat": 5
+ },
+ "faults": [],
+ "topics": {
+  "status": {
+   "side": "engine",
+   "holds": "The solver's state for each config entry: what the engine does now, and its counts",
+   "access": "each role",
+   "streams": {
+    "each role": [
+     "entries"
+    ]
+   },
+   "reads": {
+    "padspan_ha/status": {
+     "access": "never",
+     "module": "websocket.py",
+     "fields": [
+      "entries"
+     ]
+    }
+   },
+   "note": "The panel reads it at each poll, every 5s by default"
+  },
+  "devices": {
+   "side": "engine",
+   "holds": "Each device that the engine follows, with its room, its place and its signal, and each receiver's live state",
+   "access": "each role",
+   "streams": {
+    "each role": [
+     "snapshot"
+    ]
+   },
+   "reads": {
+    "padspan_ha/live_snapshot": {
+     "access": "never",
+     "module": "snapshot_builder.py",
+     "fields": [
+      "snapshot"
+     ]
+    }
+   },
+   "note": "The panel reads it at each poll, and a wall screen reads its slim form. Section 6's topics `receivers` and `people` are parts of this read: Phase 2 gives each one its own topic. Past 2,000 unnamed devices, the devices that this topic leaves out come through the paged commands `objects_held` and `adverts_held`"
+  },
+  "lost_and_found": {
+   "side": "engine",
+   "holds": "The last confirmed room of each device that a person follows, with its time",
+   "access": "each role",
+   "streams": {
+    "each role": [
+     "records"
+    ]
+   },
+   "reads": {
+    "padspan_ha/lost_and_found_get": {
+     "access": "never",
+     "module": "websocket.py",
+     "fields": [
+      "records"
+     ]
+    }
+   },
+   "note": "The panel reads it again when its copy is older than 60s"
+  },
+  "model": {
+   "side": "engine",
+   "holds": "The house model: floors, areas, each room's shape and data, the receivers with their places, the pinned beacons, the walls and the placement of each map",
+   "access": "each role",
+   "streams": {
+    "each role": [
+     "areas",
+     "beacon_positions_m",
+     "fabric_floors",
+     "fabric_sync_mode",
+     "floor_elevations",
+     "floors",
+     "ha_started_at",
+     "light_heights_gone",
+     "light_positions_m",
+     "map_transforms",
+     "rf_barriers_m",
+     "room_adjacency",
+     "room_geometry_m",
+     "room_meta",
+     "scanner_positions_m",
+     "scanners",
+     "world_gauge"
+    ]
+   },
+   "reads": {
+    "padspan_ha/model_get": {
+     "access": "never",
+     "module": "websocket.py",
+     "fields": [
+      "areas",
+      "beacon_positions_m",
+      "fabric_floors",
+      "fabric_sync_mode",
+      "floor_elevations",
+      "floors",
+      "ha_started_at",
+      "light_heights_gone",
+      "light_positions_m",
+      "map_transforms",
+      "rf_barriers_m",
+      "room_adjacency",
+      "room_geometry_m",
+      "room_meta",
+      "scanner_positions_m",
+      "scanners",
+      "world_gauge"
+     ]
+    }
+   },
+   "note": "The panel keeps it as state for 14 view files and reads it again after each save. The places of the receivers are the stored part of section 6's topic `receivers`"
+  },
+  "maps": {
+   "side": "engine",
+   "holds": "Each map with its floor, its scale and the name of its picture",
+   "access": "each role",
+   "streams": {
+    "each role": [
+     "maps"
+    ]
+   },
+   "reads": {
+    "padspan_ha/maps_list": {
+     "access": "never",
+     "module": "ws_maps.py",
+     "fields": [
+      "maps"
+     ]
+    }
+   },
+   "by a command": {
+    "padspan_ha/maps_list": {
+     "fields": [
+      "image_urls"
+     ],
+     "why": "A signed image link is made for one user's session. The client asks for the links with the command maps_image_urls"
+    }
+   },
+   "note": "The panel keeps it as state for 12 view files. Section 6's topic `map:<id>` carries one map's own data, and Phase 2 takes it from this read"
+  },
+  "calibration": {
+   "side": "engine",
+   "holds": "The calibration model's figures, the held-out result and the radio model. The calibration points themselves come through a paged command",
+   "access": "each role",
+   "streams": {
+    "each role": [
+     "auto_points",
+     "heldout",
+     "model",
+     "points",
+     "radio",
+     "unpinned_auto"
+    ]
+   },
+   "reads": {
+    "padspan_ha/calibration_get": {
+     "access": "never",
+     "module": "ws_calibration.py",
+     "fields": [
+      "auto_points",
+      "heldout",
+      "model",
+      "points",
+      "radio",
+      "unpinned_auto"
+     ]
+    }
+   },
+   "note": "The panel keeps it as state, reads it again after each change, and repeats it every 5s after a walk until the held-out result covers the walk. Section 6 gives bulk data such as the points to a paged command, so `points`, `auto_points` and `unpinned_auto` leave the stream when Phase 2 writes that command"
+  },
+  "house3d": {
+   "side": "engine",
+   "holds": "The 3D house of Live Aboard: its pieces, its counts, and whether this version can write it",
+   "access": "each role",
+   "streams": {
+    "each role": [
+     "counts",
+     "data",
+     "enabled",
+     "models",
+     "robot_map",
+     "robot_pieces",
+     "scan_pieces",
+     "writable"
+    ]
+   },
+   "reads": {
+    "padspan_ha/house3d_get": {
+     "access": "never",
+     "module": "ws_house3d.py",
+     "fields": [
+      "counts",
+      "data",
+      "enabled",
+      "models",
+      "robot_map",
+      "robot_pieces",
+      "scan_pieces",
+      "writable"
+     ]
+    }
+   },
+   "note": "The panel reads it again at each change event of the house, and several tools keep it"
+  },
+  "settings": {
+   "side": "engine",
+   "holds": "The engine-owned settings, with the licence key in no stream",
+   "access": "a stream for each role",
+   "streams": {
+    "administrator": [
+     "cpu_pinning_supported",
+     "settings"
+    ],
+    "member": [
+     "cpu_pinning_supported",
+     "settings"
+    ]
+   },
+   "role_difference": "The legacy read gives each phone's key in `irk_devices` to an administrator only, and a member gets each phone's name with no key. The licence key and the home's token are empty for both",
+   "reads": {
+    "padspan_ha/settings_get": {
+     "access": "never",
+     "module": "ws_settings.py",
+     "fields": [
+      "cpu_pinning_supported",
+      "settings"
+     ]
+    }
+   },
+   "note": "The panel reads it every 30s. The bridge serves its own settings keys and the licence's answer on a topic of its own, which Phase 3 names"
+  },
+  "guests": {
+   "side": "engine",
+   "holds": "The guest tags, the stays, and the visitors who are in the house now",
+   "access": "a stream for each role",
+   "streams": {
+    "administrator": [
+     "candidates",
+     "enabled",
+     "here",
+     "retention_days",
+     "sessions",
+     "tags"
+    ],
+    "member": [
+     "enabled"
+    ],
+    "member while Enhanced security is off": [
+     "candidates",
+     "enabled",
+     "here",
+     "retention_days",
+     "sessions",
+     "tags"
+    ]
+   },
+   "reads": {
+    "padspan_ha/guests_get": {
+     "access": "with Enhanced security",
+     "module": "ws_guests.py",
+     "fields": [
+      "candidates",
+      "enabled",
+      "retention_days",
+      "sessions",
+      "tags"
+     ]
+    },
+    "padspan_ha/guests_here": {
+     "access": "never",
+     "module": "ws_guests.py",
+     "fields": [
+      "enabled",
+      "here"
+     ],
+     "field_access": {
+      "here": "with Enhanced security"
+     },
+     "access_why": "Any user may call the read, and its handler gives nobody's name to a member while Enhanced security is on"
+    }
+   },
+   "note": "The Atlas reads the visitors every 15s, and the Guests view reads the rest again when its copy is older than 10s"
+  },
+  "capture": {
+   "side": "engine",
+   "holds": "The signal capture's state while it records, and the list of its sessions",
+   "access": "administrator only",
+   "streams": {
+    "administrator": [
+     "bytes",
+     "enabled",
+     "ends_ts",
+     "frames",
+     "gt_room",
+     "objects",
+     "recording",
+     "session_id",
+     "sessions",
+     "sources",
+     "started_ts",
+     "truncated"
+    ]
+   },
+   "reads": {
+    "padspan_ha/capture_status": {
+     "access": "always",
+     "module": "ws_capture.py",
+     "fields": [
+      "bytes",
+      "enabled",
+      "ends_ts",
+      "frames",
+      "gt_room",
+      "objects",
+      "recording",
+      "session_id",
+      "sources",
+      "started_ts",
+      "truncated"
+     ]
+    },
+    "padspan_ha/capture_list": {
+     "access": "always",
+     "module": "ws_capture.py",
+     "fields": [
+      "sessions"
+     ]
+    }
+   },
+   "note": "Health reads both every 5s while the capture card shows"
+  },
+  "occupancy": {
+   "side": "engine",
+   "holds": "The estimate of how many people are in each room",
+   "access": "each role",
+   "streams": {
+    "each role": [
+     "accuracy",
+     "cluster_threshold",
+     "confidence",
+     "evidence",
+     "hybrid_enabled",
+     "known",
+     "people",
+     "rooms",
+     "total_estimate",
+     "total_high",
+     "total_low",
+     "training_count",
+     "unknown"
+    ]
+   },
+   "reads": {
+    "padspan_ha/occupancy_estimate": {
+     "access": "never",
+     "module": "ws_occupancy.py",
+     "fields": [
+      "accuracy",
+      "cluster_threshold",
+      "confidence",
+      "evidence",
+      "hybrid_enabled",
+      "known",
+      "people",
+      "rooms",
+      "total_estimate",
+      "total_high",
+      "total_low",
+      "training_count",
+      "unknown"
+     ]
+    }
+   },
+   "note": "The Overview reads it every 30s, and so does an open room sheet of the Atlas"
+  },
+  "setup": {
+   "side": "engine",
+   "holds": "What Setup and the Overview show of the house's readiness: the phones that PadSpan follows as a person's, and the accuracy tips that apply",
+   "access": "a stream for each role",
+   "streams": {
+    "administrator": [
+     "phones",
+     "plan_shape",
+     "tips"
+    ],
+    "member": [
+     "phones"
+    ]
+   },
+   "reads": {
+    "padspan_ha/setup_phones": {
+     "access": "never",
+     "module": "setup_checks.py",
+     "fields": [
+      "phones"
+     ]
+    },
+    "padspan_ha/setup_tips": {
+     "access": "never",
+     "module": "setup_checks.py",
+     "fields": [
+      "plan_shape",
+      "tips"
+     ],
+     "field_access": {
+      "plan_shape": "always",
+      "tips": "always"
+     },
+     "access_why": "Any user may call the read, and its handler gives the tips to an administrator only"
+    }
+   },
+   "note": "The panel reads the phones at each full refresh, and the tips again when its copy is older than 600s"
+  },
+  "build": {
+   "side": "bridge",
+   "holds": "The build's version, its build id and its asset id, and the contract version",
+   "access": "each role",
+   "streams": {
+    "each role": [
+     "asset_id",
+     "build_id",
+     "build_version",
+     "version"
+    ]
+   },
+   "reads": {
+    "padspan_ha/version": {
+     "access": "never",
+     "module": "websocket.py",
+     "fields": [
+      "asset_id",
+      "build_id",
+      "build_version",
+      "version"
+     ]
+    }
+   },
+   "note": "The panel reads it every 600s to find a new build. The bridge serves it, so a client finds a new build also while the engine is down"
+  },
+  "alerts": {
+   "side": "bridge",
+   "holds": "The alert settings of Follow for each device",
+   "access": "each role",
+   "streams": {
+    "each role": [
+     "configs"
+    ]
+   },
+   "reads": {
+    "padspan_ha/follow_alert_get": {
+     "access": "never",
+     "module": "ws_follow.py",
+     "fields": [
+      "configs"
+     ]
+    }
+   },
+   "note": "The panel keeps it as state and reads it at each full refresh"
+  },
+  "room_tags": {
+   "side": "bridge",
+   "holds": "The map from each room to the devices that count for it, as saved and as it is now",
+   "access": "each role",
+   "streams": {
+    "each role": [
+     "live",
+     "raw_counts",
+     "room_tag_map",
+     "room_tag_map_live",
+     "room_tag_map_saved",
+     "sources"
+    ]
+   },
+   "reads": {
+    "padspan_ha/room_tags": {
+     "access": "never",
+     "module": "ws_follow.py",
+     "fields": [
+      "live",
+      "raw_counts",
+      "room_tag_map",
+      "room_tag_map_live",
+      "room_tag_map_saved",
+      "sources"
+     ]
+    }
+   },
+   "note": "The panel keeps it as state and reads it at each full refresh"
+  },
+  "energy": {
+   "side": "bridge",
+   "holds": "The energy figures of the rooms, the devices and the house, with the price and the health of the readings",
+   "access": "each role",
+   "streams": {
+    "each role": [
+     "allowed",
+     "away",
+     "config_url",
+     "currency",
+     "devices",
+     "empty",
+     "house",
+     "issues",
+     "now",
+     "on",
+     "price",
+     "quiet_w",
+     "rooms",
+     "set_up",
+     "stale_after_s",
+     "standby",
+     "today"
+    ]
+   },
+   "reads": {
+    "padspan_ha/energy_get": {
+     "access": "never",
+     "module": "energy.py",
+     "fields": [
+      "allowed",
+      "away",
+      "config_url",
+      "currency",
+      "devices",
+      "empty",
+      "house",
+      "issues",
+      "now",
+      "on",
+      "price",
+      "quiet_w",
+      "rooms",
+      "set_up",
+      "stale_after_s",
+      "standby",
+      "today"
+     ]
+    }
+   },
+   "note": "The Atlas reads it every 30s while Energy is on for the screen"
+  },
+  "emergency": {
+   "side": "bridge",
+   "holds": "The emergency lights with the state of each one, and the state of the emergency test",
+   "access": "each role",
+   "streams": {
+    "each role": [
+     "available",
+     "emergency_ran",
+     "groups",
+     "members",
+     "pending_off",
+     "source",
+     "test"
+    ]
+   },
+   "reads": {
+    "padspan_ha/emergency_status": {
+     "access": "never",
+     "module": "emergency_test.py",
+     "fields": [
+      "available",
+      "emergency_ran",
+      "groups",
+      "members",
+      "pending_off",
+      "source",
+      "test"
+     ]
+    }
+   },
+   "note": "The Atlas reads it every 10s while the house has emergency lights and the button shows, and every 300s otherwise"
+  },
+  "motion": {
+   "side": "bridge",
+   "holds": "For each motion sensor, the time of its last reconnect",
+   "access": "each role",
+   "streams": {
+    "each role": []
+   },
+   "reads": {
+    "padspan_ha/motion_reconnects": {
+     "access": "never",
+     "module": "motion_reconnects.py",
+     "fields": [],
+     "open": [
+      "the handler sends events, and no reply with a value"
+     ]
+    }
+   },
+   "note": "The legacy read is a subscription already"
+  },
+  "robot": {
+   "side": "bridge",
+   "holds": "One robot vacuum's card on the Atlas: its state, its place and its map",
+   "parameter": "robot",
+   "access": "each role",
+   "streams": {
+    "each role": [
+     "robot",
+     "robots",
+     "shown",
+     "why"
+    ]
+   },
+   "reads": {
+    "padspan_ha/robot_vacuum_atlas": {
+     "access": "never",
+     "module": "ws_robot_atlas.py",
+     "fields": [
+      "robot",
+      "robots",
+      "shown",
+      "why"
+     ],
+     "open": [
+      "await _read(hass, rid)",
+      "kept['answer']",
+      "resp"
+     ]
+    }
+   },
+   "note": "The Atlas card reads it every 5s, and the full card every 10s, while the card shows"
+  },
+  "wled_exact": {
+   "side": "bridge",
+   "holds": "The WLED lights that PadSpan runs, for the Atlas's routing",
+   "access": "each role",
+   "streams": {
+    "each role": [
+     "devices"
+    ]
+   },
+   "reads": {
+    "padspan_ha/wled_exact_list": {
+     "access": "never",
+     "module": "wled_exact.py",
+     "fields": [
+      "devices"
+     ]
+    }
+   },
+   "note": "The Atlas reads it again when its copy is older than 60s"
+  },
+  "wled_live": {
+   "side": "bridge",
+   "holds": "The live colours of one WLED device, frame by frame",
+   "parameter": "device",
+   "access": "each role",
+   "streams": {
+    "each role": []
+   },
+   "reads": {
+    "padspan_ha/wled_live": {
+     "access": "never",
+     "module": "ws_wled.py",
+     "fields": [],
+     "open": [
+      "the handler sends events, and no reply with a value"
+     ]
+    }
+   },
+   "note": "The legacy read is a subscription already, which a person starts with the button Live view"
+  },
+  "movement": {
+   "side": "engine",
+   "holds": "The last room changes of one device",
+   "parameter": "device",
+   "access": "each role",
+   "streams": {
+    "each role": [
+     "entries"
+    ]
+   },
+   "reads": {
+    "padspan_ha/movement_history_get": {
+     "access": "never",
+     "module": "websocket.py",
+     "fields": [
+      "entries"
+     ]
+    }
+   },
+   "note": "Follow reads it every 30s while a device is selected. The History tab asks for one page once, which stays a use of the same data by a command of Phase 2"
+  },
+  "plan_jobs": {
+   "side": "bridge",
+   "holds": "The state of one read of the plan tools: a plan read, a line-up, a rooms read or a scale read, with what it found",
+   "parameter": "session",
+   "access": "administrator only",
+   "streams": {
+    "administrator": [
+     "areas",
+     "record",
+     "reprojected",
+     "running",
+     "session",
+     "undo",
+     "wizard"
+    ]
+   },
+   "reads": {
+    "padspan_ha/plan_ai_status": {
+     "access": "always",
+     "module": "ws_plan_ai.py",
+     "fields": [
+      "record",
+      "running",
+      "session",
+      "undo"
+     ]
+    },
+    "padspan_ha/plan_build_status": {
+     "access": "always",
+     "module": "ws_plan_ai.py",
+     "fields": [
+      "running",
+      "session"
+     ]
+    },
+    "padspan_ha/plan_build_rooms_status": {
+     "access": "always",
+     "module": "ws_plan_ai.py",
+     "fields": [
+      "areas",
+      "reprojected",
+      "running",
+      "session",
+      "undo",
+      "wizard"
+     ]
+    },
+    "padspan_ha/plan_build_scale_status": {
+     "access": "always",
+     "module": "ws_plan_ai.py",
+     "fields": [
+      "running",
+      "session"
+     ]
+    }
+   },
+   "note": "The Plans tool and the helper read the running session every 3s or 4s. These reads belong to the bridge, because they ask the AI Task. Section 6's topic `jobs` is the engine's, for the progress of its own jobs, and Phase 2 writes it"
+  },
+  "robot_card": {
+   "side": "bridge",
+   "holds": "The full card of one robot vacuum for an administrator: its setup, its state, its rooms and its map",
+   "parameter": "robot",
+   "access": "administrator only",
+   "streams": {
+    "administrator": [
+     "area_map",
+     "beacon",
+     "driver",
+     "fleet",
+     "floor_map",
+     "furnish",
+     "link",
+     "live",
+     "map_check",
+     "map_data",
+     "own_entity",
+     "presets",
+     "robot",
+     "robots",
+     "rooms",
+     "rooms_error",
+     "run",
+     "runs",
+     "segments",
+     "setup",
+     "state",
+     "tag",
+     "use_change",
+     "zone_rooms"
+    ]
+   },
+   "reads": {
+    "padspan_ha/vacuum_robot_status": {
+     "access": "always",
+     "module": "ws_vacuum.py",
+     "fields": [
+      "area_map",
+      "beacon",
+      "driver",
+      "fleet",
+      "floor_map",
+      "furnish",
+      "link",
+      "live",
+      "map_check",
+      "map_data",
+      "own_entity",
+      "presets",
+      "robot",
+      "robots",
+      "rooms",
+      "rooms_error",
+      "run",
+      "runs",
+      "segments",
+      "setup",
+      "state",
+      "tag",
+      "use_change",
+      "zone_rooms"
+     ]
+    }
+   },
+   "note": "The card reads it every 3s while it is open"
+  }
+ },
+ "commands_with_a_repeat": {
+  "padspan_ha/irk_validate": {
+   "repeat": "Settings repeats it every 5s, for at most 30s after Add IRK, until the key matches an address that a receiver hears",
+   "then": "The read stays a command. The bridge's act that adds a key gets the wait in Phase 3, so the client asks once"
+  },
+  "padspan_ha/traceback_get": {
+   "repeat": "Trails in the 3D view repeats it every 60s while people or tags are drawn",
+   "then": "The read stays a command for Traceback. Phase 4 asks it once when Trails turns on, and it then draws the trail from the positions of the topic `devices`"
+  },
+  "padspan_ha/robot_beacon_results": {
+   "repeat": "The robot card asks again when the revision in its status changed, at most every 60s",
+   "then": "The read stays a command. The topic `robot_card` carries the revision, and the client asks when it changes"
+  },
+  "padspan_ha/robot_tighten_status": {
+   "repeat": "The robot card asks again when the revision in its status changed, at most every 60s",
+   "then": "The read stays a command. The topic `robot_card` carries the revision, and the client asks when it changes"
+  },
+  "padspan_ha/vacuum_findings": {
+   "repeat": "The robot card asks again when the revision in its status changed, at most every 60s",
+   "then": "The read stays a command. The topic `robot_card` carries the revision, and the client asks when it changes"
+  }
+ }
+}

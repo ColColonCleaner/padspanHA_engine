@@ -19,7 +19,9 @@
    "views": [
     "lights_map"
    ],
-   "topic": null
+   "topics": [
+    "settings"
+   ]
   },
   "P0002": {
    "sides": [
@@ -27,7 +29,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0003": {
    "sides": [
@@ -35,7 +37,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0004": {
    "sides": [
@@ -43,7 +45,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0005": {
    "sides": [
@@ -51,7 +53,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0006": {
    "sides": [
@@ -59,21 +61,25 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0007": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": [
+    "emergency"
+   ]
   },
   "P0008": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": [
+    "energy"
+   ]
   },
   "P0009": {
    "sides": [
@@ -84,7 +90,12 @@
    "views": [
     "lights_map"
    ],
-   "topic": null
+   "topics": [
+    "build",
+    "model",
+    "settings",
+    "status"
+   ]
   },
   "P0010": {
    "sides": [
@@ -95,7 +106,9 @@
     "iso_lights",
     "lights_map"
    ],
-   "topic": null
+   "topics": [
+    "model"
+   ]
   },
   "P0011": {
    "sides": [
@@ -105,7 +118,7 @@
     "iso_lights",
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0012": {
    "sides": [
@@ -116,7 +129,7 @@
     "light_codes",
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0013": {
    "sides": [
@@ -127,7 +140,7 @@
     "light_codes",
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0014": {
    "sides": [
@@ -138,7 +151,9 @@
     "iso_lights",
     "lights_map"
    ],
-   "topic": null
+   "topics": [
+    "motion"
+   ]
   },
   "P0015": {
    "sides": [
@@ -147,7 +162,7 @@
    "views": [
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0016": {
    "sides": [
@@ -158,7 +173,7 @@
     "iso_lights",
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0017": {
    "sides": [
@@ -167,7 +182,7 @@
    "views": [
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0018": {
    "sides": [
@@ -177,7 +192,7 @@
     "iso_lights",
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0019": {
    "sides": [
@@ -188,7 +203,7 @@
     "iso_lights",
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0020": {
    "sides": [
@@ -198,7 +213,7 @@
     "door_types",
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0021": {
    "sides": [
@@ -208,7 +223,7 @@
    "views": [
     "devices"
    ],
-   "topic": null
+   "topics": []
   },
   "P0022": {
    "sides": [
@@ -219,7 +234,7 @@
     "devices",
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0023": {
    "sides": [
@@ -229,7 +244,7 @@
     "iso_lights",
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0024": {
    "sides": [
@@ -239,7 +254,7 @@
     "iso_lights",
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0025": {
    "sides": [
@@ -248,7 +263,7 @@
    "views": [
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0026": {
    "sides": [
@@ -257,7 +272,7 @@
    "views": [
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0027": {
    "sides": [
@@ -268,7 +283,7 @@
     "atlas_screen",
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0028": {
    "sides": [
@@ -278,7 +293,7 @@
     "iso_lights",
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0029": {
    "sides": [
@@ -289,7 +304,7 @@
     "iso_lights",
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0030": {
    "sides": [
@@ -299,7 +314,7 @@
    "views": [
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0031": {
    "sides": [
@@ -309,7 +324,7 @@
    "views": [
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0032": {
    "sides": [
@@ -318,7 +333,7 @@
    "views": [
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0033": {
    "sides": [
@@ -328,7 +343,7 @@
     "iso_lights",
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0034": {
    "sides": [
@@ -340,7 +355,10 @@
     "iso_lights",
     "lights_map"
    ],
-   "topic": null
+   "topics": [
+    "devices",
+    "house3d"
+   ]
   },
   "P0035": {
    "sides": [
@@ -349,7 +367,7 @@
    "views": [
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0036": {
    "sides": [
@@ -359,7 +377,7 @@
     "atlas_screen",
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0037": {
    "sides": [
@@ -370,7 +388,7 @@
    "views": [
     "trial_offer"
    ],
-   "topic": null
+   "topics": []
   },
   "P0038": {
    "sides": [
@@ -380,7 +398,7 @@
    "views": [
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0039": {
    "sides": [
@@ -391,7 +409,7 @@
     "lights_map",
     "zigbee_twins"
    ],
-   "topic": null
+   "topics": []
   },
   "P0040": {
    "sides": [
@@ -402,7 +420,7 @@
     "iso_lights",
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0041": {
    "sides": [
@@ -413,7 +431,7 @@
     "iso_lights",
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0042": {
    "sides": [
@@ -424,7 +442,7 @@
     "iso_lights",
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0043": {
    "sides": [
@@ -435,7 +453,7 @@
     "iso_lights",
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0044": {
    "sides": [
@@ -446,7 +464,7 @@
     "iso_lights",
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0045": {
    "sides": [
@@ -456,7 +474,7 @@
     "iso_lights",
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0046": {
    "sides": [
@@ -465,7 +483,7 @@
    "views": [
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0047": {
    "sides": [
@@ -475,7 +493,7 @@
    "views": [
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0048": {
    "sides": [
@@ -486,7 +504,7 @@
     "lights_map",
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0049": {
    "sides": [
@@ -497,7 +515,7 @@
     "lights_map",
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0050": {
    "sides": [
@@ -507,7 +525,7 @@
     "lights_map",
     "scene_row"
    ],
-   "topic": null
+   "topics": []
   },
   "P0051": {
    "sides": [
@@ -519,7 +537,7 @@
     "lights_map",
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0052": {
    "sides": [
@@ -530,14 +548,14 @@
    "views": [
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0053": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0054": {
    "sides": [
@@ -549,7 +567,7 @@
     "atlas_weather",
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0055": {
    "sides": [
@@ -559,7 +577,7 @@
     "atlas_heatmap",
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0056": {
    "sides": [
@@ -570,7 +588,9 @@
     "energy_map",
     "iso_lights"
    ],
-   "topic": null
+   "topics": [
+    "energy"
+   ]
   },
   "P0057": {
    "sides": [
@@ -581,7 +601,9 @@
    "views": [
     "energy"
    ],
-   "topic": null
+   "topics": [
+    "energy"
+   ]
   },
   "P0058": {
    "sides": [
@@ -591,7 +613,7 @@
     "lights_map",
     "room_controls"
    ],
-   "topic": null
+   "topics": []
   },
   "P0059": {
    "sides": [
@@ -602,7 +624,7 @@
     "lights_map",
     "room_controls"
    ],
-   "topic": null
+   "topics": []
   },
   "P0060": {
    "sides": [
@@ -611,7 +633,7 @@
    "views": [
     "room_controls"
    ],
-   "topic": null
+   "topics": []
   },
   "P0061": {
    "sides": [
@@ -620,7 +642,7 @@
    "views": [
     "room_controls"
    ],
-   "topic": null
+   "topics": []
   },
   "P0062": {
    "sides": [
@@ -629,7 +651,7 @@
    "views": [
     "room_controls"
    ],
-   "topic": null
+   "topics": []
   },
   "P0063": {
    "sides": [
@@ -639,7 +661,7 @@
     "lights_map",
     "room_controls"
    ],
-   "topic": null
+   "topics": []
   },
   "P0064": {
    "sides": [
@@ -650,7 +672,7 @@
     "lights_map",
     "room_controls"
    ],
-   "topic": null
+   "topics": []
   },
   "P0065": {
    "sides": [
@@ -660,7 +682,7 @@
     "lights_map",
     "room_controls"
    ],
-   "topic": null
+   "topics": []
   },
   "P0066": {
    "sides": [
@@ -670,7 +692,7 @@
     "lights_map",
     "room_controls"
    ],
-   "topic": null
+   "topics": []
   },
   "P0067": {
    "sides": [
@@ -681,7 +703,7 @@
     "power_teams",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0068": {
    "sides": [
@@ -692,7 +714,7 @@
     "lights_map",
     "power_team_card"
    ],
-   "topic": null
+   "topics": []
   },
   "P0069": {
    "sides": [
@@ -702,7 +724,7 @@
    "views": [
     "power_team_card"
    ],
-   "topic": null
+   "topics": []
   },
   "P0070": {
    "sides": [
@@ -713,7 +735,7 @@
     "power_team_card",
     "power_teams"
    ],
-   "topic": null
+   "topics": []
   },
   "P0071": {
    "sides": [
@@ -726,7 +748,9 @@
     "wled_model",
     "wled_ui"
    ],
-   "topic": null
+   "topics": [
+    "wled_live"
+   ]
   },
   "P0072": {
    "sides": [
@@ -737,7 +761,9 @@
     "wled_advanced",
     "wled_model"
    ],
-   "topic": null
+   "topics": [
+    "wled_live"
+   ]
   },
   "P0073": {
    "sides": [
@@ -748,7 +774,7 @@
     "wled_advanced",
     "wled_model"
    ],
-   "topic": null
+   "topics": []
   },
   "P0074": {
    "sides": [
@@ -759,7 +785,7 @@
     "wled_advanced",
     "wled_tab_presets"
    ],
-   "topic": null
+   "topics": []
   },
   "P0075": {
    "sides": [
@@ -770,7 +796,7 @@
     "wled_model",
     "wled_tab_leds"
    ],
-   "topic": null
+   "topics": []
   },
   "P0076": {
    "sides": [
@@ -780,7 +806,9 @@
    "views": [
     "wled_tab_sync"
    ],
-   "topic": null
+   "topics": [
+    "wled_exact"
+   ]
   },
   "P0077": {
    "sides": [
@@ -792,7 +820,7 @@
     "wled_model",
     "wled_tab_look"
    ],
-   "topic": null
+   "topics": []
   },
   "P0078": {
    "sides": [
@@ -803,7 +831,9 @@
    "views": [
     "lights_map"
    ],
-   "topic": null
+   "topics": [
+    "wled_exact"
+   ]
   },
   "P0079": {
    "sides": [
@@ -813,7 +843,7 @@
    "views": [
     "wled_tab_settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0080": {
    "sides": [
@@ -824,7 +854,7 @@
     "wled_tab_backup",
     "wled_ui"
    ],
-   "topic": null
+   "topics": []
   },
   "P0081": {
    "sides": [
@@ -834,14 +864,14 @@
    "views": [
     "wled_advanced"
    ],
-   "topic": null
+   "topics": []
   },
   "P0082": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0083": {
    "sides": [
@@ -851,7 +881,9 @@
    "views": [
     "lights_map"
    ],
-   "topic": null
+   "topics": [
+    "emergency"
+   ]
   },
   "P0084": {
    "sides": [
@@ -860,7 +892,7 @@
    "views": [
     "alarm_panel"
    ],
-   "topic": null
+   "topics": []
   },
   "P0085": {
    "sides": [
@@ -872,7 +904,7 @@
     "lights_map",
     "tell"
    ],
-   "topic": null
+   "topics": []
   },
   "P0086": {
    "sides": [
@@ -883,7 +915,7 @@
     "lights_map",
     "tell"
    ],
-   "topic": null
+   "topics": []
   },
   "P0087": {
    "sides": [
@@ -894,7 +926,9 @@
     "atlas_visitors",
     "lights_map"
    ],
-   "topic": null
+   "topics": [
+    "guests"
+   ]
   },
   "P0088": {
    "sides": [
@@ -904,7 +938,7 @@
    "views": [
     "lights_follow"
    ],
-   "topic": null
+   "topics": []
   },
   "P0089": {
    "sides": [
@@ -915,7 +949,7 @@
     "wall_mode",
     "wall_scale"
    ],
-   "topic": null
+   "topics": []
   },
   "P0090": {
    "sides": [
@@ -924,7 +958,7 @@
    "views": [
     "wall_mode"
    ],
-   "topic": null
+   "topics": []
   },
   "P0091": {
    "sides": [
@@ -933,7 +967,7 @@
    "views": [
     "wall_mode"
    ],
-   "topic": null
+   "topics": []
   },
   "P0092": {
    "sides": [
@@ -943,7 +977,7 @@
     "atlas_fit",
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0093": {
    "sides": [
@@ -954,7 +988,7 @@
     "iso_lights",
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0094": {
    "sides": [
@@ -966,7 +1000,7 @@
     "wall_card",
     "wall_scale"
    ],
-   "topic": null
+   "topics": []
   },
   "P0095": {
    "sides": [
@@ -977,7 +1011,7 @@
     "wall_mode",
     "wall_scale"
    ],
-   "topic": null
+   "topics": []
   },
   "P0096": {
    "sides": [
@@ -988,7 +1022,7 @@
     "wall_mode",
     "wall_scale"
    ],
-   "topic": null
+   "topics": []
   },
   "P0097": {
    "sides": [
@@ -1000,7 +1034,7 @@
     "wall_mode",
     "wall_scale"
    ],
-   "topic": null
+   "topics": []
   },
   "P0098": {
    "sides": [
@@ -1011,7 +1045,7 @@
     "wall_mode",
     "wall_scale"
    ],
-   "topic": null
+   "topics": []
   },
   "P0099": {
    "sides": [
@@ -1022,7 +1056,7 @@
     "wall_mode",
     "wall_scale"
    ],
-   "topic": null
+   "topics": []
   },
   "P0100": {
    "sides": [
@@ -1032,7 +1066,9 @@
    "views": [
     "wall_mode"
    ],
-   "topic": null
+   "topics": [
+    "build"
+   ]
   },
   "P0101": {
    "sides": [
@@ -1042,7 +1078,7 @@
     "wall_mode",
     "wall_scale"
    ],
-   "topic": null
+   "topics": []
   },
   "P0102": {
    "sides": [
@@ -1053,7 +1089,7 @@
     "screens_card",
     "screens_client"
    ],
-   "topic": null
+   "topics": []
   },
   "P0103": {
    "sides": [
@@ -1062,7 +1098,9 @@
     "client"
    ],
    "views": [],
-   "topic": null
+   "topics": [
+    "devices"
+   ]
   },
   "P0104": {
    "sides": [
@@ -1072,7 +1110,7 @@
    "views": [
     "overview"
    ],
-   "topic": null
+   "topics": []
   },
   "P0105": {
    "sides": [
@@ -1084,7 +1122,9 @@
     "robovac_atlas",
     "robovac_card"
    ],
-   "topic": null
+   "topics": [
+    "robot"
+   ]
   },
   "P0106": {
    "sides": [
@@ -1095,7 +1135,9 @@
     "lights_map",
     "robovac_atlas"
    ],
-   "topic": null
+   "topics": [
+    "robot"
+   ]
   },
   "P0107": {
    "sides": [
@@ -1107,7 +1149,7 @@
     "robovac_card",
     "robovac_mode"
    ],
-   "topic": null
+   "topics": []
   },
   "P0108": {
    "sides": [
@@ -1118,7 +1160,9 @@
    "views": [
     "robovac_atlas"
    ],
-   "topic": null
+   "topics": [
+    "robot"
+   ]
   },
   "P0109": {
    "sides": [
@@ -1129,7 +1173,9 @@
     "atlas_aboard",
     "robovac_atlas"
    ],
-   "topic": null
+   "topics": [
+    "robot"
+   ]
   },
   "P0110": {
    "sides": [
@@ -1140,7 +1186,7 @@
    "views": [
     "atlas_aboard"
    ],
-   "topic": null
+   "topics": []
   },
   "P0111": {
    "sides": [
@@ -1151,7 +1197,10 @@
    "views": [
     "robovac_card"
    ],
-   "topic": null
+   "topics": [
+    "robot",
+    "robot_card"
+   ]
   },
   "P0112": {
    "sides": [
@@ -1163,7 +1212,7 @@
     "robovac_card",
     "robovac_mode"
    ],
-   "topic": null
+   "topics": []
   },
   "P0113": {
    "sides": [
@@ -1175,7 +1224,9 @@
     "robovac_card",
     "robovac_works"
    ],
-   "topic": null
+   "topics": [
+    "robot_card"
+   ]
   },
   "P0114": {
    "sides": [
@@ -1185,7 +1236,7 @@
    "views": [
     "robovac_works"
    ],
-   "topic": null
+   "topics": []
   },
   "P0115": {
    "sides": [
@@ -1197,7 +1248,9 @@
     "robovac_card",
     "robovac_works"
    ],
-   "topic": null
+   "topics": [
+    "robot_card"
+   ]
   },
   "P0116": {
    "sides": [
@@ -1208,7 +1261,9 @@
    "views": [
     "robovac_own"
    ],
-   "topic": null
+   "topics": [
+    "robot_card"
+   ]
   },
   "P0117": {
    "sides": [
@@ -1219,7 +1274,9 @@
     "robovac_card",
     "robovac_own"
    ],
-   "topic": null
+   "topics": [
+    "robot_card"
+   ]
   },
   "P0118": {
    "sides": [
@@ -1231,7 +1288,7 @@
     "robovac_card",
     "robovac_own"
    ],
-   "topic": null
+   "topics": []
   },
   "P0119": {
    "sides": [
@@ -1241,7 +1298,9 @@
    "views": [
     "robovac_setup"
    ],
-   "topic": null
+   "topics": [
+    "robot_card"
+   ]
   },
   "P0120": {
    "sides": [
@@ -1252,7 +1311,7 @@
    "views": [
     "robovac_setup"
    ],
-   "topic": null
+   "topics": []
   },
   "P0121": {
    "sides": [
@@ -1262,7 +1321,7 @@
    "views": [
     "robovac_setup"
    ],
-   "topic": null
+   "topics": []
   },
   "P0122": {
    "sides": [
@@ -1272,7 +1331,7 @@
    "views": [
     "robovac_setup"
    ],
-   "topic": null
+   "topics": []
   },
   "P0123": {
    "sides": [
@@ -1283,7 +1342,9 @@
    "views": [
     "robovac_card"
    ],
-   "topic": null
+   "topics": [
+    "robot_card"
+   ]
   },
   "P0124": {
    "sides": [
@@ -1294,7 +1355,7 @@
    "views": [
     "robovac_card"
    ],
-   "topic": null
+   "topics": []
   },
   "P0125": {
    "sides": [
@@ -1306,7 +1367,9 @@
     "robovac_atlas",
     "robovac_beacon_line"
    ],
-   "topic": null
+   "topics": [
+    "robot"
+   ]
   },
   "P0126": {
    "sides": [
@@ -1318,7 +1381,7 @@
     "robovac_card",
     "robovac_findings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0127": {
    "sides": [
@@ -1330,7 +1393,9 @@
     "robovac_beacon",
     "robovac_setup"
    ],
-   "topic": null
+   "topics": [
+    "robot_card"
+   ]
   },
   "P0128": {
    "sides": [
@@ -1343,7 +1408,9 @@
     "robovac_beacon",
     "robovac_beacon_line"
    ],
-   "topic": null
+   "topics": [
+    "robot"
+   ]
   },
   "P0129": {
    "sides": [
@@ -1354,7 +1421,7 @@
    "views": [
     "robovac_beacon"
    ],
-   "topic": null
+   "topics": []
   },
   "P0130": {
    "sides": [
@@ -1365,7 +1432,7 @@
    "views": [
     "robovac_beacon"
    ],
-   "topic": null
+   "topics": []
   },
   "P0131": {
    "sides": [
@@ -1376,7 +1443,7 @@
    "views": [
     "robovac_beacon"
    ],
-   "topic": null
+   "topics": []
   },
   "P0132": {
    "sides": [
@@ -1387,7 +1454,7 @@
    "views": [
     "robovac_tighten"
    ],
-   "topic": null
+   "topics": []
   },
   "P0133": {
    "sides": [
@@ -1398,7 +1465,7 @@
    "views": [
     "robovac_found"
    ],
-   "topic": null
+   "topics": []
   },
   "P0134": {
    "sides": [
@@ -1410,7 +1477,7 @@
     "robovac_atlas",
     "robovac_beacon"
    ],
-   "topic": null
+   "topics": []
   },
   "P0135": {
    "sides": [
@@ -1421,7 +1488,7 @@
    "views": [
     "robovac_card"
    ],
-   "topic": null
+   "topics": []
   },
   "P0136": {
    "sides": [
@@ -1434,7 +1501,7 @@
     "robovac_card",
     "robovac_fleet"
    ],
-   "topic": null
+   "topics": []
   },
   "P0137": {
    "sides": [
@@ -1442,14 +1509,16 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": [
+    "robot_card"
+   ]
   },
   "P0138": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0139": {
    "sides": [
@@ -1457,7 +1526,9 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": [
+    "calibration"
+   ]
   },
   "P0140": {
    "sides": [
@@ -1465,14 +1536,14 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0141": {
    "sides": [
     "engine"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0142": {
    "sides": [
@@ -1480,7 +1551,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0143": {
    "sides": [
@@ -1488,7 +1559,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0144": {
    "sides": [
@@ -1496,7 +1567,9 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": [
+    "calibration"
+   ]
   },
   "P0145": {
    "sides": [
@@ -1504,7 +1577,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0146": {
    "sides": [
@@ -1512,21 +1585,21 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0147": {
    "sides": [
     "engine"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0148": {
    "sides": [
     "engine"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0149": {
    "sides": [
@@ -1534,14 +1607,14 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0150": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0151": {
    "sides": [
@@ -1549,7 +1622,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0152": {
    "sides": [
@@ -1559,7 +1632,9 @@
    "views": [
     "calibration"
    ],
-   "topic": null
+   "topics": [
+    "calibration"
+   ]
   },
   "P0153": {
    "sides": [
@@ -1570,7 +1645,9 @@
     "calibration",
     "calibration_results"
    ],
-   "topic": null
+   "topics": [
+    "calibration"
+   ]
   },
   "P0154": {
    "sides": [
@@ -1580,7 +1657,7 @@
     "calibration",
     "calibration_results"
    ],
-   "topic": null
+   "topics": []
   },
   "P0155": {
    "sides": [
@@ -1589,7 +1666,7 @@
    "views": [
     "calibration_results"
    ],
-   "topic": null
+   "topics": []
   },
   "P0156": {
    "sides": [
@@ -1598,7 +1675,7 @@
    "views": [
     "calibration"
    ],
-   "topic": null
+   "topics": []
   },
   "P0157": {
    "sides": [
@@ -1609,7 +1686,7 @@
    "views": [
     "calibration"
    ],
-   "topic": null
+   "topics": []
   },
   "P0158": {
    "sides": [
@@ -1619,7 +1696,7 @@
     "calibration",
     "path_loss"
    ],
-   "topic": null
+   "topics": []
   },
   "P0159": {
    "sides": [
@@ -1631,7 +1708,9 @@
     "path_loss",
     "readings"
    ],
-   "topic": null
+   "topics": [
+    "calibration"
+   ]
   },
   "P0160": {
    "sides": [
@@ -1641,7 +1720,9 @@
    "views": [
     "calibration"
    ],
-   "topic": null
+   "topics": [
+    "calibration"
+   ]
   },
   "P0161": {
    "sides": [
@@ -1653,7 +1734,9 @@
     "calibration",
     "calibration_walk"
    ],
-   "topic": null
+   "topics": [
+    "calibration"
+   ]
   },
   "P0162": {
    "sides": [
@@ -1663,7 +1746,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0163": {
    "sides": [
@@ -1674,7 +1757,9 @@
    "views": [
     "calibration"
    ],
-   "topic": null
+   "topics": [
+    "calibration"
+   ]
   },
   "P0164": {
    "sides": [
@@ -1685,7 +1770,9 @@
    "views": [
     "calibration"
    ],
-   "topic": null
+   "topics": [
+    "calibration"
+   ]
   },
   "P0165": {
    "sides": [
@@ -1696,7 +1783,9 @@
    "views": [
     "calibration"
    ],
-   "topic": null
+   "topics": [
+    "calibration"
+   ]
   },
   "P0166": {
    "sides": [
@@ -1707,7 +1796,9 @@
    "views": [
     "calibration"
    ],
-   "topic": null
+   "topics": [
+    "calibration"
+   ]
   },
   "P0167": {
    "sides": [
@@ -1719,7 +1810,9 @@
     "cal_points",
     "calibration"
    ],
-   "topic": null
+   "topics": [
+    "calibration"
+   ]
   },
   "P0168": {
    "sides": [
@@ -1731,7 +1824,9 @@
     "calibration",
     "qa"
    ],
-   "topic": null
+   "topics": [
+    "calibration"
+   ]
   },
   "P0169": {
    "sides": [
@@ -1741,7 +1836,9 @@
    "views": [
     "calibration"
    ],
-   "topic": null
+   "topics": [
+    "devices"
+   ]
   },
   "P0170": {
    "sides": [
@@ -1752,7 +1849,9 @@
    "views": [
     "calibration"
    ],
-   "topic": null
+   "topics": [
+    "calibration"
+   ]
   },
   "P0171": {
    "sides": [
@@ -1764,7 +1863,7 @@
     "calibration",
     "cleanup_card"
    ],
-   "topic": null
+   "topics": []
   },
   "P0172": {
    "sides": [
@@ -1776,7 +1875,9 @@
     "calibration_matrix",
     "path_loss"
    ],
-   "topic": null
+   "topics": [
+    "calibration"
+   ]
   },
   "P0173": {
    "sides": [
@@ -1787,7 +1888,7 @@
     "calibration",
     "tune_save_plan"
    ],
-   "topic": null
+   "topics": []
   },
   "P0174": {
    "sides": [
@@ -1797,7 +1898,7 @@
    "views": [
     "calibration"
    ],
-   "topic": null
+   "topics": []
   },
   "P0175": {
    "sides": [
@@ -1808,7 +1909,7 @@
    "views": [
     "calibration"
    ],
-   "topic": null
+   "topics": []
   },
   "P0176": {
    "sides": [
@@ -1819,7 +1920,7 @@
     "flat_projection",
     "side_by_side"
    ],
-   "topic": null
+   "topics": []
   },
   "P0177": {
    "sides": [
@@ -1831,7 +1932,7 @@
     "map_marks",
     "tune_save_plan"
    ],
-   "topic": null
+   "topics": []
   },
   "P0178": {
    "sides": [
@@ -1842,7 +1943,9 @@
    "views": [
     "calibration"
    ],
-   "topic": null
+   "topics": [
+    "calibration"
+   ]
   },
   "P0179": {
    "sides": [
@@ -1855,7 +1958,7 @@
     "pin_height_ui",
     "tune_save_plan"
    ],
-   "topic": null
+   "topics": []
   },
   "P0180": {
    "sides": [
@@ -1866,7 +1969,9 @@
    "views": [
     "calibration"
    ],
-   "topic": null
+   "topics": [
+    "calibration"
+   ]
   },
   "P0181": {
    "sides": [
@@ -1876,7 +1981,7 @@
    "views": [
     "calibration"
    ],
-   "topic": null
+   "topics": []
   },
   "P0182": {
    "sides": [
@@ -1888,7 +1993,7 @@
     "calibration",
     "parts"
    ],
-   "topic": null
+   "topics": []
   },
   "P0183": {
    "sides": [
@@ -1898,7 +2003,9 @@
    "views": [
     "calibration"
    ],
-   "topic": null
+   "topics": [
+    "calibration"
+   ]
   },
   "P0184": {
    "sides": [
@@ -1908,7 +2015,7 @@
    "views": [
     "calibration"
    ],
-   "topic": null
+   "topics": []
   },
   "P0185": {
    "sides": [
@@ -1919,7 +2026,7 @@
     "calibration",
     "tx_strength_ui"
    ],
-   "topic": null
+   "topics": []
   },
   "P0186": {
    "sides": [
@@ -1930,7 +2037,7 @@
     "settings",
     "tx_strength_ui"
    ],
-   "topic": null
+   "topics": []
   },
   "P0187": {
    "sides": [
@@ -1942,7 +2049,7 @@
     "receivers",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0188": {
    "sides": [
@@ -1953,7 +2060,7 @@
     "path_loss",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0189": {
    "sides": [
@@ -1965,7 +2072,7 @@
     "health",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0190": {
    "sides": [
@@ -1976,7 +2083,7 @@
     "qa",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0191": {
    "sides": [
@@ -1987,7 +2094,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0192": {
    "sides": [
@@ -1997,7 +2104,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0193": {
    "sides": [
@@ -2007,7 +2114,9 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": [
+    "calibration"
+   ]
   },
   "P0194": {
    "sides": [
@@ -2018,7 +2127,9 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": [
+    "calibration"
+   ]
   },
   "P0195": {
    "sides": [
@@ -2029,7 +2140,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0196": {
    "sides": [
@@ -2041,7 +2152,7 @@
     "bluetooth",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0197": {
    "sides": [
@@ -2052,7 +2163,7 @@
    "views": [
     "manage"
    ],
-   "topic": null
+   "topics": []
   },
   "P0198": {
    "sides": [
@@ -2063,7 +2174,9 @@
    "views": [
     "health"
    ],
-   "topic": null
+   "topics": [
+    "capture"
+   ]
   },
   "P0199": {
    "sides": [
@@ -2074,7 +2187,7 @@
    "views": [
     "health"
    ],
-   "topic": null
+   "topics": []
   },
   "P0200": {
    "sides": [
@@ -2085,7 +2198,7 @@
     "receiver_room",
     "setup"
    ],
-   "topic": null
+   "topics": []
   },
   "P0201": {
    "sides": [
@@ -2095,7 +2208,9 @@
    "views": [
     "radio_map"
    ],
-   "topic": null
+   "topics": [
+    "calibration"
+   ]
   },
   "P0202": {
    "sides": [
@@ -2104,14 +2219,14 @@
    "views": [
     "placed"
    ],
-   "topic": null
+   "topics": []
   },
   "P0203": {
    "sides": [
     "engine"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0204": {
    "sides": [
@@ -2122,7 +2237,10 @@
    "views": [
     "health"
    ],
-   "topic": null
+   "topics": [
+    "build",
+    "status"
+   ]
   },
   "P0205": {
    "sides": [
@@ -2132,7 +2250,9 @@
    "views": [
     "health"
    ],
-   "topic": null
+   "topics": [
+    "devices"
+   ]
   },
   "P0206": {
    "sides": [
@@ -2143,7 +2263,9 @@
     "health",
     "status_dot"
    ],
-   "topic": null
+   "topics": [
+    "status"
+   ]
   },
   "P0207": {
    "sides": [
@@ -2153,7 +2275,9 @@
    "views": [
     "health"
    ],
-   "topic": null
+   "topics": [
+    "devices"
+   ]
   },
   "P0208": {
    "sides": [
@@ -2164,7 +2288,9 @@
    "views": [
     "health"
    ],
-   "topic": null
+   "topics": [
+    "devices"
+   ]
   },
   "P0209": {
    "sides": [
@@ -2174,7 +2300,7 @@
    "views": [
     "health"
    ],
-   "topic": null
+   "topics": []
   },
   "P0210": {
    "sides": [
@@ -2184,7 +2310,7 @@
    "views": [
     "health"
    ],
-   "topic": null
+   "topics": []
   },
   "P0211": {
    "sides": [
@@ -2194,7 +2320,7 @@
    "views": [
     "health"
    ],
-   "topic": null
+   "topics": []
   },
   "P0212": {
    "sides": [
@@ -2204,7 +2330,7 @@
    "views": [
     "health"
    ],
-   "topic": null
+   "topics": []
   },
   "P0213": {
    "sides": [
@@ -2214,7 +2340,9 @@
    "views": [
     "health"
    ],
-   "topic": null
+   "topics": [
+    "capture"
+   ]
   },
   "P0214": {
    "sides": [
@@ -2227,7 +2355,10 @@
     "held_objects",
     "monitor"
    ],
-   "topic": null
+   "topics": [
+    "build",
+    "status"
+   ]
   },
   "P0215": {
    "sides": [
@@ -2237,7 +2368,7 @@
     "diagnostics",
     "editions"
    ],
-   "topic": null
+   "topics": []
   },
   "P0216": {
    "sides": [
@@ -2248,7 +2379,9 @@
     "diagnostics",
     "monitor"
    ],
-   "topic": null
+   "topics": [
+    "build"
+   ]
   },
   "P0217": {
    "sides": [
@@ -2258,7 +2391,7 @@
    "views": [
     "diagnostics"
    ],
-   "topic": null
+   "topics": []
   },
   "P0218": {
    "sides": [
@@ -2268,7 +2401,7 @@
    "views": [
     "manage"
    ],
-   "topic": null
+   "topics": []
   },
   "P0219": {
    "sides": [
@@ -2278,7 +2411,7 @@
    "views": [
     "overview"
    ],
-   "topic": null
+   "topics": []
   },
   "P0220": {
    "sides": [
@@ -2288,7 +2421,9 @@
    "views": [
     "monitor"
    ],
-   "topic": null
+   "topics": [
+    "devices"
+   ]
   },
   "P0221": {
    "sides": [
@@ -2298,7 +2433,9 @@
    "views": [
     "monitor"
    ],
-   "topic": null
+   "topics": [
+    "devices"
+   ]
   },
   "P0222": {
    "sides": [
@@ -2309,7 +2446,9 @@
     "data_table",
     "monitor"
    ],
-   "topic": null
+   "topics": [
+    "devices"
+   ]
   },
   "P0223": {
    "sides": [
@@ -2320,7 +2459,9 @@
     "held_objects",
     "monitor"
    ],
-   "topic": null
+   "topics": [
+    "devices"
+   ]
   },
   "P0224": {
    "sides": [
@@ -2331,7 +2472,9 @@
     "data_table",
     "monitor"
    ],
-   "topic": null
+   "topics": [
+    "devices"
+   ]
   },
   "P0225": {
    "sides": [
@@ -2340,7 +2483,7 @@
    "views": [
     "monitor"
    ],
-   "topic": null
+   "topics": []
   },
   "P0226": {
    "sides": [
@@ -2350,7 +2493,7 @@
    "views": [
     "monitor"
    ],
-   "topic": null
+   "topics": []
   },
   "P0227": {
    "sides": [
@@ -2359,7 +2502,7 @@
    "views": [
     "monitor"
    ],
-   "topic": null
+   "topics": []
   },
   "P0228": {
    "sides": [
@@ -2367,7 +2510,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0229": {
    "sides": [
@@ -2379,7 +2522,9 @@
     "insights",
     "traceback"
    ],
-   "topic": null
+   "topics": [
+    "maps"
+   ]
   },
   "P0230": {
    "sides": [
@@ -2390,7 +2535,7 @@
    "views": [
     "traceback"
    ],
-   "topic": null
+   "topics": []
   },
   "P0231": {
    "sides": [
@@ -2402,7 +2547,7 @@
     "iso_motion",
     "traceback"
    ],
-   "topic": null
+   "topics": []
   },
   "P0232": {
    "sides": [
@@ -2413,7 +2558,7 @@
    "views": [
     "traceback"
    ],
-   "topic": null
+   "topics": []
   },
   "P0233": {
    "sides": [
@@ -2422,7 +2567,7 @@
    "views": [
     "traceback"
    ],
-   "topic": null
+   "topics": []
   },
   "P0234": {
    "sides": [
@@ -2433,7 +2578,7 @@
     "share_replay",
     "traceback"
    ],
-   "topic": null
+   "topics": []
   },
   "P0235": {
    "sides": [
@@ -2447,7 +2592,7 @@
     "iso_lights",
     "traceback"
    ],
-   "topic": null
+   "topics": []
   },
   "P0236": {
    "sides": [
@@ -2459,7 +2604,7 @@
     "lights_map",
     "traceback"
    ],
-   "topic": null
+   "topics": []
   },
   "P0237": {
    "sides": [
@@ -2470,7 +2615,7 @@
     "house_activity",
     "traceback"
    ],
-   "topic": null
+   "topics": []
   },
   "P0238": {
    "sides": [
@@ -2481,7 +2626,9 @@
     "data_table",
     "traceback"
    ],
-   "topic": null
+   "topics": [
+    "devices"
+   ]
   },
   "P0239": {
    "sides": [
@@ -2492,7 +2639,7 @@
    "views": [
     "traceback"
    ],
-   "topic": null
+   "topics": []
   },
   "P0240": {
    "sides": [
@@ -2505,7 +2652,7 @@
     "history",
     "traceback"
    ],
-   "topic": null
+   "topics": []
   },
   "P0241": {
    "sides": [
@@ -2513,7 +2660,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0242": {
    "sides": [
@@ -2523,7 +2670,7 @@
    "views": [
     "forensics"
    ],
-   "topic": null
+   "topics": []
   },
   "P0243": {
    "sides": [
@@ -2535,7 +2682,7 @@
     "device_name",
     "forensics"
    ],
-   "topic": null
+   "topics": []
   },
   "P0244": {
    "sides": [
@@ -2544,7 +2691,7 @@
    "views": [
     "forensics"
    ],
-   "topic": null
+   "topics": []
   },
   "P0245": {
    "sides": [
@@ -2555,7 +2702,7 @@
     "tips",
     "wifi"
    ],
-   "topic": null
+   "topics": []
   },
   "P0246": {
    "sides": [
@@ -2566,7 +2713,7 @@
     "radio_map",
     "wifi"
    ],
-   "topic": null
+   "topics": []
   },
   "P0247": {
    "sides": [
@@ -2575,7 +2722,7 @@
    "views": [
     "wifi"
    ],
-   "topic": null
+   "topics": []
   },
   "P0248": {
    "sides": [
@@ -2585,7 +2732,7 @@
     "maps",
     "wifi"
    ],
-   "topic": null
+   "topics": []
   },
   "P0249": {
    "sides": [
@@ -2594,7 +2741,7 @@
    "views": [
     "wifi"
    ],
-   "topic": null
+   "topics": []
   },
   "P0250": {
    "sides": [
@@ -2605,7 +2752,7 @@
    "views": [
     "wifi"
    ],
-   "topic": null
+   "topics": []
   },
   "P0251": {
    "sides": [
@@ -2615,7 +2762,9 @@
    "views": [
     "qa"
    ],
-   "topic": null
+   "topics": [
+    "devices"
+   ]
   },
   "P0252": {
    "sides": [
@@ -2625,7 +2774,9 @@
    "views": [
     "qa"
    ],
-   "topic": null
+   "topics": [
+    "devices"
+   ]
   },
   "P0253": {
    "sides": [
@@ -2636,7 +2787,7 @@
    "views": [
     "qa"
    ],
-   "topic": null
+   "topics": []
   },
   "P0254": {
    "sides": [
@@ -2646,7 +2797,7 @@
    "views": [
     "qa"
    ],
-   "topic": null
+   "topics": []
   },
   "P0255": {
    "sides": [
@@ -2656,7 +2807,9 @@
    "views": [
     "qa"
    ],
-   "topic": null
+   "topics": [
+    "devices"
+   ]
   },
   "P0256": {
    "sides": [
@@ -2665,7 +2818,7 @@
    "views": [
     "sandbox"
    ],
-   "topic": null
+   "topics": []
   },
   "P0257": {
    "sides": [
@@ -2675,7 +2828,9 @@
    "views": [
     "sandbox"
    ],
-   "topic": null
+   "topics": [
+    "devices"
+   ]
   },
   "P0258": {
    "sides": [
@@ -2685,7 +2840,9 @@
    "views": [
     "sandbox"
    ],
-   "topic": null
+   "topics": [
+    "devices"
+   ]
   },
   "P0259": {
    "sides": [
@@ -2697,7 +2854,9 @@
     "bluetooth",
     "held_objects"
    ],
-   "topic": null
+   "topics": [
+    "devices"
+   ]
   },
   "P0260": {
    "sides": [
@@ -2707,7 +2866,9 @@
    "views": [
     "bluetooth"
    ],
-   "topic": null
+   "topics": [
+    "devices"
+   ]
   },
   "P0261": {
    "sides": [
@@ -2718,7 +2879,9 @@
     "bluetooth",
     "device_name"
    ],
-   "topic": null
+   "topics": [
+    "devices"
+   ]
   },
   "P0262": {
    "sides": [
@@ -2729,7 +2892,7 @@
    "views": [
     "bluetooth"
    ],
-   "topic": null
+   "topics": []
   },
   "P0263": {
    "sides": [
@@ -2740,7 +2903,9 @@
    "views": [
     "bluetooth"
    ],
-   "topic": null
+   "topics": [
+    "devices"
+   ]
   },
   "P0264": {
    "sides": [
@@ -2752,7 +2917,7 @@
     "bluetooth",
     "iphone_irk"
    ],
-   "topic": null
+   "topics": []
   },
   "P0265": {
    "sides": [
@@ -2761,7 +2926,7 @@
    "views": [
     "bluetooth"
    ],
-   "topic": null
+   "topics": []
   },
   "P0266": {
    "sides": [
@@ -2770,7 +2935,7 @@
    "views": [
     "manage"
    ],
-   "topic": null
+   "topics": []
   },
   "P0267": {
    "sides": [
@@ -2780,7 +2945,9 @@
    "views": [
     "manage"
    ],
-   "topic": null
+   "topics": [
+    "maps"
+   ]
   },
   "P0268": {
    "sides": [
@@ -2791,7 +2958,9 @@
     "data_table",
     "manage"
    ],
-   "topic": null
+   "topics": [
+    "devices"
+   ]
   },
   "P0269": {
    "sides": [
@@ -2801,7 +2970,9 @@
    "views": [
     "manage"
    ],
-   "topic": null
+   "topics": [
+    "maps"
+   ]
   },
   "P0270": {
    "sides": [
@@ -2812,7 +2983,7 @@
    "views": [
     "manage"
    ],
-   "topic": null
+   "topics": []
   },
   "P0271": {
    "sides": [
@@ -2823,7 +2994,7 @@
    "views": [
     "manage"
    ],
-   "topic": null
+   "topics": []
   },
   "P0272": {
    "sides": [
@@ -2834,7 +3005,7 @@
    "views": [
     "manage"
    ],
-   "topic": null
+   "topics": []
   },
   "P0273": {
    "sides": [
@@ -2844,7 +3015,9 @@
    "views": [
     "energy"
    ],
-   "topic": null
+   "topics": [
+    "energy"
+   ]
   },
   "P0274": {
    "sides": [
@@ -2854,7 +3027,9 @@
    "views": [
     "energy"
    ],
-   "topic": null
+   "topics": [
+    "energy"
+   ]
   },
   "P0275": {
    "sides": [
@@ -2864,7 +3039,9 @@
    "views": [
     "energy"
    ],
-   "topic": null
+   "topics": [
+    "energy"
+   ]
   },
   "P0276": {
    "sides": [
@@ -2875,7 +3052,7 @@
    "views": [
     "energy"
    ],
-   "topic": null
+   "topics": []
   },
   "P0277": {
    "sides": [
@@ -2886,7 +3063,7 @@
    "views": [
     "energy"
    ],
-   "topic": null
+   "topics": []
   },
   "P0278": {
    "sides": [
@@ -2894,14 +3071,14 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0279": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0280": {
    "sides": [
@@ -2911,7 +3088,7 @@
    "views": [
     "zigbee_twins"
    ],
-   "topic": null
+   "topics": []
   },
   "P0281": {
    "sides": [
@@ -2921,21 +3098,21 @@
    "views": [
     "c4local"
    ],
-   "topic": null
+   "topics": []
   },
   "P0282": {
    "sides": [
     "tools"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0283": {
    "sides": [
     "tools"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0284": {
    "sides": [
@@ -2943,35 +3120,37 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": [
+    "settings"
+   ]
   },
   "P0285": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0286": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0287": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0288": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0289": {
    "sides": [
@@ -2981,49 +3160,49 @@
    "views": [
     "manage"
    ],
-   "topic": null
+   "topics": []
   },
   "P0290": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0291": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0292": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0293": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0294": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0295": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0296": {
    "sides": [
@@ -3031,7 +3210,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0297": {
    "sides": [
@@ -3039,7 +3218,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0298": {
    "sides": [
@@ -3047,7 +3226,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0299": {
    "sides": [
@@ -3055,7 +3234,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0300": {
    "sides": [
@@ -3063,7 +3242,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0301": {
    "sides": [
@@ -3071,7 +3250,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0302": {
    "sides": [
@@ -3079,7 +3258,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0303": {
    "sides": [
@@ -3087,49 +3266,49 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0304": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0305": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0306": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0307": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0308": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0309": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0310": {
    "sides": [
@@ -3137,21 +3316,21 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0311": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0312": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0313": {
    "sides": [
@@ -3162,7 +3341,7 @@
    "views": [
     "manage"
    ],
-   "topic": null
+   "topics": []
   },
   "P0314": {
    "sides": [
@@ -3172,7 +3351,7 @@
    "views": [
     "manage"
    ],
-   "topic": null
+   "topics": []
   },
   "P0315": {
    "sides": [
@@ -3180,7 +3359,9 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": [
+    "room_tags"
+   ]
   },
   "P0316": {
    "sides": [
@@ -3190,21 +3371,21 @@
    "views": [
     "manage"
    ],
-   "topic": null
+   "topics": []
   },
   "P0317": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0318": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0319": {
    "sides": [
@@ -3212,7 +3393,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0320": {
    "sides": [
@@ -3222,7 +3403,7 @@
    "views": [
     "screens_client"
    ],
-   "topic": null
+   "topics": []
   },
   "P0321": {
    "sides": [
@@ -3232,7 +3413,7 @@
    "views": [
     "screens_client"
    ],
-   "topic": null
+   "topics": []
   },
   "P0322": {
    "sides": [
@@ -3245,7 +3426,7 @@
     "screens_client",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0323": {
    "sides": [
@@ -3253,7 +3434,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0324": {
    "sides": [
@@ -3261,7 +3442,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0325": {
    "sides": [
@@ -3269,14 +3450,14 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0326": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0327": {
    "sides": [
@@ -3284,7 +3465,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0328": {
    "sides": [
@@ -3292,21 +3473,21 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0329": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0330": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0331": {
    "sides": [
@@ -3317,7 +3498,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0332": {
    "sides": [
@@ -3327,7 +3508,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0333": {
    "sides": [
@@ -3335,21 +3516,21 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0334": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0335": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0336": {
    "sides": [
@@ -3359,7 +3540,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0337": {
    "sides": [
@@ -3370,7 +3551,7 @@
    "views": [
     "manage"
    ],
-   "topic": null
+   "topics": []
   },
   "P0338": {
    "sides": [
@@ -3378,7 +3559,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0339": {
    "sides": [
@@ -3390,14 +3571,14 @@
     "lights_follow",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0340": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0341": {
    "sides": [
@@ -3408,7 +3589,9 @@
    "views": [
     "follow"
    ],
-   "topic": null
+   "topics": [
+    "alerts"
+   ]
   },
   "P0342": {
    "sides": [
@@ -3416,7 +3599,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0343": {
    "sides": [
@@ -3424,7 +3607,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0344": {
    "sides": [
@@ -3435,7 +3618,9 @@
    "views": [
     "manage"
    ],
-   "topic": null
+   "topics": [
+    "alerts"
+   ]
   },
   "P0345": {
    "sides": [
@@ -3444,7 +3629,7 @@
     "client"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0346": {
    "sides": [
@@ -3455,7 +3640,9 @@
    "views": [
     "light_codes"
    ],
-   "topic": null
+   "topics": [
+    "settings"
+   ]
   },
   "P0347": {
    "sides": [
@@ -3466,7 +3653,9 @@
    "views": [
     "alarm_panel"
    ],
-   "topic": null
+   "topics": [
+    "settings"
+   ]
   },
   "P0348": {
    "sides": [
@@ -3480,14 +3669,14 @@
     "lights_map",
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0349": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0350": {
    "sides": [
@@ -3498,7 +3687,9 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": [
+    "settings"
+   ]
   },
   "P0351": {
    "sides": [
@@ -3509,7 +3700,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0352": {
    "sides": [
@@ -3518,7 +3709,7 @@
    "views": [
     "alarm_panel"
    ],
-   "topic": null
+   "topics": []
   },
   "P0353": {
    "sides": [
@@ -3529,7 +3720,7 @@
     "ask",
     "lights_map"
    ],
-   "topic": null
+   "topics": []
   },
   "P0354": {
    "sides": [
@@ -3543,7 +3734,7 @@
     "lights_map",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0355": {
    "sides": [
@@ -3551,7 +3742,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0356": {
    "sides": [
@@ -3559,7 +3750,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0357": {
    "sides": [
@@ -3567,7 +3758,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0358": {
    "sides": [
@@ -3578,7 +3769,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0359": {
    "sides": [
@@ -3590,7 +3781,7 @@
     "lights_map",
     "tell"
    ],
-   "topic": null
+   "topics": []
   },
   "P0360": {
    "sides": [
@@ -3601,7 +3792,7 @@
     "lights_map",
     "tell"
    ],
-   "topic": null
+   "topics": []
   },
   "P0361": {
    "sides": [
@@ -3610,7 +3801,7 @@
    "views": [
     "tell"
    ],
-   "topic": null
+   "topics": []
   },
   "P0362": {
    "sides": [
@@ -3621,14 +3812,14 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0363": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0364": {
    "sides": [
@@ -3636,7 +3827,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0365": {
    "sides": [
@@ -3644,7 +3835,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0366": {
    "sides": [
@@ -3654,7 +3845,7 @@
    "views": [
     "manage"
    ],
-   "topic": null
+   "topics": []
   },
   "P0367": {
    "sides": [
@@ -3665,7 +3856,9 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": [
+    "settings"
+   ]
   },
   "P0368": {
    "sides": [
@@ -3677,7 +3870,9 @@
     "live_aboard",
     "maps"
    ],
-   "topic": null
+   "topics": [
+    "house3d"
+   ]
   },
   "P0369": {
    "sides": [
@@ -3689,7 +3884,7 @@
     "live_aboard",
     "live_aboard_house"
    ],
-   "topic": null
+   "topics": []
   },
   "P0370": {
    "sides": [
@@ -3702,7 +3897,7 @@
     "live_aboard_house",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0371": {
    "sides": [
@@ -3711,7 +3906,7 @@
    "views": [
     "live_aboard"
    ],
-   "topic": null
+   "topics": []
   },
   "P0372": {
    "sides": [
@@ -3722,7 +3917,7 @@
     "live_aboard_fps",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0373": {
    "sides": [
@@ -3735,7 +3930,9 @@
     "maps",
     "settings"
    ],
-   "topic": null
+   "topics": [
+    "house3d"
+   ]
   },
   "P0374": {
    "sides": [
@@ -3745,7 +3942,7 @@
    "views": [
     "editions"
    ],
-   "topic": null
+   "topics": []
   },
   "P0375": {
    "sides": [
@@ -3753,7 +3950,9 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": [
+    "house3d"
+   ]
   },
   "P0376": {
    "sides": [
@@ -3761,7 +3960,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0377": {
    "sides": [
@@ -3769,7 +3968,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0378": {
    "sides": [
@@ -3779,14 +3978,14 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0379": {
    "sides": [
     "engine"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0380": {
    "sides": [
@@ -3797,7 +3996,7 @@
     "live_aboard",
     "live_aboard_house"
    ],
-   "topic": null
+   "topics": []
   },
   "P0381": {
    "sides": [
@@ -3810,7 +4009,7 @@
     "live_aboard_house",
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0382": {
    "sides": [
@@ -3822,7 +4021,7 @@
     "live_aboard_marks",
     "live_aboard_motion"
    ],
-   "topic": null
+   "topics": []
   },
   "P0383": {
    "sides": [
@@ -3832,7 +4031,7 @@
     "live_aboard",
     "live_aboard_house"
    ],
-   "topic": null
+   "topics": []
   },
   "P0384": {
    "sides": [
@@ -3842,7 +4041,7 @@
     "live_aboard",
     "live_aboard_storey"
    ],
-   "topic": null
+   "topics": []
   },
   "P0385": {
    "sides": [
@@ -3853,7 +4052,7 @@
     "live_aboard",
     "live_aboard_house"
    ],
-   "topic": null
+   "topics": []
   },
   "P0386": {
    "sides": [
@@ -3864,7 +4063,7 @@
     "live_aboard",
     "live_aboard_panel"
    ],
-   "topic": null
+   "topics": []
   },
   "P0387": {
    "sides": [
@@ -3876,7 +4075,7 @@
     "live_aboard_panel",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0388": {
    "sides": [
@@ -3888,7 +4087,7 @@
     "live_aboard_showcase",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0389": {
    "sides": [
@@ -3898,7 +4097,7 @@
     "live_aboard",
     "live_aboard_looks"
    ],
-   "topic": null
+   "topics": []
   },
   "P0390": {
    "sides": [
@@ -3909,7 +4108,7 @@
     "live_aboard_studio",
     "view_tone"
    ],
-   "topic": null
+   "topics": []
   },
   "P0391": {
    "sides": [
@@ -3921,7 +4120,7 @@
     "settings",
     "view_tone"
    ],
-   "topic": null
+   "topics": []
   },
   "P0392": {
    "sides": [
@@ -3931,7 +4130,7 @@
     "live_aboard",
     "live_aboard_forest"
    ],
-   "topic": null
+   "topics": []
   },
   "P0393": {
    "sides": [
@@ -3941,7 +4140,7 @@
     "live_aboard",
     "live_aboard_house"
    ],
-   "topic": null
+   "topics": []
   },
   "P0394": {
    "sides": [
@@ -3954,7 +4153,7 @@
     "live_aboard_house",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0395": {
    "sides": [
@@ -3965,7 +4164,7 @@
     "live_aboard",
     "live_aboard_rooms"
    ],
-   "topic": null
+   "topics": []
   },
   "P0396": {
    "sides": [
@@ -3976,7 +4175,7 @@
     "lights_map",
     "live_aboard"
    ],
-   "topic": null
+   "topics": []
   },
   "P0397": {
    "sides": [
@@ -3987,7 +4186,7 @@
     "live_aboard_edgecut",
     "live_aboard_show"
    ],
-   "topic": null
+   "topics": []
   },
   "P0398": {
    "sides": [
@@ -3999,7 +4198,7 @@
     "live_aboard_storey",
     "live_aboard_walk"
    ],
-   "topic": null
+   "topics": []
   },
   "P0399": {
    "sides": [
@@ -4011,7 +4210,9 @@
     "live_aboard_house",
     "live_aboard_storey"
    ],
-   "topic": null
+   "topics": [
+    "model"
+   ]
   },
   "P0400": {
    "sides": [
@@ -4022,7 +4223,7 @@
     "live_aboard_house",
     "live_aboard_storey"
    ],
-   "topic": null
+   "topics": []
   },
   "P0401": {
    "sides": [
@@ -4034,7 +4235,7 @@
     "live_aboard_weather",
     "outdoor_space"
    ],
-   "topic": null
+   "topics": []
   },
   "P0402": {
    "sides": [
@@ -4046,7 +4247,7 @@
     "live_aboard_draft",
     "live_aboard_house"
    ],
-   "topic": null
+   "topics": []
   },
   "P0403": {
    "sides": [
@@ -4057,7 +4258,7 @@
     "live_aboard_house",
     "live_aboard_marks"
    ],
-   "topic": null
+   "topics": []
   },
   "P0404": {
    "sides": [
@@ -4067,7 +4268,7 @@
     "live_aboard",
     "live_aboard_marks"
    ],
-   "topic": null
+   "topics": []
   },
   "P0405": {
    "sides": [
@@ -4079,7 +4280,7 @@
     "live_aboard_draft",
     "live_aboard_house"
    ],
-   "topic": null
+   "topics": []
   },
   "P0406": {
    "sides": [
@@ -4089,7 +4290,7 @@
     "live_aboard",
     "live_aboard_house"
    ],
-   "topic": null
+   "topics": []
   },
   "P0407": {
    "sides": [
@@ -4099,7 +4300,7 @@
     "live_aboard",
     "live_aboard_house"
    ],
-   "topic": null
+   "topics": []
   },
   "P0408": {
    "sides": [
@@ -4110,7 +4311,7 @@
     "live_aboard",
     "live_aboard_house"
    ],
-   "topic": null
+   "topics": []
   },
   "P0409": {
    "sides": [
@@ -4121,7 +4322,7 @@
     "live_aboard_house",
     "live_aboard_motion"
    ],
-   "topic": null
+   "topics": []
   },
   "P0410": {
    "sides": [
@@ -4131,7 +4332,7 @@
     "atlas_weather",
     "live_aboard"
    ],
-   "topic": null
+   "topics": []
   },
   "P0411": {
    "sides": [
@@ -4144,7 +4345,7 @@
     "live_aboard_weather",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0412": {
    "sides": [
@@ -4155,7 +4356,7 @@
     "live_aboard",
     "live_aboard_marks"
    ],
-   "topic": null
+   "topics": []
   },
   "P0413": {
    "sides": [
@@ -4165,7 +4366,7 @@
     "live_aboard",
     "live_aboard_raised"
    ],
-   "topic": null
+   "topics": []
   },
   "P0414": {
    "sides": [
@@ -4176,7 +4377,7 @@
     "live_aboard",
     "live_aboard_use"
    ],
-   "topic": null
+   "topics": []
   },
   "P0415": {
    "sides": [
@@ -4187,7 +4388,7 @@
     "live_aboard_show",
     "live_aboard_use"
    ],
-   "topic": null
+   "topics": []
   },
   "P0416": {
    "sides": [
@@ -4198,7 +4399,7 @@
     "live_aboard_show",
     "live_aboard_use"
    ],
-   "topic": null
+   "topics": []
   },
   "P0417": {
    "sides": [
@@ -4209,7 +4410,7 @@
     "live_aboard",
     "live_aboard_use"
    ],
-   "topic": null
+   "topics": []
   },
   "P0418": {
    "sides": [
@@ -4221,7 +4422,7 @@
     "live_aboard",
     "live_aboard_show"
    ],
-   "topic": null
+   "topics": []
   },
   "P0419": {
    "sides": [
@@ -4232,7 +4433,7 @@
     "live_aboard_show",
     "scene_row"
    ],
-   "topic": null
+   "topics": []
   },
   "P0420": {
    "sides": [
@@ -4246,7 +4447,9 @@
     "live_aboard_pieces",
     "live_aboard_tracked"
    ],
-   "topic": null
+   "topics": [
+    "devices"
+   ]
   },
   "P0421": {
    "sides": [
@@ -4258,7 +4461,9 @@
     "live_aboard_furniture",
     "live_aboard_tracked"
    ],
-   "topic": null
+   "topics": [
+    "devices"
+   ]
   },
   "P0422": {
    "sides": [
@@ -4270,7 +4475,7 @@
     "live_aboard_tracked",
     "people_trails"
    ],
-   "topic": null
+   "topics": []
   },
   "P0423": {
    "sides": [
@@ -4282,7 +4487,7 @@
     "live_aboard_tracked",
     "live_aboard_use"
    ],
-   "topic": null
+   "topics": []
   },
   "P0424": {
    "sides": [
@@ -4293,7 +4498,7 @@
     "live_aboard_panel",
     "live_aboard_tracked"
    ],
-   "topic": null
+   "topics": []
   },
   "P0425": {
    "sides": [
@@ -4306,7 +4511,7 @@
     "live_aboard_panel",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0426": {
    "sides": [
@@ -4319,7 +4524,7 @@
     "live_aboard_director",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0427": {
    "sides": [
@@ -4333,7 +4538,9 @@
     "maps",
     "unsaved"
    ],
-   "topic": null
+   "topics": [
+    "house3d"
+   ]
   },
   "P0428": {
    "sides": [
@@ -4345,7 +4552,7 @@
     "live_aboard_draft",
     "live_aboard_edit"
    ],
-   "topic": null
+   "topics": []
   },
   "P0429": {
    "sides": [
@@ -4358,7 +4565,7 @@
     "live_aboard_draft",
     "live_aboard_edit"
    ],
-   "topic": null
+   "topics": []
   },
   "P0430": {
    "sides": [
@@ -4369,7 +4576,9 @@
     "live_aboard_draft",
     "maps"
    ],
-   "topic": null
+   "topics": [
+    "house3d"
+   ]
   },
   "P0431": {
    "sides": [
@@ -4384,7 +4593,7 @@
     "live_aboard_marks",
     "live_aboard_motion"
    ],
-   "topic": null
+   "topics": []
   },
   "P0432": {
    "sides": [
@@ -4396,7 +4605,7 @@
     "live_aboard_edit",
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0433": {
    "sides": [
@@ -4410,7 +4619,7 @@
     "live_aboard_runs",
     "live_aboard_strip"
    ],
-   "topic": null
+   "topics": []
   },
   "P0434": {
    "sides": [
@@ -4423,7 +4632,9 @@
     "live_aboard_edit",
     "live_aboard_plans"
    ],
-   "topic": null
+   "topics": [
+    "plan_jobs"
+   ]
   },
   "P0435": {
    "sides": [
@@ -4437,7 +4648,9 @@
     "maps",
     "unsaved"
    ],
-   "topic": null
+   "topics": [
+    "house3d"
+   ]
   },
   "P0436": {
    "sides": [
@@ -4450,7 +4663,7 @@
     "live_aboard_furniture",
     "live_aboard_pieces"
    ],
-   "topic": null
+   "topics": []
   },
   "P0437": {
    "sides": [
@@ -4461,7 +4674,7 @@
     "live_aboard_furniture",
     "live_aboard_pieces"
    ],
-   "topic": null
+   "topics": []
   },
   "P0438": {
    "sides": [
@@ -4471,7 +4684,7 @@
    "views": [
     "live_aboard_furniture"
    ],
-   "topic": null
+   "topics": []
   },
   "P0439": {
    "sides": [
@@ -4482,7 +4695,7 @@
     "live_aboard_furniture",
     "live_aboard_pieces"
    ],
-   "topic": null
+   "topics": []
   },
   "P0440": {
    "sides": [
@@ -4492,7 +4705,7 @@
    "views": [
     "live_aboard_furniture"
    ],
-   "topic": null
+   "topics": []
   },
   "P0441": {
    "sides": [
@@ -4502,7 +4715,7 @@
    "views": [
     "live_aboard_furniture"
    ],
-   "topic": null
+   "topics": []
   },
   "P0442": {
    "sides": [
@@ -4513,7 +4726,7 @@
     "live_aboard_furniture",
     "live_aboard_pieces"
    ],
-   "topic": null
+   "topics": []
   },
   "P0443": {
    "sides": [
@@ -4524,7 +4737,7 @@
     "live_aboard_furniture",
     "live_aboard_library"
    ],
-   "topic": null
+   "topics": []
   },
   "P0444": {
    "sides": [
@@ -4535,7 +4748,7 @@
     "live_aboard_furnish",
     "live_aboard_pieces"
    ],
-   "topic": null
+   "topics": []
   },
   "P0445": {
    "sides": [
@@ -4546,7 +4759,7 @@
     "live_aboard_furniture",
     "live_aboard_pieces"
    ],
-   "topic": null
+   "topics": []
   },
   "P0446": {
    "sides": [
@@ -4556,7 +4769,7 @@
     "live_aboard_furnish",
     "live_aboard_pieces"
    ],
-   "topic": null
+   "topics": []
   },
   "P0447": {
    "sides": [
@@ -4569,7 +4782,7 @@
     "live_aboard_pieces",
     "live_aboard_storey"
    ],
-   "topic": null
+   "topics": []
   },
   "P0448": {
    "sides": [
@@ -4579,7 +4792,7 @@
     "live_aboard_furnish",
     "live_aboard_pieces"
    ],
-   "topic": null
+   "topics": []
   },
   "P0449": {
    "sides": [
@@ -4590,7 +4803,7 @@
    "views": [
     "live_aboard_furnish"
    ],
-   "topic": null
+   "topics": []
   },
   "P0450": {
    "sides": [
@@ -4604,7 +4817,7 @@
     "live_aboard_furniture",
     "live_aboard_use"
    ],
-   "topic": null
+   "topics": []
   },
   "P0451": {
    "sides": [
@@ -4616,7 +4829,7 @@
     "live_aboard_finish",
     "live_aboard_furnish"
    ],
-   "topic": null
+   "topics": []
   },
   "P0452": {
    "sides": [
@@ -4628,7 +4841,7 @@
     "live_aboard_finish",
     "live_aboard_furnish"
    ],
-   "topic": null
+   "topics": []
   },
   "P0453": {
    "sides": [
@@ -4640,7 +4853,7 @@
     "live_aboard_furnish",
     "live_aboard_photo"
    ],
-   "topic": null
+   "topics": []
   },
   "P0454": {
    "sides": [
@@ -4653,7 +4866,7 @@
     "live_aboard_library",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0455": {
    "sides": [
@@ -4665,7 +4878,7 @@
     "live_aboard_library",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0456": {
    "sides": [
@@ -4679,7 +4892,9 @@
     "live_aboard_models",
     "obj_model"
    ],
-   "topic": null
+   "topics": [
+    "house3d"
+   ]
   },
   "P0457": {
    "sides": [
@@ -4691,7 +4906,10 @@
     "live_aboard_furnish",
     "live_aboard_import"
    ],
-   "topic": null
+   "topics": [
+    "house3d",
+    "model"
+   ]
   },
   "P0458": {
    "sides": [
@@ -4701,7 +4919,7 @@
    "views": [
     "live_aboard_import"
    ],
-   "topic": null
+   "topics": []
   },
   "P0459": {
    "sides": [
@@ -4712,7 +4930,9 @@
     "live_aboard_furnish",
     "live_aboard_show"
    ],
-   "topic": null
+   "topics": [
+    "house3d"
+   ]
   },
   "P0460": {
    "sides": [
@@ -4723,7 +4943,9 @@
    "views": [
     "live_aboard_furnish"
    ],
-   "topic": null
+   "topics": [
+    "house3d"
+   ]
   },
   "P0461": {
    "sides": [
@@ -4735,7 +4957,9 @@
     "live_aboard_furnish",
     "live_aboard_furniture"
    ],
-   "topic": null
+   "topics": [
+    "house3d"
+   ]
   },
   "P0462": {
    "sides": [
@@ -4748,7 +4972,9 @@
     "live_aboard_furnish",
     "live_aboard_house"
    ],
-   "topic": null
+   "topics": [
+    "house3d"
+   ]
   },
   "P0463": {
    "sides": [
@@ -4759,7 +4985,7 @@
     "live_aboard_finish",
     "live_aboard_furnish"
    ],
-   "topic": null
+   "topics": []
   },
   "P0464": {
    "sides": [
@@ -4770,7 +4996,7 @@
    "views": [
     "live_aboard_furnish"
    ],
-   "topic": null
+   "topics": []
   },
   "P0465": {
    "sides": [
@@ -4783,7 +5009,11 @@
     "live_aboard_people",
     "live_aboard_photo"
    ],
-   "topic": null
+   "topics": [
+    "devices",
+    "house3d",
+    "model"
+   ]
   },
   "P0466": {
    "sides": [
@@ -4796,7 +5026,7 @@
     "live_aboard_furniture",
     "live_aboard_tracked"
    ],
-   "topic": null
+   "topics": []
   },
   "P0467": {
    "sides": [
@@ -4808,7 +5038,7 @@
     "live_aboard",
     "live_aboard_furniture"
    ],
-   "topic": null
+   "topics": []
   },
   "P0468": {
    "sides": [
@@ -4821,7 +5051,7 @@
     "live_aboard_people",
     "live_aboard_tracked"
    ],
-   "topic": null
+   "topics": []
   },
   "P0469": {
    "sides": [
@@ -4829,7 +5059,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0470": {
    "sides": [
@@ -4842,7 +5072,7 @@
     "mp4_remux",
     "share_replay"
    ],
-   "topic": null
+   "topics": []
   },
   "P0471": {
    "sides": [
@@ -4853,7 +5083,9 @@
     "figure_card",
     "live_aboard"
    ],
-   "topic": null
+   "topics": [
+    "house3d"
+   ]
   },
   "P0472": {
    "sides": [
@@ -4866,7 +5098,9 @@
     "live_aboard_people",
     "live_aboard_tracked"
    ],
-   "topic": null
+   "topics": [
+    "devices"
+   ]
   },
   "P0473": {
    "sides": [
@@ -4879,21 +5113,23 @@
     "live_aboard_show",
     "scene_row"
    ],
-   "topic": null
+   "topics": []
   },
   "P0474": {
    "sides": [
     "engine"
    ],
    "views": [],
-   "topic": null
+   "topics": [
+    "maps"
+   ]
   },
   "P0475": {
    "sides": [
     "engine"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0476": {
    "sides": [
@@ -4901,14 +5137,16 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": [
+    "model"
+   ]
   },
   "P0477": {
    "sides": [
     "engine"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0478": {
    "sides": [
@@ -4919,7 +5157,7 @@
    "views": [
     "health"
    ],
-   "topic": null
+   "topics": []
   },
   "P0479": {
    "sides": [
@@ -4927,7 +5165,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0480": {
    "sides": [
@@ -4935,7 +5173,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0481": {
    "sides": [
@@ -4944,7 +5182,9 @@
     "client"
    ],
    "views": [],
-   "topic": null
+   "topics": [
+    "maps"
+   ]
   },
   "P0482": {
    "sides": [
@@ -4954,7 +5194,7 @@
    "views": [
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0483": {
    "sides": [
@@ -4962,7 +5202,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0484": {
    "sides": [
@@ -4973,7 +5213,7 @@
    "views": [
     "manage"
    ],
-   "topic": null
+   "topics": []
   },
   "P0485": {
    "sides": [
@@ -4981,7 +5221,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0486": {
    "sides": [
@@ -4992,7 +5232,10 @@
     "focus",
     "maps"
    ],
-   "topic": null
+   "topics": [
+    "maps",
+    "model"
+   ]
   },
   "P0487": {
    "sides": [
@@ -5003,7 +5246,9 @@
     "maps",
     "plan_measure"
    ],
-   "topic": null
+   "topics": [
+    "maps"
+   ]
   },
   "P0488": {
    "sides": [
@@ -5013,7 +5258,7 @@
     "maps",
     "stack_transform"
    ],
-   "topic": null
+   "topics": []
   },
   "P0489": {
    "sides": [
@@ -5023,7 +5268,7 @@
    "views": [
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0490": {
    "sides": [
@@ -5035,7 +5280,7 @@
     "maps",
     "plan_carry"
    ],
-   "topic": null
+   "topics": []
   },
   "P0491": {
    "sides": [
@@ -5048,7 +5293,7 @@
     "scan_correct",
     "scan_rooms"
    ],
-   "topic": null
+   "topics": []
   },
   "P0492": {
    "sides": [
@@ -5060,7 +5305,7 @@
     "scan_correct",
     "scan_lineup"
    ],
-   "topic": null
+   "topics": []
   },
   "P0493": {
    "sides": [
@@ -5070,7 +5315,7 @@
    "views": [
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0494": {
    "sides": [
@@ -5081,7 +5326,7 @@
     "maps",
     "pdf_plan"
    ],
-   "topic": null
+   "topics": []
   },
   "P0495": {
    "sides": [
@@ -5094,7 +5339,7 @@
     "scale_nudge",
     "setup"
    ],
-   "topic": null
+   "topics": []
   },
   "P0496": {
    "sides": [
@@ -5105,7 +5350,7 @@
     "maps",
     "plan_measure"
    ],
-   "topic": null
+   "topics": []
   },
   "P0497": {
    "sides": [
@@ -5117,7 +5362,7 @@
     "plan_measure",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0498": {
    "sides": [
@@ -5127,7 +5372,7 @@
     "maps",
     "rough_plan"
    ],
-   "topic": null
+   "topics": []
   },
   "P0499": {
    "sides": [
@@ -5137,7 +5382,7 @@
    "views": [
     "rough_plan"
    ],
-   "topic": null
+   "topics": []
   },
   "P0500": {
    "sides": [
@@ -5147,7 +5392,7 @@
    "views": [
     "rough_plan"
    ],
-   "topic": null
+   "topics": []
   },
   "P0501": {
    "sides": [
@@ -5159,7 +5404,7 @@
     "maps",
     "rough_plan"
    ],
-   "topic": null
+   "topics": []
   },
   "P0502": {
    "sides": [
@@ -5169,7 +5414,7 @@
    "views": [
     "rough_plan"
    ],
-   "topic": null
+   "topics": []
   },
   "P0503": {
    "sides": [
@@ -5183,7 +5428,7 @@
     "setup",
     "setup_status"
    ],
-   "topic": null
+   "topics": []
   },
   "P0504": {
    "sides": [
@@ -5194,7 +5439,7 @@
     "maps",
     "pan_zoom"
    ],
-   "topic": null
+   "topics": []
   },
   "P0505": {
    "sides": [
@@ -5204,7 +5449,7 @@
    "views": [
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0506": {
    "sides": [
@@ -5214,7 +5459,7 @@
    "views": [
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0507": {
    "sides": [
@@ -5223,7 +5468,7 @@
    "views": [
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0508": {
    "sides": [
@@ -5236,7 +5481,7 @@
     "room_snap",
     "stack_transform"
    ],
-   "topic": null
+   "topics": []
   },
   "P0509": {
    "sides": [
@@ -5246,7 +5491,7 @@
    "views": [
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0510": {
    "sides": [
@@ -5257,7 +5502,7 @@
     "maps",
     "rough_plan"
    ],
-   "topic": null
+   "topics": []
   },
   "P0511": {
    "sides": [
@@ -5269,7 +5514,7 @@
     "stack_transform",
     "wall_geom"
    ],
-   "topic": null
+   "topics": []
   },
   "P0512": {
    "sides": [
@@ -5281,7 +5526,7 @@
     "stack_transform",
     "wall_geom"
    ],
-   "topic": null
+   "topics": []
   },
   "P0513": {
    "sides": [
@@ -5294,7 +5539,7 @@
     "wall_geom",
     "zigbee_twins"
    ],
-   "topic": null
+   "topics": []
   },
   "P0514": {
    "sides": [
@@ -5305,7 +5550,7 @@
    "views": [
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0515": {
    "sides": [
@@ -5315,7 +5560,7 @@
    "views": [
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0516": {
    "sides": [
@@ -5326,7 +5571,7 @@
     "focus",
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0517": {
    "sides": [
@@ -5337,7 +5582,7 @@
    "views": [
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0518": {
    "sides": [
@@ -5349,7 +5594,7 @@
     "pan_zoom",
     "stack_transform"
    ],
-   "topic": null
+   "topics": []
   },
   "P0519": {
    "sides": [
@@ -5361,7 +5606,7 @@
     "maps",
     "stack_transform"
    ],
-   "topic": null
+   "topics": []
   },
   "P0520": {
    "sides": [
@@ -5371,7 +5616,7 @@
    "views": [
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0521": {
    "sides": [
@@ -5382,7 +5627,7 @@
     "maps",
     "stack_transform"
    ],
-   "topic": null
+   "topics": []
   },
   "P0522": {
    "sides": [
@@ -5394,7 +5639,7 @@
     "maps",
     "stack_transform"
    ],
-   "topic": null
+   "topics": []
   },
   "P0523": {
    "sides": [
@@ -5403,7 +5648,7 @@
    "views": [
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0524": {
    "sides": [
@@ -5415,7 +5660,7 @@
     "pan_zoom",
     "stack_transform"
    ],
-   "topic": null
+   "topics": []
   },
   "P0525": {
    "sides": [
@@ -5426,7 +5671,7 @@
     "maps",
     "room_snap"
    ],
-   "topic": null
+   "topics": []
   },
   "P0526": {
    "sides": [
@@ -5437,7 +5682,9 @@
     "lights_map",
     "maps"
    ],
-   "topic": null
+   "topics": [
+    "house3d"
+   ]
   },
   "P0527": {
    "sides": [
@@ -5448,7 +5695,7 @@
    "views": [
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0528": {
    "sides": [
@@ -5460,7 +5707,7 @@
     "map_marks",
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0529": {
    "sides": [
@@ -5470,7 +5717,7 @@
    "views": [
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0530": {
    "sides": [
@@ -5480,7 +5727,7 @@
    "views": [
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0531": {
    "sides": [
@@ -5490,7 +5737,7 @@
     "maps",
     "stack_transform"
    ],
-   "topic": null
+   "topics": []
   },
   "P0532": {
    "sides": [
@@ -5501,7 +5748,7 @@
     "radio_map",
     "whatif_placement"
    ],
-   "topic": null
+   "topics": []
   },
   "P0533": {
    "sides": [
@@ -5512,7 +5759,9 @@
    "views": [
     "maps"
    ],
-   "topic": null
+   "topics": [
+    "occupancy"
+   ]
   },
   "P0534": {
    "sides": [
@@ -5523,7 +5772,7 @@
    "views": [
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0535": {
    "sides": [
@@ -5533,7 +5782,7 @@
    "views": [
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0536": {
    "sides": [
@@ -5544,7 +5793,7 @@
     "maps",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0537": {
    "sides": [
@@ -5558,7 +5807,7 @@
     "settings",
     "vacuum_import"
    ],
-   "topic": null
+   "topics": []
   },
   "P0538": {
    "sides": [
@@ -5570,7 +5819,7 @@
     "robovac_link",
     "vacuum_import"
    ],
-   "topic": null
+   "topics": []
   },
   "P0539": {
    "sides": [
@@ -5582,7 +5831,7 @@
     "lights_map",
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0540": {
    "sides": [
@@ -5596,7 +5845,10 @@
     "tips",
     "trial_offer"
    ],
-   "topic": null
+   "topics": [
+    "devices",
+    "settings"
+   ]
   },
   "P0541": {
    "sides": [
@@ -5609,7 +5861,7 @@
     "lights_map",
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0542": {
    "sides": [
@@ -5622,7 +5874,7 @@
     "lights_map",
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0543": {
    "sides": [
@@ -5635,7 +5887,7 @@
     "stack_transform",
     "wall_geom"
    ],
-   "topic": null
+   "topics": []
   },
   "P0544": {
    "sides": [
@@ -5645,7 +5897,7 @@
     "maps",
     "stack_transform"
    ],
-   "topic": null
+   "topics": []
   },
   "P0545": {
    "sides": [
@@ -5655,7 +5907,7 @@
    "views": [
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0546": {
    "sides": [
@@ -5664,7 +5916,7 @@
    "views": [
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0547": {
    "sides": [
@@ -5679,7 +5931,7 @@
     "setup",
     "setup_status"
    ],
-   "topic": null
+   "topics": []
   },
   "P0548": {
    "sides": [
@@ -5692,7 +5944,7 @@
     "tune_save_plan",
     "wizard_build"
    ],
-   "topic": null
+   "topics": []
   },
   "P0549": {
    "sides": [
@@ -5705,7 +5957,9 @@
     "setup",
     "setup_status"
    ],
-   "topic": null
+   "topics": [
+    "setup"
+   ]
   },
   "P0550": {
    "sides": [
@@ -5716,7 +5970,7 @@
     "maps",
     "setup"
    ],
-   "topic": null
+   "topics": []
   },
   "P0551": {
    "sides": [
@@ -5729,7 +5983,7 @@
     "overview",
     "setup"
    ],
-   "topic": null
+   "topics": []
   },
   "P0552": {
    "sides": [
@@ -5740,7 +5994,7 @@
    "views": [
     "ai_wizard"
    ],
-   "topic": null
+   "topics": []
   },
   "P0553": {
    "sides": [
@@ -5753,7 +6007,9 @@
     "ai_wizard_offer",
     "plan_measure"
    ],
-   "topic": null
+   "topics": [
+    "plan_jobs"
+   ]
   },
   "P0554": {
    "sides": [
@@ -5767,7 +6023,9 @@
     "plan_room_shapes",
     "settings"
    ],
-   "topic": null
+   "topics": [
+    "plan_jobs"
+   ]
   },
   "P0555": {
    "sides": [
@@ -5779,7 +6037,9 @@
     "live_aboard_plans",
     "settings"
    ],
-   "topic": null
+   "topics": [
+    "plan_jobs"
+   ]
   },
   "P0556": {
    "sides": [
@@ -5791,7 +6051,9 @@
     "live_aboard_plans",
     "settings"
    ],
-   "topic": null
+   "topics": [
+    "plan_jobs"
+   ]
   },
   "P0557": {
    "sides": [
@@ -5803,7 +6065,9 @@
     "live_aboard_plans",
     "plan_room_shapes"
    ],
-   "topic": null
+   "topics": [
+    "plan_jobs"
+   ]
   },
   "P0558": {
    "sides": [
@@ -5815,7 +6079,7 @@
     "live_aboard_furnish",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0559": {
    "sides": [
@@ -5827,7 +6091,7 @@
     "ai_wizard_offer",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0560": {
    "sides": [
@@ -5838,7 +6102,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0561": {
    "sides": [
@@ -5847,7 +6111,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0562": {
    "sides": [
@@ -5857,7 +6121,7 @@
    "views": [
     "health"
    ],
-   "topic": null
+   "topics": []
   },
   "P0563": {
    "sides": [
@@ -5867,7 +6131,7 @@
    "views": [
     "health"
    ],
-   "topic": null
+   "topics": []
   },
   "P0564": {
    "sides": [
@@ -5878,7 +6142,9 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": [
+    "model"
+   ]
   },
   "P0565": {
    "sides": [
@@ -5890,7 +6156,7 @@
     "fabric_compass",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0566": {
    "sides": [
@@ -5898,21 +6164,21 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0567": {
    "sides": [
     "engine"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0568": {
    "sides": [
     "engine"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0569": {
    "sides": [
@@ -5920,7 +6186,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0570": {
    "sides": [
@@ -5928,7 +6194,9 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": [
+    "movement"
+   ]
   },
   "P0571": {
    "sides": [
@@ -5936,7 +6204,9 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": [
+    "lost_and_found"
+   ]
   },
   "P0572": {
    "sides": [
@@ -5945,7 +6215,9 @@
     "client"
    ],
    "views": [],
-   "topic": null
+   "topics": [
+    "settings"
+   ]
   },
   "P0573": {
    "sides": [
@@ -5953,7 +6225,9 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": [
+    "alerts"
+   ]
   },
   "P0574": {
    "sides": [
@@ -5961,7 +6235,9 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": [
+    "guests"
+   ]
   },
   "P0575": {
    "sides": [
@@ -5972,7 +6248,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0576": {
    "sides": [
@@ -5983,7 +6259,7 @@
    "views": [
     "manage"
    ],
-   "topic": null
+   "topics": []
   },
   "P0577": {
    "sides": [
@@ -5991,7 +6267,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0578": {
    "sides": [
@@ -5999,7 +6275,12 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": [
+    "build",
+    "devices",
+    "room_tags",
+    "status"
+   ]
   },
   "P0579": {
    "sides": [
@@ -6007,7 +6288,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0580": {
    "sides": [
@@ -6015,7 +6296,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0581": {
    "sides": [
@@ -6026,7 +6307,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0582": {
    "sides": [
@@ -6037,7 +6318,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0583": {
    "sides": [
@@ -6048,7 +6329,7 @@
    "views": [
     "device_name"
    ],
-   "topic": null
+   "topics": []
   },
   "P0584": {
    "sides": [
@@ -6058,7 +6339,7 @@
    "views": [
     "device_name"
    ],
-   "topic": null
+   "topics": []
   },
   "P0585": {
    "sides": [
@@ -6069,7 +6350,7 @@
    "views": [
     "calibration"
    ],
-   "topic": null
+   "topics": []
   },
   "P0586": {
    "sides": [
@@ -6081,7 +6362,7 @@
     "held_objects",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0587": {
    "sides": [
@@ -6089,7 +6370,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0588": {
    "sides": [
@@ -6097,7 +6378,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0589": {
    "sides": [
@@ -6108,7 +6389,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0590": {
    "sides": [
@@ -6119,7 +6400,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0591": {
    "sides": [
@@ -6130,7 +6411,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0592": {
    "sides": [
@@ -6142,7 +6423,7 @@
     "person_home",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0593": {
    "sides": [
@@ -6153,7 +6434,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0594": {
    "sides": [
@@ -6163,7 +6444,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0595": {
    "sides": [
@@ -6171,7 +6452,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0596": {
    "sides": [
@@ -6182,7 +6463,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0597": {
    "sides": [
@@ -6193,7 +6474,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0598": {
    "sides": [
@@ -6206,7 +6487,7 @@
     "purelive",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0599": {
    "sides": [
@@ -6214,7 +6495,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0600": {
    "sides": [
@@ -6225,7 +6506,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0601": {
    "sides": [
@@ -6233,7 +6514,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0602": {
    "sides": [
@@ -6241,7 +6522,9 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": [
+    "model"
+   ]
   },
   "P0603": {
    "sides": [
@@ -6249,7 +6532,9 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": [
+    "occupancy"
+   ]
   },
   "P0604": {
    "sides": [
@@ -6260,7 +6545,9 @@
    "views": [
     "status_dot"
    ],
-   "topic": null
+   "topics": [
+    "status"
+   ]
   },
   "P0605": {
    "sides": [
@@ -6268,7 +6555,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0606": {
    "sides": [
@@ -6278,7 +6565,9 @@
    "views": [
     "release_notes"
    ],
-   "topic": null
+   "topics": [
+    "build"
+   ]
   },
   "P0607": {
    "sides": [
@@ -6287,7 +6576,7 @@
    "views": [
     "editions"
    ],
-   "topic": null
+   "topics": []
   },
   "P0608": {
    "sides": [
@@ -6296,7 +6585,7 @@
    "views": [
     "focus"
    ],
-   "topic": null
+   "topics": []
   },
   "P0609": {
    "sides": [
@@ -6305,7 +6594,9 @@
     "client"
    ],
    "views": [],
-   "topic": null
+   "topics": [
+    "settings"
+   ]
   },
   "P0610": {
    "sides": [
@@ -6318,7 +6609,14 @@
     "parts",
     "push_subscription"
    ],
-   "topic": null
+   "topics": [
+    "build",
+    "devices",
+    "maps",
+    "model",
+    "settings",
+    "status"
+   ]
   },
   "P0611": {
    "sides": [
@@ -6327,14 +6625,14 @@
    "views": [
     "status_dot"
    ],
-   "topic": null
+   "topics": []
   },
   "P0612": {
    "sides": [
     "client"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0613": {
    "sides": [
@@ -6343,7 +6641,7 @@
    "views": [
     "purelive"
    ],
-   "topic": null
+   "topics": []
   },
   "P0614": {
    "sides": [
@@ -6354,7 +6652,7 @@
     "i18n",
     "training"
    ],
-   "topic": null
+   "topics": []
   },
   "P0615": {
    "sides": [
@@ -6372,7 +6670,7 @@
     "unsaved",
     "util_html"
    ],
-   "topic": null
+   "topics": []
   },
   "P0616": {
    "sides": [
@@ -6383,7 +6681,7 @@
     "device_name",
     "evidence_diagram"
    ],
-   "topic": null
+   "topics": []
   },
   "P0617": {
    "sides": [
@@ -6396,7 +6694,7 @@
     "receiver_room",
     "whos_where"
    ],
-   "topic": null
+   "topics": []
   },
   "P0618": {
    "sides": [
@@ -6414,7 +6712,7 @@
     "room_color",
     "room_spot"
    ],
-   "topic": null
+   "topics": []
   },
   "P0619": {
    "sides": [
@@ -6425,7 +6723,7 @@
     "held_objects",
     "overview"
    ],
-   "topic": null
+   "topics": []
   },
   "P0620": {
    "sides": [
@@ -6437,7 +6735,9 @@
     "occupancy",
     "overview"
    ],
-   "topic": null
+   "topics": [
+    "occupancy"
+   ]
   },
   "P0621": {
    "sides": [
@@ -6449,7 +6749,9 @@
     "location_health",
     "tips"
    ],
-   "topic": null
+   "topics": [
+    "setup"
+   ]
   },
   "P0622": {
    "sides": [
@@ -6463,7 +6765,9 @@
     "setup_status",
     "wizard_build"
    ],
-   "topic": null
+   "topics": [
+    "setup"
+   ]
   },
   "P0623": {
    "sides": [
@@ -6475,7 +6779,7 @@
     "pan_zoom",
     "purelive"
    ],
-   "topic": null
+   "topics": []
   },
   "P0624": {
    "sides": [
@@ -6487,7 +6791,10 @@
     "device_name",
     "follow"
    ],
-   "topic": null
+   "topics": [
+    "alerts",
+    "movement"
+   ]
   },
   "P0625": {
    "sides": [
@@ -6499,7 +6806,7 @@
     "follow",
     "locate"
    ],
-   "topic": null
+   "topics": []
   },
   "P0626": {
    "sides": [
@@ -6512,7 +6819,9 @@
     "held_objects",
     "objects"
    ],
-   "topic": null
+   "topics": [
+    "lost_and_found"
+   ]
   },
   "P0627": {
    "sides": [
@@ -6523,7 +6832,9 @@
     "held_objects",
     "presence"
    ],
-   "topic": null
+   "topics": [
+    "room_tags"
+   ]
   },
   "P0628": {
    "sides": [
@@ -6537,7 +6848,7 @@
     "status_dot",
     "switched_off"
    ],
-   "topic": null
+   "topics": []
   },
   "P0629": {
    "sides": [
@@ -6551,7 +6862,9 @@
     "rooms",
     "wizard_build"
    ],
-   "topic": null
+   "topics": [
+    "model"
+   ]
   },
   "P0630": {
    "sides": [
@@ -6564,7 +6877,9 @@
     "guests",
     "settings"
    ],
-   "topic": null
+   "topics": [
+    "guests"
+   ]
   },
   "P0631": {
    "sides": [
@@ -6578,7 +6893,7 @@
     "phone_card",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0632": {
    "sides": [
@@ -6590,7 +6905,7 @@
     "data_table",
     "insights"
    ],
-   "topic": null
+   "topics": []
   },
   "P0633": {
    "sides": [
@@ -6601,7 +6916,7 @@
     "busy_times",
     "editions"
    ],
-   "topic": null
+   "topics": []
   },
   "P0634": {
    "sides": [
@@ -6613,7 +6928,9 @@
     "history",
     "manage"
    ],
-   "topic": null
+   "topics": [
+    "movement"
+   ]
   },
   "P0635": {
    "sides": [
@@ -6623,7 +6940,7 @@
     "debug",
     "events"
    ],
-   "topic": null
+   "topics": []
   },
   "P0636": {
    "sides": [
@@ -6631,7 +6948,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0637": {
    "sides": [
@@ -6639,7 +6956,9 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": [
+    "settings"
+   ]
   },
   "P0638": {
    "sides": [
@@ -6648,7 +6967,9 @@
     "client"
    ],
    "views": [],
-   "topic": null
+   "topics": [
+    "settings"
+   ]
   },
   "P0639": {
    "sides": [
@@ -6656,7 +6977,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0640": {
    "sides": [
@@ -6664,7 +6985,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0641": {
    "sides": [
@@ -6672,7 +6993,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0642": {
    "sides": [
@@ -6680,7 +7001,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0643": {
    "sides": [
@@ -6688,7 +7009,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0644": {
    "sides": [
@@ -6700,7 +7021,7 @@
     "calibration",
     "maps"
    ],
-   "topic": null
+   "topics": []
   },
   "P0645": {
    "sides": [
@@ -6710,7 +7031,9 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": [
+    "settings"
+   ]
   },
   "P0646": {
    "sides": [
@@ -6720,7 +7043,7 @@
     "focus",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0647": {
    "sides": [
@@ -6731,7 +7054,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0648": {
    "sides": [
@@ -6741,7 +7064,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0649": {
    "sides": [
@@ -6753,7 +7076,7 @@
     "editions",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0650": {
    "sides": [
@@ -6763,7 +7086,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0651": {
    "sides": [
@@ -6772,7 +7095,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0652": {
    "sides": [
@@ -6781,7 +7104,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0653": {
    "sides": [
@@ -6792,7 +7115,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0654": {
    "sides": [
@@ -6803,7 +7126,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0655": {
    "sides": [
@@ -6814,7 +7137,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0656": {
    "sides": [
@@ -6825,7 +7148,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0657": {
    "sides": [
@@ -6836,7 +7159,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0658": {
    "sides": [
@@ -6845,7 +7168,7 @@
     "client"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0659": {
    "sides": [
@@ -6856,7 +7179,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0660": {
    "sides": [
@@ -6864,7 +7187,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0661": {
    "sides": [
@@ -6873,7 +7196,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0662": {
    "sides": [
@@ -6884,7 +7207,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0663": {
    "sides": [
@@ -6893,7 +7216,7 @@
     "client"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0664": {
    "sides": [
@@ -6904,7 +7227,7 @@
    "views": [
     "whos_where"
    ],
-   "topic": null
+   "topics": []
   },
   "P0665": {
    "sides": [
@@ -6912,7 +7235,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0666": {
    "sides": [
@@ -6923,7 +7246,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0667": {
    "sides": [
@@ -6931,7 +7254,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0668": {
    "sides": [
@@ -6943,7 +7266,7 @@
     "editions",
     "tips"
    ],
-   "topic": null
+   "topics": []
   },
   "P0669": {
    "sides": [
@@ -6954,7 +7277,7 @@
     "settings",
     "tips"
    ],
-   "topic": null
+   "topics": []
   },
   "P0670": {
    "sides": [
@@ -6965,7 +7288,7 @@
     "settings",
     "tips"
    ],
-   "topic": null
+   "topics": []
   },
   "P0671": {
    "sides": [
@@ -6976,7 +7299,7 @@
    "views": [
     "tips"
    ],
-   "topic": null
+   "topics": []
   },
   "P0672": {
    "sides": [
@@ -6987,7 +7310,7 @@
    "views": [
     "first_question"
    ],
-   "topic": null
+   "topics": []
   },
   "P0673": {
    "sides": [
@@ -6996,7 +7319,7 @@
    "views": [
     "first_question"
    ],
-   "topic": null
+   "topics": []
   },
   "P0674": {
    "sides": [
@@ -7008,7 +7331,7 @@
     "first_question",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0675": {
    "sides": [
@@ -7019,7 +7342,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0676": {
    "sides": [
@@ -7029,7 +7352,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0677": {
    "sides": [
@@ -7040,7 +7363,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0678": {
    "sides": [
@@ -7050,7 +7373,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0679": {
    "sides": [
@@ -7061,7 +7384,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0680": {
    "sides": [
@@ -7070,7 +7393,7 @@
     "client"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0681": {
    "sides": [
@@ -7081,7 +7404,7 @@
    "views": [
     "ui_error"
    ],
-   "topic": null
+   "topics": []
   },
   "P0682": {
    "sides": [
@@ -7089,7 +7412,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0683": {
    "sides": [
@@ -7099,7 +7422,7 @@
    "views": [
     "editions"
    ],
-   "topic": null
+   "topics": []
   },
   "P0684": {
    "sides": [
@@ -7107,7 +7430,7 @@
     "client"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0685": {
    "sides": [
@@ -7117,7 +7440,7 @@
    "views": [
     "installbase"
    ],
-   "topic": null
+   "topics": []
   },
   "P0686": {
    "sides": [
@@ -7129,7 +7452,7 @@
     "settings",
     "trial_offer"
    ],
-   "topic": null
+   "topics": []
   },
   "P0687": {
    "sides": [
@@ -7140,7 +7463,7 @@
     "settings",
     "tester_signup"
    ],
-   "topic": null
+   "topics": []
   },
   "P0688": {
    "sides": [
@@ -7150,7 +7473,7 @@
    "views": [
     "tester_signup"
    ],
-   "topic": null
+   "topics": []
   },
   "P0689": {
    "sides": [
@@ -7160,7 +7483,7 @@
    "views": [
     "tester_signup"
    ],
-   "topic": null
+   "topics": []
   },
   "P0690": {
    "sides": [
@@ -7171,7 +7494,7 @@
     "pro_invite",
     "tester_signup"
    ],
-   "topic": null
+   "topics": []
   },
   "P0691": {
    "sides": [
@@ -7183,7 +7506,7 @@
     "editions",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0692": {
    "sides": [
@@ -7194,7 +7517,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0693": {
    "sides": [
@@ -7204,7 +7527,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0694": {
    "sides": [
@@ -7216,7 +7539,7 @@
     "settings",
     "trial_offer"
    ],
-   "topic": null
+   "topics": []
   },
   "P0695": {
    "sides": [
@@ -7226,7 +7549,7 @@
    "views": [
     "trial_offer"
    ],
-   "topic": null
+   "topics": []
   },
   "P0696": {
    "sides": [
@@ -7238,7 +7561,7 @@
     "editions",
     "trial_end"
    ],
-   "topic": null
+   "topics": []
   },
   "P0697": {
    "sides": [
@@ -7248,7 +7571,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0698": {
    "sides": [
@@ -7260,7 +7583,7 @@
     "focus",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0699": {
    "sides": [
@@ -7268,7 +7591,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0700": {
    "sides": [
@@ -7279,7 +7602,7 @@
    "views": [
     "editions"
    ],
-   "topic": null
+   "topics": []
   },
   "P0701": {
    "sides": [
@@ -7291,7 +7614,7 @@
     "editions",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0702": {
    "sides": [
@@ -7302,7 +7625,7 @@
    "views": [
     "editions"
    ],
-   "topic": null
+   "topics": []
   },
   "P0703": {
    "sides": [
@@ -7313,7 +7636,7 @@
     "editions",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0704": {
    "sides": [
@@ -7324,7 +7647,7 @@
     "pro_invite",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0705": {
    "sides": [
@@ -7335,7 +7658,7 @@
    "views": [
     "pro_invite"
    ],
-   "topic": null
+   "topics": []
   },
   "P0706": {
    "sides": [
@@ -7346,7 +7669,7 @@
    "views": [
     "editions"
    ],
-   "topic": null
+   "topics": []
   },
   "P0707": {
    "sides": [
@@ -7357,7 +7680,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0708": {
    "sides": [
@@ -7369,7 +7692,7 @@
     "editions",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0709": {
    "sides": [
@@ -7380,7 +7703,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0710": {
    "sides": [
@@ -7391,7 +7714,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0711": {
    "sides": [
@@ -7402,7 +7725,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0712": {
    "sides": [
@@ -7414,7 +7737,7 @@
     "editions",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0713": {
    "sides": [
@@ -7425,7 +7748,7 @@
    "views": [
     "c4local"
    ],
-   "topic": null
+   "topics": []
   },
   "P0714": {
    "sides": [
@@ -7436,7 +7759,7 @@
    "views": [
     "manage"
    ],
-   "topic": null
+   "topics": []
   },
   "P0715": {
    "sides": [
@@ -7446,7 +7769,7 @@
    "views": [
     "manage"
    ],
-   "topic": null
+   "topics": []
   },
   "P0716": {
    "sides": [
@@ -7456,7 +7779,7 @@
    "views": [
     "manage"
    ],
-   "topic": null
+   "topics": []
   },
   "P0717": {
    "sides": [
@@ -7464,7 +7787,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0718": {
    "sides": [
@@ -7474,7 +7797,7 @@
    "views": [
     "manage"
    ],
-   "topic": null
+   "topics": []
   },
   "P0719": {
    "sides": [
@@ -7482,7 +7805,7 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0720": {
    "sides": [
@@ -7492,7 +7815,7 @@
    "views": [
     "manage"
    ],
-   "topic": null
+   "topics": []
   },
   "P0721": {
    "sides": [
@@ -7500,14 +7823,14 @@
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0722": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0723": {
    "sides": [
@@ -7519,7 +7842,9 @@
     "editions",
     "release_notes"
    ],
-   "topic": null
+   "topics": [
+    "build"
+   ]
   },
   "P0724": {
    "sides": [
@@ -7528,7 +7853,7 @@
    "views": [
     "release_notes"
    ],
-   "topic": null
+   "topics": []
   },
   "P0725": {
    "sides": [
@@ -7537,7 +7862,7 @@
    "views": [
     "training"
    ],
-   "topic": null
+   "topics": []
   },
   "P0726": {
    "sides": [
@@ -7546,7 +7871,7 @@
    "views": [
     "training"
    ],
-   "topic": null
+   "topics": []
   },
   "P0727": {
    "sides": [
@@ -7555,7 +7880,7 @@
    "views": [
     "training"
    ],
-   "topic": null
+   "topics": []
   },
   "P0728": {
    "sides": [
@@ -7564,7 +7889,7 @@
    "views": [
     "i18n"
    ],
-   "topic": null
+   "topics": []
   },
   "P0729": {
    "sides": [
@@ -7573,7 +7898,7 @@
    "views": [
     "i18n"
    ],
-   "topic": null
+   "topics": []
   },
   "P0730": {
    "sides": [
@@ -7582,14 +7907,14 @@
    "views": [
     "i18n"
    ],
-   "topic": null
+   "topics": []
   },
   "P0731": {
    "sides": [
     "bridge"
    ],
    "views": [],
-   "topic": null
+   "topics": []
   },
   "P0732": {
    "sides": [
@@ -7601,7 +7926,7 @@
     "overview",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0733": {
    "sides": [
@@ -7613,7 +7938,7 @@
     "lights_map",
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0734": {
    "sides": [
@@ -7623,7 +7948,7 @@
    "views": [
     "settings"
    ],
-   "topic": null
+   "topics": []
   },
   "P0735": {
    "sides": [
@@ -7634,7 +7959,7 @@
    "views": [
     "setup_status"
    ],
-   "topic": null
+   "topics": []
   }
  }
 }

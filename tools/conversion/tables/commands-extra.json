@@ -47,6 +47,22 @@
   "ws_vacuum.py": "bridge"
  },
  "overrides": {
+  "padspan_ha/adaptive_fingerprints_get": {
+   "why": "The Overview asks for it once, when a radio map overlay is on. No timer repeats it",
+   "fate": "command"
+  },
+  "padspan_ha/adaptive_status_get": {
+   "why": "Settings asks for it when the page draws. No timer repeats it",
+   "fate": "command"
+  },
+  "padspan_ha/adverts_held": {
+   "why": "It lists what the topic devices leaves out, and section 6 gives that list to a paged command. No timer repeats it",
+   "fate": "command"
+  },
+  "padspan_ha/ai_usage_get": {
+   "why": "Settings asks for it when the page draws. No timer repeats it",
+   "fate": "command"
+  },
   "padspan_ha/ai_wizard_check_claude": {
    "why": "The check asks the AI, which counts as a use of AI credit",
    "class": "act"
@@ -54,6 +70,18 @@
   "padspan_ha/auto_diagnostics": {
    "why": "It runs the health checks when a person asks, and it returns their result",
    "class": "read",
+   "fate": "command"
+  },
+  "padspan_ha/bright_import_status": {
+   "why": "Health asks for it when the page draws. No timer repeats it",
+   "fate": "command"
+  },
+  "padspan_ha/c4local_status": {
+   "why": "A card asks for it once for each page load. No timer repeats it",
+   "fate": "command"
+  },
+  "padspan_ha/calibration_beacon_profiles": {
+   "why": "Manage asks for it once, and again at the button Refresh Profiles. No timer repeats it",
    "fate": "command"
   },
   "padspan_ha/calibration_compute_model": {
@@ -76,6 +104,10 @@
    "why": "It returns how PadSpan knows one device",
    "class": "read"
   },
+  "padspan_ha/device_registry_list": {
+   "why": "The registry card asks for it when it draws, and after an act on the card. No timer repeats it",
+   "fate": "command"
+  },
   "padspan_ha/emergency_force_off": {
    "why": "It turns each emergency light off",
    "class": "act"
@@ -89,12 +121,17 @@
    "class": "act"
   },
   "padspan_ha/energy_spikes": {
-   "why": "It returns who was home at the power spikes",
-   "class": "read"
+   "why": "It returns who was home at the power spikes. A person asks for it with a button. No timer repeats it",
+   "class": "read",
+   "fate": "command"
   },
   "padspan_ha/espresense_companion_import": {
    "why": "It reads the ESPresense Companion over the network",
    "side": "bridge"
+  },
+  "padspan_ha/fabric_health": {
+   "why": "Health asks for it when the page draws and at a button, and it computes a report on the whole model. No timer repeats it",
+   "fate": "command"
   },
   "padspan_ha/fabric_resync": {
    "why": "It builds the receiver entries again",
@@ -122,6 +159,10 @@
    "side": "bridge",
    "fate": "command"
   },
+  "padspan_ha/forensics_stats": {
+   "why": "Settings asks for it when the page draws. No timer repeats it",
+   "fate": "command"
+  },
   "padspan_ha/ha_entities_audit": {
    "why": "It audits Home Assistant's entities",
    "side": "bridge"
@@ -135,12 +176,17 @@
    "class": "act"
   },
   "padspan_ha/house3d_models": {
-   "why": "It returns each imported library's catalog",
-   "class": "read"
+   "why": "It returns each imported library's catalog. A person asks for it with a button. No timer repeats it",
+   "class": "read",
+   "fate": "command"
   },
   "padspan_ha/house3d_robot_floors": {
    "why": "The manual says that it stores nothing",
    "class": "read"
+  },
+  "padspan_ha/house3d_stairs_plans": {
+   "why": "A person asks for it with a menu item. No timer repeats it",
+   "fate": "command"
   },
   "padspan_ha/house3d_stairs_read": {
    "why": "It asks the AI Task, which reaches the network and counts as a use of AI credit",
@@ -169,6 +215,10 @@
    "class": "act",
    "side": "bridge"
   },
+  "padspan_ha/lights_follow_get": {
+   "why": "A Settings card asks for it when it draws. No timer repeats it",
+   "fate": "command"
+  },
   "padspan_ha/live_snapshot": {
    "why": "Each screen repeats it every 5s. Its data is what the topics carry",
    "class": "read",
@@ -181,6 +231,10 @@
   "padspan_ha/lost_and_found_get": {
    "why": "The engine owns the last room of each device",
    "side": "engine"
+  },
+  "padspan_ha/maps_image_urls": {
+   "why": "It returns signed links for one user, and section 6 gives a signed link by a command. No timer repeats it",
+   "fate": "command"
   },
   "padspan_ha/maps_revert_extend": {
    "why": "It undoes a canvas extension of a map",
@@ -208,12 +262,14 @@
    "fate": "topic"
   },
   "padspan_ha/movement_history_get": {
-   "why": "The engine owns the movement history",
-   "side": "engine"
+   "why": "The engine owns the movement history. Follow repeats it every 30s while a device is selected",
+   "side": "engine",
+   "fate": "topic"
   },
   "padspan_ha/my_apple_devices": {
-   "why": "It returns the signed-in user's own phones",
-   "class": "read"
+   "why": "It returns the signed-in user's own phones. It returns the calling user's own phones, and a stream holds no data of one user. No timer repeats it",
+   "class": "read",
+   "fate": "command"
   },
   "padspan_ha/notify_test": {
    "why": "It sends a test notification",
@@ -223,6 +279,30 @@
    "why": "It removes one device from the smoothed state",
    "class": "act"
   },
+  "padspan_ha/object_label_list": {
+   "why": "Two screens ask for it once each. No timer repeats it",
+   "fate": "command"
+  },
+  "padspan_ha/objects_held": {
+   "why": "It lists what the topic devices leaves out, and section 6 gives that list to a paged command. No timer repeats it",
+   "fate": "command"
+  },
+  "padspan_ha/plan_ai_plans": {
+   "why": "The Plans tool asks for it when it opens, and at Read again. No timer repeats it",
+   "fate": "command"
+  },
+  "padspan_ha/plan_ai_rejects_get": {
+   "why": "A person asks for it with a button. No timer repeats it",
+   "fate": "command"
+  },
+  "padspan_ha/plan_ai_sessions_get": {
+   "why": "Settings asks for it when the page draws. No timer repeats it",
+   "fate": "command"
+  },
+  "padspan_ha/plan_ai_status": {
+   "why": "The Plans tool repeats it every 3s while a plan read runs",
+   "fate": "topic"
+  },
   "padspan_ha/plan_ai_verdict": {
    "why": "It stores a person's verdict on a suggestion",
    "class": "act"
@@ -231,13 +311,42 @@
    "why": "It asks the AI Task again",
    "class": "act"
   },
+  "padspan_ha/plan_build_rooms_status": {
+   "why": "The Plans tool repeats it every 3s, and the helper every 4s, while a rooms read runs",
+   "fate": "topic"
+  },
+  "padspan_ha/plan_build_scale_status": {
+   "why": "The helper repeats it every 4s while a scale read runs",
+   "fate": "topic"
+  },
+  "padspan_ha/plan_build_status": {
+   "why": "The Plans tool repeats it every 3s while a line-up read runs",
+   "fate": "topic"
+  },
   "padspan_ha/plan_build_verdict": {
    "why": "It stores a person's verdict on an item",
    "class": "act"
   },
+  "padspan_ha/plan_carry_list": {
+   "why": "Mapping asks for it when the placement of a plan changed. No timer repeats it",
+   "fate": "command"
+  },
+  "padspan_ha/power_teams_get": {
+   "why": "A card asks for it when it opens, and before a save. No timer repeats it",
+   "fate": "command"
+  },
+  "padspan_ha/private_ble_status": {
+   "why": "A card asks for it when it opens, and after an act. No timer repeats it",
+   "fate": "command"
+  },
+  "padspan_ha/propagation_health": {
+   "why": "QA asks for it when the page draws, and it computes a report on the whole model. No timer repeats it",
+   "fate": "command"
+  },
   "padspan_ha/quiet_errors": {
-   "why": "It returns the errors that PadSpan handled quietly",
-   "class": "read"
+   "why": "It returns the errors that PadSpan handled quietly. Diagnostics asks for it when the page draws, and at Check again. No timer repeats it",
+   "class": "read",
+   "fate": "command"
   },
   "padspan_ha/receivers_to_rooms": {
    "why": "It puts receivers into their rooms, unless the field dry_run is set",
@@ -280,6 +389,10 @@
    "why": "It returns which rooms are drawn over each other",
    "class": "read"
   },
+  "padspan_ha/screens_list": {
+   "why": "A Settings card asks for it when it draws, and at Refresh. No timer repeats it",
+   "fate": "command"
+  },
   "padspan_ha/settings_set": {
    "why": "The bridge takes its own keys out of a save and relays the rest to the engine",
    "side": "engine"
@@ -296,17 +409,30 @@
    "why": "It returns the solver's state, which the status topic carries",
    "side": "engine"
   },
+  "padspan_ha/store_backup_list": {
+   "why": "The backup card asks for it when it draws, and after an act. No timer repeats it",
+   "fate": "command"
+  },
   "padspan_ha/subzone_from_piece": {
    "why": "It makes a sub-zone over a furniture piece",
    "class": "act"
+  },
+  "padspan_ha/subzones_list": {
+   "why": "A person opens the Sub-zones tool. No timer repeats it",
+   "fate": "command"
   },
   "padspan_ha/suspend_databases": {
    "why": "It suspends the engine's learned data",
    "side": "engine"
   },
   "padspan_ha/system_critics": {
-   "why": "It returns Health's list of problems",
-   "class": "read"
+   "why": "It returns Health's list of problems. Health asks for it when the page draws and at Check again, and it computes a report on the whole model. No timer repeats it",
+   "class": "read",
+   "fate": "command"
+  },
+  "padspan_ha/tags_status": {
+   "why": "Settings asks for it when the page draws. No timer repeats it",
+   "fate": "command"
   },
   "padspan_ha/telemetry_event": {
    "why": "It counts one event for the usage report",
@@ -316,18 +442,28 @@
    "why": "It announces a message in a room",
    "class": "act"
   },
+  "padspan_ha/tell_status": {
+   "why": "A sheet asks for it when it opens. Part of its answer is the calling user's own messages, and a stream holds no data of one user. No timer repeats it",
+   "fate": "command"
+  },
+  "padspan_ha/tester_status": {
+   "why": "Settings asks for it once. No timer repeats it",
+   "fate": "command"
+  },
   "padspan_ha/traceback_get": {
    "why": "The engine owns the Traceback history",
    "side": "engine"
   },
   "padspan_ha/traceback_objects": {
-   "why": "It returns the devices in the Traceback history, which the engine owns",
+   "why": "It returns the devices in the Traceback history, which the engine owns. Traceback asks for it when a person chooses a range. No timer repeats it",
    "class": "read",
-   "side": "engine"
+   "side": "engine",
+   "fate": "command"
   },
   "padspan_ha/trial_end_used": {
-   "why": "Its name holds the word end, and it returns what the home used with Pro",
-   "class": "read"
+   "why": "Its name holds the word end, and it returns what the home used with Pro. A card asks for it once for each page load. No timer repeats it",
+   "class": "read",
+   "fate": "command"
   },
   "padspan_ha/trial_start": {
    "why": "The licence belongs to the bridge",
@@ -337,13 +473,22 @@
    "why": "It works a value out and returns it, and Set keeps it",
    "class": "read"
   },
+  "padspan_ha/tx_strength_get": {
+   "why": "A row asks for it once, when it draws. No timer repeats it",
+   "fate": "command"
+  },
   "padspan_ha/unsuspend_databases": {
    "why": "It ends the suspension of the engine's learned data",
    "side": "engine"
   },
   "padspan_ha/vacation_lights": {
-   "why": "It returns the lights that Vacation Mode switches",
-   "class": "read"
+   "why": "It returns the lights that Vacation Mode switches. A person opens the options of Vacation Mode. No timer repeats it",
+   "class": "read",
+   "fate": "command"
+  },
+  "padspan_ha/vacuum_robot_status": {
+   "why": "The robot card repeats it every 3s while the card is open",
+   "fate": "topic"
   },
   "padspan_ha/vacuum_run_confirm": {
    "why": "It puts held stops into the calibration",
@@ -362,8 +507,9 @@
    "class": "act"
   },
   "padspan_ha/wled_devices": {
-   "why": "It returns each WLED device that Home Assistant knows",
-   "class": "read"
+   "why": "It returns each WLED device that Home Assistant knows. The team card asks for it when it opens, and after a change. No timer repeats it",
+   "class": "read",
+   "fate": "command"
   },
   "padspan_ha/wled_identify": {
    "why": "It flashes one segment of a WLED device",
@@ -388,6 +534,10 @@
   "padspan_ha/wled_team_mode": {
    "why": "It sets how a team of WLED devices runs",
    "class": "act"
+  },
+  "padspan_ha/wled_teams_get": {
+   "why": "The team card asks for it when it opens, and after a change. No timer repeats it",
+   "fate": "command"
   }
  }
 }
