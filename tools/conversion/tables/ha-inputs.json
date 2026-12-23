@@ -6,7 +6,7 @@
   "data": 299,
   "other": 3,
   "registries": 25,
-  "runtime": 87,
+  "runtime": 89,
   "states": 48,
   "storage": 27,
   "types": 51
@@ -231,6 +231,16 @@
    },
    "hass": {
     "hass.data.setdefault": 1
+   }
+  },
+  "custom_components/padspan_ha/fabric_process.py": {
+   "side": "engine",
+   "groups": {
+    "runtime": 2
+   },
+   "imports": {},
+   "hass": {
+    "hass.async_add_executor_job": 2
    }
   },
   "custom_components/padspan_ha/fabric_refresh.py": {
