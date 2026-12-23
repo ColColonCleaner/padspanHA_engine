@@ -134,11 +134,11 @@ def test_a_private_name_of_the_object_changes_too() -> None:
               '\n'
               '    def entries(self):\n'
               '        own = self._hass.data.get("x")\n'
-              '        return own, self._hass.config_entries.async_entries("mobile_app"), getattr(self, "_hass", None)\n')
+              '        return own, self._hass.services.async_call("light", "turn_on"), getattr(self, "_hass", None)\n')
     text, changed, by_hand = tool.rename(source)
     assert "self._engine = engine\n" in text and 'self._engine.data.get("x")' in text and "_hass" not in text.replace('"_hass"', "")
     assert changed == [2, 3, 6, 7]
-    assert by_hand == [(7, "_engine.config_entries is nothing that an Engine gives"),
+    assert by_hand == [(7, "_engine.services is nothing that an Engine gives"),
                        (7, 'the text "_hass" may name the attribute, which is `_engine` now')]
     with pytest.raises(tool.Refused):
         tool.rename("class A:\n    def __init__(self, hass):\n        self._engine = hass\n")

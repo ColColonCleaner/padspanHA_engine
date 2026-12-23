@@ -146,6 +146,36 @@ def test_an_input_message_reaches_its_view_and_each_view_reads_the_contracts_key
         assert set(view_class.__slots__) == set(keys), f"{view_class.__name__} and the contract name other keys"
 
 
+def test_a_config_entry_reaches_the_engine_with_the_contracts_few_facts_and_never_with_a_secret(engine) -> None:
+    """A config entry of Home Assistant holds secrets. The bridge sends none of them. This case sends them all the
+    same, as a fault on the other side would, and reads what the engine keeps."""
+    sent = {"entries": [
+        {"entry_id": "entry-app", "domain": "mobile_app", "title": "Example Phone",
+         "data": {"model": "Example Model", "manufacturer": "Example Maker", "os_name": "Example OS", "webhook_id": "a webhook id",
+                  "secret": "a secret", "cloudhook_url": "an address", "app_data": {"irk": "a key"}}},
+        {"entry_id": "entry-key", "domain": "private_ble_device", "title": "Example Phone key", "data": {"irk": "a key"}},
+        {"entry_id": "entry-other", "domain": "example_cloud", "title": "Example Cloud", "data": {"token": "a token"}},
+        {"domain": "mobile_app", "title": "no entry id"},
+        "no object",
+    ]}
+    assert ha_views.apply_input(engine, "config_entries", sent)
+    apps = engine.config_entries.async_entries("mobile_app")
+    assert [(e.entry_id, e.domain, e.title) for e in apps] == [("entry-app", "mobile_app", "Example Phone")]
+    assert apps[0].data == {"model": "Example Model", "manufacturer": "Example Maker", "os_name": "Example OS"}
+    keys = engine.config_entries.async_entries("private_ble_device")
+    assert [e.entry_id for e in keys] == ["entry-key"] and keys[0].data == {}, "a phone key reached the engine through a config entry"
+    assert engine.config_entries.async_entries("example_cloud") == [], "an entry of a domain that the contract does not name was kept"
+    assert sorted(e.entry_id for e in engine.config_entries.async_entries()) == ["entry-app", "entry-key"]
+    # Nothing of the sent secrets is anywhere in what the view holds.
+    held = repr([(e.entry_id, e.domain, e.title, e.data) for e in engine.config_entries.async_entries()])
+    for secret in ("a webhook id", "a secret", "an address", "a key", "a token"):
+        assert secret not in held, f"{secret!r} is in the engine's view"
+    assert set(ha_views.ConfigEntry.__slots__) == set(messages.CONFIG_ENTRY_KEYS)
+    assert set(messages.CONFIG_ENTRY_DATA) == {"mobile_app", "private_ble_device"} and messages.CONFIG_ENTRY_DATA["private_ble_device"] == ()
+    # A message is whole.
+    assert ha_views.apply_input(engine, "config_entries", {"entries": []}) and engine.config_entries.async_entries() == []
+
+
 def test_the_legacy_readers_of_a_device_read_the_engines_view(engine) -> None:
     engine.devices.replace(DEVICES)
     devices = util.ha_devices(ha_views.device_registry.async_get(engine))

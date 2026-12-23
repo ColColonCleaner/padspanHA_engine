@@ -239,6 +239,7 @@ class Input:
 
 
 INPUT_KINDS = ("home", "areas", "phone_keys", "entity_states", "bridge_settings", "features", "receivers", "devices", "entities",
+               "config_entries",
                "ripple")
 # The keys of the input of the kind `home`: Home Assistant's own settings, as the Init message holds them at the
 # engine's start. The bridge sends the kind when one of them changes.
@@ -251,18 +252,30 @@ PHONE_KEYS_KEYS = ("keys", "has_private_ble_integration", "mobile_apps")
 # entry or the entity that held it. The message holds nothing else of a config entry.
 PHONE_KEY_KEYS = ("irk", "name", "source", "entry_id", "entity_id")
 PHONE_KEY_SOURCES = ("private_ble_device", "bluetooth_bond", "mobile_app", "companion_sensor")
+# The key of the input of the kind `config_entries`: `entries`, each one with the keys of CONFIG_ENTRY_KEYS. A config
+# entry of Home Assistant holds secrets, such as a Companion app's webhook id and its secret, or a phone key. So this
+# kind carries an entry of a domain that CONFIG_ENTRY_DATA names, and of its data only the keys that stand there:
+#   mobile_app            what kind of phone the app runs on, for the opt-in report's count of phones
+#   private_ble_device    no data: the engine reads which entries exist, by their ids
+# The bridge sends no other key, and the engine's view drops each other key and each other domain.
+CONFIG_ENTRIES_KEYS = ("entries",)
+CONFIG_ENTRY_KEYS = ("entry_id", "domain", "title", "data")
+CONFIG_ENTRY_DATA = {"mobile_app": ("model", "manufacturer", "os_name"), "private_ble_device": ()}
 # The key of the input of the kind `ripple`: `kinds` holds {entity id: "room", "device" or "line"} for the motion
 # sensors of the Ripple integration while PadSpan reads Ripple, and an empty object in each other case. The bridge
 # works it out, because the rule reads Home Assistant's registries, the loaded integrations and the licence.
 RIPPLE_KEYS = ("kinds",)
-# The four kinds that hold a part of Home Assistant's state machine or registries. Each one's data holds lists under
-# the keys below, and each list is whole: an entry that is not in a new message is gone. The engine's views of
+# The five kinds that hold a part of Home Assistant's state machine, its registries or its config entries. Each
+# one's data holds lists under the keys below, and each list is whole: an entry that is not in a new message is
+# gone. The engine's views of
 # ha_views.py give each entry under the attribute names that Home Assistant gives it.
 #   areas          `areas` and `floors`, from the area registry and the floor registry
 #   entity_states  `states`, the states that the engine's logic reads
 #   devices        `devices`, from the device registry
 #   entities       `entities`, from the entity registry
-VIEW_LISTS = {"areas": ("areas", "floors"), "entity_states": ("states",), "devices": ("devices",), "entities": ("entities",)}
+#   config_entries `entries`, the few facts of a config entry that CONFIG_ENTRY_DATA allows
+VIEW_LISTS = {"areas": ("areas", "floors"), "entity_states": ("states",), "devices": ("devices",), "entities": ("entities",),
+              "config_entries": ("entries",)}
 AREA_KEYS = ("id", "name", "floor_id")
 FLOOR_KEYS = ("floor_id", "name", "level")
 STATE_KEYS = ("entity_id", "state", "attributes", "last_changed", "last_updated")

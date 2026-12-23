@@ -42,6 +42,8 @@ def test_each_taken_kind_reaches_its_module_and_no_other_kind_is_taken(engine, m
         "ripple": {"kinds": {"binary_sensor.hall_motion": "room"}},
         "home": {"time_zone": "Europe/Berlin", "language": "de"},
         "phone_keys": {"keys": [{"irk": "000102030405060708090a0b0c0d0e0f", "name": "Example Phone", "source": "mobile_app"}]},
+        "config_entries": {"entries": [{"entry_id": "entry-app", "domain": "mobile_app", "title": "Example Phone",
+                                        "data": {"model": "Example Model"}}]},
     }
     monkeypatch.setattr(clock, "DEFAULT_TIME_ZONE", clock.UTC)       # the clock's zone is as it was after this test
     assert sorted(data) == sorted(inputs.TAKEN)
@@ -55,6 +57,7 @@ def test_each_taken_kind_reaches_its_module_and_no_other_kind_is_taken(engine, m
     assert ripple_kinds.kinds(engine) == {"binary_sensor.hall_motion": "room"}
     assert engine.home == {"time_zone": "Europe/Berlin", "language": "de"} and str(clock.DEFAULT_TIME_ZONE) == "Europe/Berlin"
     assert engine.data[DOMAIN]["phone_keys"]["keys"][0]["name"] == "Example Phone"
+    assert [e.data for e in engine.config_entries.async_entries("mobile_app")] == [{"model": "Example Model"}]
     for kind in inputs.NOT_YET:
         assert not inputs.apply(engine, kind, {}, ingest)
     assert not inputs.apply(engine, "no such kind", {}, ingest)

@@ -14,6 +14,8 @@ its shape and only the object's name changes:
     engine.areas                          as Home Assistant's area registry, from the input message `areas`
     engine.floors, devices, entities      as the floor, device and entity registries. A moved line reaches each one as
                                           it did, through `area_registry.async_get(engine)` and the like (ha_views.py)
+    engine.config_entries                 as `hass.config_entries` for `async_entries(domain)`. An entry holds its id,
+                                          its title and the few data keys that the contract allows, never a secret
     engine.bus.async_fire(type, data)     an event for Home Assistant's bus. The bridge fires it, for a type that the
                                           contract's BUS_EVENTS names
     engine.async_add_executor_job(f, ..)  runs a blocking function off the loop, as the executor did
@@ -41,7 +43,7 @@ from typing import Any, Callable, Coroutine
 
 from .bridge_calls import BridgeCalls
 from .contract import messages
-from .ha_views import Areas, Devices, Entities, Floors, States
+from .ha_views import Areas, ConfigEntries, Devices, Entities, Floors, States
 
 
 class Bus:
@@ -89,6 +91,7 @@ class Engine:
     floors: Floors = field(default_factory=Floors)
     devices: Devices = field(default_factory=Devices)
     entities: Entities = field(default_factory=Entities)
+    config_entries: ConfigEntries = field(default_factory=ConfigEntries)
     bus: Bus = field(default_factory=Bus)
     bridge: BridgeCalls = field(default_factory=BridgeCalls)
     background_tasks: set[asyncio.Task] = field(default_factory=set)

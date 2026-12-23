@@ -205,7 +205,7 @@ class EngineProcess:
             return None
         return {"areas": len(engine.areas.async_list_areas()), "floors": len(engine.floors.async_list_floors()),
                 "states": len(engine.states.async_all()), "devices": len(engine.devices.devices),
-                "entities": len(engine.entities.entities)}
+                "entities": len(engine.entities.entities), "config_entries": len(engine.config_entries.async_entries())}
 
     def _handle(self, frame: Frame) -> bool | None:
         """True to go on, False when the parent is gone, None on SHUTDOWN."""

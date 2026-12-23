@@ -43,7 +43,7 @@ OLD_PRIVATE, NEW_PRIVATE = "_hass", "_engine"
 OLD_TYPE, NEW_TYPE = "HomeAssistant", "Engine"
 TYPE_IMPORT, ENGINE_IMPORT = "from homeassistant.core import HomeAssistant", "from .context import Engine"
 # What an Engine gives under the legacy name (padspan_engine/context.py). Another attribute needs a change by hand.
-GIVEN = {"data", "states", "areas", "floors", "devices", "entities", "bus", "async_add_executor_job", "async_create_task", "async_create_background_task", "loop"}
+GIVEN = {"data", "states", "areas", "floors", "devices", "entities", "config_entries", "bus", "async_add_executor_job", "async_create_task", "async_create_background_task", "loop"}
 
 
 class Refused(ValueError):

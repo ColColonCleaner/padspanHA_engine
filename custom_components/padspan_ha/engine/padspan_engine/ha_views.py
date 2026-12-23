@@ -16,6 +16,7 @@ its lines, and it reads `engine.states` and `engine.areas`.
     Floors        as the floor registry: async_list_floors
     Devices       as the device registry: devices, async_get
     Entities      as the entity registry: entities, async_get
+    ConfigEntries as `hass.config_entries`: async_entries, with the few facts of an entry that the contract allows
 
 The four classes at the file's end, `area_registry`, `floor_registry`,
 `device_registry` and `entity_registry`, stand for Home Assistant's helper
@@ -31,6 +32,8 @@ from __future__ import annotations
 
 import datetime as dt
 from typing import Any, Iterable
+
+from .contract import messages
 
 
 def _time(value: Any) -> dt.datetime | None:
@@ -229,6 +232,41 @@ class Entities:
         return self.entities.get(str(entity_id))
 
 
+class ConfigEntry:
+    """The few facts of a config entry of Home Assistant that the legacy rules read: its id, its domain, its title,
+    and of its data only the keys that the contract names for its domain.
+
+    A config entry's whole data holds secrets, such as a Companion app's webhook id or a phone key. The bridge does
+    not send them, and this class drops each key that the contract does not name, so a fault on the other side
+    brings no secret into the engine's memory.
+    """
+
+    __slots__ = ("entry_id", "domain", "title", "data")
+
+    def __init__(self, data: dict[str, Any]) -> None:
+        self.entry_id = str(data.get("entry_id") or "")
+        self.domain = str(data.get("domain") or "")
+        self.title = str(data.get("title") or "")
+        held = data.get("data") if isinstance(data.get("data"), dict) else {}
+        self.data = {key: held[key] for key in messages.CONFIG_ENTRY_DATA.get(self.domain, ()) if key in held}
+
+
+class ConfigEntries:
+    """The config entries that the bridge sent, as `hass.config_entries` for the one call that the rules make."""
+
+    def __init__(self) -> None:
+        self._entries: dict[str, ConfigEntry] = {}
+
+    def replace(self, entries: Iterable[dict[str, Any]]) -> None:
+        """The whole set of an input message of the kind `config_entries`. An entry of a domain that the contract
+        does not name is left out."""
+        found = (ConfigEntry(item) for item in entries if isinstance(item, dict))
+        self._entries = {entry.entry_id: entry for entry in found if entry.entry_id and entry.domain in messages.CONFIG_ENTRY_DATA}
+
+    def async_entries(self, domain: str | None = None) -> list[ConfigEntry]:
+        return [entry for entry in self._entries.values() if domain is None or entry.domain == domain]
+
+
 def apply_input(engine: Any, kind: str, data: dict[str, Any]) -> bool:
     """Puts an input message of the contract into its view. True when the kind is one that a view holds.
 
@@ -248,6 +286,8 @@ def apply_input(engine: Any, kind: str, data: dict[str, Any]) -> bool:
         engine.devices.replace(items("devices"))
     elif kind == "entities":
         engine.entities.replace(items("entities"))
+    elif kind == "config_entries":
+        engine.config_entries.replace(items("entries"))
     else:
         return False
     return True
