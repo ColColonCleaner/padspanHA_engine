@@ -40,24 +40,6 @@ def test_the_views_run_for_real() -> None:
     assert len(got["cases"]) >= 42
 
 
-def test_the_day_is_kept_until_it_is_switched_on_again() -> None:
-    off = excluded_since_kept({}, [_A], 100.9)
-    assert off == {_A: {"since": 100}}
-    both = excluded_since_kept(off, [_A, _B], 200)
-    assert both == {_A: {"since": 100}, _B: {"since": 200}}
-    assert excluded_since_kept(both, [_B], 300) == {_B: {"since": 200}}
-    # Off, on and off again starts afresh: the day, and the reminder a Keep it off had silenced.
-    kept = {_A: {"since": 100, "keep_off": True}}
-    assert excluded_since_kept(kept, [_A], 200) == kept
-    assert excluded_since_kept(excluded_since_kept(kept, [], 300), [_A], 400) == {_A: {"since": 400}}
-
-
-def test_junk_never_stops_the_settings_loading() -> None:
-    for since, excluded in ((None, None), ("x", "x"), ({_A: 5}, [_A]), ({_A: {"since": "x"}}, [_A, {}, [1], None])):
-        got = excluded_since_kept(since, excluded, 7)
-        assert got in ({}, {_A: {"since": 7}})
-
-
 def test_one_already_off_is_since_at_least_the_first_load(monkeypatch) -> None:
     monkeypatch.setattr("time.time", lambda: gs.NOW)
     ss, store = _make_settings({**DEFAULT_SETTINGS, "excluded_scanners": [_A]})

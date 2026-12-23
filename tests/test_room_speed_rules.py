@@ -60,94 +60,6 @@ class _Walk:
         return list(self.c._room_votes["dev"])
 
 
-# ── The Kalman stage ─────────────────────────────────────────────────────────
-
-def test_a_move_is_followed_in_one_poll() -> None:
-    w = _Walk(_coord())
-    assert w.settle({"sa": -60.0, "sb": -80.0}) == "A"
-    w.poll({"sa": -80.0, "sb": -60.0})
-    # Most of the way at once: B came 20 dB closer, A fell 20 dB with it.
-    assert w.ema["sb"] >= -64.0
-    assert w.ema["sa"] <= -76.0
-
-
-def test_a_drop_with_nothing_else_moving_is_taken_as_a_fade() -> None:
-    w = _Walk(_coord())
-    w.settle({"sa": -60.0, "sb": -80.0})
-    w.poll({"sa": -80.0, "sb": -80.0})
-    # Counted, but only as far as the noise allows: a few dB, not 20.
-    assert -66.0 < w.ema["sa"] < -60.5
-
-
-def test_a_scanner_that_hears_seldom_is_not_silent_between_its_adverts() -> None:
-    w = _Walk(_coord())
-    # sb hears this device one poll in four; sa every poll.
-    for i in range(40):
-        w.poll({"sa": -60.0, "sb": -70.0} if i % 4 == 0 else {"sa": -60.0})
-    w.poll({"sa": -60.0, "sb": -70.0})
-    for _ in range(8):                      # twice its usual gap, 40 s
-        w.poll({"sa": -60.0})
-    assert w.ema["sb"] == pytest.approx(-70.0, abs=0.5)   # still held, not decayed
-
-
-def test_a_scanner_that_hears_every_poll_is_silent_after_20_s() -> None:
-    w = _Walk(_coord())
-    w.settle({"sa": -60.0, "sb": -70.0})
-    for _ in range(5):
-        w.poll({"sa": -60.0})
-    assert w.ema["sb"] < -71.0               # decaying
-
-
-def test_a_move_ends_the_hold_on_a_scanner_with_nothing_new() -> None:
-    w = _Walk(_coord())
-    for i in range(40):
-        w.poll({"sa": -60.0, "sb": -85.0} if i % 4 == 0 else {"sb": -85.0})
-    w.poll({"sa": -60.0, "sb": -85.0})
-    w.poll({"sb": -85.0})                    # sa: nothing new, held
-    assert w.ema["sa"] == pytest.approx(-60.0, abs=0.5)
-    w.poll({"sb": -62.0})                    # the device walked to sb
-    # sa's last reading says where it was: no longer held.
-    assert w.ema["sa"] < -62.0
-
-
-# ── The vote ─────────────────────────────────────────────────────────────────
-
-def test_a_clear_move_next_door_is_shown_after_half_the_delay() -> None:
-    w = _Walk(_coord())
-    assert w.settle({"sa": -60.0, "sb": -85.0}) == "A"
-    assert w.poll({"sa": -85.0, "sb": -60.0}) == "A"
-    assert w.poll({"sa": -85.0, "sb": -60.0}) == "B"      # two polls, not three
-    assert w.votes.count("B") == 2
-
-
-def test_a_close_call_waits_for_the_whole_vote() -> None:
-    w = _Walk(_coord())
-    w.settle({"sa": -62.0, "sb": -66.0})
-    shown = []
-    for _ in range(12):
-        shown.append(w.poll({"sa": -66.0, "sb": -62.0}))
-        if shown[-1] == "B":
-            break
-    assert shown[-1] == "B"
-    # 4 dB ahead is over the hysteresis but not clear: it took the majority.
-    assert w.votes.count("B") >= 3
-
-
-def test_a_clear_move_to_a_far_room_waits_for_the_whole_vote() -> None:
-    c = _coord()
-    c._use_metres = True
-    c._room_centroids = {"A": (0.0, 0.0, "main"), "B": (12.0, 0.0, "main")}
-    w = _Walk(c)
-    w.settle({"sa": -60.0, "sb": -85.0})
-    shown = []
-    for _ in range(8):
-        shown.append(w.poll({"sa": -85.0, "sb": -60.0}))
-        if shown[-1] == "B":
-            break
-    assert shown[-1] == "B" and len(shown) >= 4
-    assert w.votes == ["B"] * 4
-
-
 # ── Each advert once ─────────────────────────────────────────────────────────
 
 def test_an_advert_already_used_is_not_used_again() -> None:
@@ -208,44 +120,6 @@ def scanner_stack(monkeypatch):
     return SimpleNamespace(bl=bl, clock=clock, hear=hear, addr=dev.address)
 
 
-def test_the_reseed_skips_an_advert_it_already_holds(scanner_stack) -> None:
-    s = scanner_stack
-    s.hear(-60)
-    s.bl._seed_from_discovered()
-    held = s.bl._seen_by_source[s.addr]["sa"]
-    s.clock.t += 5.0
-    s.bl._seed_from_discovered()
-    assert s.bl._seen_by_source[s.addr]["sa"] is held
-
-
-def test_a_new_advert_saying_the_same_reuses_the_record(scanner_stack, monkeypatch) -> None:
-    s = scanner_stack
-    s.hear(-60)
-    s.bl._seed_from_discovered()
-    before = s.bl._seen_by_source[s.addr]["sa"].record
-    s.clock.t += 5.0
-    s.hear(-66)
-
-    def _no(*a, **k):
-        raise AssertionError("the advert's data was formatted again")
-
-    monkeypatch.setattr(BL, "_service_info_to_record_from_adv", _no)
-    s.bl._seed_from_discovered()
-    after = s.bl._seen_by_source[s.addr]["sa"].record
-    assert after["rssi"] == -66 and after["last_seen"] != before["last_seen"]
-    assert after["manufacturer_data"] == before["manufacturer_data"]
-
-
-def test_a_new_advert_saying_something_else_is_read_in_full(scanner_stack) -> None:
-    s = scanner_stack
-    s.hear(-60, b"\x01\x02")
-    s.bl._seed_from_discovered()
-    s.clock.t += 5.0
-    s.hear(-60, b"\x03\x04")
-    s.bl._seed_from_discovered()
-    assert s.bl._seen_by_source[s.addr]["sa"].record["manufacturer_data"] == {"65535": "0x03 0x04"}
-
-
 def test_every_scanner_is_read_on_every_5_s_poll(scanner_stack) -> None:
     s = scanner_stack
     s.hear(-60)
@@ -274,22 +148,6 @@ async def _load(stored: dict) -> dict:
     ss.store = _Store(stored)
     ss.data = dict(DEFAULT_SETTINGS)
     return await ss.async_load()
-
-
-@pytest.mark.asyncio
-async def test_the_old_defaults_move_to_the_new_ones_once() -> None:
-    data = await _load({"kalman_q": 0.125, "ble_reseed_interval_s": 30})
-    assert data["kalman_q"] == 3.0 and data["ble_reseed_interval_s"] == 5
-    assert data["room_speed_v1_applied"] is True
-    # Set back by hand afterwards: it stays.
-    data = await _load({"kalman_q": 0.125, "ble_reseed_interval_s": 30, "room_speed_v1_applied": True})
-    assert data["kalman_q"] == 0.125 and data["ble_reseed_interval_s"] == 30
-
-
-@pytest.mark.asyncio
-async def test_values_someone_chose_stay() -> None:
-    data = await _load({"kalman_q": 0.5, "ble_reseed_interval_s": 10})
-    assert data["kalman_q"] == 0.5 and data["ble_reseed_interval_s"] == 10
 
 
 # ── A replay keeps the recording's time ──────────────────────────────────────

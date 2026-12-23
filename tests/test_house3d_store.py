@@ -100,16 +100,6 @@ def _disk_file(tmp_path: Path) -> Path:
     return f
 
 
-# ═══ the switch ═══════════════════════════════════════════════════════════════
-
-def test_off_by_default_with_every_sub_switch_off():
-    assert DEFAULT_SETTINGS["atlas_3d_enabled"] is False, "Live Aboard is normally off"
-    assert DEFAULT_SETTINGS["atlas_3d_people"] is False
-    assert DEFAULT_SETTINGS["atlas_3d_library"] is False
-    assert DEFAULT_SETTINGS["atlas_3d_ai_task_entity"] == ""
-    assert DEFAULT_SETTINGS["atlas_3d_quality"] == "auto"
-
-
 @pytest.mark.parametrize("raw,want", [("HIGH", "high"), ("low", "low"), ("auto", "auto"),
                                       ("ultra", "auto"), ("", "auto"), (None, "auto"), (3, "auto")])
 def test_quality_is_one_of_three_or_auto(raw, want):

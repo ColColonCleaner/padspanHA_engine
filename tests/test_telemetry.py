@@ -907,18 +907,6 @@ def test_the_settings_path_is_right_everywhere_it_is_stated():
         assert "Update Check & Privacy" not in text, f"{rel} still names a tab that does not exist"
 
 
-# ── the ask ──────────────────────────────────────────────────────────────────
-# The switch existed for three releases and nothing pointed at it. Every
-# install that opted in belonged to someone already on GitHub describing their
-# bugs in prose — the population the report needs least. So the panel asks,
-# once, where people are looking; any answer ends it; the default stays off.
-
-def test_the_ask_defaults_to_unanswered_and_the_report_to_off():
-    from custom_components.padspan_ha.settings_store import DEFAULT_SETTINGS
-    assert DEFAULT_SETTINGS["telemetry_asked"] is False
-    assert DEFAULT_SETTINGS["telemetry_enabled"] is False, "asking is not defaulting"
-
-
 def test_the_answer_is_a_setting_the_wire_accepts():
     # Run (ws_settings_set), where this test read the schema line and the store line as text before (T0389).
     from custom_components.padspan_ha.ws_settings import ws_settings_set

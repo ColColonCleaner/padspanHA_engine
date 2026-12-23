@@ -1,4 +1,4 @@
-"""Unit tests for custom_components.padspan_ha.settings_store."""
+"""Unit tests for padspan_engine.settings_store."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from custom_components.padspan_ha.settings_store import (
+from padspan_engine.settings_store import (
     DEFAULT_SETTINGS,
     SettingsStore,
 )
@@ -45,7 +45,7 @@ def _make_settings(store_data: dict | None = None) -> tuple[SettingsStore, _Mock
     """Create a SettingsStore backed by a _MockStore."""
     hass = MagicMock()
     ss = SettingsStore.__new__(SettingsStore)
-    ss.hass = hass
+    ss.engine = hass
     ms = _MockStore()
     ms._data = store_data
     ss.store = ms

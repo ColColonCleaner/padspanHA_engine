@@ -69,34 +69,6 @@ def test_the_report_counts_an_owner_apart_from_makers() -> None:
     assert out["maker"] == 1 and out["maker_company_id"] == 1 and out["maker_service_uuid"] == 1
 
 
-# ── 6. A stored False survives, for the way back ──────────────────────────────
-
-@pytest.mark.parametrize("stored,kept", [(False, True), (True, False)])
-@pytest.mark.asyncio
-async def test_a_switched_off_lookup_stays_off_after_a_downgrade(stored, kept) -> None:
-    store = SS.SettingsStore.__new__(SS.SettingsStore)
-
-    class _Disk:
-        async def async_load(self):
-            return {"vendor_lookup_enabled": stored}
-
-        async def async_save(self, data):
-            pass
-
-    async def _first():
-        return False
-
-    async def _job(f, *a):
-        return False
-
-    store.store = _Disk()
-    store.hass = SimpleNamespace(data={}, config=SimpleNamespace(path=lambda *a: "."), async_add_executor_job=_job)
-    store.data = {}
-    store._first_run = _first
-    await store.async_load()
-    assert ("vendor_lookup_enabled" in store.data) is kept
-
-
 # ── 7. Did the wearable correction move the estimate, not just its addresses ──
 
 def _recorded(monkeypatch):

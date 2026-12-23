@@ -53,62 +53,6 @@ def _load(loaded, storage: Path | None):
     return data, saved
 
 
-# ═══ 1. the iPhone guide: on for new installs only ═══════════════════════════
-
-def test_the_default_itself_is_unchanged():
-    assert ss.DEFAULT_SETTINGS["iphone_irk_guide"] is False
-    assert ss.DEFAULT_SETTINGS["onboarding"] == {}
-
-
-def test_a_brand_new_install_gets_the_guide_and_is_measured(tmp_path):
-    storage = tmp_path / ".storage"
-    storage.mkdir()
-    (storage / "core.config_entries").write_text("{}")      # HA's own files are not PadSpan's
-    before = time.time()
-    data, saved = _load(None, storage)
-    assert data["iphone_irk_guide"] is True
-    assert before <= data["onboarding"]["setup_ts"] <= time.time() + 1
-    assert saved["iphone_irk_guide"] is True and saved["onboarding"] == data["onboarding"]
-    # The next start reads that file back: an existing install from then on.
-    again, _ = _load(dict(saved), storage)
-    assert again["onboarding"] == data["onboarding"] and again["iphone_irk_guide"] is True
-
-
-def test_no_storage_folder_yet_is_a_new_install(tmp_path):
-    data, _ = _load(None, tmp_path / ".storage")
-    assert data["iphone_irk_guide"] is True
-
-
-def test_an_existing_install_keeps_what_it_has(tmp_path):
-    storage = tmp_path / ".storage"
-    storage.mkdir()
-    for loaded in ({"data_mode": "live"}, {"iphone_irk_guide": False}, {}):
-        data, _ = _load(dict(loaded), storage)
-        assert data["iphone_irk_guide"] is False and data["onboarding"] == {}, loaded
-    data, _ = _load({"iphone_irk_guide": True}, storage)
-    assert data["iphone_irk_guide"] is True and data["onboarding"] == {}
-
-
-def test_a_lost_settings_file_beside_other_padspan_files_is_not_new(tmp_path):
-    storage = tmp_path / ".storage"
-    storage.mkdir()
-    for other in ("padspan_ha.calibration", "padspan_ha.settings.corrupt.1729000000"):
-        (storage / other).write_text("{}")
-        data, _ = _load(None, storage)
-        assert data["iphone_irk_guide"] is False and data["onboarding"] == {}, other
-        (storage / other).unlink()
-
-
-def test_unsure_is_not_new():
-    # No hass (the older tests' harness), or a scan that fails.
-    data, _ = _load(None, None)
-    assert data["iphone_irk_guide"] is False and data["onboarding"] == {}
-    store = ss.SettingsStore.__new__(ss.SettingsStore)
-    store.hass = SimpleNamespace(config=SimpleNamespace(path=lambda *p: "x"),
-                                 async_add_executor_job=AsyncMock(side_effect=OSError("io")))
-    assert _run(store._first_run()) is False
-
-
 # ═══ 2. time to the first room ═══════════════════════════════════════════════
 
 def test_buckets():

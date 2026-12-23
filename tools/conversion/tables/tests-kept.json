@@ -3,6 +3,23 @@
  "kept": [
   {"test": "test_mqtt_topics.py::test_one_failing_device_does_not_stop_the_rest", "why": "the MQTT publish acts on Home Assistant, so it left the solver's class for the bridge (PollEndFeatures in the legacy presence_coordinator.py)"},
   {"test": "test_mqtt_topics.py::test_away_and_distance_match_the_ha_sensors", "why": "the MQTT publish acts on Home Assistant, so it left the solver's class for the bridge (PollEndFeatures in the legacy presence_coordinator.py)"},
-  {"test": "test_maker_address_rules.py::test_the_proxy_version_is_read_from_its_scanner_or_its_config_entry", "why": "the bridge reads an ESPHome proxy's firmware version from Home Assistant, and the engine gets it in the input message receivers"}
+  {"test": "test_maker_address_rules.py::test_the_proxy_version_is_read_from_its_scanner_or_its_config_entry", "why": "the bridge reads an ESPHome proxy's firmware version from Home Assistant, and the engine gets it in the input message receivers"},
+  {"test": "test_yesterday_home.py::test_the_poll_starts_nothing_while_it_is_off", "why": "the daily message acts on Home Assistant, so it left the solver's class for the bridge (PollEndFeatures in the legacy presence_coordinator.py)"},
+  {"test": "test_yesterday_home.py::test_the_poll_starts_one_task_and_waits_for_it", "why": "the daily message acts on Home Assistant, so it left the solver's class for the bridge (PollEndFeatures in the legacy presence_coordinator.py)"},
+  {"test": "test_room_speed_rules.py::test_every_scanner_is_read_on_every_5_s_poll", "why": "the bridge keeps the reseed's timer: it reads each receiver's own list at the interval and marks the batch of a whole read. tests/engine/test_ingest.py covers the engine's reseed at that mark"},
+  {"test": "test_atlas_weather.py::test_the_five_settings_and_their_defaults", "why": "the five keys are the bridge's, in BRIDGE_DEFAULT_SETTINGS of the legacy settings_store.py"},
+  {"test": "test_energy.py::test_the_settings_start_off", "why": "the energy keys are the bridge's, in BRIDGE_DEFAULT_SETTINGS of the legacy settings_store.py"},
+  {"test": "test_panels_admin_only.py::test_everyone_sees_padspan_unless_someone_says_otherwise", "why": "panels_admin_only is the bridge's key, in BRIDGE_DEFAULT_SETTINGS of the legacy settings_store.py"},
+  {"test": "test_update_check.py::test_default_enabled", "why": "update_check_enabled is the bridge's key, in BRIDGE_DEFAULT_SETTINGS of the legacy settings_store.py"},
+  {"test": "test_vacation_mode.py::test_the_upgrade_stamp_is_set_only_where_vacation_mode_ran", "why": "the stamp vacation_mode_tracked_since is a rule of the bridge's settings load (BridgeSettingsLoad in the legacy settings_store.py)"},
+  {"test": "test_conversion.py::test_atlas_is_on_by_default", "why": "lights_panel_enabled is the bridge's key, in BRIDGE_DEFAULT_SETTINGS of the legacy settings_store.py"},
+  {"test": "test_conversion.py::test_an_existing_install_gets_atlas_turned_on_once_and_saved", "why": "the Atlas default is a rule of the bridge's settings load (BridgeSettingsLoad in the legacy settings_store.py)"},
+  {"test": "test_conversion.py::test_off_chosen_after_the_update_stays_off", "why": "the Atlas default is a rule of the bridge's settings load (BridgeSettingsLoad in the legacy settings_store.py)"},
+  {"test": "test_conversion.py::test_a_fresh_install_has_atlas_on_and_the_flag_recorded", "why": "the Atlas default is a rule of the bridge's settings load (BridgeSettingsLoad in the legacy settings_store.py)"},
+  {"test": "test_conversion.py::test_an_install_that_already_had_it_on_is_left_on", "why": "the Atlas default is a rule of the bridge's settings load (BridgeSettingsLoad in the legacy settings_store.py)"},
+  {"test": "test_conversion.py::test_the_milestone_keys_have_defaults", "why": "first_seen_ts is the bridge's key, in BRIDGE_DEFAULT_SETTINGS of the legacy settings_store.py"},
+  {"test": "test_conversion.py::test_an_existing_install_is_stamped_first_seen_now_and_saved", "why": "the stamp first_seen_ts is a rule of the bridge's settings load (BridgeSettingsLoad in the legacy settings_store.py)"},
+  {"test": "test_conversion.py::test_first_seen_is_never_moved_once_set", "why": "the stamp first_seen_ts is a rule of the bridge's settings load (BridgeSettingsLoad in the legacy settings_store.py)"},
+  {"test": "test_conversion.py::test_a_bad_first_seen_is_restamped", "why": "the stamp first_seen_ts is a rule of the bridge's settings load (BridgeSettingsLoad in the legacy settings_store.py)"}
  ]
 }

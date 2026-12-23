@@ -10,9 +10,9 @@ from __future__ import annotations
 from typing import Any
 from unittest.mock import MagicMock, patch
 
-from custom_components.padspan_ha.const import DOMAIN, DATA_SETTINGS
-from custom_components.padspan_ha.presence_coordinator import PresenceCoordinator
-from custom_components.padspan_ha.settings_store import DEFAULT_SETTINGS
+from padspan_engine.const import DOMAIN, DATA_SETTINGS
+from padspan_engine.presence_coordinator import PresenceCoordinator
+from padspan_engine.settings_store import DEFAULT_SETTINGS
 
 
 def _make_coordinator(settings: dict[str, Any] | None = None) -> PresenceCoordinator:

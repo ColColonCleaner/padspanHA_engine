@@ -223,6 +223,8 @@ class EngineProcess:
             if self.init.contract_version != CONTRACT_VERSION:
                 log(f"the bridge speaks contract version {self.init.contract_version}, and the engine speaks {CONTRACT_VERSION}")
             if self.engine is not None:
+                # Home Assistant's config folder, for a rule that looks at a legacy file there and never changes it.
+                self.engine.config_dir = Path(self.init.config_dir)
                 # Home Assistant's own settings at the start. A later change comes as an input of the kind `home`.
                 inputs.take_home(self.engine, {key: getattr(self.init, key) for key in messages.HOME_KEYS})
             self._take_legacy_data()

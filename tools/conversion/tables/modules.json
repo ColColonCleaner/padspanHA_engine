@@ -736,7 +736,7 @@
    "closure": "bound",
    "file": "custom_components/padspan_ha/settings_store.py",
    "needs": "its Home Assistant imports go, or its pure part moves alone",
-   "side": "engine"
+   "side": "split"
   },
   "setup_checks": {
    "closure": "bound",

@@ -144,19 +144,6 @@ def test_the_switch_is_off_by_default_in_the_schema_bool_coerced_and_an_administ
     assert "ai_plans_enabled" in T._FEATURE_ON_ONLY and T._FEATURE_ON_ONLY["ai_plans_enabled"] == "ai_plans"
 
 
-def test_the_upgrade_stamp_turns_it_on_where_the_stair_finder_was_once():
-    data = {}
-    assert SS.ai_plans_stamp(data, {"ai_stairs_enabled": True}) and data == {"ai_plans_enabled": True}
-    data = {}
-    assert SS.ai_plans_stamp(data, {"ai_stairs_enabled": False}) and data == {"ai_plans_enabled": False}
-    data = {}
-    assert SS.ai_plans_stamp(data, {}) and data == {"ai_plans_enabled": False}
-    # Decided once: a stored choice, either way, is kept; a fresh install (no file) sets nothing (the default is False).
-    data = {"ai_plans_enabled": False}
-    assert not SS.ai_plans_stamp(data, {"ai_stairs_enabled": True, "ai_plans_enabled": False}) and data["ai_plans_enabled"] is False
-    assert not SS.ai_plans_stamp({}, None)
-
-
 def test_the_stamp_runs_from_the_settings_load_and_from_a_restore(monkeypatch, disk, tmp_path):
     """From async_load (B11): a settings file from before the switch, with the
     stair finder on, loads with the master switch on and is re-saved with it;

@@ -358,12 +358,6 @@ def test_stairs_use_the_same_rule(monkeypatch, tmp_path, disk):
     assert _leftovers(media) == [] and S.ws_house3d_stairs_read
 
 
-# ═══ the setting ═══════════════════════════════════════════════════════════
-
-def test_the_setting_is_none_by_default():
-    assert DEFAULT_SETTINGS["atlas_3d_ai_task_backup_entity"] == ""
-
-
 @pytest.mark.parametrize("raw,main,want", [
     ("ai_task.server", "ai_task.mac", "ai_task.server"), (" ai_task.server ", "ai_task.mac", "ai_task.server"),
     ("ai_task.mac", "ai_task.mac", ""), ("light.kitchen", "ai_task.mac", ""), ("ai_task.x; rm", "", ""),

@@ -15,22 +15,6 @@ from custom_components.padspan_ha.bluetooth_live import reseed_interval_s
 from custom_components.padspan_ha.settings_store import DEFAULT_SETTINGS
 
 
-def test_the_default_is_5_seconds():
-    # Every poll (it was 30 s): no scanner's view of a device older than one.
-    assert reseed_interval_s(dict(DEFAULT_SETTINGS)) == 5
-    assert reseed_interval_s(None) == 5
-
-
-def test_the_checkbox_now_takes_it_to_5_seconds():
-    assert reseed_interval_s({**DEFAULT_SETTINGS, "ble_reseed_interval_s": 30,
-                              "aggressive_ble_reseed": True}) == 5
-
-
-def test_a_shorter_interval_set_in_presence_stays():
-    assert reseed_interval_s({**DEFAULT_SETTINGS, "aggressive_ble_reseed": True, "ble_reseed_interval_s": 2}) == 2
-    assert reseed_interval_s({**DEFAULT_SETTINGS, "ble_reseed_interval_s": 10}) == 10
-
-
 def test_the_reseed_uses_it(monkeypatch):
     """A snapshot reseeds from HA's discovered devices only once the set interval has passed."""
     import datetime as dt

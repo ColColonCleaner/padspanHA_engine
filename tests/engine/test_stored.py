@@ -87,7 +87,8 @@ async def test_the_settings_store_goes_through_the_same_four_methods(conn) -> No
     await store.async_save({"presence_poll_interval_s": 5, "cpu_mode": "shared"})
     assert await store.async_load() == {"presence_poll_interval_s": 5, "cpu_mode": "shared"}
     await store.async_remove()
-    assert await store.async_load() == {}
+    # No row in the two settings tables is a store that nobody wrote, as with each other store.
+    assert await store.async_load() is None
 
 
 async def test_data_that_a_store_cannot_use_loads_as_none(conn) -> None:

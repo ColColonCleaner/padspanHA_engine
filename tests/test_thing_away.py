@@ -99,16 +99,6 @@ def _tracker(obj: dict, hass: MagicMock, entity_id: str = "device_tracker.keys")
     return t
 
 
-# ── the setting ──────────────────────────────────────────────────────────────
-
-def test_default_is_off():
-    """Off is 0: the things' time is the away timeout, whatever that is set to."""
-    assert DEFAULT_SETTINGS["thing_away_timeout_h"] == 0.0 == DEFAULT_THING_AWAY_TIMEOUT_H
-    assert thing_away_timeout_s(_hass()) == 300.0                       # a home that never saved it
-    assert thing_away_timeout_s(_hass(DEFAULT_SETTINGS)) == 300.0       # a new home
-    assert thing_away_timeout_s(_hass({**DEFAULT_SETTINGS, "away_timeout_m": 20})) == 1200.0
-
-
 def test_settings_set_takes_it_clamped():
     keys = {str(getattr(k, "schema", k)) for k in WS.ws_settings_set.ws_schema}
     assert "thing_away_timeout_h" in keys

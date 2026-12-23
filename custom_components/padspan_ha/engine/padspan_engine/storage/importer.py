@@ -132,7 +132,9 @@ class SettingsMapper:
 
     def read(self, conn: sqlite3.Connection) -> Any:
         rows = conn.execute("SELECT key, value FROM settings_choices UNION ALL SELECT key, value FROM settings_state").fetchall()
-        return {key: json.loads(value) for key, value in rows}
+        # The two tables with no row are a store that nobody wrote yet, as a legacy file that does not exist. The
+        # settings store's load then takes its defaults, and it asks whether the install is new.
+        return {key: json.loads(value) for key, value in rows} if rows else None
 
     def remove(self, conn: sqlite3.Connection) -> None:
         conn.execute("DELETE FROM settings_choices")

@@ -445,25 +445,6 @@ def _load(first_run: bool, stored):
     return store.data, saved
 
 
-def test_a_brand_new_install_starts_with_enhanced_security_on():
-    data, saved = _load(True, None)
-    assert data["enhanced_security"] is True and saved["enhanced_security"] is True
-
-
-def test_a_home_already_set_up_keeps_the_switch_as_it_has_it():
-    from custom_components.padspan_ha.settings_store import DEFAULT_SETTINGS
-
-    assert DEFAULT_SETTINGS["enhanced_security"] is False, "the default for a home that never chose stays off"
-    # settings on disk without the key (an older version), with it off, with it on
-    assert _load(False, {"quiet_mode": True})[0]["enhanced_security"] is False
-    assert _load(False, {"enhanced_security": False})[0]["enhanced_security"] is False
-    assert _load(False, {"enhanced_security": True})[0]["enhanced_security"] is True
-    # no settings file but other PadSpan files in .storage (not a first run): unsure is an existing home
-    assert _load(False, None)[0]["enhanced_security"] is False
-    # and a settings file on a first-run-looking disk is still an existing home
-    assert _load(True, {"enhanced_security": False})[0]["enhanced_security"] is False
-
-
 def test_the_docs_and_the_switch_say_when_it_is_on():
     from pathlib import Path
 

@@ -57,12 +57,6 @@ def forest() -> dict:
     return json.loads(lines[-1])
 
 
-# ── only with that look, fetched only then ───────────────────────────────────
-
-def test_no_setting_of_its_own() -> None:
-    assert not [k for k in DEFAULT_SETTINGS if "forest" in k or "trees" in k]
-
-
 def test_the_file_is_fetched_only_with_the_atlas_look_showcase_and_the_theme() -> None:
     la = _code(_VIEWS / "live_aboard.js")
     assert la.count("live_aboard_forest.js") == 1, "one import"

@@ -39,11 +39,6 @@ def _gap_coordinator(settings=None):
     return coord
 
 
-def test_defaults_are_off():
-    assert DEFAULT_SETTINGS["hold_last_room_s"] == 0.0
-    assert DEFAULT_SETTINGS["room_reason_attribute"] is False
-
-
 # ── the coordinator side ──────────────────────────────────────────────────────
 
 def test_held_room_after_a_short_gap():

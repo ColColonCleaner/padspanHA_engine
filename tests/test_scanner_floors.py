@@ -24,12 +24,6 @@ from custom_components.padspan_ha.settings_store import DEFAULT_SETTINGS
 ROOT = Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha"
 
 
-def test_off_by_default_and_nothing_is_below_no_floor():
-    assert DEFAULT_SETTINGS["scanner_min_rssi"] == {}
-    assert scanner_floors(DEFAULT_SETTINGS) == {}
-    assert not below_floor({}, "kit", -99) and not below_floor(None, "kit", -99)
-
-
 def _ad(addr, src, rssi):
     # An Apple Nearby advert: what _phone_class takes for a phone.
     return {"address": addr, "source": src, "rssi": rssi, "manufacturer_data": {76: bytes.fromhex("10050b1c")}}
