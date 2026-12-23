@@ -422,6 +422,14 @@ The suite runs on three Home Assistant versions. 2024.8 is the oldest supported 
 - The container has no route to the outside. A fake server inside the test network answers for the two host names.
 - A test that makes the product call a server carries the tag `@upstream-server`, and the runner never runs that tag on a test instance or a house.
 
+**The fake Bluetooth feed.** Each test above the unit level takes its Bluetooth data from fakes, and a fake behaves as the real hardware does.
+- **Each receiver kind has a fake:** a proxy that reports each advertisement, a receiver that reports over MQTT, and a passive receiver. Home Assistant holds a passive receiver's repeat readings back, so they arrive only through the read of the receiver's own list.
+- **Each device kind has a fake,** also a device that needs a poll before it responds: one that gives its name or its data only in the answer to an active scan, which a passive receiver never hears.
+- **Each fake has the delays of a real one:** a device's own advertisement interval, a receiver's batch interval, the time from an advertisement to its arrival with its variation, lost packets, and a receiver that goes silent and returns. No fake answers at once.
+- **The delay profiles are data, with a source.** Phase 5's first step writes the profile of each kind into a file. A number comes from a measurement on a real receiver or device of that kind where the owner has one, and from the kind's documentation otherwise. Each number names its source.
+- **The unit tests of the bridge's feed use the same profiles** on a simulated clock, so 10 minutes of traffic run in seconds.
+- **A fake proves the product's handling, and no more.** The fake passive receiver follows the hold-back rule in habluetooth's source, so it is no proof of what a real passive receiver does (section 16).
+
 **The Phase 5 gate:**
 - The workflow suite passes on the three Home Assistant versions.
 - The UI suite passes on the container: each control in the inventory has an effect test, the journeys pass, and the crawler finds nothing stuck, no error and no junk text.
