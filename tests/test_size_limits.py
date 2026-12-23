@@ -195,25 +195,6 @@ def _wall(**extra):
             "attenuation_dbm": 3, **extra}
 
 
-def test_a_wall_keeps_its_own_keys_and_nothing_else():
-    out = fabric_store.FabricStore._norm_barrier(_wall(id="bar_1", rail="none", invert_state=True,
-                                                       linked_entity_id="binary_sensor.door",
-                                                       linked_opener_entity_id=None, linked_lock_entity_id="lock.x",
-                                                       zz_missing_field="x", script="<script>", map_id="m1"))
-    assert set(out) == {"name", "points_m", "floor_id", "material", "attenuation_dbm", "id", "rail",
-                        "invert_state", "linked_entity_id", "linked_opener_entity_id", "linked_lock_entity_id"}
-    assert out["points_m"] == [[0.0, 0.0], [3.0, 0.0]] and out["invert_state"] is True
-
-
-def test_a_wall_of_a_long_or_nul_name_or_too_many_points_is_refused():
-    norm = fabric_store.FabricStore._norm_barrier
-    assert norm(_wall(name="w" * 200)) is not None
-    assert norm(_wall(name="w" * 201)) is None and norm(_wall(name="a\x00b")) is None
-    assert norm(_wall(material="m" * 100_000)) is None
-    assert norm(_wall(points_m=[[i, 0] for i in range(1000)])) is not None
-    assert norm(_wall(points_m=[[i, 0] for i in range(1001)])) is None
-
-
 def test_what_the_panel_sends_for_a_wall_is_all_kept():
     """views/maps.js sends a stored wall back whole ({...raw, rail}) or the keys
     it names: every one of those is a wall's own."""

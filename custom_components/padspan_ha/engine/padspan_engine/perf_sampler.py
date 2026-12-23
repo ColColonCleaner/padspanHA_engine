@@ -10,9 +10,11 @@ Each live snapshot build and each presence poll gives its time to
 below is the legacy code as it was, with the engine's context in place of the
 Home Assistant object.
 
-The bridge keeps the other part in the legacy file: the timer that samples
-the host's load, memory and loop lag, the hardware class, the run log on disk
-and the send. It takes the engine's window when it sends a report.
+The legacy file holds what has not moved yet. PadSpan's own sizes and the run
+log on disk follow into this file, because they measure the engine's data.
+The bridge keeps the timer that samples the host's load, memory and loop lag,
+the hardware class and the send. It takes the engine's window when it sends a
+report.
 
   * O(1) memory: each metric is a _Hist — counts in log-spaced bins 2% wide
     (a sparse dict: a few hundred ints at most, however long the window)

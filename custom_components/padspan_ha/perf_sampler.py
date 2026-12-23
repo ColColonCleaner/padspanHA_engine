@@ -4,10 +4,13 @@
 # See LICENSE file or https://www.gnu.org/licenses/gpl-3.0.html
 """How hard the machine is working, for the opt-in usage report.
 
-The bridge's part of this module. The window of the measured times, with
-`_Hist`, `PerfWindow`, `METRICS`, `window`, `_settling` and `record_duration`,
-is in the engine package's `perf_sampler.py`, because the snapshot build and
-the presence poll give their times there.
+What has not moved yet. The window of the measured times, with `_Hist`,
+`PerfWindow`, `METRICS`, `window`, `_settling` and `record_duration`, is in
+the engine package's `perf_sampler.py`, because the snapshot build and the
+presence poll give their times there. Of this file, PadSpan's own sizes
+(`padspan_sizes`) and the run log on disk also go to the engine, because they
+measure the engine's data. The timer for the host's load, the hardware class
+and the send stay with the bridge.
 
 2026-09-29: "Add load numbers and CPU info to opt-in for this type of
 decision in future" — "need to watch the pi installs for max outs". Whether a

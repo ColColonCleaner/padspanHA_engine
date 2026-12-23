@@ -110,12 +110,10 @@ import math
 import os
 from typing import Any
 
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.storage import Store
-from homeassistant.util import dt as dt_util
-
+from . import clock
+from .context import Engine
 from .const import DEFAULT_FLOOR_ID, FABRIC_STORE_KEY, MAX_HEIGHT_M
-from .safe_store import async_load_readable, wrap_store
+from .storage.stored import Store, async_load_readable
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -192,10 +190,12 @@ _BARRIER_POINTS_MAX = 1000
 class FabricStore:
     """Room-geometry ground truth, per floor, in real-world metres."""
 
-    def __init__(self, hass: HomeAssistant) -> None:
-        self.hass = hass
-        self._raw_store = Store(hass, 1, FABRIC_STORE_KEY)
-        self.store = wrap_store(self._raw_store, hass, "fabric")
+    def __init__(self, engine: Engine) -> None:
+        self.engine = engine
+        self._raw_store = Store(engine.database, FABRIC_STORE_KEY)
+        # The legacy wrapper checked that a save reached the disk. The engine's Store writes in one transaction of
+        # the database, so the store stands for itself.
+        self.store = self._raw_store
         self.data: dict[str, Any] = {
             "floors": {}, "scanner_positions_m": {},
             "beacon_positions_m": {}, "rf_barriers_m": [], "light_positions_m": {},
@@ -245,7 +245,7 @@ class FabricStore:
         # creates each one, importing legacy content in the same motion.
         self.data = {"floors": {}, "history": []}
         imported = 0
-        now = dt_util.utcnow().isoformat()
+        now = clock.utcnow().isoformat()
         for room, geo in (legacy_geometry or {}).items():
             norm = _norm_geometry(geo)
             if norm is None or not isinstance(room, str):
@@ -431,7 +431,7 @@ class FabricStore:
         _HISTORY_KEYS), so a pin that went can be traced to its device and its operation (T0389)."""
         hist = self.data.setdefault("history", [])
         entry: dict[str, Any] = {
-            "ts": dt_util.utcnow().isoformat(),
+            "ts": clock.utcnow().isoformat(),
             "floor_id": floor_id,
             "room": room,
             "op": op,
@@ -501,7 +501,7 @@ class FabricStore:
             "source_image": dict(source_image) if stamped and isinstance(source_image, dict) else None,
             "committed_by": committed_by,
             "revision": revision,
-            "committed_at": dt_util.utcnow().isoformat(),
+            "committed_at": clock.utcnow().isoformat(),
         }
         self._log_history(fl, room, committed_by, revision)
         await self.store.async_save(self.data)

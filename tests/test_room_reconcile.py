@@ -94,42 +94,6 @@ def _hass_with(mdl: ModelStore, maps: list, fab: FabricStore):
     return hass
 
 
-# ── the stamp ────────────────────────────────────────────────────────────────
-
-@pytest.mark.asyncio
-async def test_correct_room_stamps_only_when_both_fields_arrive() -> None:
-    fab = _fab()
-    snap = fabric_truth.placement_snapshot(_OLD_T)
-    await fab.async_correct_room("main", "kitchen", {"type": "poly", "points_m": [[0, 0], [4, 0], [4, 3]]},
-                                 source_map_id="main_floor", source_transform=snap)
-    rec = fab.data["floors"]["main"]["rooms"]["kitchen"]
-    assert rec["source_map_id"] == "main_floor"
-    assert rec["source_transform"] == snap
-
-    # map id alone is not a claim — half a stamp stores as no stamp.
-    await fab.async_correct_room("main", "pantry", {"type": "poly", "points_m": [[0, 0], [2, 0], [2, 2]]},
-                                 source_map_id="main_floor")
-    rec = fab.data["floors"]["main"]["rooms"]["pantry"]
-    assert rec["source_map_id"] is None and rec["source_transform"] is None
-
-
-@pytest.mark.asyncio
-async def test_a_hand_correction_clears_the_stamp() -> None:
-    """The invariant the whole design rests on: after a person touches a
-    room, no record remains that could hand it to the reconcile. The old
-    carry-forward here would have preserved a claim the geometry no longer
-    honours — that is what would let automation overwrite a person's work."""
-    fab = _fab()
-    snap = fabric_truth.placement_snapshot(_OLD_T)
-    await fab.async_correct_room("main", "kitchen", {"type": "poly", "points_m": [[0, 0], [4, 0], [4, 3]]},
-                                 source_map_id="main_floor", source_transform=snap)
-    await fab.async_correct_room("main", "kitchen", {"type": "poly", "points_m": [[0, 0], [4.2, 0], [4.2, 3]]})
-    rec = fab.data["floors"]["main"]["rooms"]["kitchen"]
-    assert rec["source_map_id"] is None and rec["source_transform"] is None
-    assert rec["source_image"] is None, "the picture claim clears with the rest"
-    assert rec["revision"] == 2
-
-
 @pytest.mark.asyncio
 async def test_ws_correct_room_resolves_the_stamp_server_side() -> None:
     """The client asserts WHICH map; the server records WHAT that map's

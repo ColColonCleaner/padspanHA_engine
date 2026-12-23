@@ -91,7 +91,26 @@ def test_a_legacy_module_is_in_one_place_only_and_each_engine_module_names_no_ha
         tree = ast.parse((PACKAGE / f"{name}.py").read_text(encoding="utf-8"))
         names = {node.arg for node in ast.walk(tree) if isinstance(node, ast.arg)} | {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
         assert "hass" not in names, f"{name}.py names a hass object"
-    assert in_both == ["perf_sampler", "util"], "the list of the split modules with a file on each side changed: read each new one"
+    assert in_both == ["perf_sampler", "subzones", "util"], "the list of the split modules with a file on each side changed: read each new one"
+
+
+def test_each_import_of_an_engine_module_names_a_file_of_the_engine_package() -> None:
+    """Also an import inside a function. Such an import of a module that has not moved fails only when the function
+    runs, so the tests of the moved module failed for it after the splitter had moved them."""
+    def _exists(parts: list[str]) -> bool:
+        path = PACKAGE.joinpath(*parts)
+        return path.with_suffix(".py").is_file() or (path / "__init__.py").is_file()
+
+    missing = []
+    for path in sorted(PACKAGE.rglob("*.py")):
+        base = list(path.relative_to(PACKAGE).parts[:-1])
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.ImportFrom) or node.level == 0:
+                continue
+            up = base[:len(base) - (node.level - 1)] if node.level > 1 else base
+            targets = [up + node.module.split(".")] if node.module else [up + [alias.name] for alias in node.names]
+            missing += [f"{path.relative_to(PACKAGE).as_posix()}, line {node.lineno}: {'.'.join(t)}" for t in targets if not _exists(t)]
+    assert missing == []
 
 
 def test_no_moved_module_takes_a_hass_object() -> None:

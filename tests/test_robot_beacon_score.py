@@ -33,24 +33,6 @@ from tests.robot_beacon_world import (
 T0 = 1_796_000_000.0
 
 
-# ── numbers ──────────────────────────────────────────────────────────────────
-
-@pytest.mark.parametrize("k, n, lo, hi", [
-    (0, 0, 0, 100), (1, 2, 9, 91), (3, 4, 30, 95), (4, 4, 51, 100), (6, 6, 61, 100), (0, 5, 0, 43),
-    (5, 6, 44, 97), (4, 6, 30, 90), (3, 3, 44, 100), (1, 3, 6, 79), (4, 5, 38, 96),     # beacon_results.json
-])
-def test_wilson_in_whole_percents(k, n, lo, hi):
-    assert S.wilson(k, n) == (lo, hi)
-
-
-def test_quantiles_are_linear_between_order_statistics():
-    assert S.quantile([], 0.5) is None
-    assert S.quantile([3.0], 0.9) == 3.0
-    assert S.quantile([4.0, 1.0, 3.0, 2.0], 0.5) == 2.5
-    assert S.quantile([1.0, 2.0, 3.0, 4.0], 0.75) == pytest.approx(3.25)
-    assert S.quantile([1.0, 2.0, 3.0, 4.0], 0.0) == 1.0 and S.quantile([1.0, 2.0, 3.0, 4.0], 1.0) == 4.0
-
-
 # ── PadSpan's published answer ───────────────────────────────────────────────
 
 def _rec(rows, **kw):
@@ -392,15 +374,6 @@ def test_room_counts_for_the_probe_value_never_read_a_survey_record():
     recs, outs = _scripted()
     rw = S.room_rw(recs, outs, {}, SURVEY, FLOOR)
     assert rw == {"Kitchen": [2, 0], "Hall": [2, 0], "Office": [2, 0]}, "the six probes, all right"
-
-
-def test_the_scores_read_no_clock_and_write_nothing():
-    import ast
-    import inspect
-    tree = ast.parse(inspect.getsource(S))
-    names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} | {
-        n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
-    assert not names & {"time", "monotonic", "open", "hass", "async_add_executor_job", "datetime"}
 
 
 # ── the owner's dwell tour (skipped without PADSPAN_P10_DATA) ────────────────

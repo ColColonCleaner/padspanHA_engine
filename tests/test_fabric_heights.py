@@ -149,23 +149,6 @@ def test_not_a_height_is_refused_and_nothing_changes(bad) -> None:
     assert mdl.fabric.data == before
 
 
-def test_the_fabric_never_keeps_a_stray_value_as_a_height() -> None:
-    """Every path into the record goes through the fabric's own check: a
-    value that is not a height says nothing, x/y as given; a stored record
-    never holds a height (it sits beside it)."""
-    assert device_height(None) is None and device_height(True) is None and device_height("tall") is None
-    assert device_height(float("nan")) is None and device_height(1.234) == 1.23
-    fab = _fab()
-    _run(fab.async_spatial_update(set_lights={
-        "light.a": {"x_m": 1.0, "y_m": 2.0, "floor_id": "main", "z_m": "tall"},
-        "light.b": {"x_m": 1.0, "y_m": 2.0, "floor_id": "main", "z_m": 2.555},
-    }, set_beacons={"ble:1": {"x_m": 0.5, "y_m": 0.5, "floor_id": "main", "z_m": None}}))
-    lp = fab.light_positions_m()
-    assert not any("z_m" in r for r in lp.values()) and lp["light.a"]["x_m"] == 1.0
-    assert fab.light_heights_m() == {"light.b": 2.56}, "light.a: not a height, so nothing decided"
-    assert "z_m" not in fab.beacon_positions_m()["ble:1"] and fab.beacon_heights_m() == {"ble:1": None}
-
-
 def test_every_device_class_placed_like_a_light_takes_a_height() -> None:
     """Lights, fans, motion, temperature/humidity/air, leak sensors and locks
     share the one record and the one command."""

@@ -19,6 +19,11 @@ the file as tokens, so a comment, a docstring and any other text stay as they
 are. It refuses a file that already uses the name `engine`, because the two
 names would then be one. It also names each line that still reads something
 that the engine does not give, so a person changes that line by hand.
+
+The type of the object changes with its name: each name token `HomeAssistant`
+becomes `Engine`, and the line `from homeassistant.core import HomeAssistant`
+becomes `from .context import Engine`. The tool names each other line that
+imports from `homeassistant`, because the engine imports no such module.
 """
 from __future__ import annotations
 
@@ -29,6 +34,8 @@ import tokenize
 from pathlib import Path
 
 OLD, NEW = "hass", "engine"
+OLD_TYPE, NEW_TYPE = "HomeAssistant", "Engine"
+TYPE_IMPORT, ENGINE_IMPORT = "from homeassistant.core import HomeAssistant", "from .context import Engine"
 # What an Engine gives under the legacy name (padspan_engine/context.py). Another attribute needs a change by hand.
 GIVEN = {"data", "states", "areas", "async_add_executor_job", "async_create_task", "loop"}
 
@@ -40,24 +47,35 @@ class Refused(ValueError):
 def rename(source: str) -> tuple[str, list[int], list[tuple[int, str]]]:
     """The new text, the number of each line that changed, and each line that reads what the engine does not give."""
     tokens = list(tokenize.generate_tokens(io.StringIO(source).readline))
-    if any(tok.type == tokenize.NAME and tok.string == NEW for tok in tokens):
-        raise Refused(f"the file already uses the name {NEW}")
+    for taken in (NEW, NEW_TYPE):
+        if any(tok.type == tokenize.NAME and tok.string == taken for tok in tokens):
+            raise Refused(f"the file already uses the name {taken}")
     lines = source.splitlines(keepends=True)
-    changed: dict[int, list[int]] = {}
+    changed: dict[int, list[tuple[int, str, str]]] = {}
     by_hand: list[tuple[int, str]] = []
     for index, tok in enumerate(tokens):
-        if tok.type != tokenize.NAME or tok.string != OLD:
+        if tok.type != tokenize.NAME or tok.string not in (OLD, OLD_TYPE):
             continue
-        changed.setdefault(tok.start[0], []).append(tok.start[1])
+        new = NEW if tok.string == OLD else NEW_TYPE
+        changed.setdefault(tok.start[0], []).append((tok.start[1], tok.string, new))
         after = tokens[index + 1:index + 3]
-        if len(after) == 2 and after[0].string == "." and after[1].type == tokenize.NAME and after[1].string not in GIVEN:
-            by_hand.append((tok.start[0], after[1].string))
-    for number, columns in changed.items():
+        if (tok.string == OLD and len(after) == 2 and after[0].string == "." and after[1].type == tokenize.NAME
+                and after[1].string not in GIVEN):
+            by_hand.append((tok.start[0], f"{NEW}.{after[1].string} is nothing that an Engine gives"))
+    for number, places in changed.items():
         line = lines[number - 1]
-        for column in sorted(columns, reverse=True):
-            line = line[:column] + NEW + line[column + len(OLD):]
+        if line.strip() == TYPE_IMPORT:
+            lines[number - 1] = line.replace(TYPE_IMPORT, ENGINE_IMPORT)
+            continue
+        for column, old, new in sorted(places, reverse=True):
+            line = line[:column] + new + line[column + len(old):]
         lines[number - 1] = line
-    return "".join(lines), sorted(changed), by_hand
+    for number, line in enumerate(lines, start=1):
+        words = line.split()
+        if len(words) > 1 and words[0] in ("from", "import") and words[1].split(".")[0] == "homeassistant":
+            by_hand.append((number, f"an import from {words[1]}, and the engine imports no such module"))
+            changed.setdefault(number, [])
+    return "".join(lines), sorted(n for n, places in changed.items() if places), sorted(by_hand)
 
 
 def main(argv: list[str]) -> int:
@@ -74,8 +92,8 @@ def main(argv: list[str]) -> int:
             failed += 1
             continue
         print(f"{'CHANGED' if args.apply else 'WOULD CHANGE'} {path}: {len(changed)} lines")
-        for number, attribute in by_hand:
-            print(f"    BY HAND line {number}: {NEW}.{attribute} is nothing that an Engine gives")
+        for number, what in by_hand:
+            print(f"    BY HAND line {number}: {what}")
         if args.apply and changed:
             path.write_text(text, encoding="utf-8", newline="\n")
     return 1 if failed else 0

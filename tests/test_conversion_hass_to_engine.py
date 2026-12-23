@@ -71,7 +71,7 @@ def test_a_line_stays_where_it_was_so_the_file_differs_only_in_the_name() -> Non
 
 def test_a_read_that_the_engine_does_not_give_is_named_for_a_change_by_hand() -> None:
     _text, _changed, by_hand = tool.rename(SOURCE)
-    assert by_hand == [(17, "bus")]
+    assert by_hand == [(17, "engine.bus is nothing that an Engine gives")]
     context = (ROOT / "custom_components" / "padspan_ha" / "engine" / "padspan_engine" / "context.py").read_text(encoding="utf-8")
     tree = ast.parse(context)
     engine = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "Engine")
@@ -79,6 +79,31 @@ def test_a_read_that_the_engine_does_not_give_is_named_for_a_change_by_hand() ->
     has |= {n.target.id for n in engine.body if isinstance(n, ast.AnnAssign)}
     assert tool.GIVEN <= has, "the tool says that an Engine gives a name that it does not have"
     assert dataclasses  # the Engine is a dataclass, and its fields are its annotated names
+
+
+TYPED = '''from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
+from homeassistant.core import HomeAssistant, callback
+
+
+def setup(hass: HomeAssistant) -> "HomeAssistant":
+    from homeassistant.helpers import area_registry  # noqa: PLC0415
+    return hass
+'''
+
+
+def test_the_type_of_the_object_changes_with_its_name_and_each_other_import_is_named() -> None:
+    text, changed, by_hand = tool.rename(TYPED)
+    lines = text.splitlines()
+    assert lines[0] == "from .context import Engine"
+    assert lines[5] == 'def setup(engine: Engine) -> "HomeAssistant":', "a name in a text stays"
+    assert lines[2] == "from homeassistant.core import Engine, callback", "a line with a second name needs a person"
+    assert changed == [1, 3, 6, 8]
+    assert by_hand == [(2, "an import from homeassistant.helpers.storage, and the engine imports no such module"),
+                       (3, "an import from homeassistant.core, and the engine imports no such module"),
+                       (7, "an import from homeassistant.helpers, and the engine imports no such module")]
+    with pytest.raises(tool.Refused, match="already uses the name Engine"):
+        tool.rename("from .context import Engine\n\n\ndef run(hass):\n    return hass\n")
 
 
 def test_a_file_that_already_uses_the_engine_name_is_refused(tmp_path, capsys) -> None:

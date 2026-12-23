@@ -67,44 +67,6 @@ def _bars() -> list[dict]:
              "points_m": [[0, 0], [1, 0]], "rail": "glass"}]
 
 
-def test_a_rewritten_barrier_keeps_its_place_and_a_new_one_goes_last():
-    """The first barrier wins an overlap in the 3D house (applyBarriers), so
-    saving one must not move it: a railing click once put a wall in a railing."""
-    fab = _fabric(_bars())
-    _run(fab.async_spatial_update(set_barriers=[{**_bars()[0], "rail": "none"}]))
-    assert [b["id"] for b in fab.data["rf_barriers_m"]] == ["edge", "wall", "chosen"]
-    assert fab.data["rf_barriers_m"][0]["rail"] == "none"
-    _run(fab.async_spatial_update(set_barriers=[{"id": "new", "name": "New", "material": "brick", "points_m": [[0, 0], [1, 1]]}]))
-    assert [b["id"] for b in fab.data["rf_barriers_m"]] == ["edge", "wall", "chosen", "new"]
-    # A file that somehow holds an id twice ends with it once, where it first stood.
-    fab2 = _fabric([*_bars(), copy.deepcopy(_bars()[0])])
-    _run(fab2.async_spatial_update(set_barriers=[_bars()[0]]))
-    assert [b["id"] for b in fab2.data["rf_barriers_m"]] == ["edge", "wall", "chosen"]
-
-
-def test_the_stamp_writes_only_the_rail_key_where_the_barrier_stands():
-    before = _bars()
-    fab = _fabric(_bars())
-    others = copy.deepcopy({k: v for k, v in fab.data.items() if k not in ("rf_barriers_m", "history")})
-    counts = _run(fab.async_stamp_barrier_rails({"edge": "glass", "wall": "none", "chosen": "none", "gone": "glass"}))
-    assert counts == {"glass": 1, "none": 0}
-    after = fab.data["rf_barriers_m"]
-    assert [b["id"] for b in after] == ["edge", "wall", "chosen"]
-    assert after[0].pop("rail") == "glass"
-    # Byte for byte: corners, 6 dB, floor, name and keys this version doesn't know.
-    assert json.dumps(after) == json.dumps(before[:2] + [before[2]])
-    assert fab.data["rf_barriers_m"][2]["rail"] == "glass", "a word already there stays"
-    assert {k: v for k, v in fab.data.items() if k not in ("rf_barriers_m", "history")} == others
-    assert fab.store.async_save.await_count == 1
-    assert [h["op"] for h in fab.data["history"]] == ["barrier_rails_stamp"]
-
-
-def test_the_stamp_with_nothing_to_do_does_not_save():
-    fab = _fabric(_bars())
-    assert _run(fab.async_stamp_barrier_rails({"chosen": "none", "wall": "glass"})) == {"glass": 0, "none": 0}
-    assert fab.store.async_save.await_count == 0 and fab.data["history"] == []
-
-
 def _ws(handler, fab, **msg):
     """The handler itself, past HA's decorators and the Enhanced security gate."""
     hass, conn = MagicMock(), MagicMock()
@@ -174,32 +136,6 @@ def test_the_tool_s_numbers_are_the_3d_house_s():
 
 def _bar(**kw):
     return {"name": "Open edge — Loft", "floor_id": "upper", "points_m": [[0, 0], [4, 0]], **kw}
-
-
-def test_an_open_barrier_saved_at_6_db_reads_as_open():
-    out = FabricStore._norm_barrier(_bar(material="open", attenuation_dbm=6))
-    assert out["attenuation_dbm"] == 0.0
-
-
-def test_an_open_barrier_with_no_attenuation_reads_as_open():
-    out = FabricStore._norm_barrier(_bar(material="open"))
-    assert out["attenuation_dbm"] == 0.0
-    assert FabricStore._norm_barrier(_bar(material="Open "))["attenuation_dbm"] == 0.0
-
-
-def test_other_materials_keep_their_attenuation():
-    assert FabricStore._norm_barrier(_bar(material="metal", attenuation_dbm=12))["attenuation_dbm"] == 12
-    assert FabricStore._norm_barrier(_bar(material="custom", attenuation_dbm=3))["attenuation_dbm"] == 3
-    assert "attenuation_dbm" not in FabricStore._norm_barrier(_bar(material="brick"))
-
-
-def test_the_tool_s_rail_and_points_survive_the_store():
-    """The per-edge rail key is kept as written (none until one is chosen);
-    the edge's own vertices are stored as they came, on the floor given."""
-    out = FabricStore._norm_barrier(_bar(material="open", attenuation_dbm=0, rail="none"))
-    assert out["rail"] == "none"
-    assert out["points_m"] == [[0.0, 0.0], [4.0, 0.0]]
-    assert out["floor_id"] == "upper"
 
 
 @pytest.fixture(scope="module")
