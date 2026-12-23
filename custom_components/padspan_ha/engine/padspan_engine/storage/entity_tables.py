@@ -194,6 +194,12 @@ class CollectionMapper:
         conn.execute("INSERT OR REPLACE INTO json_rows (name, data, updated_at) VALUES (?, ?, ?)",
                      (self.name, _dump({"rest": rest, "collections": held, "order": order}), time.time()))
 
+    def remove(self, conn: sqlite3.Connection) -> None:
+        """Takes the store out of the database, so it reads as a store that was never written."""
+        for spec in self.collections:
+            conn.execute(f'DELETE FROM "{spec.table}"')
+        conn.execute("DELETE FROM json_rows WHERE name = ?", (self.name,))
+
     def _collection(self, conn: sqlite3.Connection, spec: Collection, record: dict) -> Any:
         rows = conn.execute(f'SELECT key, doc FROM "{spec.table}" ORDER BY ord').fetchall()
         if record["kind"] == OBJECT:

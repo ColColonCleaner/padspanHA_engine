@@ -1,4 +1,8 @@
-"""Unit tests for custom_components.padspan_ha.object_store."""
+"""Unit tests for padspan_engine.object_store.
+
+The first cases are the legacy suite's, on a store with a stand-in for its
+place in the database. The last cases use the engine's database.
+"""
 
 from __future__ import annotations
 
@@ -6,7 +10,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from custom_components.padspan_ha.object_store import ObjectStore
+from padspan_engine.context import Engine
+from padspan_engine.object_store import ObjectStore, is_address_label, is_generic_beacon_label
+from padspan_engine.storage import db
 
 
 # ---------------------------------------------------------------------------
@@ -16,9 +22,8 @@ from custom_components.padspan_ha.object_store import ObjectStore
 
 def _make_store() -> ObjectStore:
     """Create an ObjectStore backed by mocks."""
-    hass = MagicMock()
     store = ObjectStore.__new__(ObjectStore)
-    store.hass = hass
+    store.engine = MagicMock()
     store._store = AsyncMock()
     store._store.async_load = AsyncMock(return_value=None)
     store._store.async_save = AsyncMock()
@@ -156,3 +161,62 @@ async def test_async_load_with_none() -> None:
     store._store.async_load = AsyncMock(return_value=None)
     await store.async_load()
     assert store.all() == {}
+
+
+# ---------------------------------------------------------------------------
+# Tests: the engine's database behind the store
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def engine(tmp_path):
+    connection = db.open_database(tmp_path / "data" / db.DATABASE_NAME)
+    yield Engine(database=connection, data_dir=tmp_path / "data")
+    connection.close()
+
+
+@pytest.mark.asyncio
+async def test_a_label_is_in_the_database_after_its_save_and_a_new_store_loads_it(engine) -> None:
+    store = ObjectStore(engine)
+    await store.async_load()
+    assert store.all() == {}
+    await store.async_set("02:00:00:5a:5a:01", "Example Keys")
+    again = ObjectStore(engine)
+    await again.async_load()
+    assert again.get_label("02:00:00:5A:5A:01") == "Example Keys"
+    assert again.get("02:00:00:5A:5A:01")["tagged_at"].endswith("+00:00")
+    assert engine.database.execute("SELECT key, label FROM objects").fetchall() == [("02:00:00:5A:5A:01", "Example Keys")]
+
+
+@pytest.mark.asyncio
+async def test_a_deleted_label_leaves_the_database_too(engine) -> None:
+    store = ObjectStore(engine)
+    await store.async_set("02:00:00:5A:5A:01", "Example Keys")
+    await store.async_set("02:00:00:5A:5A:02", "Example Wallet")
+    await store.async_delete("02:00:00:5A:5A:01")
+    again = ObjectStore(engine)
+    await again.async_load()
+    assert sorted(again.all()) == ["02:00:00:5A:5A:02"]
+
+
+@pytest.mark.asyncio
+async def test_a_label_that_is_only_an_address_is_not_saved_and_the_old_label_stays(engine) -> None:
+    store = ObjectStore(engine)
+    await store.async_set("02:00:00:5A:5A:01", "Example Keys")
+    await store.async_set("02:00:00:5A:5A:01", "02:00:00:5A:5A:01")
+    assert store.get_label("02:00:00:5A:5A:01") == "Example Keys"
+
+
+@pytest.mark.asyncio
+async def test_stored_data_of_the_wrong_kind_starts_the_store_empty(engine) -> None:
+    with engine.database:
+        engine.database.execute("INSERT INTO json_rows (name, data, updated_at) VALUES (?, ?, 0)",
+                                ("padspan_ha.objects", '{"rest": ["a list"], "collections": {}, "order": []}'))
+    store = ObjectStore(engine)
+    await store.async_load()
+    assert store.all() == {}
+
+
+def test_a_label_that_names_nothing_is_told_apart() -> None:
+    assert is_address_label(" 02:00:00:5A:5A:01 ") and not is_address_label("Example Keys")
+    assert is_generic_beacon_label("iBeacon 5e5e5e5e") and not is_generic_beacon_label("iBeacon Front Door")

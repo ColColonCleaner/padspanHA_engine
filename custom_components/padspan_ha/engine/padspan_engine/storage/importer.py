@@ -61,6 +61,8 @@ class Mapper(Protocol):
 
     def read(self, conn: sqlite3.Connection) -> Any: ...
 
+    def remove(self, conn: sqlite3.Connection) -> None: ...
+
 
 @dataclass(frozen=True, slots=True)
 class Outcome:
@@ -92,6 +94,9 @@ class JsonRowMapper:
         row = conn.execute("SELECT data FROM json_rows WHERE name = ?", (self.name,)).fetchone()
         return json.loads(row[0]) if row else None
 
+    def remove(self, conn: sqlite3.Connection) -> None:
+        conn.execute("DELETE FROM json_rows WHERE name = ?", (self.name,))
+
 
 class SettingsMapper:
     """The engine's part of the settings store: a person's choices in one table, the product's state in another.
@@ -116,6 +121,10 @@ class SettingsMapper:
     def read(self, conn: sqlite3.Connection) -> Any:
         rows = conn.execute("SELECT key, value FROM settings_choices UNION ALL SELECT key, value FROM settings_state").fetchall()
         return {key: json.loads(value) for key, value in rows}
+
+    def remove(self, conn: sqlite3.Connection) -> None:
+        conn.execute("DELETE FROM settings_choices")
+        conn.execute("DELETE FROM settings_state")
 
 
 def engine_part_of_settings(data: dict) -> dict:

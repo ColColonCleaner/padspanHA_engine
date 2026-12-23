@@ -18,12 +18,10 @@ import logging
 import re
 from typing import Any
 
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.storage import Store
-from homeassistant.util import dt as dt_util
-
+from . import clock
 from .const import OBJECT_STORE_KEY
-from .safe_store import async_load_readable
+from .context import Engine
+from .storage.stored import Store, async_load_readable
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -50,13 +48,13 @@ def is_generic_beacon_label(label: Any) -> bool:
 class ObjectStore:
     """Persistent store for user-assigned BLE object labels."""
 
-    def __init__(self, hass: HomeAssistant) -> None:
-        self.hass = hass
-        self._store: Store = Store(hass, 1, OBJECT_STORE_KEY)
+    def __init__(self, engine: Engine) -> None:
+        self.engine = engine
+        self._store: Store = Store(engine.database, OBJECT_STORE_KEY)
         self._data: dict[str, dict[str, Any]] = {}
 
     async def async_load(self) -> None:
-        """Load persisted data from HA storage."""
+        """Load the stored labels from the engine's database."""
         loaded = await async_load_readable(self._store, lambda d: isinstance(d, dict))
         if isinstance(loaded, dict):
             self._data = loaded
@@ -71,7 +69,7 @@ class ObjectStore:
             return
         self._data[mac.upper()] = {
             "label": label,
-            "tagged_at": dt_util.utcnow().isoformat(),
+            "tagged_at": clock.utcnow().isoformat(),
         }
         await self._store.async_save(self._data)
 

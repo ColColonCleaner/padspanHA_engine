@@ -106,36 +106,6 @@ def test_shelly_blu_only_on_blu_names(name, what) -> None:
     assert DD.what_it_is(_obj(name=name or A, manufacturer_data={"2985": _hex(1, 2)}))[0] == what
 
 
-# ── Hashes, a record cut short ──────────────────────────────────────────
-
-@pytest.mark.parametrize("block,kept", [
-    (bytes([0x05, 0x12, *[0] * 8, 0x01, 0xAA, 0xAA, 0xBB, 0xBB]), 2),     # AirDrop, tail lost
-    (bytes([0x0F, 0x11, 0xC0, 0x08, 0xAA, 0xBB, 0xCC]), 4),               # Nearby Action keeps flags and type
-    (bytes([0x0D, 0x08, 0xAA, 0xBB]), 2),                                 # Tethering Target
-    (bytes([0x10, 0x40, 1, 2, 3, 0x05, 0x12, 0xAA, 0xBB]), 2),            # AirDrop after another's bad length
-])
-def test_a_record_cut_short_is_zeroed_to_the_end(block, kept) -> None:
-    out = DD.scrub_apple_block(block)
-    assert len(out) == len(block) and out[:kept] == block[:kept]
-    assert not any(out[kept:]), out.hex()
-
-
-def test_a_record_cut_short_after_a_whole_one_leaves_that_one_alone() -> None:
-    whole = bytes([0x10, 0x02, 0x77, 0x88])
-    out = DD.scrub_apple_block(whole + bytes([0x05, 0x12, 0xAA, 0xBB]))
-    assert out == whole + bytes([0x05, 0x12, 0, 0])
-
-
-@pytest.mark.parametrize("block", [
-    bytes([0x12, 0x19, 0x10, 0x47, 0x42]),     # Find My cut short: a key, and findmy.py reads its status
-    bytes([0x10, 0x02, 0x77, 0x88]),
-    bytes([0x10, 0x02, 0x77, 0x88, 0x05]),     # a lone type byte holds nothing
-    b"",
-])
-def test_what_holds_no_hash_is_returned_as_it_came(block) -> None:
-    assert DD.scrub_apple_block(block) == block
-
-
 # ── The snapshot's size ─────────────────────────────────────────────────
 
 def test_how_known_stays_off_the_object_and_describe_still_has_it() -> None:

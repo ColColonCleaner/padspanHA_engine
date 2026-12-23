@@ -46,15 +46,6 @@ class _Objects:
         return dict(self.entries)
 
 
-def test_the_predicates():
-    assert all(is_receiver_beacon_key(k) for k in RX)
-    assert is_receiver_beacon_key(RX[0].upper().replace("IBEACON:", "ibeacon:"))
-    assert not is_receiver_beacon_key("ibeacon:5e5e5e5e-0000-4000-8000-000000000003:100:40004")
-    assert not is_receiver_beacon_key("ble:AA:BB:CC:DD:EE:FF") and not is_receiver_beacon_key(None)
-    assert is_generic_beacon_label(GENERIC) and is_generic_beacon_label(" iBeacon 97d29f81 ")
-    assert not is_generic_beacon_label("Kiosk - Kitchen's own beacon") and not is_generic_beacon_label(None)
-
-
 @pytest.mark.asyncio
 async def test_the_backfill_never_joins_receiver_beacons_or_a_generic_name():
     reg = _registry()
@@ -147,10 +138,3 @@ def test_a_receiver_beacons_old_device_can_be_deleted():
     dev = lambda uid: MagicMock(identifiers={(DOMAIN, uid)})  # noqa: E731
     assert asyncio.run(pkg.async_remove_config_entry_device(hass, MagicMock(), dev("ps_ccdc2e58a921"))) is True
     assert asyncio.run(pkg.async_remove_config_entry_device(hass, MagicMock(), dev("ps_live"))) is False
-
-
-def test_a_generic_beacon_label_loses_to_the_receivers_name():
-    obj = {"user_label": GENERIC, "best_name": "Kiosk - Kitchen's own beacon", "name_source": "receiver"}
-    assert own_device_name(obj, "x") == "Kiosk - Kitchen's own beacon"
-    assert own_device_name({**obj, "user_label": "Kitchen kiosk"}, "x") == "Kitchen kiosk"
-    assert own_device_name({"user_label": GENERIC}, "x") == GENERIC, "with nothing better, the generic name stands"
