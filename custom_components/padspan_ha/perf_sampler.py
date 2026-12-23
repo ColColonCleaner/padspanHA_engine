@@ -4,6 +4,11 @@
 # See LICENSE file or https://www.gnu.org/licenses/gpl-3.0.html
 """How hard the machine is working, for the opt-in usage report.
 
+The bridge's part of this module. The window of the measured times, with
+`_Hist`, `PerfWindow`, `METRICS`, `window`, `_settling` and `record_duration`,
+is in the engine package's `perf_sampler.py`, because the snapshot build and
+the presence poll give their times there.
+
 2026-09-29: "Add load numbers and CPU info to opt-in for this type of
 decision in future" — "need to watch the pi installs for max outs". Whether a
 feature (an animated overlay, a 4-8 s live snapshot on a 2,700-object house)
@@ -96,60 +101,13 @@ _LOGGER = logging.getLogger(__name__)
 
 INTERVAL_S = 60.0
 _DATA_SAMPLER = "_perf_sampler"     # the running timer (one per hass)
-_DATA_WINDOW = "_perf_window"       # stats since the last report — survives a reload
 _DATA_HW = "_perf_hw"               # the hardware class, detected once
-_DATA_SETTLE = "_perf_settle"       # start-up grace (see _settling) — survives a reload
 
 # The max-out limits: a sample over one is counted (PerfWindow.over).
 OVER_LOAD_PER_CPU = 1.0      # 1-minute load above one runnable task per CPU
 OVER_HA_CPU_PCT = 90.0       # Home Assistant's process above 90% of one core
 UNDER_MEM_AVAIL_PCT = 10.0   # host memory available below 10%
 OVER_LAG_MS = 1000.0         # the event loop a second or more late
-# Started with Home Assistant: nothing is sampled until this long after it is
-# running. A start-up (every integration loading, the recorder catching up)
-# pegs a Pi for minutes; sampled, every restart would read as a max-out.
-STARTUP_GRACE_S = 300.0
-
-METRICS: tuple[str, ...] = ("load", "cpu", "rss", "mem", "swap", "lag", "snap", "cycle", "loop",
-                            # the snapshot build by phase (snapshot_builder), and HA's state count
-                            "snap_ble", "snap_ha", "snap_objects", "snap_enrich", "states",
-                            # inside "ha": its CPU time, and its three parts (0.38.133)
-                            "snap_ha_cpu", "snap_ha_areas", "snap_ha_tags", "snap_ha_radios",
-                            # how steady identified objects sit (presence_coordinator
-                            # _note_steadiness), and the occupancy estimate (ws_occupancy)
-                            "pos_n", "pos_unk", "pos_heard", "pos_chg", "occ_unk", "occ_conf",
-                            # addresses the corrected wearable numbers added to or took
-                            # from an estimate (ws_occupancy), when they did
-                            "occ_wear_gain", "occ_wear_lost", "occ_wear_more", "occ_wear_fewer",
-                            # positioning_unsure's share and fusion's room changes (0.38.165)
-                            "pos_unsure", "fusion_chg",
-                            # HA's device and entity registries, the most same-named devices
-                            "ha_devices", "ha_entities", "dev_dup",
-                            # readings the receivers' minimum signal kept out of positioning, per poll
-                            "floor_drop",
-                            # Bermuda: its entities and devices, and what the "ha" phase
-                            # works through for them (raw_counts in the snapshot)
-                            "bermuda_ents", "bermuda_rcv", "tag_cands", "saved_missing",
-                            # objects merged by their HA device this build (0.38.109)
-                            "dev_merged",
-                            # the guessing merges this build: same name, same maker data, and
-                            # devices the guard kept out of one; ble objects whose address type
-                            # is known (snapshot_builder, raw_counts)
-                            "merge_name", "merge_data", "merge_held", "type_known_pc",
-                            # object history rows on a throwaway address (#91, raw_counts)
-                            "nrpa_hist",
-                            # a big crowd's strangers left out of the live update (#91, raw_counts)
-                            "obj_held",
-                            # the poll's object counts, and Lost & Found (padspan_sizes)
-                            "smoothed", "background", "lostfound",
-                            # PadSpan's size (padspan_sizes)
-                            "objects", "history", "obj_kb", "history_mb",
-                            "ble_addrs", "ble_mb", "ble_new", "ble_old", "esp_addrs",
-                            # the live snapshot as held between builds, as JSON, and how often it goes
-                            "snap_mb", "snap_json_mb", "snap_req",
-                            # Home Assistant while each kind of view is on a screen (VIEW_CLASSES)
-                            *(f"{m}@{c}" for c in ("atlas", "sim", "other", "none") for m in ("cpu", "lag", "rss")))
-OVER: tuple[str, ...] = ("load", "cpu", "mem", "lag")
 _HW_TRIES = 10               # ticks allowed to wait for the Supervisor's info
 
 SIZE_EVERY = 60              # ticks between per-entry size estimates: an hour
@@ -166,107 +124,7 @@ VIEW_HOLD_S = 90.0           # a view counts as on screen this long after its he
 _DATA_VIEWS = "_perf_views"          # class -> loop time of its last heartbeat
 _DATA_SNAP_REQS = "_perf_snap_reqs"  # live_snapshot requests served (only ever grows)
 
-_LOG_R = math.log(1.02)      # bin width: 2%
-
-
-class _Hist:
-    """A bounded histogram: log-spaced bins 2% wide, exact min/max/count.
-
-    Values <= 0 (an idle CPU, no swap) count in `zeros`; negatives are
-    clamped to 0, non-finite values dropped.
-    """
-
-    __slots__ = ("n", "zeros", "bins", "lo", "hi")
-
-    def __init__(self) -> None:
-        self.n = 0
-        self.zeros = 0
-        self.bins: dict[int, int] = {}
-        self.lo = math.inf
-        self.hi = -math.inf
-
-    def add(self, v: float) -> None:
-        try:
-            v = float(v)
-        except (TypeError, ValueError):
-            return
-        if not math.isfinite(v):
-            return
-        v = max(0.0, v)
-        self.n += 1
-        self.lo = min(self.lo, v)
-        self.hi = max(self.hi, v)
-        if v <= 0.0:
-            self.zeros += 1
-            return
-        k = math.floor(math.log(v) / _LOG_R)
-        self.bins[k] = self.bins.get(k, 0) + 1
-
-    def quantile(self, q: float) -> float | None:
-        """Nearest-rank quantile (q in 0..1), from the bins, kept in [min, max]."""
-        if not self.n:
-            return None
-        rank = max(1, math.ceil(q * self.n))
-        if rank <= self.zeros:
-            return 0.0
-        if rank >= self.n:
-            return self.hi
-        seen = self.zeros
-        for k in sorted(self.bins):
-            seen += self.bins[k]
-            if seen >= rank:
-                return min(max(math.exp((k + 0.5) * _LOG_R), self.lo), self.hi)
-        return self.hi
-
-    def merge(self, other: "_Hist") -> None:
-        self.n += other.n
-        self.zeros += other.zeros
-        for k, c in other.bins.items():
-            self.bins[k] = self.bins.get(k, 0) + c
-        self.lo = min(self.lo, other.lo)
-        self.hi = max(self.hi, other.hi)
-
-
-class PerfWindow:
-    """Everything measured since the last report."""
-
-    def __init__(self, started: float | None = None) -> None:
-        self.started = time.monotonic() if started is None else started
-        self.samples = 0
-        self.hists: dict[str, _Hist] = {m: _Hist() for m in METRICS}
-        self.over: dict[str, int] = {k: 0 for k in OVER}
-        # The RunLog's counts a send took with it (take_window) — handed back
-        # with the window when the send fails.
-        self.runs: dict[str, Any] | None = None
-
-    def add(self, metric: str, v: float) -> None:
-        h = self.hists.get(metric)
-        if h is not None:
-            h.add(v)
-
-    def hours(self, now: float | None = None) -> float:
-        now = time.monotonic() if now is None else now
-        return max(0.0, now - self.started) / 3600.0
-
-    def merge(self, other: "PerfWindow") -> None:
-        """A send that failed: its window goes back under this one."""
-        self.started = min(self.started, other.started)
-        self.samples += other.samples
-        for m, h in other.hists.items():
-            self.hists.setdefault(m, _Hist()).merge(h)
-        for k, c in other.over.items():
-            self.over[k] = self.over.get(k, 0) + c
-
-
 # ── the window ──────────────────────────────────────────────────────────────
-
-def window(hass: HomeAssistant) -> PerfWindow:
-    dom = hass.data.setdefault(DOMAIN, {})
-    w = dom.get(_DATA_WINDOW)
-    if not isinstance(w, PerfWindow):
-        w = dom[_DATA_WINDOW] = PerfWindow()
-    return w
-
 
 def take_window(hass: HomeAssistant) -> PerfWindow:
     """The window so far — and start a new one (a send). The RunLog's
@@ -296,42 +154,6 @@ def reset_window(hass: HomeAssistant) -> None:
         s._last_cpu = None      # nor a CPU delta that began before it
         s._last_new = None      # nor an address rate
         s._last_reqs = None
-
-
-def _settling(hass: HomeAssistant) -> bool:
-    """Home Assistant is still starting, or has run for under STARTUP_GRACE_S.
-
-    Set by the sampler that started with Home Assistant (math.inf until it is
-    running, then the grace's end) and kept in hass.data, so a reload in the
-    first minutes does not start sampling mid start-up.
-    """
-    dom = hass.data.get(DOMAIN, {})
-    until = dom.get(_DATA_SETTLE)
-    if until is None:
-        return False
-    if until == math.inf:
-        if not getattr(hass, "is_running", True):
-            return True
-        until = dom[_DATA_SETTLE] = hass.loop.time() + STARTUP_GRACE_S
-    if hass.loop.time() < until:
-        return True
-    dom.pop(_DATA_SETTLE, None)
-    return False
-
-
-def record_duration(hass: HomeAssistant, metric: str, ms: float) -> None:
-    """One snapshot build ("snap") or presence poll ("cycle") took `ms`.
-
-    Called on the event loop from the code being timed: a dict lookup when
-    the report is off, one bin increment when it is on. Not during the
-    start-up grace. Never raises.
-    """
-    try:
-        if enabled(hass) and not _settling(hass):
-            window(hass).add(metric, ms)
-    except Exception:
-        _quiet_error("perf_sampler:record_duration")
-        pass
 
 
 # ── reading the machine ─────────────────────────────────────────────────────

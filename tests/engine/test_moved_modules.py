@@ -91,7 +91,7 @@ def test_a_legacy_module_is_in_one_place_only_and_each_engine_module_names_no_ha
         tree = ast.parse((PACKAGE / f"{name}.py").read_text(encoding="utf-8"))
         names = {node.arg for node in ast.walk(tree) if isinstance(node, ast.arg)} | {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
         assert "hass" not in names, f"{name}.py names a hass object"
-    assert in_both == ["util"], "the list of the split modules with a file on each side changed: read each new one"
+    assert in_both == ["perf_sampler", "util"], "the list of the split modules with a file on each side changed: read each new one"
 
 
 def test_no_moved_module_takes_a_hass_object() -> None:

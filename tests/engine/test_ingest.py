@@ -10,10 +10,12 @@ a record leaves out, and the copy of each receiver's own list.
 """
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from padspan_engine import bluetooth_live
-from padspan_engine.const import DOMAIN, PUBLIC_ADDRESSES_STORE_KEY
+from padspan_engine.const import DATA_SETTINGS, DOMAIN, PUBLIC_ADDRESSES_STORE_KEY
 from padspan_engine.context import Engine
 from padspan_engine.contract import messages
 from padspan_engine.contract.messages import PATH_CALLBACK, PATH_LIST, PATH_LIST_END, PATH_SAMPLE, Batch
@@ -129,6 +131,10 @@ def test_a_scan_mode_that_changed_between_two_snapshots_is_counted_for_the_opt_i
     _tick(ingest, 0.0)
     ingest.receivers({"receivers": [{**receiver, "scan_mode": "active"}]})
     _tick(ingest, 5.0)
+    assert engine.counts == {}, "the report is off, so nothing is counted"
+    engine.data.setdefault(DOMAIN, {})[DATA_SETTINGS] = SimpleNamespace(data={"telemetry_enabled": True})
+    ingest.receivers({"receivers": [receiver]})
+    _tick(ingest, 10.0)
     assert engine.counts == {"scan_mode_flip_auto": 1}
 
 

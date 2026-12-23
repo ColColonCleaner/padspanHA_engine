@@ -500,7 +500,11 @@ class BluetoothLive:
         increment when on and one lookup when off, so this is safe on the
         snapshot path.
         """
-        bump = self.engine.bump
+        try:
+            from .report import bump  # noqa: PLC0415 - avoids an import cycle
+        except Exception:
+            _quiet_error("ble:scan_mode_flips")
+            return
         for r in radios:
             src = r.get("source") or ""
             mode = r.get("scan_mode")
@@ -512,9 +516,9 @@ class BluetoothLive:
                 continue
             req = str(r.get("requested_scan_mode") or "").lower()
             if req == "auto":
-                bump("scan_mode_flip_auto")
+                bump(self.engine, "scan_mode_flip_auto")
             else:
-                bump("scan_mode_flip_pinned")
+                bump(self.engine, "scan_mode_flip_pinned")
 
     def _rate_health_tick(self) -> set:
         """Close the advertisement-rate minute if one has passed; the
@@ -523,7 +527,8 @@ class BluetoothLive:
         try:
             started = self.rate_health.tick(time.monotonic())
             if started:
-                self.engine.bump("proxy_rate_drop", len(started))
+                from .report import bump  # noqa: PLC0415 - avoids an import cycle
+                bump(self.engine, "proxy_rate_drop", len(started))
             return self.rate_health.low_sources()
         except Exception as e:  # noqa: BLE001 - never costs the snapshot
             _quiet_error("ble:rate_health_tick")

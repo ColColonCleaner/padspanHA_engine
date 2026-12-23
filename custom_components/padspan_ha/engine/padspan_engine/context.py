@@ -14,6 +14,7 @@ its shape and only the object's name changes:
     engine.areas                          as Home Assistant's area registry, from the input message `areas`
     engine.async_add_executor_job(f, ..)  runs a blocking function off the loop, as the executor did
     engine.async_create_task(coro)        starts a coroutine on the engine's loop
+    engine.loop                           the engine's asyncio loop, as `hass.loop`
 
 What has no legacy name:
 
@@ -46,6 +47,11 @@ class Engine:
     counts: dict[str, int] = field(default_factory=dict)
     states: States = field(default_factory=States)
     areas: Areas = field(default_factory=Areas)
+
+    @property
+    def loop(self) -> asyncio.AbstractEventLoop:
+        """The engine's loop. The engine runs one loop, and each legacy read of `hass.loop` runs on it."""
+        return asyncio.get_running_loop()
 
     def bump(self, event: str, n: int = 1) -> None:
         """Counts an occurrence for the bridge's opt-in report. The bridge takes the counts, and it decides whether
