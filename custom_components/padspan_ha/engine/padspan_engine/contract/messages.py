@@ -257,10 +257,11 @@ PHONE_KEY_SOURCES = ("private_ble_device", "bluetooth_bond", "mobile_app", "comp
 # kind carries an entry of a domain that CONFIG_ENTRY_DATA names, and of its data only the keys that stand there:
 #   mobile_app            what kind of phone the app runs on, for the opt-in report's count of phones
 #   private_ble_device    no data: the engine reads which entries exist, by their ids
+#   bermuda               no data: the snapshot build reads the entries' ids, to know which devices are Bermuda's
 # The bridge sends no other key, and the engine's view drops each other key and each other domain.
 CONFIG_ENTRIES_KEYS = ("entries",)
 CONFIG_ENTRY_KEYS = ("entry_id", "domain", "title", "data")
-CONFIG_ENTRY_DATA = {"mobile_app": ("model", "manufacturer", "os_name"), "private_ble_device": ()}
+CONFIG_ENTRY_DATA = {"mobile_app": ("model", "manufacturer", "os_name"), "private_ble_device": (), "bermuda": ()}
 # The key of the input of the kind `ripple`: `kinds` holds {entity id: "room", "device" or "line"} for the motion
 # sensors of the Ripple integration while PadSpan reads Ripple, and an empty object in each other case. The bridge
 # works it out, because the rule reads Home Assistant's registries, the loaded integrations and the licence.

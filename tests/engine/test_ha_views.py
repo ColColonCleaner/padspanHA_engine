@@ -155,6 +155,7 @@ def test_a_config_entry_reaches_the_engine_with_the_contracts_few_facts_and_neve
                   "secret": "a secret", "cloudhook_url": "an address", "app_data": {"irk": "a key"}}},
         {"entry_id": "entry-key", "domain": "private_ble_device", "title": "Example Phone key", "data": {"irk": "a key"}},
         {"entry_id": "entry-other", "domain": "example_cloud", "title": "Example Cloud", "data": {"token": "a token"}},
+        {"entry_id": "entry-bermuda", "domain": "bermuda", "title": "Bermuda", "data": {"devices": ["an address"]}},
         {"domain": "mobile_app", "title": "no entry id"},
         "no object",
     ]}
@@ -165,13 +166,17 @@ def test_a_config_entry_reaches_the_engine_with_the_contracts_few_facts_and_neve
     keys = engine.config_entries.async_entries("private_ble_device")
     assert [e.entry_id for e in keys] == ["entry-key"] and keys[0].data == {}, "a phone key reached the engine through a config entry"
     assert engine.config_entries.async_entries("example_cloud") == [], "an entry of a domain that the contract does not name was kept"
-    assert sorted(e.entry_id for e in engine.config_entries.async_entries()) == ["entry-app", "entry-key"]
+    # The snapshot build reads which entries are Bermuda's, by their ids, and nothing of their data.
+    bermuda = engine.config_entries.async_entries("bermuda")
+    assert [(e.entry_id, e.data) for e in bermuda] == [("entry-bermuda", {})]
+    assert sorted(e.entry_id for e in engine.config_entries.async_entries()) == ["entry-app", "entry-bermuda", "entry-key"]
     # Nothing of the sent secrets is anywhere in what the view holds.
     held = repr([(e.entry_id, e.domain, e.title, e.data) for e in engine.config_entries.async_entries()])
     for secret in ("a webhook id", "a secret", "an address", "a key", "a token"):
         assert secret not in held, f"{secret!r} is in the engine's view"
     assert set(ha_views.ConfigEntry.__slots__) == set(messages.CONFIG_ENTRY_KEYS)
-    assert set(messages.CONFIG_ENTRY_DATA) == {"mobile_app", "private_ble_device"} and messages.CONFIG_ENTRY_DATA["private_ble_device"] == ()
+    assert set(messages.CONFIG_ENTRY_DATA) == {"mobile_app", "private_ble_device", "bermuda"}
+    assert messages.CONFIG_ENTRY_DATA["private_ble_device"] == () and messages.CONFIG_ENTRY_DATA["bermuda"] == ()
     # A message is whole.
     assert ha_views.apply_input(engine, "config_entries", {"entries": []}) and engine.config_entries.async_entries() == []
 
