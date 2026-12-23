@@ -109,6 +109,29 @@ def test_the_feed_and_the_polls_have_one_line_for_each_poll_and_the_inputs_hold_
     assert inputs["resolver"] == {"has_devices": False, "addresses": [], "answer": None}
 
 
+@needs_legacy_worktree
+def test_the_snapshot_harness_gives_a_set_with_its_six_builds_and_its_house(reference_set) -> None:
+    folder = reference_set("snapshot_builds")
+    assert sorted(p.name for p in folder.iterdir()) == ["feed.jsonl", "inputs.json", "records.jsonl", "script.jsonl", "set.json"]
+    info = json.loads((folder / "set.json").read_text(encoding="utf-8"))
+    records = (folder / "records.jsonl").read_text(encoding="utf-8").splitlines()
+    assert info["builds"] == len(records) == info["feed_snapshots"] == 6
+    assert info["equals_the_stored_output_of_the_legacy_suite"] == "to every digit"
+    assert set(json.loads(records[0])) == {"at_s", "snapshot", "kept_for_the_next_build"}
+    house = json.loads((folder / "inputs.json").read_text(encoding="utf-8"))
+    assert set(house) == {"settings", "home", "areas", "devices", "entities", "states", "config_entries", "labels", "device_registry",
+                          "calibration", "model", "object_history_file", "coordinator_data", "phone_keys"}
+    # Home Assistant's side has the keys of the contract's input messages, and a pair of a device is a list.
+    assert all(set(area) == set(messages.AREA_KEYS) for area in house["areas"])
+    assert all(set(entity) == set(messages.ENTITY_KEYS) for entity in house["entities"])
+    assert all(set(device) <= set(messages.DEVICE_KEYS) for device in house["devices"])
+    assert any(device["connections"] and isinstance(device["connections"][0], list) for device in house["devices"])
+    assert {entry["domain"] for entry in house["config_entries"]} == {"bermuda", "esphome"}
+    # The resolver's one phone key is the sample key of the Bluetooth specification, as 16 bytes of hexadecimal text.
+    assert [len(key["irk"]) for key in house["phone_keys"]] == [32]
+    assert house["labels"] and house["device_registry"] and house["object_history_file"] and house["coordinator_data"]
+
+
 def _capture_module():
     spec = importlib.util.spec_from_file_location("reference_capture", TOOL.with_name("capture.py"))
     module = importlib.util.module_from_spec(spec)

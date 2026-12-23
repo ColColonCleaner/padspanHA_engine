@@ -29,6 +29,14 @@ This tool loads the harness from the worktree of the starting commit
 capture.py, beside this file, records the four files in the middle with wrappers
 on the legacy classes. The harness itself stays as it is.
 
+A second legacy harness gives one more set, `snapshot_builds`. `tests/golden_snapshot.py`
+runs the legacy snapshot build six times over twenty minutes on one fixed
+house. Its set holds the six builds as `records.jsonl`, the advertisements as
+`script.jsonl`, the legacy feed's snapshot at each build as `feed.jsonl`, and
+the house as `inputs.json` (capture_house.py). It has no `polls.jsonl`, because
+the build's own output is the oracle. The legacy suite stores one digest of
+its output, to every digit.
+
 The harness makes each value from seeded random numbers and a simulated clock,
 so a second run on one machine writes the same bytes. The legacy suite stores
 a digest of each scenario's output in `tests/golden/poll/digests.json`: to
@@ -48,6 +56,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
+SNAPSHOT_SET = "snapshot_builds"
 
 
 def legacy_root() -> Path:
@@ -68,10 +77,38 @@ def load_harness(worktree: Path):
     importlib.import_module("tests.conftest")
     harness = importlib.import_module("tests.golden_poll")
     tools = importlib.import_module("tests.golden_tools")
-    for module in (harness, tools):
+    snapshot = importlib.import_module("tests.golden_snapshot")
+    for module in (harness, tools, snapshot):
         if not Path(module.__file__).resolve().is_relative_to(worktree.resolve()):
             raise SystemExit(f"{module.__name__} did not load from the worktree: {module.__file__}")
-    return harness, tools
+    return harness, tools, snapshot
+
+
+def write_snapshot_builds(snapshot, tools, capture, house, out: Path, commit: str) -> dict:
+    """Runs the snapshot harness and writes its set. Returns what set.json holds."""
+    capture.start(SNAPSHOT_SET)
+    house.start()
+    records = snapshot.run()
+    exact = tools.lines(records)
+    text = "".join(line + "\n" for line in exact)
+    folder = out / SNAPSHOT_SET
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "records.jsonl").write_bytes(text.encode("utf-8"))
+    files = capture.files()
+    del files["polls.jsonl"]            # no solver runs in this harness
+    files["inputs.json"] = tools.indented(house.house) + "\n" if house.house is not None else "null\n"
+    hashes = {}
+    for file_name, file_text in files.items():
+        (folder / file_name).write_bytes(file_text.encode("utf-8"))
+        hashes[file_name] = hashlib.sha256(file_text.encode("utf-8")).hexdigest()
+    stored = tools.read_digests("snapshot").get("builds") or {}
+    equal = "to every digit" if tools.digest(exact) == stored.get("sha256") else "no"
+    info = {"scenario": SNAPSHOT_SET, "builds": len(records), "records_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+            "records_bytes": len(text.encode("utf-8")), "legacy_commit": commit, "math": tools.math_fingerprint(),
+            "equals_the_stored_output_of_the_legacy_suite": equal, "sha256": hashes,
+            "feed_snapshots": len(capture.feed), "script_lines": len(capture.script)}
+    (folder / "set.json").write_bytes((json.dumps(info, indent=1) + "\n").encode("utf-8"))
+    return info
 
 
 def write_scenario(harness, tools, capture, name: str, out: Path, commit: str) -> dict:
@@ -111,18 +148,28 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     worktree = legacy_root()
     commit = subprocess.run(["git", "-C", str(worktree), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
-    harness, tools = load_harness(worktree)
-    names = args.scenario or list(harness.SCENARIOS)
-    unknown = [name for name in names if name not in harness.SCENARIOS]
+    harness, tools, snapshot = load_harness(worktree)
+    known = [*harness.SCENARIOS, SNAPSHOT_SET]
+    names = args.scenario or known
+    unknown = [name for name in names if name not in known]
     if unknown:
-        print(f"the harness has no scenario {', '.join(unknown)}. It has: {', '.join(harness.SCENARIOS)}", file=sys.stderr)
+        print(f"the harness has no scenario {', '.join(unknown)}. It has: {', '.join(known)}", file=sys.stderr)
         return 2
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from capture import Capture
+    from capture_house import HouseCapture
 
     capture = Capture(tools)
+    house = HouseCapture(tools)
     differs = 0
     for name in names:
+        if name == SNAPSHOT_SET:
+            info = write_snapshot_builds(snapshot, tools, capture, house, args.out, commit)
+            equal = info["equals_the_stored_output_of_the_legacy_suite"]
+            differs += equal == "no"
+            print(f"{name}: {info['builds']} builds, {info['records_bytes']} bytes, sha256 {info['records_sha256'][:16]}, "
+                  f"equal to the legacy suite's stored output: {equal}. The script has {info['script_lines']} lines")
+            continue
         info = write_scenario(harness, tools, capture, name, args.out, commit)
         equal = info["equals_the_stored_output_of_the_legacy_suite"]
         differs += equal == "no"

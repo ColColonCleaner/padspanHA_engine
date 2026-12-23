@@ -37,6 +37,23 @@ def test_the_engine_feed_gives_the_legacy_snapshot_at_each_poll(scenario, refere
 
 
 @needs_legacy_worktree
+def test_the_engine_feed_gives_the_legacy_snapshot_at_each_build_of_the_snapshot_set(reference_set, tmp_path) -> None:
+    """The snapshot harness lists three receivers in Home Assistant's scanner list, which no poll scenario does. So
+    its script holds an input of the kind `receivers` with them, and the feed's snapshot names each one."""
+    folder = reference_set("snapshot_builds")
+    expected = (folder / "feed.jsonl").read_text(encoding="utf-8").splitlines()
+    lines = list(replay.replay_feed(folder, tmp_path))
+    assert len(lines) == len(expected) == 6
+    for index, line in enumerate(lines):
+        if line != expected[index]:
+            found = compare.differences(json.loads(expected[index]), json.loads(line))
+            pytest.fail(f"build {index + 1} of 6: the engine's snapshot differs from the legacy one\n" + "\n".join(found[:12]))
+    inputs = [value for kind, value in replay.read_script(folder / "script.jsonl") if kind == "input"]
+    assert [len(value["data"]["receivers"]) for value in inputs] == [3]
+    assert {radio["source"] for radio in json.loads(lines[0])["radios"]} >= {receiver["source"] for receiver in inputs[0]["data"]["receivers"]}
+
+
+@needs_legacy_worktree
 def test_the_replay_reaches_each_path_of_the_reseed_and_of_the_callback(reference_set, tmp_path) -> None:
     """A replay that never ran the reseed or the callback would prove nothing about them."""
     folder = reference_set("walk_phone")
