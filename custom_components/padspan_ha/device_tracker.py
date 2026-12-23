@@ -39,6 +39,8 @@ from .presence_rules import device_away_timeout_s, is_away
 from .quiet_errors import note as _quiet_error
 from .device_detail import own_device_name
 from .receiver_beacons import is_receiver_beacon_key
+# The unique id of a tracker entity is in the engine package's tracker_ids.py, because an engine rule reads it too.
+from .engine.padspan_engine.tracker_ids import _stable_uid_key, tracker_unique_id  # noqa: F401
 
 # HA's own constant, with a literal fallback so an import change upstream
 # cannot silently turn the away state back into "unknown".
@@ -179,43 +181,6 @@ def _device_uid(obj: dict[str, Any]) -> str:
     if obj.get("canonical_id"):
         return obj["canonical_id"]
     return obj.get("address") or obj.get("entity_id") or obj.get("key", "")
-
-
-def _stable_uid_key(hass: HomeAssistant, key: str, obj: dict[str, Any]) -> str:
-    """Return the identity string used to build entity unique_ids.
-
-    irk:/ibeacon:/entity: keys are already stable — keep the key-based scheme
-    so entities registered under it are not orphaned.  Plain ble:/MAC keys
-    rotate across restarts (labelled phones without a registered IRK,
-    random-static MACs, degraded-mode IRK devices), minting _2/_3 orphan
-    entities — for those, prefer the persistent padspan_id from the
-    DeviceRegistry, then canonical_id, falling back to the key itself.
-    """
-    if key.startswith(("irk:", "ibeacon:", "entity:")):
-        return key
-    dev_reg = hass.data.get(DOMAIN, {}).get(DATA_DEVICE_REGISTRY)
-    if dev_reg:
-        # Only trust persistent registry entries — ephemeral padspan_ids are
-        # regenerated every restart and would fragment unique_ids further.
-        pid = obj.get("padspan_id")
-        if pid and dev_reg.get(pid):
-            return str(pid)
-        rpid = dev_reg.resolve(key)
-        if rpid and dev_reg.get(rpid):
-            return str(rpid)
-    if obj.get("canonical_id"):
-        return str(obj["canonical_id"])
-    return key
-
-
-def tracker_unique_id(uid_key: str) -> str:
-    """The unique_id of PadSpan's tracker for a thing, from its _stable_uid_key:
-    PadSpanDeviceTracker.unique_id's, written out there too for the manual's
-    reference tables (tests/test_phone_report.py holds the two equal). The
-    opt-in report's phone count (phone_report.py) matches a person's trackers
-    by it."""
-    safe = uid_key.replace(":", "_").replace(" ", "_").replace("/", "_")
-    return f"padspan_ha__{safe}__tracker"
 
 
 class PadSpanDeviceTracker(CoordinatorEntity["PresenceCoordinator"], TrackerEntity):  # type: ignore[misc]
