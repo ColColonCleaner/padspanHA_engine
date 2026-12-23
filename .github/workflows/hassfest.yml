@@ -1,10 +1,9 @@
 name: Hassfest Validation
 
+# hassfest runs by hand only until Phase 3 of the conversion, when the manifest
+# and the bridge exist in their new form (CONVERSION_PLAN.md, section 2). Phase 3
+# brings the push, pull_request and schedule triggers back.
 on:
-  push:
-  pull_request:
-  schedule:
-    - cron: "0 0 * * *"
   workflow_dispatch:
 
 permissions:

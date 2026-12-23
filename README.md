@@ -1,3 +1,6 @@
+> [!WARNING]
+> **This repository holds a conversion in progress, and its tree does not run.** Do not install PadSpan from it. The conversion changes the tree in phases, and the product works again only after the last phase. [CONVERSION_PLAN.md](./CONVERSION_PLAN.md) holds the plan. The working product is upstream's, at [gbroeckling/padspanHA](https://github.com/gbroeckling/padspanHA).
+
 # PadSpan™ HA
 
 ### Your house as a Home Assistant control panel for a wall tablet: every light on your floor plan, the house in 3D, and which room your keys, tools and robot vacuum are in

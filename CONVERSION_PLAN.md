@@ -2,7 +2,7 @@
 
 This file is the whole plan for the conversion of PadSpan HA into three parts: an engine in its own process, a thin Home Assistant integration that acts as a bridge, and a TypeScript client. It says what the conversion builds, in what order, and how each step is proven.
 
-**Status:** the plan is complete and reviewed. No conversion code exists yet. The repository holds the legacy build and two results of Phase 0: the inventory tool `tools/parity/inventory.py`, and the parity list in `tools/parity/list/`.
+**Status:** the plan is complete and reviewed. Phase 1 is in work, and section 12 marks each gate that passed. The repository holds the legacy build and two results of Phase 0: the inventory tool `tools/parity/inventory.py`, and the parity list in `tools/parity/list/`.
 
 **Where it starts:** the starting commit is `9c6fc55a6`. The conversion takes no code from any other repository, and it works on the branch `main`.
 
