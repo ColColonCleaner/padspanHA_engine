@@ -10,7 +10,7 @@
                                                       DIR/ieee/{oui,mam,oui36}.csv and
                                                       DIR/sig_yaml/{company_identifiers,member_uuids}.yaml
 
-What it writes, under custom_components/padspan_ha/data/, read by device_tables.py:
+What it writes, under custom_components/padspan_ha/engine/padspan_engine/data/, read by device_tables.py:
     bt_companies.tsv   Bluetooth SIG company numbers and names
     bt_members.tsv     16-bit service UUIDs SIG assigned to a company, and whose
     mac_makers.bin     IEEE MA-L, MA-M and MA-S address blocks and who owns each
@@ -34,7 +34,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / "custom_components" / "padspan_ha" / "data"
+DATA = ROOT / "custom_components" / "padspan_ha" / "engine" / "padspan_engine" / "data"
 
 SIG = "https://bitbucket.org/bluetooth-SIG/public/raw/main/assigned_numbers/"
 SOURCES = {
@@ -200,7 +200,7 @@ def build(read) -> dict[str, bytes]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--from", dest="source", type=Path, help="read copies from this folder, don't download")
-    ap.add_argument("--out", type=Path, default=DATA, help="where to write (default: the integration's data folder)")
+    ap.add_argument("--out", type=Path, default=DATA, help="where to write (default: the data folder of the engine package)")
     args = ap.parse_args(argv)
     tables = build((lambda f: _local(args.source, f)) if args.source else _download)
     args.out.mkdir(parents=True, exist_ok=True)
