@@ -31,7 +31,7 @@ class Store:
         return await self.hass.async_add_executor_job(open, "file")
 
     def fire(self):
-        self.hass.bus.async_fire("event")
+        self.hass.services.async_call("light", "turn_on")
         return make(hass=self.hass, chassis=1)
 '''
 
@@ -72,7 +72,7 @@ def test_a_line_stays_where_it_was_so_the_file_differs_only_in_the_name() -> Non
 def test_a_read_that_the_engine_does_not_give_is_named_for_a_change_by_hand() -> None:
     _text, _changed, by_hand = tool.rename(SOURCE)
     assert by_hand == [(11, 'the text "hass" may name the attribute, which is `engine` now'),
-                       (17, "engine.bus is nothing that an Engine gives")]
+                       (17, "engine.services is nothing that an Engine gives")]
     context = (ROOT / "custom_components" / "padspan_ha" / "engine" / "padspan_engine" / "context.py").read_text(encoding="utf-8")
     tree = ast.parse(context)
     engine = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "Engine")
@@ -140,7 +140,7 @@ def test_a_run_without_apply_changes_nothing_and_a_run_with_apply_writes(tmp_pat
     path.write_text(SOURCE, encoding="utf-8", newline="\n")
     assert tool.main([str(path)]) == 0
     out = capsys.readouterr().out
-    assert "WOULD CHANGE" in out and "7 lines" in out and "BY HAND line 17: engine.bus" in out
+    assert "WOULD CHANGE" in out and "7 lines" in out and "BY HAND line 17: engine.services" in out
     assert path.read_text(encoding="utf-8") == SOURCE
     assert tool.main(["--apply", str(path)]) == 0
     assert "CHANGED" in capsys.readouterr().out

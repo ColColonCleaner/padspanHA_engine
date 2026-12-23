@@ -93,7 +93,7 @@ class EngineProcess:
         self._started = time.monotonic()
         self.epoch = time.time_ns() // 1_000_000
         self.init: messages.Init | None = None
-        self.counts = {"unknown_kinds": 0, "not_handled_yet": 0, "bad_payloads": 0, "inputs": 0}
+        self.counts = {"unknown_kinds": 0, "not_handled_yet": 0, "bad_payloads": 0, "inputs": 0, "events": 0}
 
     def _read(self, loop: asyncio.AbstractEventLoop, inbox: asyncio.Queue) -> None:
         """Runs in its own thread: each piece of stdin goes to the loop's inbox, and None marks its end."""
@@ -171,6 +171,17 @@ class EngineProcess:
         else:
             self.counts["not_handled_yet"] += 1
 
+    def _send_events(self) -> bool:
+        """Each event that an engine rule fired since the last call goes to the bridge, in its order. False when the
+        parent no longer reads."""
+        if self.engine is None:
+            return True
+        for event in self.engine.bus.take():
+            if not self._send(Kind.EVENT, event):
+                return False
+            self.counts["events"] += 1
+        return True
+
     def _views(self) -> dict[str, int] | None:
         """How many entries each view of Home Assistant holds, for the diagnostics."""
         engine = self.engine
@@ -218,6 +229,9 @@ class EngineProcess:
             try:
                 data = await asyncio.wait_for(inbox.get(), timeout=max(0.0, next_beat - time.monotonic()))
             except asyncio.TimeoutError:
+                # A task of the engine's own, such as a timer, can fire an event between two frames of the bridge.
+                if not self._send_events():
+                    return EXIT_OK
                 if not self._send(Kind.HEARTBEAT, messages.Heartbeat(uptime_s=round(time.monotonic() - self._started, 3))):
                     return EXIT_OK
                 next_beat += self._heartbeat_s
@@ -232,6 +246,8 @@ class EngineProcess:
             for frame in arrived:
                 result = self._handle(frame)
                 if result is None or result is False:
+                    return EXIT_OK
+                if not self._send_events():
                     return EXIT_OK
 
 

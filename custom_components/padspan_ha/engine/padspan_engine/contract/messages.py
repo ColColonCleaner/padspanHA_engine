@@ -295,4 +295,22 @@ class Shutdown:
     reason: str = ""
 
 
-MESSAGES = (Init, Hello, Heartbeat, Command, Reply, Subscribe, Snapshot, Delta, Resync, Batch, Input, SubscribeRequest, Ack, Shutdown)
+@dataclass(frozen=True, slots=True)
+class Event:
+    """One event that the engine gives Home Assistant's event bus. The bridge fires it with this type and this data.
+
+    The bridge fires a type of BUS_EVENTS alone, and it counts each other type. So a fault in the engine cannot put
+    an event of Home Assistant's own, such as `call_service`, on the bus.
+    """
+
+    type: str
+    data: dict[str, Any] = field(default_factory=dict)
+
+
+# The events of Home Assistant's bus that the legacy rules of the engine fire, by the name that an automation of the
+# home listens for: a device arrived, a device departed, and a change of a guest's stay.
+BUS_EVENTS = ("padspan_device_arrived", "padspan_device_departed", "padspan_ha_guest")
+
+
+MESSAGES = (Init, Hello, Heartbeat, Command, Reply, Subscribe, Snapshot, Delta, Resync, Batch, Input, SubscribeRequest, Ack, Shutdown,
+            Event)

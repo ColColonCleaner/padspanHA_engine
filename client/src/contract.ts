@@ -131,3 +131,9 @@ export interface Ack {
 export interface Shutdown {
   reason?: string;
 }
+
+/** One event that the engine gives Home Assistant's event bus. The bridge fires it with this type and this data. */
+export interface Event {
+  type: string;
+  data?: Record<string, unknown>;
+}

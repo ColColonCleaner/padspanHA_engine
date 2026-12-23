@@ -14,6 +14,8 @@ its shape and only the object's name changes:
     engine.areas                          as Home Assistant's area registry, from the input message `areas`
     engine.floors, devices, entities      as the floor, device and entity registries. A moved line reaches each one as
                                           it did, through `area_registry.async_get(engine)` and the like (ha_views.py)
+    engine.bus.async_fire(type, data)     an event for Home Assistant's bus. The bridge fires it, for a type that the
+                                          contract's BUS_EVENTS names
     engine.async_add_executor_job(f, ..)  runs a blocking function off the loop, as the executor did
     engine.async_create_task(coro)        starts a coroutine on the engine's loop
     engine.async_create_background_task(coro, name)   the same, for a task that nothing waits for
@@ -36,7 +38,32 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Coroutine
 
+from .contract import messages
 from .ha_views import Areas, Devices, Entities, Floors, States
+
+
+class Bus:
+    """As `hass.bus`, for the one call that the legacy rules make: `async_fire`.
+
+    An event waits in `outbox` until the engine's process sends it to the bridge, which fires it on Home Assistant's
+    bus (contract/messages.py, Event). A replay reads `outbox` as the record of what the rules fired. A type that
+    the contract's BUS_EVENTS does not name is refused and counted, because the bridge would not fire it.
+    """
+
+    def __init__(self) -> None:
+        self.outbox: list[messages.Event] = []
+        self.refused: dict[str, int] = {}
+
+    def async_fire(self, event_type: str, event_data: dict[str, Any] | None = None) -> None:
+        if event_type not in messages.BUS_EVENTS:
+            self.refused[str(event_type)] = self.refused.get(str(event_type), 0) + 1
+            return
+        self.outbox.append(messages.Event(type=event_type, data=dict(event_data or {})))
+
+    def take(self) -> list[messages.Event]:
+        """Each event that waits, in the order of its firing. The outbox is empty after it."""
+        events, self.outbox = self.outbox, []
+        return events
 
 
 @dataclass
@@ -53,6 +80,7 @@ class Engine:
     floors: Floors = field(default_factory=Floors)
     devices: Devices = field(default_factory=Devices)
     entities: Entities = field(default_factory=Entities)
+    bus: Bus = field(default_factory=Bus)
     background_tasks: set[asyncio.Task] = field(default_factory=set)
 
     @property

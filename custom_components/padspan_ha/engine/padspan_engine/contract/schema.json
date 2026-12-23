@@ -349,6 +349,23 @@
    },
    "required": [],
    "additionalProperties": true
+  },
+  "Event": {
+   "description": "One event that the engine gives Home Assistant's event bus. The bridge fires it with this type and this data.",
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "data": {
+     "type": "object",
+     "additionalProperties": {}
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": true
   }
  }
 }
