@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import logging
 import math
-import time
 from collections import deque
 from datetime import datetime
 from pathlib import Path as FilePath
@@ -30,6 +29,9 @@ from typing import Any
 
 from . import robot_signal as RSIG
 from . import signal_evidence as SE
+# The bridge's two clocks at the message in work, under the name of the `time` module. A packet's time is on the
+# bridge's monotonic clock, so each time that this module compares with one comes from the same clock.
+from .bluetooth_live import time
 from .const import DATA_CALIBRATION, DATA_MODEL, DATA_SETTINGS, DOMAIN
 from .quiet_errors import note as _quiet_error
 from .signal_map import Path, SignalMap, cells_of
@@ -108,8 +110,8 @@ class Voice:
 class Ears(StopSampler):
     """One address: every packet of the last seconds, per receiver."""
 
-    def __init__(self, hass, address: str) -> None:
-        super().__init__(hass, address)
+    def __init__(self, engine, address: str) -> None:
+        super().__init__(engine, address)
         self.heard: dict[str, deque] = {}
 
     def _add(self, src: str, rssi: Any, t: float | None = None) -> None:
@@ -120,8 +122,8 @@ class Ears(StopSampler):
 class SignalLocator:
     """The house's map and its devices' paths. Everything but _build and _run is called on the event loop."""
 
-    def __init__(self, hass) -> None:
-        self.hass = hass
+    def __init__(self, engine) -> None:
+        self.engine = engine
         self.map: SignalMap | None = None
         self.floors: list[str] = []
         self.now: dict[str, dict] = {}                   # {device key: the answer of this poll, where it speaks}
@@ -138,7 +140,7 @@ class SignalLocator:
         self._points: tuple | None = None                # (what the store counts, the points' hash)
 
     def on(self) -> bool:
-        st = self.hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+        st = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
         return ((st.data if st else {}) or {}).get(SETTING) is True
 
     def stop(self) -> None:
@@ -176,7 +178,7 @@ class SignalLocator:
         if self._building or self._over or t - self._looked < LOOK_S or t - self._remade < REMAKE_S:
             return
         self._looked, self._building = t, True
-        self.hass.async_create_background_task(self._async_refresh(), "padspan_ha signal map")
+        self.engine.async_create_background_task(self._async_refresh(), "padspan_ha signal map")
 
     async def _async_refresh(self) -> None:
         try:
@@ -184,13 +186,13 @@ class SignalLocator:
             from . import robot_fleet  # noqa: PLC0415
             from .fabric_refresh import points_hash  # noqa: PLC0415
             from .robot_beacon import beacon_for  # noqa: PLC0415
-            dom = self.hass.data.get(DOMAIN, {})
+            dom = self.engine.data.get(DOMAIN, {})
             model, cal = dom.get(DATA_MODEL), dom.get(DATA_CALIBRATION)
             if model is None:
                 return
             geo, pos = dict(model.room_geometry_m() or {}), dict(model.scanner_positions_m() or {})
             docks, open_, cleaning = {}, set(), False
-            for vs in robot_fleet.loaded(self.hass):
+            for vs in robot_fleet.loaded(self.engine):
                 if (o := beacon_for(vs).o) is not None:
                     open_.add(str(o.get("id") or ""))
                     cleaning = cleaning or time.time() - float(o.get("t_start") or 0.0) < CLEAN_MAX_S
@@ -200,14 +202,14 @@ class SignalLocator:
                     docks[str(lk.get("floor_id") or "")] = (float(d["x_m"]), float(d["y_m"]))
             if cleaning and self.map is not None:
                 return
-            store = await BS.store_for(self.hass)
-            files = [f for f in await self.hass.async_add_executor_job(RSIG.list_sync, store.dir) if f["outing"] not in open_]
+            store = await BS.store_for(self.engine)
+            files = [f for f in await self.engine.async_add_executor_job(RSIG.list_sync, store.dir) if f["outing"] not in open_]
             points = list(cal.data.get("points") or []) if cal is not None else []
             st = dom.get(DATA_SETTINGS)
             adjusted = frozenset(str(s) for s, v in ((getattr(st, "data", None) or {}).get("scanner_offsets") or {}).items() if v)
             seen = (getattr(cal, "_rf_changes", 0), len(points))
             if self._points is None or self._points[0] != seen:      # a pinned beacon's newest copy of its spot is no news
-                self._points = (seen, await self.hass.async_add_executor_job(points_hash, points))
+                self._points = (seen, await self.engine.async_add_executor_job(points_hash, points))
             key = (tuple((f["outing"], f["at"]) for f in files), int(store.data.get("rev") or 0), self._points[1],
                    repr(sorted(geo.items(), key=lambda g: str(g[0]))), repr(sorted(pos.items())),
                    repr(sorted(docks.items())), repr((model.floor_base_elevations_m(), model.floor_stack_index())),
@@ -216,7 +218,7 @@ class SignalLocator:
                 return
             self._remade = time.monotonic()
             records = await store.async_records(("pause", "still", "dock", "outing"))
-            built = await self.hass.async_add_executor_job(
+            built = await self.engine.async_add_executor_job(
                 self._build, geo, pos, model.floor_base_elevations_m(), model.floor_stack_index(), docks, store.dir, files,
                 records, points, frozenset(key[-1]), adjusted, time.time())
             if self._over or not self.on():
@@ -304,7 +306,7 @@ class SignalLocator:
                 if len(q) >= 2:
                     path = self._paths.get(key)
                     jobs.append((key, path[0] if path else Path(m), q))
-            got = await self.hass.async_add_executor_job(self._run, jobs, t)
+            got = await self.engine.async_add_executor_job(self._run, jobs, t)
             if self._over or self._turn != turn:
                 return
             stepped = {}
@@ -356,7 +358,7 @@ class SignalLocator:
                 ears.stop()
                 del self._ears[a]
         for a in new[:max(0, EARS_MAX - len(self._ears))]:
-            ears = Ears(self.hass, a)
+            ears = Ears(self.engine, a)
             ears.start()
             self._ears[a] = (ears, t)
 

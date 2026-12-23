@@ -8,7 +8,8 @@ Home Assistant stood for it:
 
     a batch            sets the feed's two clocks, then hands each record to the path that it names
     PATH_CALLBACK      BluetoothLive._on_adv, as Home Assistant's general callback did
-    PATH_SAMPLE        BluetoothLive._on_adv_sample, as the callback for one address did
+    PATH_SAMPLE        BluetoothLive._on_adv_sample, as the callback for one address did, and then each listener for
+                       that address (BluetoothLive.listen), as a legacy module's own callback for it did
     PATH_LIST          the engine's copy of that receiver's own list (receiver_lists.py)
     PATH_LIST_END      the same copy: the entry left the list
     lists_read         the copy takes the bridge's order of the receivers, and the reseed is due at the next poll
@@ -76,7 +77,9 @@ class Ingest:
             elif path == messages.PATH_CALLBACK:
                 live._on_adv(ServiceInfo(address, source, rssi, stamp, self._content_of(path, address, source, data, batch.now)))
             elif path == messages.PATH_SAMPLE:
-                live._on_adv_sample(ServiceInfo(address, source, rssi, stamp, self._content_of(path, address, source, data, batch.now)))
+                sample = ServiceInfo(address, source, rssi, stamp, self._content_of(path, address, source, data, batch.now))
+                live._on_adv_sample(sample)
+                live.tell_listeners(sample)
             else:
                 self.counts["unknown_paths"] += 1
         if batch.lists_read is not None:

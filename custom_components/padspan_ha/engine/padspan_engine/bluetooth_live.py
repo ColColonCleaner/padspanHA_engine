@@ -433,6 +433,10 @@ class BluetoothLive:
         self._adv_unsubs: Dict[str, Callable[[], None]] = {}
         self.unfollowed: List[str] = []
         self._adv_per_address: bool = False
+        # {ADDRESS: [callback]}: the listeners for each packet of one address (listen). A legacy module that
+        # registered a callback of its own for an address with Home Assistant listens here in the engine
+        # (vacuum_sampler.py). ingest.py tells them of each record of the path for one address.
+        self._listeners: Dict[str, List[Callable[[Any], None]]] = {}
         # {addr: "random" | "public"}: what any radio reported for the address,
         # kept per address while it is cached (the maker list reads it,
         # known_type). Not per report: HA's own adapter reports no type
@@ -535,8 +539,43 @@ class BluetoothLive:
             _LOGGER.debug("Advert rate health skipped: %s", e)
             return set()
 
+    def gives_every_packet(self) -> bool:
+        """Whether the bridge follows each address with a callback of its own, so a listener hears each packet that
+        each receiver hears. The input message `receivers` says it."""
+        return self._adv_per_address
+
+    def listen(self, address: str, callback: Callable[[Any], None]) -> Callable[[], None]:
+        """Each packet of one address from now on, as Home Assistant's callback for one address gave it. Returns
+        the function that ends it.
+
+        The bridge follows each address from its first reading of the general callback, and it ends when the
+        address leaves this feed's cache (CONVERSION_PLAN.md, section 7). A listener hears the address in between.
+        """
+        key = str(address or "").strip().upper()
+        self._listeners.setdefault(key, []).append(callback)
+
+        def end() -> None:
+            callbacks = self._listeners.get(key)
+            if callbacks and callback in callbacks:
+                callbacks.remove(callback)
+                if not callbacks:
+                    del self._listeners[key]
+
+        return end
+
+    def tell_listeners(self, service_info: Any) -> None:
+        """One packet of the path for one address, for each listener of its address. A listener that raises is
+        counted, and the others still hear the packet."""
+        callbacks = self._listeners.get(str(getattr(service_info, "address", "") or "").upper())
+        for callback in list(callbacks or ()):
+            try:
+                callback(service_info)
+            except Exception:  # noqa: BLE001
+                _QUIET_COUNTS["ble:listener"] += 1
+
     def unload(self) -> None:
         self._adv_per_address = False
+        self._listeners.clear()
         for addr in list(self._adv_unsubs):
             self._unsubscribe(addr)
         for u in self._unsubs:

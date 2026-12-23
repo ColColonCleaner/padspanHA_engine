@@ -19,6 +19,15 @@ it sends (research, 2026-11-24). So during a stop, and only then:
           discovered_device_timestamps), a sample counted only when its time is
           new, so one packet is never counted twice.
 
+In the engine the bridge holds both of those with Home Assistant, and this
+module takes each from the engine's feed (bluetooth_live.py):
+
+  every   a listener for the tag's address (BluetoothLive.listen), where the
+          bridge follows each address with a callback of its own. Each record
+          of the path for one address is one packet, with the time when its
+          receiver heard it.
+  poll    the engine's copy of each receiver's own list (receiver_lists.py).
+
 The buffer's own samples stay the fallback: per receiver, whichever path heard
 more is used (StopSampler.merged).
 
@@ -31,9 +40,12 @@ exactly as before.
 from __future__ import annotations
 
 import logging
-import time
 from typing import Any
 
+from .bluetooth_live import get_bluetooth_live
+# The bridge's two clocks at the message in work, under the name of the `time` module. A packet's time is on the
+# bridge's monotonic clock, so each time that this module compares with one comes from the same clock.
+from .bluetooth_live import time
 from .quiet_errors import note as _quiet_error
 
 _LOGGER = logging.getLogger(__name__)
@@ -45,8 +57,8 @@ TIMED_MAX = 3000             # (time, RSSI) pairs per receiver per reading: a 10
 class StopSampler:
     """The tag's RSSI per receiver while the robot stands at one stop."""
 
-    def __init__(self, hass, tag: str, timed: bool = False) -> None:
-        self.hass = hass
+    def __init__(self, engine, tag: str, timed: bool = False) -> None:
+        self.engine = engine
         self.tag = str(tag or "").strip().upper()
         self.samples: dict[str, list[float]] = {}
         self.timed_on = bool(timed)
@@ -68,17 +80,16 @@ class StopSampler:
 
     def _on_adv(self, service_info: Any) -> None:
         try:
-            self._add(getattr(service_info, "source", ""), getattr(service_info, "rssi", None), time.monotonic())
-        except Exception:  # noqa: BLE001 — a bad packet is no sample; never raise into HA's dispatch
+            self._add(getattr(service_info, "source", ""), getattr(service_info, "rssi", None), _heard_at(service_info))
+        except Exception:  # noqa: BLE001 — a bad packet is no sample; never raise into the feed's dispatch
             _quiet_error("vacuum_sampler:on_adv")
 
     def start(self) -> None:
-        """Every packet where Home Assistant can give them; else polling (poll())."""
+        """Every packet where the bridge can give them; else polling (poll())."""
         try:
-            from homeassistant.components import bluetooth  # noqa: PLC0415
-            reg = getattr(bluetooth, "async_register_advertisement_callback", None)
-            if reg is not None:
-                self._unsub = reg(self.hass, self._on_adv, self.tag)
+            live = get_bluetooth_live(self.engine)
+            if live is not None and live.gives_every_packet():
+                self._unsub = live.listen(self.tag, self._on_adv)
                 self.mode = "every"
                 return
         except Exception:  # noqa: BLE001 — no Bluetooth: the buffer's samples alone
@@ -91,10 +102,9 @@ class StopSampler:
         if self.mode != "poll":
             return
         try:
-            from habluetooth import get_manager  # noqa: PLC0415
-            manager = get_manager()
-            scanners = list(manager.async_current_scanners()) if manager else []
-        except Exception:  # noqa: BLE001 — no habluetooth: the buffer's samples alone
+            live = get_bluetooth_live(self.engine)
+            scanners = list(live.lists.async_current_scanners()) if live else []
+        except Exception:  # noqa: BLE001 — no feed: the buffer's samples alone
             _quiet_error("vacuum_sampler:manager")
             self.mode = "buffer"
             return
@@ -131,6 +141,14 @@ class StopSampler:
             if src and len(vals) > len(out.get(src, [])):
                 out[src] = vals
         return [{"source": s, "rssi_samples": v} for s, v in sorted(out.items()) if v]
+
+
+def _heard_at(service_info: Any) -> float:
+    """When a receiver heard a packet, on the bridge's monotonic clock. A record of the bridge carries that time.
+    A record with no such time counts as heard at the time of the batch that carries it."""
+    now = time.monotonic()
+    t = getattr(service_info, "time", None)
+    return float(t) if isinstance(t, (int, float)) and not isinstance(t, bool) and 0 < t <= now else now
 
 
 def samples_bucket(n: int) -> str:

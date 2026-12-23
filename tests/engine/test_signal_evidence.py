@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from custom_components.padspan_ha import signal_evidence as se
+from padspan_engine import signal_evidence as se
 
 FL = {"main": 0, "upper": 1}
 NOW = datetime(2026, 12, 16, tzinfo=timezone.utc).timestamp()

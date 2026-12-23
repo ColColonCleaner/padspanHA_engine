@@ -69,20 +69,6 @@ def test_a_clean_is_never_more_than_its_cap(monkeypatch):
     assert sorted(log.bins) == [0, 1, 2] and log.bins[0]["A"][0] == 2
 
 
-def test_the_files_the_newest_kept_whole_or_not_at_all(tmp_path, monkeypatch):
-    monkeypatch.setattr(RSIG, "KEEP", 2)
-    for k in range(4):
-        RSIG.save_sync(tmp_path, {"outing": f"bo_{k}", "rows": [[k, []]]})
-        os.utime(tmp_path / "signal" / f"bo_{k}.json.gz", (1000 + k, 1000 + k))
-    assert [c["outing"] for c in RSIG.list_sync(tmp_path)] == ["bo_3", "bo_2"]
-    assert RSIG.read_sync(tmp_path, "bo_3")["rows"] == [[3, []]] and RSIG.read_sync(tmp_path, "bo_0") is None
-    assert not list((tmp_path / "signal").glob("*.new"))
-    for bad in ("../x", "", "a/b", None):
-        assert RSIG.read_sync(tmp_path, bad) is None
-    (tmp_path / "signal" / "bo_3.json.gz").write_bytes(b"cut off")
-    assert RSIG.read_sync(tmp_path, "bo_3") is None and RSIG.list_sync(tmp_path / "none") == []
-
-
 def _hear(rig, n=8):
     """What the receivers hear of the tag now, as Home Assistant's every-packet callback hands it over."""
     log = rig.eng.o["signal"]

@@ -23,11 +23,13 @@ import gzip
 import json
 import math
 import re
-import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+# The bridge's two clocks at the message in work, under the name of the `time` module. A packet's time is on the
+# bridge's monotonic clock, so each time that this module compares with one comes from the same clock.
+from .bluetooth_live import time
 from .quiet_errors import note as _quiet_error
 from .vacuum_sampler import StopSampler
 
@@ -43,8 +45,8 @@ _ID = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 class SignalLog(StopSampler):
     """The tag's packets through one clean, per receiver and BIN_S seconds: {bin: {receiver: [packets, sum of RSSI]}}."""
 
-    def __init__(self, hass, tag: str, t0: float, clock: Callable[[], float] = time.time) -> None:
-        super().__init__(hass, tag)
+    def __init__(self, engine, tag: str, t0: float, clock: Callable[[], float] = time.time) -> None:
+        super().__init__(engine, tag)
         self.clock = clock
         self.t0 = float(t0)
         self.bins: dict[int, dict[str, list[float]]] = {}
@@ -150,10 +152,10 @@ def read_sync(base: Path, outing: str) -> dict | None:
     return rec if isinstance(rec, dict) else None
 
 
-def start(hass, tag: str, t0: float, clock: Callable[[], float] = time.time) -> SignalLog | None:
+def start(engine, tag: str, t0: float, clock: Callable[[], float] = time.time) -> SignalLog | None:
     """Listening from now, or None: a clean without its signal is a clean as before."""
     try:
-        log = SignalLog(hass, tag, t0, clock)
+        log = SignalLog(engine, tag, t0, clock)
         log.start()
         return log
     except Exception:  # noqa: BLE001
