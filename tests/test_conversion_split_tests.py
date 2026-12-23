@@ -256,6 +256,44 @@ def test_a_name_that_the_engines_file_of_a_moved_module_does_not_hold_keeps_its_
     assert tool.split(HELD, "test_held.py", MOVED).moving == ["test_the_area", "test_the_perimeter", "test_the_part_that_the_bridge_keeps"]
 
 
+HELD_INSIDE = '''def test_the_area():
+    from custom_components.padspan_ha.geom import area
+    assert area(1, 2) == 2
+
+
+def test_a_name_that_the_bridge_keeps():
+    from custom_components.padspan_ha.geom import fetch
+    assert fetch("x")
+
+
+def test_the_module_by_its_name():
+    from custom_components.padspan_ha import geom
+    assert geom.fetch("x") and geom.area(1, 2)
+
+
+def test_the_module_by_an_import_with_another_name():
+    import custom_components.padspan_ha.geom as shapes
+    assert shapes.KEYS
+
+
+def test_the_module_with_names_that_the_engine_holds():
+    from custom_components.padspan_ha import geom
+    assert geom.area(1, 2) == 2
+'''
+
+
+def test_an_import_inside_a_test_counts_as_one_at_the_files_top() -> None:
+    """A test function often imports the module in its own body. With a module that has a file on each side, such a
+    test stays when it names what the bridge keeps. The splitter moved four tests of the bridge's settings before it
+    had this rule, and each one would fail in the engine's suite for a name that is not there."""
+    result = tool.split(HELD_INSIDE, "test_held_inside.py", MOVED, held={"geom": {"area"}, "const": set()})
+    assert result.moving == ["test_the_area", "test_the_module_with_names_that_the_engine_holds"]
+    reasons = dict(result.staying)
+    assert reasons["test_a_name_that_the_bridge_keeps"] == "it uses fetch, which the engine's geom.py does not hold"
+    assert reasons["test_the_module_by_its_name"] == "it uses geom.fetch, which the engine's geom.py does not hold"
+    assert reasons["test_the_module_by_an_import_with_another_name"] == "it uses shapes.KEYS, which the engine's geom.py does not hold"
+
+
 def test_the_names_of_a_moved_module_are_what_its_engine_file_binds_at_its_top_level(tmp_path) -> None:
     root = _repository(tmp_path)
     package = root / "custom_components" / "padspan_ha" / "engine" / "padspan_engine"

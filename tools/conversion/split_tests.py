@@ -190,7 +190,25 @@ def engine_attribute(text: str) -> str:
 
 
 def _lacking(node: ast.AST, aliases: dict[str, str], held: dict[str, set[str]]) -> str:
-    """The first `module.name` that a statement reads from a moved module whose engine file does not hold the name."""
+    """The first name that a statement reads from a moved module whose engine file does not hold the name.
+
+    The statement can import the module, or a name of it, inside its own body. A test function often does, and such
+    an import counts as one at the file's top does.
+    """
+    aliases = dict(aliases)
+    for inner in ast.walk(node):
+        if isinstance(inner, ast.ImportFrom) and not inner.level:
+            module = inner.module or ""
+            if module == PKG:
+                aliases.update({a.asname or a.name: a.name for a in inner.names if a.name in held})
+            elif module.startswith(PKG + ".") and module.count(".") == 2 and module.split(".")[2] in held:
+                own = module.split(".")[2]
+                for a in inner.names:
+                    if a.name not in held[own]:
+                        return f"{a.name}, which the engine's {own}.py does not hold"
+        elif isinstance(inner, ast.Import):
+            aliases.update({a.asname: a.name.split(".")[2] for a in inner.names
+                            if a.asname and a.name.startswith(PKG + ".") and a.name.count(".") == 2 and a.name.split(".")[2] in held})
     for inner in ast.walk(node):
         if isinstance(inner, ast.Attribute) and isinstance(inner.value, ast.Name) and inner.value.id in aliases:
             module = aliases[inner.value.id]

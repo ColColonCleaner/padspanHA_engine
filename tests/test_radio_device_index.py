@@ -89,18 +89,6 @@ def test_registry_order_does_not_change_the_answer(index) -> None:
     assert forward == reverse == "d2"
 
 
-# ── How a whole name is compared ─────────────────────────────────────────────
-
-@pytest.mark.parametrize("raw,want", [
-    ("Living Room Hub", "living_room_hub"),
-    ("living-room-hub", "living_room_hub"),
-    ("  Living   Room__Hub  ", "living_room_hub"),
-    ("BTProxy", "btproxy"),
-])
-def test_names_are_compared_as_slugs(raw, want) -> None:
-    assert radio_slug(raw) == want
-
-
 def test_a_friendly_name_matches_a_slug_source(index) -> None:
     """"Living Room Hub" in HA against "living_room_hub" from the scanner."""
     m = index([_Dev("d1", "Living Room Hub"), _Dev("d2", "Kitchen Hub")]).resolve("living_room_hub")

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from custom_components.padspan_ha.ws_common import radio_display_name
+from padspan_engine.ws_common import radio_display_name
 
 
 def _dev(name=None, name_by_user=None):
@@ -51,7 +51,7 @@ def test_blank_device_names_skipped():
 
 
 def test_where_the_name_came_from():
-    from custom_components.padspan_ha.ws_common import NAME_FROM, radio_display
+    from padspan_engine.ws_common import NAME_FROM, radio_display
     mac = "AA:BB:CC:DD:EE:FF"
     cases = [
         (({"source": mac}, _dev("X", "Mine")), "ha_user"),

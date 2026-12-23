@@ -70,10 +70,3 @@ def test_a_per_receiver_sensor_keeps_the_source_for_an_unknown_receiver(P):
     obj = {"name": ADDR, "address": ADDR, "kind": "ble"}
     e = _entity(P.S.PadSpanScannerDistanceSensor, obj, {}, _source="kitchen_proxy")
     assert e.name == "Distance kitchen_proxy"
-
-
-def test_radio_names_by_source_takes_each_display_name():
-    radios = [{"source": "90:A9:5A:5A:5A:0C", "display_name": "Kitchen Kiosk"},
-              {"source": "90:AA:5A:5A:5A:0E", "display_name": "90:AA:5A:5A:5A:0E"},
-              {"source": "kitchen_proxy"}, {"display_name": "No source"}]
-    assert radio_names_by_source(radios) == {"90:A9:5A:5A:5A:0C": "Kitchen Kiosk"}
