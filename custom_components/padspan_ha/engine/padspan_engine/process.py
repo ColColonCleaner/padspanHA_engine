@@ -16,12 +16,17 @@ stdout. The process:
 
 Its stdout carries frames only. `sys.stdout` points at stderr from the start,
 so a stray `print` cannot corrupt a frame.
+
+The frame loop runs on an asyncio loop, because the legacy solver and its
+stores are coroutines and keep that shape in the engine. A thread reads stdin
+and hands each piece to the loop. At its stop, the process writes each delayed
+save of a store that still waits.
 """
 from __future__ import annotations
 
 import argparse
+import asyncio
 import os
-import queue
 import sqlite3
 import sys
 import threading
@@ -30,10 +35,11 @@ from pathlib import Path
 from typing import Any, BinaryIO, Callable
 
 from . import codec
+from .context import Engine
 from .contract import CONTRACT_VERSION, frames, messages
 from .contract.frames import Frame, Kind
 from .lock import EngineLock
-from .storage import startup
+from .storage import startup, stored
 
 EXIT_OK = 0
 EXIT_PROTOCOL = 2
@@ -70,8 +76,8 @@ def log(text: str) -> None:
     print(f"padspan_engine: {text}", file=sys.stderr, flush=True)
 
 
-class Engine:
-    """The frame loop of one engine process."""
+class EngineProcess:
+    """The frame loop of one engine process, on an asyncio loop."""
 
     def __init__(self, read: Callable[[], bytes], sink: BinaryIO, heartbeat_s: float = 1.0,
                  database: sqlite3.Connection | None = None, data_dir: Path | None = None) -> None:
@@ -81,23 +87,30 @@ class Engine:
         self._database = database
         self._data_dir = data_dir
         self.storage: dict[str, Any] | None = None
-        self._inbox: queue.Queue[bytes | None] = queue.Queue()
+        # What each module of the engine takes in place of Home Assistant's object (context.py).
+        self.engine = Engine(database=database, data_dir=data_dir) if database is not None and data_dir is not None else None
         self._started = time.monotonic()
         self.epoch = time.time_ns() // 1_000_000
         self.init: messages.Init | None = None
         self.counts = {"unknown_kinds": 0, "not_handled_yet": 0, "bad_payloads": 0}
 
-    def _read(self) -> None:
-        """Runs in its own thread: each piece of stdin goes into the inbox, and None marks its end."""
+    def _read(self, loop: asyncio.AbstractEventLoop, inbox: asyncio.Queue) -> None:
+        """Runs in its own thread: each piece of stdin goes to the loop's inbox, and None marks its end."""
+        def _hand_over(item: bytes | None) -> bool:
+            try:
+                loop.call_soon_threadsafe(inbox.put_nowait, item)
+            except RuntimeError:        # the loop closed: the engine stops
+                return False
+            return True
+
         try:
             while True:
                 data = self._read_piece()
-                if not data:
+                if not data or not _hand_over(data):
                     break
-                self._inbox.put(data)
         except (OSError, ValueError):
             pass
-        self._inbox.put(None)
+        _hand_over(None)
 
     def _send(self, kind: int, message: Any = None, stream: int = 0, seq: int = 0) -> bool:
         """Writes one frame. False when the parent no longer reads."""
@@ -166,17 +179,18 @@ class Engine:
         self.counts["unknown_kinds"] += 1
         return True
 
-    def run(self) -> int:
+    async def run(self) -> int:
         """Runs until SHUTDOWN, the end of stdin or a frame that breaks the wire format."""
-        threading.Thread(target=self._read, name="padspan-engine-stdin", daemon=True).start()
+        inbox: asyncio.Queue[bytes | None] = asyncio.Queue()
+        threading.Thread(target=self._read, args=(asyncio.get_running_loop(), inbox), name="padspan-engine-stdin", daemon=True).start()
         if not self._send(Kind.HELLO, messages.Hello(contract_version=CONTRACT_VERSION, epoch=self.epoch, pid=os.getpid())):
             return EXIT_OK
         decoder = frames.Decoder()
         next_beat = time.monotonic() + self._heartbeat_s
         while True:
             try:
-                data = self._inbox.get(timeout=max(0.0, next_beat - time.monotonic()))
-            except queue.Empty:
+                data = await asyncio.wait_for(inbox.get(), timeout=max(0.0, next_beat - time.monotonic()))
+            except asyncio.TimeoutError:
                 if not self._send(Kind.HEARTBEAT, messages.Heartbeat(uptime_s=round(time.monotonic() - self._started, 3))):
                     return EXIT_OK
                 next_beat += self._heartbeat_s
@@ -208,7 +222,9 @@ def main(argv: list[str] | None = None) -> int:
     database = None
     try:
         database = startup.open_database(args.data_dir)
-        return Engine(stdin_reader(), sink, args.heartbeat_s, database, args.data_dir).run()
+        code = asyncio.run(EngineProcess(stdin_reader(), sink, args.heartbeat_s, database, args.data_dir).run())
+        stored.flush_all()
+        return code
     except sqlite3.Error as err:
         log(f"the database in {args.data_dir} does not open: {type(err).__name__}: {err}")
         return EXIT_DATABASE
