@@ -16,6 +16,8 @@ legacy code is in the engine package. It stays when it uses one of these:
     a module `homeassistant`, a helper module of the legacy suite, or a fixture that its file does not define
     a text that names a legacy module or a path of the legacy tree, and `__file__`
     a helper or a fixture of its file that stays for one of these reasons
+    an autouse fixture of its file that stays. An autouse fixture that can move goes with the moved tests
+    a row of the table tools/conversion/tables/tests-kept.json, which names a test of a rule that the bridge gets
 
 A file whose tests all move is renamed with `git mv`, so its history follows
 it. Another file is split: the moved tests leave it, and tests/engine/ gets a
@@ -46,6 +48,7 @@ PACKAGE_NAME = re.compile(r"custom_components\.padspan_ha\b")
 LEGACY_TOPS = ("homeassistant", "custom_components", "conftest")
 ALLOWED_TEST_HELPERS = {"tests.legacy_worktree"}
 PATH_PARTS = ("custom_components", "padspan_ha", "www")
+KEPT_TABLE = "tools/conversion/tables/tests-kept.json"
 
 
 @dataclass
@@ -162,17 +165,25 @@ def split(text: str, name: str, moved: set[str], keep_here: set[str] = frozenset
         if not why and hit:
             why = f"it uses {sorted(hit)[0]} of legacy code"
         if not why and is_test(node) and f"{name}::{node.name}" in keep_here:
-            why = "kept by the option --keep"
+            why = keep_here[f"{name}::{node.name}"] if isinstance(keep_here, dict) else "kept by the option --keep"
         if why:
             reason[i] = why
+    # An autouse fixture runs for each test of its file, and no test names it. So it goes with the moved tests, and a
+    # test stays when one of them stays.
+    autouse = {i for i, n in enumerate(body) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+               and any("autouse=True" in ast.unparse(d) for d in n.decorator_list)}
     changed = True
     while changed:
         changed = False
         staying_names = set().union(*[defined(body[i]) for i in reason]) if reason else set()
+        stuck = sorted(body[i].name for i in autouse if i in reason)
         for i, node in enumerate(body):
             hit = used(node) & staying_names
             if i not in kinds and i not in reason and hit:
                 reason[i] = f"it uses {sorted(hit)[0]}, which stays"
+                changed = True
+            elif i not in reason and stuck and is_test(node):
+                reason[i] = f"the autouse fixture {stuck[0]} of its file, which stays"
                 changed = True
     tests = [i for i, n in enumerate(body) if is_test(n)]
     moving = [i for i in tests if i not in reason]
@@ -187,7 +198,7 @@ def split(text: str, name: str, moved: set[str], keep_here: set[str] = frozenset
             names = {a.asname or a.name for a in kinds[i][1]} if i in kinds and kinds[i][0] == "mixed" else defined(node)
             future = isinstance(node, ast.ImportFrom) and node.module == "__future__"
             docstring = i == 0 and isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
-            if future or docstring or "pytestmark" in names or names & need:
+            if future or docstring or "pytestmark" in names or names & need or i in autouse:
                 keep.add(i)
                 grew = True
     pieces = []
@@ -213,6 +224,15 @@ def names_moved_module(text: str, moved: set[str]) -> bool:
     return bool(named & (moved - {"const"}))
 
 
+def kept_tests(root: Path) -> dict[str, str]:
+    """Each test that the table tests-kept.json keeps in its legacy file, as FILE::TEST, with the reason to print."""
+    path = root / KEPT_TABLE
+    if not path.is_file():
+        return {}
+    rows = json.loads(path.read_text(encoding="utf-8"))["kept"]
+    return {row["test"]: f"kept by {path.name}: {row['why']}" for row in rows}
+
+
 def target_for(engine_tests: Path, name: str) -> Path:
     """The file of tests/engine/ for the moved tests of a split file: its own name, or the first free `_partN` name."""
     path, n = engine_tests / name, 2
@@ -229,6 +249,7 @@ def main(argv: list[str], root: Path = ROOT) -> int:
     parser.add_argument("--why", nargs="+", metavar="FILE", help="print why each test of those files stays")
     args = parser.parse_args(argv)
     moved = moved_modules(root)
+    keep = {**dict.fromkeys(args.keep, "kept by the option --keep"), **kept_tests(root)}
     tests, engine_tests = root / "tests", root / "tests" / "engine"
     whole = parts = unchanged = moving = staying = 0
     for path in sorted(tests.glob("test_*.py")):
@@ -238,7 +259,7 @@ def main(argv: list[str], root: Path = ROOT) -> int:
         if not names_moved_module(text, moved):
             continue
         try:
-            result = split(text, path.name, moved, set(args.keep))
+            result = split(text, path.name, moved, keep)
         except SyntaxError as err:
             print(f"SKIPPED {path.name}: {err}")
             continue

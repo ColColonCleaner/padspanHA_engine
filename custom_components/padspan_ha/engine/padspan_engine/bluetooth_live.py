@@ -10,24 +10,32 @@ Home Assistant Settings → Devices & services → Bluetooth → Visualization.
 We keep a light in-memory cache via bluetooth async callbacks, and we also
 fall back to querying Home Assistant's discovered service-info list when
 available.
+
+The engine's form (CONVERSION_PLAN.md, section 7). The bridge holds the
+callbacks and reads each receiver's list, and it sends each reading in a batch.
+ingest.py gives this class each reading as an object with the attributes that
+Home Assistant's own objects have, so the rules below read as they did. The
+clocks of this module, `time` and `_now`, give the bridge's clocks of the batch
+or the tick in work, so each age is the same in a replay. The reseed reads the
+engine's copy of each receiver's list, and the receiver list comes from the
+input message of the kind `receivers`.
 """
 
 from __future__ import annotations
 
-import asyncio
 import datetime as dt
 import logging
 import re
-import time
 from collections import deque
 from dataclasses import dataclass
+from functools import partial
 from typing import Any, Callable, Dict, List, Optional
 
-from homeassistant.core import HomeAssistant, callback
-
+from .context import Engine
 from .device_detail import scrub_apple_block
 from .proxy_health import AdvertRateHealth
 from .quiet_errors import COUNTS as _QUIET_COUNTS, note as _quiet_error
+from .receiver_lists import ReceiverLists
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -35,8 +43,29 @@ _LOGGER = logging.getLogger(__name__)
 NO_RSSI_VALUE = -127
 
 
+class BridgeClock:
+    """The bridge's two clocks at the batch or the tick in work, with the two functions of the `time` module that
+    this module calls. ingest.py sets it before it hands a reading over."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.wall = 0.0
+
+    def set(self, now: float, wall: float) -> None:
+        self.now, self.wall = float(now), float(wall)
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def time(self) -> float:
+        return self.wall
+
+
+time = BridgeClock()
+
+
 def _now() -> dt.datetime:
-    return dt.datetime.now(dt.timezone.utc)
+    return dt.datetime.fromtimestamp(time.time(), tz=dt.timezone.utc)
 
 
 def _adv_stamp(service_info: Any) -> "tuple[dt.datetime, float]":
@@ -195,8 +224,9 @@ def receiver_type(scanner: Any) -> str:
     """What kind of receiver a Home Assistant scanner is, by its class:
     bleak_esphome's ESPHomeScanner, aioshelly's ShellyBLEScanner, habluetooth's
     HaScanner and HaScannerMgmt (this machine's own adapter), HA's
-    RuuviGatewayScanner. Fixed words for the opt-in report."""
-    name = type(scanner).__name__.lower()
+    RuuviGatewayScanner. Fixed words for the opt-in report. In the engine, a
+    receiver of the input message carries its class's name as `class_name`."""
+    name = str(getattr(scanner, "class_name", None) or type(scanner).__name__).lower()
     for word, kind in (("esphome", "esphome"), ("shelly", "shelly"), ("hascanner", "ha_adapter"), ("ruuvi", "ruuvi")):
         if word in name:
             return kind
@@ -371,8 +401,16 @@ def _raw_adv(ble_device: Any, adv_data: Any) -> tuple:
 
 
 class BluetoothLive:
-    def __init__(self, hass: HomeAssistant) -> None:
-        self.hass = hass
+    def __init__(self, engine: Engine) -> None:
+        self.engine = engine
+        # The engine's copy of each receiver's own list, which the reseed reads (receiver_lists.py). ingest.py fills
+        # it, and it sets the next three from the bridge's messages: the receivers of the input message `receivers`,
+        # whether the bridge holds Home Assistant's general callback, and whether the bridge read each receiver's
+        # list to its end since the last reseed.
+        self.lists = ReceiverLists()
+        self.receivers: List[Any] = []
+        self.callbacks_held = False
+        self._reseed_due = False
         # Keyed as {address: {source: _Adv}} so every radio's reading is kept independently.
         # Previously keyed only by address, which caused the second scanner callback to
         # overwrite the first — meaning only one radio's RSSI ever appeared per device.
@@ -387,7 +425,13 @@ class BluetoothLive:
         # same data, so a second receiver's samples never reached the median.
         # The per-address callback fires for every advertisement of every
         # scanner (T0389 A258). Off until async_setup_bluetooth_live turns it on.
+        # In the engine the bridge holds each subscription, and it follows each address from its first reading of
+        # the general callback (CONVERSION_PLAN.md, section 7). This table keeps the legacy record of the followed
+        # addresses, because the rule for a sample reads it. The input message `receivers` turns the rule on.
+        # `unfollowed` holds each address whose record ended, until the engine tells the bridge to end its
+        # subscription for it.
         self._adv_unsubs: Dict[str, Callable[[], None]] = {}
+        self.unfollowed: List[str] = []
         self._adv_per_address: bool = False
         # {addr: "random" | "public"}: what any radio reported for the address,
         # kept per address while it is cached (the maker list reads it,
@@ -456,11 +500,7 @@ class BluetoothLive:
         increment when on and one lookup when off, so this is safe on the
         snapshot path.
         """
-        try:
-            from .telemetry import bump  # noqa: PLC0415 - avoids an import cycle
-        except Exception:
-            _quiet_error("ble:scan_mode_flips")
-            return
+        bump = self.engine.bump
         for r in radios:
             src = r.get("source") or ""
             mode = r.get("scan_mode")
@@ -472,9 +512,9 @@ class BluetoothLive:
                 continue
             req = str(r.get("requested_scan_mode") or "").lower()
             if req == "auto":
-                bump(self.hass, "scan_mode_flip_auto")
+                bump("scan_mode_flip_auto")
             else:
-                bump(self.hass, "scan_mode_flip_pinned")
+                bump("scan_mode_flip_pinned")
 
     def _rate_health_tick(self) -> set:
         """Close the advertisement-rate minute if one has passed; the
@@ -483,8 +523,7 @@ class BluetoothLive:
         try:
             started = self.rate_health.tick(time.monotonic())
             if started:
-                from .telemetry import bump  # noqa: PLC0415 - avoids an import cycle
-                bump(self.hass, "proxy_rate_drop", len(started))
+                self.engine.bump("proxy_rate_drop", len(started))
             return self.rate_health.low_sources()
         except Exception as e:  # noqa: BLE001 - never costs the snapshot
             _quiet_error("ble:rate_health_tick")
@@ -536,7 +575,7 @@ class BluetoothLive:
             if at_once:
                 # A removal is written now, not up to 60 s later: a power cut
                 # must not bring back an address a radio has said is random.
-                self.hass.async_create_task(self._public_store.async_save(_data()))
+                self.engine.create_task(self._public_store.async_save(_data()))
             else:
                 self._public_store.async_delay_save(_data, 60)
         except Exception:
@@ -556,7 +595,7 @@ class BluetoothLive:
         hit = self._esphome_ok_cache.get(source)
         if hit is not None and now < hit[1]:
             return hit[0]
-        ok = esphome_sends_address_type(esphome_version(self.hass, source))
+        ok = esphome_sends_address_type(self.esphome_version(source))
         self._esphome_ok_cache[source] = (ok, now + (600.0 if ok else 60.0))
         return ok
 
@@ -585,25 +624,20 @@ class BluetoothLive:
                         and self._address_types.get(a.upper()) != "random"):
                     self._public.setdefault(a.upper(), int(t))
 
-    def _run_on_loop(self, func: Callable[..., None], *args: Any) -> None:
-        """Run func now on Home Assistant's event loop, or hand it to that loop.
+    def esphome_version(self, source: str) -> Optional[str]:
+        """The firmware version of the ESPHome proxy with this source, from the input message `receivers`."""
+        src = str(source or "").upper()
+        if not src:
+            return None
+        for receiver in self.receivers:
+            if str(getattr(receiver, "source", "") or "").upper() == src:
+                version = getattr(receiver, "esphome_version", None)
+                return str(version) if version else None
+        return None
 
-        Subscribing with Home Assistant must happen on its loop. The snapshot
-        that decides which addresses to follow can run in another thread. A
-        host with no loop (a unit test) runs func at once.
-        """
-        loop = getattr(self.hass, "loop", None)
-        if loop is None:
-            func(*args)
-            return
-        try:
-            running = asyncio.get_running_loop()
-        except RuntimeError:
-            running = None
-        if running is loop:
-            func(*args)
-        else:
-            loop.call_soon_threadsafe(func, *args)
+    def _run_on_loop(self, func: Callable[..., None], *args: Any) -> None:
+        """Run func now. The engine's feed runs on the engine's own loop."""
+        func(*args)
 
     def _track(self, addr: str) -> None:
         """Follow an address with a per-address subscription (once it is on)."""
@@ -614,10 +648,9 @@ class BluetoothLive:
         if not self._adv_per_address or addr in self._adv_unsubs or addr not in self._seen_by_source:
             return
         try:
-            from homeassistant.components import bluetooth  # type: ignore  # noqa: PLC0415
-
-            self._adv_unsubs[addr] = bluetooth.async_register_advertisement_callback(
-                self.hass, self._on_adv_sample, addr)
+            # The bridge holds the subscription with Home Assistant. The end of the engine's record puts the
+            # address into `unfollowed`, and the bridge ends its subscription for each address of that list.
+            self._adv_unsubs[addr] = partial(self.unfollowed.append, addr)
         except Exception as e:  # noqa: BLE001 - the median falls back to the single reading
             _quiet_error("ble:subscribe_address")
             _LOGGER.debug("Per-address subscription for %s failed: %s", addr, e)
@@ -646,7 +679,6 @@ class BluetoothLive:
         for addr in set(self._adv_unsubs).difference(cached):
             self._run_on_loop(self._unsubscribe, addr)
 
-    @callback
     def _on_adv_sample(self, service_info: Any) -> None:
         """One advertisement of a followed address, from any scanner: a sample.
 
@@ -671,7 +703,6 @@ class BluetoothLive:
         except Exception:  # noqa: BLE001
             _QUIET_COUNTS["ble:on_adv_sample"] += 1
 
-    @callback
     def _on_adv(self, service_info: Any, change: Any = None) -> None:
         # The live habluetooth callback registered in async_setup_bluetooth_live
         # (both ACTIVE and PASSIVE registrations point here) — HA calls this
@@ -737,9 +768,10 @@ class BluetoothLive:
             _total_ads = 0
             # ── Primary: per-scanner iteration (full RSSI matrix) ──
             try:
-                from habluetooth import get_manager as _get_bt_manager  # type: ignore
-                manager = _get_bt_manager()
-                if manager:
+                # The engine's copy of each receiver's own list stands where Home Assistant's Bluetooth manager
+                # stood. The bridge fills it with the records of the paths PATH_LIST and PATH_LIST_END.
+                manager = self.lists
+                if manager is not None:
                     seen = _now()
                     _mono_now = time.monotonic()
                     scanners_list = list(manager.async_current_scanners())
@@ -845,28 +877,14 @@ class BluetoothLive:
                     self.seed_error = ""
                 else:
                     self.seed_error = "get_manager() returned None"
-            except ImportError as _imp_err:
-                self.seed_error = f"habluetooth import: {_imp_err}"
             except Exception as _mgr_err:
                 _QUIET_COUNTS["ble:seed_scanner_iteration"] += 1
                 self.seed_error = f"scanner iteration: {_mgr_err}"
 
-            # ── Fallback: deduplicated API (1 scanner per device) ──
+            # The legacy fallback read Home Assistant's deduplicated list when the manager did not load. The
+            # engine's copy of the lists always exists, so the fallback has no case here.
             if not _seeded_scanner:
                 self.seed_method = "deduplicated"
-                from homeassistant.components import bluetooth  # type: ignore
-                if hasattr(bluetooth, "async_discovered_service_info"):
-                    infos = bluetooth.async_discovered_service_info(self.hass)
-                    for si in infos:
-                        self._on_adv(si)
-                    try:
-                        infos_nc = bluetooth.async_discovered_service_info(
-                            self.hass, connectable=False
-                        )
-                        for si in infos_nc:
-                            self._on_adv(si)
-                    except TypeError:
-                        pass
 
             self._last_reseed = _now()
         except Exception as e:
@@ -875,8 +893,8 @@ class BluetoothLive:
 
     @property
     def callback_active(self) -> bool:
-        """True if at least one BLE callback is registered."""
-        return bool(self._unsubs)
+        """True if at least one BLE callback is registered. The bridge holds them, and its input message says so."""
+        return bool(self._unsubs) or self.callbacks_held
 
     @property
     def unique_address_count(self) -> int:
@@ -935,20 +953,14 @@ class BluetoothLive:
         }
 
         try:
-            from homeassistant.components import bluetooth  # type: ignore
-
             now = _now()
             radios: List[Dict[str, Any]] = []
             _rate_low = self._rate_health_tick()
             try:
-                scanners_fn = getattr(bluetooth, "async_current_scanners", None)
-                if scanners_fn is not None:
-                    scanners = scanners_fn(self.hass)
-
-                    # Some HA versions return dict-like containers.
-                    if isinstance(scanners, dict):
-                        scanners = scanners.values()
-
+                # The receivers of the input message `receivers` stand where Home Assistant's scanner list stood.
+                # Each one has the attributes of a scanner that the rules below read (receiver_lists.Receiver).
+                scanners = self.receivers
+                if scanners is not None:
                     for s in scanners:
                         src = getattr(s, "source", None)
                         name = getattr(s, "name", None)
@@ -989,27 +1001,8 @@ class BluetoothLive:
                         # house's radios are exactly as before.
                         if _radio_src in _rate_low:
                             radios[-1]["adv_rate_low"] = True
-                else:
-                    # Older HA: we may not be able to list scanners individually.
-                    count = None
-                    count_fn = getattr(bluetooth, "async_scanner_count", None)
-                    if count_fn is not None:
-                        try:
-                            count = count_fn(self.hass, connectable=True)
-                        except TypeError:
-                            count = count_fn(self.hass)
-                    if isinstance(count, int):
-                        radios.append(
-                            {
-                                "source": "",
-                                "name": f"Scanners active: {count} (upgrade HA for per-scanner list)",
-                                "connectable": None,
-                                "scanning": None,
-                                "scan_mode": None,
-                                "requested_scan_mode": None,
-                                "adapter": "",
-                            }
-                        )
+                # The legacy branch for a Home Assistant with no scanner list gave one row with a count of the
+                # scanners. The input message always holds a list, so that branch has no case here.
             except Exception as e:
                 _quiet_error("ble:snapshot_scanner_list")
                 diag["ok"] = False
@@ -1025,8 +1018,8 @@ class BluetoothLive:
             _RESEED_INTERVAL_S = 5
             _median_s = 5.0
             try:
-                from .const import DOMAIN, DATA_SETTINGS
-                _st = self.hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+                from .const import DATA_SETTINGS
+                _st = self.engine.data.get(DATA_SETTINGS)
                 if _st:
                     _RESEED_INTERVAL_S = reseed_interval_s(_st.data)
                     _median_s = median_window_s(_st.data)
@@ -1039,11 +1032,13 @@ class BluetoothLive:
             _needs_reseed = (
                 not self._seen_by_source
                 or self._last_reseed is None
-                # A second's slack: at a 5 s reseed and a 5 s poll, "more than
-                # 5 s" missed every other poll by a few milliseconds.
-                or (now - self._last_reseed).total_seconds() > _RESEED_INTERVAL_S - 1.0
+                # The legacy feed compared the time since the last reseed with the interval here. The bridge
+                # keeps that timer now: it reads each receiver's own list at the interval, and it marks the batch
+                # of a whole read. The reseed runs at the first snapshot after that mark, at its legacy place.
+                or self._reseed_due
             )
             if _needs_reseed:
+                self._reseed_due = False
                 try:
                     self._seed_from_discovered()
                     diag["seeded"] = True
@@ -1194,112 +1189,27 @@ def esphome_sends_address_type(version: Any) -> bool:
     return "dev" not in m.group(3)  # 2022.12.0-dev builds came before the change too
 
 
-def esphome_version(hass: Any, source: str) -> Optional[str]:
-    """The firmware version of the ESPHome proxy whose scanner this is, or None.
+async def async_setup_bluetooth_live(engine: Engine) -> BluetoothLive:
+    """Make the engine's feed, and load its confirmed public addresses.
 
-    bleak-esphome keeps the proxy's device info with its scanner's connector
-    (connect_scanner: client=partial(ESPHomeClient, client_data=...)), and HA's
-    ESPHome integration with its config entry (runtime_data.device_info); the
-    scanner's source is device_info.bluetooth_mac_address or mac_address.
+    The bridge registers Home Assistant's callbacks and reads each receiver's
+    list (CONVERSION_PLAN.md, section 7), so this function makes no call to
+    Home Assistant. The store of the retired maker lookup belongs to the
+    bridge, which removes it.
     """
-    src = str(source or "").upper()
-    if not src:
-        return None
+    bl = BluetoothLive(engine)
     try:
-        from habluetooth import get_manager as _get_bt_manager  # type: ignore
-        for sc in _get_bt_manager().async_current_scanners():
-            if str(getattr(sc, "source", "")).upper() != src:
-                continue
-            client = getattr(getattr(sc, "connector", None), "client", None)
-            cd = (getattr(client, "keywords", None) or {}).get("client_data")
-            v = getattr(getattr(cd, "device_info", None), "esphome_version", None)
-            if v:
-                return str(v)
-    except Exception:
-        _quiet_error("ble:esphome_version_manager")
-        pass
-    try:
-        for entry in hass.config_entries.async_entries("esphome"):
-            di = getattr(getattr(entry, "runtime_data", None), "device_info", None)
-            if di is None:
-                continue
-            macs = {str(getattr(di, "bluetooth_mac_address", "") or "").upper(),
-                    str(getattr(di, "mac_address", "") or "").upper()}
-            v = getattr(di, "esphome_version", None)
-            if src in macs and v:
-                return str(v)
-    except Exception:
-        _quiet_error("ble:esphome_version_entries")
-        pass
-    return None
-
-
-async def async_setup_bluetooth_live(hass: HomeAssistant) -> BluetoothLive:
-    """Create + register BLE callbacks."""
-    bl = BluetoothLive(hass)
-    try:
-        from homeassistant.helpers.storage import Store  # noqa: PLC0415
-        from .const import PUBLIC_ADDRESSES_STORE_KEY, VENDOR_CACHE_STORE_KEY  # noqa: PLC0415
-        await bl.async_load_public(Store(hass, 1, PUBLIC_ADDRESSES_STORE_KEY))
-        # The answers the online maker lookup kept. Nothing reads them any more.
-        await Store(hass, 1, VENDOR_CACHE_STORE_KEY).async_remove()
+        from .const import PUBLIC_ADDRESSES_STORE_KEY  # noqa: PLC0415
+        from .storage.stored import Store  # noqa: PLC0415
+        await bl.async_load_public(Store(engine.database, PUBLIC_ADDRESSES_STORE_KEY))
     except Exception as e:  # noqa: BLE001
         _quiet_error("ble:setup_public_store")
         _LOGGER.debug("public address store unavailable: %s", e)
-
-    try:
-        from homeassistant.components import bluetooth  # type: ignore
-
-        # Register callbacks without filters to capture all advertisements.
-        # We need BOTH ACTIVE (connectable scanners) and PASSIVE (non-connectable
-        # scanners like Shelly BLE proxies) to see ads from all scanner types.
-        mode_enum = getattr(bluetooth, "BluetoothScanningMode", None)
-        active_mode = mode_enum.ACTIVE if mode_enum is not None else None
-        passive_mode = getattr(mode_enum, "PASSIVE", None) if mode_enum is not None else None
-
-        def _register_cb(mode):
-            try:
-                if mode is not None:
-                    return bluetooth.async_register_callback(hass, bl._on_adv, {}, mode)
-                else:
-                    return bluetooth.async_register_callback(hass, bl._on_adv, {})
-            except TypeError:
-                try:
-                    return bluetooth.async_register_callback(hass, bl._on_adv)
-                except TypeError:
-                    try:
-                        return bluetooth.async_register_callback(hass, bl._on_adv, matcher={})
-                    except Exception:
-                        _quiet_error("ble:register_cb")
-                        return None
-
-        # Register for connectable (ACTIVE) scanner advertisements
-        unsub = _register_cb(active_mode)
-        if unsub:
-            bl._unsubs.append(unsub)
-
-        # Register for non-connectable (PASSIVE) scanner advertisements
-        # (Shelly BLE proxies, other passive relay scanners)
-        if passive_mode is not None:
-            unsub2 = _register_cb(passive_mode)
-            if unsub2:
-                bl._unsubs.append(unsub2)
-
-        # Seed once on startup so UI isn't empty while we wait for callbacks.
-        bl._seed_from_discovered()
-
-        # Follow each cached address with a per-address subscription, so every
-        # receiver's advertisements reach the median (T0389 A258). A Home
-        # Assistant without the function keeps the single reading as before.
-        bl._adv_per_address = hasattr(bluetooth, "async_register_advertisement_callback")
-
-    except Exception as e:
-        _quiet_error("ble:setup_callbacks")
-        _LOGGER.debug("Bluetooth callbacks not available: %s", e)
-
-    hass.data.setdefault("padspan_ha", {})[DATA_KEY] = bl
+    engine.data[DATA_KEY] = bl
     return bl
 
 
-def get_bluetooth_live(hass: HomeAssistant) -> Optional[BluetoothLive]:
-    return hass.data.get("padspan_ha", {}).get(DATA_KEY)
+def get_bluetooth_live(engine: Engine) -> Optional[BluetoothLive]:
+    return engine.data.get(DATA_KEY)
+
+

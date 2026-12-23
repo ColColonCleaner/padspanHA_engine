@@ -104,7 +104,7 @@ export interface Batch {
   now?: number;
   wall?: number;
   records?: unknown[][];
-  lists_read?: boolean;
+  lists_read?: string[] | null;
 }
 
 /** One fact from Home Assistant that the engine's logic reads, beside the advertisements. */

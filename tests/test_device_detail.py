@@ -77,11 +77,6 @@ AIRDROP = bytes([0x05, 0x12, *[0] * 8, 0x01, 0xAA, 0xAA, 0xBB, 0xBB, 0xCC, 0xCC,
 TETHER = bytes([0x0D, 0x04, 0xAA, 0xBB, 0xCC, 0xDD])
 
 
-def test_scrubbing_happens_where_adverts_arrive_and_for_apple_only():
-    assert BL._manuf_hex(76, TETHER) == _hex(0x0D, 0x04, 0, 0, 0, 0)
-    assert BL._manuf_hex(117, TETHER) == _hex(*TETHER)
-
-
 def test_history_kept_by_an_older_version_is_scrubbed():
     cache = {"ble:X": {"kind": "ble", "address": "X", "manufacturer_data": {"76": _hex(*TETHER), "117": _hex(*TETHER)}}}
     SB._reenrich_history(cache)

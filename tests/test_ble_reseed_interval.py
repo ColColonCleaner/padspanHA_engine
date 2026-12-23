@@ -31,12 +31,6 @@ def test_a_shorter_interval_set_in_presence_stays():
     assert reseed_interval_s({**DEFAULT_SETTINGS, "ble_reseed_interval_s": 10}) == 10
 
 
-def test_out_of_range_and_bad_values_are_safe():
-    assert reseed_interval_s({"ble_reseed_interval_s": 0}) == 1
-    assert reseed_interval_s({"ble_reseed_interval_s": 999}) == 60
-    assert reseed_interval_s({"ble_reseed_interval_s": "x"}) == 5
-
-
 def test_the_reseed_uses_it(monkeypatch):
     """A snapshot reseeds from HA's discovered devices only once the set interval has passed."""
     import datetime as dt

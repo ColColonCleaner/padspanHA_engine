@@ -116,26 +116,6 @@ def test_the_report_no_longer_lists_the_switch() -> None:
     assert "vendor_lookup_enabled" not in repr({k: getattr(T, k) for k in dir(T) if k.isupper()})
 
 
-# ── n6: the wrong labels ────────────────────────────────────────────────────
-
-def test_tx_power_minus_127_means_none_on_both_paths() -> None:
-    dev = SimpleNamespace(details={}, name=None)
-    si = SimpleNamespace(address="AA:BB:CC:DD:EE:FF", name=None, source="s", rssi=-60, time=0, device=dev,
-                         manufacturer_data={}, service_data={}, service_uuids=[], tx_power=-127, connectable=True)
-    assert _service_info_to_record(si)["tx_power"] is None
-    si.tx_power = -12
-    assert _service_info_to_record(si)["tx_power"] == -12
-    si.tx_power = None
-    si.advertisement = SimpleNamespace(tx_power=-127)
-    assert _service_info_to_record(si)["tx_power"] is None
-    import datetime as dt
-    adv = SimpleNamespace(local_name=None, manufacturer_data={}, service_data={}, service_uuids=[], tx_power=-127)
-    now = dt.datetime.now(dt.timezone.utc)
-    assert _service_info_to_record_from_adv("AA:BB:CC:DD:EE:FF", "s", -60, dev, adv, now)["tx_power"] is None
-    adv.tx_power = -4
-    assert _service_info_to_record_from_adv("AA:BB:CC:DD:EE:FF", "s", -60, dev, adv, now)["tx_power"] == -4
-
-
 # Run in node: tests/js/bt_labels.mjs reads the row and the details of each.
 @pytest.mark.skipif(_NODE is None, reason="node is not installed")
 def test_the_advertisements_screen_in_node() -> None:
@@ -264,16 +244,6 @@ def test_the_committed_tables_load_in_a_fresh_process() -> None:
     assert r.returncode == 0, r.stderr
     n, company, owner = r.stdout.split()
     assert int(n) >= 50000 and company == "Apple" and owner == "Google"
-
-
-# ── n14: what the usage report can see ──────────────────────────────────────
-
-@pytest.mark.parametrize("cls,kind", [
-    ("ESPHomeScanner", "esphome"), ("ShellyBLEScanner", "shelly"), ("HaScanner", "ha_adapter"),
-    ("HaScannerMgmt", "ha_adapter"), ("RuuviGatewayScanner", "ruuvi"), ("SomethingNew", "other"),
-])
-def test_a_receiver_type_comes_from_its_scanner_class(cls, kind) -> None:
-    assert receiver_type(type(cls, (), {})()) == kind
 
 
 def test_the_report_counts_objects_never_naming_them() -> None:

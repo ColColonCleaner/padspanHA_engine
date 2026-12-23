@@ -67,14 +67,17 @@ def test_the_default_of_a_field_that_holds_an_object_is_not_shared() -> None:
 
 def test_a_batch_carries_the_bridges_two_clocks_its_records_and_the_mark_of_a_read_of_the_lists() -> None:
     content = {"name": "Example Tag", "tx_power": -9, "manufacturer_data": {"65535": "00000001"}}
-    sent = messages.Batch(now=10_000.5, wall=1_790_000_000.5, lists_read=True, records=[
+    sent = messages.Batch(now=10_000.5, wall=1_790_000_000.5, lists_read=["receiver_c", "receiver_d"], records=[
         [messages.PATH_CALLBACK, "02:00:00:5A:5A:01", "receiver_a", -60, 10_000.4, content],
         [messages.PATH_SAMPLE, "02:00:00:5A:5A:01", "receiver_b", -71, 10_000.45],
         [messages.PATH_LIST, "02:00:00:5A:5A:01", "receiver_c", -80, None, None],
         [messages.PATH_LIST_END, "02:00:00:5A:5A:02", "receiver_c"],
     ])
     assert from_dict(messages.Batch, codec.loads(codec.dumps(to_dict(sent)))) == sent
-    assert from_dict(messages.Batch, {}) == messages.Batch(now=0.0, wall=0.0, records=[], lists_read=False)
+    # No mark is null, and a read that found no receiver is an empty list: the two differ.
+    assert from_dict(messages.Batch, {}) == messages.Batch(now=0.0, wall=0.0, records=[], lists_read=None)
+    assert from_dict(messages.Batch, {"lists_read": []}).lists_read == []
+    assert messages.CONTENT_RESEND_S < messages.CONTENT_HOLD_S
 
 
 def test_the_four_paths_of_a_record_differ_and_each_key_of_an_advertisement_and_of_a_receiver_is_named_once() -> None:
@@ -82,6 +85,7 @@ def test_the_four_paths_of_a_record_differ_and_each_key_of_an_advertisement_and_
     assert len(set(messages.ADVERT_KEYS)) == len(messages.ADVERT_KEYS) and "manufacturer_data" in messages.ADVERT_KEYS
     assert len(set(messages.RECEIVER_KEYS)) == len(messages.RECEIVER_KEYS) and messages.RECEIVER_KEYS[0] == "source"
     assert "receivers" in messages.INPUT_KINDS and len(set(messages.INPUT_KINDS)) == len(messages.INPUT_KINDS)
+    assert messages.RECEIVERS_KEYS == ("receivers", "callbacks", "per_address")
 
 
 def test_the_codec_writes_a_dataclass_as_an_object_and_reads_utf8() -> None:

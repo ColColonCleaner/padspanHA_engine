@@ -266,7 +266,17 @@
      }
     },
     "lists_read": {
-     "type": "boolean"
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      {
+       "type": "null"
+      }
+     ]
     }
    },
    "required": [],

@@ -255,13 +255,6 @@ def test_every_scanner_is_read_on_every_5_s_poll(scanner_stack) -> None:
         assert s.bl.get_snapshot()["diag"]["seeded"] is True
 
 
-def test_the_median_looks_back_one_poll() -> None:
-    assert BL.median_window_s({}) == 5.0
-    assert BL.median_window_s({"presence_poll_interval_s": 10}) == 10.0
-    assert BL.median_window_s({"presence_poll_interval_s": 60}) == 15.0
-    assert BL.median_window_s({"presence_poll_interval_s": "x"}) == 5.0
-
-
 # ── Installs on the old defaults ─────────────────────────────────────────────
 
 class _Store:

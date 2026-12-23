@@ -258,29 +258,6 @@ class TestObjectHistoryCap:
         assert cap_object_history(c, 100, set()) == 0 and len(c) == 150
 
 
-class TestBluetoothCacheCap:
-    def test_over_the_cap_the_longest_unheard_go(self):
-        bl = BluetoothLive(MagicMock())
-        now = dt.datetime(2026, 10, 12, tzinfo=dt.timezone.utc)
-        for i in range(50):
-            seen = now - dt.timedelta(seconds=50 - i)
-            bl._seen_by_source[_mac(i)] = {"p1": _Adv(record={}, seen=seen)}
-            bl._rssi_samples[_mac(i)] = {}
-        bl.cache_max_addrs = 20
-        bl._cap_addresses(now)
-        assert len(bl._seen_by_source) == 18
-        assert _mac(0) not in bl._seen_by_source and _mac(49) in bl._seen_by_source
-        assert set(bl._rssi_samples) == set(bl._seen_by_source)
-
-    def test_no_cap_by_default(self):
-        bl = BluetoothLive(MagicMock())
-        now = dt.datetime(2026, 10, 12, tzinfo=dt.timezone.utc)
-        for i in range(50):
-            bl._seen_by_source[_mac(i)] = {"p1": _Adv(record={}, seen=now)}
-        bl._cap_addresses(now)
-        assert bl.cache_max_addrs == 0 and len(bl._seen_by_source) == 50
-
-
 class TestLowMemoryMode:
     def test_off_by_default(self):
         assert DEFAULT_SETTINGS["low_memory_mode"] is False

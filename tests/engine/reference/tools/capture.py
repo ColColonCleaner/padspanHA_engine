@@ -18,13 +18,17 @@ From those it makes the parts of a reference set (CONVERSION_PLAN.md, section 13
     polls      the input of each poll, which the engine's solver takes
     inputs     what stays the same through a scenario: the settings, the house model and the calibration
 
-A script line is one of three objects:
+A script line is one of four objects:
 
-    {"script": 1, ...}                 the first line: the scenario and the format's version
+    {"script": 2, ...}                 the first line: the scenario and the format's version
     {"batch": {...}}                   a batch message of the contract (padspan_engine/contract/messages.py)
-    {"tick": {"now": .., "wall": ..}}  a poll at that reading of the two clocks
+    {"input": {"kind": .., "data": ..}}  an input message of the contract. The kind `receivers` comes before the
+                                       first poll, and again before a poll at which the scanner list changed
+    {"tick": {"now": .., "wall": ..}}  a poll at that reading of the two clocks, with the four bounds that the
+                                       legacy poll gave the feed: max_ads, max_age_s, cache_age_s, cache_max_addrs
 
-The module imports nothing of the engine, so the numbers of a record's path are written here again.
+The module imports nothing of the engine, so the numbers of a record's path and the time after which a callback's
+content goes again are written here again.
 """
 from __future__ import annotations
 
@@ -32,8 +36,9 @@ import json
 import sys
 from typing import Any
 
-SCRIPT_VERSION = 1
+SCRIPT_VERSION = 2
 PATH_CALLBACK, PATH_LIST, PATH_LIST_END = 0, 2, 3
+CONTENT_RESEND_S = 60.0
 LEGACY = "custom_components.padspan_ha"
 MODEL_VALUES = ("get_scanner_mappings", "beacon_positions_m", "room_geometry_m", "room_centroids_m", "scanner_positions_m",
                 "scanner_absolute_z_m", "floor_base_elevations_m", "floor_stack_index", "rf_barriers_m", "adjacency")
@@ -105,22 +110,50 @@ class Capture:
         self.polls: list[str] = []
         self.inputs: dict[str, Any] | None = None
         self._listed: dict[tuple[str, str], tuple] = {}
-        self._sent: dict[tuple[int, str, str], str] = {}
+        self._sent: dict[tuple[int, str, str], tuple[str, float]] = {}
+        self._receivers: str | None = None
 
     def _clocks(self) -> dict[str, float]:
         clock = self.feed_module.time
         return {"now": clock.monotonic(), "wall": clock.time()}
 
     def _data(self, path: int, address: str, source: str, content: dict[str, Any]) -> dict[str, Any] | None:
-        """The content, or None when it equals the last content of that path, address and source."""
-        text = json.dumps(content, sort_keys=True)
-        if self._sent.get((path, address, source)) == text:
+        """A callback's content, or None when it equals the last one and that one went less than 60s before."""
+        text, now = json.dumps(content, sort_keys=True), self.feed_module.time.monotonic()
+        last = self._sent.get((path, address, source))
+        if last is not None and last[0] == text and now - last[1] < CONTENT_RESEND_S:
             return None
-        self._sent[(path, address, source)] = text
+        self._sent[(path, address, source)] = (text, now)
         return content
 
     def _line(self, kind: str, value: dict[str, Any]) -> None:
         self.script.append(json.dumps({kind: value}, separators=(",", ":")))
+
+    def _receivers_input(self, live: Any) -> None:
+        """Writes the input `receivers` when the scanner list that the legacy snapshot reads changed."""
+        feed, receivers = self.feed_module, []
+        try:
+            from homeassistant.components import bluetooth  # type: ignore
+            scanners = bluetooth.async_current_scanners(live.hass)
+            for scanner in (scanners.values() if isinstance(scanners, dict) else scanners):
+                source = feed._coerce_source(getattr(scanner, "source", None)) or ""
+                connectable, scanning = getattr(scanner, "connectable", None), getattr(scanner, "scanning", None)
+                adapter = getattr(scanner, "adapter", None)
+                receivers.append({"source": source, "name": str(getattr(scanner, "name", None) or ""),
+                                  "connectable": bool(connectable) if connectable is not None else None,
+                                  "scanning": bool(scanning) if scanning is not None else None,
+                                  "scan_mode": feed._scanning_mode(scanner, "current_mode"),
+                                  "requested_scan_mode": feed._scanning_mode(scanner, "requested_mode"),
+                                  "adapter": str(adapter) if adapter is not None else None,
+                                  "class_name": type(scanner).__name__,
+                                  "esphome_version": feed.esphome_version(live.hass, source)})
+        except Exception:  # noqa: BLE001 - the harness's stand-in has no scanner list, and the legacy snapshot then lists none
+            receivers = []
+        data = {"receivers": receivers, "callbacks": bool(live._unsubs), "per_address": bool(live._adv_per_address)}
+        text = json.dumps(data, sort_keys=True)
+        if text != self._receivers:
+            self._receivers = text
+            self._line("input", {"kind": "receivers", "data": data})
 
     def _install(self) -> None:
         feed, solver, capture = self.feed_module.BluetoothLive, self.solver_module.PresenceCoordinator, self
@@ -136,29 +169,36 @@ class Capture:
 
         def _reseed(live: Any) -> None:
             manager = sys.modules["habluetooth"].get_manager()
-            records, here = [], set()
+            records, here, sources = [], set(), []
             for scanner in manager.async_current_scanners():
                 source = str(scanner.source)
+                sources.append(source)
                 stamps = getattr(scanner, "discovered_device_timestamps", None) or {}
                 for device, advert in scanner.discovered_devices_and_advertisement_data.values():
                     address = device.address
                     here.add((source, address))
                     content = list_content(device, advert)
                     state = (stamps.get(address), advert.rssi, json.dumps(content, sort_keys=True))
-                    if capture._listed.get((source, address)) == state:
+                    last = capture._listed.get((source, address))
+                    if last == state:
                         continue
                     capture._listed[(source, address)] = state
-                    records.append([PATH_LIST, address, source, advert.rssi, stamps.get(address),
-                                    capture._data(PATH_LIST, address, source, content)])
+                    # The content goes with a new entry and with a changed content. The harness's manager gives
+                    # no last advertisement, so an entry's time is the receiver's own stamp alone.
+                    data = content if last is None or last[2] != state[2] else None
+                    records.append([PATH_LIST, address, source, advert.rssi, stamps.get(address), data])
             for source, address in sorted(set(capture._listed) - here):
                 del capture._listed[(source, address)]
                 records.append([PATH_LIST_END, address, source])
-            capture._line("batch", {**capture._clocks(), "records": records, "lists_read": True})
+            capture._line("batch", {**capture._clocks(), "records": records, "lists_read": sources})
             return reseed(live)
 
         def _snapshot(live: Any, max_ads: int = 1000, max_age_s: int = 900) -> dict[str, Any]:
+            capture._receivers_input(live)
+            bounds = {"max_ads": max_ads, "max_age_s": max_age_s, "cache_age_s": live.cache_age_s,
+                      "cache_max_addrs": live.cache_max_addrs}
             result = snapshot(live, max_ads=max_ads, max_age_s=max_age_s)
-            capture._line("tick", {**capture._clocks(), "max_ads": max_ads, "max_age_s": max_age_s})
+            capture._line("tick", {**capture._clocks(), **bounds})
             capture.feed.append(capture.tools.line(result))
             return result
 

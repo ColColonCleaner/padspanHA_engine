@@ -50,6 +50,27 @@ def synthetic_config(tmp_path) -> Path:
     return config
 
 
+@pytest.fixture(scope="session")
+def reference_set(tmp_path_factory):
+    """A function that gives the folder of one scenario's reference set. The legacy harness writes each set once in a
+    session, as its own process, from the worktree of the starting commit (reference/tools/write_sets.py)."""
+    import subprocess
+
+    tool = Path(__file__).resolve().parent / "reference" / "tools" / "write_sets.py"
+    out = tmp_path_factory.mktemp("reference-sets")
+    written: dict[str, Path] = {}
+
+    def _folder(scenario: str) -> Path:
+        if scenario not in written:
+            run = subprocess.run([sys.executable, str(tool), "--out", str(out), "--scenario", scenario], capture_output=True,
+                                 text=True, timeout=900, check=False)
+            assert run.returncode == 0, run.stderr
+            written[scenario] = out / scenario
+        return written[scenario]
+
+    return _folder
+
+
 @pytest.fixture(scope="session", autouse=True)
 def _name_tables():
     """The built-in name tables (device_tables.py), read once for the session, so any test can read a maker."""

@@ -12,6 +12,7 @@ in its place:
     engine.database                the engine's database, for a Store
     engine.run_in_worker(f, ...)   runs a blocking function off the loop, as the executor did
     engine.create_task(coro)       starts a coroutine on the engine's loop
+    engine.bump(event, n)          counts an occurrence, where the legacy code called the opt-in report's counter
 
 It holds no Home Assistant object. A fact of Home Assistant reaches the engine
 as an input message of the contract.
@@ -33,6 +34,12 @@ class Engine:
     data_dir: Path
     config_dir: Path | None = None
     data: dict[str, Any] = field(default_factory=dict)
+    counts: dict[str, int] = field(default_factory=dict)
+
+    def bump(self, event: str, n: int = 1) -> None:
+        """Counts an occurrence for the bridge's opt-in report. The bridge takes the counts, and it decides whether
+        the report is on."""
+        self.counts[event] = self.counts.get(event, 0) + max(1, int(n))
 
     async def run_in_worker(self, func: Callable[..., Any], *args: Any) -> Any:
         """Runs a blocking function on a worker thread, and gives its result."""

@@ -63,13 +63,17 @@ def test_the_script_holds_a_line_for_each_poll_after_the_read_of_the_lists_that_
     folder, _second = two_runs
     polls = json.loads((folder / "set.json").read_text(encoding="utf-8"))["polls"]
     lines = [json.loads(line) for line in (folder / "script.jsonl").read_text(encoding="utf-8").splitlines()]
-    assert lines[0] == {"script": 1, "scenario": SCENARIO}
+    assert lines[0] == {"script": 2, "scenario": SCENARIO}
     kinds = [next(iter(line)) for line in lines[1:]]
-    assert set(kinds) == {"batch", "tick"} and kinds.count("tick") == polls
+    assert set(kinds) == {"batch", "input", "tick"} and kinds.count("tick") == polls
+    # The harness lists no scanner in Home Assistant's own list, so one input says so, before the first poll.
+    assert kinds.count("input") == 1 and kinds.index("input") < kinds.index("tick")
+    assert lines[1 + kinds.index("input")]["input"] == {"kind": "receivers", "data": {"receivers": [], "callbacks": False, "per_address": False}}
     for index, line in enumerate(lines):
         if "tick" in line:
             before = lines[index - 1]["batch"]
-            assert before["lists_read"] is True and before["now"] == line["tick"]["now"], f"line {index + 1}"
+            assert len(before["lists_read"]) == 6 and before["now"] == line["tick"]["now"], f"line {index + 1}"
+            assert set(line["tick"]) == {"now", "wall", "max_ads", "max_age_s", "cache_age_s", "cache_max_addrs"}
     paths = {record[0] for line in lines[1:] if "batch" in line for record in line["batch"]["records"]}
     assert messages.PATH_CALLBACK in paths and messages.PATH_LIST in paths and paths <= set(messages.PATHS)
 

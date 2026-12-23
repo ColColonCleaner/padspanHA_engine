@@ -177,8 +177,8 @@ class Batch:
         source    the receiver that heard it
         rssi      the signal strength in dBm, or null
         time      the advertisement's time on the clock of `now`, or null when the receiver keeps no time
-        data      the advertisement's content as an object with the keys of ADVERT_KEYS, or null when it equals
-                  the last content of that path, address and source
+        data      the advertisement's content as an object with the keys of ADVERT_KEYS, or null for the last
+                  content of that path, address and source
 
     A record ends after its last place with a value. The legacy feed treats each path in its own way
     (CONVERSION_PLAN.md, section 7), so the engine must know the path:
@@ -188,14 +188,30 @@ class Batch:
         PATH_LIST       an entry of the receiver's own list that is new or changed: the engine's copy of that list
         PATH_LIST_END   an entry that left the receiver's own list
 
-    `lists_read` marks the batch in which the bridge read each receiver's own list to its end. At that mark the
-    engine runs the reseed over its copy of the lists.
+    When the bridge may send null for the content. On the two callback paths, when the content equals the last
+    one and the bridge sent that one less than CONTENT_RESEND_S before, on the clock of `now`. The engine holds
+    a content for CONTENT_HOLD_S after it arrived, so neither side's table grows with each address that passes.
+    On the list path, when the content equals the entry's last one. An entry that left a list and comes back
+    carries its content again.
+
+    The time of a list entry is the receiver's own time stamp for the address. For a receiver that keeps no
+    stamp, the bridge gives the time of Home Assistant's last advertisement for the address when that receiver
+    heard it, and null otherwise.
+
+    `lists_read` is null in a batch of readings alone. In the batch in which the bridge read each receiver's own
+    list to its end, it names the source of each receiver that the bridge read, in the bridge's order, also a
+    receiver with an empty list. The engine runs the reseed over its copy of the lists at its next poll.
     """
 
     now: float = 0.0
     wall: float = 0.0
     records: list[list[Any]] = field(default_factory=list)
-    lists_read: bool = False
+    lists_read: list[str] | None = None
+
+
+# The bridge sends a callback's content again after this time, and the engine holds a content for the second time.
+CONTENT_RESEND_S = 60.0
+CONTENT_HOLD_S = 120.0
 
 
 PATH_CALLBACK = 0
@@ -223,9 +239,13 @@ class Input:
 
 
 INPUT_KINDS = ("home", "areas", "phone_keys", "entity_states", "bridge_settings", "features", "receivers")
-# The keys of one receiver in the input of the kind `receivers`, as Home Assistant's Bluetooth integration gives them.
+# The keys of the input of the kind `receivers`: the list of Home Assistant's scanners, whether the bridge holds Home
+# Assistant's general callback, and whether it follows each address with a callback of its own.
+RECEIVERS_KEYS = ("receivers", "callbacks", "per_address")
+# The keys of one receiver in that list, as Home Assistant's Bluetooth integration gives them. `class_name` is the
+# name of the scanner's class, and `esphome_version` the firmware version of an ESPHome proxy.
 RECEIVER_KEYS = ("source", "name", "connectable", "scanning", "scan_mode", "requested_scan_mode", "adapter",
-                 "receiver_type", "esphome_version")
+                 "class_name", "esphome_version")
 
 
 @dataclass(frozen=True, slots=True)

@@ -179,6 +179,54 @@ def test_the_keep_option_leaves_a_test_in_its_legacy_file() -> None:
     assert dict(result.staying)["test_the_limit_is_a_number"] == "kept by the option --keep"
 
 
+AUTOUSE = '''import pytest
+
+from custom_components.padspan_ha import geom
+{more}
+
+@pytest.fixture(autouse=True)
+def _every_side_is_two(monkeypatch):
+    monkeypatch.setattr(geom, "SIDE", {value})
+
+
+def test_the_area():
+    assert geom.area(geom.SIDE, 1) == 2
+'''
+
+
+def test_an_autouse_fixture_goes_with_the_moved_tests_of_its_file() -> None:
+    result = tool.split(AUTOUSE.format(more="", value="2"), "test_auto.py", MOVED)
+    assert result.moving == ["test_the_area"]
+    assert "@pytest.fixture(autouse=True)\ndef _every_side_is_two(monkeypatch):" in result.engine_text
+    assert 'monkeypatch.setattr(geom, "SIDE", 2)' in result.engine_text
+
+
+def test_a_test_stays_when_an_autouse_fixture_of_its_file_stays() -> None:
+    source = AUTOUSE.format(more="from custom_components.padspan_ha.store import Store\n", value="Store")
+    result = tool.split(source, "test_auto.py", MOVED)
+    assert result.moving == [] and result.engine_text == ""
+    assert dict(result.staying)["test_the_area"] == "the autouse fixture _every_side_is_two of its file, which stays"
+
+
+def test_a_row_of_the_kept_table_leaves_a_test_in_its_legacy_file_with_the_rows_reason(tmp_path, capsys) -> None:
+    root = _repository(tmp_path)
+    table = root / tool.KEPT_TABLE
+    table.parent.mkdir(parents=True, exist_ok=True)
+    table.write_text(json.dumps({"kept": [{"test": "test_whole.py::test_area", "why": "the bridge gets this rule"}]}), encoding="utf-8")
+    assert tool.kept_tests(root) == {"test_whole.py::test_area": "kept by tests-kept.json: the bridge gets this rule"}
+    assert tool.main(["--why", "test_whole.py"], root=root) == 0
+    out = capsys.readouterr().out
+    assert "STAYS test_whole.py: 0 move, 1 stay" in out and "test_area stays: kept by tests-kept.json: the bridge gets this rule" in out
+
+
+def test_each_row_of_this_repositorys_kept_table_names_a_test_that_a_legacy_file_holds() -> None:
+    rows = tool.kept_tests(tool.ROOT)
+    assert rows, "the table holds no row"
+    for test in rows:
+        file_name, name = test.split("::")
+        assert f"def {name}(" in (tool.ROOT / "tests" / file_name).read_text(encoding="utf-8"), test
+
+
 def test_a_file_is_looked_at_only_when_it_names_a_moved_module_other_than_const() -> None:
     assert tool.names_moved_module("from custom_components.padspan_ha import geom\n", MOVED)
     assert tool.names_moved_module("from custom_components.padspan_ha import (store,\n    geom as g)\n", MOVED)
