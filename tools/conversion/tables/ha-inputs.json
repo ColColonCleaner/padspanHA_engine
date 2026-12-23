@@ -1,0 +1,1307 @@
+{
+ "totals": {
+  "acts": 45,
+  "bluetooth": 4,
+  "config": 29,
+  "data": 299,
+  "other": 3,
+  "registries": 25,
+  "runtime": 85,
+  "states": 48,
+  "storage": 27,
+  "types": 51
+ },
+ "modules": {
+  "custom_components/padspan_ha/adaptive_store.py": {
+   "side": "engine",
+   "groups": {
+    "storage": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.storage": [
+     "Store"
+    ]
+   },
+   "hass": {}
+  },
+  "custom_components/padspan_ha/alert_store.py": {
+   "side": "engine",
+   "groups": {
+    "data": 1,
+    "storage": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.storage": [
+     "Store"
+    ]
+   },
+   "hass": {
+    "hass.data.get": 1
+   }
+  },
+  "custom_components/padspan_ha/area_rename.py": {
+   "side": "split",
+   "groups": {
+    "acts": 1,
+    "data": 6,
+    "registries": 1,
+    "runtime": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "Event",
+     "HomeAssistant",
+     "callback"
+    ],
+    "homeassistant.helpers.area_registry": []
+   },
+   "hass": {
+    "hass.async_create_task": 1,
+    "hass.bus.async_listen": 1,
+    "hass.data.get": 4,
+    "hass.data.setdefault": 2
+   }
+  },
+  "custom_components/padspan_ha/bluetooth_live.py": {
+   "side": "split",
+   "groups": {
+    "acts": 1,
+    "bluetooth": 1,
+    "data": 2,
+    "storage": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.components.bluetooth": [],
+    "homeassistant.core": [
+     "HomeAssistant",
+     "callback"
+    ],
+    "homeassistant.helpers.storage": [
+     "Store"
+    ]
+   },
+   "hass": {
+    "hass.config_entries.async_entries": 1,
+    "hass.data.get": 1,
+    "hass.data.setdefault": 1
+   }
+  },
+  "custom_components/padspan_ha/bright_import.py": {
+   "side": "split",
+   "groups": {
+    "acts": 2,
+    "config": 4,
+    "data": 2,
+    "runtime": 1,
+    "storage": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.storage": [
+     "Store"
+    ],
+    "homeassistant.util.dt": []
+   },
+   "hass": {
+    "hass.async_create_task": 1,
+    "hass.config.path": 3,
+    "hass.config_entries.async_entries": 1,
+    "hass.config_entries.async_reload": 1,
+    "hass.data.get": 2
+   }
+  },
+  "custom_components/padspan_ha/calibration_store.py": {
+   "side": "split",
+   "groups": {
+    "runtime": 1,
+    "storage": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.storage": [
+     "Store"
+    ]
+   },
+   "hass": {
+    "hass.async_add_executor_job": 1
+   }
+  },
+  "custom_components/padspan_ha/capture_replay.py": {
+   "side": "engine",
+   "groups": {
+    "data": 1
+   },
+   "imports": {},
+   "hass": {
+    "hass.data": 1
+   }
+  },
+  "custom_components/padspan_ha/capture_store.py": {
+   "side": "split",
+   "groups": {
+    "config": 1,
+    "data": 1,
+    "storage": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.storage": [
+     "Store"
+    ]
+   },
+   "hass": {
+    "hass.config.path": 1,
+    "hass.data.get": 1
+   }
+  },
+  "custom_components/padspan_ha/cleanup.py": {
+   "side": "split",
+   "groups": {
+    "data": 11,
+    "runtime": 4
+   },
+   "imports": {},
+   "hass": {
+    "hass.async_add_executor_job": 3,
+    "hass.async_create_task": 1,
+    "hass.data.get": 10,
+    "hass.data.setdefault": 1
+   }
+  },
+  "custom_components/padspan_ha/device_registry.py": {
+   "side": "engine",
+   "groups": {
+    "storage": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.storage": [
+     "Store"
+    ]
+   },
+   "hass": {}
+  },
+  "custom_components/padspan_ha/device_tables.py": {
+   "side": "engine",
+   "groups": {
+    "runtime": 1
+   },
+   "imports": {},
+   "hass": {
+    "hass.async_add_executor_job": 1
+   }
+  },
+  "custom_components/padspan_ha/espresense_mqtt.py": {
+   "side": "split",
+   "groups": {
+    "bluetooth": 1,
+    "data": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.components.mqtt": [
+     "async_subscribe"
+    ],
+    "homeassistant.core": [
+     "HomeAssistant",
+     "callback"
+    ]
+   },
+   "hass": {
+    "hass.data.setdefault": 1
+   }
+  },
+  "custom_components/padspan_ha/fabric_refresh.py": {
+   "side": "split",
+   "groups": {
+    "data": 6,
+    "runtime": 4
+   },
+   "imports": {},
+   "hass": {
+    "hass.async_add_executor_job": 3,
+    "hass.async_create_background_task": 1,
+    "hass.data": 1,
+    "hass.data.get": 4,
+    "hass.data.setdefault": 1
+   }
+  },
+  "custom_components/padspan_ha/fabric_store.py": {
+   "side": "engine",
+   "groups": {
+    "config": 1,
+    "storage": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.storage": [
+     "Store"
+    ],
+    "homeassistant.util.dt": []
+   },
+   "hass": {}
+  },
+  "custom_components/padspan_ha/forensics_store.py": {
+   "side": "engine",
+   "groups": {
+    "data": 5,
+    "states": 1,
+    "storage": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.event": [
+     "async_track_time_interval"
+    ],
+    "homeassistant.helpers.storage": [
+     "Store"
+    ]
+   },
+   "hass": {
+    "hass.data.get": 4,
+    "hass.data.setdefault": 1
+   }
+  },
+  "custom_components/padspan_ha/guest_tags.py": {
+   "side": "split",
+   "groups": {
+    "acts": 2,
+    "config": 1,
+    "data": 5,
+    "other": 1,
+    "storage": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.components.persistent_notification": [
+     "async_create"
+    ],
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.dispatcher": [
+     "async_dispatcher_send"
+    ],
+    "homeassistant.helpers.storage": [
+     "Store"
+    ],
+    "homeassistant.util.dt": []
+   },
+   "hass": {
+    "hass.bus.async_fire": 1,
+    "hass.data.get": 3,
+    "hass.data.setdefault": 2
+   }
+  },
+  "custom_components/padspan_ha/house3d_builders.py": {
+   "side": "engine",
+   "groups": {
+    "runtime": 1
+   },
+   "imports": {},
+   "hass": {
+    "hass.async_add_executor_job": 1
+   }
+  },
+  "custom_components/padspan_ha/house3d_heights.py": {
+   "side": "split",
+   "groups": {
+    "data": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant"
+    ]
+   },
+   "hass": {
+    "hass.data.get": 1
+   }
+  },
+  "custom_components/padspan_ha/house3d_library.py": {
+   "side": "split",
+   "groups": {
+    "acts": 1,
+    "data": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.aiohttp_client": [
+     "async_get_clientsession"
+    ]
+   },
+   "hass": {
+    "hass.data.setdefault": 1
+   }
+  },
+  "custom_components/padspan_ha/house3d_models.py": {
+   "side": "split",
+   "groups": {
+    "acts": 2,
+    "config": 4,
+    "runtime": 4,
+    "types": 2
+   },
+   "imports": {
+    "homeassistant.components.websocket_api": [],
+    "homeassistant.core": [
+     "SupportsResponse"
+    ],
+    "homeassistant.exceptions": [
+     "HomeAssistantError"
+    ]
+   },
+   "hass": {
+    "hass.async_add_executor_job": 4,
+    "hass.config.config_dir": 4,
+    "hass.services.async_register": 1
+   }
+  },
+  "custom_components/padspan_ha/house3d_people.py": {
+   "side": "split",
+   "groups": {
+    "acts": 1,
+    "data": 4,
+    "runtime": 4,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant",
+     "callback"
+    ]
+   },
+   "hass": {
+    "hass.async_create_task": 4,
+    "hass.bus.async_listen": 1,
+    "hass.data": 1,
+    "hass.data.get": 2,
+    "hass.data.setdefault": 1
+   }
+  },
+  "custom_components/padspan_ha/house3d_store.py": {
+   "side": "engine",
+   "groups": {
+    "config": 1,
+    "data": 3,
+    "storage": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.storage": [
+     "Store"
+    ],
+    "homeassistant.util.dt": []
+   },
+   "hass": {
+    "hass.data.get": 2,
+    "hass.data.setdefault": 1
+   }
+  },
+  "custom_components/padspan_ha/house_import.py": {
+   "side": "split",
+   "groups": {
+    "acts": 1,
+    "config": 2,
+    "data": 1,
+    "runtime": 2,
+    "states": 1,
+    "types": 2
+   },
+   "imports": {
+    "homeassistant.core": [
+     "SupportsResponse"
+    ],
+    "homeassistant.exceptions": [
+     "HomeAssistantError"
+    ]
+   },
+   "hass": {
+    "hass.async_add_executor_job": 2,
+    "hass.config.config_dir": 2,
+    "hass.data.get": 1,
+    "hass.services.async_register": 1,
+    "hass.states.get": 1
+   }
+  },
+  "custom_components/padspan_ha/ignored_strip.py": {
+   "side": "split",
+   "groups": {
+    "data": 1
+   },
+   "imports": {},
+   "hass": {
+    "hass.data.get": 1
+   }
+  },
+  "custom_components/padspan_ha/licence.py": {
+   "side": "split",
+   "groups": {
+    "data": 2
+   },
+   "imports": {},
+   "hass": {
+    "hass.data.get": 2
+   }
+  },
+  "custom_components/padspan_ha/location_truth_store.py": {
+   "side": "engine",
+   "groups": {
+    "config": 1,
+    "data": 2,
+    "runtime": 2,
+    "storage": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.storage": [
+     "Store"
+    ],
+    "homeassistant.util.dt": []
+   },
+   "hass": {
+    "hass.async_add_executor_job": 1,
+    "hass.async_create_background_task": 1,
+    "hass.data.setdefault": 2
+   }
+  },
+  "custom_components/padspan_ha/lost_and_found_store.py": {
+   "side": "engine",
+   "groups": {
+    "storage": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.storage": [
+     "Store"
+    ]
+   },
+   "hass": {}
+  },
+  "custom_components/padspan_ha/low_memory.py": {
+   "side": "split",
+   "groups": {
+    "data": 1
+   },
+   "imports": {},
+   "hass": {
+    "hass.data.get": 1
+   }
+  },
+  "custom_components/padspan_ha/maps_store.py": {
+   "side": "engine",
+   "groups": {
+    "config": 2,
+    "storage": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.storage": [
+     "Store"
+    ]
+   },
+   "hass": {
+    "hass.config.path": 2
+   }
+  },
+  "custom_components/padspan_ha/merge_guard.py": {
+   "side": "split",
+   "groups": {
+    "data": 1
+   },
+   "imports": {},
+   "hass": {
+    "hass.data.get": 1
+   }
+  },
+  "custom_components/padspan_ha/model_store.py": {
+   "side": "engine",
+   "groups": {
+    "registries": 2,
+    "storage": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.area_registry": [],
+    "homeassistant.helpers.device_registry": [],
+    "homeassistant.helpers.storage": [
+     "Store"
+    ]
+   },
+   "hass": {}
+  },
+  "custom_components/padspan_ha/movement_store.py": {
+   "side": "engine",
+   "groups": {
+    "storage": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.storage": [
+     "Store"
+    ]
+   },
+   "hass": {}
+  },
+  "custom_components/padspan_ha/object_store.py": {
+   "side": "engine",
+   "groups": {
+    "config": 1,
+    "storage": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.storage": [
+     "Store"
+    ],
+    "homeassistant.util.dt": []
+   },
+   "hass": {}
+  },
+  "custom_components/padspan_ha/onboarding.py": {
+   "side": "split",
+   "groups": {
+    "data": 2,
+    "runtime": 2,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant"
+    ]
+   },
+   "hass": {
+    "hass.async_create_task": 2,
+    "hass.data.get": 2
+   }
+  },
+  "custom_components/padspan_ha/perf_sampler.py": {
+   "side": "split",
+   "groups": {
+    "acts": 3,
+    "config": 1,
+    "data": 17,
+    "other": 1,
+    "registries": 1,
+    "runtime": 5,
+    "states": 2,
+    "storage": 1,
+    "types": 2
+   },
+   "imports": {
+    "homeassistant.components.hassio": [],
+    "homeassistant.const": [
+     "EVENT_HOMEASSISTANT_STOP"
+    ],
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.entity_registry": [],
+    "homeassistant.helpers.storage": [
+     "Store"
+    ],
+    "homeassistant.helpers.system_info": [
+     "async_get_system_info"
+    ]
+   },
+   "hass": {
+    "hass.async_add_executor_job": 1,
+    "hass.async_create_background_task": 1,
+    "hass.bus.async_listen_once": 1,
+    "hass.config.components": 1,
+    "hass.config_entries.async_entries": 1,
+    "hass.data": 1,
+    "hass.data.get": 8,
+    "hass.data.setdefault": 8,
+    "hass.loop.time": 3,
+    "hass.states": 1,
+    "hass.states.async_all": 1
+   }
+  },
+  "custom_components/padspan_ha/phone_report.py": {
+   "side": "split",
+   "groups": {
+    "acts": 2,
+    "data": 8,
+    "registries": 2,
+    "states": 7
+   },
+   "imports": {
+    "homeassistant.helpers.device_registry": [],
+    "homeassistant.helpers.entity_registry": []
+   },
+   "hass": {
+    "hass.config_entries.async_entries": 2,
+    "hass.data": 1,
+    "hass.data.get": 4,
+    "hass.data.setdefault": 3,
+    "hass.states.async_all": 2,
+    "hass.states.get": 5
+   }
+  },
+  "custom_components/padspan_ha/plan_ai.py": {
+   "side": "split",
+   "groups": {
+    "acts": 1,
+    "data": 21,
+    "registries": 2,
+    "runtime": 5,
+    "states": 2,
+    "storage": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.device_registry": [],
+    "homeassistant.helpers.entity_registry": [],
+    "homeassistant.helpers.storage": [
+     "Store"
+    ]
+   },
+   "hass": {
+    "hass.async_create_background_task": 5,
+    "hass.config_entries.async_get_entry": 1,
+    "hass.data.get": 14,
+    "hass.data.setdefault": 7,
+    "hass.states.async_entity_ids": 1,
+    "hass.states.get": 1
+   }
+  },
+  "custom_components/padspan_ha/plan_ai_write.py": {
+   "side": "split",
+   "groups": {
+    "data": 9,
+    "runtime": 3,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant"
+    ]
+   },
+   "hass": {
+    "hass.async_add_executor_job": 3,
+    "hass.data.get": 9
+   }
+  },
+  "custom_components/padspan_ha/plan_carry.py": {
+   "side": "split",
+   "groups": {
+    "acts": 1,
+    "data": 5,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.components.websocket_api": [],
+    "homeassistant.core": [
+     "HomeAssistant"
+    ]
+   },
+   "hass": {
+    "hass.data.get": 5
+   }
+  },
+  "custom_components/padspan_ha/presence_coordinator.py": {
+   "side": "split",
+   "groups": {
+    "acts": 11,
+    "bluetooth": 1,
+    "config": 1,
+    "data": 2,
+    "other": 1,
+    "registries": 4,
+    "runtime": 1,
+    "states": 3,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.components.mqtt": [
+     "async_publish",
+     "is_connected"
+    ],
+    "homeassistant.components.persistent_notification": [
+     "async_create"
+    ],
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.area_registry": [],
+    "homeassistant.helpers.device_registry": [],
+    "homeassistant.helpers.entity_registry": [],
+    "homeassistant.helpers.floor_registry": [],
+    "homeassistant.helpers.network": [
+     "get_url"
+    ],
+    "homeassistant.helpers.update_coordinator": [
+     "DataUpdateCoordinator",
+     "UpdateFailed"
+    ]
+   },
+   "hass": {
+    "hass.async_create_task": 1,
+    "hass.config": 1,
+    "hass.data.get": 2,
+    "hass.services.async_call": 6,
+    "hass.services.async_services": 2,
+    "hass.services.has_service": 1,
+    "hass.states.async_all": 2,
+    "hass.states.get": 1
+   }
+  },
+  "custom_components/padspan_ha/presence_rules.py": {
+   "side": "split",
+   "groups": {
+    "data": 4,
+    "registries": 1,
+    "states": 4
+   },
+   "imports": {
+    "homeassistant.helpers.area_registry": []
+   },
+   "hass": {
+    "hass.data.get": 4,
+    "hass.states.async_all": 2,
+    "hass.states.get": 2
+   }
+  },
+  "custom_components/padspan_ha/private_ble_resolver.py": {
+   "side": "split",
+   "groups": {
+    "registries": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.device_registry": []
+   },
+   "hass": {}
+  },
+  "custom_components/padspan_ha/robot_beacon.py": {
+   "side": "split",
+   "groups": {
+    "config": 1,
+    "data": 5,
+    "runtime": 3,
+    "states": 2,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "Context",
+     "HassJob",
+     "callback"
+    ],
+    "homeassistant.helpers.event": [
+     "async_track_state_change_event",
+     "async_track_time_change"
+    ],
+    "homeassistant.util.dt": []
+   },
+   "hass": {
+    "hass.async_add_executor_job": 2,
+    "hass.async_create_background_task": 1,
+    "hass.data.get": 5,
+    "hass.states.get": 1
+   }
+  },
+  "custom_components/padspan_ha/robot_beacon_store.py": {
+   "side": "engine",
+   "groups": {
+    "config": 1,
+    "data": 2,
+    "storage": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.storage": [
+     "Store"
+    ]
+   },
+   "hass": {
+    "hass.config.path": 1,
+    "hass.data.get": 1,
+    "hass.data.setdefault": 1
+   }
+  },
+  "custom_components/padspan_ha/robot_fleet.py": {
+   "side": "split",
+   "groups": {
+    "data": 12,
+    "states": 4
+   },
+   "imports": {},
+   "hass": {
+    "hass.data.get": 7,
+    "hass.data.setdefault": 5,
+    "hass.states.get": 4
+   }
+  },
+  "custom_components/padspan_ha/robot_tighten.py": {
+   "side": "split",
+   "groups": {
+    "data": 10,
+    "runtime": 1,
+    "storage": 1
+   },
+   "imports": {
+    "homeassistant.helpers.storage": [
+     "Store"
+    ]
+   },
+   "hass": {
+    "hass.async_create_task": 1,
+    "hass.data.get": 7,
+    "hass.data.setdefault": 3
+   }
+  },
+  "custom_components/padspan_ha/scan_correct.py": {
+   "side": "split",
+   "groups": {
+    "acts": 1,
+    "data": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.components.websocket_api": [],
+    "homeassistant.core": [
+     "HomeAssistant"
+    ]
+   },
+   "hass": {
+    "hass.data.get": 1
+   }
+  },
+  "custom_components/padspan_ha/settings_store.py": {
+   "side": "engine",
+   "groups": {
+    "config": 2,
+    "runtime": 2,
+    "storage": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.storage": [
+     "Store"
+    ]
+   },
+   "hass": {
+    "hass.async_add_executor_job": 2,
+    "hass.config.path": 2
+   }
+  },
+  "custom_components/padspan_ha/setup_checks.py": {
+   "side": "split",
+   "groups": {
+    "acts": 1,
+    "data": 5,
+    "states": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.components.websocket_api": [],
+    "homeassistant.core": [
+     "HomeAssistant"
+    ]
+   },
+   "hass": {
+    "hass.data.get": 5,
+    "hass.states.async_all": 1
+   }
+  },
+  "custom_components/padspan_ha/shared_beacons.py": {
+   "side": "engine",
+   "groups": {
+    "data": 17,
+    "storage": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.storage": [
+     "Store"
+    ]
+   },
+   "hass": {
+    "hass.data": 9,
+    "hass.data.get": 7,
+    "hass.data.setdefault": 1
+   }
+  },
+  "custom_components/padspan_ha/snapshot_builder.py": {
+   "side": "split",
+   "groups": {
+    "acts": 2,
+    "config": 1,
+    "data": 58,
+    "registries": 3,
+    "runtime": 1,
+    "states": 9,
+    "storage": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.components.websocket_api": [],
+    "homeassistant.core": [
+     "HomeAssistant",
+     "State"
+    ],
+    "homeassistant.helpers.area_registry": [],
+    "homeassistant.helpers.device_registry": [],
+    "homeassistant.helpers.entity_registry": [],
+    "homeassistant.helpers.storage": [
+     "Store"
+    ],
+    "homeassistant.util.dt": []
+   },
+   "hass": {
+    "hass.async_add_executor_job": 1,
+    "hass.config_entries.async_entries": 1,
+    "hass.data": 2,
+    "hass.data.get": 47,
+    "hass.data.setdefault": 9,
+    "hass.states.async_all": 3,
+    "hass.states.get": 6
+   }
+  },
+  "custom_components/padspan_ha/starter_house.py": {
+   "side": "split",
+   "groups": {
+    "data": 3,
+    "registries": 2,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.device_registry": [],
+    "homeassistant.helpers.floor_registry": []
+   },
+   "hass": {
+    "hass.data.get": 3
+   }
+  },
+  "custom_components/padspan_ha/subzones.py": {
+   "side": "split",
+   "groups": {
+    "data": 6,
+    "runtime": 1,
+    "states": 1,
+    "storage": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant",
+     "callback"
+    ],
+    "homeassistant.helpers.storage": [
+     "Store"
+    ]
+   },
+   "hass": {
+    "hass.async_create_task": 1,
+    "hass.data.get": 4,
+    "hass.data.setdefault": 2,
+    "hass.states.get": 1
+   }
+  },
+  "custom_components/padspan_ha/traceback_store.py": {
+   "side": "engine",
+   "groups": {
+    "config": 1,
+    "storage": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.storage": [
+     "Store"
+    ]
+   },
+   "hass": {
+    "hass.config.path": 1
+   }
+  },
+  "custom_components/padspan_ha/util.py": {
+   "side": "split",
+   "groups": {
+    "runtime": 1
+   },
+   "imports": {},
+   "hass": {
+    "hass.loop.getaddrinfo": 1
+   }
+  },
+  "custom_components/padspan_ha/vacuum_import.py": {
+   "side": "split",
+   "groups": {
+    "acts": 3,
+    "data": 5,
+    "runtime": 5,
+    "states": 2,
+    "storage": 1
+   },
+   "imports": {
+    "homeassistant.components.camera": [
+     "async_get_image"
+    ],
+    "homeassistant.components.image": [
+     "async_get_image"
+    ],
+    "homeassistant.helpers.aiohttp_client": [
+     "async_get_clientsession"
+    ],
+    "homeassistant.helpers.event": [
+     "async_track_time_interval"
+    ],
+    "homeassistant.helpers.storage": [
+     "Store"
+    ]
+   },
+   "hass": {
+    "hass.async_add_executor_job": 5,
+    "hass.data.get": 5,
+    "hass.states.get": 1
+   }
+  },
+  "custom_components/padspan_ha/vacuum_run.py": {
+   "side": "split",
+   "groups": {
+    "acts": 1,
+    "data": 10,
+    "runtime": 4
+   },
+   "imports": {
+    "homeassistant.helpers.aiohttp_client": [
+     "async_get_clientsession"
+    ]
+   },
+   "hass": {
+    "hass.async_add_executor_job": 3,
+    "hass.async_create_background_task": 1,
+    "hass.data.get": 9,
+    "hass.data.setdefault": 1
+   }
+  },
+  "custom_components/padspan_ha/vacuum_sampler.py": {
+   "side": "split",
+   "groups": {
+    "bluetooth": 1
+   },
+   "imports": {
+    "homeassistant.components.bluetooth": []
+   },
+   "hass": {}
+  },
+  "custom_components/padspan_ha/ws_common.py": {
+   "side": "split",
+   "groups": {
+    "config": 1,
+    "data": 5,
+    "registries": 1,
+    "runtime": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.core": [
+     "HomeAssistant",
+     "callback"
+    ],
+    "homeassistant.helpers.device_registry": []
+   },
+   "hass": {
+    "hass.async_add_executor_job": 1,
+    "hass.config.path": 1,
+    "hass.data.get": 5
+   }
+  },
+  "custom_components/padspan_ha/ws_house3d_photo.py": {
+   "side": "split",
+   "groups": {
+    "acts": 4,
+    "config": 1,
+    "data": 4,
+    "registries": 1,
+    "runtime": 3,
+    "states": 3,
+    "types": 2
+   },
+   "imports": {
+    "homeassistant.components.websocket_api": [],
+    "homeassistant.const": [
+     "MAJOR_VERSION",
+     "MINOR_VERSION"
+    ],
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.entity_registry": []
+   },
+   "hass": {
+    "hass.async_add_executor_job": 3,
+    "hass.config": 1,
+    "hass.config_entries.async_get_entry": 1,
+    "hass.data.get": 2,
+    "hass.data.setdefault": 2,
+    "hass.services.async_call": 1,
+    "hass.services.has_service": 1,
+    "hass.states.get": 3
+   }
+  },
+  "custom_components/padspan_ha/ws_house3d_stairs.py": {
+   "side": "split",
+   "groups": {
+    "acts": 1,
+    "data": 5,
+    "runtime": 2,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.components.websocket_api": [],
+    "homeassistant.core": [
+     "HomeAssistant"
+    ]
+   },
+   "hass": {
+    "hass.async_add_executor_job": 2,
+    "hass.data.get": 5
+   }
+  },
+  "custom_components/padspan_ha/ws_occupancy.py": {
+   "side": "split",
+   "groups": {
+    "acts": 1,
+    "data": 5,
+    "registries": 3,
+    "states": 3,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.components.websocket_api": [],
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.area_registry": [],
+    "homeassistant.helpers.device_registry": [],
+    "homeassistant.helpers.entity_registry": []
+   },
+   "hass": {
+    "hass.data.get": 5,
+    "hass.states.async_all": 3
+   }
+  },
+  "custom_components/padspan_ha/ws_settings.py": {
+   "side": "split",
+   "groups": {
+    "acts": 1,
+    "config": 1,
+    "data": 9,
+    "registries": 1,
+    "runtime": 7,
+    "states": 1,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.components.websocket_api": [],
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.entity_registry": []
+   },
+   "hass": {
+    "hass.async_create_task": 7,
+    "hass.config": 1,
+    "hass.data.get": 9,
+    "hass.states.get": 1
+   }
+  },
+  "custom_components/padspan_ha/ws_vacuum.py": {
+   "side": "split",
+   "groups": {
+    "acts": 1,
+    "data": 11,
+    "runtime": 13,
+    "states": 2,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.components.websocket_api": [],
+    "homeassistant.core": [
+     "HomeAssistant"
+    ]
+   },
+   "hass": {
+    "hass.async_add_executor_job": 13,
+    "hass.data.get": 11,
+    "hass.states.get": 2
+   }
+  }
+ }
+}

@@ -120,7 +120,7 @@ Home Assistant (Bluetooth integration)
 | Entity states that the engine's logic reads | Person entities and motion sensors for occupancy, door and window sensors, and the Companion app's beacons |
 | Settings, time zone, unit system, location and language | Home Assistant's configuration, in the first frame and at each change |
 
-The table holds the inputs that the manual and the parity rows name, and it is not yet complete. Phase 1 takes an inventory of these inputs before it fixes the contract: `tools/parity/inventory.py` gains a list of each read of a Home Assistant state or registry by a module that moves into the engine. Each such read becomes a message kind from the bridge, or the module stays in the bridge.
+The table holds the inputs that the manual and the parity rows name, and it is not yet complete. Phase 1 takes an inventory of these inputs before it fixes the contract: `tools/parity/inventory.py` gains a list of each read of a Home Assistant state or registry by a module that moves into the engine. Each such read becomes a message kind from the bridge, or the module stays in the bridge. That inventory is `tools/conversion/tables/ha-inputs.json`, which `tools/conversion/ha_inputs.py` writes from the source. Of the modules that go to the engine, whole or in part, 64 use Home Assistant today: 17 read entity states, 14 read a registry, 20 read Home Assistant's configuration, and 27 hold a `Store`.
 
 **Which side owns a feature.** One rule decides, in this order:
 1. A feature that computes a place, a room, a model or a statistic from readings belongs to the engine, with its data.
