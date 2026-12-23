@@ -1,5 +1,5 @@
 {
- "about": "The side of each Python module of the integration in the rebuild (CONVERSION_PLAN.md, section 4). `engine`: the module moves into the engine. `split`: its computing moves into the engine, and its Home Assistant calls stay in the bridge. `bridge`: it stays in the bridge. `retire`: the rebuild does not carry it. `closure` is the module's class in closure.json, and `needs` says what must change before an engine-bound module can move.",
+ "about": "The side of each Python module of the integration in the rebuild (CONVERSION_PLAN.md, section 4). `engine`: the module moves into the engine. `split`: its computing moves into the engine, and its Home Assistant calls stay in the bridge. `bridge`: it stays in the bridge. `command`: a file of websocket command handlers, where each handler goes to the side that the command table gives its command. `retire`: the rebuild does not carry it. `closure` is the module's class in closure.json, and `needs` says what must change before an engine-bound module can move.",
  "modules": {
   "__init__": {
    "closure": "bound",
@@ -919,32 +919,32 @@
   "ws_adaptive": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_adaptive.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_backup": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_backup.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_bright_import": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_bright_import.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_calibration": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_calibration.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_capture": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_capture.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_cleanup": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_cleanup.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_common": {
    "closure": "bound",
@@ -955,62 +955,62 @@
   "ws_companion": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_companion.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_devices": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_devices.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_diagnostics": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_diagnostics.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_fabric": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_fabric.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_factory_reset": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_factory_reset.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_floorplan_import": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_floorplan_import.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_follow": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_follow.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_forensics": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_forensics.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_guests": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_guests.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_house3d": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_house3d.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_house3d_import": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_house3d_import.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_house3d_library": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_house3d_library.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_house3d_photo": {
    "closure": "bound",
@@ -1027,22 +1027,22 @@
   "ws_irk": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_irk.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_maps": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_maps.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_notify": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_notify.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_objects": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_objects.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_occupancy": {
    "closure": "bound",
@@ -1053,42 +1053,42 @@
   "ws_plan_ai": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_plan_ai.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_radios": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_radios.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_robot_areas": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_robot_areas.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_robot_atlas": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_robot_atlas.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_robot_beacon": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_robot_beacon.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_robot_fleet": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_robot_fleet.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_robot_setup": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_robot_setup.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_robot_tighten": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_robot_tighten.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_settings": {
    "closure": "bound",
@@ -1099,22 +1099,22 @@
   "ws_subzones": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_subzones.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_telemetry": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_telemetry.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_tester": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_tester.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_tx_strength": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ws_tx_strength.py",
-   "side": "bridge"
+   "side": "command"
   },
   "ws_vacuum": {
    "closure": "bound",
@@ -1142,6 +1142,7 @@
   "engine",
   "split",
   "bridge",
+  "command",
   "retire"
  ]
 }

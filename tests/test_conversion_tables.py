@@ -107,5 +107,13 @@ def test_an_engine_bound_module_that_is_not_pure_says_what_it_needs(modules) -> 
     for name, row in modules["modules"].items():
         if row["side"] in ("engine", "split") and row["closure"] != "pure":
             assert row.get("needs", "").strip(), (name, row)
-        if row["closure"] == "pure" or row["side"] in ("bridge", "retire"):
+        if row["closure"] == "pure" or row["side"] in ("bridge", "command", "retire"):
             assert "needs" not in row, (name, row)
+
+
+def test_each_file_of_websocket_command_handlers_has_the_side_command(modules) -> None:
+    """A handler's side comes from the command table, so its file has no side of its own."""
+    for name, row in modules["modules"].items():
+        if name.startswith("ws_") and row["side"] not in ("retire",):
+            assert row["side"] in ("command", "split", "engine", "bridge"), (name, row)
+    assert any(row["side"] == "command" for row in modules["modules"].values())

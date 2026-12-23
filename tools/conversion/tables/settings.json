@@ -1,0 +1,2826 @@
+{
+ "counts": {
+  "bridge choice": 46,
+  "bridge state": 37,
+  "engine choice": 174,
+  "engine state": 55
+ },
+ "settings": [
+  {
+   "basis": "an engine reader",
+   "key": "accuracy_tips_hidden",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "setup_checks.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "adaptive_floor_detection",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "adaptive_store.py": "engine",
+    "capture_store.py": "split",
+    "presence_coordinator.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "adaptive_learning_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "capture_store.py": "split",
+    "fabric_refresh.py": "split",
+    "presence_coordinator.py": "split",
+    "ws_diagnostics.py": "command"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "addon_report_seen",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "addon_sale_card_done",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "advanced_extra_tabs",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "an engine reader",
+   "key": "aggressive_ble_reseed",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "bluetooth_live.py": "split"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "ai_credit_month_usd",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "ai_usage.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "ai_credit_warn_pct",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "ai_usage.py": "bridge"
+   }
+  },
+  {
+   "basis": "a command file reads it",
+   "key": "ai_map_wizard",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "ai_wizard.py": "bridge",
+    "ws_fabric.py": "command",
+    "ws_plan_ai.py": "command"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "ai_photos_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "robot_floors.py": "bridge",
+    "ws_house3d_photo.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "ai_plan_build_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "plan_ai.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "ai_plans_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "plan_ai.py": "split",
+    "ws_house3d_stairs.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "ai_stairs_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "ws_house3d_stairs.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "apple_auto_classify",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "device_detail.py": "engine",
+    "snapshot_builder.py": "split",
+    "ws_forensics.py": "command",
+    "ws_objects.py": "command"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "assumed_device_height_m",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "calibration_store.py": "split",
+    "capture_store.py": "split",
+    "presence_coordinator.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "atlas_3d_ai_task_backup_entity",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "ws_house3d_photo.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "atlas_3d_ai_task_entity",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "ai_usage.py": "bridge",
+    "plan_ai.py": "split",
+    "ws_house3d_photo.py": "split",
+    "ws_plan_ai.py": "command"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "atlas_3d_carries",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "house3d_people.py": "split",
+    "presence_rules.py": "split",
+    "shared_beacons.py": "engine",
+    "tell.py": "bridge",
+    "ws_occupancy.py": "split"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "atlas_3d_contrast",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "extra: A stamp that a one-time default ran (settings_store.py)",
+   "key": "atlas_3d_default_v1_applied",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "atlas_3d_director",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "an engine reader",
+   "key": "atlas_3d_director_people",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "shared_beacons.py": "engine"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "atlas_3d_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "const.py": "engine",
+    "house3d_store.py": "engine"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "atlas_3d_home_idle_s",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "an engine reader",
+   "key": "atlas_3d_library",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "house3d_library.py": "split",
+    "ws_house3d_library.py": "command"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "atlas_3d_look",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "atlas_3d_people",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "atlas_3d_quality",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "atlas_3d_showcase",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "atlas_3d_sun_angle",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "atlas_3d_sun_follow",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "atlas_3d_tags",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "atlas_3d_weather",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "atlas_alert_pulse",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "atlas_audio_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "an engine reader",
+   "key": "atlas_default_v1_applied",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "bright_import.py": "split",
+    "ws_backup.py": "command"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "atlas_emergency_button",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "atlas_energy_enabled",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "energy.py": "bridge"
+   }
+  },
+  {
+   "basis": "a command file reads it",
+   "key": "atlas_excluded_entities",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "ws_backup.py": "command"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "atlas_heatmap_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "atlas_included_entities",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "atlas_layout_v2",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "atlas_live_colours",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "atlas_shades_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "atlas_thermostats_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "atlas_weather_condition_entity",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "atlas_weather_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "atlas_weather_rain_entity",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "flood_latch.py": "bridge",
+    "rain_wet.py": "bridge",
+    "zigbee_twins.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "atlas_weather_rain_wet_since",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "rain_wet.py": "bridge"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "atlas_weather_strength",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "atlas_weather_warning_entity",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "an engine reader",
+   "key": "away_timeout_m",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "presence_rules.py": "split"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "beacon_auto_by",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "an engine reader",
+   "key": "beacon_auto_calibrate",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "presence_coordinator.py": "split"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "beacon_auto_told",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "an engine reader",
+   "key": "beacon_group_overrides",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "shared_beacons.py": "engine"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "beacon_profiling_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "an engine reader",
+   "key": "beacon_tune_disabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "shared_beacons.py": "engine"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "bermuda_ignore",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "quiet_errors.py": "engine",
+    "snapshot_builder.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "ble_max_age_s",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "capture_store.py": "split",
+    "low_memory.py": "split",
+    "snapshot_builder.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "ble_reseed_interval_s",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "bluetooth_live.py": "split",
+    "findmy.py": "engine"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "boxing_day_card_done",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "extra: The time of the import from PadSpan Bright (bright_import.py)",
+   "key": "bright_import_done",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "bright_reveal_presence",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "__init__.py": "bridge"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "c4local_offer_done",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "a command file reads it",
+   "key": "calibration_points_seen",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "ws_calibration.py": "command"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "calibration_room_walk",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "room_walk.py": "engine",
+    "ws_calibration.py": "command"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "cpu_mode",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "presence_coordinator.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "data_mode",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "__init__.py": "bridge",
+    "ai_wizard.py": "bridge",
+    "capture_store.py": "split",
+    "forensics_store.py": "engine",
+    "onboarding.py": "split",
+    "ws_common.py": "split",
+    "ws_follow.py": "command"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "day_theme",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "distance_stationary_devices",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "distortion_intensity",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "distortion_map_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "door_composites",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "door_opener_ids",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "emergency_entities",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "emergency_test.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "emergency_notify",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "flood_latch.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "energy_always_on",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "energy.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "energy_empty_after_min",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "energy.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "energy_enabled",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "energy.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "energy_spikes_enabled",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "energy.py": "bridge"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "enhanced_security",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "ws_common.py": "split"
+   }
+  },
+  {
+   "basis": "a command file reads it",
+   "key": "espresense_companion_url",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "ws_devices.py": "command"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "espresense_mqtt_enabled",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "__init__.py": "bridge"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "espresense_room_map",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "espresense_topic_prefix",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "__init__.py": "bridge"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "excluded_keep_off",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "an engine reader",
+   "key": "excluded_objects",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "__init__.py": "bridge",
+    "ignored_strip.py": "split",
+    "ingest_policy.py": "engine"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "excluded_scanners",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "capture_store.py": "split",
+    "ingest_policy.py": "engine",
+    "presence_coordinator.py": "split",
+    "presence_rules.py": "split",
+    "snapshot_builder.py": "split"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "excluded_since",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "an engine reader",
+   "key": "fabric_bearing_deg",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "device_tracker.py": "bridge",
+    "geo_bridge.py": "engine"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "fabric_origin_lat",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "device_tracker.py": "bridge",
+    "geo_bridge.py": "engine"
+   }
+  },
+  {
+   "basis": "override: It is one half of the map's origin. Its pair fabric_origin_lat has an engine reader, and the two stay together",
+   "key": "fabric_origin_lon",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "device_tracker.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "first_seen_ts",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "ai_wizard.py": "bridge"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "flood_latches",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "flood_latch.py": "bridge",
+    "rain_wet.py": "bridge",
+    "ws_common.py": "split"
+   }
+  },
+  {
+   "basis": "a command file reads it",
+   "key": "follow_add",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "ws_irk.py": "command"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "follow_remove",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "an engine reader",
+   "key": "followed_addrs",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "merge_guard.py": "split",
+    "onboarding.py": "split",
+    "phone_report.py": "split",
+    "presence_coordinator.py": "split",
+    "setup_checks.py": "split",
+    "shared_beacons.py": "engine",
+    "snapshot_builder.py": "split",
+    "tag_integration.py": "bridge",
+    "websocket.py": "bridge",
+    "ws_capture.py": "command",
+    "ws_companion.py": "command",
+    "ws_irk.py": "command",
+    "ws_objects.py": "command"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "forensics_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "__init__.py": "bridge",
+    "forensics_store.py": "engine",
+    "pro_invite.py": "bridge",
+    "ws_forensics.py": "command"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "forensics_license_expires",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "bright_import.py": "split",
+    "licence.py": "split",
+    "pro_invite.py": "bridge",
+    "update_check.py": "bridge",
+    "ws_backup.py": "command",
+    "ws_common.py": "split",
+    "ws_forensics.py": "command"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "forensics_license_key",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "ai_wizard.py": "bridge",
+    "bright_import.py": "split",
+    "licence.py": "split",
+    "pro_invite.py": "bridge",
+    "update_check.py": "bridge",
+    "ws_backup.py": "command",
+    "ws_common.py": "split",
+    "ws_forensics.py": "command",
+    "ws_telemetry.py": "command"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "forensics_retention_days",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "forensics_store.py": "engine"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "guest_retention_days",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "guest_tags.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "guest_tags_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "guest_tags.py": "split",
+    "ws_guests.py": "command"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "ha_entity_area_enabled",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "sensor.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "ha_entity_distance_enabled",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "sensor.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "ha_entity_occupancy_enabled",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "__init__.py": "bridge",
+    "sensor.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "ha_entity_scanner_distance_enabled",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "sensor.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "ha_entity_tracker_enabled",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "device_tracker.py": "bridge"
+   }
+  },
+  {
+   "basis": "a command file reads it",
+   "key": "health_reminder_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "ws_calibration.py": "command"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "health_reminder_last_ts",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "heatmap_contrast",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "heatmap_gain",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "heatmap_source",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "a command file reads it",
+   "key": "hidden_map_ids",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "ws_maps.py": "command"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "hold_last_room_s",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "presence_coordinator.py": "split",
+    "sensor.py": "bridge",
+    "snapshot_builder.py": "split"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "house3d_free_card_done",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "an engine reader",
+   "key": "ingest_rules",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "ingest_policy.py": "engine"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "iphone_irk_guide",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "an engine reader",
+   "key": "irk_devices",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "phone_report.py": "split",
+    "private_ble_resolver.py": "split",
+    "setup_checks.py": "split",
+    "snapshot_builder.py": "split",
+    "ws_common.py": "split",
+    "ws_companion.py": "command",
+    "ws_irk.py": "command"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "kalman_q",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "capture_replay.py": "engine",
+    "capture_store.py": "split",
+    "presence_coordinator.py": "split",
+    "ws_capture.py": "command",
+    "ws_diagnostics.py": "command"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "kalman_r",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "capture_store.py": "split",
+    "presence_coordinator.py": "split",
+    "ws_diagnostics.py": "command"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "launch_card_done",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "leak_count_anyway",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "flood_latch.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "leak_not_sensors",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "flood_latch.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "leak_sensor_choice",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "flood_latch.py": "bridge"
+   }
+  },
+  {
+   "basis": "extra: The licence code writes it. The licence belongs to the bridge",
+   "key": "license_addons",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {}
+  },
+  {
+   "basis": "extra: The licence code writes it. The licence belongs to the bridge",
+   "key": "license_addons_kept",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {}
+  },
+  {
+   "basis": "extra: The licence code writes it. The licence belongs to the bridge",
+   "key": "license_addons_until",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {}
+  },
+  {
+   "basis": "licence key",
+   "key": "license_home_label",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "bright_import.py": "split",
+    "licence_homes.py": "bridge",
+    "ws_backup.py": "command",
+    "ws_forensics.py": "command"
+   }
+  },
+  {
+   "basis": "licence key",
+   "key": "license_home_status",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "licence.py": "split",
+    "pro_invite.py": "bridge",
+    "update_check.py": "bridge",
+    "ws_backup.py": "command",
+    "ws_forensics.py": "command"
+   }
+  },
+  {
+   "basis": "licence key",
+   "key": "license_home_token",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "bright_import.py": "split",
+    "licence.py": "split",
+    "licence_homes.py": "bridge",
+    "pro_invite.py": "bridge",
+    "ws_backup.py": "command",
+    "ws_common.py": "split",
+    "ws_forensics.py": "command"
+   }
+  },
+  {
+   "basis": "licence key",
+   "key": "license_homes_padspan",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "bright_import.py": "split",
+    "licence_homes.py": "bridge",
+    "pro_invite.py": "bridge",
+    "ws_backup.py": "command",
+    "ws_forensics.py": "command"
+   }
+  },
+  {
+   "basis": "licence key",
+   "key": "license_homes_used",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "bright_import.py": "split",
+    "licence.py": "split",
+    "licence_homes.py": "bridge",
+    "pro_invite.py": "bridge",
+    "ws_backup.py": "command",
+    "ws_forensics.py": "command"
+   }
+  },
+  {
+   "basis": "licence key",
+   "key": "license_homes_warning",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "licence_homes.py": "bridge",
+    "pro_invite.py": "bridge",
+    "update_check.py": "bridge",
+    "ws_backup.py": "command",
+    "ws_forensics.py": "command"
+   }
+  },
+  {
+   "basis": "licence key",
+   "key": "license_install_id",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "licence_homes.py": "bridge",
+    "ws_backup.py": "command",
+    "ws_common.py": "split"
+   }
+  },
+  {
+   "basis": "licence key",
+   "key": "license_is_trial",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "bright_import.py": "split",
+    "licence.py": "split",
+    "pro_invite.py": "bridge",
+    "update_check.py": "bridge",
+    "ws_backup.py": "command",
+    "ws_forensics.py": "command"
+   }
+  },
+  {
+   "basis": "extra: The licence code writes it. The licence belongs to the bridge",
+   "key": "license_plan",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {}
+  },
+  {
+   "basis": "extra: The licence code writes it. The licence belongs to the bridge",
+   "key": "license_tier",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {}
+  },
+  {
+   "basis": "licence key",
+   "key": "license_tier_override",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "licence.py": "split"
+   }
+  },
+  {
+   "basis": "extra: The licence code writes it. The licence belongs to the bridge",
+   "key": "license_trial_had",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "lifetime_card_done",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "an engine reader",
+   "key": "light_shapes",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "const.py": "engine",
+    "plan_ai.py": "split"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "light_theme",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "light_type_overrides",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "lights_automorph_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "lights_automorph_hardness",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "lights_automorph_room_pct",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "lights_automorph_style",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "lights_automorph_subtlety",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "lights_fit_rooms",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "lights_follow_enabled",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "lights_follow.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "lights_follow_people",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "lights_follow.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "lights_follow_rooms",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "lights_follow.py": "bridge"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "lights_hidden",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "lights_hide_device_codes",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "lights_hide_untouched",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "lights_isolux",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "lights_panel_enabled",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "alert_link.py": "bridge",
+    "panel.py": "bridge"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "lights_show_beacons",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "lights_showcase",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "lights_showcase_presets",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "lights_showcase_seen",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "lights_showcase_theme",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "an engine reader",
+   "key": "locate_self_key",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "shared_beacons.py": "engine"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "low_memory_mode",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "low_memory.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "mac_rotation_bridging",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "snapshot_builder.py": "split"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "maps_iso_floor_gap",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "maps_iso_focus",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "maps_iso_horiz_gap",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "a command file reads it",
+   "key": "maps_seen",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "ws_maps.py": "command"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "mqtt_publish_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "presence_coordinator.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "object_history_days",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "ws_common.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "occupancy_cluster_threshold",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "ws_occupancy.py": "split"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "occupancy_dwell_min",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "an engine reader",
+   "key": "occupancy_hybrid_enabled",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "ws_occupancy.py": "split"
+   }
+  },
+  {
+   "basis": "a command file reads it",
+   "key": "occupancy_multiplier",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "ws_fabric.py": "command"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "onboarding",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "onboarding.py": "split",
+    "quiet_errors.py": "engine",
+    "snapshot_builder.py": "split",
+    "ws_backup.py": "command"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "onboarding_completed",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "an engine reader",
+   "key": "optimize_for_scale",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "snapshot_builder.py": "split"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "overview_2d_mode",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "overview_atlas",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "overview_iso_floor_gap",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "overview_iso_focus",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "overview_iso_horiz_gap",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "overview_iso_zoom",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "overview_persistent_pins",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "overview_show_outdoor",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "overview_show_trails",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "overview_show_walls",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "an engine reader",
+   "key": "padspan_automations",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "presence_coordinator.py": "split",
+    "shared_beacons.py": "engine"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "panels_admin_only",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "alert_link.py": "bridge",
+    "panel.py": "bridge"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "path_loss_exp",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "calibration_store.py": "split",
+    "capture_store.py": "split",
+    "presence_coordinator.py": "split",
+    "presence_rules.py": "split",
+    "ws_diagnostics.py": "command",
+    "ws_tx_strength.py": "command"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "phone_wizard_enabled",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "an engine reader",
+   "key": "positioning_algorithm",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "calibration_store.py": "split",
+    "capture_store.py": "split",
+    "presence_coordinator.py": "split",
+    "snapshot_builder.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "positioning_floor_choice",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "fabric_refresh.py": "split",
+    "presence_coordinator.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "positioning_pick_better",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "presence_coordinator.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "positioning_room_floor",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "presence_coordinator.py": "split",
+    "robot_tighten.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "positioning_sensor_fusion",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "adaptive_store.py": "engine",
+    "presence_coordinator.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "positioning_signal_map",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "presence_coordinator.py": "split",
+    "signal_locator.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "positioning_stay_put",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "presence_coordinator.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "positioning_unsure",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "perf_sampler.py": "split",
+    "presence_coordinator.py": "split",
+    "sensor.py": "bridge"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "power_teams",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "power_team.py": "bridge",
+    "quiet_errors.py": "engine",
+    "tips.py": "engine",
+    "zigbee_twins.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "power_teams_colour",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "power_team.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "power_teams_slept",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "power_team.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "power_teams_woke",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "power_team.py": "bridge"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "presence_poll_interval_s",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "bluetooth_live.py": "split",
+    "capture_store.py": "split",
+    "config_flow.py": "bridge",
+    "presence_coordinator.py": "split",
+    "presence_rules.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "pro_invite",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "pro_invite.py": "bridge",
+    "quiet_errors.py": "engine",
+    "websocket.py": "bridge",
+    "ws_backup.py": "command",
+    "ws_common.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "purpose",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "ai_usage.py": "bridge",
+    "area_rename.py": "split",
+    "fabric_store.py": "engine",
+    "findmy.py": "engine",
+    "flood_latch.py": "bridge",
+    "label_follow.py": "engine",
+    "migrations.py": "engine",
+    "movement_store.py": "engine",
+    "onboarding.py": "split",
+    "panel.py": "bridge",
+    "plan_file_import.py": "engine",
+    "presence_rules.py": "split",
+    "radio_model.py": "engine",
+    "robot_beacon.py": "split",
+    "scan_correct.py": "split",
+    "signal_map.py": "engine",
+    "ws_calibration.py": "command",
+    "ws_house3d_stairs.py": "split",
+    "ws_maps.py": "command"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "purpose_ask",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "onboarding.py": "split",
+    "ws_backup.py": "command"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "quiet_mode",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "radio_map_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "an engine reader",
+   "key": "receiver_beacons",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "__init__.py": "bridge",
+    "beacon_identity.py": "engine",
+    "calibration_store.py": "split",
+    "device_detail.py": "engine",
+    "device_registry.py": "engine",
+    "device_tracker.py": "bridge",
+    "heldout.py": "engine",
+    "maps_store.py": "engine",
+    "model_store.py": "engine",
+    "pin_tune.py": "engine",
+    "plan_carry.py": "split",
+    "presence_coordinator.py": "split",
+    "receiver_beacons.py": "engine",
+    "sensor.py": "bridge",
+    "snapshot_builder.py": "split",
+    "websocket.py": "bridge",
+    "ws_fabric.py": "command"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "ref_power",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "bluetooth_live.py": "split",
+    "capture_replay.py": "engine",
+    "capture_store.py": "split",
+    "presence_coordinator.py": "split",
+    "presence_rules.py": "split",
+    "private_ble_resolver.py": "split",
+    "ws_diagnostics.py": "command",
+    "ws_tx_strength.py": "command"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "report_locked_key",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "pro_invite.py": "bridge",
+    "update_check.py": "bridge",
+    "ws_backup.py": "command",
+    "ws_common.py": "split",
+    "ws_forensics.py": "command"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "ripple_enabled",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "ripple.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "robot_build_furniture",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "robot_furnish.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "robot_build_rugs",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "robot_furnish.py": "bridge"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "room_audio_ha_speakers",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "room_audio_limits",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "room_audio_matched",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "room_audio_matches",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "tell.py": "bridge"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "room_audio_sources",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "room_audio_speakers",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "an engine reader",
+   "key": "room_change_delay_s",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "capture_replay.py": "engine",
+    "capture_store.py": "split",
+    "presence_coordinator.py": "split",
+    "presence_rules.py": "split",
+    "ws_capture.py": "command"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "room_reason_attribute",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "presence_coordinator.py": "split",
+    "sensor.py": "bridge"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "room_speed_v1_applied",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "an engine reader",
+   "key": "room_tag_map",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "__init__.py": "bridge",
+    "area_rename.py": "split",
+    "coordinator.py": "bridge",
+    "diagnostics.py": "bridge",
+    "shared_beacons.py": "engine",
+    "snapshot_builder.py": "split",
+    "ws_diagnostics.py": "command",
+    "ws_follow.py": "command"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "room_walk_default_v1_applied",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "bright_import.py": "split",
+    "ws_backup.py": "command"
+   }
+  },
+  {
+   "basis": "a command file reads it",
+   "key": "roomplan_import_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "ws_floorplan_import.py": "command",
+    "ws_house3d_import.py": "command"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "rssi_capture_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "capture_store.py": "split",
+    "ws_capture.py": "command"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "rssi_capture_retention_days",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "capture_store.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "scanner_min_rssi",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "capture_store.py": "split",
+    "presence_rules.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "scanner_offsets",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "capture_store.py": "split",
+    "presence_coordinator.py": "split",
+    "quiet_errors.py": "engine",
+    "robot_beacon_store.py": "engine",
+    "signal_locator.py": "split",
+    "snapshot_builder.py": "split",
+    "ws_radios.py": "command"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "screens_remote_enabled",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "screens.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "server_checked_at",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "update_check.py": "bridge"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "server_offers",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "update_check.py": "bridge",
+    "ws_backup.py": "command",
+    "ws_common.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "server_tips_rank",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "tips.py": "engine",
+    "ws_backup.py": "command"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "setup_progress",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "setup_checks.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "subzones_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "subzones.py": "split",
+    "ws_subzones.py": "command"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "tags_nfc_identify_enabled",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "tag_integration.py": "bridge",
+    "websocket.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "tags_phone_autolink_enabled",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "tag_integration.py": "bridge",
+    "websocket.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "tags_room_events_enabled",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "tag_integration.py": "bridge",
+    "websocket.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "tasmota_ble_enabled",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "__init__.py": "bridge",
+    "tasmota_ble.py": "bridge"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "telemetry_asked",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "an engine reader",
+   "key": "telemetry_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "licence_homes.py": "bridge",
+    "presence_coordinator.py": "split",
+    "ws_backup.py": "command"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "telemetry_heard",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "telemetry_heard_ask",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "a command file reads it",
+   "key": "telemetry_install_id",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "tester.py": "bridge",
+    "ws_telemetry.py": "command"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "telemetry_last_day",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "tell_enabled",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "tell.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "tell_quiet",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "tell.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "tell_tts_entity",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "tell.py": "bridge"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "tester_nudge_done",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "a command file reads it",
+   "key": "tester_signup",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "tester.py": "bridge",
+    "ws_tester.py": "command"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "theme_follow_sun",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "theme_palette",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "an engine reader",
+   "key": "thing_away_timeout_h",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "presence_rules.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "tips_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "tips.py": "engine"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "tips_state",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "tips.py": "engine"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "traceback_house_focus",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "trial_end_day_done",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "trial_end_no_thanks",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "trial_end_week_done",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "trial_nudge_done",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "ui_skin",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "an engine reader",
+   "key": "units_feet",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "plan_ai_write.py": "split"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "update_check_enabled",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "__init__.py": "bridge",
+    "update_check.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "vacation_mode_anchors",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "vacation_mode.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "vacation_mode_bedtime",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "vacation_mode.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "vacation_mode_dark_offset_min",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "vacation_mode.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "vacation_mode_dark_only",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "vacation_mode.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "vacation_mode_enabled",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "__init__.py": "bridge",
+    "binary_sensor.py": "bridge",
+    "energy.py": "bridge",
+    "vacation_mode.py": "bridge",
+    "websocket.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "vacation_mode_enabled_at",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "vacation_mode.py": "bridge",
+    "websocket.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "vacation_mode_end_at",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "vacation_mode.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "vacation_mode_intensity",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "vacation_mode.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "vacation_mode_last_off",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "vacation_mode.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "vacation_mode_max_lights",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "vacation_mode.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "vacation_mode_max_on_min",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "vacation_mode.py": "bridge"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "vacation_mode_pattern",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "vacation_mode.py": "bridge",
+    "ws_common.py": "split"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "vacation_mode_pattern_attempt",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "vacation_mode.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "vacation_mode_pattern_built_at",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "vacation_mode.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "vacation_mode_pattern_end",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "vacation_mode.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "vacation_mode_pattern_for",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "vacation_mode.py": "bridge"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "vacation_mode_pattern_prev",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "vacation_mode.py": "bridge",
+    "ws_common.py": "split"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "vacation_mode_pattern_prev_source",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "vacation_mode.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "vacation_mode_pattern_source",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "vacation_mode.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "vacation_mode_pattern_until",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "vacation_mode.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "vacation_mode_pause_home",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "vacation_mode.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "vacation_mode_periods",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "vacation_mode.py": "bridge",
+    "websocket.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "vacation_mode_source",
+   "kind": "choice",
+   "owner": "bridge",
+   "readers": {
+    "vacation_mode.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "vacation_mode_tracked_since",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "vacation_mode.py": "bridge"
+   }
+  },
+  {
+   "basis": "bridge readers only",
+   "key": "vacation_mode_trip_source",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {
+    "vacation_mode.py": "bridge"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "vacuum_import_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "robot_beacon.py": "split",
+    "robot_furnish.py": "bridge"
+   }
+  },
+  {
+   "basis": "no reader",
+   "key": "walk_to_identify_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "wall_distance_m",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "wall_floor_cycle_s",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "wall_fully",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "wall_night_dim",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "wall_pixel_shift",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "wall_screen_in",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "wall_text_arcmin",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "whatsnew_seen_version",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "no reader",
+   "key": "whole_house_presets",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {}
+  },
+  {
+   "basis": "a command file reads it",
+   "key": "wled_teams",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "vacation_mode.py": "bridge",
+    "wled_exact.py": "bridge",
+    "ws_backup.py": "command",
+    "ws_wled.py": "bridge"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "yesterday_home_enabled",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "presence_coordinator.py": "split",
+    "traceback_store.py": "engine"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "yesterday_home_lines",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "presence_coordinator.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "yesterday_home_sent_day",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "presence_coordinator.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "yesterday_home_target",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "presence_coordinator.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "yesterday_home_time",
+   "kind": "choice",
+   "owner": "engine",
+   "readers": {
+    "presence_coordinator.py": "split"
+   }
+  },
+  {
+   "basis": "an engine reader",
+   "key": "zigbee_twins_told",
+   "kind": "state",
+   "owner": "engine",
+   "readers": {
+    "ws_common.py": "split",
+    "zigbee_twins.py": "bridge"
+   }
+  }
+ ]
+}

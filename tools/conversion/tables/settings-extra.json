@@ -1,0 +1,16 @@
+{
+ "about": "What the settings table cannot read from the source alone. `extra` names each stored settings key that the parity inventory does not hold, because the code writes it with no default and the save command does not accept it. `overrides` gives a key its owner or its kind where the readers' rule in tools/conversion/settings_table.py gives the wrong one. Each entry says why.",
+ "extra": [
+  {"key": "atlas_3d_default_v1_applied", "owner": "engine", "kind": "state", "why": "A stamp that a one-time default ran (settings_store.py)"},
+  {"key": "bright_import_done", "owner": "engine", "kind": "state", "why": "The time of the import from PadSpan Bright (bright_import.py)"},
+  {"key": "license_addons", "owner": "bridge", "kind": "state", "why": "The licence code writes it. The licence belongs to the bridge"},
+  {"key": "license_addons_kept", "owner": "bridge", "kind": "state", "why": "The licence code writes it. The licence belongs to the bridge"},
+  {"key": "license_addons_until", "owner": "bridge", "kind": "state", "why": "The licence code writes it. The licence belongs to the bridge"},
+  {"key": "license_plan", "owner": "bridge", "kind": "state", "why": "The licence code writes it. The licence belongs to the bridge"},
+  {"key": "license_tier", "owner": "bridge", "kind": "state", "why": "The licence code writes it. The licence belongs to the bridge"},
+  {"key": "license_trial_had", "owner": "bridge", "kind": "state", "why": "The licence code writes it. The licence belongs to the bridge"}
+ ],
+ "overrides": {
+  "fabric_origin_lon": {"owner": "engine", "why": "It is one half of the map's origin. Its pair fabric_origin_lat has an engine reader, and the two stay together"}
+ }
+}
