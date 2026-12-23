@@ -1,0 +1,3553 @@
+[
+ {
+  "id": "P0367",
+  "feature": "Settings, Atlas, Live Aboard: Show Live Aboard on the Atlas, the switch that turns the 3D house on for the house",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Turning it on",
+   "20-settings-reference.md#Settings → Atlas",
+   "26-troubleshooting.md#The 3D house won't start"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/settings_store.py",
+   "custom_components/padspan_ha/ws_settings.py",
+   "custom_components/padspan_ha/house3d_store.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_get",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "atlas_3d_enabled"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "the switch saves at once, and a save that fails puts the control back",
+   "off: no Map / Live Aboard switch, no Furnish tab, live_aboard.js and three.js are never fetched, and nothing reads or writes the 3D file",
+   "one line says what the switch adds; the card's other rows show only while the switch is on",
+   "a new install starts with it on, and an install with no licence key and no 3D file gets it on once from the moment that the 3D house's basics are free (settings_store.free_basics_3d_once)",
+   "not in the inventories: the settings key atlas_3d_default_v1_applied, which records that this once ran (custom_components/padspan_ha/settings_store.py line 598)",
+   "below the tier that editions.js house3dTier names, the feature is as if off: PadSpan Pro before the free basics moment, the free tier from it",
+   "a screen still opens on the flat map until somebody picks 3D there"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0368",
+  "feature": "The Map / Live Aboard switch on the Atlas card: the house button on the sidebar Atlas's rail, and Map | Live Aboard beside the zoom in the Atlas builder, which each screen remembers",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Turning it on"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/vendor/three/three.module.min.js"
+  ],
+  "commands": [
+   "padspan_ha/house3d_get"
+  ],
+  "settings": [
+   "atlas_3d_enabled"
+  ],
+  "stores": [
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "live aboard 3d house view per screen: one long-lived three.js view for each screen (slot), which moves into each new card of the 5 second poll, so the renderer, the GL context and the camera survive a poll",
+   "each screen remembers Map or 3D for this browser, in localStorage keys with the prefix padspan_lv_3d_ (padspan_lv_3d_atlas, padspan_lv_3d_builder)",
+   "with the feature off, below its tier, or on with Map picked, the card's HTML is byte for byte the same as without the feature, and no 3D module loads",
+   "a poll repaints only the lights whose state changed, and builds geometry again only when the map changed",
+   "optional modules degrade gracefully: a part whose module does not load is left out, and the house still shows",
+   "reload on file change event: each open view reads the 3D file again after Settings removes all furniture",
+   "three.js is bundled unchanged in vendor/three and is loaded only by this view",
+   "Mapping, Furnish always shows the 3D view, whatever the screen picked last",
+   "the atlas area's row 'Live Aboard from the Atlas: one button changes the flat map into the 3D house, and the flat map comes back when the screen cannot draw 3D' holds this switch from the Atlas side"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0369",
+  "feature": "The flat map comes back when the browser cannot draw 3D: the greyed house button says why (no WebGL, too slow, graphics switched off, or an error), and a tap tries again",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Turning it on",
+   "16-live-aboard.md#When something's off",
+   "26-troubleshooting.md#The 3D house won't start",
+   "23-performance-and-small-machines.md#The screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_house.js"
+  ],
+  "commands": [
+   "padspan_ha/telemetry_event"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "fallback to the flat atlas with counted reasons; flat atlas fallback when webgl fails; error fallback to the flat atlas",
+   "each reason goes to the opt-in usage report once: house3d_fallback:no_webgl, slow_gpu or error",
+   "no WebGL2 is remembered for the browser and for this build, so three.js is not downloaded again (localStorage key padspan_la3d_failed); too slow is remembered for the session only (sessionStorage), and a new build tries again",
+   "a tap on the greyed button, or on the reason beside it, forgets the reason and tries once more",
+   "a browser that drew Live Aboard before and has no WebGL2 now is told that its graphics are switched off and to restart it; the usage report counts house3d_gfx_off:shown, back_auto and back_tap",
+   "a 3D view that is still loading never mounts on a card from before the switch went off",
+   "auto quality with a frame-time check decides that a screen is too slow",
+   "a lost GL context puts the flat Atlas back until a reload: tests/test_gfx_context_loss.py is a strict expected failure for a scene that comes back by itself"
+  ],
+  "preparation_change": "Live Aboard calls a screen too slow only after a fair check: it times the screen once the 3D file and every furniture model and picture are in, for up to 40 frames or 3s, gives up at 10s, and times a slow screen a second time before the flat Atlas shows. Upstream timed it from its first frame, for at most 22 frames or 1.5s."
+ },
+ {
+  "id": "P0370",
+  "feature": "Settings, Atlas, Live Aboard: Quality, with Auto, Low and High",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Settings → Atlas",
+   "18-wall-screens-and-kiosks.md#Live Aboard on a wall",
+   "23-performance-and-small-machines.md#The screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_house.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furniture.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "atlas_3d_quality"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "auto, low and high quality with frame-time check and flat-map fallback; low and high quality profiles; auto quality low or high",
+   "Low keeps the cheap parts: fewer drops of rain, no sky dome in Studio, a robovac that waits beside its dock, a washer that does not shake, no idle moments of a figure",
+   "High adds a sheen on floors, roof shadows, softer shadows and more particles",
+   "furniture drawn in 3d with low and high looks; low and high drawing quality; one draw call per colour and finish for each piece",
+   "the manual says that on a wall Auto or High draws at every pixel, then softer while the camera moves, then at about 1440p, then Auto drops to Low and High to the flat Atlas; I did not read that code"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0371",
+  "feature": "A quiet house costs the screen nothing: with nothing changing Live Aboard draws no frame, and what moves by itself draws on a capped clock",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#On a wall screen",
+   "18-wall-screens-and-kiosks.md#Live Aboard on a wall",
+   "23-performance-and-small-machines.md#The screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "on demand rendering; capped live frame rate; 0 frames at rest",
+   "a pulse, a flash, a door that swings, a fan, rain or a person who walks draws on a steady clock, slower on Low, and stops when the thing stops",
+   "nothing is drawn while the panel is hidden",
+   "when the feature goes off or the licence ends, the view keeps nothing: no listener on the window or the document, none of the host's data, and the counts stay flat over several off and on cycles",
+   "a ceiling fan still turns under the browser's reduce motion setting: tests/test_gfx_speed.py marks the case atlas_3d as a strict expected failure"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0372",
+  "feature": "Settings, Atlas, Live Aboard: Show the frame rate (this browser only), a readout in the corner of the 3D house",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "23-performance-and-small-machines.md#The screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_fps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "frame-rate readout in live aboard: once a second it reads the view's frame counter and writes one line",
+   "it shows 0 fps at rest when nothing moves",
+   "off: no element and no timer",
+   "kept for this browser in the localStorage key padspan_la3d_fps, and the view shows it at its next refresh",
+   "a wall screen shows it only when it is turned on at that screen"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0373",
+  "feature": "Set up Live Aboard: a wizard of ten steps that says what the house has for each step, sets what it can set there, and opens the tool for the rest (PadSpan Pro)",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Turning it on"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/aboard_wizard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js"
+  ],
+  "commands": [
+   "padspan_ha/house3d_get",
+   "padspan_ha/settings_set",
+   "padspan_ha/fabric_floor_elevations_set",
+   "padspan_ha/telemetry_event"
+  ],
+  "settings": [
+   "atlas_3d_enabled",
+   "atlas_3d_quality",
+   "atlas_3d_look",
+   "atlas_3d_home_idle_s",
+   "atlas_3d_people",
+   "atlas_3d_tags",
+   "atlas_3d_weather",
+   "atlas_3d_library",
+   "atlas_3d_ai_task_entity",
+   "overview_atlas"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "live aboard setup wizard: the steps Turn it on, Floor heights, Rooms, Devices on the Atlas, Heights, Doors and windows, LED strips, Furniture, The extras, and Make it your screen",
+   "each step says what it found, from the model, Home Assistant's states and the 3D file, and what is left",
+   "floor height save: the Floor heights step writes each floor's height with fabric_floor_elevations_set",
+   "links to mapping tools: a step opens Mapping at the right tab, or Live Aboard at Edit, Heights (edit entry from setup wizard)",
+   "Make it your screen sets Show the Atlas as Overview (overview_atlas)",
+   "it opens from Set it up step by step on the Settings card and from Set up Live Aboard at the top of the Atlas builder",
+   "it links to The Live Aboard Guide on the upstream GitHub repository",
+   "the usage report counts wizard_la_opened and wizard_la_finished"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0374",
+  "feature": "Overview: the card The 3D house is now free, shown once to an administrator of an install without Pro",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#Overview",
+   "25-padspan-pro.md#25. PadSpan Pro: trial, keys, homes, testers, invites"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/editions.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "house3d_free_card_done"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "it says that exact placement of lights and devices, the plain wall screen and the 3D house are free, and that PadSpan Pro adds Furnish, people in 3D and the 3D editor",
+   "it shows once: house3d_free_card_done is saved the moment that the card first shows, and Got it only hides it for this page",
+   "never on a wall screen, never in Sample mode, and only one such card for each page load",
+   "the flag survives a settings restore"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0375",
+  "feature": "The 3D house's own stored file: doors, windows and doorways, furniture and stairs, light heights, kinds and strip runs, device heights and looks, people's figures, floor and wall finishes, and the shared library's bookkeeping",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "17-furnish.md#Floors and walls",
+   "22-backup-restore-moving.md#What a backup holds",
+   "22-backup-restore-moving.md#Restore",
+   "22-backup-restore-moving.md#Factory Reset"
+  ],
+  "files": [
+   "custom_components/padspan_ha/house3d_store.py",
+   "custom_components/padspan_ha/ws_house3d.py",
+   "custom_components/padspan_ha/ws_backup.py",
+   "custom_components/padspan_ha/house3d_builders.py",
+   "custom_components/padspan_ha/live_aboard_builders.json"
+  ],
+  "commands": [
+   "padspan_ha/house3d_get",
+   "padspan_ha/house3d_edit"
+  ],
+  "settings": [
+   "atlas_3d_enabled"
+  ],
+  "stores": [
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "the sections pieces, lights, openings, devices, figures, rooms and floors, with library and rails_chosen, under the data's own schema number 1",
+   "3d house editing saves: the editor's whole draft goes in one command and one store write, or not at all; one bad entry or a failed write changes nothing",
+   "each entry is checked on the way in: finite numbers, widths and heights in range, a head above its sill, closed lists, id formats, and caps of 1000 pieces and 50 figures",
+   "stairs, doors, windows, furniture pieces; light strips (a run of 2 to 64 points); 3d-only device heights; beacon and scanner looks; 3d house figures for people; room floor materials and wall colours",
+   "tolerant read: each key that this version does not own stays in the file, so an older and a newer PadSpan lose nothing of the other's",
+   "newer-file protection after a downgrade: a file with a higher schema is shown and never written (house3d_newer)",
+   "a file that is there and cannot be read is never taken for an empty one (read_failed), and a write counts only when the file reads back as written (save_failed)",
+   "stair rail stamping for older files: a stair on auto gets the rail that it drew, at each read, until a save writes it",
+   "backup and restore of the 3d file with furniture kept and library tokens kept: a backup carries the file, a restore of a backup with no furniture keeps the furniture, and library submissions survive restore",
+   "a factory reset empties the file, and never makes one on an install that had none",
+   "house3d_get works while the feature is off, never writes, never sends the library's owner tokens, and says whether this version may write the file",
+   "the 3D house never writes the map: fabric, model, maps and settings keep their bytes",
+   "the usage report carries nothing from the file but counts",
+   "3d house furniture kinds and figure parameters: live_aboard_builders.json is the server's copy of the builders' lists, which house3d_builders.py uses to clamp a figure"
+  ],
+  "preparation_change": "A door can hold its own colour, #rrggbb, in its 3D entry, and house3d_get also answers with the furniture models that the file's pieces name."
+ },
+ {
+  "id": "P0376",
+  "feature": "A one-time copy of each placed device's height from the 3D file onto its placement record, after a safety backup",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "15-the-atlas.md#Placing devices"
+  ],
+  "files": [
+   "custom_components/padspan_ha/house3d_heights.py",
+   "custom_components/padspan_ha/house3d_store.py",
+   "custom_components/padspan_ha/ws_fabric.py"
+  ],
+  "commands": [],
+  "settings": [
+   "atlas_3d_enabled"
+  ],
+  "stores": [
+   "padspan_ha.house3d",
+   "padspan_ha.fabric"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "live aboard heights follow the placement record: a height that the 3D file holds for a placed device whose record has none goes onto the record, in one fabric write that is read back from disk",
+   "a record that has a height, or Default chosen, keeps it",
+   "safety backup before the first copy",
+   "the 3D file is never stripped, so an older PadSpan still reads its heights there after a roll back",
+   "a device with no record keeps its height in the 3D file",
+   "it can run again with no effect, it is logged, it is safe across a restart, and it does nothing while Live Aboard is off"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0377",
+  "feature": "A person deleted in Home Assistant takes their figure and their carried devices out of PadSpan, and a renamed person keeps both",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "17-furnish.md#People"
+  ],
+  "files": [
+   "custom_components/padspan_ha/house3d_people.py",
+   "custom_components/padspan_ha/house3d_store.py"
+  ],
+  "commands": [],
+  "settings": [
+   "atlas_3d_carries"
+  ],
+  "stores": [
+   "padspan_ha.house3d",
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "a deleted person's figure is removed: Home Assistant's event entity_registry_updated with the action remove, for a person entity, takes that figure out of the 3D file in one write under the store's lock",
+   "a renamed person's figure and carried items move to the new entity id, unless that id has its own",
+   "a person who is only missing from the states (a start, a restart, a reload) is never removed",
+   "it holds whatever the Live Aboard switch says, because a figure is personal data",
+   "a house with no 3D file reads and writes nothing, and an unreadable file or a newer PadSpan's file is left alone",
+   "the listener is set up once with the integration and taken down at unload"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0378",
+  "feature": "Settings, Atlas, Live Aboard: Remove all furniture, for administrators, with a safety backup first",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Clearing it out",
+   "22-backup-restore-moving.md#Where backups live, and how many"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/ws_house3d.py",
+   "custom_components/padspan_ha/house3d_store.py",
+   "custom_components/padspan_ha/ws_backup.py"
+  ],
+  "commands": [
+   "padspan_ha/house3d_clear"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.house3d",
+   "padspan_ha.backups"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "remove all furniture; clear only furniture with a safety backup: the panel sends house3d_clear with only set to pieces",
+   "each piece goes and each other section stays: doors, windows, heights, figures and finishes",
+   "the backup is named Before removing all furniture in Live Aboard; no backup, no removal",
+   "a strip run on a removed piece stays where it was, as plain points",
+   "what this house shared to the library stays, because the owner tokens are the only way to withdraw it",
+   "no furniture, or a file never written: nothing is removed, no backup is taken and no file is made",
+   "each Live Aboard that is open in the page reads its file again",
+   "PadSpan Pro, or the Advanced map creation add-on, which may undo a scan's import this way"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0379",
+  "feature": "Remove everything in Live Aboard: the command that empties the whole 3D file, with a safety backup",
+  "status": "broken",
+  "phase": 2,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/ws_house3d.py",
+   "custom_components/padspan_ha/house3d_store.py"
+  ],
+  "commands": [
+   "padspan_ha/house3d_clear"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.house3d",
+   "padspan_ha.backups"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "clear all with a safety backup: house3d_clear with no only field empties each section and keeps the library's bookkeeping",
+   "the backup is named Before removing everything in Live Aboard",
+   "administrator only, PadSpan Pro only",
+   "no screen sends it: the panel's one call sends only: pieces"
+  ],
+  "preparation_change": "",
+  "decision": "Not built. Remove all furniture works, and the conversion carries it."
+ },
+ {
+  "id": "P0380",
+  "feature": "Turn, move and zoom the house: drag to turn, two fingers or the right mouse button to move, pinch or the wheel to zoom, and the buttons Top, Iso, 90° and Fit",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Getting around"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_house.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "orbit, pan, zoom, pinch; angle buttons iso/top/turn/fit; iso, top, fit presets",
+   "zoom label: the gear drawer's minus and plus step the camera, 100% is the whole-house fit, and the label gives the zoom against it; the flat map's own zoom is left alone",
+   "save view and reset view: in Mapping's Layout & view, Save view keeps the camera in Views, and Reset view goes to the whole house; Spacing and L / R step aside while Live Aboard shows",
+   "a camera is kept for each floor through the 5 second rebuild",
+   "on a phone held upright the view opens at room scale with the long side of the house up the screen, and the controls sit in one compact row",
+   "first-time hint card, once for each browser: Drag to turn, pinch or wheel to zoom, tap a light, hold for controls, double-tap a room to go there"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0381",
+  "feature": "The compass: a tap turns the view north up, and a spin of its needle sets the house's north, with Save and Cancel",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Getting around"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_house.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/fabric_compass.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "fabric_bearing_deg"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "north compass; compass needle and north-up camera; compass with spin to set north and save or cancel",
+   "the spin shows the sun for the new north at once; Save writes fabric_bearing_deg alone through the host, with an Undo in the note North saved",
+   "Escape, or a touch outside the compass, puts north back, and that touch presses nothing on the house",
+   "a screen with no save function says North can't be saved from here",
+   "the mapping area's row 'Settings: GPS Bridge, the layout's Origin latitude, Origin longitude and Bearing, and North for the 3D house, which is the same bearing' holds the Settings control"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0382",
+  "feature": "Go to a room: a double-tap on a room's floor flies the camera to it, and the room opens with its device codes while the other rooms fade",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Getting around",
+   "16-live-aboard.md#Reading the house"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_house.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_marks.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_motion.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "double tap fly to room; room open fade and tint; fade of other rooms when a room is open",
+   "a tap on a light never flies the camera",
+   "labels by zoom level: the whole house shows one tag for each floor and no names, readings or codes; one floor shows its names and readings; an open room shows its own device codes",
+   "whole house floor tags: a floor's name, lights on, open doors and windows, and people, and a tap shows that floor alone",
+   "room names scaled by zoom, upright, over the fixtures, hidden when their room is too small on screen",
+   "an open room turns its floor's inside walls to glass, and a zoom out closes the room",
+   "on the sidebar, a zoom in past the whole-house fit shows the map alone"
+  ],
+  "preparation_change": "A room's name of two or more words stands on two lines, so a long name such as Master Bedroom fits its room."
+ },
+ {
+  "id": "P0383",
+  "feature": "Walls: Cut lowers the walls in front of the view, Up stands each wall at full height, Down lays them low, and Glass makes the walls in front see-through",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Getting around"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_house.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "walls cut/up/down/glass; cut, up, down and glass wall modes; wall cut-away modes",
+   "Cut: outside walls that face the view and inside walls seen edge-on go low, as the camera turns",
+   "Glass: what Cut takes away stands as glass over a solid stub, and the far walls stay solid",
+   "a wall mode picked by hand is this screen's, and the Show on this screen list's line Glass walls opens the screen on Glass",
+   "walls that stop under an upper floor or a taller room"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0384",
+  "feature": "Roof: hip roofs with eaves show over the house from outside and fade away when the view comes close, or never show",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Getting around"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_storey.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "3d house floors and roofs; roof auto lift; roof fades when zoomed out; roof fade in and out",
+   "hips over the part of a storey with nothing above it, eaves past the walls, a fascia; porch roofs",
+   "the roof shows on Auto when the view is zoomed out past the whole house with every floor and the walls Up or Cut, and never in Top, Edit or Furnish",
+   "night glow of the roof; roof shadows on high quality; roof hides lit markers",
+   "the Roof button's choice is kept for this screen in the browser"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0385",
+  "feature": "Floors: the stepper shows one floor up or down and hides the floors above, All shows every floor, Explode pulls them apart, and a tap on a floor's name opens its sheet",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Getting around"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_house.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "floor stepper with activity dots: each floor's lights on and motion show beside its name",
+   "explode floors apart; the sidebar opens on every floor pulled apart, and a browser that turned Explode off keeps it off; Mapping and a wall screen keep it off",
+   "keyboard floor stepping: PgUp and PgDn change floor and Home shows them all",
+   "floor badges that open a floor sheet, as the Atlas's badge did",
+   "each floor and All also sit in the Views menu, and in View on a narrow screen",
+   "map alone mode with the floor name corner: the floor's name shows in a corner for 2 seconds on a change or a touch, and a tap on it opens the floor list",
+   "with a theme, the stepper and the floor list carry each floor's number in its plate's colour"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0386",
+  "feature": "Views: Whole house, each floor, views kept with Save this view, and Set as home for the view that the sidebar opens on",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Getting around",
+   "16-live-aboard.md#On a wall screen",
+   "18-wall-screens-and-kiosks.md#Live Aboard on a wall"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "saved camera views: kept for this browser through the host's store (localStorage keys with the prefix padspan_la3d_), flown back to, and forgotten with the x beside each",
+   "home view set and forget: Set as home keeps the camera and the floor in this browser, and a new view opens there",
+   "with no home set and Explode off, the view opens on the floor with the most rooms of its own, never on All",
+   "a floor chosen by hand is never taken back when the map arrives",
+   "wall display framing; wall mode scaling: the readers' names for a wall screen's own framing and sizes, which I did not read"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0387",
+  "feature": "Back to home view: the sidebar's Live Aboard flies back to its home view after it stays untouched for Off, 30s, 1 min or 5 min",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Turning it on",
+   "16-live-aboard.md#On a wall screen",
+   "18-wall-screens-and-kiosks.md#Live Aboard on a wall",
+   "20-settings-reference.md#Settings → Atlas"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "atlas_3d_home_idle_s"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "auto return after idle: after the set time untouched it flies home, closes the menu and a card, and puts the bars aside",
+   "a touch starts the wait again, and 0 means never",
+   "it waits while Edit or Furnish is open, while a card or a sheet is up, and while full screen was asked for by hand, and it goes when they are gone",
+   "the flight home also waits while a room's panel is open"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0388",
+  "feature": "Look, for the house: the same look as the Atlas, Live Aboard's own colours, or Studio",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Turning it on",
+   "20-settings-reference.md#Settings → Atlas"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_showcase.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "atlas_3d_look",
+   "atlas_3d_showcase"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "same look as the atlas; atlas look colors and plate outlines: with Showcase off the plain Atlas's page, with a theme the theme's floors, outlines, names (upper case where the theme says), slab edges and off fixtures",
+   "live aboard showcase look; 3d house lighting per theme: one row for each Showcase theme with background, haze, sky, light strength, tile mix and glow, and the rain takes the theme's colour",
+   "Live Aboard's own is the Classic look, the same as before the feature",
+   "a room's chip says what the Atlas says, in its word and its colour, and the air as the Atlas's room sheet words it",
+   "while the view covers the panel, the Vacation banner and the emergency dial stay above it",
+   "atlas_3d_showcase is an older switch with no control in the panel: settings_store.py says that it decides nothing once atlas_3d_look is there"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0389",
+  "feature": "Views, Look: this screen's own look, which is Same as Settings, Classic, Studio or a Showcase theme, with By the sun for another look after sunset",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Getting around"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_looks.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js"
+  ],
+  "commands": [],
+  "settings": [
+   "atlas_3d_look"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "per-screen look pick; look picker with after-sunset look; look by the sun; classic and studio looks; showcase themes dark and light, each with a swatch",
+   "a pick is this screen's, kept in the browser under look_<screen>, and another screen keeps the look of Settings",
+   "Same as Settings forgets the pick",
+   "Classic and Studio switch with no rebuild of the house",
+   "By the sun reads sun.sun, and a poll that changes nothing builds nothing",
+   "below a Showcase tier the menu holds Classic, Studio and one plain line; a theme picked before is kept and not drawn",
+   "a theme picked ticks the screen's Theme colours line back on, and a wall screen has the menu too",
+   "the usage report gets the look's kind only (classic, studio, theme, sun), never a theme's name"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0390",
+  "feature": "The Studio look: Live Aboard's own colours on a stage under a sky that follows the sun, with soft light and shadows",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Turning it on",
+   "16-live-aboard.md#Getting around"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_studio.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/view_tone.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js"
+  ],
+  "commands": [],
+  "settings": [
+   "atlas_3d_look"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "studio 3d look with sky, stage, lights and vignette: a sky dome shader driven by the sun, a stage pad with a grid, a contact shadow, and fill, front and rim lights",
+   "studio tone mapping: names, chips, glows and weather stay out of tone mapping, and lit surfaces keep it",
+   "Low keeps the cheap parts only: no sky dome, no front or rim light, no shadow softening",
+   "the rain is slate blue by day and white at night",
+   "the camera glides in once when the view opens, and the house still counts as untouched",
+   "back to Live Aboard's own look, nothing of Studio stays"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0391",
+  "feature": "Settings, Atlas, Live Aboard: Stronger contrast, which eases bright lit surfaces toward white and deepens the darks in Classic's colours",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Getting around",
+   "20-settings-reference.md#Settings → Atlas"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/view_tone.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "atlas_3d_contrast"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "classic roll-off exposure: lit surfaces go through Neutral tone mapping, and names, chips and glows keep their exact colours",
+   "it counts in Classic, or in the Atlas's look with Showcase off, and nothing changes with the Studio look or while a Showcase theme shows",
+   "off puts the renderer and the materials back"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0392",
+  "feature": "The West Coast Forest theme in 3D: trees, ferns, salal, logs and rocks round the house, with mist and a sunny-day variant",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Showcase, Automorph and presets (Pro)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_forest.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js"
+  ],
+  "commands": [],
+  "settings": [
+   "atlas_3d_look"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "west coast forest in live aboard; west coast forest showcase look in 3d",
+   "seeded stable tree layout: the same house gives the same forest, and another house another forest",
+   "no tree stands within its margin and its crown of any room's outline, outdoor rooms and decks included, and a log is clear along its whole length",
+   "high and low profiles: Low's trees are High's, fewer",
+   "day and night mist and sun; sunny-day variant: only a bright sunny day by daylight, dry, changes the look",
+   "fading of trees in the line of sight",
+   "the rain's patch moves only when the forest asks"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0393",
+  "feature": "Day and night: the house's light follows the real sun, the house darkens at night, and with the walls up the windows of lit rooms glow",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Reading the house"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_house.js"
+  ],
+  "commands": [],
+  "settings": [
+   "fabric_bearing_deg"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "day and night lighting from the real sun; sun position from home assistant (sun.sun) or computed from latitude and longitude",
+   "3d house compass and sun direction: the sun's side comes from the house's north",
+   "at night the floors keep their colour, the outlines and wall tops show, the grid fades, and a fixture that is off darkens with the house",
+   "window glow at night: with the walls Up, or Cut or Glass under the roof, a window glows warm while a light in the room behind it is on",
+   "wake lights at night: a touch on a room used as a light switch lights the house up for a moment, then it fades back"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0394",
+  "feature": "Settings, Atlas, Live Aboard: Follow the real sun, and Fixed sun height for a sun that stands due south at one height at any hour",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Settings → Atlas"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_house.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/settings_store.py",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "atlas_3d_sun_follow",
+   "atlas_3d_sun_angle"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "Follow the real sun is on by default",
+   "off: the sun stands at the Fixed sun height, 0 to 90 degrees above the horizon, where 90 is straight overhead and the default",
+   "the height box is disabled while Follow the real sun is on",
+   "each control saves at once, and a save that fails puts it back",
+   "it serves the time when the house is set up, so the house is lit at any hour"
+  ],
+  "preparation_change": "The whole feature is the fork's. CHANGELOG_FORK.md does not list it: the fork's commit 9c6fc55a6 added both settings keys and the test file."
+ },
+ {
+  "id": "P0395",
+  "feature": "Rooms: a menu that lists each room under its floor, or room chips along the top, and a room's panel beside the house with its devices, its scenes and More devices of the area",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Getting around",
+   "16-live-aboard.md#Using it"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_rooms.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "room chips and rooms menu: one Rooms menu by default; the Show on this screen list's line Room chips along the top, on a wide screen only, puts the named rooms in a row under their floors' labels, top floor first",
+   "a pick shows the room's floor, flies to the room, tints it, opens its panel and marks the chip",
+   "room panel: the room's devices, then More devices of the area (n), which are what Home Assistant has in that area and the map does not show",
+   "each button works in the panel, and each switch is said with Undo",
+   "the room is framed in the space that the panel leaves clear",
+   "the x, Escape, Furnish and leaving close the panel",
+   "a narrow screen and a wall screen always have one Rooms menu, grouped by floor; Furnish has none",
+   "the usage report counts a room gone to from the menu or a chip, never a room's name",
+   "the panel's buttons call Home Assistant's own actions from the browser through the host; I did not read which action names they send"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0396",
+  "feature": "The map alone and full screen: on the sidebar a zoom in past the whole house hides every bar, the menu button brings the bars back, and the corner button makes the view full screen",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Getting around",
+   "16-live-aboard.md#On a wall screen"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/atlas_screen.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "map alone mode: the view covers the panel, and a poll's new card leaves it there",
+   "the menu button, Escape or a zoom back out to the fit brings the bars back",
+   "Mapping and Furnish never hide the bars",
+   "full screen takes the panel's own element; Escape puts everything back; a screen that may not go full screen, or a refusal, gets the map alone in the panel",
+   "the sidebar opens with the bars aside and the menu button at the top right",
+   "the emergency dial and the Vacation banner stay above the cover",
+   "when the feature goes off while the view covers the panel, nothing stays over the panel"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0397",
+  "feature": "Views, Edgecut: the rooms fill the screen edge to edge, with no background at any edge",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "18-wall-screens-and-kiosks.md#Wall mode: `/padspan-lights?kiosk=1`"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_edgecut.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_show.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "live aboard edgecut: the camera comes as near as it can while each ray through the view still lands in a room, at most four times nearer than the whole-house fit",
+   "the Views menu's Edgecut ticks the same per-screen line as the Show on this screen list",
+   "the whole house, a saved view or an angle button turns it off",
+   "a floor chosen frames it again, and a new screen size frames it at once",
+   "moved by hand it is left alone, and the flight home after the idle time is Edgecut again",
+   "Mapping's builder has no Edgecut; a wall screen opens on it and stays",
+   "the usage report counts it"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0398",
+  "feature": "Walk: go through the house at eye height with the keys or a stick, where walls, railings, window sills and closed doors stop the walker and stairs lead to the next floor",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Walking through the house"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_walk.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_house.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_storey.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "walk through the 3d house with keys or stick: W A S D or the up and down arrows walk, the left and right arrows or a drag turn, Shift hurries",
+   "on a touch screen the stick shows at the bottom left, and a drag looks round, up and down",
+   "start spot at the front door, just inside it and facing in; else the room that is open; else the biggest room",
+   "collision and stairs: the walker slides along a wall; a closed door stops and one that its sensor opened does not; a window's sill and a railing stop; an open gap does not",
+   "straight and L stairs carry the walker up to the floor above and back down, and the stair's opening upstairs is a drop from its side",
+   "out through an open outside door the walker is on the ground round the house; furniture does not stop the walker",
+   "while the walk runs, every floor shows, none is pulled apart, each wall stands and the bars step aside",
+   "Stop walking, or Escape, puts back the camera, the floors and the walls as they were",
+   "standing still, no frame is drawn",
+   "Walk sits at the bottom right, and in the View menu on a narrow screen; the usage report counts it"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0399",
+  "feature": "The house drawn from the map: each floor at its real height, each room's floor, the walls from the room outlines, and the signal walls, with no setup",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#16. Live Aboard",
+   "16-live-aboard.md#Reading the house"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_house.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_storey.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/vendor/three/three.module.min.js"
+  ],
+  "commands": [
+   "padspan_ha/model_get"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.model",
+   "padspan_ha.fabric"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "3d house with room floors, walls, doors, windows, roofs; floors, rooms and walls from the map",
+   "floors at real heights and stacked storeys: floor_elevations, a base elevation, a 2.8m default, and the outdoor floor at the ground",
+   "walls from room outlines with shared walls and outside walls: a shared wall is built once between two rooms; a hall's inside wall; deck rails",
+   "door and window cut-in from barriers: glass is a window, open is a gap, wood is a door; a free barrier stands on its own",
+   "storeys from floors, halls filled on a grid along the house axis, floor outlines; plate outlines for the atlas look",
+   "stair openings in floors",
+   "room height taller than its floor",
+   "floor-calm colouring by furniture cover; calm floor tint",
+   "room names over the fixtures",
+   "the 3d house agrees with the flat atlas reading: each state is checked against the flat Atlas's own drawing",
+   "hide and show of devices through the list",
+   "usage report names: closed words, sent once for each page load, with stair counts in the opt-in report"
+  ],
+  "preparation_change": "Live Aboard draws a signal wall's whole length when the wall runs on past a room's edge. The floor under a door, a doorway or an open edge no longer flickers, because the slab's edge stops under the floor. Upstream drew only the part of the wall on the room's edge, and drew the slab's edge in the plane of the room's floor."
+ },
+ {
+  "id": "P0400",
+  "feature": "Mezzanines, galleries and split levels: a mezzanine floor drawn inside the hall under it with a railing on its open edge, and a room whose floor is raised or sunk from the rest of its floor",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Reading the house",
+   "10-walls-and-signal-loss.md#Open edges: rooms with no wall between them"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_house.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_storey.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "raised rooms as sub-levels; split-level rooms (raised or sunk floors) with doors and windows following",
+   "rooms raised alike share one level, what is placed in them moves onto it, and the ceiling stays level under a higher floor",
+   "stems under raised levels: a raised level stands on a wall down to its floor",
+   "a flight of stairs whose top is in a raised room climbs into it and cuts its opening there; split level doorway gaps",
+   "Explode keeps a level with its floor",
+   "doors, windows, doorways and open edges with glass rails over drops: an open edge over a drop of 0.76m or more gets a railing",
+   "a hall only as tall as the mezzanine's base draws the mezzanine as the floor above, not inside it",
+   "a house of many floors, rooms, split levels and stairs is read in good time, with one storey for each floor"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0401",
+  "feature": "Outdoor rooms in 3D: an open patio takes the rain, a covered patio stays dry under what covers it, and a porch chosen Covered gets a thin roof",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "08-rooms-and-floors.md#The Rooms screen"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/outdoor_space.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_house.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_storey.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_weather.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "rooms with outdoor, covered and roofed kinds; outdoor, covered and open rooms, by the one rule outdoorKind",
+   "nothing stored: the name decides indoors or outdoors, and an outdoor room with a room of a higher floor over most of it is covered",
+   "what a person chose on the Rooms page wins: Indoors, Covered or Open",
+   "a ceiling pot is set into an open patio's floor, and hangs from what covers a covered one",
+   "a porch chosen Covered with nothing over it gets a thin roof slab over its outline",
+   "door rules for outdoor rooms: door_types.js reads outdoors by the same rule",
+   "pavers on outdoor floors; shiny floors and painted walls and paving textures",
+   "the choice itself is Kind of space on the Rooms screen, which another area holds"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0402",
+  "feature": "Doors and windows in 3D: one linked to a sensor or a cover opens and shuts as it does, each door type opens its own way, and a door with no sensor stands as its sheet says",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Reading the house",
+   "16-live-aboard.md#Walking through the house",
+   "15-the-atlas.md#Doors, windows and locks"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_house.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/door_types.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_draft.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [
+   "padspan_ha.house3d",
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "door and window swing with sensor; doors, windows and locks show open, closed, locked or unlocked",
+   "door types and cover-following doors: hinged, double, sliding, barn, pocket, bifold, garage, gate and others, each shut in its opening and open its own way; a cover's position is followed",
+   "garage door roll-up",
+   "how a door with no sensor stands: ajar inside and shut on an outside wall, or as its sheet's Shown says (open, ajar, shut)",
+   "a doorway is a gap under a lintel; a 3D window is a real gap in the wall with glass between its sill and its head",
+   "an inverted sensor, a sensor with no reading (a dashed line) and a dangling link are drawn as the flat Atlas draws them",
+   "a gap with a sensor keeps its reading and its tap target",
+   "a tap on a cover's door sends nothing; garage door and gate read-only card",
+   "a door swings on the capped clock and then the view rests",
+   "the atlas area's rows 'A door or a window on a wall shows open or shut from its sensor...' and 'A door's card...' hold the flat Atlas side"
+  ],
+  "preparation_change": "A door can take its own colour, #rrggbb, on its leaf and on each panel that is not glass. Upstream drew every door in one colour."
+ },
+ {
+  "id": "P0403",
+  "feature": "Locks and leak sensors in 3D: a lock stands as a padlock on the wall nearest its spot and flashes while unlocked, and a leak sensor is a quiet puck that rings its room when wet",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Reading the house"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_marks.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_house.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "lock padlock on wall, coloured by its state as the Atlas's glyph; unlocked lock flash, then a still glow while it stays unlocked",
+   "a tap and a hold on a lock go through the host's use api",
+   "leak sensor ripple and wet or alarm pill: dry it is a quiet puck; wet or latched, rings cross its room's floor, the floor is tinted and its word stands over everything",
+   "flood latch: a latched alarm shows ALARM until it is reset from the banner",
+   "heights edit of z: a leak sensor and a lock stand at a default height by kind, or at the stored height",
+   "a door sensor placed as a point draws nothing, and one linked to a barrier stays its opening",
+   "the home-assistant area holds the flood latch's rows"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0404",
+  "feature": "Alarms always show in 3D: leak, smoke, gas and CO draw rings across the room's floor and a red word over everything",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Reading the house",
+   "15-the-atlas.md#Alarms and the emergency banner"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_marks.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "leak alarm words in quiet mode: WET, SMOKE, GAS, CO, or ALARM while latched",
+   "an alarm never hides: the Show on this screen list has the alarms ticked and greyed",
+   "it moves only while it alarms",
+   "plans tool vetting map quiet mode: the Plans tool's map hides the live parts and keeps the alarms",
+   "the emergency dial and the banner rise above a view that covers the panel"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0405",
+  "feature": "Lights in 3D: each placed light is a fixture of its own kind that glows in its colour and brightness, and a light that is off is a small dark fixture",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Reading the house"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_house.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_draft.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/atlas_aboard.js"
+  ],
+  "commands": [],
+  "settings": [
+   "light_shapes"
+  ],
+  "stores": [
+   "padspan_ha.house3d",
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "light glow, halos, washes, pools; lights drawn as real fixtures with pools and washes of light; real lamp pool",
+   "light fixtures by shape; light fixture kinds guessed from shape and name: the kind set in Live Aboard, then the Atlas shape that the person set, then words in the name, then WLED names",
+   "a strip, a valance, an under-cabinet light, a toe-kick and a TV backlight draw as one continuous line on a wall of their room, with light on the wall, the counter or the floor, and never as a row of dots",
+   "a perimeter named pots draws separate pots in from the walls; a cove draws a wash down the top of the walls; a deck draws pots at its edge",
+   "a WLED light draws as a lamp, a panel on the wall or a small accent; a light of no sure kind draws as a point and a pool",
+   "mount heights by kind, or the stored height",
+   "strip lights and strings of lights laid out by the strip tool draw along their runs",
+   "a poll repaints an intensity and a colour only, so no shader is built again",
+   "the flat Atlas draws a Live Aboard kind as its Atlas shape (the atlas area's row for views/atlas_aboard.js)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0406",
+  "feature": "A ceiling fan in 3D turns its blades while the fan runs",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_house.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "ceiling fan spin; ceiling fans with spinning blades",
+   "the fan draws on the capped clock and stops when the fan stops",
+   "the Show on this screen list has a line for fans",
+   "the blades still turn under the browser's reduce motion setting (tests/test_gfx_speed.py, a strict expected failure)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0407",
+  "feature": "Room readings in 3D: temperature, humidity and air quality show as one chip for each room, and a reading older than an hour shows a dash",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Reading the house",
+   "16-live-aboard.md#When something's off"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_house.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "room readout chips; motion, air, temperature and humidity readouts; temperature and humidity readouts",
+   "the words and colours are the flat Atlas's, fresh or stale",
+   "a reading placed outside every room gets a chip of its own, named",
+   "air-quality bars: the bars' colour, cycle and strength for each room; motion and air pulse animation; quiet breathing colours in the room floor, drawn still at rest",
+   "a reading stands at a height by its type, or at its stored height",
+   "room speaker badges",
+   "a tap on a reading opens its card through the host"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0408",
+  "feature": "Heat map in 3D: with Temps picked in the class chips, each room's floor takes the colour of its temperature",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Reading the house"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_house.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "motion, air tint, temp heat map; temperature and humidity readouts and the heat map",
+   "the colour comes from the mean of the room's fresh temperature readings: blue when cool, green near 21 degrees, red from 26 degrees (the manual's words)",
+   "a room with no fresh reading, or any other class pick, shows no colour"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0409",
+  "feature": "Motion in 3D: a sensor that trips rings its room and tints the floor, an earlier trip keeps a ring in its age colour, and the Motion chip names the newest rooms",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Reading the house",
+   "16-live-aboard.md#Using it"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_motion.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_house.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "motion ring on trigger: a rising edge rings once, rate-limited, on its room's own floor; never from no reading, and never from a restart's restored state",
+   "room floor glow with age steps: the room's colour and strength at each of the Atlas's steps, each fainter, gone at six hours; the newest sensor in a room wins",
+   "presence hold fill: an occupancy or presence sensor that is on holds the room steady with a flat fill and no frames",
+   "a motion and occupancy pair is one sensor",
+   "sensor model on wall; marker glyph and stuck warning: no reading gives no glow and a dashed ring, and stuck on gives a hatched marker with a warning sign",
+   "detection fan coverage: aimed by the marker's rotation or at the room's middle, with its reach from a range setting, shown on a trigger's flash, on hover, or under the motion lens",
+   "motion lens and focus; hover label text",
+   "motion chip and colour key: the newest rooms in their colours, and a tap on the chip flies to the room",
+   "a tap on a marker opens the sensor's activity calendar through the host; quiet markers hide at the whole house",
+   "a dashed line drops from each badge to where the sensor is; heights slider moves sensor",
+   "a sensor outside any room rings on the ground under it"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0410",
+  "feature": "Window open in the rain: an open window glows blue while it rains or snows, and a line under the Motion chip names it and flies to it",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Reading the house"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/atlas_weather.js"
+  ],
+  "commands": [],
+  "settings": [
+   "atlas_weather_enabled",
+   "atlas_weather_rain_entity",
+   "atlas_weather_condition_entity"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "window open in rain chip and fly to it: the line reads Window open in the rain, the first window's name, and how many more",
+   "wet is the flat Atlas's own decision (the rain sensor, else the weather condition), whether or not the rain is drawn",
+   "it needs the window drawn with its sensor linked, and the Atlas's weather set up",
+   "the glow is cut down with the wall as the camera turns",
+   "the usage report counts house3d_wet_window once"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0411",
+  "feature": "Rain and snow fall outside the 3D house when the Atlas's weather says so, and never inside a room or under a roof (PadSpan Pro)",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Turning it on",
+   "15-the-atlas.md#Outdoor weather",
+   "20-settings-reference.md#Settings → Atlas"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_weather.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/atlas_weather.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "atlas_3d_weather",
+   "atlas_weather_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "rain and snow around the house; rain and snow outside walls only; never over rooms or under roof: each drop's, flake's and splash's whole fall stays clear of every indoor outline",
+   "what falls on a deck lands on it, and with the deck's floor hidden it lands on what is below",
+   "heavy rain splashes: light rain on an 8 degree slant, heavy rain denser and faster on a 17 degree wind with splashes",
+   "snow settling on snowfall warning: snow settles on the roof line, decks and ground on a warning",
+   "same weather decision as the flat atlas: decideAtlasWeather through holdVisual, which holds what showed for two minutes when a reading vanishes",
+   "dry, or Rain and snow off: nothing is built, and the view at rest draws no frame",
+   "the house is kept dry on screen by a mask over each indoor room on a floor that shows",
+   "the view draws rain at most 30 times a second on Low and 60 on High, and snow 30",
+   "reduced-motion still picture: with the browser's reduce motion setting the weather is drawn once, still",
+   "seeded particle spawning with the same budget: a few thousand at most on Low, more on High",
+   "Rain and snow is on by default and follows Outdoor weather, which must be on too; the Show on this screen list has a line for rain"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0412",
+  "feature": "Device codes, class chips and Find active in 3D: the Atlas's code chips show at room scale, a class picked in the drawer fades every other class, and Find active flies to the active device",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Reading the house"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_marks.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "device code chips under placed devices, in the theme's chip colours; none at the whole house; none while codes are hidden",
+   "class chip dimming: with a class picked, every other class fades (its glow, its readout chip, its room's tint) and takes no taps, by the Atlas's own class test; All is as before",
+   "find active device flight: Find active flies to the device that the Atlas picks, a tripped motion sensor first, and shows its floor first when the chips hide it; the card's own button does the same"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0413",
+  "feature": "Markers and names keep clear of each other: after the camera rests, a marker raised on a line and a room's name move to the nearest clear spot",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_raised.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "markers and tags keep clear of words; tag names raised clear of text",
+   "lean aside when looking straight down: a ceiling sensor over its room's name moves clear of the name, within its bounds, and its ring stays on its true spot",
+   "rooms names kept apart: names and chips on each other, the first stays and the next moves up or down",
+   "nothing is worked out while the camera moves; once it stops, once",
+   "asked for real heights, a marker stands at its real height",
+   "at rest: no timer and no frame"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0414",
+  "feature": "Use a light in 3D: a tap switches it with an Undo note, a hold opens its brightness, colour and effects, and a hold then a drag dims it",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Using it"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_use.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "tap a light to switch it; hold for controls; hold then drag to dim; press actions as in the flat atlas",
+   "the same gesture on the same device makes the same calls with the same arguments as the flat Atlas's use surface: a tap, a hold, a hold and drag, a move before the hold, a right button",
+   "undo toast after switching; the light's look flips at once and goes back when Home Assistant refuses",
+   "press ring: at 150ms, filling to the hold, gold once armed; none for a thing with no controls",
+   "hover box with under list: what a click lands on, what is under it, and an Under pick",
+   "a light is pressed where it shows, such as a sconce on a cut-away wall by its glow on the floor; it wins over a chip within its reach; of two floors in line the front one wins",
+   "the Show on this screen list's line Tap a light to switch it, on the Atlas tab: unticked, no light switches there",
+   "the press calls Home Assistant's own light actions from the browser through the host's use api; I did not read which action names it sends"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0415",
+  "feature": "Show on this screen: Lights as buttons, where each light is a round button to see and press from any angle",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_use.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_show.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "lights as buttons overlay: off unless the screen ticks it",
+   "two lights that overlap make one button with their count",
+   "a tap on a sensor, a readout or a lock, or on the floor, goes to their room",
+   "a button stands at the middle of the light's bulbs, else where the light is pressed"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0416",
+  "feature": "Show on this screen: Rooms as light switches, where a tap on a room's floor switches the room's lights together",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_use.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_show.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "rooms as light switches: off unless the screen ticks it",
+   "a hold on the room's floor opens the room's sheet",
+   "a room switched or dimmed from its floor says so, with the way back",
+   "a dark house lights up at the first touch",
+   "Mapping's builder neither lists the line nor changes"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0417",
+  "feature": "Cards in 3D: a tap on a sensor or a reading opens its card, a motion sensor's opens its activity calendar, and a tap on a room's name opens the room's sheet",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Using it"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_use.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "the room's sheet holds every device, All lights on / off, fans, and the room's own scenes and scripts; the sheet is the flat Atlas's",
+   "a floor's badge and a door open the same cards as on the flat Atlas, from the same barrier",
+   "garage door and gate read-only card",
+   "robovac hold card: a hold on the robovac opens its full card",
+   "tag, scanner and person cards",
+   "a device that the Atlas does not know takes no press",
+   "a piece of furniture that is linked to a light acts as the light; one linked to another device opens Home Assistant's own controls for it"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0418",
+  "feature": "Show on this screen: a list beside the compass where each screen ticks what it draws, with Set it up links and Back to house defaults",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Getting around",
+   "18-wall-screens-and-kiosks.md#Wall mode: `/padspan-lights?kiosk=1`"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_show.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [
+   "padspan_ha/telemetry_event"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "show on this screen checklist, grouped: Lights, Light glow, LED strips, Ceiling fans, Scene row, Tap a light to switch it, Lights as buttons, Test emergency lighting button, Rooms as light switches",
+   "Motion sensors, Motion in rooms, Motion reach, Temperature and air, Thermostats, and Leak, smoke, CO and gas alarms (always shown, ticked and greyed)",
+   "Doors, Windows, Garage doors and gates, Locks, Shades, Railings",
+   "Receivers, Beacons and tags, People, Trails (last 30 min), Device codes",
+   "Furniture, Devices in furniture, Furniture from scans, Stairs, Room names, Room outlines, Room chips along the top, Floor outlines, Other floors (faded), Edgecut, Puzzle pieces, Energy, Audio, Robovac, Robovac button, Glass walls, Roof",
+   "Rain and snow, Theme colours, West Coast Forest trees",
+   "a tick is this screen's, kept in the browser under show_<screen> (localStorage keys with the prefix padspan_la3d_); nothing of the house is written",
+   "each line hides what it names and nothing else",
+   "not-set-up lines with set-up links: a line that the house has not set up says so, and Set it up goes there through the host, such as Settings, Atlas, Outdoor weather",
+   "people and tags permission lines: with people off for the house, a tick takes an administrator to the switch, and anyone else is told that an administrator turns it on",
+   "back to house defaults forgets every tick, trails and roof too",
+   "feature tip row in the list; flat map's own list; kiosk wall layout of the list",
+   "the list closes on the x, Escape, a tap elsewhere and the idle flight home",
+   "the usage report gets each count as a word of a closed list"
+  ],
+  "preparation_change": "A line of the list never splits across two columns, on any screen. Upstream kept a line whole on a wall screen only."
+ },
+ {
+  "id": "P0419",
+  "feature": "The scene row on Live Aboard's bottom bar, above its controls",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#The scene row"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/scene_row.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_show.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "lighting scene row under atlas and in live aboard",
+   "the Show on this screen list's line Scene row hides it on this screen",
+   "no scenes: the line says so, and Yes opens the new-scene editor for an administrator; anyone else and a wall screen are told where scenes are made",
+   "the atlas area's row 'The scene row under the map and in Live Aboard: a tile for each Home Assistant scene that sets a placed light and for each one-floor Whole house preset, which a tap runs' holds the row in full"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0420",
+  "feature": "People in 3D: each person stands where their phone or tag is, as their figure or a soft marker, walks to a new place through the doors, sits on a seat, and has a small card on a tap (PadSpan Pro)",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#People",
+   "16-live-aboard.md#Turning it on"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_tracked.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furniture.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/figure_body.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_pieces.js"
+  ],
+  "commands": [
+   "padspan_ha/live_snapshot"
+  ],
+  "settings": [
+   "atlas_3d_people",
+   "atlas_3d_carries"
+  ],
+  "stores": [
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "people and tag read polling: the live snapshot is read through the host no more often than the host says, never under 5 seconds, and never while both layers are off",
+   "each person is found through their phone or tag (its device tracker, or its name), and what is picked under Carries places them whatever the names say",
+   "people walk to tags they carry through doors: into another room through the door, doorway or opening between the two, else square across the middle of the shared wall",
+   "walking speed and turn rate; the figure faces the way it goes; far away, or on another floor, the person is there at once",
+   "sit on sofa or chair: someone who stays by a sofa, a chair or a bench for two reads walks to it and sits, and gets up before they go; seat spots for people",
+   "idle moments on high: on High a person who stands shifts their weight or looks round now and then",
+   "room-only people dimmed: someone known only by their room stands in its middle, nudged apart from another, with room only on their card",
+   "a person with no figure is a soft marker",
+   "tap cards for people: where they are and since when",
+   "at rest: 0 frames",
+   "the usage report holds no figure data"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0421",
+  "feature": "Tags and receivers in 3D: each tag that the Atlas places stands with its name and a ring as wide as its spot is unsure, and each receiver stands at its own height (PadSpan Pro)",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Turning it on",
+   "17-furnish.md#People"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_tracked.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furniture.js"
+  ],
+  "commands": [
+   "padspan_ha/live_snapshot"
+  ],
+  "settings": [
+   "atlas_3d_tags"
+  ],
+  "stores": [
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "scanners and tags in 3d; tags with names and uncertainty ring; scanners as small boxes, or as their look when one is set",
+   "pinned tags in pink: a tag pinned on the map stands at its pin, whatever it reads",
+   "tag and person cards: a tapped tag says its room, when it was seen and which receivers hear it; guest tag cards",
+   "with people on too, one read serves both, and what is someone's is drawn as them and not as a tag too",
+   "a receiver with a look still stands while both layers are off",
+   "the same tags, receivers and people show on the flat Atlas (the atlas area's row 'People, tags and receivers on the flat Atlas...')"
+  ],
+  "preparation_change": "A pinned beacon is a pink dot in Live Aboard, as on every map. Upstream drew pinned and unpinned beacons alike."
+ },
+ {
+  "id": "P0422",
+  "feature": "Views: Trails, last 30 min, a fading ribbon on the floor for where each person and tag went",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/people_trails.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_tracked.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js"
+  ],
+  "commands": [
+   "padspan_ha/traceback_get"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.traceback"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "live aboard people trails; trails ribbons; trail reads; trails fade by age",
+   "Traceback's frames become each thing's runs: only the last half hour, broken on a floor change or a long silence, one point kept for a still spot, a run of one point dropped, none for a room-only thing",
+   "the newest part is opaque and the oldest faint, and each thing has its own colour",
+   "off by default, and then Traceback is never read",
+   "on: read once with padspan_ha/traceback_get, and again no sooner than 60s later; a floor that does not show hides its trails",
+   "the choice is this screen's, kept in the browser; with people and tags off, the trails go"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0423",
+  "feature": "The robovac in 3D: it is drawn under its name with a badge for how far the clean has got, in percent",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#The robovac's map on a floor with rooms"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_tracked.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_use.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js"
+  ],
+  "commands": [
+   "padspan_ha/robot_fleet"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "robot vacuums with percent badge; robot vacuum drawn with percent badge",
+   "robovac hold card: a hold opens its full card",
+   "the atlas area's rows 'Clean progress: the card's status line, a badge beside the robovac's icon on the map and its name in 3D say how far the clean has got, in percent' and 'The robovac drawn on the Atlas under its name while its live position is on...' hold the feature in full"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0424",
+  "feature": "On the sidebar's Live Aboard: the People chip, which counts who is home and steps through them, and Follow, which keeps the camera on a person as they walk",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "18-wall-screens-and-kiosks.md#Live Aboard on a wall"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_tracked.js"
+  ],
+  "commands": [],
+  "settings": [
+   "atlas_3d_people"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "people chip: such as 4 home; each tap goes to the next person, with their floor at the top",
+   "follow person with glide: Follow keeps the camera on someone as they walk, on the capped clock, and a touch lets go",
+   "director and wall panel; wall panel and people follow",
+   "with nothing moving: no frames and no timer"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0425",
+  "feature": "Show people and Show tags & receivers: two switches for the map and Live Aboard, in Settings and in Live Aboard's Views menu (PadSpan Pro)",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Turning it on",
+   "17-furnish.md#People",
+   "20-settings-reference.md#Settings → Atlas"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "atlas_3d_people",
+   "atlas_3d_tags"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "show people and show tags switches for administrators: an administrator's tap in the Views menu saves the setting, and anyone else sees it on or off",
+   "with Live Aboard on, Settings shows each switch's state and the button Open Live Aboard, with the words Switch it in Live Aboard: Views",
+   "with Live Aboard off, the two switches stand in Settings, because people and tags show on the flat map too",
+   "both are off by default"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0426",
+  "feature": "The director: on the sidebar, Live Aboard flies to a doorbell that rings, a door that opens, a sensor that goes off or an alarm, shows a card with a camera's snapshot, then goes home (PadSpan Pro)",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#16. Live Aboard",
+   "20-settings-reference.md#Settings → Atlas"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_director.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "atlas_3d_director",
+   "atlas_3d_director_people"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "fly to doorbell, door, motion, alarm events: Settings lists what may fly the view (Fly to when it goes off), each with an optional camera",
+   "camera snapshot on the card, through Home Assistant's camera proxy link",
+   "what counts as going off is set for each kind, and the first look never does",
+   "return to home view after the hold",
+   "touched a short time ago, someone followed, or the view busy: the card alone, with no flight; touched while the card is up: no return home",
+   "arrived home and went into room cards: a person or a tag picked under Fly to when they arrive, when they go into a picked room or arrive home, once for each cooldown of 2 minutes, never over another card",
+   "with no triggers, or off the sidebar: no timer, and nothing is looked at"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0427",
+  "feature": "Edit: the 3D editor's draft, where nothing is stored until Save, with Undo, Redo, Discard and Done (PadSpan Pro)",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Building: doors, windows, heights and strips"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_edit.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_draft.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/ws_house3d.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/unsaved.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js"
+  ],
+  "commands": [
+   "padspan_ha/house3d_edit",
+   "padspan_ha/house3d_get"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "3d editor draft with undo and redo; undo, redo, save and discard of the 3d file",
+   "a change is one Undo step, a slider's drag is one step, Discard can be undone, and a new change clears Redo",
+   "3d file load and save; 3d editor save: Save sends only what changed, each key with its entry or null, in one call; then the file is the saved one and the history starts again",
+   "a refused save keeps the draft and says why; nothing changes the draft while a save is in flight",
+   "keyboard shortcuts ctrl+z, ctrl+y, escape, delete, never while a person types in a box",
+   "unsaved changes prompt: Done asks first when something is not saved; unsaved edits prompt on leaving, in the view, when the screen wants to leave 3D",
+   "unsaved draft survives screen switch: Map picked in another tab keeps the draft and Edit open for the return to 3D",
+   "a 3D file that cannot be read, or a newer PadSpan's file, is drawn, and Edit is unavailable and says why",
+   "Edit sits in Mapping, Atlas builder, in Live Aboard, for those who may place lights; with Enhanced security the save is an administrator's",
+   "the file is read tolerantly: what the editor cannot read is left out of the view and stays in the file",
+   "the editor also hosts the tools Furnish, Strip and Plans"
+  ],
+  "preparation_change": "A reload cannot lose an unsaved draft without a warning: the browser asks first in Edit and in Furnish (views/unsaved.js). Upstream registers no beforeunload handler in its panel code."
+ },
+ {
+  "id": "P0428",
+  "feature": "Edit: Door, Window and Doorway, drawn along a wall by a press and a drag or by a tap on its two ends, with the length in 5cm steps",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Building: doors, windows, heights and strips",
+   "16-live-aboard.md#When something's off"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_edit.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_draft.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/house3d_store.py"
+  ],
+  "commands": [
+   "padspan_ha/house3d_edit"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "door, window, doorway drawing on walls; door, window and doorway drawing on wall runs; add opening by two taps; length label",
+   "the view looks straight down while a tool is picked",
+   "wall runs: a wall split by a barrier, or two rooms' edges in line, is one run; a corner ends it; a point snaps onto its run and never past an end",
+   "a line stops at a corner, where another wall meets it, and at a door or window that is there already, sensor ones included; a start inside one is refused",
+   "widths: a window 0.3m or wider, a door 0.6m or wider; a switch to door that is too narrow is refused; the ends are kept to the millimetre",
+   "opening heights under ceiling: 0 up to the floor's ceiling; a door is 2.03m by default and never under 0.5m",
+   "drawing on one floor never lands on a wall of the floor below seen through it, and the opening is saved on the floor picked",
+   "door swing arcs: a door that swings shows its swing while the editor is open, and a sliding door none",
+   "a doorway's id is doorway_ and 8 hex digits; it is checked as an opening with no door in it"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0429",
+  "feature": "Edit: an opening's sheet, with a door's height, Type, hinge, swing, Shown and Follows, a window's Sill and Head, a doorway's Over it, a drag of an end to change the width, and Delete",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Building: doors, windows, heights and strips",
+   "17-furnish.md#Furniture from the robovac's map"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_edit.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_draft.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/door_types.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js"
+  ],
+  "commands": [
+   "padspan_ha/house3d_edit"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "door type sheet and follows; door type, hinge, swing, slide, face, glass, panel count",
+   "door sheet options and last-moved text; a guess of the door type as the first value",
+   "follows a sensor or cover: a door sensor, a garage sensor, or a cover, so the door opens and shuts as that does",
+   "shown open, ajar, shut, for a door with no sensor",
+   "window sill and head sliders: the head stays above the sill; a drag of the Sill moves the window in place and the walls are built once at the end",
+   "end drag to change width; drag end with overlap stop: a drag of an end skips its own opening and stops at the next one",
+   "each slider reaches exactly as high as the view draws",
+   "Over it, for a doorway: Wall, or Nothing: an opening",
+   "a barrier of the map takes an override for its hinge, swing, sill and head, which reaches the drawing and the swing",
+   "Delete removes the picked door or window, and the Delete key does the same"
+  ],
+  "preparation_change": "A door's sheet can give the door its own colour, #rrggbb."
+ },
+ {
+  "id": "P0430",
+  "feature": "Doors and windows drawn in 3D go with their room when Mapping, Layout moves or reshapes it and Save corrections is pressed",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Building: doors, windows, heights and strips"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_draft.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/ws_house3d.py"
+  ],
+  "commands": [
+   "padspan_ha/house3d_get",
+   "padspan_ha/house3d_edit"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "opening carry when a room edge moves; openings follow rooms edited in layout",
+   "an opening that cannot go with its edge is left where it was, and the message says how many",
+   "it runs only after the corrections are saved"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0431",
+  "feature": "Edit, Heights: tap a device and set its height with the slider or a spot for its kind, Reset to default, and What is this? for a light's kind",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Building: doors, windows, heights and strips",
+   "16-live-aboard.md#When something's off",
+   "15-the-atlas.md#Placing devices"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_edit.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_draft.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/atlas_heights.js",
+   "custom_components/padspan_ha/ws_fabric.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_marks.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_motion.js"
+  ],
+  "commands": [
+   "padspan_ha/fabric_light_height_set",
+   "padspan_ha/house3d_edit"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric",
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "height slider with kind spots: Ceiling, Corner, High on the wall, Switch height, Table, Floor and others, as fit each device kind",
+   "heights saved to placement records; heights saved to the right store: a placed device's height goes to its record with the height command only, and a device with no record yet keeps its height in the 3D file (heights_set)",
+   "the record's height is read first, then the 3D file's, then the kind's default; Default chosen beats the file's height",
+   "Reset to default clears the record's height",
+   "Undo and Discard before Save send nothing; a height and a kind in one Save make both writes",
+   "a refused height save is said plainly and nothing is saved; when the file's part fails after the heights went in, the rest stays to save again",
+   "what is this light kind picker: it sets what a light is drawn as (a pot light, a pendant, a lamp), Save sends it, and PadSpan's guess takes it back",
+   "a height that Auto position cleared never comes back from the 3D file",
+   "a tag over a light: the light's height sheet still opens",
+   "a drag of a light's or a readout's Height moves it in place, and it is built once at the end",
+   "these are the same heights as the Atlas builder's Height row and Heights list (views/atlas_heights.js), which the mapping area's row 'Atlas builder tab: place a light or another device where it really is...' names"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0432",
+  "feature": "Edit, Heights: Move it, which puts a placed device at a tap on its floor, with boxes for its place, turn and size by number, a drag over the floor, and the wheel to turn and scale it",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_edit.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/ws_fabric.py"
+  ],
+  "commands": [
+   "padspan_ha/fabric_light_position_set"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "heights tool and move it; move it, drag device on floor, numeric place boxes",
+   "Move it: the button reads Tap its new place, the next tap on this floor is the place, and it is saved at once",
+   "the boxes: x and y in metres, the turn in degrees, the width and the length in cm; each is saved at once through the host, which sends the placement record with the one value over it and leaves the height alone",
+   "a device that can be placed is dragged over its floor, and a press that stays still still picks it",
+   "wheel turn and scale: the wheel over the picked device turns it by 5 degrees a step, and Ctrl with the wheel scales it by 10% a step",
+   "Put it back undoes the last move, and Undo takes a placement step when it was the last thing done",
+   "a tap on another floor is refused: a device changes floor on the flat map",
+   "a move is not part of the editor's Save or Discard: its place is the map's own"
+  ],
+  "preparation_change": "Move it by a tap is upstream's. The number boxes, the drag over the floor, and the wheel's turn and scale are the fork's. CHANGELOG_FORK.md does not list them: the fork's commit 9c6fc55a6 added them with tests/test_edit_place_boxes.py."
+ },
+ {
+  "id": "P0433",
+  "feature": "Edit, Strip: lay out where an LED strip, a valance, a cove or a string of lights runs, by a draw along the walls or Round this room, Under, Behind or Top edge of a piece, or Along a rail, with its height and the way it shines",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Building: doors, windows, heights and strips"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_strip.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_runs.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_edit.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_draft.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_house.js",
+   "custom_components/padspan_ha/house3d_store.py"
+  ],
+  "commands": [
+   "padspan_ha/house3d_edit"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "strip tool: pick a light; Lights to lay out lists the lights, strips first",
+   "draw a run along walls: a press on a wall and a drag, and the run follows the wall round the corner, with the length and the next corner shown; or tap points and double-tap to end a run; a tap off any wall is a free point",
+   "round this room with door gaps: a closed loop with a gap of wire only at each door lower than the run, none over a door for a cove, and at windows only when asked",
+   "under, behind, top of a piece; round a piece: a run on a piece moves and turns with it, and when the piece is removed the run stays where it was in the same Undo step",
+   "along a rail; continue from another light's run",
+   "height chips and cm entry: Toe-kick, Counter, Under cabinets, Valance, Cove, Ceiling edge, or typed centimetres for the run or one point; snap heights to chips and piece edges",
+   "drag a point or height handle; arrow keys raise or lower the run by 1cm and 10cm",
+   "face direction: which way it shines",
+   "string-light swag and spacing: the swag is a catenary and a bulb stands at each spacing along the wire",
+   "tap run to add a point; delete point; Remove run puts the light back to PadSpan's guess",
+   "strip tool run validation: 2 to 64 points, each stretch at least 5cm, at most 100m in all, and the editor checks the server's rules first, so Save never fails on them; tidy",
+   "one continuous tape for each run, mitred so the corners close, with its light for each face and each stretch, and unlit gaps",
+   "Heights on a light laid out with Strip opens the Strip tool, and a change of the light's kind keeps the run"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0434",
+  "feature": "Edit, Plans: the button that opens the experimental Plans tool in the 3D editor, where kept suggestions go into the editor's draft",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#Building from your plans with an AI (experimental)",
+   "19-ai-features.md#What it can do"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_edit.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_draft.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_plans.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js"
+  ],
+  "commands": [
+   "padspan_ha/plan_ai_commit",
+   "padspan_ha/plan_ai_plans",
+   "padspan_ha/plan_ai_status"
+  ],
+  "settings": [
+   "ai_plans_enabled",
+   "ai_plan_build_enabled"
+  ],
+  "stores": [
+   "padspan_ha.house3d",
+   "padspan_ha.plan_ai"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "plans tool button; plans tool entry: the button comes only with the host's word",
+   "plan items pending commit; plans suggestions accepted into the draft: New is a draft step, sent to nothing, undone like any other",
+   "Save sends the plan AI's one writer first (plan_ai_commit), then the person's own edit; a refusal comes back and touches nothing",
+   "when the commit stands and the other edit is refused, both are said, and the commit is not undone",
+   "plans tool vetting map quiet mode: the tool hides the live parts of the house, a real alarm still shows, and what it hides comes back when the tool closes",
+   "plans list without a 3d view, when the browser has no WebGL",
+   "the mapping area's rows 'Add data via plans (experimental): Live Aboard's Plans tool...', 'Build from plans (experimental), Line up plans...' and 'Build from plans (experimental), Rooms from plans...' hold the tool's three tabs and the AI's reads; those rows are unknown there, because only a real AI Task can show what a read gives"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0435",
+  "feature": "Mapping, Furnish: a tab beside the Atlas builder that opens the 3D house in the furniture tool, with Build, Save, Undo and the flows (PadSpan Pro, Live Aboard on, Advanced mode)",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#17. Furnish",
+   "B-every-screen-and-tab.md#Appendix B. Every screen and tab"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furnish.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_edit.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/unsaved.js"
+  ],
+  "commands": [
+   "padspan_ha/house3d_get",
+   "padspan_ha/house3d_edit"
+  ],
+  "settings": [
+   "atlas_3d_enabled"
+  ],
+  "stores": [
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "furnish opens edit at furniture tool: no Door, Window or Heights there, and Build lists the builders' kinds",
+   "furnish plan beside 3d: the plan stands beside the 3D view, and Build with only the plan showing puts the piece in the middle of the plan",
+   "flows: photo, library, import, people; a flow whose module is not there has no button; the x and leaving Furnish end a flow",
+   "nothing is stored until Save: one call with the whole draft, each piece whole; one Undo for each step",
+   "a card rebuild in the middle of an edit keeps the draft, the pick and the camera",
+   "left with nothing unsaved, Furnish ends Edit; unsaved work stays for the return",
+   "the tab shows only outside Basic mode, with Live Aboard on, at the Pro tier",
+   "the bars never hide in Furnish, and the roof, the room chips and the room panel are off there",
+   "the usage report counts the pieces placed from the robovac's map at Save"
+  ],
+  "preparation_change": "A reload cannot lose an unsaved Furnish draft without a warning: the browser asks first (views/unsaved.js)."
+ },
+ {
+  "id": "P0436",
+  "feature": "Furnish, Build: add a piece of furniture or a device from the menu, placed in the room under the view's centre, with its own sliders and colours",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Adding a piece"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furnish.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furniture.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_pieces.js",
+   "custom_components/padspan_ha/live_aboard_builders.json",
+   "custom_components/padspan_ha/house3d_builders.py",
+   "custom_components/padspan_ha/house3d_store.py"
+  ],
+  "commands": [
+   "padspan_ha/house3d_edit"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "build menu; furniture catalogue and build menu: 36 kinds in the menu's order, each with a group, a category, its parameters, sizes and colours (live_aboard_builders.json)",
+   "a new piece stands on the top floor that shows, in the room under the view's centre, on the floor, picked, facing into the room and away from its nearest wall",
+   "with two floors at the same height, it goes on the one under the view's centre",
+   "each piece is a recipe: kind, params, colors and size; ids are fur_ and 8 hex digits",
+   "tolerant recipe reading: clampRecipe keeps unknown keys, clamps numbers, fixes bad choices and colours, and never refuses",
+   "fall back to a coloured box for an unknown kind",
+   "finishes made in code: wood grain, fabric, brushed metal, gloss",
+   "what a piece made is freed when the piece goes, and a shared look only when no piece uses it",
+   "the server keeps the same lists and clamps a recipe the same way (house3d_builders.py); at most 1000 pieces"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0437",
+  "feature": "Furniture kinds, seating: sofa, chair, bench and ottoman, with a sofa's Sectional as straight, an L or a U",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Adding a piece"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furniture.js",
+   "custom_components/padspan_ha/live_aboard_builders.json",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_pieces.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "sofa and sectional: seats (1 to 4), arms, seat height, legs, back cushions, Sectional (straight, L with its return on the left or the right, U), Main part depth and Return width",
+   "sectional sofa sizes: a sofa can be up to 5m wide and 3m deep; a sofa placed before this stays straight",
+   "seats never reset a sectional, and an L that is turned keeps its size",
+   "chair: style, seat height, cushion, arms",
+   "bench: seat, legs, shelf",
+   "ottoman: shape, legs, tufted",
+   "the seats of sofas, chairs and benches are where a person's figure sits"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0438",
+  "feature": "Furniture kinds, rooms: bed, table, desk, dresser, shelf, wardrobe, nightstand, TV, lamp, rug and plant",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Adding a piece"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furniture.js",
+   "custom_components/padspan_ha/live_aboard_builders.json"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "bed, crib and bunk bed: size, headboard, footboard, base",
+   "tables, chairs, desks, dressers, nightstand, bench, ottoman: a table's shape, legs, top thickness and apron; a desk's legs, drawers and back",
+   "dresser: fronts, columns, rows, base, handles; shelf: style, shelves, books, back; wardrobe: style, doors, drawers, handles, mirror; nightstand: fronts, rows, base, handles",
+   "tv and media unit with a screen that can glow: screen size in inches, unit, mount",
+   "lamps that glow: style, shade, base",
+   "rugs (plain, border, stripes, fringe): shape, pattern, fringe; a rug never gives a fit warning",
+   "plants and trees incl. christmas tree: style, pot"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0439",
+  "feature": "Furniture kinds, kitchen and bathroom: base, wall and tall cabinets, sink, hob or cooker, dishwasher, fridge, toilet, basin, bath and shower",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Kitchens and bathrooms"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furniture.js",
+   "custom_components/padspan_ha/live_aboard_builders.json",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_pieces.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "kitchen run and fixtures: base cabinet (fronts as doors, drawers, or a drawer over doors; worktop; handles), wall cabinet, tall cabinet (with an oven, or an oven and a microwave), sink (one or two bowls), stove (style, hob), dishwasher, fridge",
+   "each base unit has its own worktop, so a row of them reads as one; a base cabinet can be up to 7m long and 1.6m deep, for a counter run or an island",
+   "bathroom fixtures: toilet (mount), basin (on a vanity, a pedestal or the wall; one or two basins), bath, shower",
+   "a sink's or a basin's Height goes up to the top of its tap, so its worktop is level with the cabinets beside it and it fits under a sill as high as its worktop",
+   "a wall cabinet goes up with Height in room at 1.45m and a drag to the wall, or with Hang on wall"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0440",
+  "feature": "Furniture kinds, devices: washer, dryer, robovac dock, radiator, fan, speaker, mower dock, car and car charger",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Adding a piece",
+   "17-furnish.md#A piece that's a real device"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furniture.js",
+   "custom_components/padspan_ha/live_aboard_builders.json"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "washer and dryer that shake when running: a washer's loading, a dryer's door",
+   "robovac and mower docks with the machine parked: a dock's kind and its robot, a mower dock's roof",
+   "car charger, radiator that warms, fan that spins, speaker that pulses",
+   "cars (sedan, hatch, suv, pickup) with a charge-port light",
+   "each has the live parts that its kind needs, which a linked device drives"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0441",
+  "feature": "Furniture kind Box: a plain box of any size, whose Shape can be corner, a triangle seen from above for a mass that fills a room's corner",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Adding a piece"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furniture.js",
+   "custom_components/padspan_ha/live_aboard_builders.json"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "the kind other, with the one parameter shape",
+   "the corner shape serves a corner fireplace; a turn puts its square corner in the room's",
+   "an unknown kind, and a kind that no builder has in an import, is a box of its size"
+  ],
+  "preparation_change": "A Box can take a corner shape, a triangle seen from above. Upstream's Box was always a plain box."
+ },
+ {
+  "id": "P0442",
+  "feature": "Furnish, Build, Room sets: furnish a whole room in one tap as Kitchen one wall, Kitchen L-shaped, Bathroom, Bedroom, Living room, Dining room or Office",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Room sets"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_pieces.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furniture.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furnish.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "room sets (one tap furnishes a room); room set layout: kitchen, bathroom, bedroom, living, dining, office",
+   "the set goes into the room in the middle of the view",
+   "pieces go along the walls with their backs flush, inside the room, clear of doors' swings and each opening's way and of what is there already; each wall is tried and the one that fits the most is kept; an odd room's other walls are used",
+   "sink under window: a sink or a basin goes under a window that its row passes; the wall cabinets hang over the base units",
+   "l-kitchen run closing: an L-kitchen's corner is closed",
+   "a piece with no room is left out, and the message says how many",
+   "one Undo takes the whole set away"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0443",
+  "feature": "Furnish, Build: the starter set, ready-made pieces that are offered with no library and no network",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furniture.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_library.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furnish.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "starter set; build menu with starter set and room sets; starter set offline",
+   "the preview's sofa and bed lead the starter set, and each places with its recipe",
+   "the library flow searches the starter set in the page when the shared library is off or does not answer"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0444",
+  "feature": "Furnish: move a piece by a drag across the floor, where its back snaps to the walls and two short lines show the distance to the nearest walls, or by the arrow keys and the bracket keys",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Moving and setting a piece"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furnish.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_pieces.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_edit.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "drag piece with wall snap: one finger drags it across its floor at its height; within 0.25m of a wall at any angle its back goes flush and it turns to the wall, only where the wall is solid for the piece's whole height",
+   "one Undo takes the whole drag back",
+   "wall-gap measure lines while moving; wall gap labels in metres: from each side straight out to the first wall's face, the nearer on each axis; let go, they go; a nudge shows them",
+   "arrow-key nudge and bracket-key turn with one undo per burst: the arrows move it 1cm, with Shift 10cm, the way the view is seen; [ and ] turn it 15 degrees, with Shift 1 degree; never while a person types in a box",
+   "a piece hidden under the floor above is not picked, and a press there pans"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0445",
+  "feature": "Furnish: a piece's panel, with its label, size, its builder's settings, colours, Turn, Floor up and down, Height in room, exact X, Y, Height and Angle, Stand on what's under it, Hang on wall, Duplicate and Delete",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Moving and setting a piece"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furnish.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_pieces.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furniture.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "piece panel with sliders and colours; piece panel with size, colour, turn, floor, height, duplicate, delete",
+   "Turn in 15 degree steps, onto the steps from a slanted wall",
+   "floor up and down: the piece goes to the nearest floor above at the same x and y, under that floor's ceiling, and the host's floor chips follow; each button is off at the top or the bottom floor",
+   "Height in room: 0 up to the ceiling less the piece's own height, in 0.01m steps, drawn as it moves; On the floor puts it back",
+   "typed position fields; exact x, y, height, angle: each typed value is one Undo, and a blank changes nothing",
+   "stand on / hang on wall / move to floor: Stand on what's under it puts a lamp onto the table that it is over, never onto what hangs above it",
+   "Hang on wall puts the piece's back flat on the nearest wall that is solid there, its middle at the height asked, facing out, under the ceiling; never on a window's glass or a doorway; Enter in the height box hangs it",
+   "duplicate and delete: Duplicate makes a new piece with a new id, not linked; each is one Undo",
+   "Share, This is a device and Size to the robovac map also sit on the panel, each in its own row of this list"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0446",
+  "feature": "Furnish: fit warnings on a piece that does not fit, such as through a wall, in another piece, or in a door's swing",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Moving and setting a piece"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_pieces.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furnish.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "fit checks; fit check warnings text; fit warnings: a warning on the piece's panel and an amber outline, never a block",
+   "into a wall; overlapping another piece (a lamp on a table is fine); in a door's swing; before a dresser's front or a bed's side; taller than a window's sill in front of it",
+   "a rug never warns",
+   "a sink under a window whose sill is over its worktop gives no warning, and a 1.2m tall cabinet there does"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0447",
+  "feature": "Furnish, Build, House, Stairs: a staircase with its Shape, Style, Rail and the floor that it goes up to, which opens a hole in that floor",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Stairs"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furniture.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furnish.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_storey.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_pieces.js",
+   "custom_components/padspan_ha/house3d_store.py"
+  ],
+  "commands": [
+   "padspan_ha/house3d_edit"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "stairs builder entry; stairs placement; stairs shape, turns, rail, floor reach",
+   "stairs: straight, l, u, two and three landings (round an open well)",
+   "closed, open, treads and floating styles",
+   "rails with balustrade, topless and single bar; Rail is None until a person picks Both, Inside or Outside",
+   "the stairs' height is the gap up to the floor that they reach, and the steps reach it for straight, L and U",
+   "stair openings: the opening is cut from the tiles of the floor reached and from its storey's floor",
+   "the server checks the shape, the turn, the floor reached, a footprint of at least 0.5m each way and a rise in range",
+   "stairs are a piece with the recipe kind stairs, which is not in the Build menu's list of 36 kinds",
+   "the Show on this screen list's Railings line takes a stair's rails too",
+   "From a file: Import brings a Sweet Home 3D staircase and a RoomPlan scan's stairs in as stairs"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0448",
+  "feature": "Furnish, Build, House: Stairs in stair rooms, a first guess of a staircase for each room that is named for stairs, has none yet and has a floor above",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Stairs"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_pieces.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furnish.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "stairs guess from a stair room: a room named Stairs, Stairwell, Staircase or Stair hall, and the like in French, German and Dutch; never upstairs or downstairs",
+   "a long stair room holds a straight flight against its long wall, with no rail until one is chosen",
+   "a square stair room holds a U, or two landings round a well when the U is too short",
+   "the guess is sized to the room, and the menu line shows the number of such rooms"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0449",
+  "feature": "Furnish, Build, House: Read stairs off the plans (AI), the button in Furnish that adds the stairs the AI finds, unsaved",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Stairs",
+   "19-ai-features.md#What it can do"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furnish.js",
+   "custom_components/padspan_ha/ws_house3d_stairs.py"
+  ],
+  "commands": [
+   "padspan_ha/house3d_stairs_plans",
+   "padspan_ha/house3d_stairs_read"
+  ],
+  "settings": [
+   "ai_stairs_enabled",
+   "ai_plans_enabled",
+   "atlas_3d_ai_task_entity"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "ai stairs from plans; stair placed from a plan: each stair that the read finds goes into the draft as a first guess",
+   "a plan is sent to the AI only at the press",
+   "a plan read that worked is never counted failed, and one that failed says so",
+   "the mapping area's row 'Stairs from your floor plans: Furnish's Read stairs off the plans (AI), where the AI Task looks for the stairs on each placed floor plan and adds what it finds, unsaved' holds the feature in full, and marks it unknown"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0450",
+  "feature": "Furnish: This is a device, which links a piece to a Home Assistant entity so that the piece behaves like it (a lamp glows, a TV lights up, a fan turns, a washer shakes, a robovac leaves its dock, a radiator glows)",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#A piece that's a real device"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_devices.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furnish.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_use.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furniture.js"
+  ],
+  "commands": [
+   "padspan_ha/house3d_edit"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "link piece to device: an entity is picked, its registry id comes from Home Assistant, and the panel shows linked; Unlink",
+   "lamp glow, tv, fan, washer, speaker, robot dock, radiator, charge: a lamp with its light (on, off, colour, level, or a plug behind it), a TV with its media player, a fan with its speed, a washer that runs (on, a word, or watts), a robovac or a mower that cleans or is docked, a radiator that heats, a car or a charger that charges",
+   "a lamp glows in its light's colour, and the light's own fixture steps aside",
+   "the robovac goes round on High and waits beside its dock on Low; the washer shakes on High only",
+   "a renamed entity is followed by its registry id; a deleted one shows Unlinked on the piece, and the piece stays (unlinked badge)",
+   "emergency light outline: while the emergency lighting test runs, its lights are outlined",
+   "a press on a linked piece is its device: the Atlas's own target for a light, and Home Assistant's own controls for a device that the Atlas has no marker for",
+   "at rest: 0 frames; a floor that the chips hide costs none",
+   "a washer can be linked to the sensor that says it runs"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0451",
+  "feature": "Furnish: Floors and walls, a room's panel for its floor material and colour, its wall colour, one wall's own colour, and the floor's outside wall colour",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Floors and walls"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_finish.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furnish.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/house3d_store.py"
+  ],
+  "commands": [
+   "padspan_ha/house3d_edit"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "floor and wall finish panel: a tap on a room's floor with no piece picked opens it; a tap on another room switches to it; a tap outside the house closes it",
+   "floor materials and colours per room: As drawn, Wood, Light wood, Tile, Stone, Carpet or Concrete, each with its own colour and its planks or joints, laid square to the room's longest wall; Its colour sets the floor's own colour",
+   "on High, wood, tile, stone and concrete have a sheen; shiny floors",
+   "wall colours per room and per wall: the inside face of the room's walls only, and the other side of a shared wall keeps the next room's colour",
+   "One wall a colour of its own: the walls are listed by number and length, and a row pointed at outlines its wall",
+   "outside wall colour per floor",
+   "As drawn beside any colour takes it back",
+   "each choice is one Undo, and one Save sends rooms and floors",
+   "they show in Classic and Studio and in the Atlas's look with Showcase off; a Showcase theme keeps its own colours",
+   "a PadSpan backup carries them and a restore brings them back",
+   "the usage report gets counts only, never a room or a colour"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0452",
+  "feature": "Furnish, Floors and walls: Read the floor from a photo, where the AI Task says what the floor is made of and its colour, and sets both",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Floors and walls",
+   "19-ai-features.md#What it can do"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furnish.js",
+   "custom_components/padspan_ha/ws_house3d_photo.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_finish.js"
+  ],
+  "commands": [
+   "padspan_ha/house3d_from_photo"
+  ],
+  "settings": [
+   "ai_photos_enabled",
+   "atlas_3d_ai_task_entity",
+   "atlas_3d_ai_task_backup_entity"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "floor from photo: a person takes or picks a photo of the room's floor",
+   "the photo is made small in the browser first, sent once, and kept nowhere",
+   "any AI Task that Home Assistant has can read it, a local one or a cloud one",
+   "a room's floor colour read and drawn",
+   "the read counts in the AI usage of Settings, AI (the mapping area's row 'Settings, AI: Every read PadSpan sent to your AI this month...')"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0453",
+  "feature": "Furnish, From a photo: photograph a real piece and the AI Task fills in its kind, style, colours and sizes, after one real measurement",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Adding a piece",
+   "19-ai-features.md#What it can do",
+   "19-ai-features.md#What is read, and where it goes"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_photo.js",
+   "custom_components/padspan_ha/ws_house3d_photo.py",
+   "custom_components/padspan_ha/house3d_builders.py",
+   "custom_components/padspan_ha/live_aboard_builders.json",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furnish.js"
+  ],
+  "commands": [
+   "padspan_ha/house3d_from_photo"
+  ],
+  "settings": [
+   "ai_photos_enabled",
+   "atlas_3d_ai_task_entity",
+   "atlas_3d_ai_task_backup_entity"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "ai task check: with no photo the command says which AI Task would read it (reading status with no photo); local or cloud note",
+   "photo take or pick; the browser shrinks the photo, which drops its metadata; the photo is sent only by Read it, once for each press, with the kind when one was picked",
+   "quick first look: the AI names the piece first, then reads that kind's details",
+   "one real measurement: the AI's size is taken only when it is sure of all three; one typed size scales the other two by the photo's proportions; a typed size reads in m, cm or mm and is clamped; keep the builder's",
+   "a bad answer goes to couldn't read it with the kind kept; no AI Task goes to the explanation; Build instead",
+   "ai photo step clamps: the server asks for a builder's own settings as Home Assistant's field list and clamps the answer exactly as the builders' clampRecipe does; garbage, an empty answer or a failed AI Task is a plain couldn't read it, never an error",
+   "photo temp file hygiene: the photo is a file only during the call, and it is removed whether the call worked, failed, timed out or was cancelled; never stored, never logged",
+   "main and backup ai task; backup ai task failover",
+   "ai credit tracking: each read counts in the AI usage of Settings, AI (the mapping area's row 'Settings, AI: Every read PadSpan sent to your AI this month...')",
+   "refused while off, below the tier, with no AI Task, and on Home Assistant older than 2025.8, with nothing sent",
+   "it calls Home Assistant's action ai_task.generate_data with the photo as an attachment",
+   "Furniture from a photo can be switched off in Settings, AI (ai_photos_enabled); the mapping area's row 'Settings, AI: Your AI, with the AI Task and the Backup AI task...' holds those controls"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0454",
+  "feature": "Furnish, Library: browse, search, filter and sort the furniture that other PadSpan houses shared, place a piece, and report one (Shared library on, PadSpan Pro)",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Adding a piece",
+   "24-privacy.md#The shared furniture library",
+   "20-settings-reference.md#Settings → Atlas"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_library.js",
+   "custom_components/padspan_ha/house3d_library.py",
+   "custom_components/padspan_ha/ws_house3d_library.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furnish.js"
+  ],
+  "commands": [
+   "padspan_ha/house3d_library_search",
+   "padspan_ha/house3d_library_get",
+   "padspan_ha/house3d_library_report",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "atlas_3d_library"
+  ],
+  "stores": [
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "furniture library browse, search, filter and sort: each filter and each sort reaches the wire; colour families and size classes for each kind are worked out in the page",
+   "fits-here filter: Fits here keeps the pieces that fit the room in the view",
+   "place from library: the piece's recipe goes into Furnish's draft, and the library counts the placing as an anonymous +1",
+   "report a piece: the piece, a reason and this house's random prefix of 6 hex digits, and nothing else",
+   "the switch Use the shared furniture library, in Settings, Atlas, Live Aboard, is an administrator's; off, Live Aboard never contacts the library, and each command is refused",
+   "the library off or unreachable: Furnish still works from the built-in kinds and the starter set, and it is said plainly",
+   "the library is PadSpan's server at https://padspan.traks.ca/api/furniture_library.php, the only server that this feature calls, with a timeout of 8s",
+   "results never carry an owner token",
+   "the terms are shown read-only in the flow"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0455",
+  "feature": "Furnish, Share: share a piece's shape, sizes, colours and details to the library after the terms are accepted, send new details for it later, and withdraw each shared piece from Settings",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Sharing a piece",
+   "24-privacy.md#The shared furniture library"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_library.js",
+   "custom_components/padspan_ha/house3d_library.py",
+   "custom_components/padspan_ha/ws_house3d_library.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/house3d_store.py"
+  ],
+  "commands": [
+   "padspan_ha/house3d_library_share",
+   "padspan_ha/house3d_terms_accept",
+   "padspan_ha/house3d_library_withdraw"
+  ],
+  "settings": [
+   "atlas_3d_library"
+  ],
+  "stores": [
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "share with terms and details sheet: the terms are accepted once, in the version that the screen showed; sharing needs the terms and browsing does not",
+   "a share carries only the recipe's keys (kind, builder settings, colours, width, depth, height), its details sheet and its bookkeeping; never where the piece sits, its name in the house, the device that it is, a photo or a figure",
+   "share sheet validation rules; details sheet validation and privacy filter: a missing required detail stops the share, and a title with an email address, a phone number, a street address or a link is refused before anything is sent",
+   "the sheet is prefilled from the builder, or tidied from an AI's answer",
+   "update shared piece: new details for a shared piece go as an edit",
+   "queued shares sent later: with the library unreachable the share waits (pending_shares) and goes at the next successful fetch; a share is written here before it is sent, so an answer lost on the way still leaves a piece that this house can withdraw",
+   "a share that the library refuses is forgotten",
+   "withdraw all shares: Withdraw my shared furniture in Settings, for an administrator, asks first, deletes there and forgets here, and says how many could not be reached yet",
+   "a restore, Remove all furniture and a factory reset keep what this house shared, because the owner tokens are the only way to withdraw it",
+   "a piece's panel offers Share only while the shared library's server is live"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0456",
+  "feature": "Furnish, Library: Show the imported Sweet Home 3D models, which lists each imported library's real 3D models with their licence and creator, to search and to place",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Adding a piece",
+   "14-home-assistant-reference.md#`padspan_ha.models_import`: Import a furniture library"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_library.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_models.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/obj_model.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furniture.js",
+   "custom_components/padspan_ha/house3d_models.py",
+   "custom_components/padspan_ha/ws_house3d.py"
+  ],
+  "commands": [
+   "padspan_ha/house3d_models",
+   "padspan_ha/house3d_get"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [
+   "models_import"
+  ],
+  "details": [
+   "sweet home 3d model list; imported sweet home 3d model search: the search box finds a model by its name, category, creator, licence or library; sweet home 3d model cards",
+   "Place adds the model at its catalog size, as a box at first and as the model when its files are in; the piece's kind is model",
+   "sweet home 3d furniture models in pieces; library models as pieces: the loader fetches and parses each OBJ and MTL file once and shares the geometry between pieces",
+   "furniture models in live aboard from a sweet home 3d library: views/obj_model.js reads triangles from each face, the groups by material, normals and uvs, and from the MTL file the colour, the opacity, the shininess and a picture's file name",
+   "textures and colours: a model keeps its own materials (Paint: model)",
+   "paint colour override: Paint: colour paints the whole model in the piece's Colour",
+   "a reference in a model file is resolved in its folder and kept inside the library",
+   "house3d_get answers with the catalog entries of the models that the file's pieces name",
+   "not in the inventories: the static path /padspan_ha_models, where the integration serves the model files (custom_components/padspan_ha/house3d_models.py lines 35 and 334 to 339, through panel._register_static)",
+   "not in the inventories: the folder padspan_ha/models/ under the config folder, where the import writes each library and its catalog.json",
+   "the home-assistant area's row 'Action padspan_ha.models_import: make the pieces of a Sweet Home 3D furniture library (.sh3f) under the config folder available to Live Aboard' holds the import action"
+  ],
+  "preparation_change": "The whole feature is the fork's"
+ },
+ {
+  "id": "P0457",
+  "feature": "Furnish, Import: bring in the doors, windows, furniture and stairs of a Sweet Home 3D file (.sh3d), after a preview where a person picks what to keep",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Adding a piece",
+   "17-furnish.md#Stairs"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_import.js",
+   "custom_components/padspan_ha/ws_house3d_import.py",
+   "custom_components/padspan_ha/sh3d_import.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furnish.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_draft.js"
+  ],
+  "commands": [
+   "padspan_ha/house3d_import_preview",
+   "padspan_ha/model_get",
+   "padspan_ha/house3d_get"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "sweet home 3d import preview: the server turns the upload into candidate pieces, doors, windows and stairs, and writes nothing",
+   "level to floor mapping: by height with several levels; the floor that is furnished with one level or none; Leave out takes a level's things out",
+   "door and window snap to nearest wall: each goes on the nearest wall of its floor, on the run, as parallel, with its width kept; a corner moves it along; one already there is never overlapped; too little wall is said; one with no wall near it is left out and counted",
+   "kind re-map per piece: the builder's recipe at the file's size, kept to its range; a change of kind in the list; a kind that no builder has is a box",
+   "over-limit unticking; a ceiling light starts unticked",
+   "the result holds the ticked and placed things only, with the origin import, the floor chosen, and ids that the 3D file does not hold yet",
+   "Cancel before or after the preview gives nothing; an error is said in the page; a file over the limit of 10MB is refused before any call",
+   "the flow only reads: preview, model_get and house3d_get; what comes in goes into Furnish's draft and sits under its floor's ceiling",
+   "the upload goes as base64; only Home.xml is read from the archive",
+   "with the Advanced map creation add-on and no Pro, a save may hold only what an import or a photo read brought (ws_house3d.py _maps_edit)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0458",
+  "feature": "Furnish, Import from a phone's room scan (.usdz or .json): a RoomPlan scan's doors, windows, doorways, furniture and stairs, with RoomPlan import on in Settings, Features",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Adding a piece",
+   "17-furnish.md#Stairs"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_import.js",
+   "custom_components/padspan_ha/ws_house3d_import.py",
+   "custom_components/padspan_ha/roomplan_import.py"
+  ],
+  "commands": [
+   "padspan_ha/house3d_import_preview"
+  ],
+  "settings": [
+   "roomplan_import_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "roomplan import when enabled; import from a roomplan scan",
+   "the scan's doors, windows and doorways go on the walls with the heights measured from its floor",
+   "one on no wall of the house is left out, and the summary counts it",
+   "a doorway given a new id is still a doorway",
+   "PadSpan Pro or the Advanced map creation add-on"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0459",
+  "feature": "Furniture from scans: where the furniture stood when a phone scanned the room shows as guides in the 3D view, and Furnish offers a guess and Size to the scan",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/ws_house3d_import.py",
+   "custom_components/padspan_ha/ws_house3d.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furnish.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_show.js"
+  ],
+  "commands": [
+   "padspan_ha/house3d_get"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "scan furniture guides in the 3d view; furniture from scans shown in the 3d view: house3d_get adds scan_pieces beside the file, never in it",
+   "dxf scan furniture guessed by footprint",
+   "phone-scan furniture guess and size-to-scan; scan guess placement: no button without a scan; Size to the scan sets the measured size, with a quarter turn swapped; the guess fills the room in one Undo",
+   "a guessed height is said, never taken, and not carried into a placed piece",
+   "the Show on this screen list has the line Furniture from scans",
+   "PadSpan Pro or the Advanced map creation add-on"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0460",
+  "feature": "Furnish, Robovac map: the robovac's map shows faintly under the house with the shapes that it drove round as dashed outlines, and a tap on an outline says what it likely is and places it as that kind",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Furniture from the robovac's map",
+   "09-setup-the-map.md#The robovac's map and its own settings, on its card"
+  ],
+  "files": [
+   "custom_components/padspan_ha/robot_furnish.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furnish.js",
+   "custom_components/padspan_ha/ws_house3d.py"
+  ],
+  "commands": [
+   "padspan_ha/house3d_get",
+   "padspan_ha/house3d_edit"
+  ],
+  "settings": [
+   "vacuum_import_enabled",
+   "robot_build_furniture"
+  ],
+  "stores": [
+   "padspan_ha.vacuum",
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "furnish: furniture guides from the robot's map: house3d_get adds robot_pieces and robot_map beside the file, never in it",
+   "the shapes: a block that the robovac never reached with floor all round (a bed, an island), a block against a wall (a counter run), and leg clusters (a table and its chairs)",
+   "furnish: sofa l shapes and kind ranking: each shape's likely kinds by its room, its size and its shape, with the word Likely, Maybe or Not sure; an L block is a sectional sofa with its return on the side that the shape has",
+   "furnish: offer robot-found furniture only after two renders: a shape is offered once two or more of the robovac's maps, after different cleans, show it",
+   "furnish: robot's named furniture: what the robovac names on its map comes first, by name (The robovac named it)",
+   "the card under What is it? places the kind at the robovac's size and spot with the kind's own height, or another kind under Something else; an island is a base cabinet labelled Island",
+   "furnish: place all plain ones: the clear-cut beds, sofas, tables and counters go in at once, and one Undo takes them all back",
+   "Size to the robovac map gives a placed piece the shape's width and depth and keeps its height",
+   "Not furniture forgets a shape on this browser",
+   "furnish: robot map underlay under the plan: one coarse copy of the latest map; no Robovac map button without a robovac",
+   "the history keeps the shapes of each render and never the pictures, in the robovac link's stored data; a map is read after each clean that ends and at most once an hour when the 3D view reads its file",
+   "a piece from the robovac is saved like any piece, with the origin import and the source robot",
+   "only with PadSpan Pro, Live Aboard on, Robovac Import on and a robovac linked; a house without these is not read",
+   "the atlas area's row 'In 3D, on the robovac's card: Build furniture from its map...' holds the card's side"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0461",
+  "feature": "Furnish: rugs from the robovac, where each carpet that the robovac's carpet sensor found is offered as a rug where it lies, named by the robovac",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Furniture from the robovac's map"
+  ],
+  "files": [
+   "custom_components/padspan_ha/robot_furnish.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furnish.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furniture.js"
+  ],
+  "commands": [
+   "padspan_ha/house3d_get"
+  ],
+  "settings": [
+   "robot_build_rugs",
+   "vacuum_import_enabled"
+  ],
+  "stores": [
+   "padspan_ha.vacuum"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "rugs from the robot; furnish: robot's named furniture and rugs: a Dreame or MOVA robovac through its Home Assistant integration",
+   "a named rug is offered from the first time that PadSpan reads the map",
+   "a rug can be as big as the room; one under 0.3m² is a speck of the sensor and is left out; a carpet deleted in the robovac's app is left out",
+   "only a carpet that covers 85% or more of its room is that room's fitted carpet; anything less is a rug",
+   "the robovac card's Rugs switch (robot_build_rugs, on by default) says whether Build lays rugs out"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0462",
+  "feature": "Furnish, Build: Doorways and openings, which cuts into the walls each way from one room to the next that the robovac's map names or that the robovac drove through",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Furniture from the robovac's map"
+  ],
+  "files": [
+   "custom_components/padspan_ha/robot_furnish.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furnish.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_draft.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_house.js"
+  ],
+  "commands": [
+   "padspan_ha/house3d_get",
+   "padspan_ha/house3d_edit"
+  ],
+  "settings": [
+   "vacuum_import_enabled"
+  ],
+  "stores": [
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "robot vacuum doorways; furnish: doorways from the robot's map data: a Dreame or MOVA robovac's map lists them",
+   "furnish: doorways from robot passages: for any other robovac, PadSpan finds them along each wall that two rooms share, where the robovac reached floor right across the wall line",
+   "a doorway where the way is about a door's width, and an opening (no wall over it, floor to ceiling) where it is wider",
+   "one where a door, a window or a doorway is drawn already is left out; specks and doubles are left out",
+   "a doorway that the robovac measured narrower than a door is drawn a door wide",
+   "they go into the draft, and nothing is kept until Save"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0463",
+  "feature": "Furnish, Build: Floors from the robovac, which gives each room with no floor chosen the floor type that the robovac's app keeps for it",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Furniture from the robovac's map"
+  ],
+  "files": [
+   "custom_components/padspan_ha/robot_floors.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furnish.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_finish.js"
+  ],
+  "commands": [
+   "padspan_ha/house3d_robot_floors"
+  ],
+  "settings": [
+   "vacuum_import_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "floors from the robot in furnish: tile or wood from each robot room's floor_material, through the link into the PadSpan room that its middle lands in; a room that a carpet nearly covers is carpet",
+   "a floor that a person chose is never changed",
+   "when the robovac says the same for every room, the message says so, because that is often the robovac's default",
+   "the command offers and stores nothing; Furnish puts the floors into its draft, kept only by Save",
+   "the robovac's card has Floors from the robovac too, under In 3D: it opens Furnish and presses it",
+   "with Enhanced security the command is an administrator's"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0464",
+  "feature": "Furnish, Floors from the robovac: the robovac's photos of what it finds on the floor go to the AI Task at a press of Send, to read each room's floor material and colour",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#Furniture from the robovac's map",
+   "19-ai-features.md#What it can do"
+  ],
+  "files": [
+   "custom_components/padspan_ha/robot_floors.py",
+   "custom_components/padspan_ha/ws_house3d_photo.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furnish.js"
+  ],
+  "commands": [
+   "padspan_ha/house3d_robot_floors"
+  ],
+  "settings": [
+   "ai_photos_enabled",
+   "atlas_3d_ai_task_entity",
+   "vacuum_import_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "floor material from robot photos; robot vacuum map floors and floor colours from photos",
+   "a panel says how many photos there are and which AI would read them, and nothing is sent until Send",
+   "up to eight photos, two for each room, five minutes at most; it stops at the AI's first failure and says why; one read at a time",
+   "for each room, the material that most of its photos say and their middle colour",
+   "the photos are asked of the robovac integration's own camera method; PadSpan fetches nothing itself",
+   "the photos can show people or pets, and a cloud AI is paid for each photo by the owner's account",
+   "the photos exist only while the robovac's obstacle pictures are on, in its app or in Home Assistant (the robovac card's switch, which the atlas area's row holds)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0465",
+  "feature": "Furnish, People & devices: each Home Assistant person gets a figure made with sliders or from a photo, and a pick of the phones and tags that they carry",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#People",
+   "24-privacy.md#What never leaves"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_people.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_photo.js",
+   "custom_components/padspan_ha/ws_house3d_photo.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furnish.js",
+   "custom_components/padspan_ha/house3d_store.py",
+   "custom_components/padspan_ha/house3d_builders.py"
+  ],
+  "commands": [
+   "padspan_ha/house3d_from_photo",
+   "padspan_ha/settings_set",
+   "padspan_ha/live_snapshot",
+   "padspan_ha/model_get",
+   "padspan_ha/house3d_get",
+   "padspan_ha/house3d_edit"
+  ],
+  "settings": [
+   "atlas_3d_carries",
+   "atlas_3d_people",
+   "ai_photos_enabled",
+   "atlas_3d_ai_task_entity"
+  ],
+  "stores": [
+   "padspan_ha.house3d",
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "person figure by hand or from photo, with how it was made kept (photo or build); live figure preview",
+   "photo consent and ai task note: a person's photo is never sent before the consent is ticked, nor without a photo or an AI Task; it is sent once and then dropped; the flow recommends a local AI Task",
+   "a photo fills in the clothes and the colours, never which body, a beard or the eyes' colour; a figure is never a likeness",
+   "carries picker for phones and tags, from what PadSpan tracks; a thing picked for two people stays with the first, and the other is told; the pick is saved at once in the settings",
+   "unlinked person with remove and forget: a figure whose person is gone shows as unlinked, with Remove",
+   "the flow starts from Furnish's draft, so a figure that is made and not yet saved is there, with Remove; a figure goes into the 3D file at Save",
+   "the lists: the people, the beacons that the Atlas shows and the receivers on the map",
+   "screen refresh after each action",
+   "people are never shared: figures live only in this house's 3D file, and the usage report holds no figure data"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0466",
+  "feature": "A person's figure, Simple or Lifelike: a lifelike figure has a shaped body, a sculpted head with a painted face, one of six hair cuts, clothes, a beard, glasses or a cap, and walks on its legs",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#People"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/figure_body.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furniture.js",
+   "custom_components/padspan_ha/live_aboard_builders.json",
+   "custom_components/padspan_ha/house3d_builders.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_tracked.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "person figure with face, hair, walk, sit and idle; people figures: simple and lifelike, walking, sitting and idle poses",
+   "the settings: Figure (simple, lifelike), Height (1 to 2.1m), Build (slim, medium, broad), Hair (none, short, long, bun, ponytail, curly), Beard, Top style (tee, long, hoodie, jacket), Bottom style (trousers, shorts, skirt), Glasses, Cap",
+   "the colours: hair, skin, top, bottom, and for a lifelike figure shoes and eyes",
+   "a Simple figure is one smooth body and a head",
+   "a new figure starts lifelike, and a figure made before stays simple until a person changes it",
+   "the gait: each foot stays where it is put down while the body passes over it, and the arms swing against the legs",
+   "the feet stand at 0 and the figure faces its front",
+   "the server checks a figure against the same lists, clamps numbers and checks choices and colours (house3d_builders.py)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0467",
+  "feature": "Hold a person in Live Aboard: a card to change their figure where they stand, with the figure walking beside its settings, Save and Remove",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#People"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/figure_card.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furniture.js",
+   "custom_components/padspan_ha/ws_house3d.py"
+  ],
+  "commands": [
+   "padspan_ha/house3d_edit"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "long press on a person opens the figure card; figure card on hold; a tap still shows their small card",
+   "simple or lifelike figure, body, hair, clothes, extras: the body picked decides what there is to set, and a simple figure has no clothes",
+   "walking preview, stand toggle",
+   "someone with no figure yet gets a new, lifelike one there",
+   "save and remove figure: Save is greyed until something changed; it sends one house3d_edit with that one person's figure, hands the answer to the view, closes the card and says a word; Remove asks once more on the same button",
+   "the sample house, or a file from a newer PadSpan: the card gives the reason and has nothing to save or remove (sample house read-only)",
+   "a refusal shows Home Assistant's own words, and the card and the changes stay",
+   "Cancel and Escape send nothing",
+   "the card does not open on a wall screen; its words also come in German"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0468",
+  "feature": "Furnish, People & devices: a look for a beacon or a receiver, so a tag or a receiver stands in the 3D house as its own small model",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_people.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furniture.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_tracked.js",
+   "custom_components/padspan_ha/house3d_store.py",
+   "custom_components/padspan_ha/ws_house3d_photo.py"
+  ],
+  "commands": [
+   "padspan_ha/house3d_edit",
+   "padspan_ha/house3d_from_photo"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "beacon and scanner looks: set and removed, with only what changed sent",
+   "tags and scanners for the beacon screen: the builders have the kinds tag and scanner, which are not in the Build menu",
+   "a look is kept in the 3D file's devices section, keyed by the id that PadSpan tracks the beacon or the receiver by, beside a device's height; each is removed without a change to the other",
+   "tag, scanner, person and floor photo reads: a look can come from a photo",
+   "a receiver with a look still stands while Show tags & receivers is off"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0469",
+  "feature": "The action padspan_ha.house_import fills the 3D house: it can set each light's kind for Live Aboard and write Live Aboard entries from one plan file",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "14-home-assistant-reference.md#`padspan_ha.house_import`: Import a house plan"
+  ],
+  "files": [
+   "custom_components/padspan_ha/house_import.py",
+   "custom_components/padspan_ha/house3d_store.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [
+   "house_import"
+  ],
+  "details": [
+   "house import service from a plan file; dry run report; wall, open edge and light pin import",
+   "Live Aboard entries go through the 3D editor's own checks (house3d_store.apply_edit), so a light's kind, such as a ceiling fan or a pendant, is checked as a Save is",
+   "the walls that it sets as signal walls are the walls that Live Aboard draws",
+   "the home-assistant area's row 'Action padspan_ha.house_import: write a whole house's maps, floor heights, rooms, walls, light spots and Live Aboard pieces from one plan file under the config folder' and the mapping area's row for the same action hold it in full"
+  ],
+  "preparation_change": "The whole feature is the fork's"
+ },
+ {
+  "id": "P0470",
+  "feature": "Traceback, Share a replay: turn the chosen stretch into a clip of 10 to 30 seconds of people who move through the house, with names and rooms made anonymous, saved in the browser",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#Traceback"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/share_replay.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/gif_encoder.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/mp4_remux.js"
+  ],
+  "commands": [
+   "padspan_ha/traceback_get",
+   "padspan_ha/telemetry_event"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.traceback"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "share replay dialog from traceback's own button; preview loop of the clip",
+   "the button and the scene that the clip draws from are in views/traceback.js (F0610, lines 549 and 1641 to 1648); this row leaves that file out of its files, so that the check still lists Traceback's own features as having no row until their area is written",
+   "anonymised names and rooms: names as Person N or initials, and never a device's name; generic or kept room names; floors numbered, never named; the time of day only, never the date",
+   "the clip is drawn from room outlines: no plan image, no address, no coordinates; receivers and still tags are left out",
+   "what the clip hides list, with each name and room as it will show, before Save clip",
+   "length 10 to 30s and optional made-with mark",
+   "wide or vertical shape; mp4, webm and gif output: canvas.captureStream with MediaRecorder, an MP4 made plain by mp4_remux.js, or a GIF by gif_encoder.js (share a replay as gif)",
+   "the clip leads with movement: it is trimmed to where the first person changes room, and still stretches play fast",
+   "the file is made in this browser and downloaded; no network call",
+   "free on every tier; the usage report counts share_replay words only; its words also come in German",
+   "the clip shows the flat floor stack that Traceback plays on; the module's header says that the 3D house is a second step, so no clip of the 3D house exists"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0471",
+  "feature": "The sample house in 3D: Sample mode shows a made-up house with its 3D pieces, and each change to it is refused",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#The sample house"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/figure_card.js",
+   "custom_components/padspan_ha/www/padspan-ha/sample_house.js",
+   "custom_components/padspan_ha/www/padspan-ha/estate.js"
+  ],
+  "commands": [
+   "padspan_ha/house3d_get"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "sample house read-only: Sample mode refuses house3d_edit, as it refuses each write; that the sample house answers house3d_get from its own data is an inference from the inventories, which list sample_house.js as a caller of that command",
+   "the figure card says why it has nothing to save or remove there",
+   "the presence area's row 'The Data button and the sample house: Live shows the house, Sample shows a made-up house on three floors that refuses each change...' holds Sample mode in full"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0472",
+  "feature": "Carries: which phones and tags each person carries, which place the person in Live Aboard and on the Atlas",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "17-furnish.md#People"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_people.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_tracked.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/atlas_aboard.js",
+   "custom_components/padspan_ha/house3d_people.py",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set",
+   "padspan_ha/live_snapshot"
+  ],
+  "settings": [
+   "atlas_3d_carries"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "carries picker: the pick is a list of tracked devices for each person entity, saved at once from the People & devices screen",
+   "what is picked for a person places them, whatever the names say",
+   "a thing picked for two people stays with the first, and the other is told",
+   "what is someone's is drawn as that person, and not as a tag too",
+   "the picks follow a renamed person and go with a deleted one (house3d_people.py)",
+   "the inventories list presence_rules.py, shared_beacons.py, tell.py and ws_occupancy.py as other readers of the setting; I did not read them, and the presence area holds the carried-by-person rule"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0473",
+  "feature": "Live Aboard on a wall screen: it rests on the home view, has its own Look and one Rooms menu, opens on Edgecut when that is ticked, and leads to no page outside the wall",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "16-live-aboard.md#On a wall screen",
+   "18-wall-screens-and-kiosks.md#Live Aboard on a wall"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_show.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/scene_row.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [],
+  "settings": [
+   "atlas_3d_home_idle_s"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "a wall screen has Views, Look too, and always one Rooms menu, grouped by floor",
+   "a wall screen opens on Edgecut and stays there",
+   "kiosk wall layout of the Show on this screen list",
+   "wall (kiosk) shows where scenes are made: on a wall no link and no Yes leads off the page, and the scene row has no edit button",
+   "the figure card does not open on a wall screen",
+   "the frame-rate readout shows only when it is turned on at that screen",
+   "with its graphics switched off, a wall says one line more",
+   "a wall keeps Explode off and keeps its bars",
+   "the director runs on the sidebar only",
+   "the atlas area's row 'Wall mode, /padspan-lights?kiosk=1: the Atlas page becomes a wall...' holds the wall itself"
+  ],
+  "preparation_change": ""
+ }
+]

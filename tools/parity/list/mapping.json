@@ -1,0 +1,3332 @@
+[
+ {
+  "id": "P0474",
+  "feature": "Stored floor plans: each plan keeps its name, its floor, its picture, its receiver pins, its beacon pins, its traced rooms and its notes, and the picture is a PNG file in the config folder",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "09-setup-the-map.md#Step 1. Upload a floor plan",
+   "22-backup-restore-moving.md#What a backup holds",
+   "24-privacy.md#Where PadSpan keeps your data"
+  ],
+  "files": [
+   "custom_components/padspan_ha/maps_store.py",
+   "custom_components/padspan_ha/ws_maps.py"
+  ],
+  "commands": [
+   "padspan_ha/maps_list",
+   "padspan_ha/maps_upload",
+   "padspan_ha/maps_update"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.maps"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "floor plan upload: size limits and a PNG check, a path guard on delete and replace",
+   "map update and calibration save: receivers, beacons and room bounds on a plan, notes, floor, stack (level, ceiling height, reference plan, tie-ins)",
+   "plan kinds: an uploaded picture, a sketch (not to scale), a blank plan and a scanned room plan picture",
+   "scale nudge flag on a new plan",
+   "replace image with crop or rotate keeps traces aligned; extend canvas and undo",
+   "delete a plan with its picture",
+   "remove receivers or beacons for ignored devices",
+   "a plan restored from a backup can come without a picture (allow_no_image)",
+   "legacy www image move: the pictures left the www folder for the config folder padspan_ha/maps"
+  ],
+  "preparation_change": "Each plan beacon's id holds the device's whole key, and a start repairs a repeated id. A start removes a plan beacon that is a receiver's own beacon. An ignored device's beacon leaves each plan."
+ },
+ {
+  "id": "P0475",
+  "feature": "Stored house fabric: each room's shape in metres on its floor, the position and height of each receiver, pinned beacon and placed device, each signal wall, and a history of the changes",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "09-setup-the-map.md#Finish: Put it on the map",
+   "10-walls-and-signal-loss.md#10. Walls and signal loss"
+  ],
+  "files": [
+   "custom_components/padspan_ha/fabric_store.py",
+   "custom_components/padspan_ha/ws_fabric.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "room shapes in metres, as outlines or circles, for each floor",
+   "scanner, beacon, light and barrier placement; scanner and beacon placement saves",
+   "rf barriers: wall editing with a material and a loss in dB",
+   "live aboard heights: a placed device's height on its placement record",
+   "fabric history, capped, with the operation of each change",
+   "rebuild fabric from legacy data prompt: the first import of older data is recorded, and changed legacy data is reported as drift",
+   "a store file that cannot be read raises and is never replaced by defaults"
+  ],
+  "preparation_change": "Each spatial update's history entry lists the keys that it set or removed, at most 40, so a pin that went away leads to its device and to the operation that removed it."
+ },
+ {
+  "id": "P0476",
+  "feature": "Stored model of the house: each plan's placement in metres, the one metre scale of the house (world gauge), the floor heights and each room's own details",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "09-setup-the-map.md#Step 2. Set the scale",
+   "09-setup-the-map.md#Step 4. Floors and their heights",
+   "09-setup-the-map.md#More than one floor: lining them up"
+  ],
+  "files": [
+   "custom_components/padspan_ha/model_store.py",
+   "custom_components/padspan_ha/fabric_truth.py",
+   "custom_components/padspan_ha/websocket.py"
+  ],
+  "commands": [
+   "padspan_ha/model_get"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "map placement, scale and world gauge: one record of six fields for each plan (origin, two scales, rotation, lean)",
+   "map placement conversion between picture fractions and metres, and back",
+   "world metre scale (gauge): world gauge seed and read; written once, and a new measurement never rescales the house",
+   "map crop and extend placement rebase",
+   "one writer for a plan's placement, and a placement that cannot be read places nothing",
+   "floor heights table and storey stack: floor to floor height and base elevation for each floor",
+   "crop, bake and canvas-extend keep pins on the same metres",
+   "plan re-derive of receivers and beacons from the metres",
+   "floor refile of a map",
+   "points-out-of-range guard, and save of an aligned map placement with refusal reasons",
+   "carry-along note of a moved plan",
+   "delete room and delete plan clean-up: room removal across stores",
+   "room metadata (colour, height, raise, surface, space) and settings floor editor save",
+   "light and beacon placement with heights, and receiver beacon pins, which no plan holds"
+  ],
+  "preparation_change": "A deleted plan takes its placement with it, and a start removes once the placements that earlier deletes left behind."
+ },
+ {
+  "id": "P0477",
+  "feature": "Upgrade of an older house: placements that came from a floor plan photo become placements in metres, once, after an automatic backup",
+  "status": "works",
+  "phase": 1,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/migrations.py",
+   "custom_components/padspan_ha/fabric_truth.py",
+   "custom_components/padspan_ha/maps_store.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [
+   "padspan_ha.model",
+   "padspan_ha.fabric",
+   "padspan_ha.maps",
+   "padspan_ha.backups"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "upgrade from photo-based placements: upgrade repair of photo-derived placements",
+   "automatic backup before conversion: world placement conversion with safety snapshot of the maps, model and fabric stores",
+   "one-way placement conversion with moved-map receipt",
+   "world gauge seeding from a measured plan",
+   "unmeasured maps get a placement",
+   "legacy photo pins and lights converted to metres; light placements in metres",
+   "tie-ins in metres: a plan's saved tie-ins become six-field placements",
+   "barrier ids, orphan placement cleanup and shear sign recovery",
+   "legacy stack conversion on upgrade",
+   "repair positioning already_aligned skip",
+   "migration of images out of www"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0478",
+  "feature": "Coming from PadSpan Bright: Health offers a one-time import of a house built in PadSpan Bright, which backs up first and refuses a house that is not empty",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "22-backup-restore-moving.md#Coming from PadSpan Bright"
+  ],
+  "files": [
+   "custom_components/padspan_ha/bright_import.py",
+   "custom_components/padspan_ha/ws_bright_import.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/health.js"
+  ],
+  "commands": [
+   "padspan_ha/bright_import",
+   "padspan_ha/bright_import_status"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric",
+   "padspan_ha.model",
+   "padspan_ha.maps",
+   "padspan_ha.settings",
+   "padspan_ha.backups"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "import status: whether a Bright house is on this Home Assistant, whether it was imported and whether it can be",
+   "import a padspan bright house: the fabric, model, maps and settings stores and the plan pictures, file to file",
+   "safety backup before import; with no backup nothing runs",
+   "refuse import into a non-empty house, with what it found; it never merges",
+   "keep tester sign-up, licence key and shared furniture ids across import",
+   "the config entry reloads after the copy, and the Bright files stay",
+   "not in the inventories: the settings key bright_import_done, which the import stamps into the settings store with its time (bright_import.py lines 97 and 261)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0479",
+  "feature": "Stored sub-zones: each named shape inside a room, such as a bed, a couch or a desk, with its margins and its presence sensor",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "14-home-assistant-reference.md#`sensor.padspan_<sub-zone>_who`",
+   "22-backup-restore-moving.md#What a backup holds"
+  ],
+  "files": [
+   "custom_components/padspan_ha/subzones.py",
+   "custom_components/padspan_ha/ws_subzones.py"
+  ],
+  "commands": [
+   "padspan_ha/subzones_list"
+  ],
+  "settings": [
+   "subzones_enabled"
+  ],
+  "stores": [
+   "padspan_ha.subzones"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "sub-zones list: every sub-zone, as a polygon or a circle in metres on its floor",
+   "enter and leave margins and dwell, so jitter at an edge never flaps",
+   "presence sensor assist",
+   "no file until one sub-zone is made, and no file load while the setting is off"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0480",
+  "feature": "Stored plan AI sessions and the AI read count: what the AI suggested on each plan, what a person said of it, and each read sent to the AI Task by month",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "19-ai-features.md#What it costs",
+   "22-backup-restore-moving.md#What a backup holds"
+  ],
+  "files": [
+   "custom_components/padspan_ha/plan_ai.py",
+   "custom_components/padspan_ha/plan_ai_write.py",
+   "custom_components/padspan_ha/ai_usage.py"
+  ],
+  "commands": [
+   "padspan_ha/plan_ai_sessions_get",
+   "padspan_ha/ai_usage_get"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.plan_ai",
+   "padspan_ha.ai_usage"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "reject memory per plan version",
+   "track record per kind",
+   "restart sweep of running sessions, and abandon sweep after 14 days",
+   "crash-safe commit with ledger and settle on load",
+   "one record for each read with one named stop reason, per kind and per month",
+   "the read count stays on this Home Assistant: it is not in backups, and a factory reset empties it"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0481",
+  "feature": "Floor plan pictures stay private: only a signed-in person can load a plan's picture, through a signed link that lasts 24 hours",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "09-setup-the-map.md#Step 1. Upload a floor plan",
+   "24-privacy.md#Where PadSpan keeps your data"
+  ],
+  "files": [
+   "custom_components/padspan_ha/map_image_view.py",
+   "custom_components/padspan_ha/panel.py",
+   "custom_components/padspan_ha/ws_maps.py",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/maps_image_urls",
+   "padspan_ha/maps_list"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.maps"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "floor-plan images behind home assistant login: an HTTP view at the map image URL with the map's id",
+   "signed image links for img tags, which the panel renews before they end",
+   "floor plan image view registration with the panel",
+   "the link carries a version, so a replaced picture shows at once",
+   "the HTTP view MapImageView, which the inventories hold under http_views; a row has no field for an HTTP view"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0482",
+  "feature": "A receiver has one place, in metres, and its pin on each plan follows that place",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "09-setup-the-map.md#Step 5. Place receivers and set their heights"
+  ],
+  "files": [
+   "custom_components/padspan_ha/ws_fabric.py",
+   "custom_components/padspan_ha/model_store.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js"
+  ],
+  "commands": [
+   "padspan_ha/fabric_scanner_position_set",
+   "padspan_ha/maps_update"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric",
+   "padspan_ha.maps",
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "scanner positions in metres",
+   "receiver pins converted to metres on save: a receiver placed only in Edit gets metres when the plan is saved",
+   "pins locked when placed in metres: Edit shows Moves in Mapping, Layout for such a pin",
+   "each plan's receiver, beacon and wall pins are drawn again from the metres after a move",
+   "a receiver's own beacon is never a beacon placed on a plan"
+  ],
+  "preparation_change": "The whole rule is the fork's: upstream stored the new metres and left the pin on each plan where it was, so two plans could show one receiver in two places."
+ },
+ {
+  "id": "P0483",
+  "feature": "Signal walls count in positioning: a wall between a device and a receiver takes its loss in dB off the signal, and a Metal door or window loses its loss while its sensor says open",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "10-walls-and-signal-loss.md#The materials",
+   "10-walls-and-signal-loss.md#Doors and windows that open",
+   "10-walls-and-signal-loss.md#How to tell a wall is wrong"
+  ],
+  "files": [
+   "custom_components/padspan_ha/solve_geometry.py",
+   "custom_components/padspan_ha/presence_coordinator.py",
+   "custom_components/padspan_ha/fabric_store.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "wall crossing and attenuation in the spatial solve",
+   "the materials: Open 0 dB, Brick 4 dB, Custom 6 dB or a set value, Concrete 8 dB, Metal 12 dB",
+   "a linked steel door or window drops to 0 dB only after two readings in a row say open, and gets its loss back when shut",
+   "a door of another material shows open or shut on the maps and changes nothing for the signal",
+   "the manual says that each floor between two places starts at 10 dB and that the figure for a pair of floors is learned (the calibration area's rows); I did not check that here"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0484",
+  "feature": "Sub-zone entities: for each sub-zone, a binary sensor that is on while a named device is in it, and a sensor that names who is in it",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`sensor.padspan_<sub-zone>_who`",
+   "14-home-assistant-reference.md#`binary_sensor.padspan_<sub-zone>_occupied`",
+   "20-settings-reference.md#On other screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/binary_sensor.py",
+   "custom_components/padspan_ha/sensor.py",
+   "custom_components/padspan_ha/subzones.py",
+   "custom_components/padspan_ha/ws_subzones.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/manage.js"
+  ],
+  "commands": [
+   "padspan_ha/subzone_remove",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "subzones_enabled"
+  ],
+  "stores": [
+   "padspan_ha.subzones"
+  ],
+  "entities": [
+   "PadSpanSubzoneOccupied: padspan_ha__subzone__<sub-zone id>__occupied",
+   "PadSpanSubzoneWhoSensor: padspan_ha__subzone__<sub-zone id>__who"
+  ],
+  "services": [],
+  "details": [
+   "sub-zone occupied binary sensor and who sensor, with the attribute subzone_id",
+   "off by default: the switch is in Manage, HA Entities, Entity Publishing Controls, and no entity is made while it is off or no sub-zone exists",
+   "enter and leave margins with dwell",
+   "presence sensor assist: a sub-zone can take a presence sensor",
+   "removing a sub-zone also removes its two entities"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0485",
+  "feature": "Action padspan_ha.house_import: an administrator writes a whole house's maps, floor heights, rooms, walls, open edges, light spots and Live Aboard pieces from one JSON plan file, with a dry run by default",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`padspan_ha.house_import`: Import a house plan"
+  ],
+  "files": [
+   "custom_components/padspan_ha/house_import.py",
+   "custom_components/padspan_ha/__init__.py",
+   "custom_components/padspan_ha/services.yaml"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [
+   "padspan_ha.maps",
+   "padspan_ha.model",
+   "padspan_ha.fabric",
+   "padspan_ha.calibration",
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [
+   "house_import"
+  ],
+  "details": [
+   "house import service from a plan file under the config folder, admin only",
+   "dry run report: the default answers with what each step would change and writes nothing",
+   "each map's placement, a new map's image and a kept map's new image and name",
+   "floor heights and each listed floor's rooms; a room listed on another floor moves there whole",
+   "it can erase the calibration points and move each receiver, pinned beacon, light and wall on a floor into the plan's frame",
+   "wall, open edge and light pin import: walls with material and loss, replaced by id on a later import; pins removed on request",
+   "Live Aboard openings, pieces and light kinds through the 3D editor's own checks"
+  ],
+  "preparation_change": "The whole feature is the fork's"
+ },
+ {
+  "id": "P0486",
+  "feature": "The Mapping screen: a header with Refresh and Setup, and the tabs Library, Upload, Edit, Line up floors, Layout, Excluded, Atlas builder, Export and Help; Basic shows Library and Upload only",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#The menu map",
+   "12-the-screens.md#The other screens",
+   "B-every-screen-and-tab.md#Appendix B. Every screen and tab",
+   "09-setup-the-map.md#Before you start"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/focus.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/maps_list",
+   "padspan_ha/model_get"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "mapping tabs: library, upload, edit, line up floors, layout, excluded, atlas builder, furnish, export, help; Furnish shows only with Live Aboard on, at Pro (the live-aboard area's rows)",
+   "Basic mode has Library and Upload only, and another tab's address goes back to Library",
+   "basic focused views: a link from Basic opens Edit with one tool, or the Floor Heights card alone, under a Back bar",
+   "only an administrator sees Upload, and the header says Only an administrator can add or change floor plans",
+   "the Setup button opens the Setup view, except over the empty Library",
+   "the tab strip marks that more tabs lie past its edge on a narrow screen",
+   "unsaved-draft warning before reload for Edit and Layout drafts",
+   "the Rooms page's Edit outline and a link to one receiver open the plan that holds that room or that receiver"
+  ],
+  "preparation_change": "A reload cannot lose an unsaved draft without the browser's question (views/unsaved.js). Mapping's 14 questions open in the panel's own dialog."
+ },
+ {
+  "id": "P0487",
+  "feature": "Library tab: the floor plans by floor, each with a thumbnail, its size in pixels, its floor, its receiver count, when it was updated, its placed size in metres, Open and Delete, and + Add a floor",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Opening Setup",
+   "09-setup-the-map.md#Changing it later"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/plan_measure.js",
+   "custom_components/padspan_ha/www/padspan-ha/sample_house.js"
+  ],
+  "commands": [
+   "padspan_ha/maps_list"
+  ],
+  "settings": [
+   "units_feet"
+  ],
+  "stores": [
+   "padspan_ha.maps"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "library by floor with thumbnails, gap detection note, placed size or not placed",
+   "the count of plans in words: 1 map, 2 maps",
+   "Outside (Exp.) badge on an outdoor plan",
+   "Open: Edit in Advanced, the Setup Wizard at the scale step in Basic",
+   "+ Add a floor starts the Setup Wizard at its first step",
+   "library empty state with start setup wizard, and Go to the Upload tab",
+   "Sample mode shows the sample house's plans read-only, with a note; sample demo floor plan when that house cannot load",
+   "placed size in feet and inches with that setting on"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0488",
+  "feature": "Library: Compare Maps, which rates how well the floors line up from the rooms that two plans share, in metres",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#More than one floor: lining them up"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/stack_transform.js"
+  ],
+  "commands": [],
+  "settings": [
+   "hidden_map_ids"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "compare maps error rating in metres: for each room on two plans, the distance between its two centres through each plan's placement",
+   "the worst pair first, at most 20 rows, with a tip to hide the worst plan and compare again",
+   "a hidden plan is left out, and a plan with no placement is named under the result",
+   "the button shows in Advanced with two plans or more"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0489",
+  "feature": "Library: Delete a floor plan, with Migrate data to another plan on the same floor, an option to extend that plan's picture, and Revert migration for 10 minutes",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Changing it later"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/ws_maps.py",
+   "custom_components/padspan_ha/maps_store.py",
+   "custom_components/padspan_ha/model_store.py",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/maps_delete",
+   "padspan_ha/maps_delete_migrate",
+   "padspan_ha/maps_revert_extend",
+   "padspan_ha/maps_update"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.maps",
+   "padspan_ha.model",
+   "padspan_ha.calibration"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "delete a map with migration to another map on the floor and revert for 10 minutes",
+   "a plan with no data: Delete; with data and no other plan on its level: Delete anyway; else Migrate data to, Delete without migrating",
+   "migrate a map into another and delete it with canvas extension: receivers, beacons, room outlines and calibration points move, and what was skipped is listed",
+   "revert canvas extension",
+   "delete map and clean related stores: its picture and what was drawn on it go, and the rooms in metres and the calibration points with a place in metres stay",
+   "the deleted plan's placement goes with it",
+   "Review map and Dismiss on the banner after a migration"
+  ],
+  "preparation_change": "A deleted plan takes its placement in the house with it. Upstream left the placement, so Health still listed the gone plan."
+ },
+ {
+  "id": "P0490",
+  "feature": "Library: a moved plan's line, which says that rooms, receivers, points, devices, walls, beacons or zones stayed where they were, with a list to tick and Move ticked with the plan",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/plan_carry.js",
+   "custom_components/padspan_ha/plan_carry.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js"
+  ],
+  "commands": [
+   "padspan_ha/plan_carry_list",
+   "padspan_ha/plan_carry_apply",
+   "padspan_ha/plan_carry_dismiss"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.model",
+   "padspan_ha.fabric",
+   "padspan_ha.maps",
+   "padspan_ha.calibration",
+   "padspan_ha.subzones",
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "moved-plan warning line on the plan's Library row",
+   "review list with nothing ticked",
+   "move ticked with the plan: move what was placed on a plan along with it",
+   "leave them where they are",
+   "plan carry list, apply and dismiss; the apply backs up first"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0491",
+  "feature": "Library: This plan's size looks wrong, and Correct the plan from this scan, which sets a plan's scale and a room's outline from a LiDAR room scan after a preview",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#No floor plan?"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/scan_correct.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/scan_rooms.js",
+   "custom_components/padspan_ha/scan_correct.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js"
+  ],
+  "commands": [
+   "padspan_ha/scan_correct_preview",
+   "padspan_ha/scan_correct_apply",
+   "padspan_ha/scan_correct_undo",
+   "padspan_ha/scan_correct_hide_note"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.maps",
+   "padspan_ha.model",
+   "padspan_ha.fabric",
+   "padspan_ha.calibration",
+   "padspan_ha.subzones",
+   "padspan_ha.house3d",
+   "padspan_ha.backups"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "check plan size against room scan: preview with how far off, an overlay and warnings",
+   "size looks wrong note and hide",
+   "outline choice (rectangle, as scanned, as drawn)",
+   "which-way question for a room that is near square",
+   "correct with backup and undo: apply with backup and one undo within the ledger",
+   "learn stretch from several rooms: agreeing rooms confirm it, and a room that disagrees is named",
+   "plan correction check line, and room pick note: the room picked at upload is used first",
+   "usage report bands for corrections",
+   "admin only commands"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0492",
+  "feature": "Library: line a room scan up with its plan by hand, by dragging, turning and stretching the plan over the scan or by tapping tie points on both pictures",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/scan_lineup.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/scan_correct.js",
+   "custom_components/padspan_ha/scan_correct.py"
+  ],
+  "commands": [
+   "padspan_ha/scan_correct_preview",
+   "padspan_ha/scan_correct_apply"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.maps",
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "lay scan over plan by drag, with turn and stretch buttons",
+   "tie points with snap to corners",
+   "check point after the line-up",
+   "place the scan on another map: line up with another measured map (place mode)",
+   "robovac map mirror",
+   "server previews before the apply"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0493",
+  "feature": "Upload tab: Upload a floor plan from a picture, with Floor (from HA), Map name, Max size, a crop by dragging on the preview, This is my own sketch, and Upload & Convert",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Step 1. Upload a floor plan"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/ws_maps.py",
+   "custom_components/padspan_ha/maps_store.py",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/maps_upload"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.maps"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "upload floor plan: image or pdf, crop, resize, floor, own sketch, scale nudge after upload",
+   "upload with crop and png resize: PNG, JPG, GIF, BMP, WebP or SVG, sized in the browser to Max size (1600 by default) and sent as PNG",
+   "floor dropdown with outside: Outside (Experimental), and only one Outside plan",
+   "Reset Crop, and the crop's size in pixels beside the original's",
+   "a blank Map name takes the file's name",
+   "Choose a floor before uploading",
+   "the picked file survives a redraw of the page",
+   "first map tip: upload the most exact plan first"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0494",
+  "feature": "Upload tab: a PDF as the floor plan, with a page choice for a PDF of several pages; the page is drawn as a picture in the browser",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Step 1. Upload a floor plan"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/pdf_plan.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/vendor/pdfjs/pdf.min.js",
+   "custom_components/padspan_ha/www/padspan-ha/vendor/pdfjs/pdf.worker.min.js"
+  ],
+  "commands": [
+   "padspan_ha/maps_upload"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "pdf floor plan upload: one page drawn to a PNG file with PDF.js, then handled as a photo",
+   "upload with crop, floor choice, pdf page choice, own-sketch tick",
+   "This PDF has n pages. The plan is on: a page list",
+   "a password-protected PDF, an unreadable file, a PDF with no pages and a page that cannot be drawn each get their own message",
+   "Upload waits while the PDF is read"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0495",
+  "feature": "Set this plan's scale now: after an upload, click both ends of a known length, type Its length, optionally Add a length the other way, and Save the scale; a plan with none shows No scale yet with Measure",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Step 2. Set the scale"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/scale_nudge.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/plan_measure.js",
+   "custom_components/padspan_ha/ws_maps.py",
+   "custom_components/padspan_ha/maps_store.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/setup.js"
+  ],
+  "commands": [
+   "padspan_ha/maps_scale_measure",
+   "padspan_ha/maps_scale_nudge_end"
+  ],
+  "settings": [
+   "units_feet"
+  ],
+  "stores": [
+   "padspan_ha.maps",
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "scale nudge after upload: set plan scale from one or two lengths",
+   "measure two ends on the plan, with a pinch and zoom window and draggable end marks",
+   "length field with read-as text, and plan size lines from a server preview",
+   "not-to-scale sketch handling: This picture isn't to scale gives each direction its own scale",
+   "two lengths that do not agree are said",
+   "later and reminder line: Later ends the screen for this plan for good, and the Library and Setup show No scale yet with Measure",
+   "scale from measured lengths, on the server"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0496",
+  "feature": "Edit tab, Measure tool: Reference Distance Calibration, which takes one or two measured lengths, checks the picture's aspect and saves the plan's scale",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Step 2. Set the scale",
+   "09-setup-the-map.md#Changing it later"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/plan_measure.js",
+   "custom_components/padspan_ha/ws_fabric.py",
+   "custom_components/padspan_ha/model_store.py",
+   "custom_components/padspan_ha/ws_maps.py"
+  ],
+  "commands": [
+   "padspan_ha/maps_scale_measure",
+   "padspan_ha/fabric_map_transform_set"
+  ],
+  "settings": [
+   "units_feet"
+  ],
+  "stores": [
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "reference distance measure with feet entry: click two points, type the real distance, Add 1st Measurement, Add 2nd Measurement",
+   "scale save from two measurements with aspect check: Aspect ratio OK or Map appears stretched, with the percent",
+   "Save Scale with the plan's width and height, and Start Over",
+   "the typed length is read on the server and shown as read",
+   "Current layout scale and World origin lines; the origin is locked",
+   "measure tool scale save: the save measures the scale again and never restates the plan's lean",
+   "an unusable scale is refused by the server"
+  ],
+  "preparation_change": "The measure tool zooms to 20x, where upstream stopped at 4x."
+ },
+ {
+  "id": "P0497",
+  "feature": "Settings, Appearance: Units: Show lengths in feet and inches, for Mapping's measuring and the rooms helper",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Step 2. Set the scale",
+   "20-settings-reference.md#Settings → Appearance"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/plan_measure.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/plan_ai_write.py",
+   "custom_components/padspan_ha/plan_geom.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set",
+   "padspan_ha/maps_scale_measure"
+  ],
+  "settings": [
+   "units_feet"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "feet and inches display where a plan is measured or checked",
+   "a length can be typed in feet and inches, such as 13 feet 9 inches",
+   "lengths are kept in metres either way",
+   "scale preview with feet or metres"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0498",
+  "feature": "No floor plan? Ways to get one: a card on the upload step that lists six ways, from a drawing that you already have to a blank floor",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#No floor plan?"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/rough_plan.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "ways to get a floor plan (have, file, scan, vacuum, sketch, blank), best first",
+   "ways to get a floor plan card on Mapping, Upload and on the Setup Wizard's upload step",
+   "I have my sketch: upload it ticks my own sketch on the upload form",
+   "the robovac way says what it needs without the Robot vacuum add-on",
+   "phone-first scan offer on lidar iphones: Scan this room with your iPhone heads the ways",
+   "telemetry words for each way that a person opens"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0499",
+  "feature": "Import a plan from another app: an Easy Floorplan card's YAML, a DXF from a CAD program, or a Floorplanner export becomes a plan drawn to scale, with its rooms as outlines to assign",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#No floor plan?"
+  ],
+  "files": [
+   "custom_components/padspan_ha/plan_file_import.py",
+   "custom_components/padspan_ha/ws_maps.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/rough_plan.js",
+   "custom_components/padspan_ha/maps_store.py",
+   "custom_components/padspan_ha/plan_geom.py"
+  ],
+  "commands": [
+   "padspan_ha/maps_scan_create"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.maps",
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "plan file import (easy floorplan, dxf, floorplanner) with floor level pick",
+   "import a plan from another app: easy floorplan yaml, with walls, doors, windows and rooms; a room linked to a Home Assistant area takes its name",
+   "typed width scale and door-based scale for a drawing with no unit",
+   "dxf import with layer roles and unit detection: closed polylines are rooms, lines are walls, and a walls layer is read by its layers",
+   "dxf doors, windows, furniture boxes, and dxf room outline inferred from walls",
+   "floorplanner fml and fml zip import",
+   "dxf unit slip offer (Read it in feet, Keep it as it is)",
+   "skipped-by-kind counts shown in the panel",
+   "a file of 2.8 MB at most, and nothing is written unless the file reads"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0500",
+  "feature": "Scan the floor with an iPhone or iPad: a room scan file (DXF, USDZ or RoomPlan JSON) becomes a plan to scale, placed in the room that it is of",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#No floor plan?",
+   "25-padspan-pro.md#Add-ons"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/rough_plan.js",
+   "custom_components/padspan_ha/roomplan_import.py",
+   "custom_components/padspan_ha/ws_maps.py",
+   "custom_components/padspan_ha/plan_file_import.py",
+   "custom_components/padspan_ha/maps_store.py",
+   "custom_components/padspan_ha/ws_house3d_import.py"
+  ],
+  "commands": [
+   "padspan_ha/maps_scan_create"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.maps",
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "room scan upload (dxf, usdz, json) with room and unit questions",
+   "roomplan json and usdz import, with room names from section labels",
+   "autoplace of a lidar scan over the drawn rooms",
+   "which room is this? with prefilled suggestions; only a scan of one room goes into a picked room",
+   "the scan's walls, its doors and windows as openings, and its furniture drawn faintly",
+   "scan furniture guesses: with Furniture from scans on, a piece's kind and height are guessed from its footprint",
+   "scan snap to scanned wall ends",
+   "an outdoor floor is refused, and a DXF with no unit cannot be read here",
+   "the manual says that a plan from a scan needs PadSpan Pro or the Advanced map creation add-on; I found no licence gate in ws_maps_scan_create or in rough_plan.js, only on Mapping, Layout's RoomPlan import"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0501",
+  "feature": "Guide me step by step: the room scan's steps one screen at a time on the phone, with a check that the phone has LiDAR, an address to send to another person, and a return to the step after the scanning app",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#No floor plan?"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/rough_plan.js",
+   "custom_components/padspan_ha/apple_models.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/ws_companion.py"
+  ],
+  "commands": [
+   "padspan_ha/my_apple_devices",
+   "padspan_ha/maps_scan_create"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "step-by-step phone walk-through with resume: six steps, the floor and the file on the last",
+   "scan walk-through takes the whole of Mapping while it runs",
+   "lidar device check: iphone easy setup lidar check from the person's own Apple devices in Home Assistant",
+   "Someone else doing the scan? Send them the guide, with the address ?view=maps&guide=scan",
+   "resume within two hours of leaving for the App Store or the scanning app (browser storage padspan_scan_walk)",
+   "only an administrator on the house's own data can add the plan, which the guide says with a way out; a wall screen never shows it",
+   "a wrong file is said, with what to check"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0502",
+  "feature": "Start from a blank floor: type the floor's width and depth, choose its floor and Make the blank floor, an empty plan of that size with a line every metre",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#No floor plan?"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/rough_plan.js",
+   "custom_components/padspan_ha/ws_maps.py",
+   "custom_components/padspan_ha/maps_store.py"
+  ],
+  "commands": [
+   "padspan_ha/maps_blank_create"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.maps",
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "blank floor creation: nothing is written unless both lengths read",
+   "a blank floor comes with its scale, so no scale is asked for",
+   "the new plan opens in Edit for its rooms",
+   "plan kind blank"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0503",
+  "feature": "Start with a rough house from your Home Assistant rooms: Show what it will make, then Make the rough house, one blank plan for each empty floor with one square box for each area",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Start with a rough house"
+  ],
+  "files": [
+   "custom_components/padspan_ha/starter_house.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/rough_plan.js",
+   "custom_components/padspan_ha/ws_maps.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/setup.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/setup_status.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js"
+  ],
+  "commands": [
+   "padspan_ha/maps_starter_house",
+   "padspan_ha/fabric_truth_candidates"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.maps",
+   "padspan_ha.model",
+   "padspan_ha.fabric"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "rough house from home assistant areas: preview then one confirm",
+   "the preview lists each floor with its rooms and what it leaves out, with why",
+   "an area with no floor goes on the floor that the person picks",
+   "a box is 3.5 m across, bigger for an area with more than four devices, at most 6 m",
+   "rough-start note with reshape and upload on starter plans; starter boxes keep Setup's Draw the rooms step to do",
+   "a traced room takes the place of its box, and a second press makes nothing",
+   "offered in Setup and in Mapping while no room is drawn",
+   "starter_house telemetry words"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0504",
+  "feature": "Edit tab: one plan with its picture, a Map and Floor choice, the tools Measure, Rooms, Receivers, Signal walls and Sub-zones, and Save Layout or Revert for the draft",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Changing it later",
+   "09-setup-the-map.md#Step 3. Draw the rooms"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/pan_zoom.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/maps_update",
+   "padspan_ha/fabric_scanner_position_set"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.maps"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "tool mode row: the lit tool, and each tool's hint line over the plan",
+   "edit tab drafts survive tab switches until save layout",
+   "save layout with persisted check, revert: Layout saved, or a warning that the rooms may not have saved",
+   "unsaved-draft warning before reload",
+   "floor dropdown with outside",
+   "next: lines after scale, rooms, floors, receivers and calibration, each with a button to the next step",
+   "the room's name is drawn over the stage at the room's middle; Advanced keeps the layout as text",
+   "pan and zoom on the plan",
+   "a plan that is gone is said, and No map selected sends to Library or Upload"
+  ],
+  "preparation_change": "The plan zooms to 20x by steps of 1.2, and the mouse wheel zooms only with Ctrl or Cmd held. A reload asks before it drops the draft."
+ },
+ {
+  "id": "P0505",
+  "feature": "Edit tab, Receivers tool: the Live BLE Receivers list with Add and Edit, a pin to drag to where the receiver is mounted, Add Receiver, Undo, a label, a room and Delete receiver",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Step 5. Place receivers and set their heights"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/maps_update",
+   "padspan_ha/fabric_scanner_position_set"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.maps",
+   "padspan_ha.fabric"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "live ble radios list with place or edit: Add lands the receiver in the middle of the plan in its Home Assistant room, and a placed one shows placed with Edit",
+   "receiver add, undo, edit, delete in plan",
+   "receiver drag on the plan with tap-to-select",
+   "Add Receiver and a double-click make a blank Receiver n tied to no real receiver; the manual says that Put it on the map leaves it out",
+   "Receiver label and Room of the selected receiver",
+   "badges Disabled and Lost on a listed receiver",
+   "pins locked when placed in metres: Moves in Mapping, Layout",
+   "No live BLE receivers detected, and Switch to Live mode on the sample house"
+  ],
+  "preparation_change": "Edit locks the pin of a receiver that has a place in metres, and a receiver placed only in Edit gets metres at Save Layout. The English text says receiver where upstream said scanner or radio."
+ },
+ {
+  "id": "P0506",
+  "feature": "Edit tab, Receivers tool: the selected receiver's Height above floor (m), with Save height",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Step 5. Place receivers and set their heights"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/ws_fabric.py",
+   "custom_components/padspan_ha/fabric_store.py"
+  ],
+  "commands": [
+   "padspan_ha/fabric_scanner_z_set"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "receiver mounting height save, 0 to 100 m",
+   "the height can be set once the receiver has a position in metres, and the row says so before",
+   "the same value as on the Receivers page and in Calibration's Tune tab",
+   "a height that the server did not store is said: Save failed: height not stored"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0507",
+  "feature": "Edit tab, Receivers tool: Suggest Placement, which marks a Recommended zone on the plan where a new receiver would help most",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "suggest placement: placement recommendation overlay from the drawn rooms and the placed receivers",
+   "Coverage gap found near, with up to three room names, or All areas appear well-covered",
+   "Clear Suggestion",
+   "the Library's row says gap detected for a plan with a gap",
+   "the code also weighs rooms with live devices and weak signal, but it reads the snapshot's objects as a plain list while the snapshot holds them under objects.list, so those two weights never apply"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0508",
+  "feature": "Edit tab, Rooms tool: choose a Home Assistant room, click each corner of its outline on the plan, and Finish outline, with Undo point, Clear boundary and Straighten edges",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Step 3. Draw the rooms",
+   "09-setup-the-map.md#Changing it later"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/room_snap.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/geom.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/stack_transform.js"
+  ],
+  "commands": [
+   "padspan_ha/maps_update",
+   "padspan_ha/rooms_overlap"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.maps"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "room outline drawing with snapping: a corner lands on another room's corner, else its edge, else a grid; Alt places it freely",
+   "room outline drawing, clear, straighten edges, enclose",
+   "three corners at least; a double-click closes the outline",
+   "straighten edges: every edge less than 5 cm off level or upright",
+   "a room already drawn on another plan is marked with that plan's name",
+   "room overlap warning from the server's check, in metres, drafts included",
+   "Polygon layers list with Delete, and an orphan mark for an outline whose room is not in the room list",
+   "Tags in this room (live) under the tool",
+   "All rooms opens the Rooms page",
+   "support for room hit tests (geom.js)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0509",
+  "feature": "Edit tab, Rooms tool: type a room name and Add to Home Assistant, which makes the room a Home Assistant area from the plan",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "08-rooms-and-floors.md#Rooms are areas"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/ai_wizard.py"
+  ],
+  "commands": [
+   "padspan_ha/area_add"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "add ha area from the plan: area add from mapping, edit",
+   "area add in rooms tool",
+   "Type the room's name first, and Home Assistant couldn't add that room when it refuses",
+   "the rooms to draw come from Home Assistant's areas on the plan's floor"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0510",
+  "feature": "Edit tab, Rooms tool, on a plan from a file or a scan: Use the outline the file gives a room, or Use a scanned outline instead and click inside one",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#No floor plan?"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/rough_plan.js",
+   "custom_components/padspan_ha/maps_store.py"
+  ],
+  "commands": [
+   "padspan_ha/maps_update"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.maps"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "use scanned outline: the file's rooms are outlines, not new rooms, so each Home Assistant room takes one",
+   "Click inside the scanned room that is the chosen room",
+   "corners clicked near a scanned wall end land on it",
+   "what the file held that PadSpan does not use is listed beside the rooms"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0511",
+  "feature": "Edit tab, Signal walls tool: pick a Material, click along the wall and finish it; the list Walls on this floor has Delete for each wall, Delete all walls on this floor, and Enclose (3dB walls)",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "10-walls-and-signal-loss.md#Drawing a wall",
+   "10-walls-and-signal-loss.md#The materials"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_geom.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/stack_transform.js",
+   "custom_components/padspan_ha/ws_fabric.py",
+   "custom_components/padspan_ha/fabric_store.py"
+  ],
+  "commands": [
+   "padspan_ha/fabric_rf_barrier_set",
+   "padspan_ha/fabric_rf_barrier_remove"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "signal wall drawing with material and db: Metal 12, Concrete 8, Brick 4, Custom 6 or Loss through it (0 to 30 dB), Open (Loft) 0",
+   "draw and remove signal walls in metres, snap to other rooms' corners; a wall is saved the moment it is finished",
+   "a name for the next wall, Undo point, Finish with its point count, Cancel drawing",
+   "delete wall and delete all walls",
+   "Enclose (3dB walls) draws thin walls round the picked room",
+   "a plan with no scale refuses: Measure this map first, walls are stored in metres",
+   "wall and rf barrier tools; signal wall editing geometry in wall_geom.js, with the wall splitting helpers re-exported by stack_transform.js",
+   "fabric rooms, scanners and walls in world space"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0512",
+  "feature": "Edit tab, Signal walls tool, Open edges: Open edge: tap a room edge, Open all edges and Remove open edges, for rooms with no wall between them, and a Railing choice on each open edge",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "10-walls-and-signal-loss.md#Open edges: rooms with no wall between them"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_geom.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/stack_transform.js",
+   "custom_components/padspan_ha/ws_fabric.py"
+  ],
+  "commands": [
+   "padspan_ha/fabric_open_edges_apply",
+   "padspan_ha/fabric_rf_barrier_set",
+   "padspan_ha/fabric_rf_barrier_rails_stamp"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "open edges: tap, all edges, remove",
+   "only the stretch shared with the room next door opens; an edge with no neighbour opens whole",
+   "replace signal wall with open edge with confirm, with what is left of the wall",
+   "Open all edges asks first",
+   "a room's edges can be marked once its outline is saved",
+   "railing choice for open edge: Railing, No railing or Railing: as before, for Live Aboard",
+   "older open wall edges get the railing that they were drawn with"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0513",
+  "feature": "Edit tab, Signal walls tool: Door on a wall's row (Mark a door/window on this wall), with two clicks for its ends, a Linked sensor, a Door/window material, Create door/window, and Invert for a sensor that reports backwards",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "10-walls-and-signal-loss.md#Doors and windows that open"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_geom.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/stack_transform.js",
+   "custom_components/padspan_ha/ws_fabric.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/zigbee_twins.js"
+  ],
+  "commands": [
+   "padspan_ha/fabric_rf_barrier_set"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "door/window marking on a wall: the opening is a section cut from the wall",
+   "door mark panel with sensor picker: a door, a garage door, an opening and a window, never a motion sensor",
+   "the material starts as the wall's own, with Open (0 dB) in the list",
+   "Pick again and Cancel",
+   "invert contact sensor: Invert only on a wall linked to a contact sensor",
+   "Door only on a wall with no linked sensor",
+   "the sensor picker leaves out the second copy of a Zigbee device that is in Home Assistant twice"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0514",
+  "feature": "Edit tab, Sub-zones tool: draw a bed, a couch or a desk inside a room, name it, give it a presence sensor, and Delete it",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "14-home-assistant-reference.md#`sensor.padspan_<sub-zone>_who`",
+   "20-settings-reference.md#On other screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/ws_subzones.py",
+   "custom_components/padspan_ha/subzones.py"
+  ],
+  "commands": [
+   "padspan_ha/subzones_list",
+   "padspan_ha/subzone_add",
+   "padspan_ha/subzone_update",
+   "padspan_ha/subzone_remove"
+  ],
+  "settings": [
+   "subzones_enabled"
+  ],
+  "stores": [
+   "padspan_ha.subzones"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "sub-zones draw, delete, presence sensor",
+   "sub-zone tool: the tool shows only while sub-zones are switched on",
+   "Name for the next one, click points round it and double-click to finish, Cancel drawing",
+   "the list says who is in each sub-zone, or nobody",
+   "a presence sensor can be picked for a sub-zone drawn inside a room",
+   "a plan with no scale refuses: sub-zones are stored in metres",
+   "sub-zones list, add, update, remove, for an administrator"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0515",
+  "feature": "Edit tab: Trim Image and Rotate Image, which change the plan's picture and keep its receivers and rooms in place, and Re-upload picture for a plan that came back from a backup without one",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/ws_maps.py",
+   "custom_components/padspan_ha/maps_store.py",
+   "custom_components/padspan_ha/model_store.py",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/maps_replace_image"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.maps",
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "trim image: drag to select the region to keep, then Apply Trim",
+   "rotate image: preview the rotation, then Apply Rotation bakes it into the picture",
+   "replace plan image with crop and rotate: receivers and room boundaries are remapped to the new picture",
+   "a scale that cannot survive the rotation is said: measure the map again",
+   "re-upload picture for backup-restored map",
+   "image crop and extend keep placement"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0516",
+  "feature": "Floor Heights card: for each floor, Floor↕ (m) from one finished floor to the next and Base elevation (m), with the height In use, and Save Floor Heights",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Step 4. Floors and their heights",
+   "09-setup-the-map.md#More than one floor: lining them up"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/ws_fabric.py",
+   "custom_components/padspan_ha/model_store.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/focus.js"
+  ],
+  "commands": [
+   "padspan_ha/fabric_floor_elevations_set"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "floor height table: a blank Floor↕ means the 2.8 m default, and a blank Base elevation stacks the floor on the floors below",
+   "floor elevations saved for each floor",
+   "the card is on Line up floors in Advanced, in the Setup Wizard's floors step, and alone under a Back bar from Setup in Basic",
+   "No floors defined in Home Assistant yet",
+   "the table draws on the shared table with no sortable column"
+  ],
+  "preparation_change": "The table draws on the fork's shared table (views/data_table.js)."
+ },
+ {
+  "id": "P0517",
+  "feature": "Line up floors tab: Floor Assignment & Ceiling Heights, one row for each plan with its HA Floor, Floor level, Ceiling (m), Show and Save",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#More than one floor: lining them up",
+   "20-settings-reference.md#On other screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/ws_maps.py",
+   "custom_components/padspan_ha/maps_store.py",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/maps_update",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "hidden_map_ids"
+  ],
+  "stores": [
+   "padspan_ha.maps",
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "floor assignment per map with level and ceiling: a floor from Home Assistant sets the level by itself",
+   "show or hide map in the stack: an unticked plan is left out of the maps and of Compare Maps",
+   "the hidden plans are kept on the server and in this browser (padspan_hiddenMapIds)",
+   "Outside (Experimental) as a floor choice",
+   "the row's Save never decides a floor's storey and sends no placement",
+   "No maps uploaded yet sends to the Upload tab"
+  ],
+  "preparation_change": "The map stack draws on the fork's shared table."
+ },
+ {
+  "id": "P0518",
+  "feature": "Line up floors tab: Alignment Overlay, where a Target plan is dragged, scaled and turned over a fixed Reference plan, and Save Alignment keeps its place",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#More than one floor: lining them up"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/stack_transform.js",
+   "custom_components/padspan_ha/ws_fabric.py",
+   "custom_components/padspan_ha/model_store.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/pan_zoom.js"
+  ],
+  "commands": [
+   "padspan_ha/fabric_map_reanchor",
+   "padspan_ha/maps_update"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.model",
+   "padspan_ha.maps"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "alignment overlay with drag, scale, rotate, zoom, opacity, reset",
+   "Scale + and Scale -, Lock AR, Stretch left/right only, Outside map mode with coarser steps",
+   "Rotate by 15 degrees and to 0, View zoom, Opacity",
+   "the Target's Origin, Size, Rot and Lean in metres under the stage",
+   "a Reference with no scale offers Measure it; a Target with no place starts on the Reference with Reset",
+   "save alignment with refusal and conflict review: the server refuses a place that would put the plan's calibration points off the map, and writes nothing then",
+   "nothing is kept until Save Alignment",
+   "the plan's receiver and beacon pins are derived again from the metres after the save"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0519",
+  "feature": "Line up floors tab: Point Align, where the same real point is clicked on both plans, three pairs or more, then Compute, a Preview with the fit rated Excellent, Fair or Poor in metres, and Apply",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#More than one floor: lining them up"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/stack_transform.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js",
+   "custom_components/padspan_ha/ws_maps.py"
+  ],
+  "commands": [
+   "padspan_ha/maps_replace_image"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.maps",
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "point align: pick matching points on two plans, compute, preview, apply or bake",
+   "up to 8 pairs, Undo, Clear, Cancel; the clicks alternate between the Reference and the Target",
+   "residual quality rating in metres, with each point's error and a warning for a point with a high error",
+   "point align preview with diagnostic dots and canvas check",
+   "full transform option, which lets the fit stretch the plan",
+   "bake option: Bake & Apply draws the Target's picture again in the fitted pose and uploads it",
+   "Apply moves the Target on screen; Save Alignment then keeps it",
+   "collinear points are refused"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0520",
+  "feature": "Line up floors tab: Suggest a fit, which places the Target over the Reference from the rooms traced on both, to check and then save",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/ws_maps.py",
+   "custom_components/padspan_ha/roomplan_import.py"
+  ],
+  "commands": [
+   "padspan_ha/maps_fit_suggest"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "suggest a fit for a plan: align fit suggestion",
+   "plan lined up to another floor from its traced rooms",
+   "Suggested fit shown: check the walls against the Reference plan, then Save, or Reset to go back",
+   "it needs a Reference plan and a different, measured plan"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0521",
+  "feature": "Line up floors tab: Tie-ins, saved alignment checks between two plans, with + Tie-in, a warning Alignment Conflicts Detected with Average & Save or Override & Save, and Emergency Recovery",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/stack_transform.js",
+   "custom_components/padspan_ha/migrations.py",
+   "custom_components/padspan_ha/ws_maps.py"
+  ],
+  "commands": [
+   "padspan_ha/maps_update",
+   "padspan_ha/fabric_map_reanchor"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.maps",
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "tie-ins add and remove: a tie-in stores where a plan sat against another plan, as a placement in metres",
+   "tie-in conflict check, averaging and emergency recovery",
+   "a small difference is averaged with the tie-ins without a question; a larger one asks, with the distance in metres from where each tie-in puts the plan",
+   "downstream plans that are tied to the moved plan are named for a new check",
+   "emergency tie-in recovery: keeps the most consistent group of tie-ins and removes the rest, after Confirm Recovery",
+   "No inconsistent tie-ins found when the network is healthy"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0522",
+  "feature": "Line up floors tab: Tilted map preview of all the plans stacked by level, with a Floor focus, Floor spacing, L/R, Save, Reset, a Room List and Persistent pins",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#On other screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/stack_transform.js",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "maps_iso_floor_gap",
+   "maps_iso_horiz_gap",
+   "maps_iso_focus"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "tilted preview focus, spacing, l/r, save and reset",
+   "tilted building svg of the plans by their assigned level, with All floors or one floor in focus",
+   "room list under the tilted map: Room, Floor, Map",
+   "persistent last-seen pins: Persistent shows the last place of away objects as red target pins, for this page visit only",
+   "persistent away-object pins",
+   "Save keeps the slider positions, and Reset clears the saved layout"
+  ],
+  "preparation_change": "The control is named Floor spacing on every page. The stack's room list draws on the fork's shared table."
+ },
+ {
+  "id": "P0523",
+  "feature": "Line up floors tab: the stale receivers button, which lists the receivers on the plans that Home Assistant no longer hears and removes nothing",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "stale receiver count button: n stale, or No stale",
+   "stale receivers list, with the note that a receiver that is offline, unplugged or renamed shows here too and that nothing has been removed",
+   "Home Assistant hears every receiver on your maps, All clean"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0524",
+  "feature": "Layout tab: Room and receiver layout, in metres, one floor at a time, where a click selects a room, a drag moves it, and Save corrections or Discard changes ends the draft",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#No floor plan?",
+   "09-setup-the-map.md#Changing it later",
+   "09-setup-the-map.md#Start with a rough house"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/stack_transform.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/pan_zoom.js",
+   "custom_components/padspan_ha/ws_fabric.py"
+  ],
+  "commands": [
+   "padspan_ha/fabric_truth_candidates",
+   "padspan_ha/fabric_correct_room",
+   "padspan_ha/fabric_scanner_position_set",
+   "padspan_ha/fabric_beacon_position_set",
+   "padspan_ha/fabric_rf_barrier_set"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric",
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "floor selector",
+   "the first draw opens a draft of the floor's rooms, and an unsaved edit survives the next draw",
+   "save and discard layout corrections: Saved n, failed n; No changes to save",
+   "status line: footprint in metres, n moved, n selected, n unsaved, and 1 connected cluster or n disconnected clusters",
+   "Reset View; the stage keeps its pan and zoom across a poll",
+   "unsaved-draft warning before a reload",
+   "All rooms opens the Rooms page"
+  ],
+  "preparation_change": "The Layout stage keeps its pan and zoom across a poll and zooms to 20x. Finalize floor, Unlock and the Committed label are gone, because they did nothing."
+ },
+ {
+  "id": "P0525",
+  "feature": "Layout tab: draw and reshape rooms in metres with no picture: + Add room by name, drag a corner, add or remove a corner, a circle room's centre and radius, Straighten edges and Delete",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#No floor plan?",
+   "09-setup-the-map.md#Changing it later"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/room_snap.js",
+   "custom_components/padspan_ha/ws_fabric.py",
+   "custom_components/padspan_ha/model_store.py",
+   "custom_components/padspan_ha/fabric_store.py"
+  ],
+  "commands": [
+   "padspan_ha/fabric_room_add",
+   "padspan_ha/fabric_correct_room",
+   "padspan_ha/fabric_room_remove"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric",
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "add a room by name: it exists in the layout only, with no Home Assistant area or floor plan required; a name that exists is refused",
+   "drag corners with snap to other rooms and grid; Alt places a corner freely",
+   "add and remove corners: a double-click removes one, and a room keeps three corners at least",
+   "drag rooms",
+   "layout straightens to the floor's own walls: every edge less than 5 cm out of square with this floor's walls",
+   "delete room: its shape, adjacency and receiver assignments go with it",
+   "room outline correction on the server, and room removal across the stores",
+   "starter boxes are reshaped here"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0526",
+  "feature": "Layout tab: a group of rooms (Shift-click) moves, scales and turns as one, with its walls, and Merge into one puts one outline round two or more rooms",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/ws_fabric.py",
+   "custom_components/padspan_ha/plan_geom.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [
+   "padspan_ha/fabric_rooms_merge",
+   "padspan_ha/house3d_get",
+   "padspan_ha/house3d_edit"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric",
+   "padspan_ha.backups",
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "drag rooms, rigid group move with walls: a wall on a moved room's own outline moves with it, and a shared wall stays",
+   "scale and rotate group: Scale x and Rotate degrees with Apply, and Deselect",
+   "merge rooms with safety backup: The room that keeps its name, one outline round them all, the others are deleted",
+   "only outlined rooms merge, a circle cannot, and unsaved changes to those rooms come first",
+   "merged room outlines on the server",
+   "Live Aboard's doors and windows on a moved room's walls are carried with it in one write, and Save says how many moved and how many stayed"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0527",
+  "feature": "Layout tab: a selected room's own height (Rises to (m), Set height) and Split level, its floor up or down against the rest of its floor",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Step 4. Floors and their heights",
+   "08-rooms-and-floors.md#The Rooms screen"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/websocket.py",
+   "custom_components/padspan_ha/model_store.py"
+  ],
+  "commands": [
+   "padspan_ha/room_height_set"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "room height and split level",
+   "a height from 1.5 to 30 m, or blank for the floor's own",
+   "Floor up (+) or down (-), up to 3 m up or 1.5 m down, only for a split-level house",
+   "the same values as Ceiling height and split level on the Rooms page"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0528",
+  "feature": "Layout tab: receivers and pinned beacons in metres: drag one to move it, Add a receiver for a receiver with no place yet, and Remove for one that Home Assistant no longer lists",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Step 5. Place receivers and set their heights"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/map_marks.js",
+   "custom_components/padspan_ha/ws_fabric.py",
+   "custom_components/padspan_ha/fabric_store.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/device_name.js"
+  ],
+  "commands": [
+   "padspan_ha/fabric_scanner_position_set",
+   "padspan_ha/fabric_scanner_remove",
+   "padspan_ha/fabric_beacon_position_set",
+   "padspan_ha/fabric_beacon_remove"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "drag receivers and beacons in metres",
+   "add a receiver: Receivers with no place yet, each landing in the middle of the floor's rooms; an ignored device is not offered",
+   "remove pins for devices no longer listed: a receiver or a beacon that the live snapshot no longer lists draws faded, with Remove",
+   "hidden address-only pins list: a pin whose only name is an address is not drawn, and a list under the map names each one, with Remove and Remove all",
+   "beacon pin colours on maps: a pinned beacon is a pink diamond",
+   "before the first live snapshot no pin is hidden"
+  ],
+  "preparation_change": "The whole of this is the fork's: Layout moves a receiver that has metres, offers Add a receiver, draws a gone device faded with Remove, and draws no pin whose only name is an address."
+ },
+ {
+  "id": "P0529",
+  "feature": "Layout tab: signal walls in metres: drag a wall's points to reshape it, and Delete a wall",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "10-walls-and-signal-loss.md#Drawing a wall"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/ws_fabric.py",
+   "custom_components/padspan_ha/fabric_store.py"
+  ],
+  "commands": [
+   "padspan_ha/fabric_rf_barrier_set",
+   "padspan_ha/fabric_rf_barrier_remove"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "drag wall vertices, delete wall",
+   "a dragged wall goes to the server as its stored record with the new points",
+   "a wall removed elsewhere moves no other wall, and a dragged wall counts once in the unsaved count"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0530",
+  "feature": "Layout tab: the Layout choice between Saved layout, Map placements, Blended and Imported, with Commit this layout, Load into the layout editor and Update from map",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Finish: Put it on the map",
+   "26-troubleshooting.md#\"Room and receiver layout not built yet\""
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/ws_fabric.py",
+   "custom_components/padspan_ha/fabric_truth.py",
+   "custom_components/padspan_ha/fabric_store.py",
+   "custom_components/padspan_ha/model_store.py"
+  ],
+  "commands": [
+   "padspan_ha/fabric_truth_candidates",
+   "padspan_ha/fabric_correct_room",
+   "padspan_ha/fabric_rooms_reconcile"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric",
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "layout truth selector: saved, placements, blended, imported",
+   "room layout from placements: the rooms traced on the plans, through each plan's placement",
+   "commit candidate layout: existing shapes with the same names are replaced, after a question",
+   "a candidate can be edited before the commit, and Reset to computed layout takes the edits back",
+   "Stacked comparison draws the layouts solid, dashed and dotted",
+   "reconcile rooms from map: Update from map rewrites the rooms whose plan moved, and never a room that a person corrected by hand (provenance-gated room reconcile: a room carries its source plan, that plan's placement and its picture's identity)",
+   "divergence warning: when every shared room of a floor drifts from its plan's trace by the same factor, it is said",
+   "rooms footprint and divergence faults, and room footprint containment",
+   "no world frame, with the reason, when no plan gives a metre scale"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0531",
+  "feature": "Layout tab: the Map placements table, each plan with where it is Placed at, and Show or Hide to draw the plan's picture and outline on the canvas",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/stack_transform.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "map placements table: Map, Placed at, or not placed, or unreadable record",
+   "alignment photo ghost: the plan's picture drawn by the plan's own six-field placement, lean included",
+   "the dashed footprint outline is the placement"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0532",
+  "feature": "Layout tab: What-if receiver, a ghost receiver to drag over the floor, with a score of how much it would help to tell adjacent rooms apart",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/whatif_placement.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/radio_map.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "what-if receiver placement score: Room-discrimination score, from modelled signal at each room pair",
+   "what-if receiver: ON, with its place in metres, drag to test a position",
+   "No adjacent-room pairs on this floor to score",
+   "nothing is saved"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0533",
+  "feature": "Layout tab: Show occupancy, a badge on each room that compares who Bluetooth places there with the room's occupancy and motion sensors",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/ws_occupancy.py"
+  ],
+  "commands": [
+   "padspan_ha/occupancy_estimate"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "occupancy badge per room",
+   "BLE and sensors agree, Sensor says occupied but BLE placed nobody here, or BLE places someone here but no sensor confirms it"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0534",
+  "feature": "Rooms that lie over each other are said: Edit and Layout name two rooms that overlap, because the walls between them cannot be drawn",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/setup_checks.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js"
+  ],
+  "commands": [
+   "padspan_ha/rooms_overlap"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "mapping room overlap warning: the server's check, asked in metres with the drafts included",
+   "Drag a corner so the two only meet at the wall, or Redraw one of them",
+   "the Atlas builder tab asks the same check (room overlap warning)",
+   "rooms drawn over each other also count in the Overview's accuracy tips (the presence area's row)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0535",
+  "feature": "Layout tab: Import floorplan (.sh3d), which reads the rooms of a Sweet Home 3D file as a candidate layout for this floor, to check and edit before a commit",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#No floor plan?"
+  ],
+  "files": [
+   "custom_components/padspan_ha/sh3d_import.py",
+   "custom_components/padspan_ha/ws_floorplan_import.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js"
+  ],
+  "commands": [
+   "padspan_ha/floorplan_import_sh3d",
+   "padspan_ha/fabric_correct_room"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "import a sweet home 3d floor plan: sweet home 3d import of rooms in metres, with the level elevation",
+   "import sh3d or roomplan floorplan",
+   "File level for this floor, for a file with several levels",
+   "Import notes, and No usable rooms found in that file",
+   "the rooms come in as the Imported (SH3D) layout, and nothing reaches the saved layout before Commit this layout",
+   "admin only, with a size limit, and a file with a DOCTYPE is refused"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0536",
+  "feature": "Layout tab: Import floorplan from an Apple RoomPlan scan (.usdz or .json), with RoomPlan Import on in Settings, Features",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#No floor plan?",
+   "20-settings-reference.md#Settings → Features",
+   "25-padspan-pro.md#Add-ons"
+  ],
+  "files": [
+   "custom_components/padspan_ha/roomplan_import.py",
+   "custom_components/padspan_ha/ws_floorplan_import.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [
+   "padspan_ha/floorplan_import_roomplan",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "roomplan_import_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "import an apple roomplan scan: roomplan json and usdz import into the same candidate contract as a .sh3d file",
+   "the button reads RoomPlan files only while the setting is on and the Advanced map creation gate allows it",
+   "refused while the setting is off, and without PadSpan Pro or the Advanced map creation add-on once that add-on is on sale",
+   "plan_frame for the scan card"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0537",
+  "feature": "Layout tab: Import from a robovac, which previews a robot vacuum's map from a Valetudo file, its address or its map camera, and Add as a new map makes a floor plan with its rooms",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#No floor plan?",
+   "09-setup-the-map.md#A robovac through Home Assistant",
+   "20-settings-reference.md#Settings → Features",
+   "25-padspan-pro.md#Add-ons"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/vacuum_import.js",
+   "custom_components/padspan_ha/vacuum_import.py",
+   "custom_components/padspan_ha/ws_vacuum.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_fleet.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [
+   "padspan_ha/vacuum_status",
+   "padspan_ha/vacuum_import_preview",
+   "padspan_ha/vacuum_import_commit",
+   "padspan_ha/vacuum_link_set",
+   "padspan_ha/vacuum_cal_pending_list",
+   "padspan_ha/vacuum_cal_pending_accept",
+   "padspan_ha/vacuum_cal_pending_reject"
+  ],
+  "settings": [
+   "vacuum_import_enabled"
+  ],
+  "stores": [
+   "padspan_ha.vacuum",
+   "padspan_ha.maps",
+   "padspan_ha.model",
+   "padspan_ha.fabric"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "robovac map import preview: import a robot vacuum map from file, address or camera",
+   "add as new map or link to existing floor; rooms that the house already has are kept",
+   "robot vacuum map import: Valetudo and calibrated-camera maps parse into metres (rooms, picture, scale, dock, robot)",
+   "locked mode without add-on: the block says what the import needs",
+   "multi-robot tabs: the import is for the robot whose card was opened last",
+   "not in the inventories: the browser storage key padspan_robot_last, which keeps the robot used last in this browser (views/robovac_fleet.js line 27)",
+   "live robot on the maps: the live position link, and the calibration walker",
+   "walker candidate review: accept or reject pending calibration points",
+   "a first draw is closed, one row, and reads nothing",
+   "an address that a fetch may not reach is refused"
+  ],
+  "preparation_change": "The robot import asks its questions in the panel's own dialog."
+ },
+ {
+  "id": "P0538",
+  "feature": "The robovac's map on a floor that has rooms: Line it up with this floor's rooms, drag, nudge or turn the fit, Link the robovac to this floor (keeps your rooms), and Re-fit the robovac's map after it made a new one",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#The robovac's map on a floor with rooms",
+   "09-setup-the-map.md#A robovac through Home Assistant"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_link.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/vacuum_import.js",
+   "custom_components/padspan_ha/vacuum_import.py",
+   "custom_components/padspan_ha/ws_vacuum.py",
+   "custom_components/padspan_ha/robot_lineup.py",
+   "custom_components/padspan_ha/roomplan_import.py",
+   "custom_components/padspan_ha/ws_robot_setup.py"
+  ],
+  "commands": [
+   "padspan_ha/vacuum_import_preview",
+   "padspan_ha/vacuum_import_commit",
+   "padspan_ha/vacuum_status",
+   "padspan_ha/robot_setup"
+  ],
+  "settings": [
+   "vacuum_import_enabled"
+  ],
+  "stores": [
+   "padspan_ha.vacuum"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "line up robot map with floor: fit robot map to an existing floor, with the room names, its score and the room that each of the robot's rooms lands in",
+   "fit drag/nudge/turn, and Place it by hand with no fit to suggest",
+   "link keeps rooms: keep rooms and link robot; nothing is saved until the press",
+   "moved-map detection and re-fit: Re-fit the robovac's map, Link it again (keeps your rooms)",
+   "robot vacuum map placement by reached floor and its refit, for a map with no rooms of its own",
+   "guided line-up of the robot map on the robot's card: every floor with rooms is tried, a sure fit links at once with Undo, an unsure fit waits for Link it",
+   "make a floor from the robot map, where the house has no rooms drawn",
+   "undo automatic line-up",
+   "a map file cannot link the robot"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0539",
+  "feature": "Excluded tab: every entity that the Atlas could show, as Included, Excluded or Undecided, with Include and Exclude for each, a search, and Include all or Exclude all of the results",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#On other screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "atlas_excluded_entities",
+   "atlas_included_entities"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "excluded entities tab with include, exclude, bulk and filter",
+   "an excluded entity has no tile, code, count or row on the Atlas; one in neither list is undecided and counts as included",
+   "an excluded entity that Home Assistant no longer holds stays in the list, so it can be taken back",
+   "one save for both lists, so an entity is never in the two at once",
+   "the filter is the text as typed, and a long list says Showing n of n"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0540",
+  "feature": "Atlas builder tab: the Atlas's map inside Mapping with the build tools on it, a Guide me tour, an Editing or Preview badge, and a checklist of placed and unplaced devices",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#The menu map",
+   "20-settings-reference.md#On other screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/tips.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/trial_offer.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_get",
+   "padspan_ha/settings_set",
+   "padspan_ha/live_snapshot"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "atlas builder header and guide me tour; guided tour of the builder, which the first visit opens by itself",
+   "editing/preview badge",
+   "placed/unplaced checklist",
+   "free-tier lighting map banner and pro trial offer: placing each light is free, and the banner says what a key adds",
+   "live aboard wizard entry, and showcase and 3d house hosts (the live-aboard area's rows)",
+   "the builder keeps its map on the page across a full draw of Mapping",
+   "with 2D Map Mode on, the builder's map draws top-down",
+   "a feature tip's quiet line",
+   "the Atlas's own parts on this tab are the atlas area's rows: tap to switch a light, showcase presets, scene preview and apply, ripple, vacation mode controls"
+  ],
+  "preparation_change": "The builder keeps its map across a full draw of Mapping. With 2D Map Mode on, the tab draws top-down."
+ },
+ {
+  "id": "P0541",
+  "feature": "Atlas builder tab: place a light or another device where it really is, by a drag or by tapping the map through a queue, then Save or Discard the placements",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#On other screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js",
+   "custom_components/padspan_ha/ws_fabric.py",
+   "custom_components/padspan_ha/fabric_store.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/atlas_heights.js"
+  ],
+  "commands": [
+   "padspan_ha/fabric_light_position_set",
+   "padspan_ha/fabric_light_height_set",
+   "padspan_ha/fabric_light_remove"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "atlas builder light placement and transforms: drag a light to place it, drag pin placement",
+   "placement queue by tapping the map",
+   "select by room name, hold to jump to row; drag, group drag and long-press select of lights",
+   "keyboard nudge 1 cm or 10 cm, only while the pointer is over the map",
+   "alt+click to reach a marker underneath, right-click picker, hover hud",
+   "undo and redo of draft edits, with undo/redo buttons",
+   "save/discard placements; an un-placed light goes back to its room's automatic place",
+   "live aboard heights and move draft hooks (atlas builder): a placed device's Height row",
+   "place and remove lights, sensors and locks on the map, in metres"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0542",
+  "feature": "Atlas builder tab: a light's inspector with its shape, colour, size, rotation and height, the Transform handles on the map, and Apply look to selection",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#On other screens",
+   "25-padspan-pro.md#Add-ons"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/light_codes.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js",
+   "custom_components/padspan_ha/ws_fabric.py"
+  ],
+  "commands": [
+   "padspan_ha/fabric_light_position_set",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric",
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "light inspector with shape, colour, size, rotation, height",
+   "free transform: rotate, width, length; transform and select several toggles",
+   "apply look to selection",
+   "hide untouched / device codes / show beacons",
+   "pinned beacon look",
+   "licence gates for placement and alarm features",
+   "the banner on this tab says that fixture shapes with their size and angle need PadSpan Pro or the Advanced smart lighting add-on"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0543",
+  "feature": "Atlas builder tab: a door or window circle on the map, which links a door or window sensor to the nearest wall, with its opener, its lock, Steel and Invert",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "10-walls-and-signal-loss.md#Doors and windows that open"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_geom.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/stack_transform.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/ws_fabric.py"
+  ],
+  "commands": [
+   "padspan_ha/fabric_rf_barrier_set",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "door_opener_ids"
+  ],
+  "stores": [
+   "padspan_ha.fabric",
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "door or window circle linking to a sensor: the circle splits the wall and links its middle section to the sensor",
+   "door or window circle move and resize",
+   "with no wall near, a wall is made from the room's edge; with neither near, the failure names the nearest wall and the gap",
+   "door/window opening save",
+   "link opener and lock to door",
+   "steel and invert toggles",
+   "tap a linked door section to open its card"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0544",
+  "feature": "Export tab: download one plan as its PNG picture, as an SVG of its rooms and receivers, as a combined PNG, and the whole building as a tilted SVG or PNG",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/stack_transform.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "export png, svg, json",
+   "export floor plan png, room svg, combined png, tilted building svg and png",
+   "a Map choice, Download PNG and Open in new tab",
+   "Render & Download PNG draws the plan's picture with the room overlay in the browser",
+   "export svg and png helpers",
+   "No maps uploaded yet sends to the Upload tab"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0545",
+  "feature": "Export tab: Map Data Backup (JSON), Backup All Maps with their pictures and placements in one file, and Restore from Backup, which adds the plans whose names the house does not have",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/ws_maps.py",
+   "custom_components/padspan_ha/ws_fabric.py",
+   "custom_components/padspan_ha/maps_store.py",
+   "custom_components/padspan_ha/model_store.py"
+  ],
+  "commands": [
+   "padspan_ha/maps_image_urls",
+   "padspan_ha/maps_upload",
+   "padspan_ha/maps_update",
+   "padspan_ha/fabric_map_transform_set"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.maps",
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "backup and restore all maps as json: each plan's record, its picture, its stack and its placement in metres",
+   "a plan whose picture cannot be fetched is exported without it and named",
+   "restore skips a plan whose name exists already, and asks before it restores",
+   "a restored plan gets a new id, and its stack, traced rooms, receiver pins, beacon pins and placement go onto that id",
+   "a picture that is not a PNG is drawn again as a PNG; a plan with no usable picture comes back without one, to re-upload in Edit"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0546",
+  "feature": "Help tab: an in-app manual of the lighting product and of building the map, in sections with steps and notes",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "in-app help tab: sections on the licence and the Atlas panel, building the map (upload, scale, rooms, walls), placing lights, working the map, lining up floors, exporting and Health",
+   "a Pro section on correcting a light's type",
+   "a card Presence & BLE mapping outside the Bright edition",
+   "sample demo floor plan, which the Library shows when the sample house cannot load"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0547",
+  "feature": "Setup Wizard: one floor plan at a time through Upload, Set the scale, Draw the rooms, Floor heights and Place the receivers, with chips to jump between steps, Back, Skip for now, Next and Exit setup",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#The Setup page",
+   "09-setup-the-map.md#Step 1. Upload a floor plan",
+   "09-setup-the-map.md#Step 3. Draw the rooms"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/setup_status.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/setup.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/scale_nudge.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/rough_plan.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/i18n.js"
+  ],
+  "commands": [
+   "padspan_ha/maps_upload",
+   "padspan_ha/maps_update",
+   "padspan_ha/maps_scale_measure",
+   "padspan_ha/fabric_floor_elevations_set",
+   "padspan_ha/fabric_scanner_position_set"
+  ],
+  "settings": [
+   "setup_progress"
+  ],
+  "stores": [
+   "padspan_ha.maps"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "setup wizard frame: it takes over the whole Mapping screen while it runs",
+   "setup wizard steps upload, scale, rooms, floors, scanners with back, skip, next and kept drafts; the floors step shows only with two indoor floors or more",
+   "the chips carry Setup's numbers and names, and any chip opens once the plan exists",
+   "each room is saved as it is finished, and a box counts the rooms drawn and lists the ones still to draw",
+   "each step shows only the tool that it needs; in Basic, Open in the Library opens the wizard at the scale step",
+   "Exit setup keeps what was drawn; a failed save says Not saved, press Save Layout under the plan",
+   "starter boxes are drawn dashed in the rooms step",
+   "the wizard's words are in the panel's language"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0548",
+  "feature": "Setup Wizard, Finish: a summary of the plan, Put it on the map, which adds the rooms and receivers that the map of the house does not have yet, then the next-step button, + Set up another floor and Done",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Finish: Put it on the map",
+   "26-troubleshooting.md#\"Room and receiver layout not built yet\""
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/wizard_build.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/tune_save_plan.js",
+   "custom_components/padspan_ha/ws_fabric.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/rooms.js"
+  ],
+  "commands": [
+   "padspan_ha/fabric_truth_candidates",
+   "padspan_ha/fabric_correct_room",
+   "padspan_ha/fabric_scanner_position_set"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "setup wizard finish page with put it on the map and next-step buttons",
+   "put it on the map from wizard finish: only the rooms and the real receivers that the fabric lacks are written, each once",
+   "put on map from the rooms page, for one room",
+   "nothing already on the map changes, and a house already built is left alone",
+   "a plan with no usable scale writes nothing, and says so",
+   "a room with no usable shape, a room that the floor takes from another plan and a receiver that two plans disagree about are reported and not written",
+   "a blank Receiver n is left out",
+   "the next-step button: Track your phone or watch, or Go to Calibration"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0549",
+  "feature": "The Setup page: the house's setup as a list of steps with a count and a bar of dots, each marked Done, Next, To do or Skipped, with Start, Continue, Open, Change and Skip for now, and a bar Back to Setup over each tool",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Opening Setup",
+   "09-setup-the-map.md#The Setup page",
+   "09-setup-the-map.md#Step 7. Calibrate"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/setup.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/setup_status.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/setup_checks.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set",
+   "padspan_ha/setup_phones"
+  ],
+  "settings": [
+   "setup_progress",
+   "calibration_room_walk",
+   "phone_wizard_enabled"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "ordered setup steps with next, skip, done: plan, scale, rooms, floors, receivers, phone, calibration",
+   "done is read from the house itself, so a step finished elsewhere counts",
+   "the floor plan step cannot be skipped, and Change on it reads Add a floor",
+   "return bar over each tool: Setup, step n of n, with Back to Setup",
+   "skip for now and remembered position",
+   "demo house note and admin-only note",
+   "setup checklist completion, setup step order and labels, which room is drawn, receivers placed",
+   "Setup leaves the menu when every step is done, and says Your house is set up",
+   "setup telemetry words",
+   "walk-a-room calibration option: walk a room first for calibration, or Point by point",
+   "starter rough house offer, and rooms helper undo, on the page",
+   "the presence area's row of Setup holds the first-run question and the Getting started card"
+  ],
+  "preparation_change": "Setup's phone step opens Settings, Phone Tracking."
+ },
+ {
+  "id": "P0550",
+  "feature": "Put my receivers in their rooms: one press puts each receiver whose room has an outline in the middle of that room, says what it placed and what it could not, and Undo takes them back",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Step 5. Place receivers and set their heights"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/setup.js",
+   "custom_components/padspan_ha/ws_fabric.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/plan_geom.py"
+  ],
+  "commands": [
+   "padspan_ha/receivers_to_rooms"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric",
+   "padspan_ha.backups"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "put my receivers in their rooms with undo: one backup of the fabric, then one write",
+   "only a live receiver with a room that has an outline, and no position yet",
+   "a dry run gives the count for the receivers step, with the reasons for the rest",
+   "room point lookup and inner point for receivers",
+   "the block is in Setup and beside the receiver tools of Edit and of the wizard's receivers step"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0551",
+  "feature": "Let Claude draw your rooms (experimental): the offer, as a card on the Overview with Not now and Don't ask again, a row in Getting started, and a line in Setup and in the wizard's scale and rooms steps",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Step 3. Draw the rooms",
+   "19-ai-features.md#What it can do"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/ai_wizard_offer.js",
+   "custom_components/padspan_ha/ai_wizard.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/setup.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/overview.js"
+  ],
+  "commands": [
+   "padspan_ha/ai_wizard_info",
+   "padspan_ha/ai_wizard_mark",
+   "padspan_ha/plan_build_info"
+  ],
+  "settings": [
+   "ai_map_wizard"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "let claude draw your rooms helper offer, not now and do not ask again",
+   "rooms helper offer rule: offered where a plan has no rooms yet, and a house that has rooms is not asked",
+   "overview offer card with not now and don't ask again; rooms helper offer card",
+   "getting started row; setup and mapping offer lines",
+   "the offer is still made for a floor whose rooms are starter boxes",
+   "wizard field report in the opt-in usage report"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0552",
+  "feature": "Let Claude draw your rooms: the Connect Claude screen, which checks Home Assistant's Anthropic AI Task, its model and its credit with one tiny read, and offers Use it for PadSpan",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "19-ai-features.md#Connecting Claude",
+   "19-ai-features.md#What is read, and where it goes"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/ai_wizard.js",
+   "custom_components/padspan_ha/ai_wizard.py",
+   "custom_components/padspan_ha/ws_house3d_photo.py",
+   "custom_components/padspan_ha/ws_plan_ai.py"
+  ],
+  "commands": [
+   "padspan_ha/ai_wizard_check_claude",
+   "padspan_ha/ai_wizard_info",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "atlas_3d_ai_task_entity",
+   "atlas_3d_ai_task_backup_entity"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "ai wizard: connect claude check; claude connection check before use",
+   "connect claude steps, and Check again when the person comes back",
+   "Use it for PadSpan sets the Claude AI Task, and the earlier AI Task stays as the backup",
+   "cost and failure words: not connected, out of credit, an older Claude, a model that cannot be told",
+   "the first screen says what is sent and how many reads it takes",
+   "carry on after leaving"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0553",
+  "feature": "Let Claude draw your rooms: the plan's scale, from a length that the person measures on the plan or from a printed dimension that Claude reads, with Check the scale and an undo",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Step 3. Draw the rooms",
+   "19-ai-features.md#What it can do"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/ai_wizard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/plan_measure.js",
+   "custom_components/padspan_ha/plan_ai.py",
+   "custom_components/padspan_ha/plan_ai_write.py",
+   "custom_components/padspan_ha/plan_geom.py",
+   "custom_components/padspan_ha/ws_plan_ai.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/ai_wizard_offer.js"
+  ],
+  "commands": [
+   "padspan_ha/plan_build_scale_preview",
+   "padspan_ha/plan_build_scale_save",
+   "padspan_ha/plan_build_scale_start",
+   "padspan_ha/plan_build_scale_status",
+   "padspan_ha/plan_build_scale_undo"
+  ],
+  "settings": [
+   "units_feet"
+  ],
+  "stores": [
+   "padspan_ha.plan_ai",
+   "padspan_ha.model",
+   "padspan_ha.backups"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "scale measuring screen: measure plan scale with two ends and length",
+   "scale read from printed dimensions: printed length parsing, scale from dimension ticks, scan tilt correction",
+   "scale check and rescale from same reading; check the scale replaces a wrong scale with rollback",
+   "scale notice with example and check the scale; scale looks wrong warning and wrong-unit signs",
+   "scale preview warning for odd sizes and disagreeing lengths; per-axis scale for sketches",
+   "scale save, replace and undo; undo of the scale only while nothing in metres changed",
+   "unscaled plans listing"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0554",
+  "feature": "Let Claude draw your rooms: Claude reads the floor's plans twice, a check list shows each room over the plan to join, rename, tick or link to a Home Assistant area, and Save keeps the rooms with a backup and an undo",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Step 3. Draw the rooms",
+   "19-ai-features.md#What it can do",
+   "19-ai-features.md#Connecting Claude"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/ai_wizard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/plan_room_shapes.js",
+   "custom_components/padspan_ha/plan_ai.py",
+   "custom_components/padspan_ha/plan_ai_write.py",
+   "custom_components/padspan_ha/plan_geom.py",
+   "custom_components/padspan_ha/ws_plan_ai.py",
+   "custom_components/padspan_ha/ai_wizard.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/ai_wizard_offer.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [
+   "padspan_ha/plan_build_rooms_start",
+   "padspan_ha/plan_build_rooms_status",
+   "padspan_ha/plan_build_rooms_edit",
+   "padspan_ha/plan_build_rooms_read_again",
+   "padspan_ha/plan_build_rooms_resume",
+   "padspan_ha/plan_build_rooms_commit",
+   "padspan_ha/plan_build_rooms_undo",
+   "padspan_ha/area_add"
+  ],
+  "settings": [
+   "ai_map_wizard"
+  ],
+  "stores": [
+   "padspan_ha.plan_ai",
+   "padspan_ha.fabric",
+   "padspan_ha.maps",
+   "padspan_ha.backups"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "claude reads rooms twice; two-read agreement and read again for a flagged room",
+   "rooms check list with names and ticks; rooms list with sure and unsure groups",
+   "room check list with join, rename, tick, ha area; join two rooms; merge, separate, name, pick",
+   "room names from ha areas or printed labels; name suggestions from ha areas",
+   "also make it a ha area: optional creation of home assistant areas from saved rooms",
+   "save rooms with backup and undo; saved screen with undo and next step; do next floor",
+   "failure boxes with resume and read again; Try again keeps what was read",
+   "undo of the helper rooms, from Setup, from Mapping and from Settings, AI",
+   "ai rooms helper outlines (plan_room_shapes.js)",
+   "held proposal reuse"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0555",
+  "feature": "Add data via plans (experimental): Live Aboard's Plans tool, where the AI Task reads the placed floor plans for stairs, railings and lights and lists each find to keep, correct or mark wrong",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "19-ai-features.md#What it can do",
+   "16-live-aboard.md#Building from your plans with an AI (experimental)",
+   "20-settings-reference.md#Settings → AI"
+  ],
+  "files": [
+   "custom_components/padspan_ha/plan_ai.py",
+   "custom_components/padspan_ha/plan_ai_write.py",
+   "custom_components/padspan_ha/ws_plan_ai.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_plans.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/ws_house3d_photo.py"
+  ],
+  "commands": [
+   "padspan_ha/plan_ai_plans",
+   "padspan_ha/plan_ai_start",
+   "padspan_ha/plan_ai_status",
+   "padspan_ha/plan_ai_cancel",
+   "padspan_ha/plan_ai_verdict",
+   "padspan_ha/plan_ai_commit",
+   "padspan_ha/plan_ai_undo",
+   "padspan_ha/plan_ai_rejects_get",
+   "padspan_ha/plan_ai_reject_forget",
+   "padspan_ha/plan_ai_sessions_get"
+  ],
+  "settings": [
+   "ai_plans_enabled",
+   "atlas_3d_ai_task_entity"
+  ],
+  "stores": [
+   "padspan_ha.plan_ai",
+   "padspan_ha.house3d",
+   "padspan_ha.backups"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "add data via plans: read stairs, railings, lights from plans with ai, with a second look",
+   "plans tool stair, railing and light suggestions; light suggestions matching; cross-floor stair check",
+   "accept or reject suggestions with a remembered reject list; reject memory",
+   "keep suggestions as new, correction, railing or light kind, with a safety backup before keep",
+   "undo this session, with a summary; undo a plan ai commit batch, also from Settings, AI",
+   "start rate caps, a per-session time budget and the estimated cost before a read",
+   "named stops with next step; session cancel, resume and undo",
+   "plans tool room outlines",
+   "the tool's own screen is the live-aboard area's row"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0556",
+  "feature": "Build from plans (experimental), Line up plans: Claude reads printed dimensions on a floor's plans and proposes each plan's place and scale, which a person accepts item by item",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "19-ai-features.md#What it can do",
+   "16-live-aboard.md#Building from your plans with an AI (experimental)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/plan_ai.py",
+   "custom_components/padspan_ha/plan_ai_write.py",
+   "custom_components/padspan_ha/plan_geom.py",
+   "custom_components/padspan_ha/ws_plan_ai.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_plans.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [
+   "padspan_ha/plan_build_info",
+   "padspan_ha/plan_build_start",
+   "padspan_ha/plan_build_status",
+   "padspan_ha/plan_build_answer",
+   "padspan_ha/plan_build_cancel",
+   "padspan_ha/plan_build_resume",
+   "padspan_ha/plan_build_commit",
+   "padspan_ha/plan_build_refile",
+   "padspan_ha/plan_build_verdict",
+   "padspan_ha/plan_build_undo"
+  ],
+  "settings": [
+   "ai_plan_build_enabled",
+   "ai_plans_enabled"
+  ],
+  "stores": [
+   "padspan_ha.plan_ai",
+   "padspan_ha.model",
+   "padspan_ha.maps",
+   "padspan_ha.backups"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "line up plans (stage 1): reads, resume, questions, proposals, stops",
+   "line up plans: dimension reading, anchor, refile suggestion, fit and effect flags",
+   "build from plans: read printed dimensions; plan to plan registration (fit); fit one plan on another, keep the printed scale",
+   "questions to the person (confirm dimension, tap corners)",
+   "line up plans: save one item or group, undo session, settle after restart; put-back on failure; backup before each save",
+   "build from plans line-up verdicts and refile: This plan isn't Basement?",
+   "claude-only unlock for plan build: the switch shows only when the server says that Claude Opus 5.5 or newer is the AI Task",
+   "one AI job for each house, one a minute, ten a day"
+  ],
+  "preparation_change": "A plan fit from a floor plan picture runs its correlation sums in numpy; a profiled fit test went from 81.6s to 69.3s."
+ },
+ {
+  "id": "P0557",
+  "feature": "Build from plans (experimental), Rooms from plans: Claude reads each plan twice and proposes room outlines, doors, windows and stairs, checked against the calibration spots before a save",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "19-ai-features.md#What it can do",
+   "16-live-aboard.md#Building from your plans with an AI (experimental)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/plan_ai.py",
+   "custom_components/padspan_ha/plan_ai_write.py",
+   "custom_components/padspan_ha/plan_geom.py",
+   "custom_components/padspan_ha/ws_plan_ai.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_plans.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/plan_room_shapes.js"
+  ],
+  "commands": [
+   "padspan_ha/plan_build_rooms_start",
+   "padspan_ha/plan_build_rooms_status",
+   "padspan_ha/plan_build_rooms_edit",
+   "padspan_ha/plan_build_rooms_check",
+   "padspan_ha/plan_build_rooms_commit",
+   "padspan_ha/plan_build_rooms_read_again",
+   "padspan_ha/plan_build_rooms_resume",
+   "padspan_ha/plan_build_rooms_undo"
+  ],
+  "settings": [
+   "ai_plan_build_enabled",
+   "ai_plans_enabled"
+  ],
+  "stores": [
+   "padspan_ha.plan_ai",
+   "padspan_ha.fabric",
+   "padspan_ha.house3d",
+   "padspan_ha.backups"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "rooms from plans: rooms, doors, windows, stairs proposal, matched to the person's own rooms by overlap",
+   "rooms gate score on calibration spots, now and with the ticked items",
+   "rooms read, edit (merge, separate, name, pick), read again, gate check, save and undo",
+   "rooms from plans: save with gate, undo, settle",
+   "Accept all for this floor saves the ticked items in one save"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0558",
+  "feature": "Stairs from your floor plans: Furnish's Read stairs off the plans (AI), where the AI Task looks for the stairs on each placed floor plan and adds what it finds, unsaved",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "19-ai-features.md#What it can do",
+   "17-furnish.md#Stairs",
+   "20-settings-reference.md#Settings → AI"
+  ],
+  "files": [
+   "custom_components/padspan_ha/ws_house3d_stairs.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_aboard_furnish.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/ws_house3d_photo.py"
+  ],
+  "commands": [
+   "padspan_ha/house3d_stairs_plans",
+   "padspan_ha/house3d_stairs_read"
+  ],
+  "settings": [
+   "ai_stairs_enabled",
+   "ai_plans_enabled",
+   "atlas_3d_ai_task_entity"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "list of readable plans: the placed floor plans, and whether the AI Task runs on this home's own computer",
+   "stairs read from floor plans by ai: the answer's pixel boxes become staircases in metres through the plan's placement",
+   "one placed floor plan, resized, goes to the AI Task for each read",
+   "the switch is under AI map-building research (experimental), off by default",
+   "the Furnish screen is the live-aboard area's row"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0559",
+  "feature": "Settings, AI: Your AI, with the AI Task and the Backup AI task, and What it does for you, a switch for each AI feature",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "19-ai-features.md#Connecting an AI",
+   "19-ai-features.md#What it can do",
+   "20-settings-reference.md#Settings → AI"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/ws_house3d_photo.py",
+   "custom_components/padspan_ha/ws_settings.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/ai_wizard_offer.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set",
+   "padspan_ha/plan_build_info",
+   "padspan_ha/plan_ai_sessions_get",
+   "padspan_ha/plan_ai_undo",
+   "padspan_ha/plan_build_undo",
+   "padspan_ha/plan_build_rooms_undo",
+   "padspan_ha/plan_build_scale_undo"
+  ],
+  "settings": [
+   "atlas_3d_ai_task_entity",
+   "atlas_3d_ai_task_backup_entity",
+   "ai_plans_enabled",
+   "ai_stairs_enabled",
+   "ai_plan_build_enabled",
+   "ai_photos_enabled"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "the AI Task list holds Home Assistant's ai_task entities; none is picked by default, and only an administrator picks one",
+   "Backup AI task, used when the main one cannot be reached",
+   "AI map-building research (experimental), with Stairs from your floor plans and Add data via plans under it",
+   "Build from plans, drawn only when the server says that Claude Opus 5.5 or newer is the AI Task, with why not otherwise",
+   "the last session's undo, and the undo of Let Claude draw your rooms once it saved rooms",
+   "Furniture from a photo, on unless switched off (the live-aboard area's feature)",
+   "turning a switch off hides the feature and does not undo what was kept"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0560",
+  "feature": "Settings, AI: Every read PadSpan sent to your AI this month, with an estimated cost for Claude, Your monthly credit, US$ and one notification a month when the estimate passes a share of it",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "19-ai-features.md#What it costs",
+   "20-settings-reference.md#Settings → AI"
+  ],
+  "files": [
+   "custom_components/padspan_ha/ai_usage.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/ws_house3d_photo.py"
+  ],
+  "commands": [
+   "padspan_ha/ai_usage_get",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "ai_credit_month_usd",
+   "ai_credit_warn_pct"
+  ],
+  "stores": [
+   "padspan_ha.ai_usage"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "settings ai: reads, stops by reason, estimated claude spend",
+   "the estimate comes from each picture's size and each question's length",
+   "monthly credit warning notification: PadSpan: AI credit, at 50, 75 or 90 percent",
+   "opt-in report bands for ai reads and credit",
+   "only an administrator sees the line"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0561",
+  "feature": "Settings, AI: Ask your voice assistant where someone is, a row marked COMING SOON",
+  "status": "broken",
+  "phase": 4,
+  "manual": [
+   "19-ai-features.md#What it can do"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "the row's checkbox is disabled, it has no setting key and no handler",
+   "the manual says that it cannot be switched on yet, and that Assist's own where is sentences work without an AI (another area's row)"
+  ],
+  "preparation_change": "",
+  "decision": "Not built. The legacy row is marked as coming soon."
+ },
+ {
+  "id": "P0562",
+  "feature": "Health: the layout checks, with Layout active, Room layout by floor, a pass count by phase, and tables of the receiver positions, the room geometry and the receiver to room mappings in metres",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#Health",
+   "26-troubleshooting.md#\"Room and receiver layout not built yet\""
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/health.js",
+   "custom_components/padspan_ha/ws_fabric.py",
+   "custom_components/padspan_ha/fabric_truth.py",
+   "custom_components/padspan_ha/fabric_store.py",
+   "custom_components/padspan_ha/model_store.py"
+  ],
+  "commands": [
+   "padspan_ha/fabric_health"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric",
+   "padspan_ha.model",
+   "padspan_ha.maps"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "layout (fabric) checks and actions; layout checks and geometry tables",
+   "fabric health check: the checks on the house layout (floors, rooms, receivers, calibration), ALL PASS or n of n checks passed",
+   "phases: Receiver layout, Spatial Model (metres), Calibration, Device Identity Registry, Multi-Floor Accuracy, Occupancy Estimator, HA Recorder Health",
+   "Room layout by floor: Floor, Rooms, Footprint, Clusters",
+   "health map-placement faults: a plan whose placement cannot be read is said",
+   "room divergence fault and room footprint fault",
+   "loo accuracy in health, and recorder health check",
+   "the rest of the Health screen is the diagnose area's rows"
+  ],
+  "preparation_change": "Health has no Status column for Finalize floor any more, and it no longer lists a deleted plan."
+ },
+ {
+  "id": "P0563",
+  "feature": "Health, layout actions: Resync Receivers, which rebuilds the receivers that came from Home Assistant, and Reset Spatial Model, which clears every receiver position, beacon position and wall after a backup",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/health.js",
+   "custom_components/padspan_ha/ws_fabric.py",
+   "custom_components/padspan_ha/fabric_store.py",
+   "custom_components/padspan_ha/ws_backup.py"
+  ],
+  "commands": [
+   "padspan_ha/fabric_resync",
+   "padspan_ha/fabric_reset_spatial"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric",
+   "padspan_ha.model",
+   "padspan_ha.backups"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "resync, reset, retrain and migrate actions (Retrain learned model and Migrate Device Identity are other areas' rows)",
+   "resync scanners from ha: Resync says how many receivers it removed, added and pruned",
+   "reset spatial model with backup: the rooms are kept, and the question names the backup",
+   "Nothing to reset when no position or wall exists",
+   "automatic safety backup before destructive operations"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0564",
+  "feature": "Settings: Room and receiver layout source, a choice between Follow Home Assistant areas and Standalone, use the saved layout",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/ws_fabric.py",
+   "custom_components/padspan_ha/model_store.py",
+   "custom_components/padspan_ha/presence_coordinator.py"
+  ],
+  "commands": [
+   "padspan_ha/fabric_sync_mode_set",
+   "padspan_ha/model_get"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "fabric sync mode: auto syncs the receivers and their rooms from Home Assistant, manual uses the saved layout only",
+   "Standalone: rooms and receivers come from the saved layout only",
+   "the mode is in the model that every screen reads, and Health's first check shows it"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0565",
+  "feature": "Settings: GPS Bridge, the layout's Origin latitude, Origin longitude and Bearing, and North for the 3D house, which is the same bearing",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Settings → Tracking → Home Assistant and integrations"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/fabric_compass.js",
+   "custom_components/padspan_ha/geo_bridge.py",
+   "custom_components/padspan_ha/device_tracker.py",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "fabric_origin_lat",
+   "fabric_origin_lon",
+   "fabric_bearing_deg"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [
+   "PadSpanDeviceTracker: latitude and longitude attributes"
+  ],
+  "services": [],
+  "details": [
+   "device_tracker gps position from fabric metres: with an origin set, a tracker reports a latitude and a longitude",
+   "both coordinates or neither; both empty turns the bridge off",
+   "the bearing says which way the layout's up points, in degrees clockwise from true north",
+   "settings north preview, and 3d house sun and compass: Live Aboard's North is the same setting",
+   "3d house compass and sun direction"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0566",
+  "feature": "A sub-zone from a Live Aboard furniture piece: one command makes a sub-zone over a piece's footprint, such as a bed",
+  "status": "broken",
+  "phase": 2,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/ws_subzones.py",
+   "custom_components/padspan_ha/subzones.py"
+  ],
+  "commands": [
+   "padspan_ha/subzone_from_piece"
+  ],
+  "settings": [
+   "subzones_enabled"
+  ],
+  "stores": [
+   "padspan_ha.subzones",
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "sub-zone from furniture piece: sub-zone editing from a live aboard piece",
+   "the command takes a piece id and an optional name, for an administrator"
+  ],
+  "preparation_change": "",
+  "decision": "Built as a command with no screen. The command acts, so it keeps its legacy name."
+ }
+]

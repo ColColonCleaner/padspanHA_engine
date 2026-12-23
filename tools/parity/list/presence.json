@@ -1,0 +1,2616 @@
+[
+ {
+  "id": "P0567",
+  "feature": "Stored device labels: the name that a person gives a Bluetooth device, kept for each address or stable key",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "04-first-room.md#4. Name your phone",
+   "07-tags-and-beacons.md#Name it in PadSpan"
+  ],
+  "files": [
+   "custom_components/padspan_ha/object_store.py",
+   "custom_components/padspan_ha/ws_objects.py"
+  ],
+  "commands": [
+   "padspan_ha/object_label_set",
+   "padspan_ha/object_label_delete",
+   "padspan_ha/object_label_list",
+   "padspan_ha/object_names"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.objects"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "user labels on bluetooth devices and objects, with the time of the label",
+   "label a device, delete a label",
+   "no address-only labels: a label that is only a Bluetooth address is never saved",
+   "generic ibeacon name detection",
+   "duplicate-label warning",
+   "user labels reattached from the object store when the snapshot is built",
+   "object_names gives the stored name for each key that the panel shows with no live object, such as an ignored device",
+   "the name is what gives a device its Home Assistant entities (another area's rows)"
+  ],
+  "preparation_change": "PadSpan never saves a label that is only a Bluetooth address (object_store.is_address_label). The command object_names serves the fork's one name helper (device_name.js nameOfKey)."
+ },
+ {
+  "id": "P0568",
+  "feature": "Stored device identity registry: each physical device keeps one fixed PadSpan ID, with its label and each address or key that belongs to it",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "12-the-screens.md#The other screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/device_registry.py",
+   "custom_components/padspan_ha/ws_devices.py"
+  ],
+  "commands": [
+   "padspan_ha/device_registry_list",
+   "padspan_ha/device_registry_migrate",
+   "padspan_ha/device_registry_merge",
+   "padspan_ha/device_registry_label_set",
+   "padspan_ha/device_registry_add_identity",
+   "padspan_ha/device_registry_delete"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.devices"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "stable padspan_id (ps_ and 12 hex) for each device",
+   "device labels and merge of two devices",
+   "add an identity (an address or a key) to a device, delete a device",
+   "identity migration from the object store (the button is on Health, another area)",
+   "receiver beacon devices",
+   "a store backup restore and a factory reset reach the running registry"
+  ],
+  "preparation_change": "A device whose only name is a generic beacon name stays a device of its own, and each receiver's own beacon is one device. The update splits such a joined device at the next start."
+ },
+ {
+  "id": "P0569",
+  "feature": "Stored object history: each device that PadSpan heard stays in the list for 1, 2, 7 or 14 days, and a named device never expires",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "20-settings-reference.md#Settings → Tracking → What the panel shows",
+   "23-performance-and-small-machines.md#Why a busy street costs memory"
+  ],
+  "files": [
+   "custom_components/padspan_ha/snapshot_builder.py",
+   "custom_components/padspan_ha/low_memory.py",
+   "custom_components/padspan_ha/ws_objects.py"
+  ],
+  "commands": [
+   "padspan_ha/objects_clear_history"
+  ],
+  "settings": [
+   "object_history_days",
+   "low_memory_mode"
+  ],
+  "stores": [
+   "padspan_ha.object_history"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "object history 1 to 14 days (allowed 1, 2, 7, 14; default 1)",
+   "object history that survives restarts, with a time limit and the rule that an identified device never expires",
+   "object history cap in low-memory mode",
+   "clear object history: Clear unidentified removes each device that nobody named or follows",
+   "the history loads through the safe store read, so a file that cannot be read is never overwritten"
+  ],
+  "preparation_change": "Overview's Clear unidentified asks in the panel's own dialog (views/ask.js), not in the browser's confirm box."
+ },
+ {
+  "id": "P0570",
+  "feature": "Stored movement history: the last 500 room changes of all devices, kept for 7 days",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "12-the-screens.md#Traceback",
+   "12-the-screens.md#Follow"
+  ],
+  "files": [
+   "custom_components/padspan_ha/movement_store.py",
+   "custom_components/padspan_ha/websocket.py",
+   "custom_components/padspan_ha/presence_coordinator.py"
+  ],
+  "commands": [
+   "padspan_ha/movement_history_get"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.movement_history"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "movement timeline of room changes per device: device, label, from, to, time and the PadSpan ID",
+   "movement history log written by the presence poll at each room change",
+   "at most 500 entries across all devices, and none older than 7 days",
+   "movement_history_get takes a device filter and a limit of 1 to 200",
+   "a first sighting is an entry with no from-room"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0571",
+  "feature": "Stored lost and found: each tracked device's last confirmed room and its time, never reset until a person forgets it",
+  "status": "works",
+  "phase": 1,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/lost_and_found_store.py",
+   "custom_components/padspan_ha/websocket.py",
+   "custom_components/padspan_ha/snapshot_builder.py"
+  ],
+  "commands": [
+   "padspan_ha/lost_and_found_get"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.lost_and_found"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "lost and found: last confirmed room per object, never reset until forgotten",
+   "one record per object, overwritten in place and never pruned",
+   "restore merges and keeps the newer record",
+   "away and last_room marking in the snapshot, with the lost and found record",
+   "an unchanged room writes nothing"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0572",
+  "feature": "The followed devices list, kept on the server so that every screen follows the same devices",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "12-the-screens.md#Follow"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set",
+   "padspan_ha/settings_get"
+  ],
+  "settings": [
+   "followed_addrs"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "follow set kept on the server and in localStorage (padspan_followed)",
+   "one Follow or Unfollow changes one key of the server's list (follow_add, follow_remove), so another screen's follow is never dropped",
+   "the server's answer is its whole list, which the screen takes as its own",
+   "remembered followed tag across reloads (padspan_followAddr)",
+   "Sample mode keeps the real list aside and gives it back",
+   "followed devices keep their own row and are never merged by a guess (merge_guard)",
+   "clear object state when unfollowed"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0573",
+  "feature": "Stored Follow alert settings for each device: the email address, the notify target, and which changes send an alert",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "13-alerts.md#Movement alerts (Follow)",
+   "12-the-screens.md#Follow"
+  ],
+  "files": [
+   "custom_components/padspan_ha/alert_store.py",
+   "custom_components/padspan_ha/ws_follow.py"
+  ],
+  "commands": [
+   "padspan_ha/follow_alert_get",
+   "padspan_ha/follow_alert_save",
+   "padspan_ha/follow_alert_delete"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.follow_alerts"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "follow alerts per device: email, notify service, on room change, on arrive, on depart, watched rooms",
+   "notices to configured phones and mail",
+   "follow and alert settings per device (get, save, delete)",
+   "the alerts themselves are another area's rows"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0574",
+  "feature": "Stored guest tags and guest stays: which tags are guest tags, who has each one, and the report of each finished stay",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "07-tags-and-beacons.md#Guest tags",
+   "07-tags-and-beacons.md#Guests' privacy"
+  ],
+  "files": [
+   "custom_components/padspan_ha/guest_tags.py",
+   "custom_components/padspan_ha/ws_guests.py"
+  ],
+  "commands": [
+   "padspan_ha/guests_get"
+  ],
+  "settings": [
+   "guest_tags_enabled",
+   "guest_retention_days"
+  ],
+  "stores": [
+   "padspan_ha.guests"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "guest tags and stays, kept in one store",
+   "a finished stay is deleted after the days set: not at all, 7, 30 (the default) or 90 days",
+   "a factory reset deletes all guest tags and stays (ws_factory_reset.py, another area)",
+   "guests' names are not in the usage report or in a PadSpan backup (the manual's claim; I did not check the backup's store list)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0575",
+  "feature": "The Bluetooth feed: PadSpan takes every advertisement that Home Assistant's Bluetooth hears, from each ESPHome proxy, Shelly and local adapter",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "05-receivers.md#5. Receivers: which, how many, where",
+   "05-receivers.md#Which kind",
+   "05-receivers.md#Passive receivers and Home Assistant 2026.4",
+   "04-first-room.md#If it doesn't work"
+  ],
+  "files": [
+   "custom_components/padspan_ha/bluetooth_live.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [],
+  "settings": [
+   "ble_reseed_interval_s",
+   "aggressive_ble_reseed"
+  ],
+  "stores": [
+   "padspan_ha.public_addresses"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "live ble snapshot and live advertisement list, from Home Assistant's global and per-address callbacks",
+   "a periodic read of each receiver's own list (Bluetooth refresh interval, 5 s on a new install), because a callback carries one receiver's view",
+   "Refresh every 5 s for passive proxy receivers (aggressive_ble_reseed)",
+   "median-of-n rssi: each receiver's readings since the last poll give one median",
+   "proxy and shelly scanner support",
+   "receivers list with scan mode (active, passive, auto, unknown), and scan mode display",
+   "address type (random or public) memory, and public address memory kept across restarts",
+   "bluetooth visualisation snapshot (the Bluetooth page is another area)",
+   "a Radio Reset clears one receiver's adverts and samples",
+   "the banner Bluetooth feed unavailable when the feed did not start (panel.js line 6558)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0576",
+  "feature": "Receivers over MQTT (experimental, off by default): ESPresense nodes, and Tasmota devices with Bluetooth",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "05-receivers.md#ESPresense",
+   "05-receivers.md#Tasmota (experimental)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/espresense_mqtt.py",
+   "custom_components/padspan_ha/tasmota_ble.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/manage.js",
+   "custom_components/padspan_ha/snapshot_builder.py"
+  ],
+  "commands": [],
+  "settings": [
+   "espresense_mqtt_enabled",
+   "espresense_topic_prefix",
+   "espresense_room_map",
+   "tasmota_ble_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "espresense mqtt scanners as receivers",
+   "the card Manage, HA Entities, ESPresense MQTT: Enable ESPresense MQTT ingestion, the Topic prefix and Save",
+   "espresense node name, ip and firmware in the receivers list",
+   "throwaway random address pruning, and nrpa stranger handling (#91)",
+   "espresense and tasmota receivers merged into the one receivers list",
+   "per-receiver espresense distances in the poll",
+   "espresense_room_map: no panel file names it",
+   "the ESPresense Companion import of floors, rooms and receivers is another area's row",
+   "tasmota ble scanners",
+   "the card Manage, HA Entities, Tasmota BLE: Read Tasmota BLE over MQTT",
+   "Tasmota: reads the topics tele/+/BLE and stat/+/BLE, and a reading older than about 15 seconds does not count"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0577",
+  "feature": "Each receiver's name and room come from its Home Assistant device and that device's area",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "05-receivers.md#A receiver's room, place and height",
+   "08-rooms-and-floors.md#Rooms are areas",
+   "05-receivers.md#Shelly, Gen2 or newer"
+  ],
+  "files": [
+   "custom_components/padspan_ha/ws_common.py",
+   "custom_components/padspan_ha/snapshot_builder.py",
+   "custom_components/padspan_ha/ws_radios.py",
+   "custom_components/padspan_ha/util.py"
+  ],
+  "commands": [
+   "padspan_ha/radio_area_set"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "receiver names and areas from ha devices, and radio naming by device",
+   "shelly scanner resolution: a scanner with no area of its own takes its Shelly's",
+   "radio list with area, ip, ssid and signal",
+   "rooms from the area registry",
+   "assign scanner to area: radio_area_set gives the receiver's device that area in Home Assistant",
+   "lost and disabled receiver badges",
+   "receiver beacon named after its receiver, and receiver beacons listed apart from devices",
+   "ha device registry compatibility: Home Assistant's device registry is read only through util.ha_devices (ws_common.py line 66)"
+  ],
+  "preparation_change": "A receiver shows by its display name where a person reads it. The English panel text says receiver, where upstream said scanner or radio. A receiver's own beacon is kept on objects.receiver_beacons and is no device in the lists."
+ },
+ {
+  "id": "P0578",
+  "feature": "One live snapshot of every device, room and receiver, which each screen reads with live_snapshot",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "12-the-screens.md#Overview",
+   "18-wall-screens-and-kiosks.md#Several screens at once: Optimize for scale"
+  ],
+  "files": [
+   "custom_components/padspan_ha/snapshot_builder.py",
+   "custom_components/padspan_ha/websocket.py",
+   "custom_components/padspan_ha/coordinator.py"
+  ],
+  "commands": [
+   "padspan_ha/live_snapshot",
+   "padspan_ha/status",
+   "padspan_ha/version",
+   "padspan_ha/room_tags"
+  ],
+  "settings": [
+   "optimize_for_scale",
+   "presence_poll_interval_s"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "shared live snapshot for every screen: live object list and rooms, live ble radios and adverts list",
+   "live snapshot poll with overlays",
+   "optimize for scale slim snapshot (live_snapshot with slim)",
+   "a screen's poll takes the presence poll's build while that build is young enough",
+   "the raw advertisements are decoded only when a screen asks for them",
+   "calibration status block, and the calibration status card in setup",
+   "scanner health in snapshot",
+   "suspend countdown and positioning_failed status dot",
+   "saved room-to-tag map shown with missing tags (room_tags)",
+   "tag candidates for bermuda and similar trackers",
+   "robot vacuum spot on the map (another area's feature, carried by the snapshot)",
+   "status gives the coordinator's state, and version gives the build for the cache-buster check",
+   "the diagnostics download shows the coordinator status (coordinator.py)"
+  ],
+  "preparation_change": "A screen's poll takes the presence poll's build up to one presence poll interval plus 1 s old, or 4.5 s at least (snapshot_builder.screen_snapshot_age_s). A build decodes the raw advertisements only when a screen asks (ensure_ads_enriched)."
+ },
+ {
+  "id": "P0579",
+  "feature": "Private address (IRK) resolution: a phone or watch that changes its Bluetooth address stays one device once PadSpan holds its key",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "06-phones-and-watches.md#Why a phone needs a step",
+   "06-phones-and-watches.md#iPhone",
+   "06-phones-and-watches.md#Apple Watch"
+  ],
+  "files": [
+   "custom_components/padspan_ha/private_ble_resolver.py",
+   "custom_components/padspan_ha/snapshot_builder.py"
+  ],
+  "commands": [
+   "padspan_ha/private_ble_status"
+  ],
+  "settings": [
+   "irk_devices"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "private ble phones follow through rotating macs, and private ble (irk) phones as one object",
+   "keys come from Home Assistant's Private BLE Device entries, from PadSpan's own list (irk_devices) and from the system Bluetooth bonds",
+   "irk read from system bluetooth bonds",
+   "the list of keys reloads every five minutes",
+   "ibeacon decoding and ibeacon identity",
+   "irk list and status in the panel (private_ble_status)",
+   "one object per phone across address rotation",
+   "a phone's key is an administrator's: settings sent to another user list each saved phone's name and no key",
+   "usage-report counters irk_resolved and irk_unresolved_rpa"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0580",
+  "feature": "A beacon is known by its iBeacon ID, and several beacons that send one ID become separate devices",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "07-tags-and-beacons.md#Which tag works",
+   "07-tags-and-beacons.md#What to look for"
+  ],
+  "files": [
+   "custom_components/padspan_ha/beacon_identity.py",
+   "custom_components/padspan_ha/shared_beacons.py",
+   "custom_components/padspan_ha/snapshot_builder.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [
+   "padspan_ha.shared_beacons"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "rotating beacon split or merge: one device that changes its address stays one",
+   "shared ibeacon id separation: several beacons that share one ibeacon id become separate devices, after two were heard at the same time for ten minutes or two were named",
+   "ibeacon packs split into one object per address when they are separate devices",
+   "names, pins, follow and alerts carried to the right beacon",
+   "pinned beacon keys stay pinned after a restore",
+   "receiver beacon never splits",
+   "ibeacon merge of ble and private_ble objects, and d1-d7 beacon deduplication"
+  ],
+  "preparation_change": "A receiver's own beacon stays one device, whatever addresses its sender uses (beacon_identity.decide_split, single_sender)."
+ },
+ {
+  "id": "P0581",
+  "feature": "One row for one device: PadSpan joins the addresses and the Home Assistant entries of one device, and never joins a device that a person named, pinned or follows by a guess",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "05-receivers.md#Next to Bermuda",
+   "26-troubleshooting.md#A phone isn't recognised, or shows as many devices"
+  ],
+  "files": [
+   "custom_components/padspan_ha/snapshot_builder.py",
+   "custom_components/padspan_ha/merge_guard.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [],
+  "settings": [
+   "bermuda_ignore"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "same-name and same-data rotating address merge",
+   "same-label dedup",
+   "bermuda tags shown once each, and the switch Ignore Bermuda",
+   "labelled devices keep names across rotation",
+   "labelled and pinned objects never merged by guess",
+   "followed devices keep their own row",
+   "one name on a crowd of rotating addresses stays one bounded group",
+   "the rotating-address history of one device has a cap"
+  ],
+  "preparation_change": "Two devices that share only a generic beacon name, such as iBeacon fde3b150, stay two devices. Upstream joined every device of one stored name into one."
+ },
+ {
+  "id": "P0582",
+  "feature": "MAC Rotation Bridging (experimental, off by default): a named AirTag or other Find My tag keeps its name, room and history when it changes its address",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "07-tags-and-beacons.md#AirTags you already own",
+   "01-what-padspan-is.md#Is it for me?"
+  ],
+  "files": [
+   "custom_components/padspan_ha/findmy.py",
+   "custom_components/padspan_ha/snapshot_builder.py",
+   "custom_components/padspan_ha/ws_objects.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [
+   "padspan_ha/findmy_unlink"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.findmy_bridge"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "the switch Settings, Features, MAC Rotation Bridging (setting mac_rotation_bridging, which the settings inventory does not list)",
+   "find my tag followed across address changes, and find my tags kept as one object",
+   "find my separated or near state, and apple find my classification",
+   "find my and label-follow overlays",
+   "the same switch links other changing devices by what they send",
+   "find my not-this-tag: undo a tag's last address link (the button is on the Bluetooth page)",
+   "two tags that change at once stay apart, and a tag that changed while out of range comes back as a new device",
+   "report counts of misses"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0583",
+  "feature": "A name follows a device whose address changed: the device's row asks This looks like the same device, with yes and no, and a link can be undone",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/label_follow.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/device_name.js",
+   "custom_components/padspan_ha/ws_objects.py",
+   "custom_components/padspan_ha/snapshot_builder.py"
+  ],
+  "commands": [
+   "padspan_ha/label_link_answer",
+   "padspan_ha/label_link_undo",
+   "padspan_ha/label_link_hint_off"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.label_links"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "name follows a rotating device, on screen only, from evidence (same name or payload)",
+   "question 'same device?' with yes and no",
+   "name links and undo: one click puts the name back on the device's first address",
+   "irk pointer after 3 moves: a line that points to the phone's key, which a person can dismiss for good",
+   "name links follow rotating addresses in the snapshot",
+   "same device question (label links) drawn by device_name.js on each device row"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0584",
+  "feature": "What a device is: its maker, its type and How we know, worked out from what it sends",
+  "status": "works",
+  "phase": 2,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/ble_enrichment.py",
+   "custom_components/padspan_ha/device_detail.py",
+   "custom_components/padspan_ha/device_tables.py",
+   "custom_components/padspan_ha/xiaomi_models.py",
+   "custom_components/padspan_ha/ws_objects.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/device_name.js"
+  ],
+  "commands": [
+   "padspan_ha/device_how_known"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "device maker and type names, device names and maker text",
+   "maker names from company number, service uuid and address, and the address-based maker guess",
+   "find my, tile, smarttag, xiaomi, shelly types, and apple device types",
+   "names xiaomi sensors from their mibeacon product id",
+   "maker and type from the built-in address list (the online maker lookup is retired, and its stored answers are removed at start)",
+   "how we know: asked for one device when its dialog opens, and left off the snapshot",
+   "apple identifier scrubbing, and irk hiding in bug reports",
+   "the Maker column in the Objects list",
+   "device naming: one name for a device on every screen (device_name.js nameOfKey), and rotating address grouping in the lists",
+   "copy raw broadcast"
+  ],
+  "preparation_change": "A device that Home Assistant already knows keeps its Home Assistant name, and PadSpan's own tracker device never takes an address from another integration's device (device_detail.takes_address, own_device_name). An unknown device keeps its address and never takes a maker name."
+ },
+ {
+  "id": "P0585",
+  "feature": "Ignore device: a device that a person ignores leaves PadSpan, and the Ignored devices list gives Stop ignoring for each one",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/ingest_policy.py",
+   "custom_components/padspan_ha/ignored_strip.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "excluded_objects",
+   "ingest_rules"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "ignore device and ingest rules: an ignored device never becomes an object, so it costs no CPU, no cache and no history",
+   "the mask takes stable identity keys, and a rule can match keys, UUIDs, address blocks, addresses and names, with allow before mask",
+   "Ignore device on each Beacon Tune row and each placed card, and the list Ignored devices with Stop ignoring (Calibration, Beacon Tune)",
+   "ignore device removes its pin, plan beacon and calibration points, after a backup of the points",
+   "Stop ignoring tracks the device again, and its pin, plan beacons and points stay removed",
+   "masked counts in diagnostics",
+   "ingest_rules: no panel file names it, so a person sets it only through the settings command"
+  ],
+  "preparation_change": "The buttons Ignore device and Stop ignoring, the Ignored devices list and ignored_strip.py are the fork's. Upstream has the setting and the ingest rule, and no button and no list."
+ },
+ {
+  "id": "P0586",
+  "feature": "A big Bluetooth crowd: past 2000 strangers the live update leaves out the ones not heard for 15 minutes, and a screen that lists them asks for them when it opens",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "23-performance-and-small-machines.md#Why a busy street costs memory",
+   "23-performance-and-small-machines.md#Low-memory mode",
+   "02-requirements.md#Low-memory mode"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/held_objects.js",
+   "custom_components/padspan_ha/snapshot_builder.py",
+   "custom_components/padspan_ha/low_memory.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [
+   "padspan_ha/objects_held",
+   "padspan_ha/adverts_held"
+  ],
+  "settings": [
+   "low_memory_mode"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "big crowd hold of strangers, with the held strangers and held adverts lists",
+   "objects list shows held strangers older than 15 minutes",
+   "counts match the list before the crowd limit",
+   "re-ask after a missed part of the log (held_log)",
+   "low-memory mode setting: caps for the advertisement age, the address count, the snapshot's advertisement count and the object history",
+   "ble advertisement timeout cap (900 s in low-memory mode)",
+   "background objects are not smoothed, and per-device smoothing state is evicted"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0587",
+  "feature": "Rooms with no floor plan: a device goes to the room whose receiver hears it best",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "01-what-padspan-is.md#Who's in which room",
+   "04-first-room.md#2. Give every receiver its room",
+   "05-receivers.md#How many",
+   "08-rooms-and-floors.md#Rooms are areas"
+  ],
+  "files": [
+   "custom_components/padspan_ha/presence_coordinator.py",
+   "custom_components/padspan_ha/snapshot_builder.py",
+   "custom_components/padspan_ha/presence_rules.py"
+  ],
+  "commands": [],
+  "settings": [
+   "scanner_offsets",
+   "scanner_min_rssi",
+   "excluded_scanners"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "room by strongest scanner with per-scanner offsets",
+   "room and floor presence per device",
+   "scanner rssi offsets",
+   "excluded scanners and per-receiver minimum signal: a receiver that is excluded, lost or disabled does not count",
+   "one receiver in the house gives home or away",
+   "a receiver with no area gives no room",
+   "a reading older than about 15 seconds does not count",
+   "scanner health and scanner reliability display: how often each receiver agrees with the room that the others point to (shown on Health, another area)",
+   "radio kind scale"
+  ],
+  "preparation_change": "A receiver's own beacon takes no part in the receivers' reliability scores (presence_coordinator.is_receiver_beacon)."
+ },
+ {
+  "id": "P0588",
+  "feature": "Positions between receivers: with three or more receivers placed on a plan with a scale, PadSpan solves a device's place and takes the room whose outline holds it",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "01-what-padspan-is.md#Who's in which room",
+   "05-receivers.md#How many",
+   "08-rooms-and-floors.md#Rooms are areas"
+  ],
+  "files": [
+   "custom_components/padspan_ha/presence_coordinator.py",
+   "custom_components/padspan_ha/solve_geometry.py",
+   "custom_components/padspan_ha/presence_rules.py"
+  ],
+  "commands": [],
+  "settings": [
+   "ref_power",
+   "path_loss_exp",
+   "assumed_device_height_m",
+   "positioning_pick_better"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "spatial position with wls and plausibility: the place is solved from the on-floor receivers' distances",
+   "spatial solve with wall attenuation in positioning, slant to horizontal projection and range weights",
+   "door and window attenuation",
+   "per-receiver path loss",
+   "position plausibility gate: a step that could not have happened is refused",
+   "a solved position must be 0.75 m past the wall to count for the next room",
+   "receivers on the device's own floor place it, and cross-floor readings are only a fallback",
+   "pick the better method (held-out accuracy)",
+   "pinned beacons drawn at their pin, and the pinned beacon room override",
+   "the map draws one place for each device (the fork's rule), and the calibration methods are another area's rows"
+  ],
+  "preparation_change": "With 5 calibration points or more, the map draws the fingerprint place, and the spatial solve draws only a device that the model gives no place (presence_coordinator._prefer_knn_now, _drawn_position). Upstream drew the solve. The room rules are upstream's, unchanged."
+ },
+ {
+  "id": "P0589",
+  "feature": "The room decision is smoothed: a filtered signal for each receiver, then a vote over the Room Change Delay, so a still device does not flip between rooms",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "20-settings-reference.md#Settings → Tracking → Rooms and timing",
+   "26-troubleshooting.md#A device shows the wrong room, or jumps between rooms"
+  ],
+  "files": [
+   "custom_components/padspan_ha/presence_coordinator.py",
+   "custom_components/padspan_ha/presence_rules.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [],
+  "settings": [
+   "kalman_q",
+   "kalman_r",
+   "presence_poll_interval_s",
+   "hold_last_room_s",
+   "room_reason_attribute"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "kalman smoothing with rise and fade rules, for each device and receiver",
+   "room change delay vote window (setting room_change_delay_s, default 40 s, which the settings inventory does not list) and the velocity gate",
+   "a window of the delay over the poll interval, and a room needs a simple majority",
+   "clear move fast path",
+   "stricter votes for indoor to outdoor, distant rooms and a short dwell",
+   "silence grace per scanner, and a slower fade when every receiver goes silent at once",
+   "hold last room display, and room hold through a signal gap (hold_last_room_s, display only)",
+   "room confidence from the vote, and the room reason attribute",
+   "adaptive tie-break",
+   "poll interval setting (presence_poll_interval_s, default 5 s)",
+   "the smoothing state is dropped when a device's address mapping changes"
+  ],
+  "preparation_change": "A receiver that skips one poll no longer drops out of the model's query while its grace holds its last real reading (presence_coordinator._knn_query)."
+ },
+ {
+  "id": "P0590",
+  "feature": "The floor decision: a device changes floor on evidence and never on a gap in the data, with an optional floor choice by the house's own test",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "08-rooms-and-floors.md#Floors are Home Assistant floors",
+   "20-settings-reference.md#Settings → Tracking → Positioning and calibration"
+  ],
+  "files": [
+   "custom_components/padspan_ha/presence_coordinator.py",
+   "custom_components/padspan_ha/floor_choice.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [],
+  "settings": [
+   "positioning_floor_choice",
+   "positioning_room_floor"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "floor selection with stickiness and evidence gate",
+   "floor choice by the house's own test (positioning_floor_choice): the loudest two receivers, the radio model fit and the calibration are added, only where the held-out test finds that clearly better",
+   "daily floor score",
+   "outside and floor stickiness behaviours",
+   "the room's floor decided on its own (positioning_room_floor), with robot room corrections (the robot vacuum's rows are another area)",
+   "a signal that goes through a floor loses strength, and PadSpan counts the floors between from the floor order",
+   "the Floor unsure badge when two methods put a device on different floors"
+  ],
+  "preparation_change": "The model gives each device one place in 3D, so its floor comes from the same nearest calibration spots as its x and y (calibration_store.knn_locate, place_floor). The floor judge runs in the radio model's child process when positioning_floor_choice is on. Upstream's floor choice is in the fork too and weighs only the spatial solve's floor."
+ },
+ {
+  "id": "P0591",
+  "feature": "Stay put (off by default): while a device's signal has not changed beyond each receiver's own noise, one swing does not move it to another room or floor",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "20-settings-reference.md#Settings → Tracking → Positioning and calibration"
+  ],
+  "files": [
+   "custom_components/padspan_ha/still_watch.py",
+   "custom_components/padspan_ha/presence_coordinator.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [],
+  "settings": [
+   "positioning_stay_put"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "stay-put (positioning_stay_put) floor and room stability",
+   "window statistics for each receiver decide whether a signal changed or is noise",
+   "a still device's floor is judged on everything heard since it went still"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0592",
+  "feature": "Home or away: a device reads away after the Away timeout (5 minutes by default), and Things keep their room holds a thing that nobody carries in its last room for up to 48 hours",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "07-tags-and-beacons.md#Name it in PadSpan",
+   "06-phones-and-watches.md#What you get",
+   "20-settings-reference.md#Settings → Tracking → Rooms and timing",
+   "26-troubleshooting.md#A device goes away too soon, or stays too long"
+  ],
+  "files": [
+   "custom_components/padspan_ha/presence_rules.py",
+   "custom_components/padspan_ha/presence_coordinator.py",
+   "custom_components/padspan_ha/snapshot_builder.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/person_home.js"
+  ],
+  "commands": [],
+  "settings": [
+   "thing_away_timeout_h"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "away timeout and away state (setting away_timeout_m, which the settings inventory does not list)",
+   "away grace of 120 s: a device that leaves the live snapshot stays for 120 s, then it is evicted",
+   "not_home state: entities never go unavailable",
+   "thing away timeout (Things keep their room, 0.5 to 48 hours, 0 is off)",
+   "a device is carried when a Home Assistant person has it, and a carried device uses the Away timeout",
+   "away marking and last_room in the snapshot, and away status with the persistent last-known room on the screens",
+   "the vote window is cleared when a device comes back",
+   "person home count: one rule for whether a person is home, with its client copy (person_home.js) for Live Aboard's tracked people at home and the director's arrived home card"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0593",
+  "feature": "Honest accuracy options (all off by default): Unsure holds and marks a room that too few receivers hear, and Sensor fusion lets motion and occupancy sensors break a near-tie between rooms",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "20-settings-reference.md#Settings → Tracking → Positioning and calibration"
+  ],
+  "files": [
+   "custom_components/padspan_ha/presence_coordinator.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [],
+  "settings": [
+   "positioning_unsure",
+   "positioning_sensor_fusion",
+   "positioning_pick_better"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "unsure flag: a room heard by under 3 receivers, or one that matches no fingerprint well, is held and marked Room unsure",
+   "sensor fusion: motion and occupancy sensors and the usual room-to-room moves break near-ties",
+   "motion sensor corroboration",
+   "a motion sensor that comes back from an offline blip is not motion (motion_reconnects.py, another area's file)",
+   "held-out accuracy check for the better-method choice"
+  ],
+  "preparation_change": "With positioning_unsure on, a poll that only two receivers heard no longer reads as a poor match while the other receivers' grace holds."
+ },
+ {
+  "id": "P0594",
+  "feature": "Ripple motion as room evidence: the Ripple integration's motion sensors count as evidence for their rooms",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "20-settings-reference.md#Settings → Tracking → Home Assistant and integrations"
+  ],
+  "files": [
+   "custom_components/padspan_ha/ripple.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [],
+  "settings": [
+   "ripple_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "ripple room motion as area evidence",
+   "ripple switches and lines kept out of evidence",
+   "settings ripple card",
+   "usage-report env.ripple counts"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0595",
+  "feature": "Outside by coverage: a device that every indoor receiver hears faintly goes to the best outdoor receiver's area",
+  "status": "works",
+  "phase": 2,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/presence_rules.py",
+   "custom_components/padspan_ha/presence_coordinator.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "outside by coverage envelope, and outside attribution by coverage",
+   "going outside needs a full window of weak readings, and coming back inside is immediate",
+   "the indoor coverage floor comes from the calibration points, or from the modelled coverage of the rooms",
+   "outside objects tethered to the edge of the map"
+  ],
+  "preparation_change": "A place in a yard takes the outside floor, also where the yard's base lies a few cm under an indoor floor's (place_floor)."
+ },
+ {
+  "id": "P0596",
+  "feature": "Signal map positioning (off by default): devices are placed on a map of what each receiver hears at each half-metre cell, where enough was measured",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "20-settings-reference.md#Settings → Tracking → Positioning and calibration"
+  ],
+  "files": [
+   "custom_components/padspan_ha/signal_locator.py",
+   "custom_components/padspan_ha/signal_map.py",
+   "custom_components/padspan_ha/signal_evidence.py",
+   "custom_components/padspan_ha/presence_coordinator.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [],
+  "settings": [
+   "positioning_signal_map"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "signal map positioning (positioning_signal_map)",
+   "robot-evidence based location with path tracking",
+   "the map is built in the executor from stored readings with a known place: a robot clean file, Beacon program stands and dock checks (the manual names the calibration points too)",
+   "it speaks only where it knows, and elsewhere everything is what it was",
+   "accuracy measured against recorded cleans",
+   "the words that say a spot was found by the signal map (views/placed.js, a calibration row)"
+  ],
+  "preparation_change": "The signal map is upstream's and stays first: with positioning_signal_map on, the map draws its place for each device where it has an answer that stands (_drawn_position, _map_says)."
+ },
+ {
+  "id": "P0597",
+  "feature": "The presence poll keeps Home Assistant responsive: one device that fails does not stop the others, a slow cycle never runs twice, and the CPU mode sets where the work runs",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "20-settings-reference.md#Settings → Tracking → Performance",
+   "23-performance-and-small-machines.md#The other Performance settings"
+  ],
+  "files": [
+   "custom_components/padspan_ha/presence_coordinator.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [],
+  "settings": [
+   "cpu_mode",
+   "presence_poll_interval_s"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "cpu mode shared, single, dedicated",
+   "poll interval setting",
+   "per-object isolation boundary: a device that fails forever stays recorded and logs at most twice",
+   "a slow per-object loop moves off the event loop and never runs twice at once",
+   "guest tags, lights follow and tell a person are stepped by each poll (other areas' rows)",
+   "mqtt publishing of each device's room and distance (experimental, another area's row)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0598",
+  "feature": "Suspend All Databases (60 min): rooms come from the live signals alone for a test, with a banner on the Overview and the Live Tracker and Resume Normal",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#Health"
+  ],
+  "files": [
+   "custom_components/padspan_ha/presence_coordinator.py",
+   "custom_components/padspan_ha/websocket.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/overview.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/purelive.js",
+   "custom_components/padspan_ha/snapshot_builder.py"
+  ],
+  "commands": [
+   "padspan_ha/suspend_databases",
+   "padspan_ha/unsuspend_databases"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "database suspend for 60 minutes: the Kalman filters, the vote windows, the receiver reliability and the cached positions are cleared, and only raw signals and the room centre are used",
+   "suspend learned databases (1 to 480 minutes on the command)",
+   "suspended databases banner and resume on the Overview",
+   "suspended banner with resume on the Live Tracker",
+   "suspend countdown on the panel, from the snapshot",
+   "the status dot is amber while learning is paused",
+   "the question before the suspend opens in the panel's own dialog"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0599",
+  "feature": "Events padspan_device_arrived and padspan_device_departed: Home Assistant gets an event when a named device arrives or leaves",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`padspan_device_arrived`",
+   "14-home-assistant-reference.md#`padspan_device_departed`",
+   "01-what-padspan-is.md#Who's in which room"
+  ],
+  "files": [
+   "custom_components/padspan_ha/presence_coordinator.py",
+   "custom_components/padspan_ha/presence_rules.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "arrive and depart ha events, for labelled devices only",
+   "padspan_device_arrived carries device_key, label and room, and padspan_device_departed carries device_key and label",
+   "present means in the result and not past the away timeout, the trackers' own rule",
+   "a label on two keys leaves only when each key went quiet",
+   "an unlabelled device fires no event, so a crowd of rotating addresses does not flood the event bus",
+   "the same arrive and depart sets start the Follow alerts and the Automations rules"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0600",
+  "feature": "Automations card in Settings: simple rules that turn a light, switch, scene or script on or off when a named device arrives or departs",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "20-settings-reference.md#Settings → Tracking → Home Assistant and integrations"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/presence_coordinator.py",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "padspan automation rules (setting padspan_automations, which the settings inventory does not list)",
+   "a rule holds the trigger (When device ARRIVES or DEPARTS), the device, Turn ON or Turn OFF and the entity",
+   "Add Rule, the ON or OFF toggle of a rule, and delete after a question",
+   "a scene can only be turned on",
+   "a rule matches by key or by label, also for an unlabelled device"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0601",
+  "feature": "An area that a person renames in Home Assistant is renamed in every PadSpan store, after an automatic backup",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "08-rooms-and-floors.md#Renaming and removing"
+  ],
+  "files": [
+   "custom_components/padspan_ha/area_rename.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [
+   "padspan_ha.model",
+   "padspan_ha.fabric",
+   "padspan_ha.maps",
+   "padspan_ha.calibration",
+   "padspan_ha.follow_alerts",
+   "padspan_ha.adaptive",
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "room follows a home assistant area rename in every padspan store: the outline, the room details, the neighbours, the receivers in it, its bounds on each plan, its calibration points, the Follow alerts that watch it, what PadSpan learned about it and the room to tag map",
+   "safety backup before the rename (Before renaming room), last 3 kept",
+   "nothing is renamed when PadSpan already has a room with the new name, and the log says so",
+   "past records keep the old name: movement history, lost and found, recordings, guest stays",
+   "a rename while PadSpan is not running is not followed"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0602",
+  "feature": "Rooms are Home Assistant's areas and floors are Home Assistant's floors: PadSpan reads both and stacks the floors bottom-up",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "08-rooms-and-floors.md#8. Rooms and floors come from Home Assistant",
+   "08-rooms-and-floors.md#Rooms are areas",
+   "08-rooms-and-floors.md#Floors are Home Assistant floors",
+   "08-rooms-and-floors.md#What PadSpan reads and never changes"
+  ],
+  "files": [
+   "custom_components/padspan_ha/model_store.py",
+   "custom_components/padspan_ha/websocket.py"
+  ],
+  "commands": [
+   "padspan_ha/model_get"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "floor and area sync from home assistant, and scanner to area sync from home assistant",
+   "floors with levels and heights, and the stacking order: by level, then by the meaning of the name, then in the order made",
+   "a floor called Outside, Outdoor, Outdoors, Exterior, Garden or Yard is the outdoor floor",
+   "an area with no floor is said to have none",
+   "scanner to room mapping with manual and ha_sync sources, and room adjacency",
+   "model and floors payload: model_get gives the floors, the areas and each room's details to every screen",
+   "the floor heights, the map placement and the room outlines in this store are other areas' rows"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0603",
+  "feature": "The people count: an estimate of how many people are in the building, from person entities, phones with a key, unclaimed phones and room sensors, never a count of devices",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "12-the-screens.md#Occupancy",
+   "06-phones-and-watches.md#Phones you haven't set up",
+   "07-tags-and-beacons.md#Name it in PadSpan"
+  ],
+  "files": [
+   "custom_components/padspan_ha/ws_occupancy.py",
+   "custom_components/padspan_ha/presence_rules.py",
+   "custom_components/padspan_ha/ws_companion.py"
+  ],
+  "commands": [
+   "padspan_ha/occupancy_estimate",
+   "padspan_ha/occupancy_train"
+  ],
+  "settings": [
+   "scanner_min_rssi"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "occupancy estimate: the count, a range when it is not sure, and the confidence",
+   "known people from Home Assistant person entities, and unknown people from phones that nobody claimed and from rooms whose occupancy or motion sensors say someone is there",
+   "an unknown phone counts when two or more receivers hear it fairly strongly and what it sends looks like a phone or a watch",
+   "phone clustering: phones heard at nearly the same strength by every receiver count as one person",
+   "people counted and rooms evidence, with the agreement of Bluetooth and sensors",
+   "things (keys, tags) are listed and never counted",
+   "train with real headcount, and occupancy accuracy from the kept observations",
+   "hybrid counting and the cluster threshold (settings occupancy_hybrid_enabled and occupancy_cluster_threshold, which the settings inventory does not list)",
+   "the occupancy sensor entity is another area's row"
+  ],
+  "preparation_change": "A Companion App phone counts as its person in the estimate, also with hybrid counting off, and a watch on that person joins the same person (ws_occupancy._companion_owners, _irk_phones)."
+ },
+ {
+  "id": "P0604",
+  "feature": "Hearing less than usual: PadSpan notices a receiver that hears far fewer Bluetooth messages than normal for over 10 minutes while the others are fine",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "05-receivers.md#Seeing how your receivers are doing",
+   "12-the-screens.md#Health"
+  ],
+  "files": [
+   "custom_components/padspan_ha/proxy_health.py",
+   "custom_components/padspan_ha/bluetooth_live.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/status_dot.js"
+  ],
+  "commands": [
+   "padspan_ha/status"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "proxy hearing-drop warning, from the live advertisement rates per address",
+   "proxy advert rate drop warning in the Bluetooth feed",
+   "the status dot turns amber for such a receiver",
+   "the Health card Hearing less than usual is another area's row"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0605",
+  "feature": "A guest stay runs by itself: the poll follows the lent tag room by room, sends the arrive, leave and off-limits notices, and ends the stay at its planned time or after a week unheard",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "07-tags-and-beacons.md#Lend it",
+   "07-tags-and-beacons.md#While they stay",
+   "07-tags-and-beacons.md#When they give it back",
+   "07-tags-and-beacons.md#For automations",
+   "13-alerts.md#Guest notices"
+  ],
+  "files": [
+   "custom_components/padspan_ha/guest_tags.py",
+   "custom_components/padspan_ha/presence_coordinator.py",
+   "custom_components/padspan_ha/snapshot_builder.py"
+  ],
+  "commands": [],
+  "settings": [
+   "guest_tags_enabled"
+  ],
+  "stores": [
+   "padspan_ha.guests"
+  ],
+  "entities": [
+   "PadSpanGuestHome"
+  ],
+  "services": [],
+  "details": [
+   "guest tag lending and stays, stepped by each presence poll",
+   "the time in each room, first in, last out, and the times they went out and came back",
+   "off-limits room notices, once per visit after half a minute in the room",
+   "quiet hours: no arrive or leave notices then, and off-limits notices still come",
+   "counts-as-home for vacation mode (Staying here)",
+   "guest badge on objects: the tag shows the guest's name on the maps",
+   "while a tag is lent, its own Follow alerts stay quiet",
+   "the event padspan_ha_guest and the Guest home binary sensor (their rows are another area's)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0606",
+  "feature": "PadSpan HA in Home Assistant's sidebar: the whole panel on one page, with an option that shows it to administrators only",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "01-what-padspan-is.md#1. What PadSpan is",
+   "04-first-room.md#1. Install PadSpan",
+   "21-users-and-security.md#PadSpan for administrators only"
+  ],
+  "files": [
+   "custom_components/padspan_ha/panel.py",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/styles.css",
+   "custom_components/padspan_ha/www/padspan-ha/views/release_notes.js"
+  ],
+  "commands": [
+   "padspan_ha/version"
+  ],
+  "settings": [
+   "panels_admin_only",
+   "lights_panel_enabled",
+   "whatsnew_seen_version"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "padspan sidebar panel (padspan-ha), with the radar icon",
+   "admin-only panels option (panels_admin_only)",
+   "atlas sidebar panel (padspan-lights), registered only while lights_panel_enabled is on (another area's page)",
+   "floor plan image view registration, and the integration icon and logo images",
+   "cache busting by build stamp: the module address carries the version and the frontend digest",
+   "staged loading for a fast first paint: the Overview and Follow load first, the other views after",
+   "panel shell with sidebar, top bar, mobile drawer",
+   "render error screen with retry, self-healing against a blank panel, reconnect recovery and blank-screen watchdog",
+   "update, build check and self-reload: a page left open through an update shows the Reload bar, and a wall screen reloads by itself",
+   "what's new once per version: the What's new card on the Overview, and the release notes overlay with a markdown subset, an idea link and a kiosk-safe close",
+   "the trial, offer and sale cards of the Overview's one card slot are another area's rows"
+  ],
+  "preparation_change": "An open page notices a fork update: the server sends its frontend digest (build_info.ASSET_ID), and a page whose own digest differs shows the Reload bar, or a wall screen reloads. Upstream compared only the release id."
+ },
+ {
+  "id": "P0607",
+  "feature": "The menu: each screen in a main list under the headings Live, Build, Diagnose and Internals, the rest under More tools, and on a phone a bar along the bottom with More",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#Finding your way",
+   "12-the-screens.md#The menu map",
+   "12-the-screens.md#Basic, Advanced and Development"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/styles-2025.css",
+   "custom_components/padspan_ha/www/padspan-ha/styles.css",
+   "custom_components/padspan_ha/www/padspan-ha/views/editions.js"
+  ],
+  "commands": [],
+  "settings": [
+   "advanced_extra_tabs",
+   "guest_tags_enabled",
+   "forensics_enabled",
+   "energy_enabled",
+   "ui_skin"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "menu with more tools, grouped icon list, mobile bottom nav",
+   "More tools is closed until opened, and this browser remembers it (padspan_more_tools)",
+   "sidebar menu with basic, advanced and development sets",
+   "Guests, Forensics, Energy, Wi-Fi coverage and Setup show only while their condition holds",
+   "setup entry in the menu while set-up is open",
+   "Settings, UI Structure can move Devices, Bluetooth, Presence, Monitor, QA or Sandbox into the main list",
+   "the headings show with the 2025 panel style, and Basic and the Classic style have none",
+   "sidebar rail and collapsed rail, phone top and bottom bars, sub-tab bars with fade",
+   "the phone's bar holds Follow, Overview, Mapping and Settings in Basic, and Follow, Overview, Mapping and Calibration otherwise",
+   "edition and tier gating of every view: a Bright install shows only its lighting screens",
+   "wi-fi coverage tab probe"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0608",
+  "feature": "The mode button: Basic, Advanced or Dev, which this browser remembers, and in Basic a link to an expert screen opens only one part with a way back",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#Basic, Advanced and Development",
+   "12-the-screens.md#Finding your way",
+   "04-first-room.md#If it doesn't work"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/focus.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "basic, advanced and development modes: each press moves to the next mode",
+   "the choice is kept in this browser (padspan_complexity)",
+   "the mode decides the main list and how much detail each screen shows, and deletes nothing",
+   "basic mode shows one card of an expert screen with a back button",
+   "back returns to the exact earlier screen or focused view",
+   "advanced mode opens the full tab",
+   "a view opened by a link stays open in a mode whose main list leaves it out"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0609",
+  "feature": "The Data button and the sample house: Live shows the house, Sample shows a made-up house on three floors that refuses each change, and a new install turns to Live at its first receiver",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#The sample house",
+   "04-first-room.md#The sample house",
+   "12-the-screens.md#Finding your way"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/sample_house.js",
+   "custom_components/padspan_ha/www/padspan-ha/sample_data.js",
+   "custom_components/padspan_ha/www/padspan-ha/estate.js",
+   "custom_components/padspan_ha/onboarding.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set",
+   "padspan_ha/settings_get"
+  ],
+  "settings": [
+   "data_mode",
+   "onboarding",
+   "enhanced_security"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "live and sample switch with confirm: from Live the first press reads Show demo data?, and a second press within 3 seconds opens the sample house",
+   "per-browser sample or live data mode",
+   "sample mode that shows the sample house and refuses writes with a message",
+   "sample-house banner with Back to my house",
+   "sample mode 'preview a finished house', and the public website demo house",
+   "night and weather variants of the sample house",
+   "new install opens on the live house once Home Assistant reports a Bluetooth receiver (live_first), asked every 10 s for five minutes, then every two minutes",
+   "with Enhanced security on, only an administrator switches the house itself back to Live",
+   "the sample house answers the panel's read messages in the server's shapes (sample_house.js), and sample_data.js is the small demo snapshot when the house cannot load",
+   "the followed list of the real house is kept aside in Sample mode"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0610",
+  "feature": "Live data on every screen: the panel asks for new data every 5 seconds, shows how old the data is, and wakes up when its tab comes back",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#Overview",
+   "26-troubleshooting.md#The panel isn't updating"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_time.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/parts.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/push_subscription.js"
+  ],
+  "commands": [
+   "padspan_ha/live_snapshot",
+   "padspan_ha/status",
+   "padspan_ha/settings_get",
+   "padspan_ha/version",
+   "padspan_ha/maps_list",
+   "padspan_ha/model_get"
+  ],
+  "settings": [
+   "presence_poll_interval_s",
+   "optimize_for_scale"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "live poll cadence from the presence poll setting, from 1 s to 10 s",
+   "each poll reads the snapshot and the status, the settings every 30 s, and the build every 10 minutes",
+   "the Overview and the Live Tracker update in place at each poll; Follow, Monitor and Receivers are drawn again about every 20 s, and the Bluetooth page every poll",
+   "a poll never rebuilds a view under a drag, a focused field or a recent click",
+   "data age badge: the top bar shows Updated 7s ago, counting up",
+   "ages count up between redraws (live_time.js)",
+   "wake-up refresh on tab focus",
+   "with Optimize for scale on, a page that nobody can see asks for nothing",
+   "a failed poll keeps the last snapshot, and its error shows on Health",
+   "Mapping has no poll, only the alarm state",
+   "a page drawn once keeps its live values current in place (parts.js livePage)",
+   "live updates survive a home assistant restart on a wall kiosk (push_subscription.js)"
+  ],
+  "preparation_change": "The Bluetooth page is drawn again at each poll. Each page's top bar shows how old its live data is (panel.js _paintDataAge). A failed poll draws again only a view that the poll draws. A page can be a set of parts that each draw again on their own (views/parts.js)."
+ },
+ {
+  "id": "P0611",
+  "feature": "The status dot in the top bar: it shows only when something is wrong, red or amber with a count, and a click opens Health",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#Health",
+   "12-the-screens.md#Finding your way",
+   "05-receivers.md#Seeing how your receivers are doing"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/status_dot.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/styles.css"
+  ],
+  "commands": [],
+  "settings": [
+   "excluded_scanners"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "status dot in top bar, with warm-up and persistence, so one slow moment does not make it blink",
+   "red: PadSpan is not answering, positioning's last update failed, or no receiver is reporting",
+   "amber: a receiver not heard for over 10 minutes (Silent), a receiver that hears far fewer devices than usual, or learning is paused",
+   "receiver status labels, used by the Receivers page too",
+   "receivers marked lost, disabled or excluded do not count, and it watches only live data",
+   "open health on click, in any mode",
+   "on a wall screen only red shows, in a corner"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0612",
+  "feature": "The address holds the page: a link with ?view=, ?tab=, ?follow= or ?room= opens that page, and the browser's Back button works inside the panel",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "13-alerts.md#What a tap opens",
+   "12-the-screens.md#Live Tracker",
+   "18-wall-screens-and-kiosks.md#Kiosk links for the main page"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "deep links (?view, ?follow, ?room, ?kiosk), and deep links from notifications and cards",
+   "link ?follow=tag opens Follow at that device",
+   "back and forward between padspan pages",
+   "follow, overview, mapping and the other routes: any view of the view table opens by ?view=",
+   "a view that this house does not have leaves the open screen where it is",
+   "a link is read once for each history entry",
+   "?view=traceback takes a time window, and the robot card's links open Mapping at a tab"
+  ],
+  "preparation_change": "The browser's Back button works inside the panel: the address holds the page as ?view= and ?tab=, and a click adds a history entry (panel.js _openPage). Upstream's panel reads ?view= only when it opens."
+ },
+ {
+  "id": "P0613",
+  "feature": "A kiosk link, ?kiosk=1, hides PadSpan's menu for a tablet, and the Hide HA button hides Home Assistant's own sidebar in this browser",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "01-what-padspan-is.md#Your house on one screen",
+   "18-wall-screens-and-kiosks.md#Kiosk links for the main page",
+   "12-the-screens.md#Live Tracker"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/ha_sidebar.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/purelive.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "wall chrome hiding with kiosk=1",
+   "hide ha and show ha button: it fires Home Assistant's hass-dock-sidebar event and keeps the earlier dock mode in browser storage",
+   "wall screens hide the ha sidebar",
+   "kiosk mode without chrome on the Live Tracker (?view=purelive&kiosk=1)",
+   "the Overview as a wall screen with night dimming and burn-in shift is another area's row"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0614",
+  "feature": "The panel's look, language and help: the themes and the panel style, the panel in English, German, French and Dutch, the ? beside each heading, and the Training screen",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "01-what-padspan-is.md#Your house on one screen",
+   "01-what-padspan-is.md#Also free",
+   "12-the-screens.md#12. The screens",
+   "12-the-screens.md#The other screens",
+   "20-settings-reference.md#Settings → Appearance"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/day_theme.js",
+   "custom_components/padspan_ha/www/padspan-ha/styles-2025.css",
+   "custom_components/padspan_ha/www/padspan-ha/styles.css",
+   "custom_components/padspan_ha/www/padspan-ha/views/colour_tokens.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/i18n.js",
+   "custom_components/padspan_ha/www/padspan-ha/help_content.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/training.js"
+  ],
+  "commands": [],
+  "settings": [
+   "day_theme",
+   "light_theme",
+   "theme_palette",
+   "theme_follow_sun",
+   "ui_skin"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "themes: night, day, light, palettes, follow the sun",
+   "Light (the inversion) and High contrast are everyone's, and Day and the graphite, ocean and dusk palettes need PadSpan Pro or the Looks pack add-on",
+   "drawings keep night colours",
+   "classic and 2025 skin, and the skin that the settings last gave is kept in this browser (padspan_ui_skin)",
+   "dark theme and day theme tokens: each panel colour names its role through a --ps-* token",
+   "dialogs, sheets and bubbles on document.body keep padspan colours",
+   "dutch, german and french ui, loaded lazily, with English text as the key, and a language pick per browser (padspan_lang)",
+   "help dialogs: the ? beside a heading opens that screen's help, translated",
+   "training hub with walkthroughs, quick start and full manual tabs",
+   "16 walkthroughs with step navigation with dots, and animated walkthrough diagrams for tracking, tagging, mapping, away badge, quiet mode and phone tracking",
+   "full manual sections built from the help content, with accordion sections that open by default",
+   "hardware advice pictures (antenna, board ranking), calibration and floor alignment walkthrough pictures, atlas introduction and placement pictures, the atlas, automorph and showcase guides, the ha entities and automations reference with the away-state picture, and a troubleshooting section",
+   "translated training text, with a note where help is still in English",
+   "phone layouts and the receivers page as cards on phones"
+  ],
+  "preparation_change": "Each panel colour names its role through a token (--ps-* in styles.css and views/colour_tokens.js), in place of a hex colour. The help and the training texts use the fork's words (label, receiver, Floor spacing, Phone Tracking)."
+ },
+ {
+  "id": "P0615",
+  "feature": "One way for questions, tables, ages and errors on every page: questions in the panel's own dialog, tables that sort on a click, ages that count up, and a warning before a reload drops a draft",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/ask.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/dialog_keys.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/data_table.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_time.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/parts.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/side_by_side.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/ui_error.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/unsaved.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/util_html.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/map_text.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "confirm dialogs, message dialogs and a text entry box, in the panel's own dialog (ask.js); the code entry box for alarm and unlock is another area's use of it",
+   "escape closes dialogs, focus trap in modals, focus returns after close",
+   "a clickable span works from the keyboard",
+   "click a header to sort, click again to reverse; the chosen sort is kept until reload; empty values last; key-value detail tables",
+   "a table kept across a poll draws again only the rows that changed",
+   "ages count up between redraws in one format (0s under a second)",
+   "calibration map beside list on wide panels (side_by_side.js)",
+   "toasts, with plain-language error toasts and translated server refusals",
+   "opt-in ui error attribution for the usage report",
+   "leave-page warning for unsaved drafts",
+   "safe text in string-built markup: one HTML escape, which keeps the number 0",
+   "screen-reader map text: a hidden text version of the map, one line per room, with polite live room announcements"
+  ],
+  "preparation_change": "views/data_table.js, views/live_time.js, views/ask.js, views/parts.js, views/unsaved.js, views/util_html.js and views/side_by_side.js are the fork's. Upstream built each table by hand, had 9 age formats, used the browser's confirm, prompt and alert, had 22 escape functions and no leave-page warning."
+ },
+ {
+  "id": "P0616",
+  "feature": "Details dialogs: a click on a device, a room or a receiver opens everything PadSpan knows about it, with its actions",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#Overview",
+   "12-the-screens.md#Follow"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/evidence_diagram.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/device_name.js",
+   "custom_components/padspan_ha/ws_radios.py",
+   "custom_components/padspan_ha/ws_objects.py"
+  ],
+  "commands": [
+   "padspan_ha/object_label_set",
+   "padspan_ha/object_label_delete",
+   "padspan_ha/device_how_known",
+   "padspan_ha/radio_lost_set",
+   "padspan_ha/radio_disabled_set",
+   "padspan_ha/adverts_held"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "device dialog: Maker, What it is, How we know, the addresses, Last seen, First seen, Signal, TX Power, Status, Location, Nearest",
+   "Detection sources, strongest first, on the shared table",
+   "Why this room? with room probability bars, and the object detail evidence diagram: a ring for each receiver at its distance",
+   "Raw BLE data with Copy raw broadcast: manufacturer data, service data and service UUIDs",
+   "Save label, Remove label and Relabel in the dialog",
+   "Follow or Following, Locate (a flash of the device's marker on the Overview), Delete (unfollow and remove the label) and Close",
+   "the dialog draws its live sections again at each poll: signal, sources, room and confidence",
+   "a pinned beacon's height above its floor in the dialog (a calibration row)",
+   "room dialog: the floor, the objects in it now, its Bluetooth receivers and its Home Assistant entities",
+   "receiver dialog: the area, Mark as Lost and Restore Receiver, Mark as Disabled and Re-enable Receiver, and the devices that it sees",
+   "mark a receiver lost or disabled: such a receiver leaves the location math",
+   "?room= opens a room's dialog from a link"
+  ],
+  "preparation_change": "The device dialog draws its live sections again at each poll, and its three tables sort on the shared table. It saves with Save label, removes with Remove label, and holds a pinned beacon's height. Upstream's dialog kept the values from the moment it opened."
+ },
+ {
+  "id": "P0617",
+  "feature": "Overview, Who's where now: before any room is drawn, a card lists each room that the receivers cover and who is in it, with Set room, Track, Make it a map and Preview a finished house",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "04-first-room.md#2. Give every receiver its room",
+   "04-first-room.md#3. See who's where",
+   "04-first-room.md#4. Name your phone",
+   "12-the-screens.md#Overview",
+   "01-what-padspan-is.md#Who's in which room"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/whos_where.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/receiver_room.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/overview.js",
+   "custom_components/padspan_ha/ws_radios.py"
+  ],
+  "commands": [
+   "padspan_ha/radio_area_set",
+   "padspan_ha/object_label_set",
+   "padspan_ha/object_label_list",
+   "padspan_ha/private_ble_status"
+  ],
+  "settings": [
+   "enhanced_security"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "rooms from scanner areas without a floor plan: each room, the named devices in it and a count of the other devices heard there",
+   "the line at the top says where the house stands: no receiver, no area, one room, or it is working",
+   "receivers with no area and room picker: a row for each such receiver with Set room",
+   "room guessed from receiver name (Chosen from its name; change it if it's wrong)",
+   "the row Heard, no room yet for named devices that only a receiver with no area hears",
+   "track a private ble phone: the Track button names a phone that Home Assistant already tells apart and follows it",
+   "with Enhanced security on, only an administrator sees Track",
+   "make it a map and preview a finished house shortcuts",
+   "the card keeps itself up to date at each poll",
+   "the card says so when Home Assistant has no areas yet"
+  ],
+  "preparation_change": "Track saves the name set in Home Assistant as the phone's label, not the Companion App's own device name."
+ },
+ {
+  "id": "P0618",
+  "feature": "Overview, the house map: the floors stacked as a Tilted map with rooms, receivers and devices, the controls Floor spacing, L/R, Fit to screen, Save and Reset, and a Flat map from straight above",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#Overview",
+   "01-what-padspan-is.md#Your floor plan, in any form"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/overview.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/plan_viewer.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/marker_groups.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_motion.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/room_spot.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/room_color.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/pan_zoom.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/outdoor_space.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/purelive.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "overview_iso_floor_gap",
+   "overview_iso_horiz_gap",
+   "overview_iso_focus",
+   "overview_persistent_pins",
+   "overview_show_walls",
+   "overview_show_trails",
+   "overview_show_outdoor",
+   "overview_2d_mode",
+   "quiet_mode"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "3d tilted house map with floors and rooms, each room in its own colour (same room colour on every screen)",
+   "scanner markers with active scan blink: receivers are rings with a short name, green when reporting and grey when offline",
+   "followed beacons with confidence rings: amber markers with the name and how sure PadSpan is, Room only when it knows the room alone, dimmed with (Away)",
+   "Pins shows the other named devices too; pinned beacons drawn at their pin",
+   "floor spacing and l/r sliders with save and reset (150 and 0), and fit to screen",
+   "floor focus slider and step buttons, and click room to focus its floor",
+   "outdoor, pins, walls and trails toggles, walls with door state, outdoor areas, and outside objects tethered to the edge",
+   "animated object glide between polls, breadcrumb trails, and reduced motion respected (iso_motion.js)",
+   "grouped overlapping markers with name plate: one device's marker never hides another's (marker_groups.js)",
+   "people and objects known only by room appear spread inside the room (room_spot.js)",
+   "annotation size constant on screen, and the legend under the drawing",
+   "flat map (overview_2d_mode, experimental): floor and map selector with floor stitching, layer filters (rooms, receivers, tagged, unknown, map image), grouped marker labels, click a receiver or a tracked object to open its detail, reset zoom",
+   "flat map: scanner marker with active-scan pulse, away/followed styling, and an aspect-ratio container clamped between 8% and 400%",
+   "flat map: radio map and distortion overlays with a receiver selector, and heatmap gain and contrast sliders with save",
+   "pan and zoom on every 2d map: drag, pinch, Ctrl or Cmd with the wheel, a keyboard map control, and marker size kept while zoomed",
+   "room grid fallback when no map can be drawn, and the layout not built yet banner",
+   "locate flash on the overview",
+   "heatmap and signal distortion overlays are a calibration row; the Atlas as Overview and the wall screen layout are other areas' rows"
+  ],
+  "preparation_change": "The control is named Floor spacing on every page (upstream: Gap on the Overview). Every 2D map zooms to 20x and keeps markers at one size, and the wheel zooms only with Ctrl or Cmd (views/pan_zoom.js). A pinned beacon is a pink dot on the Overview."
+ },
+ {
+  "id": "P0619",
+  "feature": "Overview, the counts and lists: Basic shows the Quiet tick, four counts and Your home; Advanced adds cards for Rooms, Objects, Bluetooth receivers and Calibration with their full lists",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#Overview",
+   "04-first-room.md#4. Name your phone",
+   "04-first-room.md#2. Give every receiver its room",
+   "07-tags-and-beacons.md#Name it in PadSpan",
+   "20-settings-reference.md#Settings → Tracking → What the panel shows"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/overview.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/ws_radios.py",
+   "custom_components/padspan_ha/ws_objects.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/held_objects.js"
+  ],
+  "commands": [
+   "padspan_ha/objects_clear_history",
+   "padspan_ha/radio_area_set",
+   "padspan_ha/radio_lost_set",
+   "padspan_ha/radio_disabled_set",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "quiet_mode"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "basic mode summary: counts of rooms, objects, receivers and calibration points, and the map under Your home",
+   "quiet mode toggle and quiet mode counts: Quiet hides devices that nobody named or follows, here and on the other screens, and changes only what is shown",
+   "overview kpi grid: Rooms counts the rooms drawn (or the areas while none is drawn) and how many have a device in them now",
+   "rooms list modal (View rooms list), with a click on a row for its details",
+   "objects list with filters and follow: All objects and Unidentified, with search, All statuses, Identified and Unidentified, the Maker and Label columns, Follow and the label button on each row",
+   "clear unidentified objects, after a question",
+   "receivers list with assign area, lost, disabled (View receivers list): Assign or Change gives the receiver its Home Assistant area",
+   "calibration status card",
+   "mode and version line",
+   "live tracker vs classic switch, and the pure live handoff",
+   "the list shows held strangers of a big crowd when it opens",
+   "positioning diagnostics (folded) with a copy button, for support: it asks padspan_ha/positioning_diag (the command is another area's)"
+  ],
+  "preparation_change": "The lists use the fork's words: Add label, Relabel, a Label column, and View receivers list. Overview's 4 tables sort on the shared table, with live ages. Clear unidentified asks in the panel's own dialog."
+ },
+ {
+  "id": "P0620",
+  "feature": "The Occupancy screen and the Overview's People in building card: the people count, how it was reached, and Record the real count",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#Occupancy",
+   "06-phones-and-watches.md#What you get",
+   "12-the-screens.md#Overview"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/occupancy.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/overview.js",
+   "custom_components/padspan_ha/ws_occupancy.py"
+  ],
+  "commands": [
+   "padspan_ha/occupancy_estimate",
+   "padspan_ha/occupancy_train",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "people in building count and range, with the confidence and the counts behind it (Known home, Unknown, Phones heard, Sensed rooms, Things, not people)",
+   "counted people list: each person and how they were found, with Unknown phone",
+   "rooms with evidence and ble-versus-sensor agreement",
+   "how the number was reached",
+   "Seen, not people: the things that are never counted",
+   "tuning: hybrid toggle and phone clustering threshold, with Save & Refresh",
+   "record the real count, and accuracy from confirmed headcounts: Exact match, Within plus or minus 1, average error, with the history of observations",
+   "people in building card and detail on the Overview: a click opens the same working",
+   "record real count training from the Overview card",
+   "the card and the page follow the poll"
+  ],
+  "preparation_change": "A Companion App phone counts as its person, also with hybrid counting off."
+ },
+ {
+  "id": "P0621",
+  "feature": "Overview advice: the Location checks line for an administrator, the Improve accuracy card, and at most one quiet tip a day about a feature that the house does not use",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#Overview"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/location_health.js",
+   "custom_components/padspan_ha/setup_checks.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/tips.js",
+   "custom_components/padspan_ha/tips.py",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/location_health",
+   "padspan_ha/setup_tips",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "tips_enabled",
+   "tips_state",
+   "server_tips_rank"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "overview location-checks line: how often PadSpan was right this week, the right floor and the right room, from how many checks",
+   "review them button to calibration cleanup, and hide for 7 days in this browser",
+   "overview accuracy tips (Improve accuracy), once setup is done, with a last tip or two",
+   "one tip per day on overview, after a week, ranked by fit to the house's facts",
+   "show me, got it, no more tips; a browser-only off switch for a user who is no administrator",
+   "settings tips card listing every fitting tip",
+   "tips in the Atlas adjust places and the dots menu (the Atlas is another area)",
+   "tip usage tracking and tip telemetry words",
+   "tip state kept across devices, restore and reset (tips.py)",
+   "one card at a time in the Overview's card slot"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0622",
+  "feature": "Setup: the steps from a floor plan to a calibrated map in order, with the Overview's Getting started card and the first-run question What do you want PadSpan for",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "04-first-room.md#5. Make it a map",
+   "04-first-room.md#6. Calibrate",
+   "12-the-screens.md#The menu map",
+   "12-the-screens.md#Overview"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/setup.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/setup_status.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wizard_build.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/first_question.js",
+   "custom_components/padspan_ha/onboarding.py",
+   "custom_components/padspan_ha/setup_checks.py",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/setup_phones",
+   "padspan_ha/receivers_to_rooms",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "purpose",
+   "purpose_ask",
+   "onboarding",
+   "calibration_room_walk"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "ordered setup steps with done, next, skipped status: plan, scale, rooms, floors (only with two indoor floors or more), receivers, phone, calibration",
+   "each step opens its tool with a return bar (Back to Setup)",
+   "skip for now and remembered position (setting setup_progress, which the settings inventory does not list)",
+   "put my receivers in their rooms with undo",
+   "guided setup phone step: done when a phone is named",
+   "walk a room first for calibration, with Open that setting when the walk is off; the step counts as done at five calibration points",
+   "starter rough house offer, and rooms helper undo (the tools are other areas' rows)",
+   "put it on the map from wizard finish (wizard_build.js)",
+   "demo house note and admin-only note",
+   "setup checklist completion, setup step order and labels: the Getting started card and Setup never disagree about the steps",
+   "the step rules: which room is drawn, receivers placed, starter boxes",
+   "set-up reminder line in the panel, which a person can hide (padspan_setup_line)",
+   "the Setup entry stays in the menu until every step is done or setup is skipped",
+   "first-run question card with four tick answers that each open a first step, a next steps card, and the same answers in Settings, Appearance",
+   "sample house blocked-step line",
+   "time to first room and time to first calibration report buckets (onboarding.py)",
+   "setup telemetry words"
+  ],
+  "preparation_change": "Setup's phone step opens Settings, Phone Tracking."
+ },
+ {
+  "id": "P0623",
+  "feature": "Live Tracker: the live map on its own, as large as the screen allows, with search, counts, recent moves and Tracked Devices",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#Live Tracker",
+   "01-what-padspan-is.md#Who's in which room",
+   "18-wall-screens-and-kiosks.md#Which page to show"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/purelive.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/overview.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/pan_zoom.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set",
+   "padspan_ha/unsuspend_databases"
+  ],
+  "settings": [
+   "overview_iso_floor_gap",
+   "overview_iso_horiz_gap",
+   "overview_iso_focus",
+   "quiet_mode"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "immersive full-map view with floating stats, scanner strip, ticker; the view id is purelive",
+   "pan/zoom with pinch and buttons: drag, Ctrl with the wheel or a pinch, and the plus, minus and home buttons",
+   "remembered view across redraws",
+   "counter-scaled labels and strokes under zoom",
+   "search for objects, rooms and receivers with fly-to and locate ring",
+   "stats odometer: counts of rooms, named devices (Tracked) and receivers (Radios)",
+   "scanner strip: each receiver with how many devices it hears, red when it is not scanning",
+   "room-change ghost labels and activity feed",
+   "followed devices as tracked chips with a locate button",
+   "info panels toggle (tracked, radios, ticker)",
+   "controls bar: floor, floor spacing, l/r spacing, walls, trails, pins, heat, warp, save",
+   "kiosk layout, with the Controls bar and the info toggle hidden",
+   "suspended banner with resume"
+  ],
+  "preparation_change": "The Live Tracker shows a map when Overview shows the Atlas is on: it draws the classic Overview's map. Each receiver on it counts the distinct addresses heard in the last 60 s. The control is named Floor spacing. The live floor zooms to 20x and keeps its pan and zoom across a full redraw."
+ },
+ {
+  "id": "P0624",
+  "feature": "Follow: pick one phone or tag and see its room, its floor, when it was last heard, a Location map of the rooms, its Movement log and its Movement Alerts",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#Follow",
+   "07-tags-and-beacons.md#Name it in PadSpan",
+   "04-first-room.md#4. Name your phone",
+   "13-alerts.md#Movement alerts (Follow)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/follow.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/device_name.js",
+   "custom_components/padspan_ha/ws_follow.py",
+   "custom_components/padspan_ha/movement_store.py"
+  ],
+  "commands": [
+   "padspan_ha/movement_history_get",
+   "padspan_ha/settings_set",
+   "padspan_ha/object_label_set",
+   "padspan_ha/follow_alert_get",
+   "padspan_ha/follow_alert_save",
+   "padspan_ha/follow_alert_delete"
+  ],
+  "settings": [
+   "followed_addrs",
+   "quiet_mode"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "follow a tag with room and floor: Choose a tag to follow, with a search by name, room or address, sorted by signal, strongest first",
+   "picking one adds it to the followed devices, so the Overview draws it as an amber marker",
+   "the card says the room now, the floor, when a receiver last heard it, and a badge for how its spot was found",
+   "Name this tag or Relabel, and Details",
+   "mini room map (Location map): every room as a box, the tag a pulsing dot in its room",
+   "in Advanced, the receivers that hear it (Detected by) and the movement log, read again every 30 s, with First seen for a first sighting",
+   "quiet mode hides unnamed tags in the picker",
+   "remembered followed tag across reloads",
+   "link ?follow=tag",
+   "locate option (its own row)",
+   "movement alerts per tag: room change, arrive home, leave, watched rooms; email or phone notify target; alert target preview; send test (the alerts are another area's rows)"
+  ],
+  "preparation_change": "The Follow page puts its Locate card in or takes it out in place, and a movement log refresh that brings a new move replaces only the log card. The log sorts on the shared table. The label words are Name this tag and Relabel."
+ },
+ {
+  "id": "P0625",
+  "feature": "Follow, Locate: which way to walk to find the followed device, room by room, from the device that you carry (PadSpan Pro or the Presence insights add-on)",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#Follow",
+   "12-the-screens.md#The menu map"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/locate.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/follow.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/editions.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "locate_self_key"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "pick which device is yours (You are carrying), kept in the setting locate_self_key",
+   "same-room distance with closer or further",
+   "next-room guidance with room trail (Head toward a room)",
+   "floor up or down note",
+   "the card follows every poll without a rebuild of the page",
+   "add-on gate card with trial offer",
+   "an old ?view=locate link opens Follow with Locate on"
+  ],
+  "preparation_change": "The Locate card goes in and out in place, with no page redraw."
+ },
+ {
+  "id": "P0626",
+  "feature": "Devices screen: All Devices, By Room and Registry, the lists of every device that PadSpan tracks or hears, where a person names devices and merges duplicates",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#The other screens",
+   "12-the-screens.md#The menu map"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/devices.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/objects.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/held_objects.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/device_name.js",
+   "custom_components/padspan_ha/ws_devices.py",
+   "custom_components/padspan_ha/ws_objects.py"
+  ],
+  "commands": [
+   "padspan_ha/device_registry_list",
+   "padspan_ha/device_registry_merge",
+   "padspan_ha/device_registry_label_set",
+   "padspan_ha/device_registry_add_identity",
+   "padspan_ha/device_registry_delete",
+   "padspan_ha/lost_and_found_get",
+   "padspan_ha/objects_clear_history",
+   "padspan_ha/objects_held"
+  ],
+  "settings": [
+   "quiet_mode",
+   "walk_to_identify_enabled",
+   "room_tag_map"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "all devices list with kpi filters and search: Total, Entities, Tagged, Unnamed, Missing",
+   "by room tab: the Objects view, with basic cards by room and an advanced table",
+   "objects table with search, kind and status filters, the age range slider, and follow and label buttons",
+   "rotating-address groups: grouped rotating-address rows with a 300-line cap",
+   "away status with persistent last-known room: the last-known room line from the lost and found record",
+   "clear unidentified with confirm",
+   "walk-to-identify candidates (experimental switch): pick a room, Who's here?, and the devices likely in it with a percent",
+   "room to tracker mapping with union and intersection (Room Presence Mapping), from the saved room to tag map",
+   "quiet mode hiding unnamed devices",
+   "device identity registry: merge two devices, set a label, add an identity, delete",
+   "the Objects view is also a view of its own, which only Monitor's unidentified badge and a ?view=objects link open",
+   "the Door Openers tab (door opener marking, the relay wizard, remove built composite, tier gating with add-on offer) is another area's subject, and I did not check it"
+  ],
+  "preparation_change": "Objects sorts newest first on the shared table, with a Label column and ages that count up. The Devices filter for devices with no label is Unnamed, and the buttons are Add label, Relabel and Remove label."
+ },
+ {
+  "id": "P0627",
+  "feature": "Presence screen (for experts): find the rooms that an object id is mapped to, and see the devices that each receiver hears now",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#The menu map",
+   "12-the-screens.md#The other screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/presence.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/held_objects.js",
+   "custom_components/padspan_ha/ws_follow.py"
+  ],
+  "commands": [
+   "padspan_ha/room_tags"
+  ],
+  "settings": [
+   "room_tag_map",
+   "quiet_mode"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "object-to-room lookup: type an object id and press Find, from the saved room to tag map",
+   "ble objects by receiver, live: for each receiver, its Tagged and Unidentified devices",
+   "object drill-down to the device's details",
+   "tag and relabel, and the follow toggle, on each device",
+   "quiet mode filter",
+   "the screen's own texts are English only (no translation call in the file)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0628",
+  "feature": "Receivers screen: every receiver in one table with its room, floor, plan, height, signal adjustment, status, devices now and last heard, and Problems only",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "05-receivers.md#Seeing how your receivers are doing",
+   "05-receivers.md#A receiver's room, place and height",
+   "12-the-screens.md#The other screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/receivers.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/switched_off.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/status_dot.js",
+   "custom_components/padspan_ha/ws_radios.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/data_table.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/live_time.js"
+  ],
+  "commands": [
+   "padspan_ha/fabric_scanner_z_set",
+   "padspan_ha/scanner_offset_set",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "scanner_offsets",
+   "excluded_scanners",
+   "excluded_since"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "receiver table with sortable columns",
+   "edit height: the Height column saves a height above the floor (0 to 100 m), only once the receiver has a place on a plan",
+   "edit signal offset: the Signal adjustment column saves a trim in dB",
+   "status dot reasons in the Status column, such as Silent",
+   "Devices now: the different devices heard in the last seconds; live ages in Last heard",
+   "problems only",
+   "place/move into mapping: Place or Move opens Mapping with the receiver picked",
+   "switched-off receiver reminder: after 3 days a receiver switched off in PadSpan that still works gets one line for an administrator, on the Overview and on its row, with Turn it back on and Keep it off",
+   "the table is cards on a phone"
+  ],
+  "preparation_change": "The Receivers page draws only its table again after a Save or a click on Problems only, and a row that did not change stays as it is. The table sorts by name on the shared table, and Last heard counts up."
+ },
+ {
+  "id": "P0629",
+  "feature": "Rooms screen: every room with its colour, outline, ceiling height, split level, kind of space, receivers, who is in it now and its lights",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "08-rooms-and-floors.md#The Rooms screen",
+   "12-the-screens.md#The other screens",
+   "08-rooms-and-floors.md#Renaming and removing"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/rooms.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/room_color.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/outdoor_space.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wizard_build.js",
+   "custom_components/padspan_ha/websocket.py",
+   "custom_components/padspan_ha/model_store.py"
+  ],
+  "commands": [
+   "padspan_ha/model_update",
+   "padspan_ha/room_height_set",
+   "padspan_ha/model_get"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "rooms page by floor, with No floor set in Home Assistant for an area with no floor",
+   "room colour edit (Room colour, on every map), which saves at once",
+   "outline status and put it on the map: Drawn or Not drawn, Draw outline or Edit outline, and Put it on the map for a room drawn only on a plan",
+   "ceiling height and split level: 1.5 to 30 m, and up to 3 m up or 1.5 m down",
+   "kind of space and outdoor surface, with Work it out",
+   "receivers and who is in the room (See receivers, In it now, Nobody)",
+   "bright lights count: the lights in it, as the Atlas counts them",
+   "rename in ha link and Add a room in Home Assistant: the names and floors are read only here",
+   "PadSpan only, not a Home Assistant area, for a room that is no area any more"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0630",
+  "feature": "Guests screen: make a tag a guest tag, Lend to a guest, see who is Staying now, Tag returned, and the Past stays with their reports; the Atlas lists the visitors in its lower left corner",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "07-tags-and-beacons.md#Guest tags",
+   "07-tags-and-beacons.md#Turn it on",
+   "07-tags-and-beacons.md#Make a tag a guest tag",
+   "07-tags-and-beacons.md#Lend it",
+   "07-tags-and-beacons.md#While they stay",
+   "07-tags-and-beacons.md#When they give it back",
+   "12-the-screens.md#The menu map"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/guests.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/atlas_visitors.js",
+   "custom_components/padspan_ha/ws_guests.py",
+   "custom_components/padspan_ha/guest_tags.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [
+   "padspan_ha/guests_get",
+   "padspan_ha/guest_tag_mark",
+   "padspan_ha/guest_tag_unmark",
+   "padspan_ha/guest_session_start",
+   "padspan_ha/guest_session_update",
+   "padspan_ha/guest_session_end",
+   "padspan_ha/guest_session_forget",
+   "padspan_ha/guests_here",
+   "padspan_ha/notify_services_list"
+  ],
+  "settings": [
+   "guest_tags_enabled",
+   "guest_retention_days"
+  ],
+  "stores": [
+   "padspan_ha.guests"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "the switch Use tags as guest tags and the days a finished stay is kept (Settings, Tracking, Phones and guest tags); the screen is in the menu only while the switch is on",
+   "guest tags list, with Use as a guest tag (Add) and Not a guest tag",
+   "lend a tag with off-limits rooms and notices: Guest's name, Until, Rooms they shouldn't go into, Tell me when they arrive, Tell me when they leave, Staying here (a house-sitter), Send notices to, Quiet hours",
+   "Send notices to starts with the target that the last stay used",
+   "running stays and past reports: where they are, since when, until when, the time in each room, first in, last out, off-limits visits",
+   "tag returned, change and forget",
+   "traceback for a stay",
+   "only an administrator turns it on, lends a tag or ends a stay",
+   "atlas visitors list in the lower left: each guest that is here with the room, hidden when guests is off or no one is visiting",
+   "with Enhanced security on, only an administrator's screen shows the visitors' names"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0631",
+  "feature": "Phone tracking: Settings, Phone Tracking with Track this phone and Stop tracking, the Track your phone wizard with its three paths, and the Private BLE keys (IRK) card with Add IRK and Auto-Detect IRKs",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "06-phones-and-watches.md#6. Phones and watches",
+   "06-phones-and-watches.md#Android",
+   "06-phones-and-watches.md#iPhone",
+   "06-phones-and-watches.md#Apple Watch",
+   "06-phones-and-watches.md#The phone wizard",
+   "06-phones-and-watches.md#When a phone won't show up",
+   "04-first-room.md#4. Name your phone"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/phone_card.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/iphone_irk.js",
+   "custom_components/padspan_ha/ws_companion.py",
+   "custom_components/padspan_ha/ws_irk.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/bluetooth.js",
+   "custom_components/padspan_ha/private_ble_resolver.py"
+  ],
+  "commands": [
+   "padspan_ha/companion_discover",
+   "padspan_ha/companion_follow",
+   "padspan_ha/companion_unfollow",
+   "padspan_ha/irk_add",
+   "padspan_ha/irk_validate",
+   "padspan_ha/irk_auto_detect",
+   "padspan_ha/irk_remove",
+   "padspan_ha/private_ble_add_irk",
+   "padspan_ha/private_ble_delete_irk",
+   "padspan_ha/private_ble_status",
+   "padspan_ha/object_label_set"
+  ],
+  "settings": [
+   "irk_devices",
+   "iphone_irk_guide",
+   "followed_addrs"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "discover phones: companion app phone discovery, with BLE active, BLE off, visible to receivers, not seen yet",
+   "track this phone: PadSpan takes the phone's Home Assistant name, follows it and asks the app to start sending",
+   "Setup when the transmitter is not on in the app, and Enable & Track when the sensor is switched off in Home Assistant (enable ble transmitter on the phone, ble transmitter auto-enable)",
+   "Tracked!, Registered and waiting for signal, Registered and enable BLE",
+   "stop tracking: unfollow a phone and remove its label",
+   "android transmitter advice: the row says when the phone sends too weakly",
+   "phone to person link, and name and person linking",
+   "iphone row setup and done state, and iphone key setup with Add IRK and Save unverified",
+   "irk capture esp32 steps: five steps for one device at a time, with Find the key and Save",
+   "key validation: Check a key without saving it, and the count of the changing addresses that are this iPhone",
+   "add phone key: the key as 32 hex characters, base64, colon-separated or with irk:, checked for up to 30 seconds (Scanning for device), then a Private BLE Device entry in Home Assistant",
+   "a value that is a beacon's UUID, or a key that resolves no address, is refused",
+   "irk auto-detect: keys of devices paired with the Home Assistant machine's own Bluetooth, and irk-capture esp32 keys",
+   "private ble entry add and delete, tie key to phone and follow",
+   "the wizard's three ways in: I have an Android phone, I have an iPhone, I have an IRK Capture ESP32 (Setup's phone step and Bluetooth, IRK Manager open it)",
+   "the switches iPhone Setup Path (iphone_irk_guide) and Phone Setup Wizard (phone_wizard_enabled, which the settings inventory does not list)",
+   "consent line",
+   "own apple devices with lidar for room scan (my_apple_devices) is another area's use of ws_companion.py"
+  ],
+  "preparation_change": "Phone tracking has one home, Settings, Phone Tracking, above the IRK keys (views/phone_card.js). The remove button says Stop tracking in every mode. Upstream held two copies of the card on the Overview. A phone shows under the name set in Home Assistant."
+ },
+ {
+  "id": "P0632",
+  "feature": "Insights, in Traceback: Time in Room and Peak Concurrent Occupancy for the last 1, 3 or 7 days",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#Traceback",
+   "01-what-padspan-is.md#Who's in which room"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/insights.js",
+   "custom_components/padspan_ha/dwell_analytics.py",
+   "custom_components/padspan_ha/websocket.py",
+   "custom_components/padspan_ha/traceback_store.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/data_table.js"
+  ],
+  "commands": [
+   "padspan_ha/insights_get"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.traceback"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "time in room table: how long each device spent in each room each day, and how many times it went in",
+   "peak concurrent occupancy table: the most tracked devices in one room at once, each day, and when",
+   "1/3/7 day range",
+   "csv and json export",
+   "presence insights: dwell, entries, occupancy, summed from the Traceback frames",
+   "it works without a floor plan",
+   "an old ?view=insights link opens Traceback in this mode",
+   "the Traceback store and its replay are another area's rows"
+  ],
+  "preparation_change": "Both tables sort on the shared table."
+ },
+ {
+  "id": "P0633",
+  "feature": "Busy Times, in Traceback: one box for each room, busiest first, with a 24-hour bar chart (PadSpan Pro or the Presence insights add-on)",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#Traceback",
+   "12-the-screens.md#The menu map"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/busy_times.js",
+   "custom_components/padspan_ha/dwell_analytics.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/editions.js"
+  ],
+  "commands": [
+   "padspan_ha/insights_get"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "busy times room grid",
+   "busiest hour marker per room",
+   "1d, 3d, 7d range",
+   "pro or add-on gate with trial offer",
+   "an old ?view=busytimes link opens Traceback in this mode"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0634",
+  "feature": "History screen: the saved list of room changes (Movement) and this page's own Session Events, opened from Manage, History, Open History",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#Traceback",
+   "12-the-screens.md#The other screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/history.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/manage.js",
+   "custom_components/padspan_ha/movement_store.py",
+   "custom_components/padspan_ha/websocket.py"
+  ],
+  "commands": [
+   "padspan_ha/movement_history_get"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "movement history with room change and first seen filters: the latest 200, newest first",
+   "traceback jump centred on a transition (the Traceback button of a row)",
+   "session event log with type filter chips and clear: the latest 500, kept only in this browser",
+   "the Manage tab History holds one line and the button Open History",
+   "the view is in no menu: Manage's button is its way in"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0635",
+  "feature": "Two views with no way in: the Events view (this page's session events) and the Debug view (the panel's whole state as JSON)",
+  "status": "broken",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/events.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/debug.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "session events list with counts",
+   "click a navigation event to open that view",
+   "debug panel state inspector",
+   "each opens only when a person types ?view=events or ?view=debug into the address"
+  ],
+  "preparation_change": "",
+  "decision": "Not built. The address ?view=events opens Manage → History → Session Events, and ?view=debug opens Diagnostics."
+ },
+ {
+  "id": "P0636",
+  "feature": "Forget one device's lost and found record",
+  "status": "broken",
+  "phase": 2,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/websocket.py",
+   "custom_components/padspan_ha/lost_and_found_store.py"
+  ],
+  "commands": [
+   "padspan_ha/lost_and_found_forget"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.lost_and_found"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "forget an object: the command clears one object's record",
+   "administrators only while Enhanced security is on"
+  ],
+  "preparation_change": "",
+  "decision": "Built as a command with no screen. The command acts, so it keeps its legacy name."
+ }
+]

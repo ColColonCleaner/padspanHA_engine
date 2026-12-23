@@ -1,0 +1,3440 @@
+[
+ {
+  "id": "P0637",
+  "feature": "Stored settings: one store holds every setting, with a default for each key, a merge of the saved values over the defaults at load, and changes of old defaults that run once",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "20-settings-reference.md#Before you change anything",
+   "20-settings-reference.md#Kept by PadSpan itself",
+   "20-settings-reference.md#Not shown in the panel",
+   "20-settings-reference.md#On other screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/settings_store.py",
+   "custom_components/padspan_ha/ws_settings.py",
+   "custom_components/padspan_ha/const.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_get",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "first_seen_ts",
+   "maps_seen",
+   "room_speed_v1_applied",
+   "atlas_default_v1_applied",
+   "launch_card_done",
+   "lights_showcase_seen",
+   "onboarding_completed",
+   "accuracy_tips_hidden",
+   "heatmap_gain",
+   "heatmap_contrast",
+   "heatmap_source",
+   "distortion_intensity",
+   "occupancy_dwell_min",
+   "occupancy_multiplier",
+   "occupancy_hybrid_enabled",
+   "occupancy_cluster_threshold",
+   "excluded_keep_off",
+   "follow_add",
+   "follow_remove",
+   "distance_stationary_devices",
+   "traceback_house_focus",
+   "padspan_automations"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "all persisted settings and their defaults (DEFAULT_SETTINGS), 304 keys in the inventories",
+   "settings load, merge and persist; a file that holds no dict resets to the defaults",
+   "once-only default changes: the Atlas's sidebar entry on (atlas_default_v1_applied), the faster room speed of November 2026 (room_speed_v1_applied), Walk a room on, Live Aboard on at the free basics",
+   "first-run detection and new-install first steps (see the row about a new install's first steps)",
+   "licence key hash and report lock (see the row Stored licence state)",
+   "trial and tip history kept through a restore",
+   "excluded devices and scanner masks, switched-off receiver reminders (excluded_keep_off)",
+   "first_seen_ts: when PadSpan first ran here; maps_seen: floor plans at the last report",
+   "launch_card_done: the flag of an Overview card that the code no longer holds; settings_store.py line 113 says the card is gone and the key stays so that old backups still read",
+   "lights_showcase_seen and onboarding_completed: marks that PadSpan keeps for itself",
+   "Keys that belong to another area's control and that no finished row lists, held here so that none is lost: heatmap_gain, heatmap_contrast, heatmap_source and distortion_intensity (the Overview's Heat and Warp controls), occupancy_hybrid_enabled and occupancy_cluster_threshold (the Occupancy screen), follow_add and follow_remove (Follow), distance_stationary_devices and traceback_house_focus (Traceback), accuracy_tips_hidden (the Improve accuracy card), padspan_automations (the Automations card)",
+   "The manual says that nothing reads occupancy_dwell_min, and that only Health's fabric check shows occupancy_multiplier; I did not check that"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0638",
+  "feature": "Read and save settings: the panel reads every setting with one command and saves one or more keys with one command, which keeps each number in its range and refuses the whole message when one value cannot be stored",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "20-settings-reference.md#Before you change anything"
+  ],
+  "files": [
+   "custom_components/padspan_ha/ws_settings.py",
+   "custom_components/padspan_ha/settings_store.py",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/ws_common.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_get",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "settings read and save; every setting the panels save",
+   "a number outside its range is moved to the range's end, and a word not on a list is refused or replaced",
+   "a number that is not finite is refused, the refusal names the key, and nothing of the message is stored",
+   "most settings take effect at the next update with no restart; tasmota ble and espresense mqtt switches take effect at once; a random forest retrain follows a change of exclusions or of the algorithm",
+   "the settings answer never carries the licence key, the tester sign-up or the learned vacation patterns; it carries the tier, the edition, the add-ons and whether the report is locked",
+   "fields that the answer adds and that are no stored keys, as the panel and the tests name them: tier, edition, pro_active, pro_has_key, pro_ends_at, pro_stops_at, addons_licensed, addons_running, report_locked, tester_signed_up; I took the names from settings.js, editions.js, trial_end.js and the house's reading, and did not read the function that builds the answer (ws_common._get_settings)",
+   "56 keys of the defaults are not in the save command's schema, so only PadSpan itself writes them (the inventories list them)",
+   "panel.js settingsSet action, which reloads the settings into the page's state"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0639",
+  "feature": "Stored PadSpan backups: one file holds the 3 newest backups that a person made and the 3 newest that PadSpan took by itself, with the floor plan pictures inside it",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "22-backup-restore-moving.md#Where backups live, and how many",
+   "22-backup-restore-moving.md#What a backup holds"
+  ],
+  "files": [
+   "custom_components/padspan_ha/ws_backup.py",
+   "custom_components/padspan_ha/ws_common.py",
+   "custom_components/padspan_ha/const.py"
+  ],
+  "commands": [
+   "padspan_ha/store_backup_list"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.backups",
+   "padspan_ha.settings",
+   "padspan_ha.maps",
+   "padspan_ha.model",
+   "padspan_ha.fabric",
+   "padspan_ha.calibration",
+   "padspan_ha.adaptive",
+   "padspan_ha.objects",
+   "padspan_ha.devices",
+   "padspan_ha.follow_alerts",
+   "padspan_ha.movement_history",
+   "padspan_ha.traceback",
+   "padspan_ha.lost_and_found",
+   "padspan_ha.object_history",
+   "padspan_ha.forensics",
+   "padspan_ha.wled_looks",
+   "padspan_ha.house3d",
+   "padspan_ha.subzones"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "the store padspan_ha.backups, a file in .storage (the inventories mark it as no Store call, because ws_backup.py opens it through its own helper _load_backups and _save_backups)",
+   "ws_common.py: _MAX_BACKUPS = 3 and _MAX_AUTO_BACKUPS = 3, kept apart, so an automatic backup never pushes out a person's own",
+   "each backup: an id, a note of at most 200 characters, its time, the stores that it holds and the count of map images",
+   "map images carried in backups",
+   "a store that was absent at the backup is marked absent, so a restore takes it away again",
+   "the manual lists more parts that a backup holds (the plan AI's suggestions, the robovac link, which beacons send the same ID); I did not check those key by key",
+   "not in a backup, by the manual: guest tags and stays, a waiting message of Tell a person, RSSI recordings, the AI use counter and the usage report's counters",
+   "no button downloads a backup"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0640",
+  "feature": "Stored licence state: the key, its end date, the trial mark, this home's token, name and status, the count of the key's homes, the reports warning and the install's own ID, which a restore and a factory reset keep",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "20-settings-reference.md#Settings → Features",
+   "20-settings-reference.md#Kept by PadSpan itself",
+   "22-backup-restore-moving.md#Restore",
+   "22-backup-restore-moving.md#Factory Reset"
+  ],
+  "files": [
+   "custom_components/padspan_ha/settings_store.py",
+   "custom_components/padspan_ha/licence.py",
+   "custom_components/padspan_ha/licence_homes.py",
+   "custom_components/padspan_ha/ws_backup.py",
+   "custom_components/padspan_ha/ws_factory_reset.py",
+   "custom_components/padspan_ha/ws_common.py"
+  ],
+  "commands": [],
+  "settings": [
+   "forensics_license_key",
+   "forensics_license_expires",
+   "license_is_trial",
+   "license_home_token",
+   "license_home_label",
+   "license_home_status",
+   "license_homes_used",
+   "license_homes_padspan",
+   "license_homes_warning",
+   "license_install_id",
+   "report_locked_key"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "the licence lives in the settings store, under keys that start with forensics_license and license_",
+   "none of these keys is in the save command's schema: only the licence commands and the daily check write them",
+   "not in the inventories: the stored settings keys license_tier, license_plan, license_addons, license_addons_until, license_addons_kept and license_trial_had. The licence code writes them into padspan_ha.settings with no default (licence.py ADDON_KEY_FIELDS at line 268, settings_store.py lines 625 and 1009 to 1016, ws_factory_reset.py lines 128 to 129)",
+   "license_tier: the key's tier; license_plan: the key's plan, such as trial or lifetime; license_addons and license_addons_until: the add-ons on the key and each one's end date; license_addons_kept: an add-on key kept aside during a trial or a free year; license_trial_had: this home had its one trial",
+   "licence key hash and report lock: report_locked_key holds which free licence keeps the usage report on",
+   "the home token never leaves the backend and survives a reset",
+   "license_install_id: the install's own kept ID where Home Assistant's instance ID cannot be read",
+   "a restore keeps the better licence of the two, and never brings a refused key back",
+   "licence and install id kept on restore; licence and trial kept across reset"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0641",
+  "feature": "Stored usage report counters: the counts of the open report window, kept through a restart, with the report's random install ID and the day of the last send",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "24-privacy.md#The usage report (opt-in)",
+   "20-settings-reference.md#Kept by PadSpan itself"
+  ],
+  "files": [
+   "custom_components/padspan_ha/telemetry.py",
+   "custom_components/padspan_ha/settings_store.py"
+  ],
+  "commands": [],
+  "settings": [
+   "telemetry_install_id",
+   "telemetry_last_day",
+   "addon_report_seen"
+  ],
+  "stores": [
+   "padspan_ha.telemetry_counters"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "daily opt-in report with counts that survive restarts",
+   "failed send keeps its counts; preview without losing counts",
+   "what is counted while a report is in flight goes with the next report",
+   "install id and one report a day",
+   "addon_report_seen: the licence in the last report, and the features that moved into an add-on which this house used",
+   "a backup does not hold the counters (the manual's claim)",
+   "a factory reset keeps the install ID only while a free licence holds the report on (ws_factory_reset.py lines 186 to 192)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0642",
+  "feature": "Stored performance runs: each Home Assistant run's start, its clean or unclean end and its worst memory and load values, kept for the usage report",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "23-performance-and-small-machines.md#How these numbers are gathered"
+  ],
+  "files": [
+   "custom_components/padspan_ha/perf_sampler.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [
+   "padspan_ha.perf_runs"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "run history, unclean end counts and worst values",
+   "opt-in usage report: unclean-end and start counts, worst memory, swap and size peaks",
+   "a perf_runs file that cannot be read is set aside and a new run log starts"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0643",
+  "feature": "Where PadSpan keeps its data, so that Home Assistant's own backup carries all of it and a move to a new machine brings the house back",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "22-backup-restore-moving.md#Home Assistant's backup",
+   "22-backup-restore-moving.md#Moving to a new Home Assistant machine",
+   "24-privacy.md#Where PadSpan keeps your data",
+   "03-install-update-uninstall.md#What stays behind",
+   "03-install-update-uninstall.md#Installing again"
+  ],
+  "files": [
+   "custom_components/padspan_ha/settings_store.py",
+   "custom_components/padspan_ha/ws_backup.py",
+   "custom_components/padspan_ha/__init__.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [
+   "padspan_ha.settings",
+   "padspan_ha.backups"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "each store is a file .storage/padspan_ha.<name> in Home Assistant's config folder (43 stored keys in the inventories)",
+   "two folders in .storage: padspan_ha.traceback_segments and padspan_ha.capture_sessions",
+   "floor plan pictures in <config>/padspan_ha/maps, WLED backups in <config>/padspan_ha/wled_backups (the inventories' config_paths)",
+   "a file that PadSpan could not read is set aside as .storage/padspan_ha.<name>.unreadable.<time>",
+   "removal of the integration deletes none of these files, and an install after it finds them and comes back with the house as it was",
+   "after a move: the old machine's own Bluetooth adapter shows as a receiver that is not heard, and the restored copy carries the old machine's place among the licence's homes",
+   "a copy of only PadSpan's files into a new Home Assistant works only where that Home Assistant has the same floors and areas (the manual's claim, not checked)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0644",
+  "feature": "The house's data as files to export and import: a short row for features that the finished areas hold in full",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "22-backup-restore-moving.md#PadSpan's own backups"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js",
+   "custom_components/padspan_ha/house_import.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [
+   "house_import"
+  ],
+  "details": [
+   "mapping row: Export tab: Map Data Backup (JSON), Backup All Maps with their pictures and placements in one file, and Restore from Backup",
+   "calibration row: Model tab: Export JSON, Import of an exported file, and Erase all points",
+   "home-assistant row: Action padspan_ha.house_import",
+   "mapping row: Coming from PadSpan Bright: Health offers a one-time import of a house built in PadSpan Bright",
+   "PadSpan's own backups have no export: the manual says that no button downloads one"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0645",
+  "feature": "The Settings screen: a tab bar with Appearance, Receiver Map, Tracking, Features, AI, Atlas and UI Structure, each tab with a ? that opens its help",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#In Settings",
+   "20-settings-reference.md#Before you change anything",
+   "12-the-screens.md#The other screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_get",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "settings tab bar with help dots: a ? beside each tab shows its text on hover and opens it as a dialog on a click",
+   "the tabs: Appearance, Receiver Map (id scannermap), Tracking (id presence), Features, AI, Atlas, UI Structure (id ui)",
+   "the screen opens on Appearance, and remembers the tab while the page stays open",
+   "a link that names a card (?part= in the address, a tip's Show me, Live Aboard's list) opens the card's tab and scrolls to the card, with retries for up to 3 seconds",
+   "a draft copy of the model for Appearance, so an edit takes effect only at Save",
+   "a card whose module fails to load leaves the rest of Settings as it is (wall screens, open screens, tester sign-up, trial offer, invite, weather, power teams, lights follow, Control4, tips, first question)",
+   "the Receiver Map tab's four cards are rows of the calibration area; the AI tab's cards are rows of the mapping area; the Atlas tab's cards are rows of the atlas, live-aboard and home-assistant areas"
+  ],
+  "preparation_change": "Settings asks its 12 questions and 3 text prompts in the panel's own dialog (views/ask.js), never in the browser's confirm or prompt box, and its IRK table sorts on the shared table."
+ },
+ {
+  "id": "P0646",
+  "feature": "Settings in Basic mode: Appearance alone with no tabs, and the buttons Phone Tracking, Usage report and Guest tags, each of which opens one card by itself with one way back",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Before you change anything",
+   "12-the-screens.md#Basic, Advanced and Development"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/focus.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "basic focused cards; basic focus view of one card",
+   "Basic shows room colours, Panel Style, Theme, Units, the Overview map switch, Tips and the first-run question's card; it hides the Floors card",
+   "a link from something that Basic asks for (the usage report, a guest tag, the licence, a Live Aboard setting) opens just that card, nothing else of its tab, and the mode stays Basic",
+   "the line This isn't available on this install. when the card does not exist",
+   "the cards a link can open are marked data-focus-part (focus.js PARTS)"
+  ],
+  "preparation_change": "Basic Settings opens Phone Tracking with the button Phone Tracking →, because the fork gave phone tracking one home in Settings."
+ },
+ {
+  "id": "P0647",
+  "feature": "Settings, Appearance: Floors, the list of Home Assistant's floors, and Rooms, a colour for each room beside its floor, with Save floors & room settings",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#The other screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/websocket.py",
+   "custom_components/padspan_ha/model_store.py"
+  ],
+  "commands": [
+   "padspan_ha/model_update"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "floors and room colour table; appearance (floors, room colours)",
+   "Floors are read from Home Assistant, and the card says to manage them in Home Assistant's Areas, labels & zones",
+   "each room row: a colour dot, the room's name, its floor from Home Assistant, and a colour picker",
+   "the button All rooms opens the Rooms page",
+   "the colours carry to the Overview map, the Follow tracker and each other drawing",
+   "the manual's settings reference has no line for the room colours, because they live in the model store and not in the settings store"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0648",
+  "feature": "Settings, Appearance: Panel Style, Classic or 2025",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Settings → Appearance",
+   "12-the-screens.md#The menu map"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/styles-2025.css",
+   "custom_components/padspan_ha/www/padspan-ha/styles.css"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "ui_skin"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "panel style classic or 2025; 2025 skin",
+   "2025 restyles the frame only: a grouped menu with icons, a 60px collapsed rail, sub-tab bars with a fade, flatter buttons and cards; Classic is the original",
+   "sidebar rail and collapsed rail; phone top and bottom bars (styles-2025.css)",
+   "it takes effect at once, and the default is 2025",
+   "browser storage key: localStorage padspan_ui_skin (panel.js keeps the last style so that the page opens in it)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0649",
+  "feature": "Settings, Appearance: Theme, with Night, Graphite, Ocean, Dusk, High contrast, Light (inverted) and Day",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Settings → Appearance",
+   "01-what-padspan-is.md#Your house on one screen",
+   "25-padspan-pro.md#Add-ons"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/day_theme.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/styles.css",
+   "custom_components/padspan_ha/www/padspan-ha/views/colour_tokens.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/editions.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "theme_palette",
+   "light_theme",
+   "day_theme"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "theme palettes; graphite, ocean, dusk and high contrast palettes; day theme; dark theme and day theme tokens; dark green look",
+   "Night is the dark green default; Graphite, Ocean and Dusk are Night in charcoal, navy or plum; High contrast is black with white text and solid edges",
+   "Light inverts every colour and turns photos and map images back; Day is the panel drawn again in light colours and wins over Light",
+   "Graphite, Ocean, Dusk and Day need PadSpan Pro or the Looks pack add-on; Night, Light and High contrast are in every edition; a locked theme is greyed with a line that says what unlocks it, and a Bright build does not show it at all",
+   "drawings keep night colours: maps, charts, the 3D house and the Live Tracker; the sidebar Atlas page stays dark with every theme",
+   "dialogs, sheets and bubbles on document.body keep PadSpan colours (colour_tokens.js)",
+   "every theme keeps the green accent and the colours that mean something (alarms, warnings, tracking)",
+   "it takes effect at once, in every browser"
+  ],
+  "preparation_change": "Each panel colour names its role through a token (--ps-* in styles.css and views/colour_tokens.js) in place of a hex colour, and the Day theme and the palettes map each token by its role."
+ },
+ {
+  "id": "P0650",
+  "feature": "Theme: Follow the sun, which shows Day from sunrise to sunset and the picked theme at night",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Settings → Appearance"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/day_theme.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "theme_follow_sun"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "follow the sun theme switch; theme palettes and follow the sun",
+   "without PadSpan Pro or the Looks pack, the day look is Light (inverted) in place of Day",
+   "it goes by Home Assistant's sun.sun; where that entity is absent the card says so and the theme stays as picked",
+   "at night the theme is the picked one, or Night when the picked one is Day or Light",
+   "off by default"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0651",
+  "feature": "Settings, Tracking: eight folding sections, each with a ? for its help, and a folded section stays folded in this browser",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#In Settings"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/help_content.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "tracking sections (rooms and timing, phones and guest tags, positioning, performance, integrations, privacy)",
+   "the eight: Rooms and timing, Phones and guest tags, What the panel shows, Positioning and calibration, Receivers, Performance, Home Assistant and integrations, Privacy, updates and feedback",
+   "every card of the tab is in exactly one section",
+   "every section is open until someone folds it",
+   "a link to a card opens its section, and it stays open (Become a tester opens the privacy section, the Guests link the guest tags section)",
+   "browser storage key: localStorage padspan_settings_fold_<section> with the value 0 for a folded section (the inventories list the constant _FOLD)",
+   "the section's help key is settings_tracking_<section> in help_content.js"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0652",
+  "feature": "Settings, Tracking, What the panel shows: the Quiet Mode card, which says whether Quiet is on and opens the Overview, where the Quiet tick switches it",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Settings → Tracking → What the panel shows",
+   "12-the-screens.md#Overview"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [],
+  "settings": [
+   "quiet_mode",
+   "overview_atlas"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "quiet mode explainer",
+   "the card holds no switch: Quiet is switched in one place, the tick at the top of the Overview",
+   "with the Atlas as Overview, the button reads Open the classic Overview and opens the Live Tracker's classic side",
+   "the presence area's rows of the Overview hold what Quiet does to the lists and counts"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0653",
+  "feature": "Settings, Tracking, What the panel shows: BLE Advertisement Timeout, the seconds that a device stays listed after its last advertisement",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Settings → Tracking → What the panel shows",
+   "23-performance-and-small-machines.md#Why a busy street costs memory"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/low_memory.py",
+   "custom_components/padspan_ha/snapshot_builder.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "ble_max_age_s",
+   "low_memory_mode"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "ble refresh and retention settings; ble advertisement timeout cap",
+   "Max age from 30 to 14400 seconds, 4 hours unless changed",
+   "Low-memory mode caps it at 15 minutes (low_memory.py reads ble_max_age_s)",
+   "the Object History Retention card beside it is the presence area's row Stored object history"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0654",
+  "feature": "Settings, Tracking, Performance: Presence Poll Interval, the seconds between room updates, with Save",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Settings → Tracking → Performance",
+   "23-performance-and-small-machines.md#The other Performance settings"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/presence_coordinator.py",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "presence_poll_interval_s"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "the poll intervals: a number from 1 to 60 seconds, default 5",
+   "the card shows the current value, the default and the range",
+   "a line for an install that still holds 10 seconds, the default before PadSpan 0.21",
+   "the presence area's row The presence poll keeps Home Assistant responsive holds what the poll does",
+   "the other interval, the Bluetooth refresh interval on the Receivers section, is in the presence area's row The Bluetooth feed"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0655",
+  "feature": "Settings, Tracking, Performance: CPU Mode, with Shared, Single core and, where the machine can pin a core, Dedicated core",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Settings → Tracking → Performance",
+   "23-performance-and-small-machines.md#The other Performance settings"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/presence_coordinator.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "cpu_mode"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "cpu mode and low-memory mode",
+   "Shared runs the room work on Home Assistant's main loop; Single core moves it to a background worker held to one core; Dedicated core pins that worker to its own core",
+   "the Dedicated core choice shows only where the platform supports pinning, and the card says when it is unavailable",
+   "an invalid value falls back to shared, and dedicated falls back to single without pinning support",
+   "it applies from the next poll cycle with no restart"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0656",
+  "feature": "Settings, Tracking, Performance: Low-memory mode, for a machine with 2 GB of memory, which asks before it turns on",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "23-performance-and-small-machines.md#Low-memory mode",
+   "20-settings-reference.md#Settings → Tracking → Performance",
+   "23-performance-and-small-machines.md#When Home Assistant is slow or runs out of memory"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/low_memory.py",
+   "custom_components/padspan_ha/snapshot_builder.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "low_memory_mode"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "low-memory mode setting; object history cap; ble advertisement timeout cap",
+   "the Bluetooth cache keeps an address for 15 minutes at most and holds 2000 addresses at most",
+   "the device history keeps at most 2000 unnamed devices, for 1 day",
+   "the live picture holds at most 2000 advertisements",
+   "named, labelled and followed devices are never dropped, and rooms, positions, the Atlas and Live Aboard work as before",
+   "the card lists What it turns off, and the question before it turns on repeats the list",
+   "it applies from the next update with no restart"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0657",
+  "feature": "Settings, Tracking, Performance: Optimize for scale, the switch for a house with several screens",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Settings → Tracking → Performance",
+   "23-performance-and-small-machines.md#The other Performance settings",
+   "18-wall-screens-and-kiosks.md#Several screens at once: Optimize for scale"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/snapshot_builder.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "optimize_for_scale"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "optimize for scale",
+   "the card lists What it does, and each screen picks the change up within 30 seconds",
+   "the atlas area's row Optimize for scale: with several screens open, each asks only for what it draws holds the feature whole; this row is the Settings card"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0658",
+  "feature": "The performance sampler: while the usage report is on, PadSpan samples the machine's load, Home Assistant's CPU and memory and its own sizes once a minute, and each open screen sends a heartbeat that names its kind of view",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "23-performance-and-small-machines.md#How these numbers are gathered",
+   "24-privacy.md#The usage report (opt-in)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/perf_sampler.py",
+   "custom_components/padspan_ha/www/padspan-ha/client_perf.js",
+   "custom_components/padspan_ha/ws_telemetry.py",
+   "custom_components/padspan_ha/telemetry.py"
+  ],
+  "commands": [
+   "padspan_ha/telemetry_event"
+  ],
+  "settings": [
+   "telemetry_enabled"
+  ],
+  "stores": [
+   "padspan_ha.perf_runs"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "opt-in report load and memory metrics: host load, ha cpu, memory, loop lag",
+   "hardware class in the report (cpu count, ram bucket, arch, install, board)",
+   "opt-in usage report: padspan object, history and bluetooth cache sizes",
+   "opt-in usage report: loop lag, cpu and rss split by view class (atlas, sim, other, none)",
+   "opt-in usage report: new bluetooth addresses per hour and live-snapshot fetches per hour; snapshot request rate",
+   "view on screen heartbeat; panel heartbeat for load by view (client_perf.js sends client_fps:<view>:<bucket> once a minute)",
+   "usage report screen and fps buckets, the browser's memory and screen words",
+   "nothing is sampled until five minutes after a start, and nothing while the report is off",
+   "the sampler is not load itself and does not outlive the integration",
+   "no screen shows these numbers in the house: they go only into the usage report"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0659",
+  "feature": "Settings, Tracking, Privacy, updates and feedback: Update Check, a switch between Enabled and Disabled",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Settings → Tracking → Privacy, updates and feedback",
+   "03-install-update-uninstall.md#PadSpan's own update notice",
+   "24-privacy.md#The update check"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/update_check.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "update_check_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "update check switch",
+   "the card says what the request carries (the installed version number only) and that a licence key is still checked once a day with the switch off",
+   "the notification itself is the home-assistant area's row A Home Assistant notification PadSpan HA update available, marked unknown there"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0660",
+  "feature": "The daily check with the server: once a day PadSpan asks padspan.traks.ca for the newest stable version, first at a random time after Home Assistant starts, and never sooner than 20 hours after the last check",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "03-install-update-uninstall.md#PadSpan's own update notice",
+   "24-privacy.md#The update check",
+   "24-privacy.md#At a glance"
+  ],
+  "files": [
+   "custom_components/padspan_ha/update_check.py",
+   "custom_components/padspan_ha/server_http.py",
+   "custom_components/padspan_ha/__init__.py",
+   "custom_components/padspan_ha/const.py"
+  ],
+  "commands": [],
+  "settings": [
+   "update_check_enabled",
+   "server_checked_at",
+   "server_offers",
+   "server_tips_rank"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "update check requests (server_http.py); update notification; version number (const.py)",
+   "20 hour minimum between checks; the first check waits a random while (the manual: 5 minutes to 6 hours), then runs daily",
+   "the request carries the installed version only",
+   "the answer can switch the free-Pro offers off or on (server_offers: becoming a tester, invites) and can bring the tips' order (server_tips_rank); it can add nothing to the panel",
+   "the update notice names the store that keeps this copy (the Marketplace, HACS or by hand)",
+   "only stable releases are announced, once for each version",
+   "with the switch off, a licence key is still checked once a day",
+   "The fork installs from the newest commit on main and publishes no release, so the version that the server names is upstream's stable release, not a fork commit"
+  ],
+  "preparation_change": "Each fork commit reaches Home Assistant with no release to wait for: hacs.json has no zip_release and no filename, so the Marketplace installs the repository files from the newest commit on main."
+ },
+ {
+  "id": "P0661",
+  "feature": "Settings, Tracking, Privacy, updates and feedback: Device makers, a card of text that says how PadSpan names a device's maker and that nothing is sent for it",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "24-privacy.md#What never leaves"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [
+   "padspan_ha.vendor_cache"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "the card has no control",
+   "the maker comes from what the device broadcasts and from lists built into PadSpan (Bluetooth's company and service numbers, IEEE's list of address makers)",
+   "the address list counts as fact only for an address that a receiver confirmed as fixed and maker-assigned; a match from a Shelly, ESPresense or Tasmota receiver reads Probably",
+   "the store padspan_ha.vendor_cache holds the makers that PadSpan kept; a factory reset erases it; no finished row names this store, and I did not read which module writes it (const.py holds the key)",
+   "the presence area's row What a device is holds the maker and type rules"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0662",
+  "feature": "Settings, Tracking, Privacy, updates and feedback: Enhanced security, a switch that only an administrator can change, with the list What it covers now",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "21-users-and-security.md#Enhanced security",
+   "20-settings-reference.md#Settings → Tracking → Privacy, updates and feedback"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/ws_settings.py",
+   "custom_components/padspan_ha/ws_common.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "enhanced_security"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "enhanced security and admin-only panels",
+   "the button is disabled for a person who is no administrator, with the line Only an administrator can change this",
+   "the list of nine things that it covers, from devices to settings that apply to the whole home",
+   "it takes effect at once, with no restart"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0663",
+  "feature": "With Enhanced security on, each command that changes the home's shared setup refuses a person who is no administrator, and the panel says Only an admin can change this while Enhanced security is on",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "21-users-and-security.md#Enhanced security",
+   "21-users-and-security.md#A wall screen or a shared tablet"
+  ],
+  "files": [
+   "custom_components/padspan_ha/ws_common.py",
+   "custom_components/padspan_ha/ws_settings.py",
+   "custom_components/padspan_ha/websocket.py",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set",
+   "padspan_ha/model_update",
+   "padspan_ha/logs_get"
+  ],
+  "settings": [
+   "enhanced_security"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "enhanced security gating (ws_common.require_admin_if_enhanced)",
+   "the inventories mark each such command admin = with Enhanced security; settings_set, model_update, maps_update and logs_get are four of them",
+   "covered: devices (merge, delete, rename, label), calibration points and the model, the house layout, receiver signal adjustments and switching receivers off, Follow alerts, phones added for tracking, Find My links, clearing history, forgetting lost items, suspending learning, Live Aboard edits, PadSpan's log, settings for the whole home",
+   "display settings that change every screen need an administrator too: quiet mode, the Atlas as Overview, the Atlas layout and its Showcase theme",
+   "a settings message from a member that mixes an own-view key with a shared key changes nothing",
+   "with the switch off, a member saves as before",
+   "the panel shows the refusal as a plain message, in the panel's language"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0664",
+  "feature": "What a member of the household can always do: open PadSpan and the Atlas, use the lights, change the theme and the choices of their own browser, and give a receiver its room",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "21-users-and-security.md#Who can open PadSpan",
+   "21-users-and-security.md#Enhanced security"
+  ],
+  "files": [
+   "custom_components/padspan_ha/ws_common.py",
+   "custom_components/padspan_ha/ws_settings.py",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/whos_where.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set",
+   "padspan_ha/radio_area_set"
+  ],
+  "settings": [
+   "enhanced_security",
+   "light_theme",
+   "day_theme",
+   "theme_palette"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "enhanced security open keys per person: with the switch on, a person's own view settings stay theirs to save",
+   "Set room on the Overview's Who's where now, and Assign under Bluetooth receivers, stay open to everyone on purpose",
+   "members use the lights, the emergency lighting test, the house alarm as far as their Home Assistant login can, and Follow's test notification",
+   "choices kept in the browser are a member's own: Map or 3D, what the Atlas shows, Basic or Advanced",
+   "with the switch on, only an administrator sees Track beside a phone in Who's where now",
+   "anyone signed in can send a Tell a person message and cancel their own"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0665",
+  "feature": "Commands that only an administrator can run, whatever the settings: backups and the factory reset, phone keys, floor plan changes, the licence, the usage report, the tester sign-up, guest tags, power teams, Vacation Mode and a reload",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "21-users-and-security.md#What always needs an administrator"
+  ],
+  "files": [
+   "custom_components/padspan_ha/websocket.py",
+   "custom_components/padspan_ha/ws_settings.py",
+   "custom_components/padspan_ha/ws_backup.py",
+   "custom_components/padspan_ha/ws_factory_reset.py",
+   "custom_components/padspan_ha/ws_forensics.py",
+   "custom_components/padspan_ha/ws_telemetry.py",
+   "custom_components/padspan_ha/ws_tester.py"
+  ],
+  "commands": [
+   "padspan_ha/store_backup_create",
+   "padspan_ha/store_backup_restore",
+   "padspan_ha/store_backup_delete",
+   "padspan_ha/store_backup_list",
+   "padspan_ha/factory_reset",
+   "padspan_ha/forensics_license_activate",
+   "padspan_ha/forensics_license_reveal",
+   "padspan_ha/licence_homes",
+   "padspan_ha/trial_start",
+   "padspan_ha/telemetry_send_now",
+   "padspan_ha/telemetry_reset_id",
+   "padspan_ha/tester_signup",
+   "padspan_ha/tester_withdraw",
+   "padspan_ha/pro_invite_claim",
+   "padspan_ha/pro_invite_decline",
+   "padspan_ha/integration_reload",
+   "padspan_ha/quiet_errors",
+   "padspan_ha/install_base"
+  ],
+  "settings": [
+   "enhanced_security",
+   "panels_admin_only",
+   "telemetry_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "the administrator rules of the commands: the inventories mark each such command admin = always (Home Assistant's require_admin)",
+   "admin-only changes inside the save command, with the switch on or off: telemetry, live aboard, vacation, guests, tell, energy, room audio, Enhanced security itself, who sees PadSpan, the AI and the shared furniture library, ESPresense Companion's address",
+   "the manual's list of 16 groups, from backups to the choice of who sees PadSpan",
+   "a member is told so when they try",
+   "the commands listed in this row's commands field are the ones that this area's rows use; the whole list is the inventories' admin column"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0666",
+  "feature": "Settings, Tracking, Privacy, updates and feedback: Who sees PadSpan, with the switch Administrators only",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "21-users-and-security.md#PadSpan for administrators only",
+   "20-settings-reference.md#Settings → Tracking → Privacy, updates and feedback"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/panel.py",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "panels_admin_only"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "enhanced security and admin-only panels; admin-only panels option; sidebar visibility for admins only",
+   "while it is on, PadSpan HA and the Atlas are in the sidebar for administrators only, and their addresses open for nobody else",
+   "it takes effect at once in both directions with no restart, and every open sidebar follows",
+   "the page's address is set to the card (?view=settings&tab=presence&part=who_sees) before the save, because Home Assistant draws the page afresh when its panel changes",
+   "a sidebar that cannot be changed keeps the choice and says so",
+   "a wall screen signed in as a member loses the Atlas too; PadSpan's entities stay visible to everyone",
+   "the presence area's row PadSpan HA in Home Assistant's sidebar and the atlas area's row The Atlas page in Home Assistant's sidebar hold the two panels"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0667",
+  "feature": "A new install's first steps: it starts with Enhanced security on and the iPhone Setup Path on, shows the sample house until a receiver is heard, and measures the time to its first room and its first calibration point",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "03-install-update-uninstall.md#What you see after installing",
+   "20-settings-reference.md#Kept by PadSpan itself",
+   "21-users-and-security.md#Enhanced security"
+  ],
+  "files": [
+   "custom_components/padspan_ha/onboarding.py",
+   "custom_components/padspan_ha/settings_store.py",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [],
+  "settings": [
+   "onboarding",
+   "enhanced_security",
+   "iphone_irk_guide",
+   "data_mode",
+   "purpose_ask"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "new-install first steps (live first, purpose question, enhanced security default); first-run detection; first-run onboarding state",
+   "enhanced security default on new install; a home set up before November 2026 keeps it off",
+   "new install opens on live house: marked pending, starts in sample, and turns to live once at its first receiver; a mode that a person chose first is never overridden",
+   "time to first room report bucket; time to first calibration report bucket; each bucket goes once with the usage report",
+   "a lost settings file beside other PadSpan files is not a new install",
+   "a Bright build is never marked, and a restore never brings the pending mark back",
+   "the presence area's row The Data button and the sample house holds the Live and Sample button"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0668",
+  "feature": "A quiet tip on the Overview: at most one a day about a feature that this house has and does not use yet, with Show me, Got it and No more tips",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Settings → Appearance",
+   "20-settings-reference.md#Kept by PadSpan itself"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/tips.js",
+   "custom_components/padspan_ha/tips.py",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/editions.js",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set",
+   "padspan_ha/telemetry_event"
+  ],
+  "settings": [
+   "tips_enabled",
+   "tips_state",
+   "first_seen_ts",
+   "server_tips_rank"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "feature tips cards; one tip per day on overview; one quiet tip a day after a week",
+   "none in an install's first week, never a tip seen before, never on a wall screen",
+   "fit ranking by house facts: a tip shows only where the house has what the feature needs, the licence allows it and the edition holds it",
+   "show me navigation: Show me opens the feature's place, and in Basic only a place that Basic can open",
+   "show me, got it, no more tips; no more tips switch",
+   "tip state kept across devices, restore and reset (tips_state: which were shown and when, which were dismissed, which are about a feature now in use)",
+   "tip usage tracking and tip telemetry words: a feature used within 7 days of its tip counts as tip_used_after",
+   "browser-only off switch for non-admins: a member turns tips off for this browser (browser storage key: localStorage padspan_tips_off)",
+   "one catalogue of tips in views/tips.js, tips.py and the server's summary"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0669",
+  "feature": "Settings, Appearance: Tips, with the switch Show a tip now and then and the list of every tip that fits this house",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Settings → Appearance"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/tips.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/tips.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "tips_enabled",
+   "tips_state"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "settings tips card listing every tip; settings tips card with every tip for this house; settings tips card listing every fitting tip",
+   "the switch is the one that No more tips turns off",
+   "each listed tip has its Show me"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0670",
+  "feature": "A tip's quiet line where the Atlas is adjusted: under the Atlas's adjust menu, in its dots menu and on the Settings, Atlas tab",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/tips.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "tips_enabled",
+   "tips_state"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "tips in atlas adjust places; atlas adjust menu tip; atlas adjust tip line; dots menu tip",
+   "the places are overview and atlas_adjust (tips.js PLACES)",
+   "a line goes quiet 60 seconds after its place opens (GO_QUIET_S)",
+   "the manual's chapter 20 names the tips and no place but the Overview; I searched chapters 12, 15 and 20"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0671",
+  "feature": "The tips' order comes with the update check's answer: among tips that fit this house equally well, the feature most used by the installs that send the usage report comes first",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "20-settings-reference.md#Kept by PadSpan itself"
+  ],
+  "files": [
+   "custom_components/padspan_ha/tips.py",
+   "custom_components/padspan_ha/update_check.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/tips.js"
+  ],
+  "commands": [],
+  "settings": [
+   "server_tips_rank"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "the update answer can only reorder known tips",
+   "the ranking is kept beside the offers and sends nothing",
+   "it only breaks a tie between two tips"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0672",
+  "feature": "The first-run question What do you want PadSpan for?: a card on a new install's Overview, for an administrator, with four answers to tick and Skip",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Settings → Appearance",
+   "20-settings-reference.md#Kept by PadSpan itself"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/first_question.js",
+   "custom_components/padspan_ha/onboarding.py",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "purpose",
+   "purpose_ask"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "first-run question card; first-run purpose question keys",
+   "the answers: whole_house (the whole house on one screen), presence (who's in which room), plan (your floor plan and 3D house), lights (every light in its place)",
+   "only a new install is asked, never an existing one and never a Bright build",
+   "an answer is saved and ends the asking; Skip ends the asking and saves nothing else",
+   "only an administrator answers",
+   "a restore keeps this install's asking",
+   "the answer goes with the usage report as these words, only when one is ticked"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0673",
+  "feature": "After the first-run answer, a Next steps card on the Overview that names the first steps for what the person chose, and a line when a step cannot open in the sample house",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/first_question.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [],
+  "settings": [
+   "purpose",
+   "data_mode"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "next steps card; sample house blocked-step line",
+   "a step opens its screen (openStep), and the Atlas and the wall link go to /padspan-lights and /padspan-lights?kiosk=1",
+   "the manual does not describe the card; I searched chapters 4, 12 and 20"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0674",
+  "feature": "Settings, Appearance: What do you want PadSpan for?, the same four answers to change later",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Settings → Appearance"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/first_question.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "purpose",
+   "purpose_ask"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "appearance setting for the same answers",
+   "the card shows in every mode, and is an administrator's",
+   "an answer in Settings after a Skip marks the question done; Settings never starts the asking"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0675",
+  "feature": "Settings, Tracking, Privacy, updates and feedback: Help improve PadSpan, the opt-in switch of the usage report, which a free licence holds on and which asks first on a key used on more than two homes",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "24-privacy.md#The usage report (opt-in)",
+   "20-settings-reference.md#Settings → Tracking → Privacy, updates and feedback",
+   "25-padspan-pro.md#Try it free for 90 days",
+   "25-padspan-pro.md#One key, five homes"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/ws_settings.py",
+   "custom_components/padspan_ha/telemetry.py",
+   "custom_components/padspan_ha/settings_store.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "telemetry_enabled",
+   "report_locked_key",
+   "license_homes_warning"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "opt-in usage report with exact preview; telemetry usage report; usage report opt-in",
+   "the switch reads Opted in or Not sharing, and only an administrator changes it",
+   "off by default; off means nothing counted and nothing sent",
+   "a free licence (trial, tester, free year) holds the switch on until it ends: the button is disabled, with the line On while you use a free licence and the end date",
+   "turning it off on a key used on more than two homes asks first, and says what that means for the key",
+   "the card's long text lists what the report holds, and that one last report says PadSpan was removed"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0676",
+  "feature": "Help improve PadSpan: Preview what would be sent, which shows the report exactly as it stands with its size and address, or the reason it would be refused",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "24-privacy.md#The usage report (opt-in)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/ws_telemetry.py",
+   "custom_components/padspan_ha/telemetry.py"
+  ],
+  "commands": [
+   "padspan_ha/telemetry_preview"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.telemetry_counters"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "usage report preview; opt-in usage report and preview",
+   "the preview works before and after opting in, and any signed-in person can read it",
+   "before opting in, the install ID reads (minted when you opt in)",
+   "a preview keeps the counters; only a send consumes them",
+   "the line Would be REFUSED before sending, with the problem, when a value fails the privacy check"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0677",
+  "feature": "Help improve PadSpan: New anonymous ID, which replaces the report's install ID with a new random one",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "24-privacy.md#The usage report (opt-in)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/ws_telemetry.py",
+   "custom_components/padspan_ha/settings_store.py"
+  ],
+  "commands": [
+   "padspan_ha/telemetry_reset_id"
+  ],
+  "settings": [
+   "telemetry_install_id"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "install id reset; reset install id",
+   "an administrator's command",
+   "the tester sign-up has its own random ID, never this one"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0678",
+  "feature": "Help improve PadSpan: Send a report now, which sends one report at once while the report is on",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/ws_telemetry.py",
+   "custom_components/padspan_ha/telemetry.py"
+  ],
+  "commands": [
+   "padspan_ha/telemetry_send_now"
+  ],
+  "settings": [
+   "telemetry_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "send now; send test report",
+   "the button is disabled until the report is on (Opt in first)",
+   "the message says Report sent with its size, or Not sent with the reason",
+   "the manual's chapter 24 does not name the button; it names Preview and New anonymous ID"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0679",
+  "feature": "Where you heard of PadSpan: one optional question, asked once with Skip, and a picker on the usage report's card",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "24-privacy.md#The usage report (opt-in)",
+   "20-settings-reference.md#Settings → Tracking → Privacy, updates and feedback"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/telemetry.py",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "telemetry_heard",
+   "telemetry_heard_ask"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "heard-about answer",
+   "the answers: Reddit, YouTube, Home Assistant forum, Another forum, Marketplace or HACS, GitHub, Discord, A web search, A friend, Somewhere else, or Not said",
+   "the answer goes with the report as one word from a fixed list; empty is not sent",
+   "the picker shows only while the report is on"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0680",
+  "feature": "The panel asks about the usage report once, on the Overview, with the Preview beside the question, and either answer ends the asking",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "24-privacy.md#The usage report (opt-in)",
+   "20-settings-reference.md#Kept by PadSpan itself"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set",
+   "padspan_ha/telemetry_preview"
+  ],
+  "settings": [
+   "telemetry_asked",
+   "telemetry_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "panel.js _telemetryAskCard",
+   "telemetry_asked: the panel has asked once",
+   "the card is one of the Overview's cards that show one at a time"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0681",
+  "feature": "The usage report itself: at most one a day, of counts, versions and flags only, at most 32 KB, and refused whole when one value looks like an address, a key, an email or an entity ID",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "24-privacy.md#The usage report (opt-in)",
+   "24-privacy.md#At a glance",
+   "24-privacy.md#What never leaves"
+  ],
+  "files": [
+   "custom_components/padspan_ha/telemetry.py",
+   "custom_components/padspan_ha/ws_telemetry.py",
+   "custom_components/padspan_ha/report_context.py",
+   "custom_components/padspan_ha/quiet_errors.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/ui_error.js"
+  ],
+  "commands": [
+   "padspan_ha/telemetry_event"
+  ],
+  "settings": [
+   "telemetry_enabled",
+   "telemetry_install_id",
+   "telemetry_last_day"
+  ],
+  "stores": [
+   "padspan_ha.telemetry_counters"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "opt-in anonymous daily usage report; daily opt-in report with one send per utc day; first-report catch-up after a stale gap",
+   "opt-in usage report vocabulary: only words from fixed lists count",
+   "privacy refusal of identifier-shaped values; any text over 64 characters refuses the report",
+   "report size cap trimming; report size cap handling",
+   "the report carries a random install ID, so installs are counted and not requests",
+   "feature funnel counts; panel view and tab open counts; opt-in counters, screen time and device class stats",
+   "uncaught panel error counts by module; opt-in ui error attribution (ui_error.js)",
+   "opt-in counts for power teams, robot vacuum runs, scan correction, plan building and room controls",
+   "telemetry health and geometry fault counts; opt-in report health counts; opt-in usage report section health.quiet_errors (quiet_errors.py names the sites)",
+   "report field env.store (which store keeps PadSpan up to date) and report field env.used_in (how many automations and scripts use it), from report_context.py",
+   "the country and the language come from Home Assistant's settings and from nothing else",
+   "the reply to a report can carry an invite (see the row about the free year of PadSpan Pro)",
+   "removal report: the home-assistant area's row When the integration is deleted holds it, marked unknown there",
+   "the event padspan_ha/telemetry_event is how each panel page counts a use; it counts nothing while the report is off"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0682",
+  "feature": "The usage report's phones section: how many phones, watches and tablets of each kind the house has, how each is followed, and how well that worked",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "24-privacy.md#The usage report (opt-in)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/phone_report.py",
+   "custom_components/padspan_ha/telemetry.py"
+  ],
+  "commands": [],
+  "settings": [
+   "telemetry_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "opt-in report phones section; opt-in usage report section health.phones",
+   "phone kind and tracking-way classification; how iphones and android phones are followed; companion app phone counts",
+   "apple devices heard in the air count; silent device count",
+   "followed address span statistics; address rotation span statistics; gap and ended counts",
+   "phone fresh-reading and room share per way",
+   "privacy allow-list of the opt-in report"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0683",
+  "feature": "The usage report's add-ons section: the licence it runs on, the add-ons that a key carries, which add-ons got used, and what the house has that an add-on is for",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "24-privacy.md#The usage report (opt-in)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/addon_report.py",
+   "custom_components/padspan_ha/telemetry.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/editions.js"
+  ],
+  "commands": [
+   "padspan_ha/telemetry_event"
+  ],
+  "settings": [
+   "addon_report_seen",
+   "telemetry_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "opt-in usage report add-ons section and its preview",
+   "add-on gained counts by sale week",
+   "the add-on funnel: an offer seen, a locked feature met, an add-on used (editions.js addonOfferSeen and addonUsedSeen)",
+   "roughly how long each add-on has left, never the key"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0684",
+  "feature": "The usage report's screen data: each open PadSpan page says once what kind of screen it is, and the report holds the minutes that the busiest single screen showed PadSpan, never which screen",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "24-privacy.md#The usage report (opt-in)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/client_perf.js",
+   "custom_components/padspan_ha/ws_telemetry.py",
+   "custom_components/padspan_ha/telemetry.py",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [
+   "padspan_ha/telemetry_event"
+  ],
+  "settings": [
+   "telemetry_enabled"
+  ],
+  "stores": [
+   "padspan_ha.telemetry_counters"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "screen and fps counting; usage report screen and fps buckets",
+   "the screen words: the resolution band, the device memory band, whether it has WebGL 2, and for the first five screens a few words each",
+   "each screen counts once per report window; its random ID stays in Home Assistant and is forgotten after each report",
+   "the minutes all day and from 07:00 to 23:00 in Home Assistant's time zone, across midnight and a change of clocks",
+   "a heartbeat under 50 seconds after the last is not a minute",
+   "the minutes survive a restart and go with the window",
+   "the screen's random ID is kept in the browser (client_perf.js screenId; the atlas area's row about each page as a screen names the key padspan_screen_id)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0685",
+  "feature": "Install Base: the developer's screen for the usage reports of every opted-in install, under More tools, which asks for a PIN",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#The menu map",
+   "12-the-screens.md#The other screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/installbase.js",
+   "custom_components/padspan_ha/ws_telemetry.py",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/install_base"
+  ],
+  "settings": [
+   "forensics_license_key"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "developer install base view (dev menu, pro); install base dashboard (dev menu, pro only); install-base dashboard",
+   "pin unlock: the PIN stands in the public source, so it is a casual lock (browser storage key: sessionStorage padspan_installbase_unlocked)",
+   "three gates in ws_telemetry.py: an administrator, the Pro tier, and the server, which admits a key only when its hash is on the developer list; any other Pro key gets the error This key is not on the developer list",
+   "the answer is cached for five minutes; refresh and cached stamp",
+   "needs attention list that jumps to a section; section fold state kept across re-renders; section folding and table toggle per chart",
+   "readable names for every report field and event",
+   "bar charts with share of installs; per-day column charts; sortable tables; filter box for installs and fields; table toggle for each chart",
+   "the Add-ons section and the Following phones card",
+   "HTTP: the backend fetches the stats from the developer's server with the licence key in a header (ws_telemetry.py STATS_URL)"
+  ],
+  "preparation_change": "Install Base's tables draw on the fork's shared sortable table."
+ },
+ {
+  "id": "P0686",
+  "feature": "Settings, Tracking, Privacy, updates and feedback: Suggest an idea, with Post an idea, See and vote on ideas and Email an idea",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "27-getting-help.md#Where to ask"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/editions.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/trial_offer.js"
+  ],
+  "commands": [
+   "padspan_ha/telemetry_event"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "three links that open a new tab: GitHub Discussions' Ideas to post, the same list to vote, and a mail to the developer",
+   "the card does not show on a wall screen, which could open a tab that it can never close (trial_offer.js newTabOk)",
+   "each click counts one word for the usage report: suggest_idea_posted, suggest_idea_browsed, suggest_idea_mail",
+   "the release notes overlay has the same Suggest an idea link (release_notes.js idea link)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0687",
+  "feature": "Become a tester: a section on the usage report's card with a form for an email, a GitHub username, a name, what to test, notes and a time zone, its own consent box and Send sign-up",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "24-privacy.md#Becoming a tester",
+   "25-padspan-pro.md#Get Pro free by testing it"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/tester_signup.js",
+   "custom_components/padspan_ha/tester.py",
+   "custom_components/padspan_ha/ws_tester.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [
+   "padspan_ha/tester_signup",
+   "padspan_ha/tester_status"
+  ],
+  "settings": [
+   "tester_signup",
+   "telemetry_enabled",
+   "server_offers"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "become a tester; tester sign-up form; consent and optional report linking; pro-for-testers offer line",
+   "the section is offered while the report is on; a person who signed up can always see it and stop",
+   "secret-lookalike guard: text that looks like a key or a token is refused before it is sent",
+   "field limits: email 254, GitHub name 39, name 64, other interests 80, notes 500, time zone 64 characters",
+   "the sign-up goes only to the tester address, with its own random ID, and never reaches the usage report",
+   "the settings answer never carries the sign-up; the panel asks for it with tester_status",
+   "an administrator's commands; the usage report stays on while the tester's free key runs",
+   "the offer shows only while the update check's answer keeps it on (server_offers)"
+  ],
+  "preparation_change": "The tester sign-up asks its questions in the panel's own dialog."
+ },
+ {
+  "id": "P0688",
+  "feature": "Become a tester: Preview what will be sent, with the About your setup lines to untick and the tick Link my anonymous usage reports",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "24-privacy.md#Becoming a tester"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/tester_signup.js",
+   "custom_components/padspan_ha/tester.py",
+   "custom_components/padspan_ha/ws_tester.py"
+  ],
+  "commands": [
+   "padspan_ha/tester_preview"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "tester preview of exact payload; tester preview; setup lines preview",
+   "the setup lines are the report's own numbers in words, such as the count of receivers",
+   "only the ticked setup lines go",
+   "the install ID goes only while Link my anonymous usage reports is ticked"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0689",
+  "feature": "Become a tester: update the details of a sign-up, and Stop being a tester, which deletes the sign-up from the server",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "24-privacy.md#Becoming a tester",
+   "25-padspan-pro.md#Get Pro free by testing it"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/tester_signup.js",
+   "custom_components/padspan_ha/tester.py",
+   "custom_components/padspan_ha/ws_tester.py",
+   "custom_components/padspan_ha/ws_factory_reset.py"
+  ],
+  "commands": [
+   "padspan_ha/tester_signup",
+   "padspan_ha/tester_withdraw",
+   "padspan_ha/tester_status"
+  ],
+  "settings": [
+   "tester_signup"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "update details and withdraw; withdraw sign-up; withdraw",
+   "a factory reset and a restore keep the sign-up, so Stop being a tester still works after either"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0690",
+  "feature": "Overview: the card Get PadSpan Pro free by testing it, with Sign me up, shown once to an administrator of a house where PadSpan works",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "25-padspan-pro.md#Get Pro free by testing it"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/pro_invite.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/tester_signup.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "tester_nudge_done",
+   "server_offers",
+   "telemetry_enabled",
+   "first_seen_ts"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "tester card; due rules",
+   "due 7 days after PadSpan first placed someone (TESTER_MILESTONE_DAYS), never on a Pro house and never without the offer",
+   "with the report off, the card says that it needs the usage report on",
+   "Sign me up opens the tester section in Settings (panel.js _openTesterSignup)",
+   "the term in the card's words comes from editions.js testerTerm"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0691",
+  "feature": "Settings, Features: the PadSpan licence card, which says in words what licence this install runs on, for no key, a trial, a lapsed key, a yearly key, a lifetime key and an add-on key",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "25-padspan-pro.md#25. PadSpan Pro: trial, keys, homes, testers, invites",
+   "25-padspan-pro.md#Enter a key",
+   "20-settings-reference.md#Settings → Features"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/editions.js",
+   "custom_components/padspan_ha/licence.py",
+   "custom_components/padspan_ha/ws_common.py"
+  ],
+  "commands": [],
+  "settings": [
+   "forensics_license_expires",
+   "license_is_trial",
+   "license_home_status",
+   "license_homes_used"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "licence card, editions and add-ons; licence card with status, buy, renew and reveal",
+   "the card names the edition and the tier, how long a key has left, and each add-on with its date",
+   "buy links with key reference: Buy and Renew link to the payment with the key's reference; kiosk-safe buy link (no link on a wall screen)",
+   "the lines of the buy path: the licence server didn't answer in full, Pro stops on this home in n days, Pro has stopped on this home, and the same two for add-ons",
+   "an add-on key newer than this PadSpan reads This add-on needs a newer PadSpan",
+   "trial and invite cards inside the licence card; add-on offers and specialty add-on line",
+   "a price with about what it is in euros and US dollars after it, in the panel's language (editions.js withAbout)",
+   "the house reads pro_active true, tier pro, plan lifetime, no trial"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0692",
+  "feature": "PadSpan licence card: Enter licence key and Replace licence key, which check the key with the licence server and store it when the server accepts it",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "25-padspan-pro.md#Enter a key",
+   "24-privacy.md#The licence check"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/ws_forensics.py",
+   "custom_components/padspan_ha/licence.py",
+   "custom_components/padspan_ha/licence_homes.py",
+   "custom_components/padspan_ha/server_http.py"
+  ],
+  "commands": [
+   "padspan_ha/forensics_license_activate"
+  ],
+  "settings": [
+   "forensics_license_key",
+   "forensics_license_expires",
+   "license_is_trial",
+   "license_home_token",
+   "license_home_status",
+   "report_locked_key"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "activate a licence key; licence server requests (server_http.py)",
+   "the key and the home's ID go in one POST body, never in an address",
+   "the card says Licence activated, or the refusal in the panel's words",
+   "an answer that is incomplete says busy and stores nothing",
+   "a working paid key is never replaced by a worse one; a different key starts the home afresh",
+   "a trial key typed in asks for the usage report opt-in and locks the report",
+   "the Forensics card and other locked places ask for the key with the same command",
+   "an administrator's command"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0693",
+  "feature": "PadSpan licence card: Show licence key, for administrators only",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "25-padspan-pro.md#Enter a key",
+   "21-users-and-security.md#What else PadSpan does to stay safe"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/ws_forensics.py"
+  ],
+  "commands": [
+   "padspan_ha/forensics_license_reveal"
+  ],
+  "settings": [
+   "forensics_license_key"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "licence key reveal",
+   "the key never goes to the browser with the settings; this command returns it on an explicit request, with its end date and the days left",
+   "a member gets the message Only a Home Assistant admin can reveal the licence key"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0694",
+  "feature": "The 90-day free trial card: Start 90-day free trial with an email and the usage report opt-in, on the licence card and on each place that offers Pro",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "25-padspan-pro.md#Try it free for 90 days",
+   "01-what-padspan-is.md#The free trial"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/trial_offer.js",
+   "custom_components/padspan_ha/ws_forensics.py",
+   "custom_components/padspan_ha/licence_homes.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/trial_start",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "license_is_trial",
+   "telemetry_enabled",
+   "telemetry_asked",
+   "report_locked_key"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "free trial offer on each surface; email form with usage report opt-in; start the 3 month trial; trial start",
+   "the surfaces: overview, atlas, placement, maps, locate, busy_times, settings and more (trial_offer.js TRIAL_SURFACES)",
+   "one trial per home; a home that had its trial is neither offered nor given another",
+   "with the report off, the card asks to turn it on in the same step, and the report stays on for the whole trial",
+   "not-admin message: An administrator of this Home Assistant has to start the trial",
+   "started card with days left",
+   "an add-on key is kept aside for the trial and comes back by itself when the trial ends",
+   "the trial asks the same licence server as a purchase, once, in a POST body",
+   "never on a wall screen or a ?kiosk=1 screen",
+   "the atlas area's row On a house with no key, the Atlas page shows the card holds the Atlas page's copy"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0695",
+  "feature": "Trial reminders for an administrator: the Overview card PadSpan's working in your house a week after PadSpan first placed someone, a line in the update card, and the menu entry Pro · free trial",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "25-padspan-pro.md#Try it free for 90 days",
+   "12-the-screens.md#Overview"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/trial_offer.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "trial_nudge_done",
+   "first_seen_ts",
+   "whatsnew_seen_version"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "milestone and update-banner nudges",
+   "the milestone card is due 7 days after the first placement (TRIAL_MILESTONE_DAYS), once, and its answer is saved (trial_nudge_done)",
+   "the update card's line New: try all of PadSpan Pro free for 90 days, for an install from before version 0.38.186",
+   "panel.js _trialMilestoneCard and _renderSidebarTrial"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0696",
+  "feature": "The trial's end card on the Overview: in the week before the trial's date and once more on that date, it says when Pro really stops, up to four things that this house used with Pro, and the price",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "25-padspan-pro.md#Try it free for 90 days",
+   "20-settings-reference.md#Kept by PadSpan itself"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/trial_end.js",
+   "custom_components/padspan_ha/trial_end.py",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/editions.js"
+  ],
+  "commands": [
+   "padspan_ha/trial_end_used",
+   "padspan_ha/settings_set",
+   "padspan_ha/telemetry_event"
+  ],
+  "settings": [
+   "trial_end_week_done",
+   "trial_end_day_done",
+   "trial_end_no_thanks",
+   "license_is_trial",
+   "license_home_status",
+   "tips_state"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "trial end card week and day; trial end card",
+   "named list of what stops: the command answers what the house set up or used, most significant first, and the card names at most four",
+   "the true day that Pro stops is the key's date plus 14 days of grace",
+   "price line with boxing day lifetime",
+   "no thanks and close behaviour: No thanks keeps the second card from coming, the cross only hides it for now",
+   "shown, buy, no_thanks counting for the usage report",
+   "if the week was missed, the second card comes on the first day that PadSpan opens in the 14 days",
+   "with an add-on key kept aside, the card leaves out what that key brings back",
+   "the card's date and price are said in the panel's language (German tested)",
+   "never on a wall screen"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0697",
+  "feature": "One key, five homes: Show this key's homes lists the homes on the key, names this one and removes one that is no longer used",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "25-padspan-pro.md#One key, five homes",
+   "24-privacy.md#The licence check"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/ws_forensics.py",
+   "custom_components/padspan_ha/licence_homes.py",
+   "custom_components/padspan_ha/server_http.py"
+  ],
+  "commands": [
+   "padspan_ha/licence_homes"
+  ],
+  "settings": [
+   "license_home_label",
+   "license_home_token",
+   "license_homes_used",
+   "license_homes_padspan",
+   "license_install_id"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "homes list for a key with rename and remove; licence homes list, remove and label; licence key on up to five homes; home label and token",
+   "the command's op is list, remove or label",
+   "each check says which home it is: Home Assistant's instance ID, the home's rolling token, its name and the version",
+   "only a real new token is kept; the same key again keeps the home when the answer has no token",
+   "a removed home asks for a free place again with the same key",
+   "if Pro stops on a home, the card says why and what to do"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0698",
+  "feature": "The reports rule on the licence card: a key on more than two homes needs every home's usage report on, and the card says which home has it off and by when",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "25-padspan-pro.md#One key, five homes"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/licence_homes.py",
+   "custom_components/padspan_ha/update_check.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/editions.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/focus.js"
+  ],
+  "commands": [],
+  "settings": [
+   "license_homes_warning",
+   "license_homes_padspan",
+   "license_homes_used",
+   "license_home_status",
+   "telemetry_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "reports rule warning for more than two homes; reports-off warning; report must stay on",
+   "the server's warning is read and kept (license_homes_warning)",
+   "after 14 days with a report off, the key drops back to its first two homes; the others lose Pro after the grace",
+   "the button Turn on Help improve PadSpan opens the report's card; it never turns the report on by itself",
+   "the line Pro comes back here at the next daily check once every home has it on",
+   "a home on a PadSpan before 0.38.160 cannot send the report and counts as off; the card names it"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0699",
+  "feature": "The daily licence check: once a day, with a key entered, PadSpan checks the key with the licence server, so a refunded or revoked key stops, and a key past its date keeps working for 14 days",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "24-privacy.md#The licence check",
+   "25-padspan-pro.md#Enter a key",
+   "25-padspan-pro.md#One key, five homes"
+  ],
+  "files": [
+   "custom_components/padspan_ha/update_check.py",
+   "custom_components/padspan_ha/licence.py",
+   "custom_components/padspan_ha/licence_homes.py",
+   "custom_components/padspan_ha/server_http.py"
+  ],
+  "commands": [],
+  "settings": [
+   "forensics_license_key",
+   "forensics_license_expires",
+   "license_is_trial",
+   "license_home_status",
+   "license_home_token",
+   "license_homes_warning",
+   "server_checked_at"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "licence revalidation (update_check._revalidate_license); it runs whether or not the update check is on",
+   "it sends the key, Home Assistant's instance ID, this home's token, the version, the home's name and whether the usage report is on",
+   "the recheck records whether the key is a trial, and keeps the add-ons with the tier",
+   "a revoked key expires now, even with a date ahead; repeated invalid answers never stretch the grace",
+   "a bare or incomplete answer changes nothing; only the server's known refusals act",
+   "a paused or unreported home is said on the card and loses Pro after the grace",
+   "a missing or unreadable end date never locks anyone out",
+   "the grace window is the full 14 days, for a key and for each add-on"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0700",
+  "feature": "Tiers and gates: an install runs as free, bright or pro, each paid screen or control is locked below its tier, and a locked place says what unlocks it, with the price",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "25-padspan-pro.md#25. PadSpan Pro: trial, keys, homes, testers, invites",
+   "25-padspan-pro.md#Add-ons"
+  ],
+  "files": [
+   "custom_components/padspan_ha/licence.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/editions.js",
+   "custom_components/padspan_ha/ws_common.py",
+   "custom_components/padspan_ha/const.py",
+   "custom_components/padspan_ha/build_info.py"
+  ],
+  "commands": [],
+  "settings": [
+   "license_tier_override",
+   "forensics_license_key",
+   "forensics_license_expires"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "free, bright and pro gating; free, bright and pro tier gating; edition and tier gating of every view",
+   "the ladder is free < bright < pro; a key with no tier field is a Pro key; the build's floor is free",
+   "the effective tier is the higher of the build's floor and the key's tier while the key is active",
+   "add-on keys and sale dates (licence.py); licence sale dates (const.py)",
+   "surface visibility for bright edition; bright edition surface filter: a Bright build shows the lighting screens only",
+   "where a feature is locked it says PadSpan Pro or the named add-on, with the price",
+   "a licence gate always answers what to do next: a link to the licence card or to the trial",
+   "the settings answer carries the tier and the edition for the panel"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0701",
+  "feature": "Add-ons: without Pro, one key holds one or more of 14 add-ons, each with its own end date, and the licence card lists each one and links to its payment at the right price",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "25-padspan-pro.md#Add-ons",
+   "01-what-padspan-is.md#Just want one thing?"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/editions.js",
+   "custom_components/padspan_ha/licence.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/ws_forensics.py"
+  ],
+  "commands": [
+   "padspan_ha/forensics_license_activate"
+  ],
+  "settings": [
+   "forensics_license_key",
+   "forensics_license_expires"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "add-on gates and prices; add-on prices, half-price sale, cross discount; add-on keys and sale dates",
+   "one ADDONS table: audio, alarm, wifi, climate, timetravel, vacation, looks, forensics, insights, maps, lighting, vacuum, energy, c4local (the house's key holds these 14)",
+   "an add-on key never resolves to Pro; Pro has every add-on",
+   "each add-on ends on its own date, with a key's grace",
+   "the cross discount: whoever holds maps or vacuum pays 30% less for the other; the better of that and a sale applies, never both",
+   "the half-price sale between two dates in editions.js (ADDON_HALF_FROM and ADDON_HALF_UNTIL)",
+   "the trial and an invite's free year keep the add-on key aside and put it back when they end",
+   "buy links with key reference: buying another add-on with the same email joins the same key",
+   "the settings answer says which add-ons this install may use (addons_licensed)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0702",
+  "feature": "Free basics: from a date in the code, exact placement of lights, the plain wall screen and the 3D house's basics are free on every install, and Live Aboard turns on once",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "25-padspan-pro.md#25. PadSpan Pro: trial, keys, homes, testers, invites",
+   "25-padspan-pro.md#Add-ons"
+  ],
+  "files": [
+   "custom_components/padspan_ha/licence.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/editions.js",
+   "custom_components/padspan_ha/settings_store.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "free basics switch on 2026-12-01 (licence.free_basics and editions.js FREE_BASICS_FROM)",
+   "three features moved down the ladder by one switch",
+   "live aboard default once; live aboard default on",
+   "free on every install too: an alarm going off, locking and unlocking, Shades, Alert pulse, Traceback's Insights, a device's Locate flash, and a power team already made as one light",
+   "the live-aboard area's row Overview: the card The 3D house is now free holds the card"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0703",
+  "feature": "PadSpan licence card: a wizard of three steps, Free, Bright, Bright Pro, Pro, that says what this install is, what each tier adds and where a key goes",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/editions.js",
+   "custom_components/padspan_ha/www/padspan-ha/help_content.js"
+  ],
+  "commands": [
+   "padspan_ha/telemetry_event"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "tiers wizard",
+   "a button on the licence card opens it in place of the Features tab; Exit closes it",
+   "step 1 says what this install is (PadSpan HA or PadSpan Bright) and what a Pro key adds; step 2 is the ladder; step 3 says where a key is entered, with a Buy link and Done",
+   "Back, Next, a chip for each step and a bar of dots",
+   "its ? opens the help entry settings_tiers",
+   "each step reached counts one word for the usage report",
+   "the manual does not describe the wizard; I searched chapters 20 and 25"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0704",
+  "feature": "A free year of PadSpan Pro by invite: a card on the Overview and on the licence card for an administrator, with Claim my free year and an email, Later, and No thanks",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "25-padspan-pro.md#Invites",
+   "24-privacy.md#Invites"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/pro_invite.js",
+   "custom_components/padspan_ha/pro_invite.py",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/telemetry.py"
+  ],
+  "commands": [
+   "padspan_ha/pro_invite_claim",
+   "padspan_ha/pro_invite_decline"
+  ],
+  "settings": [
+   "pro_invite",
+   "telemetry_enabled",
+   "forensics_license_key",
+   "license_is_trial",
+   "report_locked_key"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "free pro year invite card; free-year invite card; claim an invite with email; decline an invite; claimed confirmation",
+   "the invite arrives in the reply to this install's usage report, and can carry only a well-formed token and a day",
+   "the panel learns only whether an invite is open",
+   "Claim stores a year of Pro in the same fields that a bought key uses and ends the invite; a refused or failed claim keeps the invite",
+   "later and no thanks: Later asks again in a week (browser storage key: localStorage padspan_pro_invite_later); No thanks is final and tells the server",
+   "a decline that the server missed is tried again and never brings the card back",
+   "a working paid key is never replaced; an add-on key is kept aside and comes back",
+   "report must stay on while invite year runs",
+   "never on a wall screen and never on a Pro house"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0705",
+  "feature": "The server switches PadSpan's free-Pro offers: the update check's answer turns the tester offer and the invites on or off, so an offer that ended disappears with no update",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "24-privacy.md#The update check",
+   "20-settings-reference.md#Kept by PadSpan itself"
+  ],
+  "files": [
+   "custom_components/padspan_ha/update_check.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/pro_invite.js",
+   "custom_components/padspan_ha/settings_store.py"
+  ],
+  "commands": [],
+  "settings": [
+   "server_offers"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "free-pro offer switches",
+   "the answer carries only those two switches and can add nothing to the panel",
+   "a restore and a factory reset keep what the update check last said"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0706",
+  "feature": "One-time sale cards on the Overview, for an administrator: Pro for life ends Dec 15, Half off every add-on until January 1, and the one-day Boxing Day offer",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Kept by PadSpan itself"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/editions.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "lifetime_card_done",
+   "addon_sale_card_done",
+   "boxing_day_card_done"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "half-price sale, boxing day and lifetime cards; pro pitch and one-time cards",
+   "each card shows once per install, saves its own done flag the moment it first shows, never shows on a wall screen, and No thanks is final",
+   "each card goes by dates that editions.js holds: the lifetime card only while lifetime is sold (it ended at PRO_PASS_FROM), the add-on card between ADDON_HALF_FROM and ADDON_HALF_UNTIL, the Boxing Day card between BOXING_DAY_FROM and BOXING_DAY_UNTIL",
+   "the Overview shows these cards one at a time, the lifetime card first",
+   "the add-on card picks the add-ons that fit what the house has",
+   "a rebuild after those dates has nothing to show for a card whose dates have passed"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0707",
+  "feature": "Settings, UI Structure: tick a screen to move it from More tools into the main list in Advanced and Development mode, with Save",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Settings → UI Structure",
+   "12-the-screens.md#The menu map"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "advanced_extra_tabs"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "ui structure tab choices; ui structure extra tabs and tier override",
+   "the screens to tick are the ones under More tools (the inventories' menu.tickable: devices, bluetooth, presence, monitor, qa, sandbox)",
+   "Basic keeps its short list",
+   "a name that is no real tab is refused with an error",
+   "a card says that the Atlas, Live Aboard, wall screens and the Atlas as Overview moved to the Atlas tab, with the button Open Settings → Atlas",
+   "the presence area's row The menu holds the menu itself"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0708",
+  "feature": "Settings, UI Structure: Edition & tier, which names this build and the tier it runs at, with Look at this install as tier in Development mode and Show the presence tabs too on a Bright build",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Settings → UI Structure"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/licence.py",
+   "custom_components/padspan_ha/build_info.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/editions.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "license_tier_override",
+   "bright_reveal_presence"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "ui structure extra tabs and tier override",
+   "the line This build: PadSpan HA or PadSpan Bright, running at tier, with the override when one is set",
+   "the tier picker shows only in Development mode, and it can only lower the tier: a Pro developer looks at what a free or Bright user sees",
+   "the Bright switch shows only on a Bright build; it shows the presence screens (Overview, Follow, Calibration and the rest)",
+   "build_info.py holds the build's edition and tier floor"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0709",
+  "feature": "Settings, Features: Experimental Features, a card with a switch for each of ten features, each marked experimental",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Settings → Features"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "walk_to_identify_enabled",
+   "radio_map_enabled",
+   "distortion_map_enabled",
+   "roomplan_import_enabled",
+   "vacuum_import_enabled",
+   "phone_wizard_enabled",
+   "iphone_irk_guide",
+   "mac_rotation_bridging",
+   "apple_auto_classify",
+   "rssi_capture_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "experimental feature switches",
+   "the ten: Walk-to-Identify, Radio Map, Signal distortion map, RoomPlan Import, Robovac Import, Phone Setup Wizard, iPhone Setup Path, MAC Rotation Bridging, Apple Device Classification, RSSI Vector Capture",
+   "Robovac Import says what it needs (PadSpan Pro or the Robot vacuum add-on) when the install lacks it",
+   "each card can open alone from a link (data-focus-part feature_<key>)",
+   "three older switches (Trackability Rating, Compass Ring Calibration, Replay Timeline) were removed because nothing read them; tests/test_dead_features.py fails if one comes back with no code behind it",
+   "each feature behind a switch is a row of the area that owns it: Walk-to-Identify and the phone helpers in presence, the radio and distortion maps and RSSI capture in calibration, the two imports in mapping"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0710",
+  "feature": "Apple Device Classification (experimental, off by default): a Find My signal reads as an AirTag, a Find My accessory or an Apple device, in Devices, Bluetooth, Advertisements and a device's details",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "20-settings-reference.md#Settings → Features"
+  ],
+  "files": [
+   "custom_components/padspan_ha/snapshot_builder.py",
+   "custom_components/padspan_ha/device_detail.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "apple_auto_classify"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "display only: it changes no tracking and no identity",
+   "it cannot tell an iPhone from an iPad or a Watch",
+   "with the switch off nothing is labelled, not even from the history cache",
+   "no finished row holds this presence feature, so it has its row here, beside its switch"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0711",
+  "feature": "Settings, Features: the Forensics card, with a privacy notice, the switch Enable presence-session recording, Keep sessions for, a line of what is recorded, and Delete all recorded data",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Settings → Features",
+   "12-the-screens.md#Forensics",
+   "25-padspan-pro.md#Add-ons"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/ws_forensics.py",
+   "custom_components/padspan_ha/forensics_store.py",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set",
+   "padspan_ha/forensics_stats",
+   "padspan_ha/forensics_clear",
+   "padspan_ha/forensics_license_activate",
+   "padspan_ha/forensics_license_reveal"
+  ],
+  "settings": [
+   "forensics_enabled",
+   "forensics_retention_days",
+   "data_mode"
+  ],
+  "stores": [
+   "padspan_ha.forensics"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "forensics recording, retention and delete; forensics; forensics stats and clear",
+   "opt-in and live-mode gate, licence gate with soft degrade: the switch needs PadSpan Pro or the Presence insights add-on, asks for a key where the install has none, and records only in Live mode",
+   "the question before it turns on, and the privacy notice that always shows",
+   "retention choice 7 to 90 days: 7, 14, 30, 60 or 90 days",
+   "Delete all recorded data asks twice, and says that the Possible tier comes from the device history and stays",
+   "turning the switch off keeps what was recorded",
+   "while the switch is on, the menu shows the Forensics screen, which is a row of the diagnose area"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0712",
+  "feature": "Settings, Tracking, Home Assistant and integrations: the OS 2 Local for Control4 card, for an administrator, which installs the integration, checks for an update, updates it and undoes the install",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/c4local.js",
+   "custom_components/padspan_ha/c4local_install.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/editions.js"
+  ],
+  "commands": [
+   "padspan_ha/c4local_status",
+   "padspan_ha/c4local_check",
+   "padspan_ha/c4local_install",
+   "padspan_ha/c4local_undo"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "install os 2 local for control4 from settings; os 2 local for control4 install, update, undo; check for an update",
+   "only the product's zip is taken, from its release address and GitHub's own redirects; a download that is too big, missing or not the product is refused",
+   "install backs up what was there, and Undo puts it back; undo, restoring the previous control4 folder",
+   "local-other detection: the card says when another Control4 integration is there",
+   "home assistant restart from the card: the panel calls the Home Assistant service homeassistant.restart from the browser (c4local.js line 189)",
+   "offer shown only while on sale (c4local.js published)",
+   "Undo is never locked behind the licence",
+   "the specialty add-on line on the licence card names it; the house's key holds the c4local add-on",
+   "HTTP: the backend downloads the release zip from GitHub (c4local_install.py reaches the network)",
+   "the manual does not describe the card; I searched chapters 20 and 25"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0713",
+  "feature": "Overview: the offer of OS 2 Local for Control4, with No thanks",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Kept by PadSpan itself"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/c4local.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/c4local_status",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "c4local_offer_done"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "overview offer with no thanks",
+   "panel.js _c4localOverviewCard; No thanks saves c4local_offer_done",
+   "it shows only while the product is on sale and where the status says that the house can use it"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0714",
+  "feature": "Manage, HA Entities: Import from ESPresense Companion, with the Companion URL and an import of its floors, rooms and receiver positions",
+  "status": "unknown",
+  "phase": 1,
+  "manual": [
+   "20-settings-reference.md#On other screens",
+   "21-users-and-security.md#What always needs an administrator"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/manage.js",
+   "custom_components/padspan_ha/ws_devices.py",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/espresense_companion_import",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "espresense_companion_url"
+  ],
+  "stores": [
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "an administrator sets the address and starts the import",
+   "the address is checked first: this machine's own addresses are refused in words and nothing is fetched",
+   "the Companion is asked at its own path /api/state/config, without following a redirect; one that does not answer in 15 seconds is said so",
+   "no finished row holds this feature of the presence area, so it has its row here"
+  ],
+  "preparation_change": "",
+  "decision": "Carried as the legacy code has it, with no promise that it works."
+ },
+ {
+  "id": "P0715",
+  "feature": "Manage, Data: Backup & Restore, with Create Backup and the list of backups, each with its time, its note, its parts and its count of map images",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "22-backup-restore-moving.md#PadSpan's own backups",
+   "22-backup-restore-moving.md#What a backup holds",
+   "12-the-screens.md#The other screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/manage.js",
+   "custom_components/padspan_ha/ws_backup.py",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/store_backup_create",
+   "padspan_ha/store_backup_list"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.backups"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "backup create/list/restore/delete; create, list, restore and delete backups",
+   "Create Backup takes a copy of every store and the map images in one go, with the note Manual backup",
+   "a backup that cannot read a store saves nothing and says so",
+   "a fourth backup that a person makes removes the oldest",
+   "only an administrator can list, make, restore or delete a backup",
+   "Manage is under More tools in Basic mode",
+   "the QA screen has backup buttons too (qa.js names the same commands); that screen is a row of the diagnose area"
+  ],
+  "preparation_change": "Manage asks its 13 questions in the panel's own dialog, and its tables sort on the shared table."
+ },
+ {
+  "id": "P0716",
+  "feature": "Restore a backup: Restore… on a backup, a tick for each part with Map Images as its own tick, then Restore selected and a reload of PadSpan",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "22-backup-restore-moving.md#Restore"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/manage.js",
+   "custom_components/padspan_ha/ws_backup.py",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/store_backup_restore",
+   "padspan_ha/integration_reload"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.backups",
+   "padspan_ha.settings",
+   "padspan_ha.maps",
+   "padspan_ha.model",
+   "padspan_ha.fabric",
+   "padspan_ha.calibration",
+   "padspan_ha.devices",
+   "padspan_ha.forensics",
+   "padspan_ha.traceback",
+   "padspan_ha.object_history",
+   "padspan_ha.lost_and_found",
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "selective restore; selective restore by store; restore map images; pre-fabric backup restore; retrain after restore",
+   "each part is ticked at the start; Maps Config and Model go together, because a plan and where it sits are one thing",
+   "the restore reaches the running stores and not only the files: forensics, the device registry, the object history, Traceback and the robot link read again without a restart",
+   "a restore of Maps Config without Model, or of Model without Maps Config, is refused; a restore of everything is never refused; a backup that predates a store does not demand it",
+   "a restore holds the Live Aboard store's lock while it writes, so a 3D editor Save started meanwhile goes on top of it",
+   "the sample house refuses a restore"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0717",
+  "feature": "A restore keeps what belongs to this install and not to the house: the better licence, a tester sign-up, an invite's answer and what the update check last said, and it joins Movement and Lost & Found with what happened since",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "22-backup-restore-moving.md#Restore"
+  ],
+  "files": [
+   "custom_components/padspan_ha/ws_backup.py",
+   "custom_components/padspan_ha/settings_store.py",
+   "custom_components/padspan_ha/licence_homes.py"
+  ],
+  "commands": [
+   "padspan_ha/store_backup_restore"
+  ],
+  "settings": [
+   "forensics_license_key",
+   "license_home_token",
+   "tester_signup",
+   "pro_invite",
+   "server_offers",
+   "server_tips_rank",
+   "purpose_ask",
+   "onboarding",
+   "report_locked_key",
+   "tips_state"
+  ],
+  "stores": [
+   "padspan_ha.settings",
+   "padspan_ha.movement_history",
+   "padspan_ha.lost_and_found",
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "backup and restore of settings with licence and trial state kept; licence and install id kept on restore",
+   "a backup from before a key was bought, or from a trial, never takes the key away; a refused key never comes back",
+   "a restore keeps the live report lock for the same key",
+   "a restore joins lost and found, keeping the newer record",
+   "Live Aboard's furniture placed since stays when the backup has none",
+   "a restore keeps this install's asking of the first-run question, and never brings the new install's pending mark back",
+   "trial and tip history kept through restore"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0718",
+  "feature": "Delete a backup from the list in Backup & Restore",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "22-backup-restore-moving.md#PadSpan's own backups"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/manage.js",
+   "custom_components/padspan_ha/ws_backup.py"
+  ],
+  "commands": [
+   "padspan_ha/store_backup_delete"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.backups"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "delete a backup",
+   "an administrator's command; it answers whether a backup was deleted"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0719",
+  "feature": "An automatic backup before a destructive action: PadSpan takes a backup by itself before a change such as clearing calibration, merging rooms, removing all furniture or an import, and refuses the change when the backup fails",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "22-backup-restore-moving.md#Where backups live, and how many"
+  ],
+  "files": [
+   "custom_components/padspan_ha/ws_backup.py",
+   "custom_components/padspan_ha/ws_common.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [
+   "padspan_ha.backups"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "automatic safety backup before destructive operations; safety backup before destructive operations",
+   "the backup's note names the change, such as Before merging rooms, Before putting receivers in their rooms, Before removing all furniture in Live Aboard",
+   "nothing to clear takes no backup",
+   "the 3 newest automatic backups are kept apart from a person's own",
+   "callers in other areas: clearing calibration points, ignoring a device, unpinning a beacon, a PadSpan Bright import, a room location run of the robovac, an area rename, Reset Spatial Model"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0720",
+  "feature": "Manage, Factory Reset: type FACTORY RESET, press Erase All Data & Reset, answer a last question, and watch each step in a progress log",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "22-backup-restore-moving.md#Factory Reset",
+   "03-install-update-uninstall.md#What stays behind"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/manage.js",
+   "custom_components/padspan_ha/ws_factory_reset.py",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/factory_reset"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.settings",
+   "padspan_ha.backups",
+   "padspan_ha.calibration",
+   "padspan_ha.maps",
+   "padspan_ha.model",
+   "padspan_ha.fabric",
+   "padspan_ha.objects",
+   "padspan_ha.follow_alerts",
+   "padspan_ha.movement_history",
+   "padspan_ha.traceback",
+   "padspan_ha.forensics",
+   "padspan_ha.adaptive",
+   "padspan_ha.house3d",
+   "padspan_ha.guests",
+   "padspan_ha.tell",
+   "padspan_ha.subzones",
+   "padspan_ha.vendor_cache",
+   "padspan_ha.public_addresses"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "factory reset with typed confirm: the button unlocks only when the box holds FACTORY RESET, and the command needs the same words",
+   "map images and capture files removed on reset",
+   "it erases calibration, floor plans and their pictures, rooms and receivers, device names, follow alerts, history and Traceback, Forensics, learned data, Live Aboard's furniture, guest tags, waiting messages, sub-zones, every setting and all of PadSpan's own backups",
+   "it changes nothing in Home Assistant itself: areas, floors, entities and devices stay",
+   "it works only in Live mode and needs an administrator",
+   "the panel stops its 5 second redraw while the reset runs, so the progress log stays on the page",
+   "a reset waits for a Live Aboard save that is under way",
+   "the Bluetooth page names the command too (the inventories); I did not read that caller"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0721",
+  "feature": "What a factory reset keeps: the licence key and an active trial, a tester sign-up, the furniture shared to the library, and Vacation Mode's learned routine, and a reset during a vacation turns Vacation Mode off",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "22-backup-restore-moving.md#Factory Reset"
+  ],
+  "files": [
+   "custom_components/padspan_ha/ws_factory_reset.py",
+   "custom_components/padspan_ha/settings_store.py",
+   "custom_components/padspan_ha/licence_homes.py"
+  ],
+  "commands": [
+   "padspan_ha/factory_reset"
+  ],
+  "settings": [
+   "forensics_license_key",
+   "forensics_license_expires",
+   "license_is_trial",
+   "license_home_token",
+   "license_install_id",
+   "tester_signup",
+   "pro_invite",
+   "server_offers",
+   "telemetry_install_id"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "licence and trial kept across reset; vacation mode closed on reset",
+   "the sign-up and the shared furniture stay so that a person can still withdraw either",
+   "the home's token and the install's own ID survive a reset",
+   "the reset keeps these settings keys (ws_factory_reset.py lines 126 to 130): forensics_license_key, forensics_license_expires, license_is_trial, license_install_id, license_home_token, license_home_label, license_homes_used, license_homes_padspan, report_locked_key, and the keys that the inventories lack (license_tier, license_plan, license_addons, license_addons_until, license_addons_kept)",
+   "it keeps what the update check last said (server_offers, server_tips_rank), the invite's answer, the first-run answer and whether it was asked",
+   "a free licence that holds the usage report on keeps the report on through a reset, with its install ID (lines 186 to 192)",
+   "every other setting goes back to its default"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0722",
+  "feature": "Install and update through Home Assistant: PadSpan installs from the Marketplace or HACS, or by hand, and each new version shows in Home Assistant's Updates",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "03-install-update-uninstall.md#Install",
+   "03-install-update-uninstall.md#From the Marketplace (Home Assistant 2026.11 and newer)",
+   "03-install-update-uninstall.md#Stable and beta",
+   "03-install-update-uninstall.md#Step by step"
+  ],
+  "files": [
+   "hacs.json",
+   "custom_components/padspan_ha/manifest.json",
+   "custom_components/padspan_ha/config_flow.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "hacs.json and manifest.json are what the Marketplace and HACS read; the update entity and its Pre-release switch belong to the Marketplace or HACS, not to PadSpan",
+   "the setup dialog opens with no restart after a Marketplace install",
+   "an install by hand gets no update offers",
+   "after an update: restart Home Assistant, then reload the PadSpan page in each browser",
+   "the home-assistant area's rows hold the setup dialog (Add PadSpan HA from Settings, Devices & services) and what the removal does (When the integration is deleted, marked unknown there)",
+   "the atlas area's row After an update, a wall screen reloads itself once; any other browser gets a bar with Reload holds the stale page's bar",
+   "the manual's betas are upstream's GitHub pre-releases; the fork publishes none"
+  ],
+  "preparation_change": "Each fork commit reaches Home Assistant with no release to wait for. The fork publishes no release zip, so hacs.json has no zip_release and no filename, and the Marketplace installs the repository files from the newest commit on main. Upstream's hacs.json asks for padspan_ha.zip from a release."
+ },
+ {
+  "id": "P0723",
+  "feature": "After an update, the Overview shows PadSpan HA updated to v… with See what changed and Dismiss, once for each version and never to a fresh install",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "03-install-update-uninstall.md#Step by step",
+   "12-the-screens.md#Overview",
+   "20-settings-reference.md#Kept by PadSpan itself"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/editions.js",
+   "custom_components/padspan_ha/ws_settings.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/release_notes.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set",
+   "padspan_ha/version"
+  ],
+  "settings": [
+   "whatsnew_seen_version"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "panel.js _whatsNewCard; the card seeds the seen version before it shows, so a new install sees none",
+   "only a version-shaped string is stored",
+   "See what changed opens the release notes inside the panel, not a new tab",
+   "the card names the version for what it is",
+   "the card can carry the trial's line for an install from before the trial"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0724",
+  "feature": "The release notes inside the panel: an overlay What's new in PadSpan HA with the newest releases, a link to the full history and a link to suggest an idea",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "03-install-update-uninstall.md#Step by step"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/release_notes.js",
+   "custom_components/padspan_ha/www/padspan-ha/assets/whatsnew.json",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/styles.css"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "what's new overlay; release notes dialog; markdown subset rendering; idea link; kiosk-safe close",
+   "the notes load from the shipped file assets/whatsnew.json with the build's cache buster",
+   "the overlay never parses markup: it renders a small subset of Markdown as text nodes",
+   "it closes every way: the Close button, Escape, a click outside, and a touch on a touch screen",
+   "on a wall screen the history link is not a link that opens a tab",
+   "the lines Loading the release notes… and The release notes couldn't be loaded"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0725",
+  "feature": "The Training screen: the Training Hub with the tabs Walkthroughs, Quick Start and Full Manual",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#The menu map",
+   "12-the-screens.md#The other screens",
+   "01-what-padspan-is.md#Also free"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/training.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/help_content.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "training hub with walkthroughs, quick start and full manual tabs",
+   "Training is in the main list in Basic and in Advanced, under Build",
+   "translated training text; translated-help note: Quick Start and Full Manual open with one note when the help is translated, and some of the text is still in English only",
+   "the screen's state (tab, walkthrough, step, open sections) lasts while the page stays open"
+  ],
+  "preparation_change": "The training texts use the fork's words: label for naming a device, Floor spacing for the distance between drawn floors, and Phone Tracking's new place in Settings."
+ },
+ {
+  "id": "P0726",
+  "feature": "Training, Walkthroughs: 16 guides, each a card that opens a run of steps with an animated picture, Previous, Next, a dot for each step and Done",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#The other screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/training.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "16 walkthroughs with step navigation; step navigation with dots; animated walkthroughs",
+   "animated walkthrough diagrams for tracking, tagging, mapping, away badge, quiet mode and phone tracking",
+   "atlas introduction and placement pictures; atlas, automorph and showcase guides",
+   "calibration walkthrough pictures; floor alignment walkthrough pictures",
+   "ha entities and away-state picture; ha entities and automations reference",
+   "hardware advice pictures (antenna, board ranking)",
+   "troubleshooting section",
+   "a Back button returns to the list of guides",
+   "I counted no guide by hand: 16 is the readers' number"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0727",
+  "feature": "Training, Quick Start and Full Manual: a short guide, and the whole manual as folding sections that are built from the help texts",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#The other screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/training.js",
+   "custom_components/padspan_ha/www/padspan-ha/help_content.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "quick start guide; full manual generated from help content; full manual sections built from the help content",
+   "accordion sections that open by default",
+   "every help key that Training names exists in the help content",
+   "the translated help (about 340 KB for one language) is fetched when Training or a ? first needs it, not at the start"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0728",
+  "feature": "The ? beside a heading: a click opens that card's or screen's help text in a dialog",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "01-what-padspan-is.md#Also free"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/help_content.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/i18n.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "the help texts live in help_content.js under keys such as settings_colors, settings_presence, settings_tracking_<section>, settings_features, settings_ui, settings_tiers, forensics, manage_factory_reset",
+   "ctx.helpers.helpBtn(key) makes the button on every page",
+   "the help in English is unchanged when a language loads, and each shipped language loads its own help.json",
+   "when the language helper fails to load, the help still shows in English",
+   "no help key is defined twice",
+   "the presence area's row The panel's look, language and help names the ? in one line; this row is the feature itself"
+  ],
+  "preparation_change": "The help texts use the fork's words for naming a device (label) and for Floor spacing, and name Phone Tracking's new place."
+ },
+ {
+  "id": "P0729",
+  "feature": "The panel speaks the language of the person's Home Assistant profile: English, German, French or Dutch, and a text with no translation stays English",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "01-what-padspan-is.md#Your house on one screen",
+   "12-the-screens.md#The other screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/i18n.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/i18n/de/panel.json",
+   "custom_components/padspan_ha/www/padspan-ha/i18n/fr/panel.json",
+   "custom_components/padspan_ha/www/padspan-ha/i18n/nl/panel.json",
+   "custom_components/padspan_ha/www/padspan-ha/i18n/de/help.json",
+   "custom_components/padspan_ha/www/padspan-ha/i18n/fr/help.json",
+   "custom_components/padspan_ha/www/padspan-ha/i18n/nl/help.json"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "dutch, german and french ui; the languages and the translation catalogs",
+   "the shipped languages are nl, de and fr (i18n.js LANGUAGES); any other profile language shows English",
+   "English is the key and never loads a file; each catalog is a flat map from the English text to the translation",
+   "117 catalog files, F0274 to F0390 in the file index: 39 groups for each of de, fr and nl, such as panel.json, help.json, settings.json, tracking.json, tips.json and training.json",
+   "a group loads when a screen first needs it; a group that fails to load stays English",
+   "plurals with tn(n, one, other), and {name} placeholders",
+   "the product name is one literal, which the Bright build's rename rewrites",
+   "the frame, Appearance, Receiver Map and Tracking of Settings are translated; settings.js says that the other tabs are still English",
+   "a card's date and price can be said in the panel's language (the trial's end card)",
+   "the language follows a change of the profile's language with no reload"
+  ],
+  "preparation_change": "The de, fr and nl texts name Phone Tracking's new place in Settings."
+ },
+ {
+  "id": "P0730",
+  "feature": "A language choice for one browser, apart from the Home Assistant profile's language",
+  "status": "broken",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/i18n.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "language pick per browser",
+   "browser storage key: localStorage padspan_lang; i18n.js langOf reads it before the profile's language",
+   "no control in the panel writes the key, so a person can set it only by hand in the browser's developer tools",
+   "the manual names no such choice; I searched chapters 1, 12 and 20"
+  ],
+  "preparation_change": "",
+  "decision": "Not built. Nothing writes the browser storage key that the panel reads."
+ },
+ {
+  "id": "P0731",
+  "feature": "Home Assistant's own texts for PadSpan in 11 languages: the setup dialog, the actions and their fields",
+  "status": "works",
+  "phase": 3,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/strings.json",
+   "custom_components/padspan_ha/translations/da.json",
+   "custom_components/padspan_ha/translations/de.json",
+   "custom_components/padspan_ha/translations/en.json",
+   "custom_components/padspan_ha/translations/es.json",
+   "custom_components/padspan_ha/translations/fi.json",
+   "custom_components/padspan_ha/translations/fr.json",
+   "custom_components/padspan_ha/translations/it.json",
+   "custom_components/padspan_ha/translations/nl.json",
+   "custom_components/padspan_ha/translations/no.json",
+   "custom_components/padspan_ha/translations/pt.json",
+   "custom_components/padspan_ha/translations/sv.json"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "strings.json is the English source, and translations/ holds da, de, en, es, fi, fr, it, nl, no, pt and sv",
+   "Home Assistant picks the file by the person's language",
+   "these files are apart from the panel's own catalogs, which hold three languages",
+   "the home-assistant area's row Each action has a name, a description and field texts holds the English texts"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0732",
+  "feature": "Settings, Appearance: Overview map, the experimental switch Show the Flat map instead of the Tilted map",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Settings → Appearance"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/overview.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/flat_projection.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "overview_2d_mode"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "flat map experimental toggle",
+   "the card wears an EXPERIMENTAL badge and an amber edge while the switch is on",
+   "the Flat map has zoom and pan, and filters for receivers, tagged objects, unknown devices and room boundaries",
+   "the presence area's row Overview, the house map holds the Flat map itself, the atlas area's row With 2D Map Mode on holds the Atlas builder's map, and the calibration area's row The Calibration maps on Tune and Beacon Tune holds the Calibration maps"
+  ],
+  "preparation_change": "With the setting on, both Calibration maps and the Mapping Lights tab also draw top-down (flat_projection.js). In upstream they stayed isometric."
+ },
+ {
+  "id": "P0733",
+  "feature": "Settings, Atlas: Draw lit lights in their own colour on the Atlas, a switch on the Atlas — Mapped Light Control card",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Settings → Atlas"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "atlas_live_colours"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "colour lights on the atlas",
+   "on: a lit light with the default amber pin wears the colour that it reports (a colour bulb's colour, a white bulb's warm or cool); a pin with its own colour keeps it; a light that reports no colour is drawn as before",
+   "off, the default: lit lights are amber; Showcase always uses the lights' colours",
+   "the card's note says Saved, the Atlas changes at its next refresh",
+   "the atlas area's row of stored Atlas choices lists the key, and no finished row holds the feature, so it has its row here"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0734",
+  "feature": "Settings, Tracking: the cards that belong to features of other areas, by section, as a list for the build",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#In Settings"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "room_change_delay_s",
+   "hold_last_room_s",
+   "room_reason_attribute",
+   "away_timeout_m",
+   "thing_away_timeout_h",
+   "object_history_days",
+   "kalman_q",
+   "kalman_r",
+   "ble_reseed_interval_s",
+   "aggressive_ble_reseed",
+   "bermuda_ignore"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "Rooms and timing: Room Change Delay, Hold Room Through Short Gaps, Why This Room (Sensor Attribute), Home/Away Timeout with Away timeout and Things keep their room (presence and home-assistant rows); room change delay and hold; away and thing-away timeouts",
+   "Phones and guest tags: Guest tags (presence), Yesterday at home and Tell a person (home-assistant), Phone Tracking with the IRK keys (presence); guest tags toggle and retention; irk keys and phone tracking; detailed irk setup guide; irk validate-then-save with progress and override",
+   "What the panel shows: Quiet Mode and BLE Advertisement Timeout (this area), Object History Retention (presence, Stored object history)",
+   "Positioning and calibration: Positioning Algorithm, Walk a Room, Distance Calibration, 3D Positioning — Device Height, Calibration Accuracy Reminders, Adaptive Learning, Strength at 1m by device type (calibration); Positioning Choices, Signal smoothing with Process noise Q and Measurement noise R, Positioning Test Mode (presence); kalman filter q and r; positioning test mode with countdown",
+   "Receivers: Bluetooth refresh interval with Refresh every 5 s for passive proxy receivers (presence, The Bluetooth feed), Receiver signal adjustments (calibration)",
+   "Performance: the four cards of this area",
+   "Home Assistant and integrations: Room and receiver layout source and GPS Bridge (mapping), Automations (presence), Lights follow people, HA Tags Integration and the Assist sentences card (home-assistant), OS 2 Local for Control4 (this area), Ignore Bermuda with Refresh and a status line, and Ripple where the house has the Ripple integration (presence)",
+   "Privacy, updates and feedback: the six cards of this area",
+   "each card's save goes through padspan_ha/settings_set, and no setting is switched in two places"
+  ],
+  "preparation_change": "Phone tracking has one home: Settings, Phone Tracking, above the IRK keys (views/phone_card.js)."
+ },
+ {
+  "id": "P0735",
+  "feature": "The Overview's Getting started card, the onboarding checklist: a short row for a feature that the presence and mapping areas hold in full",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#Overview",
+   "20-settings-reference.md#Kept by PadSpan itself"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/setup_status.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/onboarding.py"
+  ],
+  "commands": [],
+  "settings": [
+   "onboarding",
+   "onboarding_completed",
+   "setup_progress"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "setup checklist completion; setup step order and labels; receivers placed; which room is drawn; starter boxes (setup_status.js, one rule for every setup list)",
+   "the card shows while setup is not done, and does not claim that setup is not done before the stores load",
+   "presence row: Setup: the steps from a floor plan to a calibrated map in order, with the Overview's Getting started card and the first-run question",
+   "mapping row: The Setup page: the house's setup as a list of steps with a count and a bar of dots",
+   "this area adds the first-run question's rows and the row about a new install's first steps"
+  ],
+  "preparation_change": ""
+ }
+]

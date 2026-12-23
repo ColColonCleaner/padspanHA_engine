@@ -1,0 +1,4449 @@
+[
+ {
+  "id": "P0001",
+  "feature": "Stored Atlas choices: the devices hidden from the map, the type overrides, the look of the map, the look presets and the Whole house presets",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "15-the-atlas.md#Showcase, Automorph and presets (Pro)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/settings_store.py",
+   "custom_components/padspan_ha/ws_settings.py",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_get",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "lights_hidden",
+   "light_type_overrides",
+   "light_shapes",
+   "lights_showcase",
+   "lights_showcase_theme",
+   "lights_showcase_presets",
+   "lights_automorph_enabled",
+   "lights_automorph_style",
+   "lights_automorph_room_pct",
+   "lights_automorph_hardness",
+   "lights_automorph_subtlety",
+   "lights_fit_rooms",
+   "lights_isolux",
+   "lights_hide_device_codes",
+   "lights_hide_untouched",
+   "lights_show_beacons",
+   "atlas_live_colours",
+   "atlas_layout_v2",
+   "whole_house_presets",
+   "overview_iso_floor_gap",
+   "overview_iso_horiz_gap",
+   "overview_iso_focus",
+   "overview_iso_zoom"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "each choice is one key of the flat settings dict, read with settings_get and written with settings_set",
+   "a Whole house preset is {name, created_at, entities}, where entities holds each light's and fan's state (on or off, brightness, colour, effect, fan speed)",
+   "a look preset is {name, values}, where values holds the theme, the Automorph style and numbers and, where chosen, the floor spacing, the L/R gap, the floor in focus and the zoom",
+   "the saved view of the sidebar Atlas: floor spacing, L/R, focus and zoom (overview_iso_*)",
+   "lights_showcase_seen is a settings key with a default that no Python file and no panel file reads; it is not in the save command's schema",
+   "browser storage, for one browser only: padspan_ha_lights_class (class chips), padspan_ha_lights_hidden, padspan_ha_lights_heatmap, padspan_ha_lights_coach_seen, padspan_ha_lights_trial_hidden, padspan_ha_last_bri, padspan_lv_fold_ (folded toolbar groups), padspan_wall_frame, padspan_puzzle_v2"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0002",
+  "feature": "Stored power teams: each team's name, its power source, its bulbs, its colour-only lights and its options, with the colour kept for the day and the day's sleep and wake marks",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "15-the-atlas.md#Power teams"
+  ],
+  "files": [
+   "custom_components/padspan_ha/power_team.py",
+   "custom_components/padspan_ha/settings_store.py",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/power_teams_get",
+   "padspan_ha/power_teams_set"
+  ],
+  "settings": [
+   "power_teams",
+   "power_teams_colour",
+   "power_teams_slept",
+   "power_teams_woke"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "the whole list of teams is saved at once with power_teams_set (administrator)",
+   "none of the four keys is in the settings_set schema: only power_team.py writes them",
+   "kept colour across a Home Assistant restart (power_teams_colour)",
+   "wake and bedtime once per day across restarts (power_teams_woke, power_teams_slept)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0003",
+  "feature": "Stored WLED looks, WLED teams and WLED backups: the look that PadSpan remembers for each WLED device, the teams of WLED devices, and the copies of each device's cfg.json and presets.json",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "15-the-atlas.md#WLED: Advanced and Exact look (Pro or Bright Pro)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/wled_exact.py",
+   "custom_components/padspan_ha/wled_look.py",
+   "custom_components/padspan_ha/ws_wled.py"
+  ],
+  "commands": [
+   "padspan_ha/wled_look_get",
+   "padspan_ha/wled_teams_get",
+   "padspan_ha/wled_teams_set",
+   "padspan_ha/wled_backups"
+  ],
+  "settings": [
+   "wled_teams"
+  ],
+  "stores": [
+   "padspan_ha.wled_looks",
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "padspan_ha.wled_looks is keyed by the device's MAC address that Home Assistant verified (const.py line 121); it holds the remembered look, the LED setup, a look history and whether PadSpan or WLED sync runs the device",
+   "wled_teams is a settings key outside the settings_set schema; wled_teams_set writes it",
+   "the backups are files under the config folder: padspan_ha/wled_backups/<device> (ws_wled.py line 462)",
+   "a backup restore brings the looks back, and not what PadSpan did to the device's sync switch (tests/test_wled_restore_keeps_switch.py)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0004",
+  "feature": "Stored robot vacuum data, one set for each of up to five robots: the link to its floor, its map, its Valetudo address, its tag, its presets, its runs and its Wi-Fi readings, with the login kept apart",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "09-setup-the-map.md#More than one robovac"
+  ],
+  "files": [
+   "custom_components/padspan_ha/vacuum_import.py",
+   "custom_components/padspan_ha/robot_fleet.py",
+   "custom_components/padspan_ha/vacuum_run.py",
+   "custom_components/padspan_ha/robot_presets.py"
+  ],
+  "commands": [
+   "padspan_ha/vacuum_status",
+   "padspan_ha/robot_fleet"
+  ],
+  "settings": [
+   "vacuum_import_enabled"
+  ],
+  "stores": [
+   "padspan_ha.vacuum",
+   "padspan_ha.vacuum_auth",
+   "padspan_ha.vacuum.fleet"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "robot 1 keeps padspan_ha.vacuum and padspan_ha.vacuum_auth as before the fleet; the list of added robots is the key fleet inside robot 1's store data (robot_fleet.py lines 7-12)",
+   "not in the inventories: padspan_ha.vacuum.<id> and padspan_ha.vacuum_auth.<id>, the two files of each added robot 2 to 5 (robot_fleet.py lines 72 and 77)",
+   "the inventories' key padspan_ha.vacuum.fleet comes from ws_factory_reset.py; I did not find a store of that name in robot_fleet.py, where fleet is a key inside padspan_ha.vacuum",
+   "the login file is in no backup (vacuum_import.py lines 83-84)",
+   "backup and restore of robot stores; a restore from before the fleet keeps the list of added robots",
+   "the last 2,000 Wi-Fi readings at run spots and the last 5,000 taken on the move",
+   "removing an added robot deletes its link, presets, runs and settings, and keeps its calibration points"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0005",
+  "feature": "Stored Beacon improvement program data: the readings of each clean in monthly files, a manifest, the room corrections, and one signal file for each of the last 40 cleans",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "09-setup-the-map.md#The Beacon improvement program"
+  ],
+  "files": [
+   "custom_components/padspan_ha/robot_beacon_store.py",
+   "custom_components/padspan_ha/robot_signal.py",
+   "custom_components/padspan_ha/robot_tighten.py",
+   "custom_components/padspan_ha/robot_beacon.py"
+  ],
+  "commands": [
+   "padspan_ha/robot_beacon_export",
+   "padspan_ha/robot_beacon_signal"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.robot_beacon",
+   "padspan_ha.robot_beacon_records",
+   "padspan_ha.robot_beacon_tighten"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "padspan_ha.robot_beacon is the manifest only; the readings are monthly JSONL files in the folder .storage/padspan_ha.robot_beacon_records",
+   "kept for 24 months or 50 MB, the oldest months first out; no backup carries the records",
+   "robot cleaning outings and answers; outing history; fell-off tag state kept per outing",
+   "padspan_ha.robot_beacon_tighten: a versioned store of correction batches, archived and never deleted",
+   "robot clean signal log: per receiver and 2 s bin, the packet count and mean, one gzip file per clean, the newest 40, written beside the records",
+   "robot_beacon_signal reads one clean's signal file; no panel file calls it, and docs/manual/D-for-developers.md names it",
+   "the readings and the corrections are the house's, from every robot; per-robot counts for several robots"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0006",
+  "feature": "Stored Vacation Mode data: the routine learned for the trip, the earlier routine, the trip's periods, who turned it off last, and a log of what it switched",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "15-the-atlas.md#Vacation Mode (Pro or the Vacation Mode & presets add-on)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/vacation_mode.py",
+   "custom_components/padspan_ha/settings_store.py"
+  ],
+  "commands": [
+   "padspan_ha/vacation_log_get"
+  ],
+  "settings": [
+   "vacation_mode_enabled",
+   "vacation_mode_enabled_at",
+   "vacation_mode_pattern",
+   "vacation_mode_pattern_attempt",
+   "vacation_mode_pattern_built_at",
+   "vacation_mode_pattern_end",
+   "vacation_mode_pattern_for",
+   "vacation_mode_pattern_prev",
+   "vacation_mode_pattern_prev_source",
+   "vacation_mode_pattern_source",
+   "vacation_mode_pattern_until",
+   "vacation_mode_periods",
+   "vacation_mode_last_off",
+   "vacation_mode_tracked_since",
+   "vacation_mode_trip_source"
+  ],
+  "stores": [
+   "padspan_ha.settings",
+   "padspan_ha.vacation_log"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "the routine and its marks are settings keys outside the settings_set schema; vacation_mode.py writes them",
+   "padspan_ha.vacation_log holds what Vacation Mode switched and when it was on; Traceback reads it with vacation_log_get to mark Vacation Mode's own switching",
+   "turned back on within 3 weeks of a trip, it carries on with that trip's routine (vacation_mode_pattern_for, vacation_mode_pattern_until)",
+   "restoring a PadSpan backup leaves Vacation Mode as it is"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0007",
+  "feature": "Stored emergency lighting test: a running test and the lights that were on before it survive a restart",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "15-the-atlas.md#Emergency lighting test"
+  ],
+  "files": [
+   "custom_components/padspan_ha/emergency_test.py"
+  ],
+  "commands": [
+   "padspan_ha/emergency_status"
+  ],
+  "settings": [
+   "emergency_entities"
+  ],
+  "stores": [
+   "padspan_ha.emergency_test"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "the store holds a running test and its kept-on tags (const.py line 123)",
+   "pending off after a light returns: a light that was offline at the end of the test goes off when it comes back",
+   "emergency_entities is the list of the test's lights when it is set; no panel file holds the key, so only a settings_set call by hand sets it"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0008",
+  "feature": "Stored energy samples: the house's standby power while everyone is out, kept as timed samples",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "12-the-screens.md#The menu map"
+  ],
+  "files": [
+   "custom_components/padspan_ha/energy.py"
+  ],
+  "commands": [
+   "padspan_ha/energy_get"
+  ],
+  "settings": [
+   "energy_enabled"
+  ],
+  "stores": [
+   "padspan_ha.energy"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "padspan_ha.energy holds the away-standby samples as [time, watts] pairs, capped by count and by days (energy.py Samples)",
+   "every other energy figure is read from Home Assistant's own Energy setup and the recorder statistics at each call, and PadSpan stores none of it"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0009",
+  "feature": "The Atlas page in Home Assistant's sidebar: the device map alone on one page, with a header, Refresh and Show HA, on by default",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Getting there",
+   "18-wall-screens-and-kiosks.md#Which page to show"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/panel.py",
+   "custom_components/padspan_ha/www/padspan-ha/styles.css",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_get",
+   "padspan_ha/settings_set",
+   "padspan_ha/model_get",
+   "padspan_ha/version",
+   "padspan_ha/status",
+   "padspan_ha/telemetry_event"
+  ],
+  "settings": [
+   "lights_panel_enabled",
+   "panels_admin_only"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "atlas sidebar panel: panel.py registers the second panel at /padspan-lights with the title Atlas and the icon mdi:lightbulb-group; admin-only panels option",
+   "Settings, Atlas, Show the Atlas in the Home Assistant sidebar turns the page off or on; a Home Assistant restart follows a change",
+   "the custom element padspan-lights-app: it boots from settings alone, draws the map, then loads the model and the entity registry in the background",
+   "a 5 s poll; settings are read again every 30 s, so a change in Mapping reaches the page",
+   "the poll waits while a pointer is held (30 s at most), or an input or a select has the focus",
+   "the header's Refresh starts the page again; hide ha button and Show HA",
+   "deep link ?card=emergency or ?card=robovac opens that card; the home-assistant row 'A tap on a PadSpan notification opens the page that it is about' holds the notification side",
+   "the Atlas's links open a PadSpan page through a Home Assistant route change, with no full reload",
+   "a toast for each message, long enough to read; errors in plain words",
+   "a tip line and a first-use coach (browser storage padspan_ha_lights_coach_seen)",
+   "the page counts its uncaught errors and its frame rate for the opt-in usage report, only while the report is on",
+   "the Atlas's buttons in German keep their own state (tests/js/atlas_sheet_german.mjs)",
+   "a Bright build shows the same page under its own icon"
+  ],
+  "preparation_change": "The Atlas's links open a PadSpan page with no full reload of the panel, where upstream loaded the whole panel again. The page asks its questions in one box over the page (views/ask.js overlayAsk), never in the browser's confirm box."
+ },
+ {
+  "id": "P0010",
+  "feature": "The house drawn as a tilted stack of floors: each floor a plate with its rooms, room names, a floor badge, ghost floors, and a legend",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#15. The Atlas",
+   "15-the-atlas.md#Using the map"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [
+   "padspan_ha/model_get"
+  ],
+  "settings": [
+   "overview_iso_floor_gap",
+   "overview_iso_horiz_gap"
+  ],
+  "stores": [
+   "padspan_ha.model",
+   "padspan_ha.fabric"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "atlas isometric map: buildIsoSVG turns the model, the lights and the options into one SVG string",
+   "isometric floor stack; floor slabs with patterns; ghost floors fade; room glow and clip paths",
+   "paved outdoor room pattern; outdoor gear on a floor plate",
+   "room name placement away from fixtures, and that avoids markers",
+   "floor names on sliders and legends; floor and motion legend; shape legend",
+   "floor badge tap target; tap and drag targets that match the drawn shape",
+   "viewbox fit to drawn extent",
+   "classic look unchanged when no theme is set",
+   "two storeys of one building share one origin (tests/test_iso_building_registration.py)",
+   "changed-device rings in traceback and the locate ring are drawn by the same renderer for other screens"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0011",
+  "feature": "With 2D Map Mode on, the Atlas builder's map in Mapping draws from straight above, one floor at a time; the sidebar Atlas stays tilted",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [],
+  "settings": [
+   "overview_2d_mode"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "2d flat map mode: fabricFrame(..., flat = true) gives the frame of a top-down drawing",
+   "the Calibration maps use the same mode; the calibration area holds them",
+   "the settings key is overview_2d_mode, whose panel files in the inventories are calibration.js, flat_projection.js, iso_lights.js and maps.js; the settings-and-admin area holds the switch"
+  ],
+  "preparation_change": "The whole feature is the fork's"
+ },
+ {
+  "id": "P0012",
+  "feature": "Each device on the map as a marker of its kind: lights, fans, locks, motion, temperature, humidity, air-quality and leak sensors, doors, windows, Wi-Fi access points and WLED, each with a stable device code",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Placing devices",
+   "15-the-atlas.md#Free and Pro"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/light_codes.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [],
+  "settings": [
+   "light_shapes",
+   "light_type_overrides",
+   "lights_hide_device_codes"
+  ],
+  "stores": [
+   "padspan_ha.fabric",
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "light, fan, sensor, lock and access-point classification on the atlas: one table of device classes in light_codes.js",
+   "stable device codes, such as L2 and L12, drawn as chips; Hide device codes hides the text and keeps the place that a person taps",
+   "fixture shapes by name; fixture glyph shapes and showcase detail (pendant, sconce, strip, chandelier)",
+   "marker sizing from real fixture width and height, in centimetres",
+   "type override chooser: a person sets another kind for a device (light_type_overrides)",
+   "free tier: each device is a plain marker, and a shape that it has is kept for a later key; tier gated lights map (free versus bright)",
+   "registry-derived rooms, brands, IP addresses and pairings; device health messages",
+   "marker grouping: devices on top of each other",
+   "the mapping rows for the Atlas builder hold the placement and the inspector"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0013",
+  "feature": "A sensor's reading on the map: a temperature marker tinted by its reading, humidity as a percentage, air quality as rising bars, and temperature, humidity and air chips under a room's name",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Placing devices"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/light_codes.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "live temperature and humidity readout on markers; blue under 20 degrees, red from 20, bright orange over 34",
+   "air quality rising bars; air quality bands; poor air effects",
+   "a tap on a sensor says what it reads",
+   "the room chips stay free; the thermostat rows need the Climate & air quality add-on"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0014",
+  "feature": "Motion on the map: a short flash, then a fade the longer the sensor has been quiet, with one merged marker for a motion and an occupancy sensor of the same device",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Placing devices"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/motion_reconnects.py",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [
+   "padspan_ha/motion_reconnects"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "motion pulse and colour fade after quiet; motion colour fade legend",
+   "motion and occupancy merged marker (computeMotionOccupancyPairs)",
+   "motion sensor last real change across a blip on the atlas: motion_reconnects is a subscription that gives {entity_id: {at, last_changed}} now and at each change",
+   "live updates after offline sensor blips; motion stays quiet for a few minutes after Home Assistant restarts",
+   "the Motion chip and its colour key"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0015",
+  "feature": "A motion sensor's Activity card: a tap on a motion sensor shows its activity of the last 7 days as a calendar",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "7 day motion activity calendar: openActivityCalendar opens a sheet named Activity - last 7 days",
+   "motionWeeklyGrid turns the history into the grid",
+   "the row of a motion sensor in the Light Index opens the same card"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0016",
+  "feature": "A tap switches a light or a fan, a hold selects it or opens its card, and a drag on a light dims it",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Using the map"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js"
+  ],
+  "commands": [
+   "padspan_ha/wled_power"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "atlas map card with light tap and hold control; tap, hold and drag brightness gesture",
+   "optimistic tap feedback: the marker changes at once and goes back if Home Assistant refuses; a marker shakes on a failure",
+   "a gold ring fills while a person holds (pressRing); Shift or Alt with a click selects too",
+   "the last brightness of each light is kept in the browser (padspan_ha_last_bri)",
+   "tap, hold and long press wiring on markers, room names and floor badges",
+   "Lights as buttons (light_taps): a screen can turn the tap off in its Show on this screen list",
+   "each switch is a Home Assistant service call from the browser; a WLED light that PadSpan runs goes through wled_power",
+   "anyone who can switch the lights in Home Assistant can use it, on a wall screen too"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0017",
+  "feature": "A light's control card: brightness, colour temperature, colour and effects, with Details to Home Assistant's own dialog; a fan has its own card",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Using the map"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "light control card with brightness, color temperature, color, effects",
+   "fan card",
+   "details link to ha more-info",
+   "long-press effects popup on a row",
+   "the card decides what it offers from the light's attributes, which WLED reports unstably (tests/test_wled_popup_capability.py)",
+   "the card closes with Escape and keeps the focus inside (views/dialog_keys.js)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0018",
+  "feature": "A lock on the map shows its state, a tap or a hold opens its card with Lock or Unlock, and Unlock asks first",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Doors, windows and locks"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "unlock confirmation; lock unlock confirm (confirmUnlock)",
+   "lock flash when unlocked",
+   "door and lock pairing (computeDoorLockPairs): a lock that belongs to a door shows on the door",
+   "a tap does not turn a lock",
+   "locks are never in a Whole house preset"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0019",
+  "feature": "A door or a window on a wall shows open or shut from its sensor, as a gap in the wall and a door leaf that swings",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Doors, windows and locks"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/door_types.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "window and door sensor gaps in the wall; open door leaf with swing",
+   "door types and swing: which end hinges and the swing side, a guess of the door type, and how a door with no sensor stands",
+   "doors follow cover or contact sensors: a cover linked with no sensor says open or shut itself",
+   "Invert flips a sensor that reports backwards (doorInvertOf)",
+   "door and window left open health",
+   "door circle placement preview; the mapping row for the door or window circle holds the linking"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0020",
+  "feature": "A door's card: whether the door is open or closed, Open or Close for a cover, Trigger for a switch, a button or a script, and the door's lock",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Doors, windows and locks"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/door_types.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [],
+  "settings": [
+   "door_opener_ids"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "barrier card with open/closed, lock and opener state; barrier card from a wall line tap",
+   "door sheet options and last-moved text",
+   "needs PadSpan Pro or the Alarm & security add-on; a Bright Pro key has it too",
+   "the opener is one of the entities ticked on Devices, Door Openers"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0021",
+  "feature": "Devices, Door Openers tab: tick each cover, switch, button or script that opens a door, a window, a gate or a garage",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Doors, windows and locks"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/devices.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "door_opener_ids"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "the tab Door Openers of the Devices screen (devices.js line 35 and lines 652 onward)",
+   "without PadSpan Pro or the Alarm & security add-on the tab says what it needs, with the add-on's price",
+   "a ticked opener is linked to its door or window in Mapping, Atlas builder; the mapping area holds that link"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0022",
+  "feature": "Build an Opener, Lock, or Light from Relays: a card that makes a Home Assistant cover, lock or light from plain relays, and Remove takes it away again",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "15-the-atlas.md#Openers, locks and lights from relays (Pro)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/devices.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "door_composites",
+   "door_opener_ids"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "+ Build an opener, lock, or light from relays, in the Atlas builder's list (lights_map.js line 6543) and on Devices, Door Openers (devices.js line 1226)",
+   "Opener: the open and close relays, the travel time, an optional position sensor with Invert; without a sensor the position is remembered from the commands",
+   "Lock: the relay, the unlock pulse and the auto re-lock time; Light: the relay and its pulse",
+   "Build makes the script, the automation and the template entity in Home Assistant; settings.door_composites is the receipt of each id that it made",
+   "Remove deletes exactly what the receipt names; a list Built from relays",
+   "the builders give an interlock and failsafe margins for a two-direction motor",
+   "openers and locks come with the Alarm & security add-on; a light from relays stays Pro's"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0023",
+  "feature": "A room's sheet: tap the room's name for every device in it, All lights on and off, its fans, who is in the room, and a button for each of the room's scenes and scripts",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Using the map"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "room sheet with all lights on or off and room scenes; up to six scenes and scripts of the room's Home Assistant area (roomScenes)",
+   "room and floor aggregates (roomAggregate): how many lights and fans are on, motion, the worst air",
+   "who is in this room line (whoInRoom)",
+   "all lights on or off for a room or floor (setManyStates)",
+   "the sheet shows every class of device in the room",
+   "room sheet with audio, shades and thermostats: those parts have rows of their own",
+   "announce in a room and the room's energy part open from the same sheet"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0024",
+  "feature": "A floor's sheet: tap a floor's badge for every device on that floor, with All lights on and off",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Using the map"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "floor sheet (openFloorSheet): it finds the floor that the drawing put at the tapped storey, and says No floor record for this storey when there is none",
+   "floorAggregate over the floors on one slab; every class of device on the floor"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0025",
+  "feature": "Devices on top of each other: hover, or hold a touch, and a box at the top left names everything stacked there",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Using the map"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "hover hud with under pick (wireHoverHud)",
+   "Alt+click steps through the stack in the Atlas builder; the mapping area holds the builder"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0026",
+  "feature": "Find active: one button scrolls the map to the first device that is doing something now, a tripped sensor first, then a lit light",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Using the map"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "find active: it says Nothing is on when nothing is, and It is on another floor: choose All to see it when the device's floor is not drawn",
+   "in Live Aboard the same button flies to the device"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0027",
+  "feature": "Zoom and move the map: a pinch or Ctrl with the wheel zooms, a drag moves, 100% shows the whole house, and Save view and Reset view keep or drop the floor spacing, L/R and zoom",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Using the map",
+   "18-wall-screens-and-kiosks.md#Wall mode: `/padspan-lights?kiosk=1`"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/atlas_screen.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "overview_iso_floor_gap",
+   "overview_iso_horiz_gap",
+   "overview_iso_zoom",
+   "overview_iso_focus"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "pinch zoom; pinch and wheel zoom; a pan survives the map's refresh",
+   "floor spacing and l/r sliders; save and reset view; zoom 100% reset",
+   "device codes show or hide with the zoom (codesVisibleAtZoom)",
+   "the fork's zoom reaches 20x by steps of 1.2, and the wheel zooms only with Ctrl or Cmd held",
+   "the arrow keys nudge a selection only while the pointer is over the map (tests/test_lights_map_nudge_hover_gate.py, a text test)"
+  ],
+  "preparation_change": "Every 2D map zooms to 20x by one step of 1.2 (2.5x in upstream for the Lights map and the sidebar Atlas). The mouse wheel zooms a map only with Ctrl or Cmd held, and scrolls the page otherwise."
+ },
+ {
+  "id": "P0028",
+  "feature": "Floor focus: floor chips or a slider pick one floor, the other floors fade or go, and a dot on a chip says that something on that floor is active",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "18-wall-screens-and-kiosks.md#Which page to show"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [],
+  "settings": [
+   "overview_iso_focus"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "floor focus and floor chips; floor focus slider and chips with activity dots",
+   "Other floors, a line of the Show on this screen list: off, a chosen floor is drawn alone",
+   "choosing a floor fades the other floors in place"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0029",
+  "feature": "Filter chips for each kind of device, with counts, and a list of hidden devices with Show hidden",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#15. The Atlas"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "lights_hidden",
+   "lights_hide_device_codes"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "class filter chips with counts; layer chips; atlas lights map with class chips and codes; the chip for light fixtures is called Lights",
+   "the picked chips are kept in the browser (padspan_ha_lights_class)",
+   "show hidden toggle; hide codes; a device hidden from the map (lights_hidden, and padspan_ha_lights_hidden for one browser)",
+   "zigbee duplicate hiding and excluded entities take a device out before the chips count it; the mapping row for the Excluded tab holds the excluded list"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0030",
+  "feature": "The Light Index under the map: a table of every device with its code, room, state and health, which sorts on a click and switches a light on a row tap",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [
+   "padspan_ha/flood_reset"
+  ],
+  "settings": [
+   "lights_hidden"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "light index table with sort, class and health filters",
+   "a row tap switches a light; a motion sensor's row opens its Activity card; a long press on a row shows a ring and opens the card (tests/test_lights_row_longpress_ring.py)",
+   "map selection scrolls its row into view with a flash",
+   "assign room from the table; zigbee twin warnings; not-a-leak marking and flood latch reset on a row (the home-assistant rows hold the alarm)",
+   "the table stays on screen between polls, and each unchanged row is kept (host.keepTable)",
+   "a wall screen does not show the table"
+  ],
+  "preparation_change": "The index lists the same devices as the map: it leaves out each device hidden from the map until Show hidden (n) is on. It draws on the shared table, keeps each unchanged row across the 5 s poll, keeps its three-click sort, and sorts numbers inside text in numeric order."
+ },
+ {
+  "id": "P0031",
+  "feature": "The new layout: a slim rail down the left with drawers for floors and device types, presets, zoom and view, and Live Aboard, and a button that hides the rail (PadSpan Pro)",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "18-wall-screens-and-kiosks.md#Which page to show",
+   "18-wall-screens-and-kiosks.md#Wall mode: `/padspan-lights?kiosk=1`"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/styles.css"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "atlas_layout_v2"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "rail and drawers; the packed toolbar whose groups fold (browser storage padspan_lv_fold_); the merged presets row",
+   "New layout in Mapping, Atlas builder turns it on; the classic layout stays as it was when it is off",
+   "with PadSpan Pro the layout is a choice; below Pro a wall screen always draws the new layout's map",
+   "the inventories give atlas_layout_v2 the default true, and tests/test_atlas_layout_v2.py line 10 says off by default; I did not settle which holds"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0032",
+  "feature": "Show on this screen: a list behind the map's three dots where each screen ticks what its own map shows",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Audio",
+   "15-the-atlas.md#Emergency lighting test",
+   "18-wall-screens-and-kiosks.md#Wall mode: `/padspan-lights?kiosk=1`"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "the lines of the flat map's list (lights_map.js line 6210): Lights as buttons, Other floors, Edgecut, Puzzle pieces, Audio, the room lines (Shades, Thermostats, Energy, Test emergency lighting button, Robovac, Robovac button), Scan furniture and Scenes",
+   "each tick is kept for one screen, in the browser; a phone and a wall each have their own",
+   "a line that is not set up says so, with a link for an administrator and none on a wall screen",
+   "the list is part of the new layout; on the classic layout the same switches are in Settings, Atlas, for the whole house",
+   "Live Aboard has a list of its own, which the live-aboard area holds"
+  ],
+  "preparation_change": "A line of the list never splits across two columns, on any screen. Upstream kept a line whole on a wall screen alone."
+ },
+ {
+  "id": "P0033",
+  "feature": "The map stays live with no flicker: each 5 s poll patches the drawing in place, and a held press, a drag or an open sheet is never cut short",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "incremental map redraw each poll without flicker (drawStageSvg, svgParts)",
+   "the lights index and the map card are kept between polls",
+   "live updates from Home Assistant's state changes between polls",
+   "one live read for flat map and live aboard (sharedReader)",
+   "forest and aboard layers lazy-loaded",
+   "quiet scroll bars on idle wall screens: the scroll bars go after five minutes with nobody at the page (barsQuiet); only the text test tests/test_atlas_quiet_scrollbars.py covers it",
+   "on a phone the map card runs edge to edge and the room names stay readable (tests/js/atlas_phone_labels.mjs)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0034",
+  "feature": "People, tags and receivers on the flat Atlas, with furniture and door footprints from Live Aboard under the rooms",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/atlas_aboard.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js"
+  ],
+  "commands": [
+   "padspan_ha/house3d_get",
+   "padspan_ha/live_snapshot"
+  ],
+  "settings": [
+   "atlas_3d_carries"
+  ],
+  "stores": [
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "people and tags on the flat atlas; people, tags and scanners on flat map; who is in which room text",
+   "furniture footprints and doors as an underlay; light kinds from Live Aboard as Atlas shapes",
+   "the 3D file is read through the host; Scan furniture is a line of the Show on this screen list",
+   "robot vacuum progress badge and hold card are drawn by the same file; the robot rows hold them",
+   "a tap on a person opens a card with Tell (the home-assistant rows hold Tell a person)",
+   "markers glide between polls and reduced motion is respected (views/iso_motion.js)"
+  ],
+  "preparation_change": "A pinned beacon is a pink dot on the Atlas, drawn at its pin. Upstream drew pinned and unpinned beacons alike."
+ },
+ {
+  "id": "P0035",
+  "feature": "Live Aboard from the Atlas: one button changes the flat map into the 3D house, and the flat map comes back when the screen cannot draw 3D",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "18-wall-screens-and-kiosks.md#Live Aboard on a wall"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [],
+  "settings": [
+   "atlas_3d_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "switch to live aboard 3d; live aboard 3d mount with floor stepper and counts",
+   "live aboard fallback to flat map when no webgl, slow gpu or error; graphics-off message and retry on tap",
+   "live aboard 3d with people, trails, compass save",
+   "the live-aboard area holds the 3D house itself; this row is the Atlas's side of the switch"
+  ],
+  "preparation_change": "Live Aboard calls a screen too slow only after a fair check: it times the screen once the house is loaded, and times a slow screen a second time before the flat Atlas shows."
+ },
+ {
+  "id": "P0036",
+  "feature": "The map alone: a full screen button, bars that step aside once the map is zoomed in past the whole house, and a double tap on a room that zooms to it",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "18-wall-screens-and-kiosks.md#Wall mode: `/padspan-lights?kiosk=1`"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/atlas_screen.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "atlas full screen button (bottom right); atlas map alone on deep zoom; the menu button or Escape brings the bars back",
+   "double-tap room zoom (flatDoubleTap, roomUnder, roomZoom)",
+   "only the map in a kiosk that refuses full screen: the map covers the page instead",
+   "one live read for flat map and live aboard"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0037",
+  "feature": "On a house with no key, the Atlas page shows the card that offers the 90-day free trial, which a person can hide",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Free and Pro"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/trial_offer.js"
+  ],
+  "commands": [
+   "padspan_ha/trial_start",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "trial offer card on free tier (_trialCard in lights_panel.js line 2027)",
+   "the hide is kept in the browser (padspan_ha_lights_trial_hidden)",
+   "a wall screen opened with ?kiosk=1 never shows trial or invite offers",
+   "the settings-and-admin area holds the licence and the trial itself"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0038",
+  "feature": "Place this room's devices in one tap: the Atlas spreads a room's unplaced devices inside the room",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [
+   "padspan_ha/fabric_light_position_set"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "one-tap place room devices (_placeRoom, _mayPlaceRoom and _unplacedIn in lights_panel.js lines 1379-1410)",
+   "spread and place devices in a room: spreadInRoom, alongWalls and placeRoomDevices give each device its spot",
+   "it places only in a room that has an outline, and never a door, a window or a hidden device",
+   "a toast says Placed n in the room, or Placed n of m with the reason"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0039",
+  "feature": "The same Zigbee device twice in Home Assistant: the Atlas hides the duplicate copy, tells an administrator once, and Use the Zigbee2MQTT one moves PadSpan's uses to that copy",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/zigbee_twins.js",
+   "custom_components/padspan_ha/zigbee_twins.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [
+   "padspan_ha/zigbee_twin_use"
+  ],
+  "settings": [
+   "zigbee_twins_told"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "zigbee duplicate hiding (withoutZigbeeDuplicates); zigbee duplicate notice; zigbee twin warnings in the Light Index",
+   "use the zigbee2mqtt copy button: zigbee_twin_use moves each use of the duplicate (placements, power teams, the rain sensor, Vacation Mode) and answers {ok, moved, settings}",
+   "the device registry finds a device that is in Home Assistant through ZHA and through Zigbee2MQTT, and keeps the Zigbee2MQTT copy",
+   "power teams and the room's More devices hide the duplicate too",
+   "I found 'Zigbee' once in docs/manual/20-settings-reference.md and did not read that line"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0040",
+  "feature": "Showcase: 20 themes for the whole map, which change the colour, the room edges, the glow and the light pools together",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Showcase, Automorph and presets (Pro)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "lights_showcase",
+   "lights_showcase_theme"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "showcase themes for the lights map (20 themes); showcase theme choice under Presentation in the Atlas toolbar",
+   "classic look unchanged when no theme is set; fixture glyph shapes and showcase detail",
+   "the sidebar Atlas shows the theme and does not set it: the theme is set in Mapping, Atlas builder",
+   "needs PadSpan Pro or the Looks pack add-on; with the Advanced smart lighting add-on Showcase runs in its Classic theme only",
+   "the theme names live in iso_lights.js and in ws_settings.py, and a test holds the two lists equal"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0041",
+  "feature": "The West Coast Forest theme: a forest of trees, ferns, logs and rocks behind the flat map, cut out round the house",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Free and Pro"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/atlas_forest.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [],
+  "settings": [
+   "lights_showcase_theme"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "west coast forest showcase theme; a seeded forest painted once on a canvas and shown as the stage background",
+   "forest cut out under floor plates and around the house; rain mask shared with weather",
+   "light theme appearance kept; theme switched off frees the forest",
+   "West Coast Forest becomes the first Showcase look only in forested places, by country and latitude (tests/test_showcase_forest_default.py)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0042",
+  "feature": "Automorph: a soft glow drawn on the map from each fixture out into its room, in a choice of styles, with sliders for its reach, its edge and its strength",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Showcase, Automorph and presets (Pro)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "lights_automorph_enabled",
+   "lights_automorph_style",
+   "lights_automorph_room_pct",
+   "lights_automorph_hardness",
+   "lights_automorph_subtlety"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "automorph room-alignment morph of light icons; automorph non-overlapping room cells; per-fixture size weight in automorph",
+   "edge hardness slider (hard and soft); automorph aura sliders and style",
+   "automorph styles blueprint, nebula, halo, glow",
+   "automorph styles (spikecrown, scallop, bloomflower, geode, honeycomb, extrude, shardburst, origami, inkbleed, rosette, lensflare, mycelium)",
+   "perimeter cove shape inset from walls; perimeter light trace",
+   "it changes the map's look and never the lights",
+   "set in Mapping, Atlas builder; the sidebar Atlas shows it and has no control for it (lights_panel.js lines 1610-1619)",
+   "needs PadSpan Pro or the Advanced smart lighting add-on"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0043",
+  "feature": "Fit room: a light's drawn size is capped so that it fits its room",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Showcase, Automorph and presets (Pro)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "lights_fit_rooms"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "fit room cap",
+   "a toggle in the Atlas builder's toolbar; the sidebar Atlas shows the result",
+   "needs PadSpan Pro or the Advanced smart lighting add-on"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0044",
+  "feature": "Light spread: each lit light draws a pool of light on the floor that spills up to the walls, with contour lines",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Showcase, Automorph and presets (Pro)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "lights_isolux"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "light pools with wall spill",
+   "isolux contours",
+   "needs PadSpan Pro or the Advanced smart lighting add-on"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0045",
+  "feature": "Scene: the map previews the colours of a lighting scene on the placed lights, with Apply",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Showcase, Automorph and presets (Pro)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "scene colour preview and apply (sceneColours, sampleSceneField, SCENE_FIELDS)",
+   "scene preview with apply in the Atlas builder's toolbar",
+   "needs PadSpan Pro or the Advanced smart lighting add-on"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0046",
+  "feature": "Ripple: a tap on the map sends a wave out through the placed lights",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Showcase, Automorph and presets (Pro)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "ripple wave: rippleDelays gives each light its delay from the tap, and host.onRippleFire gets the list (lights_map.js lines 3162 and 5301)",
+   "needs PadSpan Pro or the Advanced smart lighting add-on",
+   "this Ripple is a look on the map; the Ripple motion integration is the presence area's"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0047",
+  "feature": "Hide untouched: the Atlas builder hides each device that nobody has placed or changed, with a count",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Showcase, Automorph and presets (Pro)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "lights_hide_untouched"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "hide untouched, hide codes, beacons: the toggle reads Hide untouched, and Untouched (n) while it is on (lights_map.js lines 5439-5442)",
+   "lightIsTouched decides: a shape override, a placement or a linked door counts as touched",
+   "the sidebar Atlas never hides untouched devices (lights_panel.js line 224)",
+   "needs PadSpan Pro or the Advanced smart lighting add-on"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0048",
+  "feature": "Look presets: save a whole look under a name in the Atlas builder, and Apply brings it back, on the sidebar Atlas too",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Showcase, Automorph and presets (Pro)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "lights_showcase_presets"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "look presets: the theme, the Automorph style and, if chosen, the floor, the spacing and the layout",
+   "showcase look and presets quick-apply: the sidebar Atlas has Apply alone, and saving and deleting stay in Mapping",
+   "Apply sets the look on the page and, when the preset carries them, the floor spacing, the L/R gap and the floor in focus; a wall that fits itself keeps its own spacing",
+   "needs PadSpan Pro or the Looks pack add-on"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0049",
+  "feature": "Whole house presets: Set keeps every light's and fan's state under a name, Apply puts the whole house back that way after asking, and Delete removes the preset",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Showcase, Automorph and presets (Pro)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "whole_house_presets"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "whole house presets set, apply, delete; whole house presets with confirm (the Apply button arms for a short time, WH_ARM_MS)",
+   "captureWholeHouse keeps on or off, brightness, colour, effect and fan speed; locks are never included",
+   "applyWholeHouse sends Home Assistant's services from the browser; a WLED light that PadSpan runs goes through its exact look",
+   "the sidebar Atlas has Set, Apply and Delete, so a wall screen can use them",
+   "Vacation Mode is the first entry of the list and cannot be deleted",
+   "a preset whose lit lights are all on one floor is a tile in the scene row",
+   "needs PadSpan Pro or the Vacation Mode & presets add-on"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0050",
+  "feature": "The scene row under the map and in Live Aboard: a tile for each Home Assistant scene that sets a placed light and for each one-floor Whole house preset, which a tap runs",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#The scene row"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/scene_row.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [],
+  "settings": [
+   "whole_house_presets"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "lighting scene row under atlas and in live aboard; scene row tiles with run, off, edit, new",
+   "scene tiles with mini map: a small map of the floor with the lit lights and their glow",
+   "preset mark and one-floor preset tiles",
+   "tap toggles on if mixed, then off: when all its lights are on, a tap turns them off",
+   "new scene and edit open home assistant scene editor, for an administrator",
+   "wall mode read-only: a wall (kiosk) shows where scenes are made and offers no editor",
+   "pinned row below long maps; on a wall the row lies over the card's foot and fades with the controls",
+   "Scenes is a line of the Show on this screen list",
+   "scene telemetry words for the opt-in usage report"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0051",
+  "feature": "Vacation Mode on the Atlas: the first entry of the Whole house presets turns it on, a banner in the middle of the map shows that it runs, with an Energy saving slider, and turning it off asks first",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Vacation Mode (Pro or the Vacation Mode & presets add-on)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/vacation_mode.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "vacation_mode_enabled",
+   "vacation_mode_intensity"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [
+   "PadSpanVacationMode"
+  ],
+  "services": [],
+  "details": [
+   "vacation mode entry in presets: a permanent option that cannot be deleted, and Apply turns the routine on",
+   "vacation mode banner and ask-first disable, on the sidebar Atlas and in Mapping, Atlas builder, and nowhere else",
+   "the Energy saving slider: 100% follows the whole routine, lower lights less at once (vacation_mode_intensity)",
+   "turning it on or off needs an administrator",
+   "the banner says when the mode carries on with an earlier trip's routine, and when it ends",
+   "the home-assistant rows hold binary_sensor.padspan_vacation_mode, the event padspan_ha_vacation_mode and the turned-off notice"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0052",
+  "feature": "Vacation Mode's Options box: Only after dark, Ends, Pause while someone is home, Bedtime, Longest on, the most lights on at once, the evening lights, the routine's source, and a preview of the next 24 hours",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Vacation Mode (Pro or the Vacation Mode & presets add-on)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/vacation_mode.py",
+   "custom_components/padspan_ha/websocket.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set",
+   "padspan_ha/vacation_lights",
+   "padspan_ha/vacation_preview"
+  ],
+  "settings": [
+   "vacation_mode_dark_only",
+   "vacation_mode_dark_offset_min",
+   "vacation_mode_end_at",
+   "vacation_mode_pause_home",
+   "vacation_mode_bedtime",
+   "vacation_mode_max_on_min",
+   "vacation_mode_max_lights",
+   "vacation_mode_anchors",
+   "vacation_mode_source"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "vacation options box with 24 h preview; each option is off until set",
+   "bedtime, max on time, max lights, after dark only; trip end date (it turns itself off and tells the owner)",
+   "pause while someone is home",
+   "evening anchor lights: lights held on through the evening, picked from vacation_lights",
+   "last week or monthly source choice",
+   "24 hour preview: vacation_preview is a read that switches nothing and stores nothing",
+   "Bedtime moves up to 20 minutes each night; lights go off from about then until 5 am"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0053",
+  "feature": "Vacation Mode itself: it learns each light's routine from Home Assistant's history, then switches lights and fans every 5 minutes to match, with some randomness, until someone turns it off",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "15-the-atlas.md#Vacation Mode (Pro or the Vacation Mode & presets add-on)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/vacation_mode.py",
+   "custom_components/padspan_ha/wled_exact.py"
+  ],
+  "commands": [],
+  "settings": [
+   "vacation_mode_enabled",
+   "vacation_mode_intensity",
+   "vacation_mode_source"
+  ],
+  "stores": [
+   "padspan_ha.settings",
+   "padspan_ha.vacation_log"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "vacation mode learned routine: each light, each day of the week, once per trip, from the recorder",
+   "per weekday randomness with intensity slider",
+   "vacation mode switching lights and fans on schedule",
+   "wled exact power during vacation: a WLED light that PadSpan runs comes on with its look",
+   "turned back on within 3 weeks of a trip, it carries on with that trip's routine",
+   "opt-in report buckets",
+   "needs PadSpan Pro or the Vacation Mode & presets add-on"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0054",
+  "feature": "Outdoor weather: faint rain or snow falls around the house on the Atlas, never over a room, from a rain sensor, the weather entity and a warnings sensor",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Outdoor weather"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/atlas_weather.js",
+   "custom_components/padspan_ha/rain_wet.py",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "atlas_weather_enabled",
+   "atlas_weather_rain_entity",
+   "atlas_weather_condition_entity",
+   "atlas_weather_warning_entity",
+   "atlas_weather_strength",
+   "atlas_weather_rain_wet_since"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "rain and snow overlay rules: a pure decision function turns Home Assistant's states, the settings and the time into off, rain or snow, with heavy and rim flags",
+   "light rain when wet; nothing when an on/off rain sensor reads wet and the weather entity says sunny, clear night or partly cloudy (dew)",
+   "rain sensor dry, dew, stale and stuck rules: the weather entity's answer when the rain sensor has not reported for over 3 hours",
+   "heavy rain only on a rainfall warning or when the weather entity says pouring; snow when snowy or at 1 degree or colder; heavy snow only on a snowfall warning; snow rim",
+   "warning entity from environment canada, meteoalarm, dwd, nina, meteo-france, nws: weather warning detection by platform",
+   "animated rain and snow over the atlas outside the floor plates; fade in and out; ripples; wind angle changes",
+   "still mode for reduced motion; PadSpan Pro animates it and the free map shows it still",
+   "weather strength setting, 0.5x to 1.5x; the rain is drawn bigger on a wall",
+   "rain wet since time survives restarts (atlas_weather_rain_wet_since, written by rain_wet.py); atlas stuck rain sensor rule",
+   "the settings are in Settings, Atlas, Outdoor weather (Advanced mode); the settings-and-admin area holds that card"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0055",
+  "feature": "The Heatmap chip: tap it to colour each room by its temperature, its humidity or its CO2, then off",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Heatmap and thermostats (Pro or the Climate & air quality add-on)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/atlas_heatmap.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [],
+  "settings": [
+   "atlas_heatmap_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "atlas heatmap chip: temperature, humidity, co2; heatmap cycle through the kinds that the house has a sensor for",
+   "each room from its own sensors: the placed ones, or the average of the room's sensors at its centre",
+   "inverse distance on a metre grid; nothing crosses a wall; a room with no sensor stays uncoloured; a reading over an hour old is not used",
+   "heatmap legend",
+   "the chip's kind is kept in the browser (padspan_ha_lights_heatmap)",
+   "needs PadSpan Pro or the Climate & air quality add-on, and the switch Heatmap chip on the Atlas in Settings (off by default)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0056",
+  "feature": "Energy on the Atlas: a chip by the name of each room with metering, the watts by a device's marker, and an energy part in the room's sheet",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/energy_map.js",
+   "custom_components/padspan_ha/energy.py",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js"
+  ],
+  "commands": [
+   "padspan_ha/energy_get"
+  ],
+  "settings": [
+   "atlas_energy_enabled",
+   "energy_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "energy chips by room name; room speaker and energy chips; device watts by marker",
+   "room sheet energy part with total and empty-room line",
+   "createEnergy asks the backend for energy_get at most every 30 s",
+   "formats for watts, kWh, money and spans",
+   "Energy is a line of the Show on this screen list; on the classic layout a switch in Settings does the same",
+   "needs the Energy add-on, and energy_get is open to any logged-in user",
+   "I found no heading for it in docs/manual/15-the-atlas.md"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0057",
+  "feature": "The Energy screen: the house's power now, standby while everyone is out, the watts in empty rooms, today's kWh by room and device with cost, and the devices that are always on",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "12-the-screens.md#The menu map"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/energy.js",
+   "custom_components/padspan_ha/energy.py",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/energy_get",
+   "padspan_ha/energy_spikes",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "energy_enabled",
+   "energy_always_on",
+   "energy_empty_after_min",
+   "energy_spikes_enabled"
+  ],
+  "stores": [
+   "padspan_ha.energy"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "energy now, standby, empty rooms, today; energy by room and device; empty-room cost",
+   "always-on device list (energy_always_on)",
+   "sensor health issues",
+   "who was home at spikes: energy_spikes is an administrator's command, off until energy_spikes_enabled is on, and the data stays on the house",
+   "the menu shows Energy only while energy_enabled is on and the house holds the Energy add-on",
+   "energy usage counts in the opt-in report; the home-assistant row for Yesterday at home holds the energy line of that message"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0058",
+  "feature": "Audio in a room's sheet: a row for each of the room's players with its state, Mute, the volume and an off button, and what plays with play, pause, previous, next and stop",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Audio"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/room_controls.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [],
+  "settings": [
+   "atlas_audio_enabled",
+   "room_audio_matches",
+   "room_audio_limits"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "room audio sheet; room audio rows with mute, volume step and on or off; a row is named by its system, such as Control4 and the room",
+   "volume slider with limit mark; optimistic volume number: the number follows the finger, Home Assistant is told at most four times a second and once more at the release",
+   "a player that steps keeps minus, the level and plus; quick presses add up",
+   "now playing with transport: the cover, the title and the artist; scan back and forward for a Control4 room whose integration has control4.media_scan",
+   "a player that is off shows only On, never for a Control4 room, and its sources where picking one starts it",
+   "what a player cannot do is left out or greyed; room status line",
+   "each press is one Home Assistant service call from the browser, with no question first; a refusal shows Home Assistant's own words",
+   "whole-house system and speaker recognition: Control4, Crestron, Savant, Russound, Nuvo, Monoprice, Xantech, Triad, Denon, Yamaha, Anthem, Sonos, HEOS, Music Assistant, Google Cast, Bluesound, LinkPlay, WiiM, Squeezebox, Snapcast and Bang & Olufsen",
+   "Audio is a line of the Show on this screen list, per screen; on the classic layout atlas_audio_enabled does the same for the whole house",
+   "needs PadSpan Pro or the Audio add-on"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0059",
+  "feature": "A small round speaker badge beside a room's name while one of its players plays, struck through while the room's first player is muted",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Audio"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/room_controls.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [],
+  "settings": [
+   "atlas_audio_enabled",
+   "room_audio_matches"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "room audio and energy chips; room speaker chip (speakerMark)",
+   "a paused or idle player does not count; a Control4 room counts while it is on",
+   "the badge keeps clear of the name and of the room's readings",
+   "a tap on it opens the room's sheet and changes nothing",
+   "the 3D view shows the same badge; the live-aboard area holds that side"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0060",
+  "feature": "Audio: Source, Mode and Sound pickers for a player, with long lists in groups and a filter",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Audio"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/room_controls.js"
+  ],
+  "commands": [],
+  "settings": [
+   "room_audio_sources"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "source and sound mode pickers: up to four sources as buttons, more as a list with a filter; the current one is marked; picking one starts the room if it was off",
+   "long list picker with filter and groups: Direct, Stereo, Auto, Movie, music, game, Decoders, DSP; Now says what the receiver decodes",
+   "sound tone and eq controls; sound controls mapping per platform: bass, treble, balance, loudness, EQ bands, subwoofer, surround, speech enhancement, night mode, lip sync, Dynamic EQ",
+   "Sonos, Russound, Yamaha MusicCast, Music Assistant, Xantech and Nuvo players have Sound; Control4, Anthem, Monoprice and HEOS players have none",
+   "the Sound controls are the entities that the player's integration makes on the same device, and nothing else"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0061",
+  "feature": "Audio: Share, which ticks the rooms that play what this room plays, each with its own volume, and Leave group",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Audio"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/room_controls.js"
+  ],
+  "commands": [],
+  "settings": [
+   "room_audio_limits"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "share group; share to other rooms: the rooms whose players can group with this one (the same system, and grouping in Home Assistant)",
+   "the row says with Kitchen, Den while it is grouped",
+   "Share keeps each player's volume limit"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0062",
+  "feature": "Audio: Play, on a Music Assistant player: Bring the music here, a search box, Recently played and Liked",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Audio"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/room_controls.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "play via music assistant; play music from music assistant, also while the player is off",
+   "Bring here moves another room's music and its queue to this room",
+   "the search works from two letters on: playlists, albums, tracks and artists",
+   "PadSpan keeps none of it and signs in to no music service; the browser loads the cover pictures from the address that Music Assistant gives",
+   "it needs Home Assistant's Music Assistant integration (Home Assistant 2025.1 or later)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0063",
+  "feature": "Room off and Any audio in house off: one button turns off a room's lights and players, and one turns off every playing player in the house after asking",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Audio"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/room_controls.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "room off including audio: Room off (n) shows only while something is on, and never touches a lock, a shade, a thermostat or a plug",
+   "a player that cannot be turned off is paused, else stopped, else muted",
+   "any audio in house off: only while something in the house plays, and only the players matched to a room; paused or idle players stay as they are"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0064",
+  "feature": "Match rooms: a card where an administrator gives each audio player its room, with Sources, a Volume limit and Include other Home Assistant players",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Audio"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/room_controls.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "room_audio_matches",
+   "room_audio_matched",
+   "room_audio_sources",
+   "room_audio_limits",
+   "room_audio_speakers",
+   "room_audio_ha_speakers"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "match players to rooms; room matching card, opened by Set up on the Audio line, never on a wall screen; Match Control4 to HA where Control4 is the only system",
+   "the first time it guesses from the player's Home Assistant area, else from its name; once it has kept a pick it never guesses again",
+   "several players can share a room: up and down set their order, and the first is the one that the map's speaker follows",
+   "every pick is kept the moment that it is made, so there is no Save; Done closes the card",
+   "a match to a player that Home Assistant does not show now, or to a room renamed on the map, is kept",
+   "per-player source rename and volume limit; source rename, hide and order; volume limit per player, 10 % to 100 % or none",
+   "source and volume-limit tidy-up cleaners",
+   "Include other Home Assistant players adds each other player with a volume: TVs, ESPHome, DLNA",
+   "hide room-card devices from more devices",
+   "tell.py reads room_audio_matches to find a room's speaker"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0065",
+  "feature": "Shades in a room's sheet: a row for each blind and shade with how far open it is, Open, Stop and Close, and All shades under two or more",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Doors, windows and locks"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/room_controls.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [],
+  "settings": [
+   "atlas_shades_enabled",
+   "door_opener_ids"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "shades and climate rows; shade rows with open, stop, close",
+   "shade versus opener rule: a garage door, a gate, a door, a damper, a window, a cover linked as a door's opener, and a cover with no kind named as a door, a gate or a garage are never in it",
+   "free; off until a screen ticks Shades in its Show on this screen list, or atlas_shades_enabled on the classic layout"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0066",
+  "feature": "Thermostats in a room's sheet: each thermostat's mode and its setpoint with minus and plus, or Heat to and Cool to for one that holds a range, under a line with the room's temperature and humidity",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Heatmap and thermostats (Pro or the Climate & air quality add-on)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/room_controls.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [],
+  "settings": [
+   "atlas_thermostats_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "thermostat setpoint and range rows",
+   "the line under the room's name gives the middle reading of the room's sensors, and then the thermostat does not repeat it",
+   "each press is one Home Assistant service call",
+   "off until a screen ticks Thermostats, or atlas_thermostats_enabled on the classic layout; needs PadSpan Pro or the Climate & air quality add-on"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0067",
+  "feature": "Settings, Atlas, Power teams: add a team, name it, pick Power from and Its bulbs, and Save; an administrator changes or removes a team",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Power teams"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/power_teams.js",
+   "custom_components/padspan_ha/power_team.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [
+   "padspan_ha/power_teams_get",
+   "padspan_ha/power_teams_set"
+  ],
+  "settings": [
+   "power_teams"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [
+   "PadSpanTeamLight"
+  ],
+  "services": [],
+  "details": [
+   "add, edit, remove power teams; the whole list is saved at once",
+   "power source and off mode: the wall dimmer or switch, or None: these lights always have power; Turns the bulbs off, power stays on, or Cuts the power",
+   "bulb and colour-only pickers: Its bulbs, and Same colour, own on and off with Powered by and They follow the day's brightness too",
+   "day-curve numeric editor: Brightest by day, Dimmest at midnight, Coolest at noon, Warmest at sunrise and sunset, Sleep brightness and Sleep colour",
+   "live phase line; Show power teams shows them in the list",
+   "zigbee twin hiding in the pickers",
+   "each team becomes light.<team>; the home-assistant row for that light holds the entity"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0068",
+  "feature": "A power team on the map is one thing: a tap switches the team, a drag dims it, and a hold opens its card with a status line, Follow the day, Sleep, Cut power and Power on, and each bulb with Try again",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Power teams"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/power_team_card.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/power_team.py"
+  ],
+  "commands": [
+   "padspan_ha/power_teams_get",
+   "padspan_ha/power_team_sleep"
+  ],
+  "settings": [
+   "power_teams"
+  ],
+  "stores": [],
+  "entities": [
+   "PadSpanTeamLight"
+  ],
+  "services": [],
+  "details": [
+   "power team card; team switching status line with tone, such as Off - the power is on, so it comes on at once, or Power on: the bulbs are starting",
+   "day light (follow the day) and sleep buttons, sleep in 30 min (power_team_sleep fades the team to Sleep over the minutes, then off)",
+   "power cut and power on; per-bulb state with try again",
+   "colour-only lights list opening their own card",
+   "A tap's off: what a tap on the map does when the team is on",
+   "live updates from state_changed",
+   "place the dimmer, one of its bulbs or the team's light; a dimmer left on with its bulbs off shows dark",
+   "without the add-on a team that exists keeps working as one light, and its card keeps on, off, dimming, Cut power, Power on and Try again"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0069",
+  "feature": "A power team's card, for an administrator: the wake-up with a time for each day, the bedtime, the night light, when the day's light starts and ends, and Advanced: the day's curve",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Power teams"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/power_team_card.js",
+   "custom_components/padspan_ha/power_team.py",
+   "custom_components/padspan_ha/adaptive_curve.py"
+  ],
+  "commands": [
+   "padspan_ha/power_teams_get",
+   "padspan_ha/power_teams_set"
+  ],
+  "settings": [
+   "power_teams",
+   "power_teams_woke",
+   "power_teams_slept"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "wake-up with per-day times, skip next, bedtime, night light; Full light at and Fading in over; Save the wake-up",
+   "a team that is off comes on at its dimmest and warmest and fades to full; a team already on is left alone",
+   "the day's light: Sunrise moved by and Sunset moved by, or Day starts at a fixed time and Day ends at a fixed time",
+   "day curve with limits, set-by-hand resume and keep-colour: A colour set by hand stays for the day, until four in the morning",
+   "admin-only editing",
+   "circadian (adaptive) lighting for power teams: brightness and colour by sun position, adapted from Adaptive Lighting",
+   "needs PadSpan Pro, Bright Pro or the Advanced smart lighting add-on"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0070",
+  "feature": "Power teams without the add-on: the settings card shows each team as it is, locked, and offers the Advanced smart lighting add-on",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Power teams"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/power_teams.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/power_team_card.js",
+   "custom_components/padspan_ha/power_team.py"
+  ],
+  "commands": [
+   "padspan_ha/power_teams_get"
+  ],
+  "settings": [
+   "power_teams"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "locked state with add-on offer: nobody can add, change or remove a team",
+   "the team does not follow the day, sleep or wake; a fade that had started finishes",
+   "with a key again, the day leads again by itself",
+   "PadSpan Bright has no power teams, since it gives Home Assistant no entities"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0071",
+  "feature": "A WLED light's card has Controls and Advanced: Controls is the light's card with a link to the device's address, and Advanced opens a workbench in tabs",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#WLED: Advanced and Exact look (Pro or Bright Pro)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/wled_advanced.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wled_model.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wled_ui.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/ws_wled.py"
+  ],
+  "commands": [
+   "padspan_ha/wled_get",
+   "padspan_ha/wled_state",
+   "padspan_ha/wled_live"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "wled controls and advanced tab; tabbed workbench: Layout, Effect, Presets & playlists, LEDs, Sync & team, Exact look, Settings, Backup and Info",
+   "the workbench mounts into a pane on document.body, outside every shadow root, so its widgets are styled inline (wled_ui.js)",
+   "power, brightness, fade, nightlight, live override",
+   "boot preset bar: boot preset not-saved warning with fix",
+   "the control card's IP line is a link (tests/test_wled_control_card_ip_link.py)",
+   "WLED version gates; the pure rules are in wled_model.js",
+   "the workbench asks its questions in one box over the page",
+   "needs PadSpan Pro, Bright Pro or the Advanced smart lighting add-on"
+  ],
+  "preparation_change": "The WLED workbench asks in one box over the page (views/ask.js overlayAsk), never in the browser's confirm box."
+ },
+ {
+  "id": "P0072",
+  "feature": "WLED workbench, Layout tab: the device's segments as a strip or a matrix, with edges to drag, a live view of the LED colours, and Identify for one segment on the hardware",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#WLED: Advanced and Exact look (Pro or Bright Pro)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/wled_advanced.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wled_model.js",
+   "custom_components/padspan_ha/ws_wled.py"
+  ],
+  "commands": [
+   "padspan_ha/wled_get",
+   "padspan_ha/wled_state",
+   "padspan_ha/wled_live",
+   "padspan_ha/wled_identify"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "wled segment layout with strip or matrix view and drag handles; wled layout editor with drag edges",
+   "segment and output editing warnings; segment arithmetic",
+   "live led colours view (wled_live)",
+   "identify segment on the hardware (wled_identify with seg_id and seconds)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0073",
+  "feature": "WLED workbench, Effect tab: pick an effect and a palette from the device's catalogue, with a search and filters",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#WLED: Advanced and Exact look (Pro or Bright Pro)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/wled_advanced.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wled_model.js",
+   "custom_components/padspan_ha/ws_wled.py"
+  ],
+  "commands": [
+   "padspan_ha/wled_get",
+   "padspan_ha/wled_state"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "effect and palette picker; effect catalogue with search and filters",
+   "effect metadata parsing; colour helpers"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0074",
+  "feature": "WLED workbench, Presets & playlists tab: the device's presets with a search, apply for anyone, and save, rename, update, delete and the playlist editor for an administrator",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#WLED: Advanced and Exact look (Pro or Bright Pro)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/wled_tab_presets.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wled_advanced.js",
+   "custom_components/padspan_ha/ws_wled.py"
+  ],
+  "commands": [
+   "padspan_ha/wled_get",
+   "padspan_ha/wled_state",
+   "padspan_ha/wled_cfg"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "preset list with search, a summary, a boot badge and a running mark",
+   "apply, update, rename, delete",
+   "boot preset",
+   "playlist editor; skip to next in playlist",
+   "persisting keys of a state write need an administrator"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0075",
+  "feature": "WLED workbench, LEDs tab: the LED outputs and the power limit with checks before a save, a 2D matrix editor with a preview, and a colour-order wizard",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#WLED: Advanced and Exact look (Pro or Bright Pro)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/wled_tab_leds.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wled_model.js",
+   "custom_components/padspan_ha/ws_wled.py"
+  ],
+  "commands": [
+   "padspan_ha/wled_get",
+   "padspan_ha/wled_cfg",
+   "padspan_ha/wled_matrix"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "led output editor with warnings: duplicate and input-only pins, chip limits, overlaps",
+   "power supply limit",
+   "2d matrix panels with preview; 2d matrix setup (wled_matrix, administrator)",
+   "colour-order wizard",
+   "safe config write with backup and change refusal: wled_cfg takes a patch and the hash of the config that the page read"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0076",
+  "feature": "WLED workbench, Sync & team tab: the device's WLED sync groups, live and saved for the next boot, the nodes that it sees, teams of a leader and followers, and Who gives this light its instructions",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#WLED: Advanced and Exact look (Pro or Bright Pro)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/wled_tab_sync.js",
+   "custom_components/padspan_ha/wled_exact.py",
+   "custom_components/padspan_ha/ws_wled.py"
+  ],
+  "commands": [
+   "padspan_ha/wled_get",
+   "padspan_ha/wled_state",
+   "padspan_ha/wled_cfg",
+   "padspan_ha/wled_devices",
+   "padspan_ha/wled_teams_get",
+   "padspan_ha/wled_teams_set",
+   "padspan_ha/wled_exact_list",
+   "padspan_ha/wled_exact_set",
+   "padspan_ha/wled_team_mode",
+   "padspan_ha/wled_look_get"
+  ],
+  "settings": [
+   "wled_teams"
+  ],
+  "stores": [
+   "padspan_ha.wled_looks",
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "live and saved sync groups editing; nodes the device sees",
+   "team of wled devices with leader and followers; break up, forget and incomplete retry",
+   "padspan or wled sync choice: PadSpan (exact look) or WLED sync; WLED's own sync is switched off on the device and put back on a switch back",
+   "run team by wled sync or by padspan (wled_team_mode); padspan exact-look join with rollback",
+   "only an administrator can change who runs a light",
+   "team follows a member switched from outside; team brightness follow"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0077",
+  "feature": "WLED workbench, Exact look tab: Remember this look, Remember team look, the look in words and swatches, the last result, a warning when the LED setup changed, and a history of looks",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#WLED: Advanced and Exact look (Pro or Bright Pro)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/wled_tab_look.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wled_model.js",
+   "custom_components/padspan_ha/wled_exact.py",
+   "custom_components/padspan_ha/wled_look.py"
+  ],
+  "commands": [
+   "padspan_ha/wled_look_get",
+   "padspan_ha/wled_look_remember",
+   "padspan_ha/wled_look_use_history",
+   "padspan_ha/wled_exact_set",
+   "padspan_ha/wled_power"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.wled_looks"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "remember a look, only when someone asks: PadSpan reads the device's state and its config",
+   "try the look; look history and use a history look",
+   "led setup drift warning; look drift warnings and plain-word setup differences",
+   "hold the look when something else turns it on",
+   "wled exact on/off that reproduces multi-segment looks",
+   "the home-assistant row for the actions padspan_ha.wled_on and padspan_ha.wled_off holds the automation side"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0078",
+  "feature": "A WLED light that PadSpan runs comes on from the Atlas with its remembered look: each tap, drag, room switch and preset goes to PadSpan's exact on and off",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "15-the-atlas.md#WLED: Advanced and Exact look (Pro or Bright Pro)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/wled_exact.py",
+   "custom_components/padspan_ha/wled_look.py",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [
+   "padspan_ha/wled_exact_list",
+   "padspan_ha/wled_power"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.wled_looks"
+  ],
+  "entities": [],
+  "services": [
+   "wled_on",
+   "wled_off"
+  ],
+  "details": [
+   "exact wled power and brightness; wled exact on and off with a remembered look (setExactDevices, exactPower)",
+   "wled_power is open to any user, as Home Assistant's own light control is",
+   "late check and retry for an unreachable device; restore the last command after a power cut or reconnect; reconnect and hold",
+   "a fresh command is the newest word: an older outside state does not undo it (tests/test_wled_exact_fresh.py)",
+   "without the licence, a PadSpan team is switched by plain Home Assistant light calls (tests/test_wled_plain_team_calls.py)",
+   "wled sync given back on removal: the home-assistant area holds that row"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0079",
+  "feature": "WLED workbench, Settings tab: the rest of WLED's settings in plain words, by section, with a mark on each one that needs a restart, and Restart device",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#WLED: Advanced and Exact look (Pro or Bright Pro)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/wled_tab_settings.js",
+   "custom_components/padspan_ha/ws_wled.py"
+  ],
+  "commands": [
+   "padspan_ha/wled_get",
+   "padspan_ha/wled_cfg"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "wled settings by section with restart marks, driven by a schema of config paths: device, boot, transitions, nightlight, time, relay",
+   "buttons; schedules; usermods",
+   "read-only network card",
+   "restart device (wled_cfg with reboot)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0080",
+  "feature": "WLED workbench, Backup tab: PadSpan's copies of the device's cfg.json and presets.json, with Back up now, download, Restore presets and Restore all settings",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#WLED: Advanced and Exact look (Pro or Bright Pro)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/wled_tab_backup.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wled_ui.js",
+   "custom_components/padspan_ha/ws_wled.py"
+  ],
+  "commands": [
+   "padspan_ha/wled_backups"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "wled backup list; back up now; download backup files (backup download helper)",
+   "restore presets and settings; Restore all settings is an administrator's",
+   "a config write takes a backup first",
+   "the files are under the config folder, padspan_ha/wled_backups/<device>"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0081",
+  "feature": "WLED workbench, Info tab: the device's own facts",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#WLED: Advanced and Exact look (Pro or Bright Pro)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/wled_advanced.js",
+   "custom_components/padspan_ha/ws_wled.py"
+  ],
+  "commands": [
+   "padspan_ha/wled_get"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "device info tab; device info page"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0082",
+  "feature": "The browser never talks to a WLED device: PadSpan's backend finds the device's address from Home Assistant's WLED entry, passes only allowed reads and writes, and keeps persisting writes for an administrator",
+  "status": "works",
+  "phase": 2,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/ws_wled.py"
+  ],
+  "commands": [
+   "padspan_ha/wled_get",
+   "padspan_ha/wled_state",
+   "padspan_ha/wled_cfg",
+   "padspan_ha/wled_devices"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "a WLED proxy: the host comes from Home Assistant's WLED config entry, never from the browser",
+   "read allowlist; never the /win API",
+   "live state changes with admin rules: persisting keys need an administrator",
+   "safe config write with backup and change refusal (base_hash)",
+   "device list for teaming (wled_devices)",
+   "an enhanced-security PIN field on the writes"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0083",
+  "feature": "Test emergency lighting: a round red button at the top right of the map; a tap on its centre turns every emergency light on, a second tap ends the test, the ring lists the lights, and Force off asks for a second tap",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Emergency lighting test",
+   "18-wall-screens-and-kiosks.md#Tips"
+  ],
+  "files": [
+   "custom_components/padspan_ha/emergency_test.py",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [
+   "padspan_ha/emergency_status",
+   "padspan_ha/emergency_test",
+   "padspan_ha/emergency_force_off",
+   "padspan_ha/emergency_member"
+  ],
+  "settings": [
+   "atlas_emergency_button",
+   "emergency_entities"
+  ],
+  "stores": [
+   "padspan_ha.emergency_test"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "test emergency lighting button, shown only when PadSpan finds emergency lights: the setting, else a Home Assistant group with emergency in its name (nested groups too), else WLED lights named emergency",
+   "emergency lighting test button state: Test on - tap to end; lights already on stay on when it ends",
+   "force off turns every emergency light off, also those on before",
+   "per-member switch: emergency_member switches one emergency light by hand from the card",
+   "real emergency outranks the test: while an automation with emergency in its name runs, the test does not switch those lights off",
+   "the page asks emergency_status every 10 s while the button shows, and every 5 minutes otherwise, so a test that another screen started brings the button back",
+   "untick Test emergency lighting button in a screen's Show on this screen list to hide it there; a running test always shows; atlas_emergency_button hides it on every screen",
+   "needs PadSpan Pro, the Alarm & security add-on or a Bright Pro key; without one the button shows only an alarm going off",
+   "the four commands are open to every logged-in user"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0084",
+  "feature": "The house alarm inside the emergency button: the centre becomes the alarm's shield, and the centre and the ring open one card with the alarm on top and the emergency lights below",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "15-the-atlas.md#Emergency lighting test",
+   "13-alerts.md#Your house alarm on the emergency button"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/alarm_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "emergency lighting test with the alarm shield inside the button; alarm card on the emergency button, with Start test",
+   "a house with an alarm and no emergency lights gets the alarm's own button, a plain ring",
+   "the home-assistant rows 'A house alarm that goes off...' and 'The house alarm's state, arming and disarming from the Atlas's emergency button...' hold the alarm in full"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0085",
+  "feature": "Tell a person, as a sheet on the Atlas: a tap on a person opens a card with Tell, and the sheet takes the message",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "13-alerts.md#Tell a person"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/tell.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/atlas_aboard.js",
+   "custom_components/padspan_ha/tell.py"
+  ],
+  "commands": [
+   "padspan_ha/tell_status",
+   "padspan_ha/tell_send",
+   "padspan_ha/tell_cancel"
+  ],
+  "settings": [
+   "tell_enabled"
+  ],
+  "stores": [
+   "padspan_ha.tell"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "tell a person sheet; visitors list and tell a person on the map card",
+   "last message outcome line; waiting messages with cancel",
+   "the home-assistant row 'Tell a person: tap a person on the Atlas, press Tell...' holds the feature in full, with its speaker, phone and held-message rules"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0086",
+  "feature": "Announce in a room, as a sheet on the Atlas: a room's sheet has Announce, and the sheet takes the message for that room's speaker",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "13-alerts.md#Announce in a room"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/tell.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/tell.py"
+  ],
+  "commands": [
+   "padspan_ha/tell_status",
+   "padspan_ha/tell_room"
+  ],
+  "settings": [
+   "tell_enabled",
+   "room_audio_matches"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "announce in a room, from the room sheet",
+   "speak instead of type: the home-assistant row for Speak instead of typing holds it",
+   "the last room is kept in the browser (padspan_announce_room)",
+   "the home-assistant row 'Announce in a room: tap a room on the Atlas, press Announce...' holds the feature in full"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0087",
+  "feature": "The visitors list in the Atlas's lower left corner: each guest tag that is in the house now, with its room",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/atlas_visitors.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [
+   "padspan_ha/guests_here"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "atlas visitors list in the lower left; hidden when guests is off or no visitors",
+   "it asks guests_here every 15 s while it shows, and stops when the page goes",
+   "guests_here is open to every logged-in user and gives {enabled, here: [{name, room}]}",
+   "the presence row for the Guests screen holds the guest tags and the stays"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0088",
+  "feature": "Lights follow people, seen from the Atlas: lights that the rule switches go through the same team and WLED paths as a tap on the map",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#Lights follow people"
+  ],
+  "files": [
+   "custom_components/padspan_ha/lights_follow.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_follow.js",
+   "custom_components/padspan_ha/power_team.py",
+   "custom_components/padspan_ha/wled_exact.py"
+  ],
+  "commands": [
+   "padspan_ha/lights_follow_get"
+  ],
+  "settings": [
+   "lights_follow_enabled",
+   "lights_follow_rooms",
+   "lights_follow_people"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "lights switch through team for rules: a light in a power team is switched through its team, and a WLED light that PadSpan runs through its exact look",
+   "the Atlas has no control for Lights follow people: its settings are the card in Settings, Tracking",
+   "the home-assistant rows 'Lights follow people: a room's lights go on when a named person comes in...' and 'Settings, Tracking, Home Assistant and integrations: the Lights follow people section...' hold the feature in full"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0089",
+  "feature": "Wall mode, /padspan-lights?kiosk=1: the Atlas page becomes a wall, with no header, the map card over the whole screen, and the rail, the legends and the names sized for the screen",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "18-wall-screens-and-kiosks.md#Wall mode: `/padspan-lights?kiosk=1`",
+   "18-wall-screens-and-kiosks.md#The screen",
+   "25-padspan-pro.md#Wall screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_mode.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_scale.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/styles.css",
+   "custom_components/padspan_ha/www/padspan-ha/ha_sidebar.js"
+  ],
+  "commands": [],
+  "settings": [
+   "atlas_layout_v2"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "wall mode (?kiosk=1); wall screen atlas display with kiosk mode; only on the sidebar Atlas, never on the Atlas shown as the panel's Overview",
+   "wall mode scaling: --wall-ui, --wall-px and --wall-ctl on the page; the usual size on 1080p, twice that on 4K; the buttons stop at finger size while the text grows",
+   "wall-screen label scaling: room names take the rest of the wall's scale; the rain grows with the screen",
+   "wall screens hide the ha sidebar, once, on that browser; Show HA on the Atlas opened without ?kiosk=1 brings it back",
+   "the plain wall mode is free; with PadSpan Pro it needs the new layout, and on the classic layout ?kiosk=1 only drops the header; below Pro a wall always draws the new layout's map",
+   "the wall is the map alone: the Light Index is not on a wall",
+   "a wall that stops being one without a reload leaves nothing of the wall behind",
+   "the page reports the kind of screen, the scale, the fit and whether the screen is kept awake, for the opt-in usage report",
+   "a wall screen offers no set-up links, no scene editor and no trial offers"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0090",
+  "feature": "On a wall, the controls over the map fade 30 seconds after the last touch and come back with the next, and the first touch on a faded control only wakes it",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "18-wall-screens-and-kiosks.md#Wall mode: `/padspan-lights?kiosk=1`"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_mode.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "controls fade after 30 s; wall mode with fade of controls when nobody is there (data-wall-active)",
+   "a touch, a mouse move, a key or the wheel wakes the wall; a synthetic event from the panel's keep-alive does not",
+   "the wake tap only eats a tap that lands on a hidden control; anywhere else the first tap works as a tap",
+   "what fades: Live Aboard's bars, compass, more button, room chips and Motion chip, the flat map's scene row and the lone buttons over the map"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0091",
+  "feature": "A wall keeps its screen awake while the page is open, where Home Assistant is reached over HTTPS or on the screen's own localhost",
+  "status": "unknown",
+  "phase": 4,
+  "manual": [
+   "18-wall-screens-and-kiosks.md#Wall mode: `/padspan-lights?kiosk=1`"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_mode.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "wake lock: navigator.wakeLock.request('screen'), asked again when the page is shown again, and released when the wall ends",
+   "elsewhere the screen's own sleep setting decides"
+  ],
+  "preparation_change": "",
+  "decision": "Carried as the legacy code has it, with no promise that it works."
+ },
+ {
+  "id": "P0092",
+  "feature": "A wall opens the house a little closer than the whole house, keeps a zoom or a move that a person makes on that screen, and Edgecut cuts the left and right too",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "18-wall-screens-and-kiosks.md#Wall mode: `/padspan-lights?kiosk=1`"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/atlas_fit.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "house drawn as large as the screen allows; wall fits the whole house; best floor spacing for a stage",
+   "far-back view detection and the far-back check on walls: a wall that would open far back moves in by itself",
+   "edgecut and regular cut zoom; Edgecut is a line of the Show on this screen list",
+   "wall auto-fit and remembered wall frame: the zoom and the place are kept in the browser, restarts included (padspan_wall_frame); 100% shows the whole house and is kept the same way",
+   "wall fill reporting for the opt-in usage report",
+   "a turned wall frames the whole house again as the fit does",
+   "the saved floor spacing and L/R are left as they are while a wall fits itself"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0093",
+  "feature": "Puzzle pieces on a wall: each floor is drawn as a piece the shape of its rooms, slanted and sized on its own, and the pieces fit together to fill the screen",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "18-wall-screens-and-kiosks.md#Wall mode: `/padspan-lights?kiosk=1`"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/atlas_fit.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "puzzle pieces floor layout; wall turn and puzzle piece layout; puzzle layout for wall screens",
+   "puzzle piece shadow and tabs: each piece is named on its tab; a floor in separate parts is one piece a part",
+   "every room in sight and clear of the screen's round buttons",
+   "the screen works the layout out in a few seconds the first time and keeps it in the browser (padspan_puzzle_v2)",
+   "Puzzle pieces is a line of the Show on this screen list, off until ticked"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0094",
+  "feature": "Settings, Atlas, Wall screens: Size from the screen or Size for my room, presets for usual screens, Text size, a preview of a 4K screen to scale, and a link for one screen with its own size",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "18-wall-screens-and-kiosks.md#Sizing a wall for its room"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_card.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_scale.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "wall_screen_in",
+   "wall_distance_m",
+   "wall_text_arcmin"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "wall size from screen pixels or room: the screen's size and how far away people stand",
+   "presets for usual screens: desk monitor, kitchen tablet, hallway screen, living-room TV, big TV",
+   "Text size: Small, Comfortable, Large; the preview gives the text's height in centimetres",
+   "per-screen link builder; wall link for one screen, such as /padspan-lights?kiosk=1&wall_in=55&wall_m=2.5, and &wall_text=24 for larger text; a screen opened with its own link ignores the house setting",
+   "the card writes straight to settings_set, so Settings is not drawn again under the slider",
+   "walls pick up a change within half a minute"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0095",
+  "feature": "Dim at night: a wall is darker between sunset and sunrise (PadSpan Pro)",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "18-wall-screens-and-kiosks.md#Sizing a wall for its room"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_mode.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_scale.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_card.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [],
+  "settings": [
+   "wall_night_dim"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "night dimming slider; night dimming (pro)",
+   "a black overlay over the whole picture with the set opacity while sun.sun is below_horizon, asked at every build, so it follows the sun with the poll",
+   "it needs Home Assistant's Sun; below Pro the page sets the dim to 0 whatever is stored"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0096",
+  "feature": "Protect against burn-in: a wall's picture moves a couple of pixels every few minutes (PadSpan Pro)",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "18-wall-screens-and-kiosks.md#Sizing a wall for its room"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_mode.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_scale.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_card.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [],
+  "settings": [
+   "wall_pixel_shift"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "burn-in pixel shift: the picture moves 2 pixels round a small square, one step every three minutes",
+   "it moves everything that the page draws, Live Aboard's full screen too"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0097",
+  "feature": "Show each floor: a wall that nobody touches shows the next floor every 15 seconds to 5 minutes (PadSpan Pro, off until set)",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "18-wall-screens-and-kiosks.md#Sizing a wall for its room"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_mode.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_scale.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_card.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [],
+  "settings": [
+   "wall_floor_cycle_s"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "floor cycle; floor cycling (pro): All, then each floor (view.wallStops, nextFloorStop)",
+   "it waits while someone uses the wall (its controls show) and while the page is hidden"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0098",
+  "feature": "On Fully Kiosk tablets: night dimming turns the screen's own brightness down, and motion in front of a sleeping screen wakes it (PadSpan Pro, off until set)",
+  "status": "unknown",
+  "phase": 4,
+  "manual": [
+   "18-wall-screens-and-kiosks.md#Sizing a wall for its room"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_mode.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_scale.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_card.js"
+  ],
+  "commands": [],
+  "settings": [
+   "wall_fully",
+   "wall_night_dim"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "fully kiosk brightness: window.fully.setScreenBrightness, with the day's brightness put back in the morning and when the page goes",
+   "Fully's motion detection turns a sleeping screen back on (fully.bind onMotion)",
+   "it needs Enable JavaScript Interface in Fully's Advanced Web Settings"
+  ],
+  "preparation_change": "",
+  "decision": "Carried as the legacy code has it, with no promise that it works."
+ },
+ {
+  "id": "P0099",
+  "feature": "Portrait walls: a link with wall_rotate=90 or 270 turns the picture for a screen that hangs on its side",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "18-wall-screens-and-kiosks.md#Portrait walls"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_scale.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_mode.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_card.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "portrait wall rotation; rotated wall screens (90 and 270)",
+   "Screen orientation in the Wall screens card adds &wall_rotate to that screen's link",
+   "the page is laid out as tall as the screen is wide and turned onto it; the wall is sized for the picture as it hangs"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0100",
+  "feature": "After an update, a wall screen reloads itself once, so it never runs old code; any other browser gets a bar with Reload",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "18-wall-screens-and-kiosks.md#Kiosk links for the main page"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_mode.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/version"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "stale-build self-reload; self reload on new build; self-reload of a wall after an update",
+   "the Atlas page asks version every 10 minutes and compares the backend's build with its own (staleBuildAction)",
+   "a wall is ?kiosk=1, or a window that fills the screen and that nobody touched for two minutes",
+   "once per build: the page keeps the build that it reloaded for in session storage (padspan_reloaded_for, padspan_reload_how), and does not reload when it cannot keep it",
+   "the Reload bar is the main panel's; the Atlas page has the reload only",
+   "how a self-reload went is counted for the opt-in usage report (wall_reload)"
+  ],
+  "preparation_change": "An open page notices a fork update: the server sends its frontend digest (build_info.ASSET_ID), and a page whose own digest differs shows the Reload bar, or a wall screen reloads. Upstream compared only the release id, which a fork commit never changes."
+ },
+ {
+  "id": "P0101",
+  "feature": "The Overview as a wall, /padspan-ha?kiosk=1: the map fills the screen with People in building and the counts in a column beside it, and the buttons fade as on the Atlas's wall",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "18-wall-screens-and-kiosks.md#The Overview as a wall: `/padspan-ha?kiosk=1`"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_mode.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/wall_scale.js",
+   "custom_components/padspan_ha/www/padspan-ha/ha_sidebar.js"
+  ],
+  "commands": [],
+  "settings": [
+   "wall_night_dim",
+   "wall_pixel_shift"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "panel.js imports createWallMode from views/wall_mode.js (line 53) for the Overview as a wall (_ovWallOn); views/overview.js draws the wall form (lines 222-224)",
+   "the floors are arranged for the screen's shape, and the saved Gap and L/R are left as they are",
+   "the column, the labels and the buttons grow with the screen",
+   "what sets things up is not on a wall: Gap, L/R, Save, Reset, Fit to screen, the lists, the help, the cards and the banners",
+   "Home Assistant's sidebar is hidden, the screen is kept awake, and night dimming and the burn-in shift apply",
+   "Overview walls draw on their own storey only (tests/test_overview_wall_bleed.py, a text test)",
+   "the presence row for the kiosk link holds ?kiosk=1 on the main panel"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0102",
+  "feature": "Each open PadSpan page is a screen with its own identity: an ID and a name kept in its browser, which the Open screens card lists, reloads, renames and sends a test announcement",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "14-home-assistant-reference.md#`padspan_ha.reload_screens`: Reload screens",
+   "14-home-assistant-reference.md#`padspan_ha.announce`: Announce on screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/screens_client.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/screens_card.js",
+   "custom_components/padspan_ha/screens.py",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/screens_join",
+   "padspan_ha/screens_update",
+   "padspan_ha/screens_list",
+   "padspan_ha/screens_command"
+  ],
+  "settings": [
+   "screens_remote_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [
+   "reload_screens",
+   "announce"
+  ],
+  "details": [
+   "page joins as open screen: the Atlas page joins as 'atlas' with its build, its kiosk flag and its view; a page is listed until its socket closes",
+   "screen rename kept per browser; remote reload; announcement overlay with chime and speech",
+   "browser storage: padspan_screen_id; not in the inventories: the browser storage key padspan_screen_name (views/screens_client.js line 14)",
+   "the list is in memory only: screens.py keeps no store",
+   "off by default (screens_remote_enabled): no page joins and the list is empty while it is off",
+   "the home-assistant rows 'Settings, Atlas: Open screens...', 'Action padspan_ha.reload_screens...' and 'Action padspan_ha.announce...' hold the card and the two actions in full"
+  ],
+  "preparation_change": "The card asks its questions in the panel's own dialog, where upstream used the browser's confirm."
+ },
+ {
+  "id": "P0103",
+  "feature": "Optimize for scale: with several screens open, each asks only for what it draws, screens that ask close together share one build, and a hidden page asks for nothing",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "18-wall-screens-and-kiosks.md#Several screens at once: Optimize for scale"
+  ],
+  "files": [
+   "custom_components/padspan_ha/snapshot_builder.py",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/live_snapshot"
+  ],
+  "settings": [
+   "optimize_for_scale"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "a slim update: people, tags, named and followed devices, anything placed in a room, and the counts",
+   "one build for every screen that asks within 4.5 seconds",
+   "nothing while a screen is off: the Atlas page's poll returns at once while the page is hidden (lights_panel.js line 355)",
+   "the flat Atlas wall does not ask for the whole live picture",
+   "the switch is in Settings, Tracking, Performance, off by default; the settings-and-admin area holds that card"
+  ],
+  "preparation_change": "A screen's poll takes the presence poll's build while that build is young enough: one presence poll interval plus 1 s, or 4.5 s at least, with or without Optimize for scale. Upstream gives a screen a build up to 2 s old, or up to 4.5 s old with Optimize for scale on."
+ },
+ {
+  "id": "P0104",
+  "feature": "Show the Atlas as Overview: the main panel's Overview is the Atlas, and /padspan-lights?kiosk=1 is its wall (PadSpan Pro)",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "18-wall-screens-and-kiosks.md#The Overview as a wall: `/padspan-ha?kiosk=1`"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/overview.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "overview_atlas"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "the Atlas page runs embedded in the panel: there it has no wall mode, no build check and no screen join of its own, because the panel runs its own",
+   "the panel moves the embedded page between redraws, and the page starts its poll again when it is back on screen (lights_panel.js lines 2195-2201)",
+   "the switch is in Settings, UI Structure; the settings-and-admin area holds it"
+  ],
+  "preparation_change": "With Overview shows the Atlas on, the Live Tracker draws the classic Overview's map. Upstream drew the Atlas there, which the Live Tracker cannot use, and the page stayed empty."
+ },
+ {
+  "id": "P0105",
+  "feature": "A round robovac button in the map's lower right corner on every screen, which opens the robovac's full card for an administrator",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#The robovac on the Atlas, and its cleaning presets"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_atlas.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_card.js"
+  ],
+  "commands": [
+   "padspan_ha/robot_vacuum_atlas",
+   "padspan_ha/robot_fleet"
+  ],
+  "settings": [
+   "vacuum_import_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "round button to the full card (admin), on the flat map and in 3D, wall screens included",
+   "it is there also while the robovac does not answer",
+   "untick Robovac button in a screen's Show on this screen list to hide it on that screen",
+   "the button opens the robovac that is cleaning, or the one used last on that screen (browser storage padspan_robot_last)",
+   "the button flashes when the tag fell off (atlas beacon block and fell-off flash)",
+   "deep link ?card=robovac opens the card",
+   "needs Robovac Import on (vacuum_import_enabled) and PadSpan Pro, a Bright Pro key or the Robot vacuum add-on"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0106",
+  "feature": "The robovac's small card on the Atlas, above the button: what the robovac is doing, its battery, its clean progress, and what it can clean",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#The robovac on the Atlas, and its cleaning presets"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_atlas.js",
+   "custom_components/padspan_ha/ws_robot_atlas.py",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [
+   "padspan_ha/robot_vacuum_atlas"
+  ],
+  "settings": [
+   "vacuum_import_enabled"
+  ],
+  "stores": [
+   "padspan_ha.vacuum"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "atlas robot card; robot status, battery, clean progress percent",
+   "off unless a screen ticks Robovac in its Show on this screen list; shown only while PadSpan can read the robovac",
+   "robot_vacuum_atlas is open to every logged-in user and answers the state, the presets, the rooms, the progress and the Beacon block",
+   "several robots as tabs; fleet tabs",
+   "refusal texts; error trouble words: every code that the backend can send has words in the panel (tests/test_robot_ui_codes.py, a text test)",
+   "wall-screen scaling",
+   "trouble message on the robot card and atlas: where and when it stopped and what came of it"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0107",
+  "feature": "Cleaning mode chips on both robovac cards: Vacuum, Mop, Vacuum + mop, and where the robovac has them Vacuum, then mop and Both at once",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#The robovac on the Atlas, and its cleaning presets"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_mode.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_atlas.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_card.js",
+   "custom_components/padspan_ha/robot_ha.py"
+  ],
+  "commands": [
+   "padspan_ha/robot_vacuum_clean",
+   "padspan_ha/vacuum_robot_control"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "vacuum, mop or both chips: the one that the robovac is set to is filled with a tick",
+   "robovac_mode.js finds the robot's own mode select entity in Home Assistant and sets it",
+   "a chip pressed just before a start wins for that one clean (next-clean-only note)",
+   "shown where the integration has a mode: Home Assistant's Dreame integration, Ecovacs, Valetudo over MQTT"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0108",
+  "feature": "Start a clean from the Atlas: Full house after a question, a tap on each room and Go, or a preset; Pause and Dock while it cleans; anyone at the screen can use them",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#The robovac on the Atlas, and its cleaning presets"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_atlas.js",
+   "custom_components/padspan_ha/ws_robot_atlas.py",
+   "custom_components/padspan_ha/robot_presets.py",
+   "custom_components/padspan_ha/vacuum_run.py",
+   "custom_components/padspan_ha/robot_ha.py"
+  ],
+  "commands": [
+   "padspan_ha/robot_vacuum_clean",
+   "padspan_ha/robot_vacuum_atlas"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.vacuum"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "full house with confirm, room picks and go, presets; preset and room start with go",
+   "atlas room buttons and multi-room pick: a picked room fills in green with a tick, and Go - n rooms starts one clean in the order picked",
+   "the picked rooms are kept on that screen only and clear after 5 minutes, at a start, or when the robovac is seen cleaning",
+   "a one-room preset named as its room's button is not listed twice",
+   "pause and dock ask nothing; during a room location run only Dock (ends the run)",
+   "stale preset refusal: a room that the robovac no longer has by that number and name is refused, and nothing is cleaned",
+   "rooms cleaned as zones go at most four at a time, five on a Roborock",
+   "unstarted room clean message: if the robovac is not cleaning a minute after the rooms were sent, the card says so",
+   "robot_vacuum_clean is open to every logged-in user"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0109",
+  "feature": "Clean progress: the card's status line, a badge beside the robovac's icon on the map and its name in 3D say how far the clean has got, in percent",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#The robovac on the Atlas, and its cleaning presets"
+  ],
+  "files": [
+   "custom_components/padspan_ha/robot_progress.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_atlas.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/atlas_aboard.js",
+   "custom_components/padspan_ha/ws_robot_atlas.py"
+  ],
+  "commands": [
+   "padspan_ha/robot_vacuum_atlas"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "atlas robot clean percentage; progress badge; robot vacuum progress badge and hold card",
+   "the robovac's own number where its integration reports one, else PadSpan's estimate from the area cleaned over the area that the clean covers",
+   "never 100 % before the clean ends; it goes once the robovac docks, goes idle or heads home",
+   "the status line names two rooms or counts more"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0110",
+  "feature": "The robovac drawn on the Atlas under its name while its live position is on: a tap shows its small card and a press and hold opens its full card",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Room location runs with the robovac",
+   "09-setup-the-map.md#More than one robovac"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/atlas_aboard.js",
+   "custom_components/padspan_ha/vacuum_import.py",
+   "custom_components/padspan_ha/ws_vacuum.py",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [
+   "padspan_ha/vacuum_link_set",
+   "padspan_ha/robot_fleet"
+  ],
+  "settings": [
+   "vacuum_import_enabled"
+  ],
+  "stores": [
+   "padspan_ha.vacuum"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "robot position on the atlas map and in 3d; robot on the live map; live robot position in the snapshot",
+   "each robovac is drawn under its own name; with one robovac it is called Robovac",
+   "shown whether people and tags are shown there or not",
+   "robot add-on gating: without PadSpan Pro, a Bright Pro key or the Robot vacuum add-on the robovac is not drawn, and the import and Start a run say what they need; nothing stored is deleted, and Stop and Undo this run always work",
+   "the mapping rows hold the import of the robovac's map and the link to a floor"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0111",
+  "feature": "The robovac's full card: what the robovac is doing and its battery, Start, Pause and Dock, Open in Home Assistant, its cleaning presets under Clean, its map, its own settings, then Setup and results",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Room location runs with the robovac",
+   "09-setup-the-map.md#The robovac on the Atlas, and its cleaning presets"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_card.js",
+   "custom_components/padspan_ha/ws_vacuum.py",
+   "custom_components/padspan_ha/robot_ha.py",
+   "custom_components/padspan_ha/vacuum_run.py",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/vacuum_robot_status",
+   "padspan_ha/vacuum_robot_control",
+   "padspan_ha/robot_vacuum_atlas",
+   "padspan_ha/robot_vacuum_clean"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.vacuum"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "full robot card as a centred dialog or bottom sheet, which asks the robot's status every 3 s",
+   "status, start, pause, dock; start/pause/dock through Valetudo's own control or through the Home Assistant vacuum entity; open in home assistant",
+   "cleaning presets and room picks with go, as on the small card",
+   "on a wall screen the card shows the robovac's controls, presets, map and settings, larger, and nothing of its setup or its results",
+   "only an administrator can use the card (the status and control commands are an administrator's)",
+   "a Valetudo timer due within two hours is named on the card",
+   "the card closes when the route changes or the page goes",
+   "the robot vacuum is a robovac in everything that a person reads (tests/test_says_robovac.py, a text test)"
+  ],
+  "preparation_change": "The robot vacuum views ask their questions in the panel's own dialog, never in the browser's confirm box."
+ },
+ {
+  "id": "P0112",
+  "feature": "New cleans start as: a standing choice on the robovac's card for every clean that PadSpan starts: Vacuum, Mop, Vacuum + mop or Last used",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#The robovac on the Atlas, and its cleaning presets"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_mode.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_card.js",
+   "custom_components/padspan_ha/ws_vacuum.py",
+   "custom_components/padspan_ha/robot_ha.py"
+  ],
+  "commands": [
+   "padspan_ha/vacuum_robot_start_mode_set"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.vacuum"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "new cleans start as row; vacuum/mop and start-mode choice",
+   "PadSpan sets the robovac to that mode just before each new clean; if the mode cannot be set, the clean is not started and the card says why",
+   "Last used, the default, leaves the robovac's mode as it is",
+   "each robovac has its own choice, an administrator's to change"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0113",
+  "feature": "Cleaning presets on the robovac's card: an administrator gives a preset a name and its rooms, Save presets keeps them, and Delete takes one away",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#The robovac on the Atlas, and its cleaning presets"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_works.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_card.js",
+   "custom_components/padspan_ha/robot_presets.py",
+   "custom_components/padspan_ha/ws_vacuum.py",
+   "custom_components/padspan_ha/robot_zones.py"
+  ],
+  "commands": [
+   "padspan_ha/vacuum_robot_set",
+   "padspan_ha/vacuum_robot_status"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.vacuum"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "cleaning presets (full house, named groups); full house and room group presets",
+   "the rooms are the robovac's own rooms from its map, named after the house's rooms where its map is lined up",
+   "zone clean from padspan rooms: a robovac whose map has no rooms of its own is cleaned as zones drawn from the house's rooms",
+   "a room that the map no longer has by that number is struck through until the preset is set up again",
+   "without any room cleaning the robovac cleans Full house only, and the card says so",
+   "Save and Delete send the whole list as vacuum_robot_set with presets (robovac_works.js lines 343 and 402; ws_vacuum.py lines 887 and 918); the inventories' text for vacuum_robot_set does not name the presets field"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0114",
+  "feature": "A robovac that cleans rooms through Home Assistant's own room cleaning: its presets are the house's rooms that are also areas, and the card ties the robovac's rooms to those areas after a confirm",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#The robovac on the Atlas, and its cleaning presets"
+  ],
+  "files": [
+   "custom_components/padspan_ha/ws_robot_areas.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_works.js",
+   "custom_components/padspan_ha/robot_presets.py",
+   "custom_components/padspan_ha/robot_ha.py"
+  ],
+  "commands": [
+   "padspan_ha/robot_area_map"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "tie robot rooms to ha areas; area ties to ha; confirm before write: robot_area_map writes the ties into the vacuum entity only after someone confirms them",
+   "clean by home assistant area; clean as home assistant areas with proposed ties; rooms tied to areas warning",
+   "PadSpan asks once before the first clean that way",
+   "a room tied to the robovac that is no longer on its map refuses the clean with nothing sent",
+   "What works with this robovac says how many rooms are tied and names those that are not"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0115",
+  "feature": "How PadSpan reaches the robovac, and What works with this robovac: pick a robovac from Home Assistant or give a Valetudo address, and read a tick, an arrow or a cross for each feature",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#A robovac through Home Assistant"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_works.js",
+   "custom_components/padspan_ha/robot_ha.py",
+   "custom_components/padspan_ha/ws_vacuum.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_card.js"
+  ],
+  "commands": [
+   "padspan_ha/vacuum_robot_set",
+   "padspan_ha/vacuum_robot_status"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.vacuum",
+   "padspan_ha.vacuum_auth"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "robovac reach through ha; reach picker; pick the robovac; robot picker in mapping import",
+   "the list says how far PadSpan goes with each robovac: room location runs, map and live place, or card only",
+   "valetudo over mqtt detection: the card offers the robovac's own address in one tap",
+   "what works with this robovac: Start, Pause and Dock; its map as a floor plan; the robovac on the maps; room location runs; Find mistakes; Wi-Fi at each stop and while it cleans",
+   "a robovac with an address always goes by its address; its Valetudo user and password are kept apart",
+   "Change on the card picks another robovac; Open its card works also when the robovac is not drawn",
+   "re-fit map link; untested-kind ok before first run",
+   "the address guard for a fetched robot address (tests/test_fetch_address_guard.py)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0116",
+  "feature": "The robovac's map on its card: Robovac, House or Both, read again every 10 seconds while the card is open",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#The robovac's map and its own settings, on its card"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_own.js",
+   "custom_components/padspan_ha/ws_vacuum.py",
+   "custom_components/padspan_ha/robot_dreame.py",
+   "custom_components/padspan_ha/vacuum_import.py"
+  ],
+  "commands": [
+   "padspan_ha/vacuum_robot_status"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "robot/house/both map: Robovac shows its rooms in soft colours with its dock and where it is; House shows the floor plan's rooms; Both shows the robovac's floor and walls under the house's rooms",
+   "PadSpan draws the map itself where the integration serves the map's data; else the map camera's picture",
+   "each browser remembers the last choice (padspan_ha.robot_map_view)",
+   "robovac card state, battery, rooms and map drawing; map frame change detection"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0117",
+  "feature": "The robovac's own settings on its card: every setting that its Home Assistant integration has, grouped by topic, each with a control that works",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#The robovac's map and its own settings, on its card"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_own.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_card.js"
+  ],
+  "commands": [
+   "padspan_ha/vacuum_robot_status"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "grouped robot settings with controls: Cleaning settings, Sound, Do not disturb, Maintenance and Other",
+   "a list, an On or Off switch, a number with Set, a time, or Press for a button; each shows its state in Home Assistant now",
+   "a change goes straight to the robovac through a Home Assistant service call",
+   "setup asks: a button that resets or deletes something asks first, and so does choosing another of the robovac's maps",
+   "the open group is kept in the browser (padspan_ha.robot_settings_group)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0118",
+  "feature": "In 3D, on the robovac's card: Build furniture from its map, and a switch for the photos of what the robovac finds on the floor",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#The robovac's map and its own settings, on its card",
+   "17-furnish.md#Furniture from the robovac's map"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_own.js",
+   "custom_components/padspan_ha/robot_furnish.py",
+   "custom_components/padspan_ha/robot_floors.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_card.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set",
+   "padspan_ha/house3d_robot_floors"
+  ],
+  "settings": [
+   "robot_build_furniture",
+   "robot_build_rugs"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "in 3d build furniture and floors; robot card: build furniture block and what arrived; its number is how many pieces it would place",
+   "Build furniture from its map opens Mapping, Furnish with the robovac's map under the house (PadSpan Pro and Live Aboard on)",
+   "obstacle photo switch: Photos of what it finds, for each floor's colour switches them on or off on the robovac itself",
+   "furniture from the robot map in furnish, rugs, doorways from the robot's drive paths, place all plain ones, and floors from the robot: the live-aboard area holds these Furnish features",
+   "floor material from robot photos (house3d_robot_floors, an administrator's command that stores nothing)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0119",
+  "feature": "Set up, step 1, Map this floor: the card sends the robovac to map the floor that it sits on, shows how much floor it has covered, and says whether the map was saved",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#A robovac through Home Assistant"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_setup.js",
+   "custom_components/padspan_ha/ws_robot_setup.py",
+   "custom_components/padspan_ha/robot_dreame.py",
+   "custom_components/padspan_ha/robot_lineup.py"
+  ],
+  "commands": [
+   "padspan_ha/robot_setup",
+   "padspan_ha/vacuum_robot_status"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.vacuum"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "map the floor with progress; map this floor with fast mapping",
+   "next-step guidance: each step shows a tick once done and an arrow when it is next, and the card names the next step at the top",
+   "it goes only while the robovac charges on its dock with at least 40 % battery; the card says why it cannot before a press",
+   "Map again asks first, and says whether the saved map is backed up on the robovac",
+   "while the robovac maps over a lined-up map, PadSpan lines the new map up from its dock",
+   "when the robovac shows another map, step 1 offers Restore from its copy first",
+   "the Beacon program can stop at a spot or two while it maps",
+   "an administrator's step, for a Dreame-family robovac; valetudo variant of the Set up flow"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0120",
+  "feature": "Set up, step 2, Line it up with your floor: PadSpan fits the robovac's saved map to every floor with rooms, links it at once when it is sure, with Undo, or shows the fit and waits for Link it",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#A robovac through Home Assistant"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_setup.js",
+   "custom_components/padspan_ha/robot_lineup.py",
+   "custom_components/padspan_ha/ws_robot_setup.py",
+   "custom_components/padspan_ha/vacuum_import.py"
+  ],
+  "commands": [
+   "padspan_ha/robot_setup"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.vacuum",
+   "padspan_ha.maps",
+   "padspan_ha.fabric"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "automatic or suggested line-up with link it and undo; guided line-up of the robot map; undo automatic line-up",
+   "make a floor from the robot map: Make this floor from the robovac's map, for a house with no rooms drawn",
+   "the step waits until the robovac has saved a map",
+   "after Map this floor, PadSpan does this step by itself once the robovac is back on its dock",
+   "the house's rooms are never changed, and nothing goes into calibration",
+   "seed floor reached from the saved robot map: the Beacon program learns the floor that the robovac reaches",
+   "the mapping row 'The robovac's map on a floor that has rooms...' holds the line-up by hand in Mapping"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0121",
+  "feature": "Set up, step 3, Name the rooms from your floor plan: each of the robovac's rooms gets the name of the house's room that it lies in, with splits along a wall and merges, after one question",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#A robovac through Home Assistant"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_setup.js",
+   "custom_components/padspan_ha/robot_names.py",
+   "custom_components/padspan_ha/robot_dreame.py",
+   "custom_components/padspan_ha/robot_valetudo_names.py",
+   "custom_components/padspan_ha/ws_robot_setup.py"
+  ],
+  "commands": [
+   "padspan_ha/robot_setup"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "name the robot rooms from the floor plan (rename, split, merge); name robot rooms from padspan rooms",
+   "robot_names.py gives one of four answers for each robot room: one, split, several or none",
+   "split a robot room along a wall; merge robot rooms in the same padspan room; two or more in one room are named Kitchen, Kitchen 2, largest first",
+   "one question says each split, each merge and how many rooms get a name before anything is sent; each split and merge is read back on the robovac's map",
+   "name rooms on a valetudo robot; split and join valetudo rooms, through the REST driver",
+   "the list waits until PadSpan has checked that the map still sits where it was lined up"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0122",
+  "feature": "Set up, step 4, Back up its map: PadSpan backs the saved map up on the robovac, Back up now does it at any time, and the card restores the copy when the robovac shows another map",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#A robovac through Home Assistant"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_setup.js",
+   "custom_components/padspan_ha/robot_dreame.py",
+   "custom_components/padspan_ha/ws_robot_setup.py"
+  ],
+  "commands": [
+   "padspan_ha/robot_setup"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "back up and restore the saved map; back up and restore robot map",
+   "the card shows the date of the copy that the robovac made",
+   "Restore asks first; the robovac stays on its dock while it does"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0123",
+  "feature": "Room location runs from the robovac's card: Start a run sends the robovac to spots in every room or in one room, PadSpan listens to the beacon on it at each spot, and Stop and Undo this run end and reverse it",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Room location runs with the robovac"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_card.js",
+   "custom_components/padspan_ha/vacuum_run.py",
+   "custom_components/padspan_ha/vacuum_sampler.py",
+   "custom_components/padspan_ha/ws_vacuum.py",
+   "custom_components/padspan_ha/vacuum_import.py"
+  ],
+  "commands": [
+   "padspan_ha/vacuum_run_start",
+   "padspan_ha/vacuum_run_stop",
+   "padspan_ha/vacuum_run_undo",
+   "padspan_ha/vacuum_run_confirm",
+   "padspan_ha/vacuum_robot_status"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.vacuum",
+   "padspan_ha.calibration"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "room location run start and stop; room location run start with refusals; robot room-location run planning: spots about 1.5 m apart, at least 40 cm from the walls, never in a no-go area",
+   "the robovac stands about 20 s at each spot; room location run stops collect every packet of the tag per receiver",
+   "calibration is backed up before each run; map-changed refusal before a run",
+   "undo a run, with its measured accuracy effect: held-out accuracy before and after a run",
+   "last run summary with why it ended; run history on the card; each earlier run has its own Undo",
+   "held-back spots offered to add (Add them, vacuum_run_confirm), for runs of earlier versions",
+   "the run ends when the robovac heads home by itself, someone takes it over, its battery drops below 20 %, or after two hours; robot silent detection",
+   "a run that was going at a restart is over, and its points stay",
+   "one engine per robot; patrol voice warning and off switch for robots that reach a spot in their camera patrol",
+   "valetudo robot state and map reads through REST"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0124",
+  "feature": "Calibration from the robovac: a slider with Off, Light, Medium and Heavy sets how much each run and each Beacon reading adds to calibration, with Apply to earlier runs and an undo",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Room location runs with the robovac"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_card.js",
+   "custom_components/padspan_ha/vacuum_use.py",
+   "custom_components/padspan_ha/ws_vacuum.py"
+  ],
+  "commands": [
+   "padspan_ha/vacuum_robot_level_set",
+   "padspan_ha/vacuum_robot_use_apply"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.vacuum",
+   "padspan_ha.calibration"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "robot calibration weight slider (off, light, medium, heavy); nothing is picked before the first run",
+   "apply or undo earlier runs by level, in one step, after a backup; or leave them as they are",
+   "repeat-visit spot sharing: visits to one spot share one spot weight",
+   "a new point never changes a point that is already there",
+   "the robovac's points count as PadSpan's own, and only a run's Undo removes them"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0125",
+  "feature": "If the tag falls off the robovac: the card shows Beacon fell off on last run, the robovac button on the Atlas flashes, the alert phones are told once, and It's back on clears it",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#The Beacon improvement program",
+   "09-setup-the-map.md#Room location runs with the robovac"
+  ],
+  "files": [
+   "custom_components/padspan_ha/vacuum_use.py",
+   "custom_components/padspan_ha/robot_beacon.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_beacon_line.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_atlas.js",
+   "custom_components/padspan_ha/vacuum_run.py"
+  ],
+  "commands": [
+   "padspan_ha/robot_vacuum_clean",
+   "padspan_ha/robot_vacuum_atlas"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.robot_beacon"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "tag fell-off detection; tag-came-off detection (beacon_off) in a run; tag fell off alarm; fell-off beacon alarm and 'it's back on'",
+   "the readings from after the last one known to be good are left out, and no more stops are made until the tag is back",
+   "PadSpan counts the tag as on the robovac and asks nothing; tag-on judgement",
+   "when the same clean's readings clearly follow the robovac again, the alarm clears by itself",
+   "the phone notice goes through the Follow alert targets; the home-assistant area holds where an alert goes"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0126",
+  "feature": "Find mistakes: a card that lists the receivers whose place on the map is worth a look, from what the runs already stored, each with a link to its placement",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Room location runs with the robovac"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_findings.js",
+   "custom_components/padspan_ha/vacuum_findings.py",
+   "custom_components/padspan_ha/ws_vacuum.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_card.js"
+  ],
+  "commands": [
+   "padspan_ha/vacuum_findings"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "robovac find mistakes card; find mistakes entry on the full card; open receiver placement link (to Mapping)",
+   "a receiver needs to be heard at six spots or more, spread over 3 m and lying round it; the others are listed as not enough readings",
+   "it never moves anything, and it names the same receivers as the Cleanup card",
+   "the calibration row for the Cleanup card holds the review of suspected bad points and receivers"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0127",
+  "feature": "The Beacon improvement program: with its switch on, the robovac stops for 90 seconds at a spot during an ordinary clean so that PadSpan can check where it places the tag on it",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#The Beacon improvement program"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_beacon.js",
+   "custom_components/padspan_ha/robot_beacon.py",
+   "custom_components/padspan_ha/robot_beacon_plan.py",
+   "custom_components/padspan_ha/vacuum_sampler.py",
+   "custom_components/padspan_ha/ws_robot_beacon.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_setup.js"
+  ],
+  "commands": [
+   "padspan_ha/robot_beacon_set",
+   "padspan_ha/vacuum_robot_status"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.robot_beacon",
+   "padspan_ha.robot_beacon_records"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "beacon program switch, off on every house until an administrator turns it on; the card says what is missing: the live position, the tag, or the dock on the map",
+   "beacon improvement program: pauses during a clean to read the tag; beacon pauses at chosen spots, with the robovac's own Pause; beacon 90 s readings",
+   "30 percent pause budget; pause counts and added-time percent; gates deciding when a beacon pause happens; survey cells and reference cell growth",
+   "which cleans: only cleans that PadSpan starts, unless Also pause cleans started outside PadSpan is on (outside-clean adoption); never during a room location run",
+   "sweeping only: a clean that mops makes no stops (the mop switch of robot_beacon_set)",
+   "the robovac is never left paused: restart recovery of an open pause; it is resumed on a low battery, a switch-off, an unload or a restart",
+   "the program turns itself off when the robovac did not carry on with the same clean, and says why",
+   "beacon status block on the robot card: This clean so far or Last clean, with the readings, the added time and why a clean made none",
+   "the same switch is step 5 of Set up"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0128",
+  "feature": "Beacon readings, for anyone at the screen: Skip this reading, Bypass beacon improvement program, Turn back on and Resume, on the robovac's card and on the Atlas's small card",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#The Beacon improvement program"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_beacon_line.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_atlas.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_beacon.js",
+   "custom_components/padspan_ha/ws_robot_atlas.py",
+   "custom_components/padspan_ha/robot_beacon.py"
+  ],
+  "commands": [
+   "padspan_ha/robot_vacuum_clean",
+   "padspan_ha/robot_vacuum_atlas"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "beacon reading line with skip: Pausing for a beacon reading (2 of 3), with the seconds left and the room",
+   "skip and bypass buttons; bypass buttons; skip, bypass, turn back on",
+   "stuck reading resume; stuck line with resume: Resume sends the robovac's Start only while it is still paused",
+   "beacon program actions from the card go through robot_vacuum_clean, which is open to every logged-in user",
+   "on a wall screen the card shows the line without the button",
+   "beacon improvement program pause and resume in the drivers (pause_resume)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0129",
+  "feature": "The robovac's tag at rest: a scoreboard of the right floor and the right room at the survey spots, with Show the results map",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#The Beacon improvement program"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_beacon.js",
+   "custom_components/padspan_ha/robot_beacon_score.py",
+   "custom_components/padspan_ha/ws_robot_beacon.py"
+  ],
+  "commands": [
+   "padspan_ha/robot_beacon_results"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.robot_beacon_records"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "results scoreboard and map; beacon improvement program scoreboard with Wilson intervals, the typical error and the distance that 3 in 4 lie within, one line per room",
+   "survey spots are a fixed set, about one per 5 square metres of each room, that nothing is tuned on",
+   "the results map: green for the right room, amber for the wrong room on the right floor, red for the wrong floor, grey for not visited; a bigger dot is a bigger error",
+   "truncation and settling results; dock readings and drift; location truth robovac checks use the same scores"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0130",
+  "feature": "Each clean's readings on the robovac's card: how many became calibration points and why the others did not, with Undo, and Look for points in earlier cleans with Add its points",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#The Beacon improvement program"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_beacon.js",
+   "custom_components/padspan_ha/robot_beacon.py",
+   "custom_components/padspan_ha/ws_robot_beacon.py",
+   "custom_components/padspan_ha/vacuum_use.py"
+  ],
+  "commands": [
+   "padspan_ha/robot_beacon_undo",
+   "padspan_ha/robot_beacon_earlier"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.robot_beacon_records",
+   "padspan_ha.calibration"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "points per clean with undo; points block on the robot card (why each reading did or did not become a point)",
+   "undo a clean's points: exactly those labelled as its own",
+   "earlier cleans add its points; add points from earlier cleans button: earlier cleans judged again by today's rules, and nothing is added until a press",
+   "points by slider and undo: with the slider on Light, Medium or Heavy the readings add points, after a backup, never at a survey spot",
+   "points added to calibration as a clean goes, so a clean cut short keeps them",
+   "natural stills: on Heavy, the moments when the robovac stood still by itself add points too",
+   "a spot takes three visits at most"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0131",
+  "feature": "What the Beacon program records by itself: a 2-minute reading at the dock at 03:00 each night, a minute at the dock after a clean, the robovac's track, and Download the readings saves it all as one file",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "09-setup-the-map.md#The Beacon improvement program"
+  ],
+  "files": [
+   "custom_components/padspan_ha/robot_beacon.py",
+   "custom_components/padspan_ha/robot_beacon_score.py",
+   "custom_components/padspan_ha/robot_beacon_store.py",
+   "custom_components/padspan_ha/robot_signal.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_beacon.js",
+   "custom_components/padspan_ha/ws_robot_beacon.py"
+  ],
+  "commands": [
+   "padspan_ha/robot_beacon_export"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.robot_beacon_records"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "nightly dock reading at 03:00, only after the robovac has charged there for 30 minutes; nightly and after-clean dock reading",
+   "robot beacon outings; outing history",
+   "download readings: robot_beacon_export gives the readings a month at a time, in pages",
+   "everything is kept only on this Home Assistant, and nothing is sent anywhere",
+   "the opt-in usage report counts readings made, resumed, skipped and bypassed (tests/test_robot_beacon_counters.py)",
+   "signal map evidence: the presence area's signal map reads these records"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0132",
+  "feature": "Tighten PadSpan's guesses: two switches on the robovac's card, Decide the room's floor on its own and Correct guesses room by room, with one line per room, Go back to the previous corrections and Undo",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#Tighten PadSpan's guesses"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_tighten.js",
+   "custom_components/padspan_ha/robot_tighten.py",
+   "custom_components/padspan_ha/robot_beacon_tighten.py",
+   "custom_components/padspan_ha/ws_robot_tighten.py"
+  ],
+  "commands": [
+   "padspan_ha/robot_tighten_status",
+   "padspan_ha/robot_tighten_set",
+   "padspan_ha/robot_tighten_rollback",
+   "padspan_ha/robot_tighten_undo"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.robot_beacon_tighten"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "tighten guesses by robovac readings; both switches are off until turned on, and neither changes a calibration point",
+   "decide the room's floor on its own: a move to another floor only when that floor leads by 8 dB for two readings, and back under 4 dB; the same switch is in Settings, Tracking",
+   "room corrections from robot stops (off by default, with undo): at most 2.5 m, less near the room's walls; from 4 readings at 3 spots over 2 cleans or more",
+   "held-back rooms: a room whose new readings got worse is held back until they recover",
+   "per-room status lines; the effect on readings that the corrections had never seen",
+   "go back to previous corrections; undo turns both switches off and archives every correction",
+   "the corrections move every device that PadSpan places in that room"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0133",
+  "feature": "What the robovac found: a list on the robovac's card of what looks wrong, in plain words with How sure, each with Show me and Ignore, door questions, and Changed from here with Undo",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#What the robovac found"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_found.js",
+   "custom_components/padspan_ha/vacuum_findings.py",
+   "custom_components/padspan_ha/ws_vacuum.py"
+  ],
+  "commands": [
+   "padspan_ha/vacuum_findings",
+   "padspan_ha/vacuum_found_act"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric",
+   "padspan_ha.vacuum"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "what the robot found: placement, operation, doors, mapping, calibration groups",
+   "receivers: one placed wrongly, far weaker than its distance allows, or that never hears the tag near it; floor with no room; calibration points named for another room",
+   "door and open-space questions: Door, usually open; Door, usually closed; Open space; A wall, leave it; Not sure, ask later",
+   "answers to door questions that cut or open walls, with undo, after a backup; rooms are never merged by themselves",
+   "ignore, put off, answer or apply a robot finding (vacuum_found_act); undo a finding, newest first for one wall",
+   "Open Cleanup goes to the Cleanup card; the links go to the calibration and maps views"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0134",
+  "feature": "If the robovac stops with an error in a clean that PadSpan started, PadSpan sends it home, at most twice, and both cards say where it stopped and what came of it",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "09-setup-the-map.md#The robovac on the Atlas, and its cleaning presets"
+  ],
+  "files": [
+   "custom_components/padspan_ha/robot_home.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_beacon.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_atlas.js",
+   "custom_components/padspan_ha/ws_vacuum.py"
+  ],
+  "commands": [
+   "padspan_ha/vacuum_robot_home_set"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.vacuum"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "robot returns home on an error that lasts half a minute; a second send if it only stands paused, never a third",
+   "home on error switch: Also for cleans started outside PadSpan, off until an administrator turns it on",
+   "a robovac that someone has just paused is left to them; after a restart PadSpan only says that it stands",
+   "the message names a room once the robovac's map is linked"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0135",
+  "feature": "The robovac's Wi-Fi: a reading at each run spot, and Collect Wi-Fi while it cleans on its card, kept for the Wi-Fi coverage map and for other integrations",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "09-setup-the-map.md#Room location runs with the robovac"
+  ],
+  "files": [
+   "custom_components/padspan_ha/vacuum_moving.py",
+   "custom_components/padspan_ha/vacuum_run.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_card.js",
+   "custom_components/padspan_ha/ws_vacuum.py"
+  ],
+  "commands": [
+   "padspan_ha/vacuum_robot_set",
+   "padspan_ha/robot_wifi_readings"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.vacuum"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "wi-fi collection toggle (the wifi_moving field of vacuum_robot_set), off until turned on",
+   "robot wi-fi while it cleans: a reading with the robovac's position about every 5 s, each a tenth of a standing one; nothing while it is docked or during a run",
+   "wi-fi readings at each spot; the last 2,000 spot readings and the last 5,000 moving ones",
+   "robot wi-fi readings contract, version 1: robot_wifi_readings is an administrator's command for other integrations; no panel file calls it; wi-fi snapshot for unifi utopia",
+   "the Wi-Fi coverage screen that draws them belongs to the diagnose area"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0136",
+  "feature": "More than one robovac: up to five in one house, each with its own card, link, presets, tag and runs, a row of tabs with their names, Add another robovac and Remove this robovac",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "09-setup-the-map.md#More than one robovac"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_fleet.js",
+   "custom_components/padspan_ha/robot_fleet.py",
+   "custom_components/padspan_ha/ws_robot_fleet.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_card.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/robovac_atlas.js"
+  ],
+  "commands": [
+   "padspan_ha/robot_fleet",
+   "padspan_ha/robot_fleet_add",
+   "padspan_ha/robot_fleet_remove"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.vacuum",
+   "padspan_ha.vacuum.fleet"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "several robovacs in one house; robot tabs on the full card, on the Atlas's small card and in Mapping's import",
+   "add and remove a robovac: one of Home Assistant's vacuums, or the address of a robovac that runs Valetudo",
+   "each request names its robot; a request that names none is robot 1's",
+   "the last used robot per browser (padspan_robot_last)",
+   "Remove asks first; the first robovac is never removed this way",
+   "with one robovac nothing changes: no tabs",
+   "one Robot vacuum add-on or PadSpan Pro covers all of them"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0137",
+  "feature": "Robovacs that PadSpan drives: one that runs Valetudo at its own address, the Dreame family through Home Assistant, and any other Home Assistant vacuum for the card alone",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "09-setup-the-map.md#A robovac through Home Assistant"
+  ],
+  "files": [
+   "custom_components/padspan_ha/robot_ha.py",
+   "custom_components/padspan_ha/robot_dreame.py",
+   "custom_components/padspan_ha/vacuum_run.py",
+   "custom_components/padspan_ha/vacuum_import.py"
+  ],
+  "commands": [
+   "padspan_ha/vacuum_robot_status",
+   "padspan_ha/vacuum_robot_control"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "robot vacuum card for any ha vacuum: status, battery, start, pause, dock; clean progress and area from sensors",
+   "dreame and mova robot support: status, battery, pause, dock; clean own rooms and padspan rooms as zones; room location runs by go-to; camera patrol warning; dreame robot card rows and notes",
+   "Valetudo through its REST interface, with no Home Assistant vacuum entity and no MQTT",
+   "every supported robot gets the same logic: groups and rooms through Home Assistant's vacuum.clean_area (tests/test_robot_parity.py)",
+   "a robot that has sent nothing new for a few minutes while Home Assistant says that it moves is shown as not answering"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0138",
+  "feature": "Robovacs that the manual calls not yet tried on a real robovac: a Xiaomi robovac through Xiaomi Miio and a Roborock cleaned as zones, with room location runs, and a Shark robovac cleaned by its own room names",
+  "status": "unknown",
+  "phase": 3,
+  "manual": [
+   "09-setup-the-map.md#A robovac through Home Assistant",
+   "09-setup-the-map.md#The robovac on the Atlas, and its cleaning presets"
+  ],
+  "files": [
+   "custom_components/padspan_ha/robot_zones.py",
+   "custom_components/padspan_ha/robot_presets.py",
+   "custom_components/padspan_ha/robot_ha.py"
+  ],
+  "commands": [
+   "padspan_ha/robot_vacuum_clean",
+   "padspan_ha/vacuum_run_start"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "zone cleaning on xiaomi and roborock v1: zones and go-to spots on a map from the Xiaomi Cloud Map Extractor camera, lined up with the floor",
+   "room location runs on those robots",
+   "shark room cleaning: only names in title case are offered",
+   "before each clean PadSpan checks that the dock is still where it was"
+  ],
+  "preparation_change": "",
+  "decision": "Carried as the legacy code has it, with no promise that it works."
+ }
+]

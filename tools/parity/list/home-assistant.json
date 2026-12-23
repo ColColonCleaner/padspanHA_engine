@@ -1,0 +1,2903 @@
+[
+ {
+  "id": "P0284",
+  "feature": "Stored emergency alarms and leak sensor choices: each latched leak, smoke, gas or CO alarm with its start and end time, the sensors marked Not a leak sensor, and the sensors counted as leak sensors by choice",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "13-alerts.md#Leak, smoke, gas and CO alarms: the emergency latch",
+   "13-alerts.md#Rain sensors are not leaks"
+  ],
+  "files": [
+   "custom_components/padspan_ha/flood_latch.py",
+   "custom_components/padspan_ha/settings_store.py",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_get",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "flood_latches",
+   "leak_not_sensors",
+   "leak_count_anyway"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "flood_latches holds one record for each sensor that latched, by entity ID: triggered_at and expires_at in seconds since 1970, end_said, notified, the sensor's device_class and name, and held and still_said for an alarm kept past its 2 days",
+   "leak_not_sensors holds the moisture sensors that an administrator marked Not a leak sensor",
+   "leak_count_anyway holds the moisture sensors that an administrator counts as leak sensors against the automatic rules",
+   "the three keys are in the settings store, and the save command does not accept them directly: a latch comes from a sensor, and a choice comes through the write-only key leak_sensor_choice",
+   "every settings_get answer carries the latches, so each screen reads them with no command of its own",
+   "the records stay over a restart, so an alarm that ended while Home Assistant was off gets its notice at the next start",
+   "a deleted sensor loses its record, and a renamed sensor's record and leak choice move to the new entity ID"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0285",
+  "feature": "Stored waiting messages of Tell a person: a message for a person who is out is kept until it is delivered, cancelled or 12 hours old",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "13-alerts.md#Tell a person"
+  ],
+  "files": [
+   "custom_components/padspan_ha/tell.py"
+  ],
+  "commands": [
+   "padspan_ha/tell_status",
+   "padspan_ha/tell_cancel"
+  ],
+  "settings": [
+   "tell_enabled"
+  ],
+  "stores": [
+   "padspan_ha.tell"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "held messages: only a message that waits is written to disk, in padspan_ha.tell",
+   "a message said or sent at once is never written to disk by PadSpan",
+   "at most 5 messages wait for one person, and 20 in all",
+   "the text is deleted at delivery, at Cancel, after 12 hours, when Tell a person is switched off, when the licence lapses, and at a factory reset",
+   "the store is in Home Assistant's own full backup and never in a PadSpan backup"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0286",
+  "feature": "Add PadSpan HA from Settings, Devices & services: one confirm step with no fields, and only one PadSpan in one Home Assistant",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "03-install-update-uninstall.md#Install",
+   "04-first-room.md#1. Install PadSpan"
+  ],
+  "files": [
+   "custom_components/padspan_ha/config_flow.py",
+   "custom_components/padspan_ha/strings.json",
+   "custom_components/padspan_ha/manifest.json"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "add padspan from settings, devices and services",
+   "one instance only: a second try ends with already_configured",
+   "the form has no field and only confirms the setup; the entry holds cloud off, an empty hub URL, an empty API key and a scan interval that no code uses for the poll",
+   "there is no options flow, by design: the poll interval is the panel setting presence_poll_interval_s",
+   "an error in the step ends the flow with the reason unknown and writes the cause to the log",
+   "config flow text: the step and the abort reasons come from strings.json and from one translation file for each of 11 languages",
+   "manifest.json: domain padspan_ha, config_flow true, single_config_entry, iot_class local_polling, the requirement numpy>=1.26.0"
+  ],
+  "preparation_change": "manifest.json lists numpy>=1.26.0, which Home Assistant's own pin satisfies."
+ },
+ {
+  "id": "P0287",
+  "feature": "PadSpan starts with Home Assistant: the stores load in two groups, the websocket commands, the panel and the actions register, the Bluetooth feed starts, and the five entity platforms load",
+  "status": "works",
+  "phase": 2,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/__init__.py",
+   "custom_components/padspan_ha/coordinator.py"
+  ],
+  "commands": [],
+  "settings": [
+   "room_tag_map",
+   "bright_reveal_presence",
+   "espresense_mqtt_enabled",
+   "tasmota_ble_enabled"
+  ],
+  "stores": [
+   "padspan_ha.settings",
+   "padspan_ha.maps",
+   "padspan_ha.model",
+   "padspan_ha.fabric"
+  ],
+  "entities": [],
+  "services": [
+   "set_room_tag_map",
+   "dump_devices",
+   "restart",
+   "wled_on",
+   "wled_off",
+   "reload_screens",
+   "announce",
+   "capture_start",
+   "capture_stop",
+   "capture_mark",
+   "house_import",
+   "models_import"
+  ],
+  "details": [
+   "integration load and boot order: async_setup once for each Home Assistant start, then async_setup_entry for the one config entry",
+   "critical stores first (settings, maps, model with the fabric), because the entities need them; the other stores load in the background (labels, alerts, movement, lost and found, forensics, capture, adaptive, calibration, traceback, tags, WLED looks, the robot vacuum, then the device registry)",
+   "one store that cannot be read does not stop the others, and the log names it",
+   "startup migrations in the background task: the photo placement repair, the redraw of each plan's pins from the metres, the strip of ignored devices, the move of Live Aboard heights, and the PadSpan ID on old alert settings",
+   "the websocket commands and the sidebar panel register also when no config entry exists yet",
+   "entity platforms sensor, binary_sensor, device_tracker, light, button; a Bright build has none and keeps the presence poll alive with a listener",
+   "the first presence refresh waits 8 s at most, so a slow Bluetooth start does not hold the setup",
+   "feature listeners start: the update check, the usage report, forensics, area rename, the emergency latch, the rain sensor, the emergency lighting test, Zigbee duplicates, Live Aboard people, Vacation Mode, Energy and the WLED exact look",
+   "the saved room tag map is put back into the coordinator at each start",
+   "the live feeds (Bluetooth, tag scans, ESPresense MQTT, Tasmota BLE) start once, and start again after a reload",
+   "the start time of this Home Assistant process is kept, so a restored motion sensor does not read as motion"
+  ],
+  "preparation_change": "Each plan's pins are redrawn from the metres at each start, each ignored device is stripped at each start, and the button platform and the actions restart, capture_start, capture_stop, capture_mark, house_import and models_import are the fork's."
+ },
+ {
+  "id": "P0288",
+  "feature": "PadSpan unloads and reloads with no Home Assistant restart: each listener stops, each store writes what it holds, and a reload brings the live feeds back",
+  "status": "works",
+  "phase": 2,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/__init__.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "entity platforms unload",
+   "feature listeners stop: update check, usage report, forensics, area rename, emergency latch, rain sensor, emergency lighting test, Live Aboard people, Zigbee duplicates, Vacation Mode, Energy, WLED exact look, power teams",
+   "a robot vacuum's room location run ends and the robot goes home, and a Beacon program reading resumes the robot, before the stores go",
+   "the presence coordinator, the tag listener, the Tasmota and ESPresense subscribers and the Bluetooth callbacks stop",
+   "flush on unload: forensics sessions, adaptive learning, object history, the device registry and traceback go to disk, and a running RSSI capture closes with the reason unload",
+   "the panel registration flag clears, so the next load serves the current build to the browser",
+   "a mark _live_feeds_stopped makes the next setup start the live feeds again, because they otherwise start once for each Home Assistant start",
+   "known gap that a test records as an expected failure: with the usage report on, an unload leaves a counter save scheduled up to 120 s ahead"
+  ],
+  "preparation_change": "Adaptive learning's unsaved observations are written at unload."
+ },
+ {
+  "id": "P0289",
+  "feature": "Manage, Data: the Reload Integration button, which reloads PadSpan's config entry after a second click",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/manage.js",
+   "custom_components/padspan_ha/websocket.py",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/integration_reload"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "reload integration: administrator only, and the answer gives the count of reloaded entries",
+   "the button asks once more before it sends, and a toast says Integration reloaded (1 entry)",
+   "the same reload is the action padspan_ha.restart and the Restart button on the PadSpan device"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0290",
+  "feature": "A Home Assistant stop loses no history: Forensics sessions, Traceback frames and adaptive learning go to disk when Home Assistant stops",
+  "status": "works",
+  "phase": 2,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/__init__.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [
+   "padspan_ha.forensics",
+   "padspan_ha.traceback_segments",
+   "padspan_ha.adaptive"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "flush of forensics, traceback and adaptive learning on stop",
+   "Home Assistant does not unload an integration at a stop, so a listener for the stop event does the write",
+   "nothing is written for adaptive learning when the coordinator counts no unsaved observation, and never before the store has loaded",
+   "no lost forensics sessions on restart (up to 5 minutes before), no lost traceback tail on restart (up to 30 s before)"
+  ],
+  "preparation_change": "The adaptive learning write at a stop and at unload is the fork's. Upstream saves after every 20th observation only, so a restart lost up to 19."
+ },
+ {
+  "id": "P0291",
+  "feature": "Delete a PadSpan device from its Home Assistant device page when nothing uses it any more",
+  "status": "works",
+  "phase": 3,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/__init__.py"
+  ],
+  "commands": [],
+  "settings": [
+   "ha_entity_occupancy_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "device deletion rule: Home Assistant shows Delete on a PadSpan device, and PadSpan answers yes or no",
+   "a device whose label still exists is refused, because its entities come back only after a restart",
+   "the occupancy sensor's device is refused only while the occupancy sensor is switched on",
+   "a sub-zone's device is refused while its sub-zone exists",
+   "a receiver's own beacon holds no device, so the old device of a receiver beacon can go",
+   "a removed label or a factory reset otherwise leaves entities that Home Assistant no longer provides, with no way to clear them"
+  ],
+  "preparation_change": "A receiver's own beacon makes no entities, so its label holds no device."
+ },
+ {
+  "id": "P0292",
+  "feature": "When the integration is deleted, each WLED light that PadSpan runs gets its own sync settings back, and one last usage report says that PadSpan was removed",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "03-install-update-uninstall.md#Uninstall"
+  ],
+  "files": [
+   "custom_components/padspan_ha/__init__.py",
+   "custom_components/padspan_ha/wled_exact.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [
+   "padspan_ha.wled_looks"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "wled sync given back on removal: each device switched to PadSpan returns to WLED sync while PadSpan still knows its first settings",
+   "usage report removal notice: sent only with the usage report on, with nothing else in it, and it never stops the removal",
+   "a failure of the give-back writes a warning and the removal goes on"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0293",
+  "feature": "Download diagnostics on the integration's page in Home Assistant: the version, the config entry and the coordinator's status, with each tag key hidden",
+  "status": "works",
+  "phase": 3,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/diagnostics.py",
+   "custom_components/padspan_ha/coordinator.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "download diagnostics button: Home Assistant's own hook async_get_config_entry_diagnostics",
+   "diagnostics download shows coordinator status: the config values, the room tag map, the test-presence flag and the health fields of PadSpanCoordinator",
+   "each object key of the room tag map reads **REDACTED**, because a key can be a Bluetooth address; the rooms and the count for each room stay",
+   "the entry's data and options go out as they are, because the entry holds no credential",
+   "the panel's own Diagnostics screen is another feature, in the diagnose area"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0294",
+  "feature": "A repair in Home Assistant's Settings, Repairs: PadSpan could not confirm a save, when a store's file on disk does not hold what PadSpan saved",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "13-alerts.md#Repairs"
+  ],
+  "files": [
+   "custom_components/padspan_ha/safe_store.py",
+   "custom_components/padspan_ha/strings.json"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "save verification and repair notice: SafeStore watches the Store's write and compares a digest of the file with what was saved",
+   "the issue ID is save_not_written_<store name>, with the translation key save_not_written, one issue for each store",
+   "the issue goes away by itself at the next confirmed save of that store",
+   "the manual says that the issue stays over a restart",
+   "save-not-confirmed repair notice text in strings.json and in each translation file",
+   "wrong-kind store file set aside: a store file that parses and holds the wrong kind of data is kept under another name, and the log says so",
+   "this is the only kind of repair that PadSpan raises"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0295",
+  "feature": "Each named device is one Home Assistant device with PadSpan's name for it, and its entities keep their IDs across a restart and an address change",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#How entities are named"
+  ],
+  "files": [
+   "custom_components/padspan_ha/entity_identity.py",
+   "custom_components/padspan_ha/device_tracker.py",
+   "custom_components/padspan_ha/sensor.py",
+   "custom_components/padspan_ha/__init__.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [
+   "padspan_ha.devices"
+  ],
+  "entities": [
+   "PadSpanDeviceTracker",
+   "PadSpanAreaSensor",
+   "PadSpanDistanceSensor",
+   "PadSpanScannerDistanceSensor"
+  ],
+  "services": [],
+  "details": [
+   "entities exist only for a device with a label, of kind ble, private_ble or ibeacon; an unnamed device gets none",
+   "no home assistant entities for receiver beacons: a receiver's own beacon is an anchor that the panel hides",
+   "the device: identifiers {(padspan_ha, <PadSpan ID, else canonical ID, else address>)}, the name from the label, manufacturer PadSpan HA, model BLE Presence Tracker, model_id the kind, serial_number the PadSpan ID",
+   "the device lists its Bluetooth address as a connection only on Home Assistant 2026.8 or later, so an older Home Assistant does not join it with another integration's device",
+   "entity IDs follow the name: a tag named Car keys gets device_tracker.car_keys, sensor.car_keys_area and sensor.car_keys_distance",
+   "stable entity ids across restart and mac rotation: the unique ID takes the key for an irk:, ibeacon: or entity: key, else the saved PadSpan ID, else the canonical ID, else the key",
+   "no duplicate _2 entities: one label on two keys makes one set of entities, in a fixed order (IRK, then iBeacon, then the rest), and an entity that is already registered under any of the keys keeps that unique ID",
+   "an entity moves to the key with the newest data at each poll, and its unique ID never moves",
+   "entity creation waits up to 60 s for PadSpan's device list, so a device is not named after its address",
+   "an entity that is already on a device stays on it, under an identifier that the device already holds",
+   "a renamed entity is followed by its unique ID",
+   "the entity IDs that the panel and the help print are the ones that Home Assistant makes"
+  ],
+  "preparation_change": "A device that Home Assistant already knows keeps its Home Assistant name, PadSpan's own device never takes an address from another integration's device, two devices that share only a generic beacon name stay two devices, and a receiver's own beacon makes no entities."
+ },
+ {
+  "id": "P0296",
+  "feature": "device_tracker.<device>: a tracker for each named device, whose state is its room, or not_home after the away timeout",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`device_tracker.<device>`"
+  ],
+  "files": [
+   "custom_components/padspan_ha/device_tracker.py",
+   "custom_components/padspan_ha/entity_identity.py",
+   "custom_components/padspan_ha/guest_tags.py"
+  ],
+  "commands": [],
+  "settings": [
+   "ha_entity_tracker_enabled",
+   "away_timeout_m",
+   "thing_away_timeout_h"
+  ],
+  "stores": [],
+  "entities": [
+   "PadSpanDeviceTracker",
+   "padspan_ha__<id>__tracker"
+  ],
+  "services": [],
+  "details": [
+   "device_tracker.<label> entities with room state; the unique ID is padspan_ha__<id>__tracker, with each colon, space and slash of the ID written as _",
+   "state: the room by its Home Assistant name, not_home once the device is unheard for the away timeout, and Home Assistant's own unknown before it has a room",
+   "attributes: address, padspan_id, rssi (empty while away), age_s, user_label, home, last_room",
+   "guest tag attributes, only while the tag is lent: guest_session, guest_name, guest_since, guest_until, guest_off_limits, guest_in_off_limits",
+   "Home Assistant's own attributes: source_type bluetooth_le, and latitude, longitude and gps_accuracy with a GPS origin set",
+   "rssi and age_s stay out of Home Assistant's database",
+   "person link with not_home on timeout: a person in Settings, People takes the tracker",
+   "Things keep their room: with thing_away_timeout_h set, a device that no person carries keeps its last room for those hours",
+   "the entity stays available while the coordinator is healthy, because not_home is a state and not a fault",
+   "the tracker is the device's main entity, so its ID is the device's name with no suffix",
+   "an unticked tracker kind in Manage, HA Entities makes no new tracker"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0297",
+  "feature": "A tracker's latitude and longitude: with a GPS origin set, each named device's position in metres becomes a position on Home Assistant's map",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`device_tracker.<device>`"
+  ],
+  "files": [
+   "custom_components/padspan_ha/geo_bridge.py",
+   "custom_components/padspan_ha/device_tracker.py"
+  ],
+  "commands": [],
+  "settings": [
+   "fabric_origin_lat",
+   "fabric_origin_lon",
+   "fabric_bearing_deg"
+  ],
+  "stores": [],
+  "entities": [
+   "PadSpanDeviceTracker"
+  ],
+  "services": [],
+  "details": [
+   "device_tracker gps position from fabric metres: x_m and y_m, the origin's latitude and longitude, and the compass bearing give latitude and longitude",
+   "gps_accuracy comes from the position confidence (the match's confidence, else the room confidence)",
+   "off unless the origin is set, and empty for a device with no solved position, so no device shows at latitude 0, longitude 0",
+   "latitude, longitude and gps_accuracy are kept in Home Assistant's history, because they draw the tracker's trail",
+   "the settings screen for the origin and the bearing (GPS Bridge) is a row of the mapping area"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0298",
+  "feature": "sensor.<device>_area: a sensor for each named device, whose state is its room, not_home or unknown, with the confidence of the room",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`sensor.<device>_area`",
+   "14-home-assistant-reference.md#Three automations"
+  ],
+  "files": [
+   "custom_components/padspan_ha/sensor.py",
+   "custom_components/padspan_ha/entity_identity.py",
+   "custom_components/padspan_ha/presence_coordinator.py"
+  ],
+  "commands": [],
+  "settings": [
+   "ha_entity_area_enabled",
+   "room_reason_attribute",
+   "positioning_unsure",
+   "hold_last_room_s",
+   "away_timeout_m",
+   "thing_away_timeout_h"
+  ],
+  "stores": [],
+  "entities": [
+   "PadSpanAreaSensor",
+   "padspan_ha__<id>__area"
+  ],
+  "services": [],
+  "details": [
+   "area sensor per labelled device; the unique ID is padspan_ha__<id>__area",
+   "state: the room by its Home Assistant name with its capitals, not_home once away, unknown while it has no room",
+   "attributes: kind (ble, private_ble or ibeacon), address, padspan_id, rssi, age_s, sources, home, last_room, room_confidence, rssi_margin_confidence",
+   "room_unsure, only with Mark a room as unsure when the signal is thin on and only while unsure: few_scanners or far_fingerprint",
+   "ibeacon_uuid, ibeacon_major and ibeacon_minor for an iBeacon",
+   "num_addresses and all_addresses (the first five) for a device whose address changes",
+   "room reason attribute, only with Why This Room (Sensor Attribute) on: votes_won, votes_needed, vote_window, gate_active, current_room_bias, source, positioning, top_room_scores (the three best rooms) and room_held",
+   "rssi, age_s, sources, room_confidence, rssi_margin_confidence, room_unsure and room_reason stay out of Home Assistant's database",
+   "the entity never goes unavailable while the coordinator is healthy",
+   "the manual's first example automation triggers on this sensor's state and on room_confidence above 0.6",
+   "the three blueprints and Lights follow people's manual text build on this sensor"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0299",
+  "feature": "sensor.<device>_distance: the estimated distance in metres from a named device to the receiver that hears it best",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`sensor.<device>_distance`"
+  ],
+  "files": [
+   "custom_components/padspan_ha/sensor.py",
+   "custom_components/padspan_ha/presence_rules.py"
+  ],
+  "commands": [],
+  "settings": [
+   "ha_entity_distance_enabled",
+   "away_timeout_m"
+  ],
+  "stores": [],
+  "entities": [
+   "PadSpanDistanceSensor",
+   "padspan_ha__<id>__distance"
+  ],
+  "services": [],
+  "details": [
+   "distance sensor per labelled device; the unique ID is padspan_ha__<id>__distance",
+   "unit m, state class measurement, one decimal shown",
+   "state: empty while away or with no signal",
+   "attributes: rssi, tx_power, age_s, room; rssi and age_s stay out of Home Assistant's database",
+   "the distance comes from presence_rules.calc_distance, the same function that the MQTT distance topic uses"
+  ],
+  "preparation_change": "Each device has its own strength at 1 m, which the distance uses (a row of the calibration area)."
+ },
+ {
+  "id": "P0300",
+  "feature": "sensor.<device>_distance_<receiver>: the estimated distance in metres from a named device to one receiver, one sensor for each pair",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`sensor.<device>_distance_<receiver>`"
+  ],
+  "files": [
+   "custom_components/padspan_ha/sensor.py",
+   "custom_components/padspan_ha/presence_rules.py"
+  ],
+  "commands": [],
+  "settings": [
+   "ha_entity_scanner_distance_enabled",
+   "away_timeout_m"
+  ],
+  "stores": [],
+  "entities": [
+   "PadSpanScannerDistanceSensor",
+   "padspan_ha__<id>__dist__<receiver>"
+  ],
+  "services": [],
+  "details": [
+   "per-scanner distance sensors; the unique ID is padspan_ha__<id>__dist__<receiver>, with each colon, space and slash written as _",
+   "made the first time that the receiver hears the device",
+   "the name is Distance <the receiver's display name>, and the receiver's source while no name is known",
+   "unit m; state empty while away or while that receiver does not hear the device",
+   "attributes: scanner, rssi, age_s, room (the room that all receivers decide); rssi and age_s stay out of Home Assistant's database",
+   "a new sensor takes the identity of the label's area and distance sensors, so all sit on one device; one that is already registered keeps its unique ID"
+  ],
+  "preparation_change": "The sensor's name shows the receiver's display name. Upstream named it by the scanner's own name, which can hold its address."
+ },
+ {
+  "id": "P0301",
+  "feature": "sensor.padspan_occupancy_occupancy: how many people PadSpan thinks are in the house, worked out every 30 seconds (off unless ticked)",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`sensor.padspan_occupancy_occupancy`",
+   "12-the-screens.md#Occupancy"
+  ],
+  "files": [
+   "custom_components/padspan_ha/sensor.py",
+   "custom_components/padspan_ha/ws_occupancy.py",
+   "custom_components/padspan_ha/__init__.py"
+  ],
+  "commands": [],
+  "settings": [
+   "ha_entity_occupancy_enabled"
+  ],
+  "stores": [],
+  "entities": [
+   "PadSpanOccupancySensor",
+   "padspan_ha__occupancy_estimate"
+  ],
+  "services": [],
+  "details": [
+   "occupancy estimate sensor; the unique ID is padspan_ha__occupancy_estimate, on its own device PadSpan Occupancy (identifier padspan_occupancy, model Occupancy Estimator)",
+   "state: the estimate, with the unit people",
+   "occupancy sensor attributes: minimum, maximum, confidence, known, unknown, people (each with name, room and kind), rooms (each with people, phones, occupancy and motion)",
+   "confidence and rooms stay out of Home Assistant's database",
+   "it has its own coordinator, which runs the estimator every 30 s and keeps the last value when the estimator fails",
+   "made only at a start or a reload with the kind ticked in Manage, HA Entities",
+   "the estimator itself and its screen are rows of the presence area"
+  ],
+  "preparation_change": "A Companion App phone counts as its person in the estimate, also with hybrid counting off."
+ },
+ {
+  "id": "P0302",
+  "feature": "sensor.padspan_<sub-zone>_who: the names of the named devices in a sub-zone such as a bed, a couch or a desk",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`sensor.padspan_<sub-zone>_who`"
+  ],
+  "files": [
+   "custom_components/padspan_ha/sensor.py",
+   "custom_components/padspan_ha/subzones.py"
+  ],
+  "commands": [],
+  "settings": [
+   "subzones_enabled"
+  ],
+  "stores": [
+   "padspan_ha.subzones"
+  ],
+  "entities": [
+   "PadSpanSubzoneWhoSensor",
+   "padspan_ha__subzone__<sub-zone id>__who"
+  ],
+  "services": [],
+  "details": [
+   "sub-zone who sensor; the unique ID is padspan_ha__subzone__<sub-zone id>__who",
+   "state: the names separated by commas, or none, cut at 255 characters",
+   "attributes: people, count, room, floor_id, subzone_id",
+   "one Home Assistant device for each sub-zone: identifier subzone_<id>, name PadSpan <sub-zone name>, model Sub-zone",
+   "none exists unless sub-zones are switched on and one is drawn; a sub-zone added later gets its sensor at the next poll",
+   "with sub-zones switched off the sensor goes unavailable",
+   "enter and leave margins and dwell, and the presence sensor assist, decide who is in (subzones.py); the drawing tool is a row of the mapping area"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0303",
+  "feature": "binary_sensor.padspan_<sub-zone>_occupied: on while any named device is in the sub-zone",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`binary_sensor.padspan_<sub-zone>_occupied`"
+  ],
+  "files": [
+   "custom_components/padspan_ha/binary_sensor.py",
+   "custom_components/padspan_ha/subzones.py",
+   "custom_components/padspan_ha/ws_subzones.py"
+  ],
+  "commands": [
+   "padspan_ha/subzones_list",
+   "padspan_ha/subzone_remove"
+  ],
+  "settings": [
+   "subzones_enabled"
+  ],
+  "stores": [
+   "padspan_ha.subzones"
+  ],
+  "entities": [
+   "PadSpanSubzoneOccupied",
+   "padspan_ha__subzone__<sub-zone id>__occupied"
+  ],
+  "services": [],
+  "details": [
+   "sub-zone occupancy sensors; the unique ID is padspan_ha__subzone__<sub-zone id>__occupied",
+   "device class occupancy; name Occupied, on the sub-zone's device",
+   "attributes: people, count, room, floor_id, subzone_id",
+   "a removed sub-zone takes its two entities out of Home Assistant (subzone_remove)",
+   "a sub-zone's device cannot be deleted in Home Assistant while the sub-zone exists"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0304",
+  "feature": "The PadSpan device: PadSpan shows in Home Assistant as one device named PadSpan, which holds PadSpan's own entities and whose page links to the panel",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#Entities"
+  ],
+  "files": [
+   "custom_components/padspan_ha/instance.py",
+   "custom_components/padspan_ha/binary_sensor.py",
+   "custom_components/padspan_ha/button.py",
+   "custom_components/padspan_ha/sensor.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [
+   "PadSpanInstanceSensor",
+   "PadSpanButton",
+   "PadSpanCaptureRecording",
+   "PadSpanVacationMode",
+   "PadSpanGuestHome"
+  ],
+  "services": [],
+  "details": [
+   "padspan device with system sensors: identifier (padspan_ha, <entry id>_instance), name PadSpan, manufacturer PadSpan, model PadSpan HA, software version the integration's version",
+   "entry type service, so Home Assistant shows it as a service and not as a physical device",
+   "configuration_url homeassistant://padspan-ha, so the device page's Visit link opens the panel; a bare path is refused by the device registry and then no entity of the device is added",
+   "the device holds 5 sensors, 3 binary sensors (Capture recording, Vacation Mode, Guest home) and 3 buttons"
+  ],
+  "preparation_change": "The whole feature is the fork's"
+ },
+ {
+  "id": "P0305",
+  "feature": "System sensors on the PadSpan device: Calibration points, Positioning typical error, Positioning rooms right, Pinned devices drift and Receivers placed",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`sensor.padspan_calibration_points, sensor.padspan_positioning_"
+  ],
+  "files": [
+   "custom_components/padspan_ha/instance.py",
+   "custom_components/padspan_ha/sensor.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [
+   "PadSpanInstanceSensor",
+   "<entry id>_instance_<key>"
+  ],
+  "services": [],
+  "details": [
+   "padspan instance sensors; the unique ID is <entry id>_instance_<key>, with the keys calibration_points, positioning_error, positioning_rooms_right, pinned_drift and receivers_placed",
+   "entity IDs: sensor.padspan_calibration_points, sensor.padspan_positioning_typical_error, sensor.padspan_positioning_rooms_right, sensor.padspan_pinned_devices_drift, sensor.padspan_receivers_placed",
+   "Calibration points: the count of points, with the attributes taken_by_hand and automatic",
+   "positioning typical error sensor: the held-out median distance in m of the method in use, with method (spatial or knn), spots, rooms_right_pc, knn, spatial and untestable_rooms",
+   "Positioning rooms right: the held-out share in % of spots in the right room, with method and room_spots",
+   "pinned devices drift sensor: the median distance in m of the pinned devices' live positions from their pins, in 0.1 m steps, with pinned, over_2m and worst (the five farthest, each with key and drift_m)",
+   "Receivers placed: how many receivers have a position, with no attribute",
+   "Home Assistant reads each one every 30 s, and a value that PadSpan does not have yet reads unknown, never 0",
+   "a sensor with a unit has the state class measurement; the two distances have the device class distance"
+  ],
+  "preparation_change": "The whole feature is the fork's"
+ },
+ {
+  "id": "P0306",
+  "feature": "binary_sensor.padspan_capture_recording: on while an RSSI capture records",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`binary_sensor.padspan_capture_recording`"
+  ],
+  "files": [
+   "custom_components/padspan_ha/binary_sensor.py",
+   "custom_components/padspan_ha/instance.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [
+   "PadSpanCaptureRecording",
+   "<entry id>_capture_recording"
+  ],
+  "services": [],
+  "details": [
+   "capture recording binary sensor; the unique ID is <entry id>_capture_recording, name Capture recording, on the PadSpan device",
+   "Home Assistant reads the capture store's flag every 30 s, because the store sends no signal at a start or a stop",
+   "no attribute",
+   "it exists always, also with RSSI Vector Capture switched off"
+  ],
+  "preparation_change": "The whole feature is the fork's"
+ },
+ {
+  "id": "P0307",
+  "feature": "Buttons Capture start and Capture stop on the PadSpan device: start an RSSI capture of 60 minutes, and stop the capture that records",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`button.padspan_restart, button.padspan_capture_start, button.pa"
+  ],
+  "files": [
+   "custom_components/padspan_ha/button.py",
+   "custom_components/padspan_ha/ws_capture.py",
+   "custom_components/padspan_ha/instance.py"
+  ],
+  "commands": [],
+  "settings": [
+   "rssi_capture_enabled"
+  ],
+  "stores": [
+   "padspan_ha.capture"
+  ],
+  "entities": [
+   "PadSpanButton",
+   "<entry id>_button_<key>"
+  ],
+  "services": [],
+  "details": [
+   "start a 60 minute rssi capture button: button.padspan_capture_start, unique ID <entry id>_button_capture_start, entity category diagnostic",
+   "the session's label is PadSpan device button",
+   "a refusal of the capture (a CaptureError of ws_capture.py) shows as Home Assistant's own error on the button press",
+   "stop capture button: button.padspan_capture_stop, unique ID <entry id>_button_capture_stop; a press with no capture running does nothing",
+   "each button does what its action does (padspan_ha.capture_start, padspan_ha.capture_stop)"
+  ],
+  "preparation_change": "The whole feature is the fork's"
+ },
+ {
+  "id": "P0308",
+  "feature": "Button Restart on the PadSpan device: PadSpan starts again with no Home Assistant restart",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`button.padspan_restart, button.padspan_capture_start, button.pa"
+  ],
+  "files": [
+   "custom_components/padspan_ha/button.py",
+   "custom_components/padspan_ha/instance.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [
+   "PadSpanButton",
+   "<entry id>_button_<key>"
+  ],
+  "services": [],
+  "details": [
+   "restart padspan button: button.padspan_restart, unique ID <entry id>_button_restart, entity category config, device class restart",
+   "it schedules a reload of PadSpan's config entry, so the press is answered before the reload runs",
+   "the same act as the action padspan_ha.restart"
+  ],
+  "preparation_change": "The whole feature is the fork's"
+ },
+ {
+  "id": "P0309",
+  "feature": "binary_sensor.padspan_vacation_mode: on while Vacation Mode runs, with the trip's options and who turned it off last",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`binary_sensor.padspan_vacation_mode`",
+   "13-alerts.md#Vacation Mode notices",
+   "14-home-assistant-reference.md#Three automations"
+  ],
+  "files": [
+   "custom_components/padspan_ha/binary_sensor.py",
+   "custom_components/padspan_ha/vacation_mode.py",
+   "custom_components/padspan_ha/instance.py"
+  ],
+  "commands": [],
+  "settings": [
+   "vacation_mode_enabled",
+   "vacation_mode_last_off"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [
+   "PadSpanVacationMode",
+   "<entry id>_vacation_mode"
+  ],
+  "services": [],
+  "details": [
+   "vacation mode binary sensor; the unique ID is <entry id>_vacation_mode, name PadSpan Vacation Mode, on the PadSpan device",
+   "status binary sensor attributes: since, routine (own, resumed, standin or none), source (last_week or month), paused_someone_home, ends, intensity (5 to 100), after_dark_only, pause_when_home, bedtime, max_on_minutes, max_lights_at_once, anchor_lights, last_off, last_off_by (the person's name, or end_date or reset)",
+   "the times since, ends and last_off are in UTC",
+   "it is never polled: a dispatcher signal (padspan_ha_vacation_update) updates it at each switch and each option change",
+   "it exists always, also on a house with no Vacation Mode licence, where it reads off",
+   "the manual's third example automation arms the alarm while it is on"
+  ],
+  "preparation_change": "The sensor sits on the PadSpan device. In upstream it names no device."
+ },
+ {
+  "id": "P0310",
+  "feature": "binary_sensor.padspan_guest_home: on while a guest's tag is heard in the house, with each guest who stays now",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`binary_sensor.padspan_guest_home`",
+   "07-tags-and-beacons.md#Guest tags"
+  ],
+  "files": [
+   "custom_components/padspan_ha/binary_sensor.py",
+   "custom_components/padspan_ha/guest_tags.py",
+   "custom_components/padspan_ha/instance.py"
+  ],
+  "commands": [],
+  "settings": [
+   "guest_tags_enabled"
+  ],
+  "stores": [
+   "padspan_ha.guests"
+  ],
+  "entities": [
+   "PadSpanGuestHome",
+   "<entry id>_guest_home"
+  ],
+  "services": [],
+  "details": [
+   "guest home binary sensor; the unique ID is <entry id>_guest_home, name PadSpan Guest home, on the PadSpan device",
+   "attribute guests: each guest who stays now, with name, tag, home (true while heard) and room",
+   "it is added the first time that guest tags are switched on, so a house that never uses guest tags never gets it",
+   "it reads unavailable while guest tags are switched off",
+   "never polled: a dispatcher signal (padspan_ha_guest_update) updates it",
+   "the guest stays, their screens and their notices are rows of the presence area and of this area's Guest notices row"
+  ],
+  "preparation_change": "The sensor sits on the PadSpan device. In upstream it names no device."
+ },
+ {
+  "id": "P0311",
+  "feature": "light.<power team>: one light for each power team, a wall dimmer or switch and the smart bulbs that it feeds",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`light.<power team>`",
+   "15-the-atlas.md#Power teams"
+  ],
+  "files": [
+   "custom_components/padspan_ha/light.py",
+   "custom_components/padspan_ha/power_team.py",
+   "custom_components/padspan_ha/adaptive_curve.py"
+  ],
+  "commands": [
+   "padspan_ha/power_teams_get",
+   "padspan_ha/power_teams_set",
+   "padspan_ha/power_team_sleep"
+  ],
+  "settings": [
+   "power_teams",
+   "power_teams_colour",
+   "power_teams_slept",
+   "power_teams_woke"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [
+   "PadSpanTeamLight",
+   "padspan_power_team_<team id>"
+  ],
+  "services": [],
+  "details": [
+   "power team light entity; the unique ID is padspan_power_team_<team id>, and the name is the team's name",
+   "state on or off: on switches the power, then sends the bulbs their colour once they answer; the call returns before the bulbs answer",
+   "colour modes colour temperature (2000 to 6500 K) and hue and saturation, brightness, and a transition of any length",
+   "adaptive and sleep effects (Adaptive, Sleep), only for a team that follows the day",
+   "wake-up fade with transition: a long transition from dim and warm is a wake-up light",
+   "attributes: padspan_power_team (always true), team_id, power, bulbs, phase (off, starting, ready or failed), missing, follows_the_day, turns_off (power or bulbs), waking, fading, brightness_follows, going_off, colour_only (each with light, power, phase and own_colour)",
+   "available while the power source is, or, for a team switched by its bulbs, while any bulb is",
+   "a team made later gets its light at once, and a removed team's light leaves Home Assistant's entity registry",
+   "the team's rules (day-following colour, Sleep, bedtime, wake-up, colour kept for the day, try again for bulbs that did not answer, colour-only lights, Sleep in 30 min) are in power_team.py; the team card on the Atlas and the Settings box are rows of the atlas area"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0312",
+  "feature": "Attributes that change at each poll stay out of Home Assistant's database, and stay on the entity for automations and templates",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#How entities are named"
+  ],
+  "files": [
+   "custom_components/padspan_ha/sensor.py",
+   "custom_components/padspan_ha/device_tracker.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [
+   "PadSpanDeviceTracker",
+   "PadSpanAreaSensor",
+   "PadSpanDistanceSensor",
+   "PadSpanScannerDistanceSensor",
+   "PadSpanOccupancySensor"
+  ],
+  "services": [],
+  "details": [
+   "tracker: rssi and age_s are not recorded",
+   "area sensor: rssi, age_s, sources, room_confidence, rssi_margin_confidence, room_unsure and room_reason are not recorded",
+   "distance sensor and per-receiver distance sensor: rssi and age_s are not recorded",
+   "occupancy sensor: confidence and rooms are not recorded",
+   "the room, home, the names, and the tracker's latitude and longitude are recorded",
+   "the manual's column In HA's history states this for each attribute"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0313",
+  "feature": "Manage, HA Entities: Entity Publishing Controls, a tick for each kind of entity that PadSpan makes",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "14-home-assistant-reference.md#How entities are named"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/manage.js",
+   "custom_components/padspan_ha/ws_settings.py",
+   "custom_components/padspan_ha/sensor.py",
+   "custom_components/padspan_ha/device_tracker.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "ha_entity_tracker_enabled",
+   "ha_entity_area_enabled",
+   "ha_entity_distance_enabled",
+   "ha_entity_scanner_distance_enabled",
+   "ha_entity_occupancy_enabled",
+   "subzones_enabled"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "entity publishing toggles: device_tracker.{label}, sensor.{label}_area, sensor.{label}_distance, sensor.{label}_distance_{scanner}, sensor.padspan_occupancy_occupancy and binary_sensor.padspan_{sub-zone}_occupied",
+   "the tracker, the area sensor, the distance sensor and the per-receiver distance sensors are on unless unticked; the occupancy sensor and sub-zones are off unless ticked",
+   "an unticked kind is disabled in Home Assistant's entity registry (disabled by the integration), and a tick enables it again; an entity that the user disabled stays as the user set it",
+   "the registry change finds the entities by their unique ID: __tracker, __area, __distance and __dist__",
+   "a new device makes no entity of an unticked kind",
+   "a toast says that a newly ticked kind needs a reload of the integration for the devices that PadSpan already has",
+   "the occupancy sensor appears only after a reload",
+   "sub-zones off: their entities go unavailable"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0314",
+  "feature": "Manage, HA Entities: the Entity Reference card and the Live Entity Inventory, a list of each PadSpan entity with its state, its health and the automations that use it",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/manage.js",
+   "custom_components/padspan_ha/ws_diagnostics.py"
+  ],
+  "commands": [
+   "padspan_ha/ha_entities_audit"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "entity reference docs: a card that says which entities PadSpan makes for each named device, with a help button",
+   "live entity inventory with health and automation usage: a summary bar with health pills and counts by type, a table (health dot, entity ID, type, state, last changed, automation use, hints), and insight cards with advice such as unused entities and stale sensors",
+   "an empty answer says No PadSpan entities found. Name a BLE device in Devices, By Room",
+   "ha entities audit with automation use: the command reads Home Assistant's entity registry, states and automations",
+   "the same tab holds the Entity Publishing Controls and the MQTT Publishing card, which are rows of their own"
+  ],
+  "preparation_change": "The table is one of Manage's tables on the shared sortable table (views/data_table.js)."
+ },
+ {
+  "id": "P0315",
+  "feature": "Action padspan_ha.set_room_tag_map: store a list of which PadSpan objects belong in each room, which PadSpan compares with what it hears",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`padspan_ha.set_room_tag_map`: Set Room Tag Map"
+  ],
+  "files": [
+   "custom_components/padspan_ha/__init__.py",
+   "custom_components/padspan_ha/coordinator.py",
+   "custom_components/padspan_ha/services.yaml",
+   "custom_components/padspan_ha/ws_follow.py",
+   "custom_components/padspan_ha/snapshot_builder.py"
+  ],
+  "commands": [
+   "padspan_ha/room_tags"
+  ],
+  "settings": [
+   "room_tag_map"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [
+   "set_room_tag_map"
+  ],
+  "details": [
+   "room_tag_map service and persistence: the field room_tag_map is required, a mapping of room name to a list of PadSpan object keys, and it replaces the whole map",
+   "the map goes into the coordinator and into the settings store, and each start puts it back, unless the running coordinator already holds one",
+   "room tags view: padspan_ha/room_tags gives the saved map, and in Live mode also the map derived from what PadSpan hears (room_tag_map_saved, room_tag_map_live); the saved map wins when it exists",
+   "saved room-to-tag map shown with missing tags",
+   "each room of the map gets room details in the model at a start",
+   "a Home Assistant area rename renames the room in the map",
+   "the diagnostics download hides the keys of the map",
+   "the manual says that most homes never need it"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0316",
+  "feature": "Manage, Data: purge the room tag entries that have no Home Assistant state",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/manage.js",
+   "custom_components/padspan_ha/ws_follow.py",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/room_tag_purge_missing"
+  ],
+  "settings": [
+   "room_tag_map"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "purge phantom room tags: each entity ID in the room tag map with no state in Home Assistant goes, and a room with nothing left goes too",
+   "the purged map is saved, so the entries do not come back at a restart",
+   "the answer gives the count removed and the count of rooms left",
+   "an administrator's command with Enhanced security on"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0317",
+  "feature": "Action padspan_ha.dump_devices: the list of every tracked device with its room, signal, age and smoothing state, as a response and as a Home Assistant notification",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`padspan_ha.dump_devices`: Dump Devices",
+   "13-alerts.md#Other Home Assistant notifications"
+  ],
+  "files": [
+   "custom_components/padspan_ha/__init__.py",
+   "custom_components/padspan_ha/services.yaml"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [
+   "dump_devices"
+  ],
+  "details": [
+   "dump_devices service: the response holds devices (each device's data by PadSpan's key), count, version and timestamp (UTC)",
+   "keys that start with two underscores are left out",
+   "dump_devices notify option: notify defaults to true and makes a persistent notification with the title padspan_ha.dump_devices and the ID padspan_ha_dump_devices, one line for each named device; notify false only returns the list",
+   "a script reads the list through response_variable",
+   "the action takes no target",
+   "its text says that it equals Bermuda BLE Trilateration's dump_devices"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0318",
+  "feature": "Action padspan_ha.restart: PadSpan starts again with no Home Assistant restart, and the action answers with the config entry's ID",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`padspan_ha.restart`: Restart PadSpan"
+  ],
+  "files": [
+   "custom_components/padspan_ha/__init__.py",
+   "custom_components/padspan_ha/instance.py",
+   "custom_components/padspan_ha/services.yaml"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [
+   "restart"
+  ],
+  "details": [
+   "restart service: it reloads PadSpan's config entry, as the Restart button on the PadSpan device does",
+   "administrator only: an admin user, or Home Assistant itself for an automation, may call it",
+   "the answer is {entry_id}, and the reload runs after the answer",
+   "with no config entry it raises PadSpan is not set up",
+   "it takes no field"
+  ],
+  "preparation_change": "The whole feature is the fork's"
+ },
+ {
+  "id": "P0319",
+  "feature": "Actions padspan_ha.wled_on and padspan_ha.wled_off: turn WLED lights on with the look that PadSpan remembers, and off so that the look is there the next time",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`padspan_ha.wled_on`: WLED on with its look",
+   "14-home-assistant-reference.md#`padspan_ha.wled_off`: WLED off"
+  ],
+  "files": [
+   "custom_components/padspan_ha/wled_exact.py",
+   "custom_components/padspan_ha/wled_look.py",
+   "custom_components/padspan_ha/__init__.py",
+   "custom_components/padspan_ha/services.yaml"
+  ],
+  "commands": [],
+  "settings": [
+   "wled_teams"
+  ],
+  "stores": [
+   "padspan_ha.wled_looks"
+  ],
+  "entities": [],
+  "services": [
+   "wled_on",
+   "wled_off"
+  ],
+  "details": [
+   "services wled_on and wled_off, with a target of light entities of the wled integration",
+   "wled_on: brightness_pct (1 to 100 %, empty for the remembered brightness) and transition (0 to 300 s, empty for the remembered fade)",
+   "wled_off: transition (0 to 300 s); only the light as a whole goes off",
+   "wled exact on/off with remembered look: every part, colour, white, effect and brightness, with no flash",
+   "a light that PadSpan does not run is switched by Home Assistant as usual",
+   "the remembered look, the switch of a device between WLED sync and PadSpan, and the WLED card are rows of the atlas area"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0320",
+  "feature": "Action padspan_ha.reload_screens: load the open PadSpan pages again, so new code reaches a wall screen that nobody stands at",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`padspan_ha.reload_screens`: Reload screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/screens.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/screens_client.js",
+   "custom_components/padspan_ha/services.yaml",
+   "custom_components/padspan_ha/__init__.py"
+  ],
+  "commands": [
+   "padspan_ha/screens_join"
+  ],
+  "settings": [
+   "screens_remote_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [
+   "reload_screens"
+  ],
+  "details": [
+   "reload screens: the field screens takes names or IDs of screens, one or a list; empty means every screen",
+   "the answer is {screens: n}, the count of screens that got the reload",
+   "with Open screens switched off the action raises Open screens is off. Turn it on in Settings, Atlas, Open screens",
+   "remote reload: each joined page gets the push {cmd: reload} on its screens_join subscription and loads itself again"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0321",
+  "feature": "Action padspan_ha.announce: show a message big over the open PadSpan pages for some seconds, with a chime, and read it aloud if asked",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`padspan_ha.announce`: Announce on screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/screens.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/screens_client.js",
+   "custom_components/padspan_ha/services.yaml",
+   "custom_components/padspan_ha/__init__.py"
+  ],
+  "commands": [
+   "padspan_ha/screens_join"
+  ],
+  "settings": [
+   "screens_remote_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [
+   "announce"
+  ],
+  "details": [
+   "announce on screens: message (required, up to 300 characters), title, screens (names or IDs, empty for every screen), seconds (3 to 300, default 15), chime (default true), speak (default false)",
+   "announcement overlay with chime and speech: the page shows the message over itself, plays a short chime, and with speak reads the message with the browser's own voice",
+   "announcement as text only when no speech is asked",
+   "the answer is {screens: n}",
+   "with Open screens switched off the action raises an error that says where to turn it on",
+   "this is another feature than Announce in a room of Tell a person, which speaks on a room's speaker"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0322",
+  "feature": "Settings, Atlas: Open screens, a switch and a list of the PadSpan pages that are open now, each with Reload, Rename and a test announcement",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "14-home-assistant-reference.md#`padspan_ha.reload_screens`: Reload screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/screens_card.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/screens_client.js",
+   "custom_components/padspan_ha/screens.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [
+   "padspan_ha/screens_join",
+   "padspan_ha/screens_update",
+   "padspan_ha/screens_list",
+   "padspan_ha/screens_command",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "screens_remote_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "open screens list: off by default; while off no page joins, the list is empty and both actions refuse",
+   "page joins as open screen: the panel and the Atlas page each join with a screen ID, a name, the page, the view, a kiosk flag, the build and the device, and leave when the socket closes",
+   "the list lives in memory only, at most 50 screens, and the screens join again by themselves after a restart",
+   "list open screens, with each screen's open time and what it shows now",
+   "reload all or one",
+   "rename a screen; screen rename kept per browser, in the browser storage key padspan_screen_id and the screen's own name",
+   "show announcement on screens: a test announcement from the card",
+   "a YAML example of the two actions on the card",
+   "reload, rename and the test announcement are an administrator's (screens_command); the list is an administrator's too",
+   "remote screens (reload from ha) in the panel shell"
+  ],
+  "preparation_change": "The card asks its questions in the panel's own dialog, where upstream used the browser's confirm."
+ },
+ {
+  "id": "P0323",
+  "feature": "Actions padspan_ha.capture_start, padspan_ha.capture_stop and padspan_ha.capture_mark: an automation records what every receiver hears and marks where a device is",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`padspan_ha.capture_start`: Start an RSSI capture",
+   "14-home-assistant-reference.md#`padspan_ha.capture_stop`: Stop the RSSI capture",
+   "14-home-assistant-reference.md#`padspan_ha.capture_mark`: Mark where a device is"
+  ],
+  "files": [
+   "custom_components/padspan_ha/ws_capture.py",
+   "custom_components/padspan_ha/capture_store.py",
+   "custom_components/padspan_ha/services.yaml",
+   "custom_components/padspan_ha/__init__.py"
+  ],
+  "commands": [],
+  "settings": [
+   "rssi_capture_enabled"
+  ],
+  "stores": [
+   "padspan_ha.capture",
+   "padspan_ha.capture_sessions"
+  ],
+  "entities": [],
+  "services": [
+   "capture_start",
+   "capture_stop",
+   "capture_mark"
+  ],
+  "details": [
+   "capture_start: minutes (1 to 60, default 60), label, include_calibration (default false); it needs RSSI Vector Capture switched on, and a session stops itself after its minutes or at 25 MB",
+   "capture_stop: stops the running session, if one runs; no field",
+   "capture_mark: room (required), x_m and y_m (-1000 to 1000 m), keys (the PadSpan keys of the devices; empty for the session's own devices)",
+   "each is administrator only, and an automation with no user may call it",
+   "each returns a response",
+   "the calibration area holds the full row of these actions, with the capture screen"
+  ],
+  "preparation_change": "The whole feature is the fork's"
+ },
+ {
+  "id": "P0324",
+  "feature": "Action padspan_ha.house_import: write a whole house's maps, floor heights, rooms, walls, light spots and Live Aboard pieces from one plan file under the config folder",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`padspan_ha.house_import`: Import a house plan"
+  ],
+  "files": [
+   "custom_components/padspan_ha/house_import.py",
+   "custom_components/padspan_ha/services.yaml",
+   "custom_components/padspan_ha/__init__.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [
+   "padspan_ha.maps",
+   "padspan_ha.model",
+   "padspan_ha.fabric",
+   "padspan_ha.calibration",
+   "padspan_ha.house3d"
+  ],
+  "entities": [],
+  "services": [
+   "house_import"
+  ],
+  "details": [
+   "house import service from a plan file: file (required, a path under the config folder) and dry_run (default true)",
+   "dry run report: a dry run checks the file and answers with what each step would change, and writes nothing",
+   "wall, open edge and light pin import",
+   "it can erase the calibration points and move each receiver, pinned beacon, light and wall on a floor into the plan's frame",
+   "administrator only",
+   "the mapping area holds the full row of this action"
+  ],
+  "preparation_change": "The whole feature is the fork's"
+ },
+ {
+  "id": "P0325",
+  "feature": "Action padspan_ha.models_import: make the pieces of a Sweet Home 3D furniture library (.sh3f) under the config folder available to Live Aboard",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`padspan_ha.models_import`: Import a furniture library"
+  ],
+  "files": [
+   "custom_components/padspan_ha/house3d_models.py",
+   "custom_components/padspan_ha/services.yaml",
+   "custom_components/padspan_ha/__init__.py"
+  ],
+  "commands": [
+   "padspan_ha/house3d_models"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [
+   "models_import"
+  ],
+  "details": [
+   "import of furniture libraries into live aboard: file (required, a path under the config folder), library (the library's name in PadSpan: letters, digits, - and _; left out, the file's name) and dry_run (default true)",
+   "it writes each piece's model, materials and pictures, and a catalog with each piece's name, size, creator and licence, under padspan_ha/models/ in the config folder, in place of an earlier import of the same library",
+   "it takes no file that would leave that folder and no other file type",
+   "a dry run reads the library and counts its pieces and files, and writes nothing",
+   "administrator only",
+   "the imported files are served to the browser from a static path, and padspan_ha/house3d_models gives each library's catalog (model catalog in the 3d editor)",
+   "the Library screen of Furnish that lists the models belongs to the live-aboard area"
+  ],
+  "preparation_change": "The whole feature is the fork's"
+ },
+ {
+  "id": "P0326",
+  "feature": "Each action has a name, a description and field texts in Home Assistant's Developer Tools and automation editor",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#Services"
+  ],
+  "files": [
+   "custom_components/padspan_ha/services.yaml",
+   "custom_components/padspan_ha/strings.json",
+   "custom_components/padspan_ha/__init__.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [
+   "set_room_tag_map",
+   "dump_devices",
+   "wled_on",
+   "wled_off",
+   "reload_screens",
+   "announce",
+   "capture_start",
+   "capture_stop",
+   "capture_mark",
+   "restart",
+   "house_import",
+   "models_import"
+  ],
+  "details": [
+   "services.yaml describes the 12 actions: name, description, fields, selectors, defaults and ranges",
+   "service action descriptions in strings.json for four actions, with the same text in the translation files of 11 languages (da, de, en, es, fi, fr, it, nl, no, pt, sv)",
+   "error translation keys in const.py give a refusal its translated text",
+   "the manual's Services section is made from services.yaml and the code by scripts/build_manual_reference.py"
+  ],
+  "preparation_change": "Six of the 12 actions are the fork's: capture_start, capture_stop, capture_mark, restart, house_import and models_import."
+ },
+ {
+  "id": "P0327",
+  "feature": "Events padspan_device_arrived and padspan_device_departed: an automation can start when a named device is heard again or goes unheard for the away timeout",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`padspan_device_arrived`",
+   "14-home-assistant-reference.md#`padspan_device_departed`",
+   "14-home-assistant-reference.md#Three automations",
+   "13-alerts.md#Movement alerts (Follow)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/presence_coordinator.py",
+   "custom_components/padspan_ha/presence_rules.py"
+  ],
+  "commands": [],
+  "settings": [
+   "away_timeout_m"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "arrive and depart events and alerts: padspan_device_arrived carries device_key, label and room; padspan_device_departed carries device_key and label",
+   "only a named device fires an event, so a crowd of rotating addresses does not fill the event bus",
+   "no arrival on the first poll after Home Assistant starts",
+   "the manual's second example automation sends a notice on padspan_device_departed with the label Car keys",
+   "the same arrived and departed sets start the Follow alerts and the Automations rules",
+   "the presence area holds the full row of these events"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0328",
+  "feature": "Room-change tag events: when a followed device moves to another room, Home Assistant gets a tag scan with the device's tag ID and the event padspan_room_change",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`padspan_room_change`",
+   "14-home-assistant-reference.md#Events"
+  ],
+  "files": [
+   "custom_components/padspan_ha/tag_integration.py",
+   "custom_components/padspan_ha/presence_coordinator.py"
+  ],
+  "commands": [],
+  "settings": [
+   "tags_room_events_enabled",
+   "followed_addrs"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "room-change tag events: off unless switched on",
+   "padspan_room_change carries object_key, label, from_room, to_room, tag_id and timestamp (seconds since 1970)",
+   "the tag ID is padspan_ and the object's key in lower case with each other character as _, so a device with the key ble:AA:BB:CC:DD:EE:FF sends padspan_ble_aa_bb_cc_dd_ee_ff",
+   "Home Assistant's own Tag trigger fires too (async_scan_tag), and Home Assistant adds each such tag to its Tags list",
+   "only a followed device: the test matches the key, the address and the canonical ID",
+   "at most one event every 30 s for each device; a move inside that time is held and sent when the time ends, if the device is still in another room than the one last reported",
+   "each event starts in the room where the last one ended",
+   "a device's first room after a start is no room change",
+   "with Home Assistant's tag component missing nothing more is sent"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0329",
+  "feature": "NFC tap-to-identify: after a phone scans an NFC tag, PadSpan names the strongest unnamed Bluetooth device in that phone's room after the tag and follows it",
+  "status": "unknown",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`padspan_nfc_identify_result`"
+  ],
+  "files": [
+   "custom_components/padspan_ha/tag_integration.py"
+  ],
+  "commands": [],
+  "settings": [
+   "tags_nfc_identify_enabled",
+   "followed_addrs"
+  ],
+  "stores": [
+   "padspan_ha.objects",
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "nfc tap to identify: off unless switched on; it listens to Home Assistant's tag_scanned event and ignores PadSpan's own padspan_ tags",
+   "the phone's room comes from its BLE Transmitter's iBeacon in the presence data, else from a device tracker of the phone",
+   "candidates are the devices of kind ble, private_ble or ibeacon in that room with no label",
+   "the strongest signal wins",
+   "the label is the name that the NFC tag has in Home Assistant, else NFC: and the first 20 characters of the tag ID",
+   "the device joins the followed list",
+   "event padspan_nfc_identify_result: success, object_key, label, room, rssi, tag_id; with no candidate success false, reason no_candidates, room and tag_id",
+   "nothing happens when the phone is in no room"
+  ],
+  "preparation_change": "",
+  "decision": "Carried as the legacy code has it, with no promise that it works."
+ },
+ {
+  "id": "P0330",
+  "feature": "Phone auto-link on NFC scan: a phone that scans any NFC tag is followed by its BLE Transmitter from then on",
+  "status": "unknown",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`padspan_phone_autolinked`"
+  ],
+  "files": [
+   "custom_components/padspan_ha/tag_integration.py"
+  ],
+  "commands": [],
+  "settings": [
+   "tags_phone_autolink_enabled",
+   "followed_addrs"
+  ],
+  "stores": [
+   "padspan_ha.objects",
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "phone auto-link: off unless switched on",
+   "only a device of the mobile_app integration with a BLE Transmitter sensor",
+   "the transmitter's ID gives the key ibeacon:<uuid>:<major>:<minor>",
+   "the phone's label is its Home Assistant name (the name set by the user, else the device name, else Phone)",
+   "a phone that is already followed changes nothing",
+   "event padspan_phone_autolinked: device_id, device_name, ibeacon_key"
+  ],
+  "preparation_change": "A phone shows under the name set in Home Assistant in the tag auto-follow too.",
+  "decision": "Carried as the legacy code has it, with no promise that it works."
+ },
+ {
+  "id": "P0331",
+  "feature": "Settings, Tracking, Home Assistant and integrations: the HA Tags Integration card, with the switches Room-change tag events, NFC tap-to-identify and Phone auto-link on NFC scan",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "14-home-assistant-reference.md#`padspan_room_change`",
+   "20-settings-reference.md#Settings → Tracking → Home Assistant and integrations"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/websocket.py",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set",
+   "padspan_ha/tags_status"
+  ],
+  "settings": [
+   "tags_room_events_enabled",
+   "tags_nfc_identify_enabled",
+   "tags_phone_autolink_enabled"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "ha tags events and nfc identify: three switches, each saved at once with a toast",
+   "ha tags status: the card asks whether Home Assistant's tag component is loaded, and says HA Tags component not loaded. Add a Tag in HA Settings, Tags to enable it",
+   "each switch has one line of explanation under it"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0332",
+  "feature": "HA Tags Integration card: the list Tag IDs for followed objects, which gives the tag ID to use in an automation for each followed device",
+  "status": "broken",
+  "phase": 4,
+  "manual": [
+   "14-home-assistant-reference.md#Events"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/websocket.py",
+   "custom_components/padspan_ha/tag_integration.py"
+  ],
+  "commands": [
+   "padspan_ha/tags_status"
+  ],
+  "settings": [
+   "tags_room_events_enabled",
+   "followed_addrs"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "the list shows with Room-change tag events on, for the first 10 followed objects, as label and tag_id",
+   "tags_status makes each ID from the followed entry: padspan_ and the entry in lower case with each other character as _",
+   "the event makes its ID from the object's key, which for a device followed by its address starts with ble:",
+   "so for a device followed by its Bluetooth address the card shows padspan_aa_bb_cc_dd_ee_ff and the tag scan sends padspan_ble_aa_bb_cc_dd_ee_ff",
+   "for a device followed by its own key, such as an iBeacon, the two IDs agree"
+  ],
+  "preparation_change": "",
+  "decision": "Built, and fixed: the card shows the tag ID that the event sends."
+ },
+ {
+  "id": "P0333",
+  "feature": "Event padspan_ha_guest: an automation can start when a guest stay starts or ends, the guest arrives or leaves, or the guest stays in a room that is off-limits",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`padspan_ha_guest`",
+   "13-alerts.md#Guest notices"
+  ],
+  "files": [
+   "custom_components/padspan_ha/guest_tags.py",
+   "custom_components/padspan_ha/presence_coordinator.py"
+  ],
+  "commands": [],
+  "settings": [
+   "guest_tags_enabled"
+  ],
+  "stores": [
+   "padspan_ha.guests"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "event data: type (started, arrived, left, off_limits or ended), session (the stay's ID), guest (the guest's name), tag (the tag's name)",
+   "room for arrived, left and off_limits",
+   "how for ended: manual, scheduled or stale (not heard for a week)",
+   "only with guest tags switched on",
+   "the presence poll steps each stay (guest tags polled each cycle)",
+   "the stays, their screens and the stored stays are rows of the presence area"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0334",
+  "feature": "Event padspan_ha_vacation_mode: an automation can start when Vacation Mode is turned on or off, or pauses because someone is home",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`padspan_ha_vacation_mode`",
+   "13-alerts.md#Vacation Mode notices"
+  ],
+  "files": [
+   "custom_components/padspan_ha/vacation_mode.py"
+  ],
+  "commands": [],
+  "settings": [
+   "vacation_mode_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "event data: on (true while it runs) and how",
+   "how: panel (switched in PadSpan), resumed (turned back on, the last trip goes on), end_date, reset (a factory reset), paused_home or unpaused",
+   "the same call sends the dispatcher signal that updates binary_sensor.padspan_vacation_mode"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0335",
+  "feature": "Assist intent PadSpanWhereIs: Home Assistant's voice assistant answers which room a named person or device is in, once the user adds the sentences",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#Assist: \"which room is Alex in?\""
+  ],
+  "files": [
+   "custom_components/padspan_ha/intents.py",
+   "custom_components/padspan_ha/__init__.py"
+  ],
+  "commands": [],
+  "settings": [
+   "away_timeout_m"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "assist: which room is alice in; the intent is PadSpanWhereIs, with the slots padspan_person and name",
+   "it does nothing until the user saves the sentences as config/custom_sentences/en/padspan.yaml and restarts Home Assistant: which room is {padspan_person} in, what room is {padspan_person} in, where in the house is {padspan_person}",
+   "the answers, in English: I don't know anyone called <name>. / <name> is away. / I don't know which room <name> is in right now. / <name> is probably in the <room>. / <name> is in the <room>.",
+   "probably when the room's room_confidence is under 0.5",
+   "the name matches a device's PadSpan name, or a name that starts with it (Alex's Phone, Alex Watch); of several, the one heard most recently",
+   "away uses the away timeout",
+   "it only reads PadSpan's current rooms and changes nothing; nothing needs to be exposed to Assist",
+   "no LLM agent gets it as a tool: its platforms are PadSpan's own domain"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0336",
+  "feature": "Settings card Ask Assist which room someone is in: example questions and answers in the name of one of the house's devices, the sentences file, and Copy the sentences",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "14-home-assistant-reference.md#Assist: \"which room is Alex in?\""
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/intents.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "assist voice sentences card: three example questions and three example answers, with the first named device's name, or Alice",
+   "the YAML to save as config/custom_sentences/en/padspan.yaml, shown in the card",
+   "Copy the sentences puts the YAML on the clipboard, and a toast says where to save it; when the browser blocks the copy the toast says to select the lines",
+   "the card says that the answers are in English and that asking changes nothing",
+   "the AI tab's row Ask your voice assistant where someone is, marked COMING SOON, is another row, in the mapping area"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0337",
+  "feature": "MQTT publishing (experimental): after each poll PadSpan publishes each named device's room, signal and distance to the topics padspan/devices/<device>/..., retained",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#MQTT (experimental)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/presence_coordinator.py",
+   "custom_components/padspan_ha/presence_rules.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/manage.js",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "mqtt_publish_enabled",
+   "away_timeout_m"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "mqtt publishing: off unless ticked, and it needs Home Assistant's MQTT integration",
+   "padspan/devices/<device>/state: JSON with room, rssi, age_s, home and room_confidence",
+   "padspan/devices/<device>/area: the room, not_home or unknown, as on the area sensor",
+   "padspan/devices/<device>/distance: the distance in metres, not sent while away (distance sensors and mqtt distance use one function)",
+   "<device> is the name in lower case with spaces as _, and characters that a topic cannot carry are replaced; the topics that people already use do not move",
+   "only named devices are published",
+   "one device's failed publish does not stop the others",
+   "with MQTT not set up or not connected the round is skipped and counted once",
+   "mqtt publishing toggle: Manage, HA Entities, MQTT Publishing, a tick Enable experimental MQTT publishing, with the topic list and an example trigger on padspan/devices/alice_phone/area",
+   "the card and the manual say that the topics may change in a later version"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0338",
+  "feature": "Lights follow people: a room's lights go on when a named person comes in, and off once the room is empty for its off delay (free, off by default)",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#Lights follow people"
+  ],
+  "files": [
+   "custom_components/padspan_ha/lights_follow.py",
+   "custom_components/padspan_ha/presence_coordinator.py",
+   "custom_components/padspan_ha/power_team.py"
+  ],
+  "commands": [
+   "padspan_ha/lights_follow_get"
+  ],
+  "settings": [
+   "lights_follow_enabled",
+   "lights_follow_rooms",
+   "lights_follow_people",
+   "room_change_delay_s"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "lights follow people: off, nothing runs and nothing is kept",
+   "on entering only: a light that someone turns off later is not turned on again, and dusk does not turn it on",
+   "empty for the off delay (2 minutes by default, 30 seconds to an hour): the lights go off once, and only in a room where a tracked person was",
+   "manual-off hold: lights turned off by hand while a person stays in the room stay off until everyone left the room for 60 s and someone comes back",
+   "per-room delay, only when dark (the sun below the horizon, or a light sensor below a level in lux, default 50), quiet hours (nothing turns on, lights still go off)",
+   "sensor-confirmed fast entry: when the poll's evidence puts a person in a room and that room's own motion, occupancy or presence sensor reads on, the lights go on at once and do not wait for Room Change Delay",
+   "a sensor alone, with no tracked person, turns nothing on",
+   "guest tags excluded by default; each named device counts unless unticked",
+   "after a restart, or when the feature or a room is first switched on, what each room holds is a baseline and nothing is switched until someone next comes or goes",
+   "it switches lights, switches, scenes and scripts only, through one switch path that refuses a lock, a cover or an alarm (lights switch through team for rules)",
+   "at most 64 rooms and 24 lights for each room",
+   "the usage report counts words only, never a room, a name or a light",
+   "the presence poll calls it each cycle"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0339",
+  "feature": "Settings, Tracking, Home Assistant and integrations: the Lights follow people section, with the switch, a block for each room and the people list",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "14-home-assistant-reference.md#Lights follow people",
+   "20-settings-reference.md#Settings → Tracking → Home Assistant and integrations"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_follow.js",
+   "custom_components/padspan_ha/lights_follow.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/lights_follow_get",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "lights_follow_enabled",
+   "lights_follow_rooms",
+   "lights_follow_people"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "lights follow people switch: Turn room lights on and off as people move; until it is ticked nothing is read or saved",
+   "Add a room: a new room starts with the lights of the Home Assistant area of the same name and with that area's motion sensors, and it is saved once it has a light",
+   "per-room lights, off delay (Off once empty for), dark rule (Turn on: always, only when the sun is down, or only when a light sensor reads below a level), quiet hours and sensors",
+   "people who count: everyone named except guest tags; untick a person, or tick a guest tag",
+   "what each room holds now shows under the room: who is in it, and whether a light was turned off by hand",
+   "ripple sensor labels: a Ripple motion sensor says what kind it is",
+   "each change is saved at once"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0340",
+  "feature": "Three Home Assistant blueprints for lights from PadSpan's area sensors: Room lights follow people, Lights on in whichever room you walk into, and Lights off when a room is empty",
+  "status": "unknown",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#Blueprints, for your own automations"
+  ],
+  "files": [
+   "blueprints/automation/padspan_ha/lights_on_in_whichever_room.yaml",
+   "blueprints/automation/padspan_ha/room_lights_follow_people.yaml",
+   "blueprints/automation/padspan_ha/room_lights_off_when_empty.yaml"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [
+   "PadSpanAreaSensor"
+  ],
+  "services": [],
+  "details": [
+   "the files are in blueprints/automation/padspan_ha/: room_lights_follow_people.yaml, lights_on_in_whichever_room.yaml and room_lights_off_when_empty.yaml",
+   "Room lights follow people: inputs Area sensors, Room (the name exactly as the area sensors show it), Lights (lights and switches), Off once empty for (default 2 minutes) and Only after sunset; on for the first person in, off once nobody chosen is in the room for the delay; mode queued, at most 10",
+   "Lights on in whichever room you walk into: one automation for the whole house, by the area named as the room",
+   "Lights off when a room is empty: off once no phone and no motion sensor saw anyone for a while",
+   "they switch lights and switches only, never a lock, a cover or an alarm",
+   "the manual links each one with a my.home-assistant.io import link, and each file's source_url and each link name the upstream repository gbroeckling/padspanHA, not this fork",
+   "the files are outside the integration folder, so an install of the integration does not bring them"
+  ],
+  "preparation_change": "",
+  "decision": "Carried as the legacy code has it, with no promise that it works."
+ },
+ {
+  "id": "P0341",
+  "feature": "Follow: the Movement Alerts card of a device, where a person chooses a phone or an email address and what to hear about, then Save and Send Test",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "13-alerts.md#Movement alerts (Follow)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/follow.js",
+   "custom_components/padspan_ha/ws_follow.py",
+   "custom_components/padspan_ha/alert_store.py",
+   "custom_components/padspan_ha/ws_notify.py",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/follow_alert_get",
+   "padspan_ha/follow_alert_save",
+   "padspan_ha/notify_services_list",
+   "padspan_ha/notify_test"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.follow_alerts"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "movement alerts per tag: room change, arrive home, leave, watched rooms",
+   "email or phone notify target: Email address, and Notify service with Auto-detect or a picked target",
+   "alert target preview: with Auto-detect, a line under the address says where alerts really go",
+   "Basic: Alert me when ... moves, ... arrives home, ... leaves; Advanced: Alert on every room change, Alert when ... arrives home, Alert when ... leaves, and Only alert for these rooms (unchecked = all)",
+   "Save: nothing is active until it is saved, an invalid email is refused, and Sample mode says Switch to Live mode first; the card then shows Active",
+   "send test: one notification now, to exactly where alerts go; the answer says Test sent, check your inbox or your phone, or what went wrong",
+   "a line says when Home Assistant has no notify service at all",
+   "the stored settings for each device: email, notify_service, on_room_change, on_arrive, on_depart, watch_rooms and the PadSpan ID",
+   "saving and deleting are an administrator's with Enhanced security on; settings larger than 50000 characters are refused",
+   "follow alerts in the panel shell: the settings load at start and after each save"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0342",
+  "feature": "Movement alerts are sent when a device with saved alerts changes room, arrives home or leaves",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "13-alerts.md#Movement alerts (Follow)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/presence_coordinator.py",
+   "custom_components/padspan_ha/alert_store.py",
+   "custom_components/padspan_ha/guest_tags.py"
+  ],
+  "commands": [],
+  "settings": [
+   "away_timeout_m"
+  ],
+  "stores": [
+   "padspan_ha.follow_alerts"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "follow alerts on room change, arrive, depart",
+   "the messages: PadSpan: <name> moved, with <name> moved from <room> to <room>; PadSpan: <name> arrived, with <name> arrived (<room>); and <name> left",
+   "follow room-change alert with watch rooms and cooldown: at most one room-change alert a minute for each device; a move inside the minute is held and sent when the minute is up, from the room last reported",
+   "watched rooms: with rooms ticked, an alert comes only when the device goes into one of them",
+   "arrive and leave use the away timeout, and each has its own one-minute limit",
+   "no alert after a restart: a device's first room is not a move",
+   "room-change alerts once per real change",
+   "a lent guest tag sends its stay's notices in place of these",
+   "only a named device sends arrive and leave alerts",
+   "an alert saved under either key of a label on two keys still matches"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0343",
+  "feature": "Where an alert goes: the picked notify target, else the typed email address together with the automatic pick, else the first mail service, else the first notify service",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "13-alerts.md#Movement alerts (Follow)",
+   "13-alerts.md#The notification"
+  ],
+  "files": [
+   "custom_components/padspan_ha/presence_coordinator.py",
+   "custom_components/padspan_ha/ws_notify.py",
+   "custom_components/padspan_ha/alert_store.py",
+   "custom_components/padspan_ha/alert_link.py"
+  ],
+  "commands": [
+   "padspan_ha/notify_services_list",
+   "padspan_ha/notify_test"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.follow_alerts"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "alert service picker: the list of notify targets comes from six ways of asking Home Assistant (the notify services, the services of the notify domain, the notify entities with a state, the entity registry, the entity platforms, and another domain's send_message service)",
+   "follow alerts to a chosen notify target or auto-picked mail",
+   "address route hint: for a typed address the answer says where it really goes (goes_to)",
+   "Home Assistant's SMTP and Gmail services can send to any address, and an SMTP notify entity only to its own",
+   "an address that Home Assistant does not know gets the alert, and so does the automatic pick: the first target with mail or smtp in its name, else the first there is (typo address never costs the alert)",
+   "when the pick is unavailable nobody gets the alert: PadSpan never sends to a target that nobody picked",
+   "a phone (mobile_app) is called as a legacy service, a real notify entity through notify.send_message, and another integration's service by its own name (email and notify entity targets)",
+   "a target that is renamed or removed fails the Test with the words that alerts to it are not sent either",
+   "irk phone keeps alerts after rotation",
+   "the notices that are about no single device (alarms, Vacation Mode, the robot vacuum's tag) go to each distinct Follow alert target, at most five, and with none set to the automatic pick",
+   "with no notify service in Home Assistant nothing is sent, and the log says so"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0344",
+  "feature": "Manage, Events: Saved Alerts, a list of each device's saved alert with a delete button, and Configure Alerts, an alert editor for any tracked device with Test Notification",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "13-alerts.md#Movement alerts (Follow)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/manage.js",
+   "custom_components/padspan_ha/ws_follow.py",
+   "custom_components/padspan_ha/alert_store.py",
+   "custom_components/padspan_ha/ws_notify.py",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/follow_alert_get",
+   "padspan_ha/follow_alert_save",
+   "padspan_ha/follow_alert_delete",
+   "padspan_ha/notify_services_list",
+   "padspan_ha/notify_test"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.follow_alerts"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "alert and notification setup",
+   "saved alerts list with delete: a summary table of every saved alert",
+   "per-device email and phone alerts with test notification: an email input, the notify target picker, the room-change tick, and Test Notification",
+   "the same alerts as the Movement Alerts card on Follow, for every device in one place",
+   "manage events keeps the alerts editor",
+   "the History link on the same tab is a row of the presence area"
+  ],
+  "preparation_change": "Manage's tables draw on the shared sortable table, and its questions open in the panel's own dialog."
+ },
+ {
+  "id": "P0345",
+  "feature": "A tap on a PadSpan notification opens the page that it is about: Follow on the device, the Atlas, the robot vacuum's card, Guests, or Traceback on the day",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "13-alerts.md#What a tap opens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/alert_link.py",
+   "custom_components/padspan_ha/presence_coordinator.py",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [],
+  "settings": [
+   "lights_panel_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "tap an alert to open padspan on the right page (phone and mail)",
+   "a phone gets a tap action (clickAction on Android, url on an iPhone) through the service that the Companion App registered for it; a phone picked as a notify entity is sent to through that service, and through its entity with no link when that fails",
+   "mail gets the full address on a last line of its own, only when Home Assistant has an address that works from outside the home",
+   "a Home Assistant notification gets the Markdown link Open in PadSpan",
+   "every other target (Telegram, a notify group) gets the message with no link; what a target is comes from Home Assistant, never from its name",
+   "follow link by padspan id: /padspan-ha?follow=<PadSpan ID>; the key only for a device with no ID, and never an IRK phone's key",
+   "the Atlas links go to /padspan-lights, or to the Overview while the Atlas's own page is switched off; the Guests link is /padspan-ha?view=guests",
+   "deep links from notifications and cards: the panel reads the link at a page load and while it is already open; deep link ?card=emergency or robovac on the Atlas page",
+   "with Who sees PadSpan set to administrators only, a phone of a user who is no administrator gets the message with no link",
+   "when Home Assistant refuses a message with its link, PadSpan sends it again at once with no link",
+   "Send Test carries the same link; a Tell a person message has none"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0346",
+  "feature": "The emergency latch: a leak, smoke, gas or CO alarm from any Home Assistant binary sensor stays alarming in PadSpan for 2 days or until someone resets it",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "13-alerts.md#Leak, smoke, gas and CO alarms: the emergency latch"
+  ],
+  "files": [
+   "custom_components/padspan_ha/flood_latch.py",
+   "custom_components/padspan_ha/websocket.py",
+   "custom_components/padspan_ha/__init__.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/light_codes.js"
+  ],
+  "commands": [
+   "padspan_ha/flood_reset",
+   "padspan_ha/settings_get"
+  ],
+  "settings": [
+   "flood_latches"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "leak, smoke, gas and co alarm latching: every binary sensor of the device classes moisture, smoke, gas and carbon_monoxide, placed on the Atlas or not",
+   "a listener for each state change does it, because a real leak can go on and off in under a second, which a poll would miss",
+   "leak alarm latch for 2 days or reset",
+   "a new trigger while latched keeps the first time",
+   "held while still wet: at the 2-day mark a sensor that still reads on, or gives no reading (unavailable or unknown), keeps its alarm until it reads off or someone resets it",
+   "the first check after a start waits 120 s once for a sensor that gives no reading yet",
+   "two sensors that trigger together do not lose each other's record (one lock for the write)",
+   "flood latch reset: padspan_ha/flood_reset with the entity ID clears PadSpan's memory of the alarm only and never changes the sensor; any signed-in user may send it",
+   "a deleted sensor: an alarm inside its 2 days is dropped with no notice, and a held one ends with its ended notice",
+   "a disabled sensor: an alarm inside its 2 days is left to its 2-day mark, and a held one ends at once with its notice",
+   "a renamed sensor: the record moves to the new entity ID, and so does the Atlas's rain sensor choice",
+   "whether a record is active is worked out from its end time at each read, in flood_latch.py and in its copy in views/light_codes.js (emergency (leak, smoke, gas, co) alarm logic)",
+   "always on, in every edition"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0347",
+  "feature": "A red banner on every PadSpan screen names each active alarm with a Reset button that asks Yes or No, and a phone shows a small alarm pill with the count",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "13-alerts.md#Leak, smoke, gas and CO alarms: the emergency latch",
+   "13-alerts.md#Your house alarm on the emergency button"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/styles.css",
+   "custom_components/padspan_ha/www/padspan-ha/views/alarm_panel.js",
+   "custom_components/padspan_ha/flood_latch.py",
+   "custom_components/padspan_ha/websocket.py"
+  ],
+  "commands": [
+   "padspan_ha/flood_reset",
+   "padspan_ha/settings_set",
+   "padspan_ha/settings_get"
+  ],
+  "settings": [
+   "flood_latches",
+   "leak_sensor_choice"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "emergency banner: hidden with no alarm; with alarms it shows the count as n active and one row for each alarm with the sensor's name",
+   "flood alarm and house alarm banner with two-click reset: Reset, then Yes or No, so a stray tap cannot dismiss a real alarm",
+   "the row list is built again only when the set of alarms changes, so the Yes and No buttons stay through a poll",
+   "alarm pill on phone: the top bar shows the pill with the count",
+   "a house alarm that goes off is a row with no Reset (triggered alarm row in the emergency banner)",
+   "a leak's row has Not a leak sensor for an administrator, then Yes, not a leak sensor or No",
+   "while the sample house shows, the banner still shows the real house's alarms, with Back to my house in place of Reset",
+   "flood alarm banner kept current on mapping",
+   "a sensor left out of the leak alarm shows no row"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0348",
+  "feature": "On the Atlas the room of an alarming sensor rings red, the sensor says WET, SMOKE, GAS or CO and ALARM while latched, and its row has Reset",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "13-alerts.md#Leak, smoke, gas and CO alarms: the emergency latch"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/light_codes.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/maps.js"
+  ],
+  "commands": [
+   "padspan_ha/flood_reset",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "flood_latches",
+   "leak_sensor_choice"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "flood and leak alert visuals; flood ripple rings on the room; emergency alarm words",
+   "reset in the atlas: the Atlas page and Mapping's Atlas builder each send padspan_ha/flood_reset from the sensor's row",
+   "not-a-leak marking on the sensor's row in the Atlas's room card and device list, for an administrator",
+   "a sensor that still alarms stays red after a reset, and the banner comes back the next time it goes into alarm",
+   "Live Aboard draws the leak sensor's ripple and its WET or ALARM pill too, which is a row of the live-aboard area"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0349",
+  "feature": "Rain sensors are not leaks: a moisture sensor that reports rain never makes a leak alarm",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "13-alerts.md#Rain sensors are not leaks"
+  ],
+  "files": [
+   "custom_components/padspan_ha/flood_latch.py",
+   "custom_components/padspan_ha/rain_wet.py"
+  ],
+  "commands": [],
+  "settings": [
+   "atlas_weather_rain_entity",
+   "atlas_weather_rain_wet_since",
+   "flood_latches"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "rain sensor exclusion: the Atlas's rain sensor, chosen in the Atlas's outdoor weather settings",
+   "a rain sensor of an integration that reports rain as moisture: WeatherFlow Forecast's Is Raining, a Velux window's rain sensor, Ecowitt's piezo rain state, Homematic IP's rain sensor, and the rain sensors of Rachio and Hydrawise; Ecowitt's and Homematic IP's own leak sensors still count",
+   "nothing else is left out by itself: where a sensor is does not matter",
+   "smoke, gas and co never skipped",
+   "the rule covers new triggers: an alarm that was on when a sensor was left out stays until it ends or someone resets it",
+   "each settings_get answer says why a sensor is not counted (not_sensor, rain_entity or weather_platform)",
+   "rain wet since time survives restarts: rain_wet.py keeps the time when the Atlas's rain sensor went from dry to wet, so a restart's replayed state does not read as a long wet period (atlas stuck rain sensor rule)",
+   "no reading is not dry"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0350",
+  "feature": "Settings, Atlas: Not counted as leak sensors and Counted as leak sensors by choice, two lists where an administrator changes which moisture sensors make a leak alarm",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "13-alerts.md#Rain sensors are not leaks"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/flood_latch.py",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set",
+   "padspan_ha/settings_get"
+  ],
+  "settings": [
+   "leak_sensor_choice",
+   "leak_not_sensors",
+   "leak_count_anyway",
+   "flood_latches"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "leak sensor not-counted list with choices: each sensor left out, with its reason: The Atlas's rain sensor, A weather integration's rain sensor, or Marked: not a leak sensor",
+   "Count it as a leak sensor on a sensor left out by itself: it is then counted whatever the rules say, and listed under Counted as leak sensors by choice with Back to automatic",
+   "Count it again on a sensor marked Not a leak sensor",
+   "count it again latches at once: when the sensor reads wet at that moment its alarm comes at once",
+   "not a leak sensor ends alarm at once, with no cleared notification, and the sensor still reads WET or DRY on the Atlas",
+   "each button sends one choice, {entity_id, choice}, with the choice not_leak, count or auto",
+   "the buttons are an administrator's; the lists show only while there is a sensor in them",
+   "leak sensor choice and rain sensor swap in the save command: a change of the Atlas's rain sensor counts or leaves out the old and the new one"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0351",
+  "feature": "A notification when a leak, smoke, gas or CO alarm goes off, and one when it clears, ends or is still on after 2 days",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "13-alerts.md#The notification"
+  ],
+  "files": [
+   "custom_components/padspan_ha/flood_latch.py",
+   "custom_components/padspan_ha/presence_coordinator.py",
+   "custom_components/padspan_ha/alert_store.py",
+   "custom_components/padspan_ha/alert_link.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "emergency_notify",
+   "flood_latches"
+  ],
+  "stores": [
+   "padspan_ha.settings",
+   "padspan_ha.follow_alerts"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "phone notices once per alarm: PadSpan: Leak alarm (Smoke alarm, Gas alarm, CO alarm), with the sensor, the room and the time; nothing more while it stays latched",
+   "PadSpan: Leak alarm cleared when someone presses Reset; PadSpan: Leak alarm ended when the 2 days are over; PadSpan: Leak alarm still on when the sensor still reads wet or gives no reading at the end of the 2 days, never twice, also across restarts",
+   "an alarm that ended while Home Assistant was off sends its notice at the next start",
+   "the manual says that deleting the sensor sends nothing; by the code that holds for an alarm inside its 2 days, and a held alarm of a deleted sensor sends its ended notice (flood_latch.py lines 599-623)",
+   "an alarm that latched while the notification was off sends nothing when it clears",
+   "it goes to every Follow alert target, at most five, and with none set to the automatic pick (one alarm notice per follow target)",
+   "PadSpan leaves out a second copy where it can tell that someone has the notice already",
+   "the tap opens the Atlas, where the alarm and its Reset are",
+   "alert pulse and emergency notification: the tick Notify when a leak, smoke, gas or CO alarm goes off in Settings, Atlas, on by default, saved at once",
+   "the manual says that an alarm that must reach a person while PadSpan is not running needs a Home Assistant automation on the sensor itself"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0352",
+  "feature": "A house alarm that goes off (Home Assistant's alarm panel) shows as a row in the red banner and as a red, pulsing shield in the Atlas's emergency button, in every edition",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "13-alerts.md#Your house alarm on the emergency button"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/alarm_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/styles.css"
+  ],
+  "commands": [],
+  "settings": [
+   "atlas_emergency_button"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "triggered alarm row in the emergency banner: Alarm going off: House · Back door, and the phone's pill counts it",
+   "alarm shield on the emergency button: the shield turns red and pulses, and its card says the same",
+   "the sensor that set it off is named when the alarm says which one (Alarmo's open_sensors); otherwise only the alarm is named",
+   "it reads Home Assistant's alarm_control_panel entities from the browser's states, and stores nothing",
+   "without PadSpan Pro or the Alarm & security add-on the button is there only while the alarm goes off, with nothing to press",
+   "the button's four forms: emergency lights and no alarm (the Test emergency lighting button), an alarm and no emergency lights, both, or neither",
+   "hiding the Test emergency lighting button hides the test only; the alarm's button stays",
+   "flood and house alarm banner styles"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0353",
+  "feature": "The house alarm's state, arming and disarming from the Atlas's emergency button, each after a question and with the alarm's code when it wants one",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "13-alerts.md#Your house alarm on the emergency button"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/alarm_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/ask.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js"
+  ],
+  "commands": [],
+  "settings": [
+   "atlas_emergency_button"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "the shield shows the state by its colour: grey disarmed, blue armed, amber pending, red going off; the pointer gives the state in words (Disarmed, Armed home, Armed away, Armed night, Armed vacation, Armed custom bypass, Arming, Pending, Disarming, Triggered)",
+   "with several alarms the shield shows the most pressing state",
+   "the card: while disarmed, Arm home, Arm away, Arm night, Arm vacation and Arm custom bypass, only the ones that the alarm supports; otherwise Disarm",
+   "arm and disarm with code: every arm and disarm asks first (Arm away: House?), with a field for the code when the alarm wants one, numbers only when the code is a number (code entry box for alarm and unlock)",
+   "PadSpan never keeps the code",
+   "a wrong code: PadSpan says what Home Assistant said, and the alarm stays as it was",
+   "the browser calls Home Assistant's alarm_control_panel actions with the person's own login, also on a wall screen",
+   "with emergency lights too, the lighting test starts from Start test in the card, so a hand that goes for the alarm never starts it"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0354",
+  "feature": "Alert pulse: the Atlas rings a room in amber for a window or cover open in the rain or snow, or a door left open over 6 hours, and a wall screen names the worst alert in a banner",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "13-alerts.md#Alert pulse (Atlas)"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/iso_lights.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/atlas_weather.js",
+   "custom_components/padspan_ha/rain_wet.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "atlas_alert_pulse"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "off until ticked: Settings, Atlas, Atlas, Mapped Light Control, Alert pulse, saved at once",
+   "a window or a cover (a blind, shade, shutter, awning) open while it rains or snows, from the Atlas's own weather",
+   "a door, window, garage door, gate or cover that the Atlas shows, left open for more than 6 hours",
+   "alert pulse and safety banner: on a wall screen (?kiosk=1) a banner across the top names the worst alert and where it is (Leak · Laundry, Window open in the rain · Bedroom), with how many more, until it clears",
+   "the order, worst first: smoke, gas, CO, a leak, an opening in the rain, a door left open",
+   "flood ripple and alert pulse rings share one drawing",
+   "with the tick off the map card is the same, byte for byte"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0355",
+  "feature": "Vacation Mode notices: a notification when Vacation Mode reaches its end date or someone turns it off, with when, who and from which app or browser",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "13-alerts.md#Vacation Mode notices"
+  ],
+  "files": [
+   "custom_components/padspan_ha/vacation_mode.py",
+   "custom_components/padspan_ha/presence_coordinator.py",
+   "custom_components/padspan_ha/alert_store.py",
+   "custom_components/padspan_ha/alert_link.py"
+  ],
+  "commands": [],
+  "settings": [
+   "vacation_mode_enabled",
+   "vacation_mode_last_off"
+  ],
+  "stores": [
+   "padspan_ha.follow_alerts"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "PadSpan: Vacation Mode ended, when it reached the end date set for it",
+   "vacation mode off notice with who and how: PadSpan: Vacation Mode turned off, with the time, the person and the app or browser, and the words that within 3 weeks it carries on with the routine it was using",
+   "a factory reset says so too",
+   "the notice is a Home Assistant notification (ID padspan_ha_vacation_off) with the link Open in PadSpan, and it goes as well to each Follow alert target, at most five",
+   "the tap opens the Atlas",
+   "Vacation Mode itself, its options and its screens are rows of the atlas area"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0356",
+  "feature": "Guest notices: a notification when a guest with a lent tag arrives, leaves, goes into an off-limits room, or the stay ends",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "13-alerts.md#Guest notices",
+   "07-tags-and-beacons.md#Guest tags"
+  ],
+  "files": [
+   "custom_components/padspan_ha/guest_tags.py",
+   "custom_components/padspan_ha/presence_coordinator.py",
+   "custom_components/padspan_ha/ws_guests.py",
+   "custom_components/padspan_ha/alert_link.py"
+  ],
+  "commands": [],
+  "settings": [
+   "guest_tags_enabled"
+  ],
+  "stores": [
+   "padspan_ha.guests"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "PadSpan: <guest> arrived, when the tag is heard in the house, if Tell me when they arrive is ticked",
+   "PadSpan: <guest> left, when the tag is no longer heard, if Tell me when they leave is ticked",
+   "off-limits room notices: PadSpan: <guest> in the <room>, after half a minute in a room set as off-limits, once for each visit",
+   "PadSpan: <guest>'s stay ended, at the planned end, or after a week with the tag unheard",
+   "Send notices to: a phone or another notify target, or A Home Assistant notification (ID padspan_ha_guest_<stay>), which a new stay takes from the last stay",
+   "quiet hours: no arrive or leave notice then; off-limits notices still come",
+   "each notice also fires the event padspan_ha_guest",
+   "the tap opens Guests",
+   "a lent guest tag sends these in place of its Movement alerts",
+   "the Guests screen and the stays are rows of the presence area"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0357",
+  "feature": "Yesterday at home: one short message each morning about the day before, with who came and went, guest tags, the rooms empty longest and lights left on in empty rooms (free, off by default)",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "13-alerts.md#Yesterday at home"
+  ],
+  "files": [
+   "custom_components/padspan_ha/presence_coordinator.py",
+   "custom_components/padspan_ha/traceback_store.py",
+   "custom_components/padspan_ha/energy.py",
+   "custom_components/padspan_ha/guest_tags.py"
+  ],
+  "commands": [],
+  "settings": [
+   "yesterday_home_enabled",
+   "yesterday_home_time",
+   "yesterday_home_target",
+   "yesterday_home_lines",
+   "yesterday_home_sent_day"
+  ],
+  "stores": [
+   "padspan_ha.settings",
+   "padspan_ha.traceback_segments"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "yesterday at home morning notification: sent at the chosen time in Home Assistant's time zone (08:00 at first); a Home Assistant that was off then sends it when it is back, the same day",
+   "one message a day, never repeated after a restart or a failed send: the day is marked as told before the message goes",
+   "Who came and went, and when: each named device that left or came back; missing from Traceback for more than 15 minutes counts as leaving",
+   "Guest tags that arrived or left, during the stay; a guest tag is never in the line above",
+   "The rooms empty longest: three rooms",
+   "Lights left on in rooms where nobody was: a light on for half an hour or more in all while its room was empty, from Home Assistant's history, matched to a room by its area",
+   "yesterday at home energy line: the power used in rooms nobody was in, only with the Energy add-on on",
+   "the figures are Traceback's for that day, midnight to midnight (yesterday at home figures)",
+   "the message ends with a link that opens Traceback on that day; in a Home Assistant notification (ID padspan_ha_yesterday_home) it reads Open in PadSpan",
+   "a day with nothing for the ticked lines says Nothing to report. and the link",
+   "it goes to the chosen notify target, or to a Home Assistant notification (the default)",
+   "the empty rooms and lights lines need Traceback to record before the day began",
+   "the message is in English"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0358",
+  "feature": "Settings, Tracking, Phones and guest tags: the Yesterday at home card, with the switch, Send it at, Send it to and What it tells",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "13-alerts.md#Yesterday at home"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/ws_settings.py",
+   "custom_components/padspan_ha/ws_notify.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set",
+   "padspan_ha/notify_services_list"
+  ],
+  "settings": [
+   "yesterday_home_enabled",
+   "yesterday_home_time",
+   "yesterday_home_target",
+   "yesterday_home_lines"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "yesterday at home message settings: the switch Send a morning message about the day before",
+   "Send it at: a time input; Send it to: A Home Assistant notification, or a notify target from the list that Follow alerts use; a saved target that is no longer in the list still shows",
+   "What it tells: a tick for each line; Energy's line shows only where the house has Energy on and its add-on, and a line that is not offered keeps what was chosen for it",
+   "each change is saved at once with a toast",
+   "only an administrator can change it; turned on after today's time, the first message comes tomorrow",
+   "the save command checks the time, the target and the lines (vacation mode, tell, yesterday-home validation)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0359",
+  "feature": "Tell a person: tap a person on the Atlas, press Tell, pick who it is for, type a message and Send; it is said on a speaker in their room, else sent to their phone, else held until they are home",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "13-alerts.md#Tell a person"
+  ],
+  "files": [
+   "custom_components/padspan_ha/tell.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/tell.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/presence_coordinator.py"
+  ],
+  "commands": [
+   "padspan_ha/tell_status",
+   "padspan_ha/tell_send",
+   "padspan_ha/tell_cancel"
+  ],
+  "settings": [
+   "tell_enabled",
+   "tell_tts_entity",
+   "tell_quiet"
+  ],
+  "stores": [
+   "padspan_ha.tell"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "tell a person sheet: To lists every person in Home Assistant with where a message would go now; a message of 300 characters at most; Send",
+   "tell a person: speak in the room, phone, or hold until home; said with the sender's Home Assistant name first (Sam: dinner is ready)",
+   "a speaker that can speak: a Sonos, Music Assistant or Squeezebox player matched to the room in Audio that Home Assistant says can play an announcement, or an Assist satellite in the room's area; a player that would stop the music speaks only while it is off or idle",
+   "their room: the room of their phone, watch or tag, not older than a minute; PadSpan waits up to 45 seconds for a room to settle, and someone who comes home gets a minute and a half",
+   "their phone: a phone with the Home Assistant app that is one of the person's device trackers",
+   "out: the message waits until they are home, 12 hours at most; home with neither a speaker nor a phone: not sent, and PadSpan says so at once",
+   "waiting messages with cancel: a waiting message shows on the person's card with Cancel, to its sender; an administrator can cancel anyone's; one that is being said can no longer be cancelled",
+   "last message outcome line",
+   "per-user rate limits and queue caps: one message every 5 seconds for each user, at most 6 to one person in a minute, 5 waiting for one person and 20 in all",
+   "anyone signed in can send, a wall screen's user too",
+   "it needs Home Assistant 2024.10 or later, and Show people on the map",
+   "a message has no link, PadSpan writes no message to the log, and the usage report only counts them",
+   "tell a person polled each cycle by the presence poll"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0360",
+  "feature": "Announce in a room: tap a room on the Atlas, press Announce, type a message and Send; it is said on that room's speaker, whoever is there",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "13-alerts.md#Announce in a room"
+  ],
+  "files": [
+   "custom_components/padspan_ha/tell.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/tell.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/lights_map.js",
+   "custom_components/padspan_ha/www/padspan-ha/lights_panel.js"
+  ],
+  "commands": [
+   "padspan_ha/tell_room",
+   "padspan_ha/tell_status"
+  ],
+  "settings": [
+   "tell_enabled",
+   "tell_tts_entity",
+   "tell_quiet"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "announce in a room: on the room's sheet on the flat map and in Live Aboard, with the sender's Home Assistant name first",
+   "the same speakers as a message for a person: the room's Assist satellite, else a matched speaker that gives the music back, else one that is off or idle",
+   "a room with nothing that can speak says so at once: nothing goes to a phone and nothing waits",
+   "the Atlas's rail has a loudspeaker button while Tell a person is on, which opens Announce with the rooms that can speak now as buttons",
+   "a screen picks the room that it announced in last again (browser storage key padspan_announce_room)",
+   "quiet hours, the switch and the limits are Tell a person's"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0361",
+  "feature": "Announce, Speak instead of typing: say the message, and Home Assistant's speech-to-text writes it into the box",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "13-alerts.md#Announce in a room"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/tell.js"
+  ],
+  "commands": [],
+  "settings": [
+   "tell_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "speak instead of type: a Speak button where the screen's browser may use a microphone",
+   "the speech-to-text is the one of Home Assistant's preferred Assist pipeline",
+   "nothing is sent by speaking: the person reads the text, then presses Send",
+   "a browser allows a microphone only over https; a wall screen on http needs Chrome started with --unsafely-treat-insecure-origin-as-secure and Allow pressed once"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0362",
+  "feature": "Settings, Tracking, Phones and guest tags: the Tell a person card, with the switch, Speak with and Quiet hours (the phone instead)",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "13-alerts.md#Tell a person"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/tell.py",
+   "custom_components/padspan_ha/ws_settings.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "tell_enabled",
+   "tell_tts_entity",
+   "tell_quiet"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "tell a person settings: the switch Send a message to someone, where they are",
+   "without a Pro key the switch is disabled and the card says PadSpan Pro (Settings, PadSpan licence); on a Home Assistant older than 2024.10 it says Needs Home Assistant 2024.10 or later",
+   "Speak with: the text-to-speech entity that says the message, or The first one Home Assistant has; with none, every message goes to the phone",
+   "Quiet hours (the phone instead): two times, saved only when both or neither are set; between them nothing is said aloud",
+   "the card says what PadSpan keeps of a message and what Home Assistant's recorder keeps",
+   "only an administrator can change it; switching it off deletes what waits"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0363",
+  "feature": "A Home Assistant notification PadSpan HA update available, once for each new stable version",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "13-alerts.md#Other Home Assistant notifications",
+   "03-install-update-uninstall.md#Install"
+  ],
+  "files": [
+   "custom_components/padspan_ha/update_check.py",
+   "custom_components/padspan_ha/server_http.py",
+   "custom_components/padspan_ha/__init__.py"
+  ],
+  "commands": [],
+  "settings": [
+   "update_check_enabled"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "update notification: a daily check against padspan.traks.ca/api/version.php with the installed version",
+   "when the server's latest_stable is newer than the installed version, one persistent notification (ID padspan_ha_update_available) says which version is available, how to update, and links the release notes",
+   "the release notes link is the server's notes_url, else upstream's releases page on GitHub",
+   "update notice names the right store (Marketplace, HACS or manual)",
+   "once for each version in one Home Assistant run",
+   "off with Settings, Tracking, Privacy, updates and feedback, Update Check",
+   "the same check keeps the offer switches and the tip ranking and starts the licence revalidation, which are rows of the settings-and-admin area"
+  ],
+  "preparation_change": "The fork publishes no release, so an install takes the repository's newest commit. CHANGELOG_FORK.md records no change to the update notice."
+ },
+ {
+  "id": "P0364",
+  "feature": "A Home Assistant notification PadSpan: AI credit, once a month, when the estimated cost of Claude's reads passes the chosen share of the monthly credit",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "13-alerts.md#Other Home Assistant notifications"
+  ],
+  "files": [
+   "custom_components/padspan_ha/ai_usage.py"
+  ],
+  "commands": [
+   "padspan_ha/ai_usage_get",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "ai_credit_month_usd",
+   "ai_credit_warn_pct"
+  ],
+  "stores": [
+   "padspan_ha.ai_usage"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "monthly credit warning notification: off unless both the monthly credit and Warn me are set in Settings, AI",
+   "the notice names the estimate in dollars, the share and the credit, says that it is an estimate, and points to the Anthropic Console's Usage page",
+   "one notice a month (ID padspan_ha_ai_credit_<month>), remembered in the AI usage store",
+   "the Settings line that shows the reads and takes the two values is a row of the mapping area"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0365",
+  "feature": "An area that a person renames in Home Assistant is renamed in every PadSpan store, after an automatic backup",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "08-rooms-and-floors.md#Renaming and removing"
+  ],
+  "files": [
+   "custom_components/padspan_ha/area_rename.py",
+   "custom_components/padspan_ha/__init__.py"
+  ],
+  "commands": [],
+  "settings": [
+   "room_tag_map"
+  ],
+  "stores": [
+   "padspan_ha.fabric",
+   "padspan_ha.model",
+   "padspan_ha.maps",
+   "padspan_ha.calibration",
+   "padspan_ha.settings",
+   "padspan_ha.follow_alerts",
+   "padspan_ha.adaptive",
+   "padspan_ha.location_truth"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "room follows a home assistant area rename in every padspan store: PadSpan keys a room by its Home Assistant area's name, and Home Assistant's area_registry_updated event names only the area ID, so PadSpan keeps each area's name by its ID",
+   "fabric: the room's shape and each pinned beacon's room; model: the room details, the neighbour lists and each receiver's room; maps: the room bounds and each receiver's room; calibration: each point's room and a room walk's label, and the forest trains again; settings: the room tag map; alerts: the watched rooms; adaptive: the fingerprints, the move counts and the recent bounces; location: the daily checks' counts by room",
+   "safety backup before the rename (slot area_rename), last 3 kept",
+   "each loaded store is saved once, and one log line says what was renamed",
+   "a rename onto a name that PadSpan already has as a room is not carried over, and the log says so",
+   "past records keep the old name",
+   "an inference, not checked: the area sensors and the trackers take their state from the room's name, so after a rename an automation on the old room name stops matching",
+   "the presence area holds a row of this feature too"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0366",
+  "feature": "Manage, Data: delete a Home Assistant entity or a Home Assistant area from the panel",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/manage.js",
+   "custom_components/padspan_ha/ws_follow.py",
+   "custom_components/padspan_ha/www/padspan-ha/panel.js"
+  ],
+  "commands": [
+   "padspan_ha/entity_delete",
+   "padspan_ha/area_delete"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.model"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "delete ha area and entity from the panel, each after a confirm dialog",
+   "entity_delete removes the entity from Home Assistant's entity registry; an entity that is no longer there answers with a plain refusal",
+   "area_delete deletes the area in Home Assistant's area registry and removes the room's details (colour, floor) from PadSpan's model",
+   "both are administrator only"
+  ],
+  "preparation_change": "The questions open in the panel's own dialog, where upstream used the browser's confirm."
+ }
+]

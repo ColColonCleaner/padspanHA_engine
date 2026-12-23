@@ -1,0 +1,2157 @@
+[
+ {
+  "id": "P0139",
+  "feature": "Stored calibration points: each point keeps its place in metres, its floor, room, device and label, and what each receiver heard there",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "11-calibration.md#11. Calibration",
+   "11-calibration.md#Before you start"
+  ],
+  "files": [
+   "custom_components/padspan_ha/calibration_store.py",
+   "custom_components/padspan_ha/point_labels.py",
+   "custom_components/padspan_ha/ws_calibration.py"
+  ],
+  "commands": [
+   "padspan_ha/calibration_get",
+   "padspan_ha/calibration_save_point",
+   "padspan_ha/calibration_delete_point"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.calibration"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "calibration point capture and validation",
+   "calibration points add, edit, delete",
+   "a point on a floor with no metre scale is refused with its own error (NoScaleError), and the refusal is counted",
+   "delete and restore of points (cleanup undo)",
+   "moving points (cleanup move) and remapping to pictures",
+   "scanner removal that clears its readings",
+   "receiver set-aside and put-back",
+   "beacon auto-point cap per device, and automatic points with one receiver are pruned",
+   "owner vs automatic vs robot points, told by the label prefix ([auto], [robot])",
+   "the same stored file holds the cached model, the radio model (radio) and the strength at 1 m values (tx_1m)",
+   "calibration_get also returns the held-out result, the radio summary and the counts of automatic points"
+  ],
+  "preparation_change": "An ignored device's calibration points are removed after a backup (ignored_strip.py). The fabric history is not part of this store."
+ },
+ {
+  "id": "P0140",
+  "feature": "Stored RSSI capture sessions: a manifest and one JSONL file for each session, kept for a set number of days",
+  "status": "works",
+  "phase": 1,
+  "manual": [
+   "C-accuracy-benchmark.md#Recording a walk in PadSpan",
+   "20-settings-reference.md#Not shown in the panel"
+  ],
+  "files": [
+   "custom_components/padspan_ha/capture_store.py"
+  ],
+  "commands": [],
+  "settings": [
+   "rssi_capture_enabled",
+   "rssi_capture_retention_days"
+  ],
+  "stores": [
+   "padspan_ha.capture",
+   "padspan_ha.capture_sessions"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "rssi capture sessions, one frame for each poll",
+   "ground-truth marks kept in the session",
+   "replay export and replay fixtures",
+   "capture list, export, delete and clear",
+   "retention setting rssi_capture_retention_days (1, 3, 7, 14 or 30 days, default 14): no panel file names it",
+   "capture limits (size and length caps)",
+   "map images and capture files are removed on a factory reset (ws_factory_reset.py, another area)"
+  ],
+  "preparation_change": "The capture's header keeps each room centre's floor (capture_store.build_header), so a replay of the capture runs to its end on a real house."
+ },
+ {
+  "id": "P0141",
+  "feature": "Stored Adaptive Learning data: learned room fingerprints, usual moves, cross-floor attenuation and recent bounces",
+  "status": "works",
+  "phase": 1,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/adaptive_store.py"
+  ],
+  "commands": [],
+  "settings": [
+   "adaptive_learning_enabled",
+   "adaptive_floor_detection"
+  ],
+  "stores": [
+   "padspan_ha.adaptive"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "adaptive learning fingerprints for each room and receiver, with exponential ageing",
+   "usual-move prior (move counts)",
+   "learned floor attenuation",
+   "recent bounces, which feed the system critics' mixed-up rooms",
+   "fingerprint version migration",
+   "fingerprints do not depend on a device's TX power",
+   "unsaved observations are written at a Home Assistant stop and at unload"
+  ],
+  "preparation_change": "Adaptive learning saves its unsaved observations at a Home Assistant stop and at unload. Upstream wrote after every 20th learned thing only."
+ },
+ {
+  "id": "P0142",
+  "feature": "Matched to calibration points: the fingerprint match gives a device its room and its place in 3D from the nearest calibration points",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "11-calibration.md#11. Calibration",
+   "11-calibration.md#Tips"
+  ],
+  "files": [
+   "custom_components/padspan_ha/calibration_store.py"
+  ],
+  "commands": [],
+  "settings": [
+   "positioning_algorithm",
+   "assumed_device_height_m"
+  ],
+  "stores": [
+   "padspan_ha.calibration"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "k-nn fingerprint match primitives",
+   "k-nn room and position estimate with confidence and room scores (the runner-up room is given too)",
+   "the room is a vote of the nearest points, not the single nearest point",
+   "the penalty for a receiver that one side lacks is the same in both directions",
+   "the match answers in metres and never from photo coordinates",
+   "fingerprint matching across floors in 3D: the 3 nearest spots of the whole house give x, y and height",
+   "fast match over many calibration points (numpy)",
+   "no k-nn on one reading"
+  ],
+  "preparation_change": "The match runs in numpy (fp_distances, knn_locate). It takes its 3 nearest spots from any floor and gives a place in 3D with its floor (place_floor). Each spot weighs 1 over its RMS distance to the 8th power (knn_weight). A receiver's own beacon never counts its own receiver as missing. A receiver's held reading stays in the query for one skipped poll."
+ },
+ {
+  "id": "P0143",
+  "feature": "Learned model (experimental): a Random Forest that trains on the calibration points in the background and places devices when the Positioning Algorithm is set to it",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "11-calibration.md#Tips",
+   "20-settings-reference.md#Settings → Tracking → Positioning and calibration"
+  ],
+  "files": [
+   "custom_components/padspan_ha/random_forest.py",
+   "custom_components/padspan_ha/rf_process.py",
+   "custom_components/padspan_ha/rf_worker.py",
+   "custom_components/padspan_ha/calibration_store.py"
+  ],
+  "commands": [
+   "padspan_ha/calibration_retrain_rf"
+  ],
+  "settings": [
+   "positioning_algorithm"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "random forest positioning algorithm: two forests (x and y), room by leaf vote, confidence from tree spread, floor and map vote",
+   "random forest training off the event loop, in a child process (rf_process.py, rf_worker.py)",
+   "training failure handling: a failed or hung training keeps the old forest",
+   "out-of-bag accuracy kept for each forest, and the model accuracy comes only from the current forest",
+   "positioning falls back to the match until the forest is trained, and the panel says training only while one runs",
+   "forest retrain after exclusions, an algorithm switch, a receiver swap or a relearn",
+   "dict export and import of a forest"
+  ],
+  "preparation_change": "The forest trains in a child process (rf_worker.py), 16x faster with the same trees. Its background trainings start at least 10 minutes apart. Its out-of-bag accuracy runs in the executor, once for each forest."
+ },
+ {
+  "id": "P0144",
+  "feature": "Held-out accuracy: PadSpan tests the fingerprint match and the spatial solve on calibration spots that it hides, together with every point within 1.5 m of each spot",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "11-calibration.md#Reading Results",
+   "11-calibration.md#11. Calibration"
+  ],
+  "files": [
+   "custom_components/padspan_ha/heldout.py",
+   "custom_components/padspan_ha/calibration_store.py",
+   "custom_components/padspan_ha/ws_calibration.py"
+  ],
+  "commands": [
+   "padspan_ha/calibration_get"
+  ],
+  "settings": [
+   "positioning_pick_better"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "calibration held-out accuracy for the match (knn) and the spatial solve, with which did better",
+   "rooms right in percent and the median error in metres",
+   "honest about untestable rooms",
+   "held-out report buckets for the opt-in report",
+   "the cached result is given at once, and a stale one is worked out again in the background",
+   "a rerun after a saved walk and after a removal of automatic points",
+   "leave-one-out accuracy and room scoreboard, the older estimate that the Model tab shows as Est. Accuracy",
+   "live path-loss position solve (SpatialSite) is in the same module",
+   "Pick the better method for this house (positioning_pick_better) uses this result; its use is in presence_coordinator.py, another area"
+  ],
+  "preparation_change": "The accuracy estimate leaves out each point's whole spot (calibration_store._loo_knn, by heldout.held_in's rule). Upstream left out one copy at a time. The check counts the receivers that either side lacks, as the live match does."
+ },
+ {
+  "id": "P0145",
+  "feature": "The radio model: PadSpan works out each receiver's signal-to-distance numbers again after calibration, a receiver or a wall changes, and changes to another way only where its own test is clearly better",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "11-calibration.md#The radio model"
+  ],
+  "files": [
+   "custom_components/padspan_ha/fabric_refresh.py",
+   "custom_components/padspan_ha/fabric_judge.py",
+   "custom_components/padspan_ha/fabric_work.py",
+   "custom_components/padspan_ha/fabric_process.py",
+   "custom_components/padspan_ha/fabric_worker.py",
+   "custom_components/padspan_ha/radio_model.py",
+   "custom_components/padspan_ha/pin_tune.py",
+   "custom_components/padspan_ha/tx_scale.py"
+  ],
+  "commands": [],
+  "settings": [
+   "adaptive_learning_enabled",
+   "positioning_floor_choice"
+  ],
+  "stores": [
+   "padspan_ha.calibration"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "radio model kept in step with calibration: remade when what it is made from has changed and settled",
+   "radio model kind choice by the house's own test on held-out spots (default, lines, visits, visits_robot, scale, pins)",
+   "radio model of receivers and senders: one level for each sender, one offset and slope for each receiver",
+   "positioning through calibration: each receiver gets its own signal fit from the points",
+   "pinned beacons teach the radio model (kind pins, with adaptive learning on)",
+   "radio kind scale: each device's own strength solved beside its place",
+   "radio model remake off the event loop, in a child process",
+   "remake failure handling (remakefailed)",
+   "floor weighing choice by the house test, with positioning_floor_choice on",
+   "calibration page radio summary: the kind in use, what it was made from, the test before and after",
+   "cleanup preview check uses the same judge",
+   "no calibration point is changed by the remake"
+  ],
+  "preparation_change": "The remake runs in a child process at a lower CPU priority (fabric_worker.py, fabric_work.py, fabric_process.py): 41s in place of 386.6s on the owner's house. Kind scale (tx_scale.py) and kind pins (pin_tune.py) are the fork's; upstream's kinds are default, lines, visits and visits_robot."
+ },
+ {
+  "id": "P0146",
+  "feature": "Auto-Cal: while it is on, PadSpan adds a calibration point from each pinned beacon at its pin, at most once in 10 minutes and 50 points for each beacon",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "11-calibration.md#Beacon Tune",
+   "11-calibration.md#Beacons that move about"
+  ],
+  "files": [
+   "custom_components/padspan_ha/calibration_store.py",
+   "custom_components/padspan_ha/ws_calibration.py"
+  ],
+  "commands": [],
+  "settings": [
+   "beacon_auto_calibrate",
+   "beacon_auto_by"
+  ],
+  "stores": [
+   "padspan_ha.calibration"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "auto points of pinned beacons, marked [auto]",
+   "beacon auto-point cap per device",
+   "one calibration write for each automatic point",
+   "a new installation starts with Auto-Cal off, and a house that has such points keeps its switch (beacon_auto_by: start, kept or chosen)",
+   "off means off, also with Adaptive Learning on",
+   "a device that PadSpan knows moves is never pinned, so it gives no automatic point",
+   "an unpinned beacon's automatic points go with its pin, after a backup"
+  ],
+  "preparation_change": "A pinned beacon's automatic calibration points use the height that the owner set for the beacon."
+ },
+ {
+  "id": "P0147",
+  "feature": "Adaptive Learning: PadSpan learns each room's signal from devices whose room it is sure of, and pauses in a room that the location checks find often wrong",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "11-calibration.md#Tips",
+   "20-settings-reference.md#Settings → Tracking → Positioning and calibration"
+  ],
+  "files": [
+   "custom_components/padspan_ha/adaptive_store.py",
+   "custom_components/padspan_ha/location_truth.py",
+   "custom_components/padspan_ha/location_truth_store.py"
+  ],
+  "commands": [],
+  "settings": [
+   "adaptive_learning_enabled",
+   "adaptive_floor_detection"
+  ],
+  "stores": [
+   "padspan_ha.adaptive",
+   "padspan_ha.location_truth"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "adaptive learning fingerprints from confirmed room assignments",
+   "adaptive learning counts usual moves",
+   "learned floor attenuation (Floor detection enhancement)",
+   "a pinned beacon's room is a sure example, also a receiver's own beacon",
+   "wrong-room hold-back of adaptive learning: a room that the location checks find often wrong is skipped until they agree again",
+   "system critics mixed-up rooms read the recent bounces"
+  ],
+  "preparation_change": "Adaptive learning takes each pinned beacon's room as a sure example, whatever the room vote's confidence. Upstream records a room only at a confidence of 0.7 or more."
+ },
+ {
+  "id": "P0148",
+  "feature": "Each device has its own strength at 1 m, taken in order: its own value, an iBeacon's advertised value, its type's amount, its TX power level, then the house value",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "11-calibration.md#Beacons that move about"
+  ],
+  "files": [
+   "custom_components/padspan_ha/tx_strength.py",
+   "custom_components/padspan_ha/tx_scale.py",
+   "custom_components/padspan_ha/ws_tx_strength.py"
+  ],
+  "commands": [
+   "padspan_ha/tx_strength_get"
+  ],
+  "settings": [
+   "ref_power",
+   "path_loss_exp"
+  ],
+  "stores": [
+   "padspan_ha.calibration"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "per-device transmit strength in ESPresense's order",
+   "strength of pinned devices worked out from the pin",
+   "radio kind scale (per-device strength) solves a device's strength beside its place",
+   "the values are kept in the calibration store as tx_1m, with devices and types, so a backup and a factory reset take them with the points"
+  ],
+  "preparation_change": "The whole feature is the fork's. Upstream took every sender as the house's strength, so a loud tag read nearer every receiver than a quiet one at the same spot."
+ },
+ {
+  "id": "P0149",
+  "feature": "Actions padspan_ha.capture_start, padspan_ha.capture_stop and padspan_ha.capture_mark, so an automation or a script records an RSSI capture and marks where a device is",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`padspan_ha.capture_start`: Start an RSSI capture",
+   "14-home-assistant-reference.md#`padspan_ha.capture_stop`: Stop the RSSI capture",
+   "14-home-assistant-reference.md#`padspan_ha.capture_mark`: Mark where a device is"
+  ],
+  "files": [
+   "custom_components/padspan_ha/ws_capture.py",
+   "custom_components/padspan_ha/capture_store.py",
+   "custom_components/padspan_ha/services.yaml"
+  ],
+  "commands": [],
+  "settings": [
+   "rssi_capture_enabled"
+  ],
+  "stores": [
+   "padspan_ha.capture",
+   "padspan_ha.capture_sessions"
+  ],
+  "entities": [],
+  "services": [
+   "capture_start",
+   "capture_stop",
+   "capture_mark"
+  ],
+  "details": [
+   "capture_start, capture_stop, capture_mark services",
+   "capture_start takes minutes, a label, device keys, ground truth and include_calibration, as the websocket command does",
+   "capture_mark stamps the room, and optionally x and y in metres, for one or more devices",
+   "capture refusal messages (capture is off in the settings, a capture already runs)",
+   "the three actions are described in services.yaml"
+  ],
+  "preparation_change": "The three actions are the fork's. Upstream starts and stops a capture only with websocket commands that the panel's Health page calls."
+ },
+ {
+  "id": "P0150",
+  "feature": "Capture recording binary sensor, and the Capture start and Capture stop buttons, on the PadSpan device",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#`binary_sensor.padspan_capture_recording`",
+   "14-home-assistant-reference.md#`button.padspan_restart, button.padspan_capture_start, button.padspan_capture_stop`"
+  ],
+  "files": [
+   "custom_components/padspan_ha/binary_sensor.py",
+   "custom_components/padspan_ha/button.py",
+   "custom_components/padspan_ha/ws_capture.py"
+  ],
+  "commands": [],
+  "settings": [
+   "rssi_capture_enabled"
+  ],
+  "stores": [],
+  "entities": [
+   "PadSpanCaptureRecording",
+   "PadSpanButton"
+  ],
+  "services": [],
+  "details": [
+   "capture recording binary sensor: on while a capture records",
+   "start a 60 minute rssi capture button",
+   "stop capture button",
+   "each button does what the matching action does"
+  ],
+  "preparation_change": "The Capture recording sensor and the two capture buttons are the fork's, with the PadSpan device (instance.py). Upstream has no such device and no button."
+ },
+ {
+  "id": "P0151",
+  "feature": "System sensors on the PadSpan device: Calibration points, Positioning typical error, Positioning rooms right and Pinned devices drift",
+  "status": "works",
+  "phase": 3,
+  "manual": [
+   "14-home-assistant-reference.md#Entities"
+  ],
+  "files": [
+   "custom_components/padspan_ha/instance.py",
+   "custom_components/padspan_ha/beacon_drift.py",
+   "custom_components/padspan_ha/heldout.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [
+   "PadSpanInstanceSensor"
+  ],
+  "services": [],
+  "details": [
+   "padspan device with system sensors",
+   "Calibration points: the count, with the attributes taken_by_hand and automatic",
+   "positioning typical error sensor: the held-out median distance, with spots, rooms_right_pc, knn, spatial and untestable_rooms",
+   "Positioning rooms right: the held-out share of right rooms, with room_spots",
+   "pinned devices drift sensor: pinned, over_2m and the five farthest (worst)",
+   "pinned beacon drift check: the distance from the solver's place to the pin, graded ok, warn or bad",
+   "the Receivers placed sensor of the same device belongs to the receivers area"
+  ],
+  "preparation_change": "The PadSpan device and these sensors are the fork's (instance.py). A pinned device's drift is a 3D distance at the model's place (beacon_drift.compute_drift_m)."
+ },
+ {
+  "id": "P0152",
+  "feature": "The Calibration screen: its tab bar, which opens on Results, with the Guided calibration button above every other tab",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#11. Calibration",
+   "11-calibration.md#Reading Results"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js"
+  ],
+  "commands": [
+   "padspan_ha/calibration_get"
+  ],
+  "settings": [
+   "calibration_room_walk"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "calibration tab bar and results opening tab",
+   "tabs: Results, Tune, Beacon Tune, Beacon and floor, Pin & Listen, Roam, Model, Accuracy by spot, and Walk a room while its setting is on",
+   "a tab asked for from another screen (the address ?view=calibration&tab=, the Overview's accuracy tip, Mapping's Go to Calibration)",
+   "the calibration data loads once for each page load",
+   "in the main menu in Basic and Advanced, with the same tabs in both",
+   "the help button and the title BLE Location Calibration"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0153",
+  "feature": "Results tab: How accurate it is now, with rooms right and typical distance off from the held-out test",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#Reading Results"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration_results.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js"
+  ],
+  "commands": [
+   "padspan_ha/calibration_get"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "calibration results accuracy card",
+   "rooms right, and typical distance off in metres (green under 2 m)",
+   "the line below gives the test both ways (from the calibration points, from the receivers' places) and says which did better",
+   "estimated distance off, the older estimate, before the held-out test has run",
+   "with fewer than 4 points there is nothing to work out yet",
+   "sample house results",
+   "the tab only reads; each button opens the tab that does the work"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0154",
+  "feature": "Results tab: The next best thing to do, one suggestion with a button to the tab that does it",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#Reading Results",
+   "11-calibration.md#When to calibrate"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration_results.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "next best thing to do, the first that applies of nine: measure a plan, calibrate the house, receiver heights, floor heights, work out the accuracy again, a drawn room with no points, the room most often wrong, walk the house again after 90 days, nothing urgent",
+   "carry and moved-receiver tips",
+   "the Guided calibration button is the main button of the tab",
+   "Open Model, then Compute Model, for points that the numbers do not include yet"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0155",
+  "feature": "Results tab: Room by room, the rooms that need work first, each with the room that it is mixed up with",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#Reading Results"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration_results.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "room by room list",
+   "a room is listed first with no points, with fewer than 3 points, or under 70% right",
+   "the room that each is most often mixed up with",
+   "rooms that look fine fold away under one line",
+   "a room's percent comes from the older score, so it can read higher than the headline"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0156",
+  "feature": "Guided calibration: five steps in order (Check receiver positions, Choose your device, Walk your home, Compute your model, Finish)",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#Guided calibration",
+   "11-calibration.md#Two ways to calibrate"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "guided calibration wizard: a shell that draws the Tune, Beacon and floor, Roam and Model tabs as its steps",
+   "opens from Results, from the header button of each other tab and from Setup's Calibrate step",
+   "the steps after step 2 stay locked until a device and a floor with a scale are chosen",
+   "Back, Next, Skip (positions look fine; I'll collect points later) and the step chips",
+   "Finish: the point counts of this floor and of the house, the estimated accuracy, + Calibrate another floor, Done, and See detailed quality report in Advanced",
+   "Exit guide returns to the full tabs and keeps each saved point",
+   "the step reached is counted for the opt-in report"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0157",
+  "feature": "This floor needs a measurement first: Calibration refuses a capture on a floor plan with no metre scale and offers Measure this floor",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#Before you start"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js",
+   "custom_components/padspan_ha/calibration_store.py"
+  ],
+  "commands": [
+   "padspan_ha/calibration_save_point"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "floor measurement gate on Pin & Listen, Roam and the guided steps",
+   "Measure this floor opens Mapping's set-up wizard at its scale step for this floor",
+   "the server refuses a point on a floor with no scale (NoScaleError) and the panel shows why",
+   "the card's showing is counted for the opt-in report"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0158",
+  "feature": "Beacon and floor tab: choose the Beacon Device, the Floor and the Collection Duration",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#Walk a room",
+   "11-calibration.md#Guided calibration",
+   "11-calibration.md#How many spots"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/path_loss.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "choose beacon device from tracked and raw ads, in a searchable device picker with keyboard use",
+   "manual mac entry (a MAC address or an entity id)",
+   "choose floor",
+   "collection duration 15/30/60/90 s, 15 at the start",
+   "live per-radio signal with distance estimate for the chosen device, and a warning for a phone or watch with a rotating address",
+   "Receiver Status card, the readiness ticks (device, floor, floor measured), Start Calibrating and the Calibration Progress card",
+   "distance shown in calibration and beacon screens comes from path_loss.js",
+   "the choices are kept for the page session only, not stored"
+  ],
+  "preparation_change": "Calibration names a beacon through the one name helper (device_name.js nameOfKey). Upstream showed a label or else the raw key, which holds an address."
+ },
+ {
+  "id": "P0159",
+  "feature": "Pin & Listen tab: tap the plan where you stand, Start Collecting, then Save Point or Discard changes",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#Picking the spots yourself: Pin & Listen"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/readings.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/path_loss.js"
+  ],
+  "commands": [
+   "padspan_ha/calibration_save_point",
+   "padspan_ha/calibration_get"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.calibration"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "pin & listen tap to place pin, with room detection under a dropped pin and an optional label",
+   "collect for n seconds and save point: a countdown, the poll count and the per-radio RSSI, updating live",
+   "sample age gate and stale-ad dedupe for each reading",
+   "calibration collection list ordered by signal strength, also in Collection complete",
+   "Stop & discard changes cancels a collection, and Discard changes drops a finished one",
+   "Beacon not detected, with what to check",
+   "Sample mode and a missing live snapshot are refused with a message",
+   "pan and zoom of the plan, kept across a poll"
+  ],
+  "preparation_change": "Pin & Listen lists the receivers that hear the beacon best at the top, also in Collection complete. The map keeps its pan and zoom across a poll and zooms to 20x."
+ },
+ {
+  "id": "P0160",
+  "feature": "Roam tab: a coverage map picks the Next Target, and I'm Here - Collect takes a point there",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#Guided calibration",
+   "11-calibration.md#Picking the spots yourself: Pin & Listen"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js"
+  ],
+  "commands": [
+   "padspan_ha/calibration_save_point",
+   "padspan_ha/calibration_get"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.calibration"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "roam coverage walk: the coverage bar in percent with the point count",
+   "roam coverage heatmap and next target: covered, partly covered, not yet covered, and a blue crosshair",
+   "coverage grid and next target worked out in the browser",
+   "priority weakest room card: the room that the held-out points get wrong most, and how many more points it needs",
+   "I'm Here - Collect sets the pin at the target and starts the same collection as Pin & Listen",
+   "Full Coverage with View Model",
+   "Setup required with Go to Beacon and floor, when no device or floor is chosen"
+  ],
+  "preparation_change": "The Roam map keeps its pan and zoom across a poll and zooms to 20x."
+ },
+ {
+  "id": "P0161",
+  "feature": "Walk a room tab: walk one room for 90 seconds, see what PadSpan heard, then Save this walk or Discard, with the score before and after",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#Walk a room",
+   "11-calibration.md#Two ways to calibrate"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration_walk.js",
+   "custom_components/padspan_ha/room_walk.py",
+   "custom_components/padspan_ha/ws_calibration.py",
+   "custom_components/padspan_ha/calibration_store.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js"
+  ],
+  "commands": [
+   "padspan_ha/calibration_room_walk_preview",
+   "padspan_ha/calibration_room_walk_save",
+   "padspan_ha/calibration_room_walk_remove",
+   "padspan_ha/calibration_get"
+  ],
+  "settings": [
+   "calibration_room_walk"
+  ],
+  "stores": [
+   "padspan_ha.calibration"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "walk a room capture: Choose a room, Start walking, a ring that fills in 90 seconds, Cancel & discard",
+   "walk summary and save or discard: Stands out from, Somewhat like or Reads much like the closest other room",
+   "the walk is cut into slices, each saved as a room_walk point at the room's middle in metres",
+   "before and after held-out accuracy: Fingerprints got more rooms right, About the same as before, or got fewer rooms right",
+   "replace or remove an earlier walk: each room keeps one walk, and Remove the walk of a room takes only that room's walk points",
+   "Setup required until a Beacon Device and a Floor are chosen; it needs Live mode",
+   "the room list is the rooms on the map of the house, never the rooms drawn only on the picture",
+   "refusals: the setting is off, the walk is too short, the room has no shape, the room already has a walk",
+   "report buckets for the opt-in report"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0162",
+  "feature": "Settings switch Add a \"Walk a room\" tab to Calibration, on by default",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#Walk a room",
+   "20-settings-reference.md#Settings → Tracking → Positioning and calibration"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/room_walk.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "calibration_room_walk",
+   "room_walk_default_v1_applied"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "walk a room tab switch in Settings, Tracking, Positioning and calibration, card Walk a Room (Calibration)",
+   "a new install has it on; an older install is turned on once by the update, unless a walk was saved there (room_walk_default_v1_applied)",
+   "turning it off hides the tab, and saved walks stay in use",
+   "where it is off, Setup's Calibrate step has Open that setting (views/setup.js and views/focus.js, not read)",
+   "walk-a-room calibration option in Setup: Start where it is on, Point by point otherwise"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0163",
+  "feature": "Model tab: Compute Model, with the Summary of points, receivers and floors and the Est. Accuracy",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#The Model tab",
+   "11-calibration.md#Guided calibration"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js",
+   "custom_components/padspan_ha/ws_calibration.py",
+   "custom_components/padspan_ha/calibration_store.py",
+   "custom_components/padspan_ha/heldout.py"
+  ],
+  "commands": [
+   "padspan_ha/calibration_compute_model",
+   "padspan_ha/calibration_get"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.calibration"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "compute model: coverage grids, a path-loss fit for each receiver and the leave-one-out accuracy, saved and returned",
+   "model compute and held-out accuracy: the held-out accuracy line (Tested on spots it hasn't seen) beside the estimate",
+   "Summary: Calibration Points, Receivers Seen, floors, and Est. Accuracy in metres (green under 2 m)",
+   "accuracy numbers (leave-one-out, and out-of-bag with the Random Forest setting)",
+   "Last computed, and Computing while it runs",
+   "it needs 4 points or more for an accuracy"
+  ],
+  "preparation_change": "The estimate leaves out each point's whole spot, so it reads a fair figure: a median of 2.64m on the owner's house, where upstream's card read about 0.19m. The check takes about 2s on 1398 points."
+ },
+ {
+  "id": "P0164",
+  "feature": "Model tab: Signal vs distance, which says what the radio model was worked out from and how it did, with each receiver's fit",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#The radio model"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js",
+   "custom_components/padspan_ha/fabric_refresh.py"
+  ],
+  "commands": [
+   "padspan_ha/calibration_get"
+  ],
+  "settings": [
+   "positioning_floor_choice"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "path-loss fit table, one sortable row for each receiver",
+   "the radio model line: worked out from n stays, from n pinned beacons, or with each device's own strength, and what PadSpan's own test chose",
+   "the floor line, with Let calibration help pick the floor on: how the loudest receivers and the calibration did on spots not seen",
+   "coverage grid and path-loss lines of the stored model"
+  ],
+  "preparation_change": "The lines for kind scale and kind pins are the fork's, with those kinds."
+ },
+ {
+  "id": "P0165",
+  "feature": "Model tab: Per-Room Accuracy with the room that each is Confused With, and a coverage map of each floor with confusion lines",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#The Model tab"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js",
+   "custom_components/padspan_ha/calibration_store.py"
+  ],
+  "commands": [
+   "padspan_ha/calibration_get"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "per-room accuracy and confusion pairs",
+   "per-floor coverage map with confusion lines",
+   "leave-one-out accuracy and room scoreboard from the store"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0166",
+  "feature": "Model tab: Receiver Coverage, how strongly each receiver hears the calibration points",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#The Model tab"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js",
+   "custom_components/padspan_ha/calibration_store.py"
+  ],
+  "commands": [
+   "padspan_ha/calibration_get"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "receiver coverage table, sortable",
+   "per-receiver statistics of the stored model (scanner_stats)"
+  ],
+  "preparation_change": "The table is one of Calibration's 5 tables on the shared sortable table (views/data_table.js)."
+ },
+ {
+  "id": "P0167",
+  "feature": "Model tab: the Calibration Points list, each point with Erase point, and one row for each pinned device's automatic points",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#The Model tab",
+   "11-calibration.md#Beacon Tune"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/cal_points.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/aged_points.js",
+   "custom_components/padspan_ha/point_labels.py"
+  ],
+  "commands": [
+   "padspan_ha/calibration_delete_point",
+   "padspan_ha/calibration_get",
+   "padspan_ha/fabric_beacon_remove"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.calibration"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "calibration points list rows",
+   "calibration points table with erase and unpin",
+   "automatic beacon copies shown as one row for each device, with its name, its count and a live age",
+   "calibration list marks points from other receivers: taken with other receivers",
+   "one-line count of aged points; it is only said, and nothing is changed, weighted or removed",
+   "Unpin on a pinned device's row: its automatic points go with the pin, after a backup"
+  ],
+  "preparation_change": "The list shows one row for each pinned device, with its name, its automatic point count and a live age; upstream listed each stored copy with its stored label. Upstream's Delete is Erase point here."
+ },
+ {
+  "id": "P0168",
+  "feature": "Model tab: Export JSON, Import of an exported file, and Erase all points",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#The Model tab"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js",
+   "custom_components/padspan_ha/ws_calibration.py",
+   "custom_components/padspan_ha/calibration_store.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/qa.js"
+  ],
+  "commands": [
+   "padspan_ha/calibration_save_point",
+   "padspan_ha/calibration_clear",
+   "padspan_ha/calibration_get"
+  ],
+  "settings": [
+   "calibration_points_seen"
+  ],
+  "stores": [
+   "padspan_ha.calibration",
+   "padspan_ha.backups"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "export and import calibration json: Export JSON saves padspan_calibration.json in the browser",
+   "Import reads the file, counts the points to import and the ones already present (same map, position and collection time), asks, then saves point by point",
+   "the model is not restored from the file; it is worked out again from the points",
+   "erase all points, after one more confirmation; administrators only",
+   "the automatic safety backup is taken first, and nothing is erased when it fails",
+   "a clear on purpose moves the opt-in report's marker (calibration_points_seen)",
+   "reset all calibration on the QA screen sends the same command (views/qa.js)"
+  ],
+  "preparation_change": "Upstream's Clear All is Erase all points here. The import question opens in the panel's own dialog."
+ },
+ {
+  "id": "P0169",
+  "feature": "Accuracy by spot tab: Pinned beacons: position error, the distance from each pinned beacon's live place to its pin",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js",
+   "custom_components/padspan_ha/beacon_drift.py"
+  ],
+  "commands": [
+   "padspan_ha/live_snapshot"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "accuracy by spot matrix and pinned beacon error table: Beacon, Room, Error in metres and a grade, the largest error first",
+   "pinned beacon drift check, graded OK, WARN or BAD",
+   "the pinned beacons also join the matrix as points at their pins"
+  ],
+  "preparation_change": "The table is named Pinned beacons: position error with the column Error; upstream named it Anchored Beacon Drift. The drift is a 3D distance at the model's place."
+ },
+ {
+  "id": "P0170",
+  "feature": "The cards about points that PadSpan took by itself: the card told once to an administrator, and Points left by beacons that are no longer pinned",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#Beacon Tune",
+   "11-calibration.md#Beacons that move about"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js",
+   "custom_components/padspan_ha/ws_calibration.py",
+   "custom_components/padspan_ha/calibration_store.py"
+  ],
+  "commands": [
+   "padspan_ha/calibration_unpinned_auto_remove",
+   "padspan_ha/calibration_get",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "beacon_auto_told",
+   "beacon_auto_calibrate"
+  ],
+  "stores": [
+   "padspan_ha.calibration",
+   "padspan_ha.backups"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "automatic points card and unpin",
+   "Points PadSpan took by itself: how many, with Stop new ones and Leave it on (or OK where Auto-Cal is off); either answer is kept and the card never comes back",
+   "shown above every tab, to an administrator only, never in Sample mode",
+   "remove automatic points of unpinned beacons: Erase them, asked first and after a calibration backup",
+   "the Model tab's own card Points left by beacons that are no longer pinned",
+   "a receiver's own beacon keeps a stored pin, so its points are never offered as leftovers",
+   "never a point collected by hand and never the robot's"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0171",
+  "feature": "Cleanup card on the Model tab: an administrator reviews the calibration points and receivers that the robot vacuum's readings contradict",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/cleanup_card.js",
+   "custom_components/padspan_ha/cleanup.py",
+   "custom_components/padspan_ha/ws_cleanup.py",
+   "custom_components/padspan_ha/radio_check.py",
+   "custom_components/padspan_ha/fabric_judge.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js"
+  ],
+  "commands": [
+   "padspan_ha/cleanup_get",
+   "padspan_ha/cleanup_preview",
+   "padspan_ha/cleanup_act",
+   "padspan_ha/cleanup_radio_act",
+   "padspan_ha/cleanup_undo"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.calibration",
+   "padspan_ha.backups"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "cleanup card: suspected bad points and receivers",
+   "card in both robot card and calibration",
+   "review of suspected bad points: count less, move, delete, keep",
+   "receiver placement check: move it where its signal fits, set its older readings aside, or say it is placed right",
+   "receiver misplaced or changed doubt on the cleanup card, from three background tests (radio_check.py)",
+   "what the robot found list feeds the card (cleanup.py; vacuum_findings.py is a file of the robot vacuum area)",
+   "preview with before and after",
+   "undo of each change, and the undo list",
+   "add-on gate on changes: a change needs the Robot vacuum add-on; the list, Keep, placed right and each Undo do not",
+   "administrators only; each refusal is a closed code",
+   "the card appears in Calibration only when the robot vacuum gave readings (cleanup_get with evidence_only)",
+   "the Overview's location line can open it (Review them)"
+  ],
+  "preparation_change": "Calibration shows the card only when the robot vacuum gave readings; upstream showed it to each administrator at all times. Opened with no readings, the card says that it can check nothing yet. Its questions open in the panel's own dialog."
+ },
+ {
+  "id": "P0172",
+  "feature": "Accuracy by spot tab: a table of calibration points against receivers, each cell coloured by the difference between the real distance and the distance that the signal gives",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#Accuracy by spot"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration_matrix.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/path_loss.js"
+  ],
+  "commands": [
+   "padspan_ha/calibration_compute_model",
+   "padspan_ha/calibration_get"
+  ],
+  "settings": [
+   "assumed_device_height_m",
+   "ref_power",
+   "path_loss_exp"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "accuracy by spot matrix: Point x Receiver error (metres), one row for each point and one column for each receiver",
+   "error colour cells: green agree, blue farther, red closer, grey never heard; hover for the numbers",
+   "the geometric distance is the slant range, with the device height",
+   "an automatic point is named by its device's name",
+   "Relearn (recompute model) works the model out again, as Compute Model does; it deletes nothing",
+   "it needs each receiver's signal fit first"
+  ],
+  "preparation_change": "The error matrix names an automatic point by its device's name."
+ },
+ {
+  "id": "P0173",
+  "feature": "Tune tab: drag each receiver marker to where the receiver is mounted, and Save the positions",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#Guided calibration",
+   "11-calibration.md#Accuracy by spot"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/tune_save_plan.js"
+  ],
+  "commands": [
+   "padspan_ha/fabric_scanner_position_set"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric",
+   "padspan_ha.maps"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "receiver tuning by drag: tune tab with draggable receiver markers on the tilted floor stack",
+   "receiver position tune on the tilted floor map, and save receiver positions to fabric in metres",
+   "tune receiver placement save: the draft is compared with its baseline, and only the moved receivers are written",
+   "double-click to place an unplaced receiver; live receivers list with place-by-double-click",
+   "dirty-map indicator and Discard changes",
+   "reload prompt on unsaved tune draft",
+   "sample-mode write block",
+   "per-radio signal rows with distance",
+   "position percent help dialog"
+  ],
+  "preparation_change": "A receiver has one place in metres, and every plan follows it. A reload asks first while the Tune draft is unsaved (views/unsaved.js). Upstream's Reset and Discard are both Discard changes."
+ },
+ {
+  "id": "P0174",
+  "feature": "Tune tab: click a receiver marker to set its Height above floor (m), then Save height",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#Guided calibration",
+   "11-calibration.md#Before you start"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js"
+  ],
+  "commands": [
+   "padspan_ha/fabric_scanner_z_set"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "receiver mounting height save",
+   "the same height is edited on the Receivers page and in Mapping (other areas)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0175",
+  "feature": "Tune tab: Unplace a receiver from a plan, and Reset receiver, which clears everything that PadSpan holds about one receiver",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js",
+   "custom_components/padspan_ha/calibration_store.py"
+  ],
+  "commands": [
+   "padspan_ha/fabric_scanner_remove",
+   "padspan_ha/radio_reset"
+  ],
+  "settings": [
+   "scanner_offsets"
+  ],
+  "stores": [
+   "padspan_ha.fabric",
+   "padspan_ha.maps",
+   "padspan_ha.calibration",
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "unplace receiver from a plan, and Unplace from all plans",
+   "reset receiver (places, offset, calibration readings, room data), asked first in the panel's dialog",
+   "scanner removal that clears its readings in the calibration store and its entries in the model",
+   "the same reset is on the Bluetooth page's Receivers tab (another area)"
+  ],
+  "preparation_change": "Upstream's Delete on a receiver is Reset receiver, and Remove from floor is Unplace, with Unplace from all plans. The Reset receiver question opens in the panel's own dialog."
+ },
+ {
+  "id": "P0176",
+  "feature": "The Calibration maps on Tune and Beacon Tune: a tilted stack of the floors with a floor focus slider, floor spacing, pan and zoom, and a top-down view with 2D Map Mode on",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/flat_projection.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/side_by_side.js"
+  ],
+  "commands": [],
+  "settings": [
+   "overview_2d_mode"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "2d map mode for calibration maps",
+   "floor focus slider, also in 2d",
+   "floor focus, floor spacing and l/r sliders",
+   "pan and zoom of the tilted map, with Ctrl and the wheel, a drag or a pinch, to 20x, kept across a poll",
+   "hover tooltip on markers",
+   "calibration map beside list on wide panels, stacked on a narrow one"
+  ],
+  "preparation_change": "With 2D Map Mode on, both Calibration maps draw top-down (flat_projection.js); in upstream they stayed isometric. On a wide panel the map sits beside its list (side_by_side.js). The maps zoom to 20x and keep their pan and zoom across a poll."
+ },
+ {
+  "id": "P0177",
+  "feature": "Beacon Tune tab (experimental): add a beacon to a floor's map, drag it to where it really is, and Save",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#Beacon Tune"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/tune_save_plan.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/map_marks.js"
+  ],
+  "commands": [
+   "padspan_ha/fabric_beacon_position_set"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric",
+   "padspan_ha.maps"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "beacon tune tab (experimental), with No Maps Uploaded when there is no plan",
+   "add a beacon to a map from a picker (select beacon to add, Add to map)",
+   "beacon placement on the tilted multi-floor map",
+   "double-click to place or relocate a beacon; drag a beacon to its current spot; Relocate on a placed card",
+   "batch save of beacon positions to the fabric, and beacon tune save with pin guard",
+   "move a beacon to another map, and the overlapping map disambiguation popup",
+   "auto-show of followed and named devices at their room",
+   "pinned beacon colour shared with mapping: a pink diamond for a pinned beacon",
+   "server estimate ghost marker with dashed line, and the receivers as beacons server-mark ghost",
+   "a refused save says why: the map is not placed in metres yet"
+  ],
+  "preparation_change": "A pinned beacon is a pink diamond on the Beacon Tune map, as on Mapping's Layout (views/map_marks.js). A beacon's position shows in metres on its tooltip, its card and the bar above the map. Two devices of one maker no longer share a plan beacon id. Beacon Tune draws less on a failed poll."
+ },
+ {
+  "id": "P0178",
+  "feature": "Beacon Tune: each beacon that a person places or moves gets one 60-second capture, which is saved as a calibration point",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#Beacon Tune"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js",
+   "custom_components/padspan_ha/ws_calibration.py",
+   "custom_components/padspan_ha/calibration_store.py"
+  ],
+  "commands": [
+   "padspan_ha/calibration_save_point",
+   "padspan_ha/calibration_get",
+   "padspan_ha/object_evict"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.calibration"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "beacon tune with guided 60 s capture",
+   "60 second capture that saves a beacon tune calibration point (source beacon_tune)",
+   "calibration rounds with rising weight",
+   "warnings: no signal, single receiver, weak signal, high variance, no room detected",
+   "live rssi and age in the info card while it runs",
+   "the capture runs whatever Auto-Cal says, then the beacon goes back to live tracking",
+   "object eviction: after a hard relocation the device's smoothed state is cleared, so its place is worked out fresh"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0179",
+  "feature": "Beacon Tune: the Pin here: it never moves checkbox on each placed beacon, and the pinned beacon's height above its floor",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#Beacon Tune"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/pin_height_ui.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/tune_save_plan.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/map_marks.js"
+  ],
+  "commands": [
+   "padspan_ha/fabric_beacon_position_set",
+   "padspan_ha/fabric_beacon_remove",
+   "padspan_ha/fabric_beacon_height_set"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.fabric",
+   "padspan_ha.calibration"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "pin here: it never moves checkbox, on each placed card, pinned or not",
+   "pin here checkbox writes at once, with no Save",
+   "a device that PadSpan knows moves (a phone with its key, a followed tag) is never pinned, even ticked; a disabled box says why, with Stop following",
+   "a pinned beacon is shown in its pinned room in place of a worked-out room",
+   "beacon height set and clear: one row with the height, a number box, Set and Clear",
+   "an unpin takes the beacon's automatic points with it, after a backup, and says how many",
+   "beacon pin colours on maps and the one test of pinned"
+  ],
+  "preparation_change": "Each placed beacon shows its pin checkbox, and a tick or an untick acts at once; upstream's tick waited for the next Save. The owner can set a pinned beacon's height in Beacon Tune and in the device dialog; upstream had no control for it."
+ },
+ {
+  "id": "P0180",
+  "feature": "Beacon Tune: hard relocation, which asks after three moves of one beacon in a few minutes and erases its earlier Beacon Tune points on OK, and Erase calibration points for one beacon",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#Beacon Tune"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js",
+   "custom_components/padspan_ha/calibration_store.py"
+  ],
+  "commands": [
+   "padspan_ha/calibration_delete_point",
+   "padspan_ha/calibration_get",
+   "padspan_ha/calibration_save_point",
+   "padspan_ha/object_evict"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.calibration"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "hard relocation purge rule: three captures of one beacon inside 6 minutes",
+   "hard relocation with confirm dialog and purge of earlier beacon tune points, and of its automatic points",
+   "points collected by carrying the beacon (Pin & Listen, Roam, Walk a room) stay",
+   "the purge runs only after the new point has saved; a failed save keeps the old data",
+   "erase calibration points of one beacon, from its card"
+  ],
+  "preparation_change": "The question opens in the panel's own dialog. Erase calibration points is one of the fork's action names."
+ },
+ {
+  "id": "P0181",
+  "feature": "Beacon Tune: the Auto-Cal switch and the Receivers as beacons switch",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#Beacon Tune",
+   "20-settings-reference.md#On other screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js",
+   "custom_components/padspan_ha/receiver_beacons.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "beacon_auto_calibrate",
+   "receiver_beacons"
+  ],
+  "stores": [
+   "padspan_ha.settings",
+   "padspan_ha.fabric"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "auto-cal toggle",
+   "receivers as beacons toggle",
+   "receivers as pinned beacons setting: with it on, each placed receiver's own iBeacon is pinned at the receiver, as a stored pin of kind receiver_beacon",
+   "no list shows a receiver's own beacon, and the pin, unpin and height commands refuse it",
+   "receiver beacons are not drawn or listed as placed beacons in calibration"
+  ],
+  "preparation_change": "Receivers as beacons is the fork's (receiver_beacons.py), off by default."
+ },
+ {
+  "id": "P0182",
+  "feature": "Beacon Tune: the lists Placed Beacons and BLE Objects for Calibration, and the info bar of the selected beacon",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#Beacon Tune"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/parts.js",
+   "custom_components/padspan_ha/ignored_strip.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "excluded_objects"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "placed beacons list, sorted by the shown name, each card with Details and Relocate",
+   "list of available ble objects for calibration, sorted by name, without the placed beacons",
+   "ignore device and stop ignoring, with the Ignored devices list",
+   "ignore device removes its pin, plan beacon and calibration points, after a backup",
+   "beacon details, rssi, age, per-receiver chips",
+   "shared-identity badge",
+   "live rssi and age in the info card, and the bar above the map with Placed in",
+   "calibration beacon tune live redraw without losing focus (views/parts.js)",
+   "a tap or a drag on a map beacon highlights its list row"
+  ],
+  "preparation_change": "Placed Beacons sorts by name and each card holds Details and Relocate. BLE Objects for Calibration leaves out the placed beacons and gives each row Ignore device. The bar and the card show the same RSSI at each poll. Each beacon's whole label shows, with no LIVE word and no cut."
+ },
+ {
+  "id": "P0183",
+  "feature": "Beacon Tune: the Calibration Guide, which marks the next best spot for a chosen beacon with a spiral and takes a 60-second capture there",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js"
+  ],
+  "commands": [
+   "padspan_ha/calibration_save_point",
+   "padspan_ha/calibration_get"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.calibration"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "calibration guide with next-best-spot spiral",
+   "guide candidate cells inside rooms; the spot prefers places with no data and with several receivers",
+   "a click on the spiral starts the capture; a countdown ring shows on the map",
+   "capture report with warnings: receivers, samples, room, weight and round",
+   "cancel capture",
+   "skip and reset skipped",
+   "Close ends the guide"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0184",
+  "feature": "Beacon Tune: the 1 m Reference card, which samples a tag held 1 m from each placed receiver in turn and saves a signal adjustment for each receiver",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js",
+   "custom_components/padspan_ha/ws_radios.py"
+  ],
+  "commands": [
+   "padspan_ha/scanner_offset_set"
+  ],
+  "settings": [
+   "scanner_offsets",
+   "ref_power"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "1 m reference calibration of per-receiver offsets: the offset is ref_power minus the median reading",
+   "a receiver's sample ends only after at least 15 seconds and at least 5 accepted readings",
+   "a receiver with no usable samples is skipped",
+   "the result lists each receiver's median and saved offset, or SAVE FAILED"
+  ],
+  "preparation_change": "The card moves to the next receiver only after at least 15s and at least 5 accepted readings (_refSampleDone). Upstream moved on after 15s with any number of readings."
+ },
+ {
+  "id": "P0185",
+  "feature": "Beacon Tune: a device's own strength at 1 m in its row, with Set, Clear and From its pin",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/tx_strength_ui.js",
+   "custom_components/padspan_ha/ws_tx_strength.py",
+   "custom_components/padspan_ha/tx_strength.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/calibration.js"
+  ],
+  "commands": [
+   "padspan_ha/tx_strength_get",
+   "padspan_ha/tx_strength_device_set",
+   "padspan_ha/tx_strength_from_pin"
+  ],
+  "settings": [
+   "ref_power",
+   "path_loss_exp"
+  ],
+  "stores": [
+   "padspan_ha.calibration"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "device strength at 1 m: set, and clear so the device takes its iBeacon's, its type's or the house's",
+   "work out from pin: a pinned device's value from what its receivers read now at their distances from its pin; shown, and kept only with Set",
+   "strength from pin answers not pinned or too few receivers",
+   "the value and a typed value stay in the row across the poll's redraw"
+  ],
+  "preparation_change": "The row and the feature are the fork's. Upstream has no such row."
+ },
+ {
+  "id": "P0186",
+  "feature": "Settings: Strength at 1m by device type, a table of each device type's amount against the house value",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/tx_strength_ui.js",
+   "custom_components/padspan_ha/ws_tx_strength.py",
+   "custom_components/padspan_ha/tx_strength.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [
+   "padspan_ha/tx_strength_get",
+   "padspan_ha/tx_strength_type_set"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.calibration"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "per-type strength table",
+   "device type strength: an amount in dB for each type; an empty value gives the type back its default (ESPresense's)",
+   "the card is in Settings, Tracking, Positioning and calibration"
+  ],
+  "preparation_change": "The table is the fork's: the owner can set a strength at 1m for each device and each type."
+ },
+ {
+  "id": "P0187",
+  "feature": "Receiver signal adjustment: a trim in dB for one receiver's readings, set on the Receivers page, on the Bluetooth page's Receivers tab and in Settings",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Settings → Tracking → Receivers"
+  ],
+  "files": [
+   "custom_components/padspan_ha/ws_radios.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/receivers.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/bluetooth.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [
+   "padspan_ha/scanner_offset_set"
+  ],
+  "settings": [
+   "scanner_offsets"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "scanner offset: set, or cleared with 0, clamped to -50 to +50 dB on the server",
+   "edit signal offset on the Receivers page",
+   "per-receiver rssi offset on the Bluetooth page's Receivers tab",
+   "per-receiver rssi offset with suggestion in Settings, card Receiver signal adjustments: the suggestion is not applied until it is typed and saved",
+   "scanner rssi offsets are added to each reading in the poll and in the live snapshot",
+   "the 1 m Reference card on Beacon Tune writes the same setting"
+  ],
+  "preparation_change": "The Receivers page draws only its table again after a Save of a signal adjustment, so a value typed in another row stays."
+ },
+ {
+  "id": "P0188",
+  "feature": "Settings: Distance Calibration, the house's Reference power at 1 m and the Path-loss exponent",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Settings → Tracking → Positioning and calibration"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/path_loss.js"
+  ],
+  "commands": [
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "ref_power",
+   "path_loss_exp"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "reference power and path-loss exponent, with Save; -100 to 0 dBm and 1 to 4",
+   "the formula Distance (m) = 10 ^ ((ref_power - RSSI) / (10 x n)) for the distance sensors",
+   "the frontend copy of the same formula (path_loss.js) gives the distance shown in calibration and beacon screens",
+   "ref_power is the house value at the end of each device's strength order"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0189",
+  "feature": "Settings: Positioning Algorithm, a choice between Matched to calibration points and Learned model (experimental), with the model's state beside it",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#Tips",
+   "20-settings-reference.md#Settings → Tracking → Positioning and calibration"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/health.js",
+   "custom_components/padspan_ha/ws_calibration.py",
+   "custom_components/padspan_ha/calibration_store.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set",
+   "padspan_ha/calibration_retrain_rf"
+  ],
+  "settings": [
+   "positioning_algorithm"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "the select saves positioning_algorithm (knn or rf)",
+   "random forest positioning option with status in the panel: Active, Training, Falling back to matching calibration points, or not trained",
+   "random forest retrain after exclusions or algorithm switch",
+   "a retrain button on the Health screen sends calibration_retrain_rf (resync, reset, retrain and migrate actions)"
+  ],
+  "preparation_change": "The panel says training only while a training runs."
+ },
+ {
+  "id": "P0190",
+  "feature": "Settings: the Adaptive Learning card (experimental), with its two switches, what it has learned and Reset Learned Data",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#Tips",
+   "20-settings-reference.md#Settings → Tracking → Positioning and calibration"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/ws_adaptive.py",
+   "custom_components/padspan_ha/adaptive_store.py",
+   "custom_components/padspan_ha/www/padspan-ha/views/qa.js"
+  ],
+  "commands": [
+   "padspan_ha/adaptive_status_get",
+   "padspan_ha/adaptive_reset",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "adaptive_learning_enabled",
+   "adaptive_floor_detection"
+  ],
+  "stores": [
+   "padspan_ha.adaptive",
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "adaptive learning with maturity bar",
+   "adaptive learning summary: days active, rooms learned, receivers, transitions, floor pairs, and the rooms where the location checks hold it back",
+   "Enable adaptive learning, and Enhance floor-to-floor detection",
+   "reset adaptive data: Reset Learned Data, asked first; with Enhanced security it needs an administrator",
+   "reset adaptive learning on the QA screen sends the same command (views/qa.js)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0191",
+  "feature": "Settings: Calibration Accuracy Reminders, Check Now, which lists stale points, receivers that read far from the average and the least covered spots of each map",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Settings → Tracking → Positioning and calibration"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/ws_calibration.py",
+   "custom_components/padspan_ha/calibration_store.py"
+  ],
+  "commands": [
+   "padspan_ha/calibration_health_check",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "health_reminder_last_ts"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "calibration accuracy check and coverage gaps",
+   "calibration health reminder check: the newest point's age (a warning above 60 days), a receiver more than 12 dBm from the fleet average, and up to 3 spots below 0.8 coverage for each map",
+   "the receivers in the calibration data, each with its point count and mean RSSI",
+   "Last checked, kept in health_reminder_last_ts",
+   "the sample house answers the same command"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0192",
+  "feature": "Settings: the switch Remind me to update calibration when needed for accuracy",
+  "status": "broken",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#Settings → Tracking → Positioning and calibration"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/ws_calibration.py"
+  ],
+  "commands": [
+   "padspan_ha/settings_set",
+   "padspan_ha/calibration_health_check"
+  ],
+  "settings": [
+   "health_reminder_enabled"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "the switch saves health_reminder_enabled and shows a toast",
+   "the default says a monthly calibration accuracy reminder, off by default (settings_store.py line 379)",
+   "no reminder, badge or notification is sent from it"
+  ],
+  "preparation_change": "",
+  "decision": "The switch is not built, because no code acts on its value. The button Check Now on the same card works, and the conversion carries it."
+ },
+ {
+  "id": "P0193",
+  "feature": "Settings, Receiver Map tab: Where PadSpan Thinks Your Receivers Are, each receiver's place estimated from the calibration data on each floor plan",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js"
+  ],
+  "commands": [
+   "padspan_ha/calibration_get"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "receiver position map with per-map calibration clear",
+   "No calibration data, Could not estimate positions, and Not yet in calibration data for a receiver with no readings",
+   "Reload calibration data"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0194",
+  "feature": "Settings, Receiver Map tab: Clear the calibration points of one floor plan",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/ws_calibration.py",
+   "custom_components/padspan_ha/calibration_store.py"
+  ],
+  "commands": [
+   "padspan_ha/calibration_clear_map",
+   "padspan_ha/calibration_get"
+  ],
+  "settings": [
+   "calibration_points_seen"
+  ],
+  "stores": [
+   "padspan_ha.calibration",
+   "padspan_ha.backups"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "Calibration: Clear (n) on each plan",
+   "administrators only",
+   "the automatic safety backup is taken first, and nothing is removed when it fails",
+   "the opt-in report's marker follows the clear"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0195",
+  "feature": "Settings, Receiver Map tab: Replace Receiver, which moves the calibration readings of an old receiver to the receiver that replaced it (Swap Readings)",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/ws_calibration.py",
+   "custom_components/padspan_ha/calibration_store.py"
+  ],
+  "commands": [
+   "padspan_ha/calibration_swap_radio"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.calibration"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "swap radio: each reading under the old receiver's id is given to the new one",
+   "a point that the new receiver already heard keeps its own reading, and the old one's is dropped",
+   "the model's per-receiver entries and the radio model's are re-keyed",
+   "forest retrain after scanner swap"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0196",
+  "feature": "Relearn Receiver: after an antenna change, shift one receiver's stored calibration readings by a gain in dB (Settings, Receiver Map tab, and the Bluetooth page's Receivers tab)",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/settings.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/bluetooth.js",
+   "custom_components/padspan_ha/ws_calibration.py",
+   "custom_components/padspan_ha/calibration_store.py"
+  ],
+  "commands": [
+   "padspan_ha/calibration_relearn_radio"
+  ],
+  "settings": [],
+  "stores": [
+   "padspan_ha.calibration"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "antenna change relearn: each stored sample of the receiver moves by the gain, -30 to +30 dB and never 0",
+   "the mean and the spread of each reading are worked out again, and the model is computed again",
+   "No calibration readings found for a receiver with none",
+   "forest retrain after relearn"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0197",
+  "feature": "Manage, Beacon Characteristics tab: Beacon Signal Profiles, a report of how each beacon and each beacon model reads in the calibration data",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "20-settings-reference.md#On other screens"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/manage.js",
+   "custom_components/padspan_ha/ws_calibration.py",
+   "custom_components/padspan_ha/calibration_store.py"
+  ],
+  "commands": [
+   "padspan_ha/calibration_beacon_profiles",
+   "padspan_ha/settings_set"
+  ],
+  "settings": [
+   "beacon_profiling_enabled",
+   "beacon_group_overrides",
+   "beacon_tune_disabled"
+  ],
+  "stores": [
+   "padspan_ha.settings"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "beacon profiles by model: calibration points, receivers, reach, share with several receivers, mean RSSI, spread, grid cells hit",
+   "beacon signal profiles grouped by model (iBeacon UUID prefix, maker, BLE name)",
+   "the Beacon profiles switch shows or hides the report (beacon_profiling_enabled); nothing in the backend reads it for positioning",
+   "Group and Ungroup put one beacon in a group of its own for the report (beacon_group_overrides)",
+   "a per-receiver breakdown that folds",
+   "beacon_tune_disabled is still saved with the overrides; the panel's own comment says that adaptive tuning never read it and its column was removed",
+   "a report only: nothing on the tab changes positioning"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0198",
+  "feature": "Health: RSSI Vector Capture, with Record, Mark room, Stop, and the list of sessions with Export .jsonl and Delete",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "C-accuracy-benchmark.md#Recording a walk in PadSpan",
+   "20-settings-reference.md#Settings → Features"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/health.js",
+   "custom_components/padspan_ha/ws_capture.py",
+   "custom_components/padspan_ha/capture_store.py"
+  ],
+  "commands": [
+   "padspan_ha/capture_start",
+   "padspan_ha/capture_stop",
+   "padspan_ha/capture_status",
+   "padspan_ha/capture_mark",
+   "padspan_ha/capture_list",
+   "padspan_ha/capture_get",
+   "padspan_ha/capture_delete"
+  ],
+  "settings": [
+   "rssi_capture_enabled",
+   "rssi_capture_retention_days"
+  ],
+  "stores": [
+   "padspan_ha.capture",
+   "padspan_ha.capture_sessions"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "rssi capture record, mark, export",
+   "record a capture session: Record asks for the minutes (1 to 60, 5 at first) and a label, and the recording stops itself when the time is up",
+   "stop and mark ground truth: Mark room with a room and optional x and y in metres",
+   "list, export and delete sessions; the export reads the file a page at a time",
+   "the card polls the capture state every 5 seconds while shown",
+   "the switch Settings, Features, RSSI Vector Capture, off by default",
+   "all commands are for administrators only"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0199",
+  "feature": "Health: Replay & Score, which replays a finished capture through the room smoothing and scores its rooms, with changed settings beside it",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/health.js",
+   "custom_components/padspan_ha/ws_capture.py",
+   "custom_components/padspan_ha/capture_replay.py",
+   "custom_components/padspan_ha/capture_store.py"
+  ],
+  "commands": [
+   "padspan_ha/capture_replay"
+  ],
+  "settings": [
+   "ref_power"
+  ],
+  "stores": [
+   "padspan_ha.capture_sessions"
+  ],
+  "entities": [],
+  "services": [],
+  "details": [
+   "replay and score on a finished capture",
+   "replay and score with a/b settings: the same capture with a settings overlay",
+   "room accuracy and metre errors against the ground-truth marks",
+   "the replay runs on an isolated coordinator and keeps the recording's clock",
+   "a capture recorded before the fork's change replays with an empty floor for each room centre"
+  ],
+  "preparation_change": "A replay of a capture runs to its end on a real house: the capture's header keeps each room centre's floor. Upstream kept x and y only, so Replay & Score stopped with an error at the first move to a far room."
+ },
+ {
+  "id": "P0200",
+  "feature": "Signals say this receiver is in another room: Setup suggests another Home Assistant area for a receiver from the calibration points that it hears best",
+  "status": "works",
+  "phase": 4,
+  "manual": [
+   "11-calibration.md#Signals say this receiver is in another room"
+  ],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/receiver_room.js",
+   "custom_components/padspan_ha/www/padspan-ha/views/setup.js"
+  ],
+  "commands": [
+   "padspan_ha/radio_area_set"
+  ],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "signals say this receiver is in x: Use that room gives the receiver's device that area, and Keep leaves it until the page is loaded again",
+   "the rule: at least 3 points heard, at least 60% of the 5 heard best in one other room, that room is a Home Assistant area, and the receiver's own room has 2 points or more",
+   "a receiver marked lost or disabled is left out",
+   "pick a receiver's room, with the room guessed from the receiver name (the same module, for a receiver with no area)"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0201",
+  "feature": "Radio map and distortion map overlays on the Overview and the flat map: modelled signal coverage, a heatmap from the calibration points, and a blend with the adaptive fingerprints",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/radio_map.js",
+   "custom_components/padspan_ha/ws_adaptive.py"
+  ],
+  "commands": [
+   "padspan_ha/adaptive_fingerprints_get",
+   "padspan_ha/calibration_get"
+  ],
+  "settings": [
+   "radio_map_enabled",
+   "distortion_map_enabled",
+   "ref_power",
+   "path_loss_exp",
+   "assumed_device_height_m"
+  ],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "radio map heatmap: modelled rf coverage heatmap per storey (continuous raster, oklab ramp, shared scale across floors)",
+   "barrier-aware idw interpolation, and the hatch mosaic fallback",
+   "per-scanner heatmap and per-receiver map scanner list",
+   "per-scanner quality offset from live advertisements",
+   "user gain and contrast on the colour scale",
+   "adaptive blend of observed room quality into the model, from the fingerprint heatmap command",
+   "calibration-point idw heatmap fallback with labelled points",
+   "model coverage heatmap in the flat map with legend",
+   "distortion map: signal distortion grid (k-nn predicted warp) with adjustable intensity",
+   "iso storey heatmap"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0202",
+  "feature": "The words that say how a device's spot was found: by calibration points with a percent, by the receivers only, by the signal map, or floor unsure",
+  "status": "works",
+  "phase": 4,
+  "manual": [],
+  "files": [
+   "custom_components/padspan_ha/www/padspan-ha/views/placed.js"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "placed-by wording on cards, on the Overview, Follow, Objects and Calibration",
+   "by the map or by signal marker word",
+   "percentage only for calibration points",
+   "floor unsure warning"
+  ],
+  "preparation_change": ""
+ },
+ {
+  "id": "P0203",
+  "feature": "The accuracy benchmark tools (tools/benchmark): score PadSpan's room answers on recorded walks that it has not seen, beside a nearest-receiver answer",
+  "status": "works",
+  "phase": 2,
+  "manual": [
+   "C-accuracy-benchmark.md#Appendix C. Accuracy benchmark",
+   "C-accuracy-benchmark.md#Why held out, and grouped",
+   "C-accuracy-benchmark.md#A walk from another system",
+   "C-accuracy-benchmark.md#Running it",
+   "C-accuracy-benchmark.md#Scoring any Home Assistant room sensor",
+   "C-accuracy-benchmark.md#A public dataset",
+   "C-accuracy-benchmark.md#Limits, plainly"
+  ],
+  "files": [
+   "tools/benchmark/benchmark.py",
+   "tools/benchmark/datasets/zenodo_4783076.py",
+   "tools/benchmark/from_capture.py",
+   "tools/benchmark/padspan_import.py",
+   "tools/benchmark/score_sensor.py",
+   "tools/benchmark/walklog.py",
+   "custom_components/padspan_ha/capture_replay.py",
+   "custom_components/padspan_ha/heldout.py"
+  ],
+  "commands": [],
+  "settings": [],
+  "stores": [],
+  "entities": [],
+  "services": [],
+  "details": [
+   "held-out accuracy benchmark: whole walks, visits or positions held out, never random rows (--group-by walk, visit, position; --train-walk; --settle; --radius)",
+   "methods: PadSpan k-NN, PadSpan spatial, Nearest scanner, and PadSpan live as recorded",
+   "benchmark from real captures: from_capture.py turns exported capture files into one walk log",
+   "benchmark walk-log format: JSON padspan-walk version 1, or a wide CSV with a receivers CSV",
+   "benchmark scores the production positioning code, loaded outside Home Assistant",
+   "benchmark: score a third-party room sensor from a Home Assistant history export",
+   "benchmark: public dataset conversion (Zenodo 4783076)",
+   "results: rooms right, answered, median m, p75 m, and per-room shares and wrong calls in the JSON",
+   "it is not shipped in the integration and changes nothing in an install"
+  ],
+  "preparation_change": ""
+ }
+]
