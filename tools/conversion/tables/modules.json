@@ -1,0 +1,1147 @@
+{
+ "about": "The side of each Python module of the integration in the rebuild (CONVERSION_PLAN.md, section 4). `engine`: the module moves into the engine. `split`: its computing moves into the engine, and its Home Assistant calls stay in the bridge. `bridge`: it stays in the bridge. `retire`: the rebuild does not carry it. `closure` is the module's class in closure.json, and `needs` says what must change before an engine-bound module can move.",
+ "modules": {
+  "__init__": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/__init__.py",
+   "side": "bridge"
+  },
+  "adaptive_curve": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/adaptive_curve.py",
+   "side": "bridge"
+  },
+  "adaptive_store": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/adaptive_store.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "addon_report": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/addon_report.py",
+   "side": "bridge"
+  },
+  "ai_usage": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ai_usage.py",
+   "side": "bridge"
+  },
+  "ai_wizard": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ai_wizard.py",
+   "side": "bridge"
+  },
+  "alert_link": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/alert_link.py",
+   "side": "bridge"
+  },
+  "alert_store": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/alert_store.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "api": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/api.py",
+   "side": "bridge"
+  },
+  "apple_models": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/apple_models.py",
+   "side": "engine"
+  },
+  "area_rename": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/area_rename.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "beacon_drift": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/beacon_drift.py",
+   "side": "engine"
+  },
+  "beacon_identity": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/beacon_identity.py",
+   "side": "engine"
+  },
+  "binary_sensor": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/binary_sensor.py",
+   "side": "bridge"
+  },
+  "ble_enrichment": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/ble_enrichment.py",
+   "side": "engine"
+  },
+  "bluetooth_live": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/bluetooth_live.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "bright_import": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/bright_import.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "build_info": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/build_info.py",
+   "side": "split"
+  },
+  "button": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/button.py",
+   "side": "bridge"
+  },
+  "c4local_install": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/c4local_install.py",
+   "side": "bridge"
+  },
+  "calibration_store": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/calibration_store.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "capture_replay": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/capture_replay.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "capture_store": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/capture_store.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "cleanup": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/cleanup.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "cloud": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/cloud.py",
+   "side": "retire"
+  },
+  "config": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/config.py",
+   "side": "retire"
+  },
+  "config_flow": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/config_flow.py",
+   "side": "bridge"
+  },
+  "const": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/const.py",
+   "side": "engine"
+  },
+  "coordinator": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/coordinator.py",
+   "side": "bridge"
+  },
+  "device_detail": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/device_detail.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "device_registry": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/device_registry.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "device_tables": {
+   "closure": "hass_object",
+   "file": "custom_components/padspan_ha/device_tables.py",
+   "needs": "its hass parameter goes",
+   "side": "engine"
+  },
+  "device_tracker": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/device_tracker.py",
+   "side": "bridge"
+  },
+  "diagnostics": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/diagnostics.py",
+   "side": "bridge"
+  },
+  "dwell_analytics": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/dwell_analytics.py",
+   "side": "engine"
+  },
+  "emergency_test": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/emergency_test.py",
+   "side": "bridge"
+  },
+  "energy": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/energy.py",
+   "side": "bridge"
+  },
+  "entity_identity": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/entity_identity.py",
+   "side": "bridge"
+  },
+  "espresense_mqtt": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/espresense_mqtt.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "fabric_judge": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/fabric_judge.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "fabric_process": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/fabric_process.py",
+   "side": "retire"
+  },
+  "fabric_refresh": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/fabric_refresh.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "fabric_store": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/fabric_store.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "fabric_truth": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/fabric_truth.py",
+   "side": "engine"
+  },
+  "fabric_work": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/fabric_work.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "fabric_worker": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/fabric_worker.py",
+   "side": "retire"
+  },
+  "findmy": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/findmy.py",
+   "side": "engine"
+  },
+  "flood_latch": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/flood_latch.py",
+   "side": "bridge"
+  },
+  "floor_choice": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/floor_choice.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "forensics_store": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/forensics_store.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "geo_bridge": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/geo_bridge.py",
+   "side": "engine"
+  },
+  "guest_tags": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/guest_tags.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "heldout": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/heldout.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "house3d_builders": {
+   "closure": "hass_object",
+   "file": "custom_components/padspan_ha/house3d_builders.py",
+   "needs": "its hass parameter goes",
+   "side": "engine"
+  },
+  "house3d_heights": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/house3d_heights.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "house3d_library": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/house3d_library.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "house3d_models": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/house3d_models.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "house3d_people": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/house3d_people.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "house3d_store": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/house3d_store.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "house_import": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/house_import.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "ignored_strip": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ignored_strip.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "ingest_policy": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/ingest_policy.py",
+   "side": "engine"
+  },
+  "instance": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/instance.py",
+   "side": "bridge"
+  },
+  "intents": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/intents.py",
+   "side": "bridge"
+  },
+  "label_follow": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/label_follow.py",
+   "side": "engine"
+  },
+  "licence": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/licence.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "licence_homes": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/licence_homes.py",
+   "side": "bridge"
+  },
+  "light": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/light.py",
+   "side": "bridge"
+  },
+  "lights_follow": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/lights_follow.py",
+   "side": "bridge"
+  },
+  "location_truth": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/location_truth.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "location_truth_store": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/location_truth_store.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "lost_and_found_store": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/lost_and_found_store.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "low_memory": {
+   "closure": "hass_object",
+   "file": "custom_components/padspan_ha/low_memory.py",
+   "needs": "its hass parameter goes",
+   "side": "split"
+  },
+  "map_image_view": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/map_image_view.py",
+   "side": "bridge"
+  },
+  "maps_store": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/maps_store.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "merge_guard": {
+   "closure": "hass_object",
+   "file": "custom_components/padspan_ha/merge_guard.py",
+   "needs": "its hass parameter goes",
+   "side": "split"
+  },
+  "migrations": {
+   "closure": "hass_object",
+   "file": "custom_components/padspan_ha/migrations.py",
+   "needs": "its hass parameter goes",
+   "side": "engine"
+  },
+  "model_store": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/model_store.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "motion_reconnects": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/motion_reconnects.py",
+   "side": "bridge"
+  },
+  "movement_store": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/movement_store.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "object_store": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/object_store.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "onboarding": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/onboarding.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "panel": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/panel.py",
+   "side": "bridge"
+  },
+  "perf_sampler": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/perf_sampler.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "phone_report": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/phone_report.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "pin_tune": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/pin_tune.py",
+   "side": "engine"
+  },
+  "plan_ai": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/plan_ai.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "plan_ai_write": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/plan_ai_write.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "plan_carry": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/plan_carry.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "plan_file_import": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/plan_file_import.py",
+   "side": "engine"
+  },
+  "plan_geom": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/plan_geom.py",
+   "side": "engine"
+  },
+  "point_labels": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/point_labels.py",
+   "side": "engine"
+  },
+  "power_team": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/power_team.py",
+   "side": "bridge"
+  },
+  "presence_coordinator": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/presence_coordinator.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "presence_rules": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/presence_rules.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "private_ble_resolver": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/private_ble_resolver.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "pro_invite": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/pro_invite.py",
+   "side": "bridge"
+  },
+  "proxy_health": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/proxy_health.py",
+   "side": "engine"
+  },
+  "quiet_errors": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/quiet_errors.py",
+   "side": "engine"
+  },
+  "radio_check": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/radio_check.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "radio_model": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/radio_model.py",
+   "side": "engine"
+  },
+  "rain_wet": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/rain_wet.py",
+   "side": "bridge"
+  },
+  "random_forest": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/random_forest.py",
+   "side": "engine"
+  },
+  "receiver_beacons": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/receiver_beacons.py",
+   "side": "engine"
+  },
+  "report_context": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/report_context.py",
+   "side": "bridge"
+  },
+  "rf_process": {
+   "closure": "hass_object",
+   "file": "custom_components/padspan_ha/rf_process.py",
+   "side": "retire"
+  },
+  "rf_worker": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/rf_worker.py",
+   "side": "retire"
+  },
+  "ripple": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ripple.py",
+   "side": "bridge"
+  },
+  "robot_beacon": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/robot_beacon.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "robot_beacon_plan": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/robot_beacon_plan.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "robot_beacon_score": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/robot_beacon_score.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "robot_beacon_store": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/robot_beacon_store.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "robot_beacon_tighten": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/robot_beacon_tighten.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "robot_dreame": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/robot_dreame.py",
+   "side": "bridge"
+  },
+  "robot_fleet": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/robot_fleet.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "robot_floors": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/robot_floors.py",
+   "side": "bridge"
+  },
+  "robot_furnish": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/robot_furnish.py",
+   "side": "bridge"
+  },
+  "robot_ha": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/robot_ha.py",
+   "side": "bridge"
+  },
+  "robot_home": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/robot_home.py",
+   "side": "bridge"
+  },
+  "robot_lineup": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/robot_lineup.py",
+   "side": "bridge"
+  },
+  "robot_names": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/robot_names.py",
+   "side": "bridge"
+  },
+  "robot_presets": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/robot_presets.py",
+   "side": "bridge"
+  },
+  "robot_progress": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/robot_progress.py",
+   "side": "bridge"
+  },
+  "robot_signal": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/robot_signal.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "robot_tighten": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/robot_tighten.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "robot_valetudo_names": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/robot_valetudo_names.py",
+   "side": "bridge"
+  },
+  "robot_zones": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/robot_zones.py",
+   "side": "bridge"
+  },
+  "room_walk": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/room_walk.py",
+   "side": "engine"
+  },
+  "roomplan_import": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/roomplan_import.py",
+   "side": "engine"
+  },
+  "safe_store": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/safe_store.py",
+   "side": "bridge"
+  },
+  "scan_correct": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/scan_correct.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "screens": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/screens.py",
+   "side": "bridge"
+  },
+  "sensor": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/sensor.py",
+   "side": "bridge"
+  },
+  "server_http": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/server_http.py",
+   "side": "bridge"
+  },
+  "settings_store": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/settings_store.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "setup_checks": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/setup_checks.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "sh3d_import": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/sh3d_import.py",
+   "side": "engine"
+  },
+  "shared_beacons": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/shared_beacons.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "signal_evidence": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/signal_evidence.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "signal_locator": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/signal_locator.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "signal_map": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/signal_map.py",
+   "side": "engine"
+  },
+  "snapshot_builder": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/snapshot_builder.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "solve_geometry": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/solve_geometry.py",
+   "side": "engine"
+  },
+  "starter_house": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/starter_house.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "still_watch": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/still_watch.py",
+   "side": "engine"
+  },
+  "subzones": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/subzones.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "tag_integration": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/tag_integration.py",
+   "side": "bridge"
+  },
+  "tasmota_ble": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/tasmota_ble.py",
+   "side": "bridge"
+  },
+  "telemetry": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/telemetry.py",
+   "side": "bridge"
+  },
+  "tell": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/tell.py",
+   "side": "bridge"
+  },
+  "tester": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/tester.py",
+   "side": "bridge"
+  },
+  "tips": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/tips.py",
+   "side": "engine"
+  },
+  "traceback_store": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/traceback_store.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "trial_end": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/trial_end.py",
+   "side": "bridge"
+  },
+  "tx_scale": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/tx_scale.py",
+   "side": "engine"
+  },
+  "tx_strength": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/tx_strength.py",
+   "side": "engine"
+  },
+  "update_check": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/update_check.py",
+   "side": "bridge"
+  },
+  "util": {
+   "closure": "hass_object",
+   "file": "custom_components/padspan_ha/util.py",
+   "needs": "its hass parameter goes",
+   "side": "split"
+  },
+  "vacation_mode": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/vacation_mode.py",
+   "side": "bridge"
+  },
+  "vacuum_findings": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/vacuum_findings.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "vacuum_import": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/vacuum_import.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "vacuum_moving": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/vacuum_moving.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "vacuum_run": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/vacuum_run.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "vacuum_sampler": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/vacuum_sampler.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "vacuum_use": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/vacuum_use.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "engine"
+  },
+  "websocket": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/websocket.py",
+   "side": "bridge"
+  },
+  "wled_exact": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/wled_exact.py",
+   "side": "bridge"
+  },
+  "wled_look": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/wled_look.py",
+   "side": "engine"
+  },
+  "ws_adaptive": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_adaptive.py",
+   "side": "bridge"
+  },
+  "ws_backup": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_backup.py",
+   "side": "bridge"
+  },
+  "ws_bright_import": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_bright_import.py",
+   "side": "bridge"
+  },
+  "ws_calibration": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_calibration.py",
+   "side": "bridge"
+  },
+  "ws_capture": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_capture.py",
+   "side": "bridge"
+  },
+  "ws_cleanup": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_cleanup.py",
+   "side": "bridge"
+  },
+  "ws_common": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_common.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "ws_companion": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_companion.py",
+   "side": "bridge"
+  },
+  "ws_devices": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_devices.py",
+   "side": "bridge"
+  },
+  "ws_diagnostics": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_diagnostics.py",
+   "side": "bridge"
+  },
+  "ws_fabric": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_fabric.py",
+   "side": "bridge"
+  },
+  "ws_factory_reset": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_factory_reset.py",
+   "side": "bridge"
+  },
+  "ws_floorplan_import": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_floorplan_import.py",
+   "side": "bridge"
+  },
+  "ws_follow": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_follow.py",
+   "side": "bridge"
+  },
+  "ws_forensics": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_forensics.py",
+   "side": "bridge"
+  },
+  "ws_guests": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_guests.py",
+   "side": "bridge"
+  },
+  "ws_house3d": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_house3d.py",
+   "side": "bridge"
+  },
+  "ws_house3d_import": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_house3d_import.py",
+   "side": "bridge"
+  },
+  "ws_house3d_library": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_house3d_library.py",
+   "side": "bridge"
+  },
+  "ws_house3d_photo": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_house3d_photo.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "ws_house3d_stairs": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_house3d_stairs.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "ws_irk": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_irk.py",
+   "side": "bridge"
+  },
+  "ws_maps": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_maps.py",
+   "side": "bridge"
+  },
+  "ws_notify": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_notify.py",
+   "side": "bridge"
+  },
+  "ws_objects": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_objects.py",
+   "side": "bridge"
+  },
+  "ws_occupancy": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_occupancy.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "ws_plan_ai": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_plan_ai.py",
+   "side": "bridge"
+  },
+  "ws_radios": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_radios.py",
+   "side": "bridge"
+  },
+  "ws_robot_areas": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_robot_areas.py",
+   "side": "bridge"
+  },
+  "ws_robot_atlas": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_robot_atlas.py",
+   "side": "bridge"
+  },
+  "ws_robot_beacon": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_robot_beacon.py",
+   "side": "bridge"
+  },
+  "ws_robot_fleet": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_robot_fleet.py",
+   "side": "bridge"
+  },
+  "ws_robot_setup": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_robot_setup.py",
+   "side": "bridge"
+  },
+  "ws_robot_tighten": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_robot_tighten.py",
+   "side": "bridge"
+  },
+  "ws_settings": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_settings.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "ws_subzones": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_subzones.py",
+   "side": "bridge"
+  },
+  "ws_telemetry": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_telemetry.py",
+   "side": "bridge"
+  },
+  "ws_tester": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_tester.py",
+   "side": "bridge"
+  },
+  "ws_tx_strength": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_tx_strength.py",
+   "side": "bridge"
+  },
+  "ws_vacuum": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_vacuum.py",
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
+  },
+  "ws_wled": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/ws_wled.py",
+   "side": "bridge"
+  },
+  "xiaomi_models": {
+   "closure": "pure",
+   "file": "custom_components/padspan_ha/xiaomi_models.py",
+   "side": "engine"
+  },
+  "zigbee_twins": {
+   "closure": "bound",
+   "file": "custom_components/padspan_ha/zigbee_twins.py",
+   "side": "bridge"
+  }
+ },
+ "sides": [
+  "engine",
+  "split",
+  "bridge",
+  "retire"
+ ]
+}

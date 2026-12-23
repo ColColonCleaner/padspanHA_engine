@@ -79,3 +79,33 @@ def test_the_settings_store_is_split_and_no_other_store_is(stores) -> None:
 def test_a_store_of_sign_in_data_never_goes_to_the_engine(stores) -> None:
     by_name = {row["name"]: row for row in stores["stores"]}
     assert by_name["padspan_ha.vacuum_auth"]["owner"] == "bridge"
+
+
+@pytest.fixture(scope="module")
+def modules() -> dict:
+    return json.loads((TABLES / "modules.json").read_text(encoding="utf-8"))
+
+
+@pytest.fixture(scope="module")
+def closure() -> dict:
+    return json.loads((TABLES / "closure.json").read_text(encoding="utf-8"))["modules"]
+
+
+def test_the_module_table_has_one_row_for_each_module_of_the_closure_table(modules, closure) -> None:
+    assert sorted(set(closure) - set(modules["modules"])) == [], "the closure table holds a module that the module table lacks"
+    assert sorted(set(modules["modules"]) - set(closure)) == [], "the module table holds a module that the tree does not hold"
+
+
+def test_each_module_has_a_side_and_the_closure_class_of_the_closure_table(modules, closure) -> None:
+    for name, row in modules["modules"].items():
+        assert row["side"] in modules["sides"], (name, row)
+        assert row["closure"] == closure[name]["class"], (name, row)
+        assert row["file"] == closure[name]["file"], (name, row)
+
+
+def test_an_engine_bound_module_that_is_not_pure_says_what_it_needs(modules) -> None:
+    for name, row in modules["modules"].items():
+        if row["side"] in ("engine", "split") and row["closure"] != "pure":
+            assert row.get("needs", "").strip(), (name, row)
+        if row["closure"] == "pure" or row["side"] in ("bridge", "retire"):
+            assert "needs" not in row, (name, row)
