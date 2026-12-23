@@ -1,10 +1,10 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""Run the reference harness of the legacy build, and write its records as files (CONVERSION_PLAN.md, section 13).
+"""Run the reference harness of the legacy build, and write a reference set for each scenario (CONVERSION_PLAN.md, section 13).
 
-    python tests/engine/reference/tools/write_records.py --out FOLDER
-    python tests/engine/reference/tools/write_records.py --out FOLDER --scenario walk_phone
+    python tests/engine/reference/tools/write_sets.py --out FOLDER
+    python tests/engine/reference/tools/write_sets.py --out FOLDER --scenario walk_phone
 
 The reference harness is the legacy test tool `tests/golden_poll.py`. It runs
 the legacy Bluetooth feed and one real coordinator poll for each interval on a
@@ -15,10 +15,18 @@ events. Those records are the oracle for the engine.
 This tool loads the harness from the worktree of the starting commit
 (tools/conversion/legacy.py), runs each scenario, and writes for each one:
 
-    <FOLDER>/<scenario>/records.jsonl   one record for each poll, with every digit
-    <FOLDER>/<scenario>/set.json        the number of polls, the sha256 of the records file, the legacy
-                                        commit, and whether the records equal the output that the legacy
-                                        suite stores for the scenario
+    <FOLDER>/<scenario>/records.jsonl   one record for each poll, with every digit: the oracle for the solver
+    <FOLDER>/<scenario>/script.jsonl    the advertisement script: what the harness fed, as batches of the
+                                        contract, with a line for each poll
+    <FOLDER>/<scenario>/feed.jsonl      the legacy feed's snapshot at each poll: the oracle for the ingest
+    <FOLDER>/<scenario>/polls.jsonl     the input of each poll: the device list and the feed's snapshot
+    <FOLDER>/<scenario>/inputs.json     the settings, the house model and the calibration of the scenario
+    <FOLDER>/<scenario>/set.json        the number of polls, the sha256 of each file, the legacy commit,
+                                        and whether the records equal the output that the legacy suite
+                                        stores for the scenario
+
+capture.py, beside this file, records the four files in the middle with wrappers
+on the legacy classes. The harness itself stays as it is.
 
 The harness makes each value from seeded random numbers and a simulated clock,
 so a second run on one machine writes the same bytes. The legacy suite stores
@@ -65,14 +73,19 @@ def load_harness(worktree: Path):
     return harness, tools
 
 
-def write_scenario(harness, tools, name: str, out: Path, commit: str) -> dict:
-    """Runs one scenario and writes its two files. Returns what set.json holds."""
+def write_scenario(harness, tools, capture, name: str, out: Path, commit: str) -> dict:
+    """Runs one scenario and writes its files. Returns what set.json holds."""
+    capture.start(name)
     recorder = harness.SCENARIOS[name]()
     exact = tools.lines(recorder.polls)
     text = "".join(line + "\n" for line in exact)
     folder = out / name
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "records.jsonl").write_bytes(text.encode("utf-8"))
+    hashes = {}
+    for file_name, file_text in capture.files().items():
+        (folder / file_name).write_bytes(file_text.encode("utf-8"))
+        hashes[file_name] = hashlib.sha256(file_text.encode("utf-8")).hexdigest()
     # The legacy suite stores a digest of this scenario's output: to every digit, and to PORTABLE_DIGITS digits for a
     # machine whose maths functions round in another way.
     stored = tools.read_digests("poll").get(name) or {}
@@ -84,7 +97,8 @@ def write_scenario(harness, tools, name: str, out: Path, commit: str) -> dict:
         equal = "no"
     info = {"scenario": name, "polls": len(recorder.polls), "records_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
             "records_bytes": len(text.encode("utf-8")), "legacy_commit": commit, "math": tools.math_fingerprint(),
-            "equals_the_stored_output_of_the_legacy_suite": equal}
+            "equals_the_stored_output_of_the_legacy_suite": equal, "sha256": hashes,
+            "feed_snapshots": len(capture.feed), "poll_inputs": len(capture.polls), "script_lines": len(capture.script)}
     (folder / "set.json").write_bytes((json.dumps(info, indent=1) + "\n").encode("utf-8"))
     return info
 
@@ -102,13 +116,17 @@ def main(argv: list[str] | None = None) -> int:
     if unknown:
         print(f"the harness has no scenario {', '.join(unknown)}. It has: {', '.join(harness.SCENARIOS)}", file=sys.stderr)
         return 2
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from capture import Capture
+
+    capture = Capture(tools)
     differs = 0
     for name in names:
-        info = write_scenario(harness, tools, name, args.out, commit)
+        info = write_scenario(harness, tools, capture, name, args.out, commit)
         equal = info["equals_the_stored_output_of_the_legacy_suite"]
         differs += equal == "no"
         print(f"{name}: {info['polls']} polls, {info['records_bytes']} bytes, sha256 {info['records_sha256'][:16]}, "
-              f"equal to the legacy suite's stored output: {equal}")
+              f"equal to the legacy suite's stored output: {equal}. The script has {info['script_lines']} lines")
     if differs:
         print(f"{differs} scenarios differ from the stored output of the legacy suite, so they are no reference", file=sys.stderr)
     return 1 if differs else 0

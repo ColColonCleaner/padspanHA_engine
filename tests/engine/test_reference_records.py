@@ -1,9 +1,9 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""The reference records: the legacy harness runs from the worktree of the starting commit and writes the same records twice.
+"""The reference sets: the legacy harness runs from the worktree of the starting commit and writes the same files twice.
 
-`tests/engine/reference/tools/write_records.py` runs the legacy tool
+`tests/engine/reference/tools/write_sets.py` runs the legacy tool
 `tests/golden_poll.py`. Each case runs the tool as its own process, because the
 harness needs the worktree's modules and the worktree's stand-ins for Home
 Assistant, and this suite loads neither.
@@ -15,29 +15,89 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
+from padspan_engine.contract import messages
 from tests.legacy_worktree import legacy, needs_legacy_worktree
 
-TOOL = Path(__file__).resolve().parent / "reference" / "tools" / "write_records.py"
+TOOL = Path(__file__).resolve().parent / "reference" / "tools" / "write_sets.py"
 SCENARIO = "walk_phone"
+FILES = ["feed.jsonl", "inputs.json", "polls.jsonl", "records.jsonl", "script.jsonl", "set.json"]
 
 
 def _run(out: Path, *more: str) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, str(TOOL), "--out", str(out), *more], capture_output=True, text=True, timeout=600, check=False)
 
 
+@pytest.fixture(scope="module")
+def two_runs(tmp_path_factory) -> tuple[Path, Path]:
+    """The scenario written twice, by two processes."""
+    folders = tmp_path_factory.mktemp("reference-a"), tmp_path_factory.mktemp("reference-b")
+    for folder in folders:
+        run = _run(folder, "--scenario", SCENARIO)
+        assert run.returncode == 0, run.stderr
+    return folders[0] / SCENARIO, folders[1] / SCENARIO
+
+
 @needs_legacy_worktree
-def test_a_scenario_gives_the_same_records_on_a_second_run_and_they_equal_the_legacy_suites_stored_output(tmp_path) -> None:
-    first, second = _run(tmp_path / "a", "--scenario", SCENARIO), _run(tmp_path / "b", "--scenario", SCENARIO)
-    assert first.returncode == 0 and second.returncode == 0, first.stderr + second.stderr
-    records = (tmp_path / "a" / SCENARIO / "records.jsonl").read_bytes()
-    assert records == (tmp_path / "b" / SCENARIO / "records.jsonl").read_bytes()
-    info = json.loads((tmp_path / "a" / SCENARIO / "set.json").read_text(encoding="utf-8"))
+def test_a_second_run_writes_the_same_bytes_into_each_file_of_the_set(two_runs) -> None:
+    first, second = two_runs
+    assert sorted(p.name for p in first.iterdir()) == FILES
+    for name in FILES:
+        assert (first / name).read_bytes() == (second / name).read_bytes(), name
+
+
+@needs_legacy_worktree
+def test_the_records_equal_the_output_that_the_legacy_suite_stores(two_runs) -> None:
+    folder, _second = two_runs
+    records = (folder / "records.jsonl").read_bytes()
+    info = json.loads((folder / "set.json").read_text(encoding="utf-8"))
     assert info["polls"] == len(records.splitlines()) > 100
     assert info["legacy_commit"].startswith(legacy.STARTING_COMMIT)
     assert info["equals_the_stored_output_of_the_legacy_suite"] in ("to every digit", "to 9 significant digits")
-    record = json.loads(records.splitlines()[0])
-    assert {"t", "poll_s", "objects", "events", "shared"} <= set(record)
-    assert sorted(p.name for p in (tmp_path / "a").iterdir()) == [SCENARIO]
+    assert {"t", "poll_s", "objects", "events", "shared"} <= set(json.loads(records.splitlines()[0]))
+
+
+@needs_legacy_worktree
+def test_the_script_holds_a_line_for_each_poll_after_the_read_of_the_lists_that_the_poll_made(two_runs) -> None:
+    folder, _second = two_runs
+    polls = json.loads((folder / "set.json").read_text(encoding="utf-8"))["polls"]
+    lines = [json.loads(line) for line in (folder / "script.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert lines[0] == {"script": 1, "scenario": SCENARIO}
+    kinds = [next(iter(line)) for line in lines[1:]]
+    assert set(kinds) == {"batch", "tick"} and kinds.count("tick") == polls
+    for index, line in enumerate(lines):
+        if "tick" in line:
+            before = lines[index - 1]["batch"]
+            assert before["lists_read"] is True and before["now"] == line["tick"]["now"], f"line {index + 1}"
+    paths = {record[0] for line in lines[1:] if "batch" in line for record in line["batch"]["records"]}
+    assert messages.PATH_CALLBACK in paths and messages.PATH_LIST in paths and paths <= set(messages.PATHS)
+
+
+@needs_legacy_worktree
+def test_a_record_of_the_script_is_a_record_of_the_contracts_batch(two_runs) -> None:
+    folder, _second = two_runs
+    lines = [json.loads(line) for line in (folder / "script.jsonl").read_text(encoding="utf-8").splitlines()[1:]]
+    batches = [messages.from_dict(messages.Batch, line["batch"]) for line in lines if "batch" in line]
+    assert all(batch.now > 0 and batch.wall > 1_000_000_000 for batch in batches)
+    for batch in batches:
+        for record in batch.records:
+            assert isinstance(record[1], str) and isinstance(record[2], str)
+            if len(record) > 5 and record[5] is not None:
+                assert set(record[5]) <= set(messages.ADVERT_KEYS), record[5]
+
+
+@needs_legacy_worktree
+def test_the_feed_and_the_polls_have_one_line_for_each_poll_and_the_inputs_hold_the_settings(two_runs) -> None:
+    folder, _second = two_runs
+    polls = json.loads((folder / "set.json").read_text(encoding="utf-8"))["polls"]
+    feed = (folder / "feed.jsonl").read_text(encoding="utf-8").splitlines()
+    given = (folder / "polls.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(feed) == len(given) == polls
+    assert {"radios", "advertisements", "diag"} <= set(json.loads(feed[-1]))
+    assert {"objects", "ble"} <= set(json.loads(given[-1]))
+    inputs = json.loads((folder / "inputs.json").read_text(encoding="utf-8"))
+    assert inputs["settings"]["presence_poll_interval_s"] == 5.0 and set(inputs) == {"settings", "model", "calibration"}
 
 
 @needs_legacy_worktree
