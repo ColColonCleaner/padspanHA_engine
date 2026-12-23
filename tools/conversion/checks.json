@@ -4,12 +4,12 @@
   {
    "name": "unit tests of the phase",
    "args": ["-m", "pytest", "-q", "-p", "no:cacheprovider"],
-   "paths": ["tests/test_conversion_checks.py", "tests/test_conversion_closure.py", "tests/test_conversion_commands.py", "tests/test_conversion_settings.py", "tests/test_conversion_tables.py", "tests/test_parity_done.py", "tests/test_parity_inventory.py", "tests/test_parity_map.py"]
+   "paths": ["tests/engine", "tests/test_conversion_checks.py", "tests/test_conversion_closure.py", "tests/test_conversion_commands.py", "tests/test_conversion_settings.py", "tests/test_conversion_tables.py", "tests/test_parity_done.py", "tests/test_parity_inventory.py", "tests/test_parity_map.py"]
   },
   {
-   "name": "undefined names in the tools",
+   "name": "undefined names in the engine and the tools",
    "args": ["-m", "ruff", "check", "--isolated", "--no-cache", "--select", "F821,F822,F823"],
-   "paths": ["tools/conversion", "tools/parity"]
+   "paths": ["custom_components/padspan_ha/engine", "tests/engine", "tools/conversion", "tools/parity"]
   }
  ]
 }

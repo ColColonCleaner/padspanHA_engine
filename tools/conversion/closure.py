@@ -112,7 +112,10 @@ def read_module(path: Path, name: str, known: set[str]) -> dict:
 
 def closure_table(package: Path = PACKAGE) -> dict:
     """Each module of the package with its class, and the chain to Home Assistant for a bound one."""
-    files = sorted(p for p in package.rglob("*.py") if "__pycache__" not in p.parts and "www" not in p.relative_to(package).parts)
+    # The panel's folder holds no module of the integration, and the folder `engine` holds the new engine package,
+    # which is the target of the move and no legacy module.
+    files = sorted(p for p in package.rglob("*.py")
+                   if "__pycache__" not in p.parts and p.relative_to(package).parts[0] not in ("www", "engine"))
     names = {module_name(p, package): p for p in files}
     known = set(names)
     info = {name: read_module(path, name, known) for name, path in names.items()}

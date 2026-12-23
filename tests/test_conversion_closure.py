@@ -36,6 +36,8 @@ FILES = {
     "sub/up.py": "from .. import store\n",
     "sub/side.py": "from . import leaf\n",
     "www/skipped.py": "from homeassistant.core import HomeAssistant\n",
+    "engine/run_engine.py": "import sys\n",
+    "engine/padspan_engine/__init__.py": "",
 }
 
 
@@ -115,6 +117,10 @@ def test_two_dots_reach_the_parent_package(table) -> None:
 
 def test_the_panels_folder_is_no_part_of_the_table(table) -> None:
     assert not any(name.startswith("www") for name in table["modules"])
+
+
+def test_the_new_engine_package_is_no_part_of_the_table(table) -> None:
+    assert not any(name.startswith("engine") for name in table["modules"])
 
 
 def test_the_counts_equal_the_classes_and_each_module_names_its_file(table) -> None:
