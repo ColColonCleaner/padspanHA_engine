@@ -1,12 +1,10 @@
-"""Unit tests for custom_components.padspan_ha.private_ble_resolver."""
+"""Unit tests for padspan_engine.private_ble_resolver."""
 
 from __future__ import annotations
 
 import base64
 
-import pytest
-
-from custom_components.padspan_ha.private_ble_resolver import (
+from padspan_engine.private_ble_resolver import (
     PrivateBLEResolver,
     _is_rpa,
     _looks_generic,
@@ -295,8 +293,8 @@ def test_get_status_duplicate_names_keep_correct_entry_ids() -> None:
     from unittest.mock import MagicMock
 
     r = PrivateBLEResolver.__new__(PrivateBLEResolver)
-    r._hass = MagicMock()
-    r._hass.config_entries.async_entries = MagicMock(return_value=[])
+    r._engine = MagicMock()
+    r._engine.config_entries.async_entries = MagicMock(return_value=[])
     r._devices = [
         {"canonical_id": "irk:aa", "name": "iPhone", "irk_bytes": b"\x00" * 16},
         {"canonical_id": "irk:bb", "name": "iPhone", "irk_bytes": b"\x01" * 16},
@@ -315,7 +313,7 @@ def test_the_resolution_cache_is_bounded() -> None:
     """Every address heard is cached, resolved or not, and a real house hears
     ~1,800 a poll — most of them rotating addresses never seen again. Entries
     expired but were never evicted, so the dict only ever grew."""
-    from custom_components.padspan_ha import private_ble_resolver as mod
+    from padspan_engine import private_ble_resolver as mod
 
     r = PrivateBLEResolver.__new__(PrivateBLEResolver)
     r._devices = [{"canonical_id": "x", "name": "x", "irk_bytes": b"\x00" * 16}]

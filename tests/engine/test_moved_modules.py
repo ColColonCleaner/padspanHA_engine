@@ -86,13 +86,14 @@ def test_a_legacy_module_is_in_one_place_only_and_each_engine_module_names_no_ha
     for name in in_engine:
         if (LEGACY_FOLDER / f"{name}.py").exists():
             assert sides[name]["side"] == "split", f"{name}.py is in the engine package and in the integration's folder"
-            shared = _defined(LEGACY_FOLDER / f"{name}.py") & _defined(PACKAGE / f"{name}.py")
+            # Each file has a logger of its own under the usual name. A logger is no rule and no data.
+            shared = (_defined(LEGACY_FOLDER / f"{name}.py") & _defined(PACKAGE / f"{name}.py")) - {"_LOGGER"}
             assert not shared, f"{name}.py holds {sorted(shared)} in the engine package and in the integration's folder"
             in_both.append(name)
         tree = ast.parse((PACKAGE / f"{name}.py").read_text(encoding="utf-8"))
         names = {node.arg for node in ast.walk(tree) if isinstance(node, ast.arg)} | {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
         assert "hass" not in names, f"{name}.py names a hass object"
-    assert in_both == ["perf_sampler", "subzones", "util"], "the list of the split modules with a file on each side changed: read each new one"
+    assert in_both == ["perf_sampler", "private_ble_resolver", "subzones", "util"], "the list of the split modules with a file on each side changed: read each new one"
 
 
 def test_each_import_of_an_engine_module_names_a_file_of_the_engine_package() -> None:

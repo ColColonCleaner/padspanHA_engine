@@ -118,7 +118,7 @@ Home Assistant (Bluetooth integration)
 |---|---|
 | Advertisements | Home Assistant's Bluetooth integration, and the receivers that report over MQTT (ESPresense and Tasmota). The bridge puts both into the same batch records |
 | Areas and floors, and each receiver's area | Home Assistant's area, floor and device registries. Rooms and floors in PadSpan are Home Assistant's areas and floors |
-| Phone keys | The Private BLE Device integration, each key that a person adds in PadSpan (`padspan_ha/irk_add`), and each key that PadSpan finds in the system's Bluetooth bonds (`padspan_ha/irk_auto_detect`). The engine resolves a private address with the key |
+| Phone keys | The Private BLE Device integration, the Bluetooth bonds of the host system, the Companion app's config entries and its BLE Transmitter sensors. The bridge sends each key with its name and its source, and nothing else of a config entry: a Companion app's entry also holds its webhook id and its secret. A key that a person adds in PadSpan (`padspan_ha/irk_add`) is in the engine's own settings. The engine resolves a private address with the key |
 | Entity states that the engine's logic reads | Person entities and motion sensors for occupancy, door and window sensors, and the Companion app's beacons |
 | Settings, time zone, unit system, location and language | Home Assistant's configuration, in the first frame and at each change |
 | The entries of the device registry and the entity registry that the engine's logic reads | Home Assistant's device and entity registries. The solver reads each entity of a room |

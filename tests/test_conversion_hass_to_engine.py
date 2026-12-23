@@ -126,6 +126,24 @@ def test_a_text_that_names_the_attribute_is_named_for_a_change_by_hand() -> None
     assert "self.engine is not None" in text and changed == [6]
 
 
+def test_a_private_name_of_the_object_changes_too() -> None:
+    """A class that keeps the object as `self._hass` keeps it as `self._engine`, and the tool names what it reads."""
+    source = ('class Resolver:\n'
+              '    def __init__(self, hass):\n'
+              '        self._hass = hass\n'
+              '\n'
+              '    def entries(self):\n'
+              '        own = self._hass.data.get("x")\n'
+              '        return own, self._hass.config_entries.async_entries("mobile_app"), getattr(self, "_hass", None)\n')
+    text, changed, by_hand = tool.rename(source)
+    assert "self._engine = engine\n" in text and 'self._engine.data.get("x")' in text and "_hass" not in text.replace('"_hass"', "")
+    assert changed == [2, 3, 6, 7]
+    assert by_hand == [(7, "_engine.config_entries is nothing that an Engine gives"),
+                       (7, 'the text "_hass" may name the attribute, which is `_engine` now')]
+    with pytest.raises(tool.Refused):
+        tool.rename("class A:\n    def __init__(self, hass):\n        self._engine = hass\n")
+
+
 def test_a_file_that_already_uses_the_engine_name_is_refused(tmp_path, capsys) -> None:
     with pytest.raises(tool.Refused, match="already uses the name engine"):
         tool.rename("def run(hass, engine):\n    return hass\n")

@@ -281,6 +281,13 @@ class device_registry:  # noqa: N801 - the name of Home Assistant's module
         return [device for device in registry.devices.values() if (device.area_id or device.effective_area_id) == area_id]
 
 
+    @staticmethod
+    def async_entries_for_config_entry(registry: Devices, config_entry_id: str) -> list[DeviceEntry]:
+        """The devices of one config entry."""
+        return [device for device in registry.devices.values()
+                if config_entry_id == device.config_entry_id or config_entry_id in device.config_entries]
+
+
 class entity_registry:  # noqa: N801 - the name of Home Assistant's module
     @staticmethod
     def async_get(engine: Any) -> Entities:

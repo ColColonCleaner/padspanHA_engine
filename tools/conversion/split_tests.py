@@ -158,8 +158,12 @@ def own_reason(node: ast.AST, fixtures: set[str], moved: set[str]) -> str:
     return ""
 
 
+# The attribute that held the Home Assistant object, and its name in a moved module (hass_to_engine.py).
+ENGINE_ATTRIBUTES = {"hass": "engine", "_hass": "_engine"}
+
+
 def engine_attribute(text: str) -> str:
-    """A moved test's text with each attribute `.hass` as `.engine`.
+    """A moved test's text with each attribute `.hass` as `.engine`, and each `._hass` as `._engine`.
 
     A moved module keeps the object that stood for Home Assistant under the name `engine`
     (tools/conversion/hass_to_engine.py). A legacy test that makes a store with `__new__` sets that object as
@@ -173,14 +177,14 @@ def engine_attribute(text: str) -> str:
     except (tokenize.TokenError, SyntaxError):
         return text
     lines = text.splitlines(keepends=True)
-    places: dict[int, list[int]] = {}
+    places: dict[int, list[tuple[int, str]]] = {}
     for before, tok in zip(tokens, tokens[1:]):
-        if tok.type == tokenize.NAME and tok.string == "hass" and before.type == tokenize.OP and before.string == ".":
-            places.setdefault(tok.start[0], []).append(tok.start[1])
+        if tok.type == tokenize.NAME and tok.string in ENGINE_ATTRIBUTES and before.type == tokenize.OP and before.string == ".":
+            places.setdefault(tok.start[0], []).append((tok.start[1], tok.string))
     for number, columns in places.items():
         line = lines[number - 1]
-        for column in sorted(columns, reverse=True):
-            line = line[:column] + "engine" + line[column + len("hass"):]
+        for column, old in sorted(columns, reverse=True):
+            line = line[:column] + ENGINE_ATTRIBUTES[old] + line[column + len(old):]
         lines[number - 1] = line
     return "".join(lines)
 

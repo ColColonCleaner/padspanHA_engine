@@ -243,6 +243,14 @@ INPUT_KINDS = ("home", "areas", "phone_keys", "entity_states", "bridge_settings"
 # The keys of the input of the kind `home`: Home Assistant's own settings, as the Init message holds them at the
 # engine's start. The bridge sends the kind when one of them changes.
 HOME_KEYS = ("time_zone", "unit_system", "language", "latitude", "longitude")
+# The keys of the input of the kind `phone_keys`: each phone key (IRK) that Home Assistant or its host holds, and two
+# facts for the status that the Settings card shows. `keys` is in the order of the sources below, which decides whose
+# name a key takes. `mobile_apps` holds the title of each Companion app's config entry.
+PHONE_KEYS_KEYS = ("keys", "has_private_ble_integration", "mobile_apps")
+# One key: the key as text (hexadecimal or base64, as its source held it), its name, its source, and the config
+# entry or the entity that held it. The message holds nothing else of a config entry.
+PHONE_KEY_KEYS = ("irk", "name", "source", "entry_id", "entity_id")
+PHONE_KEY_SOURCES = ("private_ble_device", "bluetooth_bond", "mobile_app", "companion_sensor")
 # The key of the input of the kind `ripple`: `kinds` holds {entity id: "room", "device" or "line"} for the motion
 # sensors of the Ripple integration while PadSpan reads Ripple, and an empty object in each other case. The bridge
 # works it out, because the rule reads Home Assistant's registries, the loaded integrations and the licence.

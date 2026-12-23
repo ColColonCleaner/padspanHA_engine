@@ -222,6 +222,9 @@ def test_a_moved_test_sets_the_engine_attribute_where_the_legacy_test_set_hass()
     assert '    store.engine.data = {"hass": 1}\n' in text and "store.engine is hass" in text
     assert ".hass" not in text
     assert tool.engine_attribute("") == "" and tool.engine_attribute("x = (\n") == "x = (\n"
+    # A class that kept the object under a private name: the moved module keeps it as `_engine`.
+    private = tool.engine_attribute("r._hass = stand_in\nr._hass.data = {}\n_hass = 1\n")
+    assert private == "r._engine = stand_in\nr._engine.data = {}\n_hass = 1\n"
 
 
 HELD = '''from custom_components.padspan_ha import geom
