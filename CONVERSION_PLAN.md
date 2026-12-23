@@ -1,0 +1,318 @@
+# PadSpan HA conversion plan
+
+This file is the whole plan for the conversion of PadSpan HA into three parts: an engine in its own process, a thin Home Assistant integration that acts as a bridge, and a TypeScript client. It says what the conversion builds, in what order, and how each step is proven.
+
+**Status:** the plan is complete and reviewed. No conversion code exists yet. The repository holds the legacy build and one tool of the preparation phase, `tools/parity/inventory.py`.
+
+**Where it starts:** the starting commit is `9c6fc55a6`, which is upstream release v0.38.364 with this fork's changes. In this file, "the legacy build" names the product at that commit. The conversion takes no code from any other repository, and it works on the branch `main`.
+
+## 1. Goals
+
+1. **The same product, a better structure.** The conversion gives every feature that works in the legacy build, with the same look, on every install type that the legacy build supports. Home Assistant OS does not become a requirement.
+2. **Home Assistant stays responsive.** The heavy work leaves Home Assistant's event loop and runs in a separate process.
+3. **Screens update in place.** A screen receives changes as a stream of events and changes only the parts that changed. No screen polls, and no screen destroys and builds its content again at each update.
+4. **Data is safe.** Stored data lives in one SQLite database with automatic snapshots, and it rides in Home Assistant's own backup. The import of the legacy files leaves each original file untouched.
+5. **The original developer can accept the result.** The conversion keeps each feature that the developer's own service needs, and it follows this repository's contribution rules.
+
+## 2. Ground rules
+
+- **The application runs only after the last phase.** No phase installs the conversion. The phases are logical steps of the build order.
+- **Nothing has to work between the phases.** A phase may leave the tree broken: an import that leads nowhere, a bridge with no engine, a client with no server. No phase writes code only to keep the old application alive. So the plan has no compatibility shim, no adapter to the legacy panel, no staged storage and no period in which two code paths compute the same thing.
+- **The legacy code is reference, never a dependency.** The conversion deletes a legacy file in the phase that replaces it. Git keeps each file at the starting commit, and a check that needs the legacy build runs it from a worktree at that commit.
+- **Tests follow the stage.** Phases 1 to 4 write unit tests, replay tests and static checks. Integration tests and UI functional tests start in Phase 5, when the parts first run together. No gate does work that a later phase undoes.
+- **Parity means what works.** A feature that the legacy build claims and that does not work gets no build. Section 11 gives the list and each decision.
+- **No test calls the developer's servers.** Each test of a feature that calls `padspan.traks.ca` or `traks.ca` runs against a fake. Section 13 gives the controls.
+- **Nothing breaks for a person who upgrades.** Each entity keeps its unique ID. A setting that a receiver may need stays. A command that acts keeps its legacy name, because an automation or a script outside the panel can call it.
+- **The fork's standing rules hold in the new code:** one name for each thing on the screen and in the code, two clicks to sort each table, English text only in the source, no PHP, and `CHANGELOG_FORK.md` updated in the commit that changes the fork.
+- **Each new source file carries the GPL v3 header** that the repository's files carry.
+- **The engine's code runs on Python 3.12 through 3.14,** the range of Home Assistant 2024.8 to 2026.12. The oldest supported Home Assistant stays 2024.8.
+
+## 3. What the conversion carries
+
+Measured at the starting commit by `tools/parity/inventory.py` and by counts of the source.
+
+| Part | Count |
+|---|---|
+| Python files of the integration | 211 files, 133,202 lines |
+| Files that import `homeassistant` at module level | 121 files, 92,804 lines |
+| Files that import it only inside a function | 14 files, 13,097 lines |
+| Files that never import it | 76 files, 27,512 lines |
+| Websocket commands | 337 |
+| Settings keys | 304: 276 with a default, and 28 that the save command accepts with no default |
+| Strings named `padspan_ha.<name>` | 43: 34 that a `Store` call holds, 3 folder names, 5 that another helper holds, 1 notification title |
+| Actions in `services.yaml` | 12 |
+| Entity classes on 5 platforms | 13 |
+| Events that the code fires | 7 |
+| Panels | 2: `padspan-ha` and `padspan-lights` (titled Atlas) |
+| JavaScript outside `vendor/` and `lib/` | 211 files, 162,273 lines |
+| Browser storage keys | 39 read at a storage call, and 5 more that reach storage through a helper |
+
+Two facts follow. First, 79% of the Python lines depend on Home Assistant, so the pure domain core is a large extraction. Second, many features are not presence features: lights, WLED, the robot vacuum, vacation mode, energy, alarms, the AI plan features, the usage report and the licence. Each one stays in the bridge and reads the engine's events in place of its own polls.
+
+## 4. Architecture
+
+```text
+Bluetooth proxies and adapters
+        |
+Home Assistant (Bluetooth integration)
+        |  per-address advertisement callbacks
+   the BRIDGE: custom_components/padspan_ha (thin, bound to Home Assistant)
+        |  pipes: length-prefixed frames, batches in, events out
+   the ENGINE: its own Python process (numpy, SQLite, no Home Assistant import)
+        |
+   the BRIDGE relays the engine's event bytes over Home Assistant's websocket
+        |
+   the CLIENT: Svelte 5 and TypeScript, one custom element, updates in place
+```
+
+- **The engine** owns the computing and the data: the ingest, the position and room solver, calibration, mapping, the models, the histories, the settings schema and the database.
+- **The bridge** owns everything that touches Home Assistant: the engine's supervision, the Bluetooth feed, the entities, the actions, the command relay with its access rules, the stream relay, the backup platform, and each feature that needs Home Assistant objects or the network.
+- **The client** owns the screens. Its logic lives in plain TypeScript modules, and Svelte components bind those modules to the DOM.
+
+## 5. Repository layout
+
+The Marketplace installs only `custom_components/padspan_ha/`, so everything that ships sits under that folder.
+
+- **The bridge:** `custom_components/padspan_ha/`, Python, bound to Home Assistant.
+- **The engine:** `custom_components/padspan_ha/engine/padspan_engine/`, a top-level package that imports no `homeassistant` module. The launcher `custom_components/padspan_ha/engine/run_engine.py` starts it, and the folder `engine/` holds nothing else. A test proves the rule twice: a scan of the package's imports, and a run that checks `sys.modules` after a full engine start.
+- **The contract:** message classes in `padspan_engine/contract/`, as plain `dataclasses`. Home Assistant ships `orjson` on every install, and `orjson` encodes dataclasses, so the runtime needs no new compiled package. A build-time tool writes a JSON Schema and `contract.ts`. A decoder skips a field that it does not know and fills a missing field from its default, so a newer engine's extra field breaks no older reader.
+- **The client source:** `client/` at the repository root, with `package.json`, a lockfile, the Svelte and TypeScript source, and the component tests.
+- **The client build:** `custom_components/padspan_ha/www/app/`, committed to git, because the Marketplace installs files as they are. A check rebuilds the client and fails when the committed build differs. The build is deterministic: a pinned Node version, a lockfile, and no timestamp in a file.
+- **Generated and checked:** `contract/schema.json` and `client/src/contract.ts`. A check regenerates both and fails on a difference.
+- **Tests:** `tests/engine/` for the engine, `tests/` for the bridge's unit tests, `tests_ha/` for the workflow suite on a real Home Assistant, `client/tests/` for the client, `e2e/` for the UI suite, and `tools/parity/` for the parity inventory.
+
+## 6. The contract
+
+- **The envelope.** One command, `padspan_ha/subscribe`, with a `topic` and its parameters. Its first reply is a `snapshot` event with a sequence number `seq`. Each later event is a `delta` with the next `seq`. A `resync` event tells the client that the server cannot serve from its `seq`, and the client takes a new snapshot.
+- **The topics, first cut:** `status`, `devices`, `receivers`, `people` (the slim set for wall screens), `maps` and `map:<id>`, `calibration`, `house3d`, `alerts`, `jobs` and `settings`. The parity list sets the final list. Bulk data, such as the calibration points, comes through a paged command, never through a topic.
+- **A delta holds only what changed.** It lists upserts and removals by entity id, and a changed entity carries only its changed fields.
+- **The rate.** The engine solves at the rate of the setting `presence_poll_interval_s`, 5s by default, because the legacy solver derives its stale-reading limit and its vote window from that interval. A faster tick is a later change with its own gate. The engine merges changes into one delta for each window and each client class: 250ms for the class `desktop`, and 1000ms for the class `wall`. Each topic and class is one stream with its own `seq`.
+- **A stream holds no per-user data,** so the bridge never decodes or changes a frame. A client asks for a signed map link by a command. Where a topic's content differs by role, the role is a third key of the stream, and the engine encodes each once.
+- **Flow control.** Home Assistant closes a client's connection when 4096 messages wait to send, and when more than 1024 wait for 10s. The client acknowledges once a second with the latest `seq` of each stream. The bridge counts the unacknowledged messages of each stream, and when a stream passes its threshold, the bridge stops sending deltas on it and marks it for a `resync`. A stalled client costs one snapshot for each stream, never a closed connection.
+- **Resume.** Each stream keeps a ring of its last deltas. Each event carries the engine's epoch, a number that changes at each engine start. A client that reconnects asks with its last `seq` and its epoch, and it gets the missed deltas or a `resync`.
+- **Hidden pages ask for nothing.** A page that is not visible unsubscribes, and it subscribes again, with a snapshot, when it shows. The stores live at module level, so a returning page shows its last state at once.
+- **Commands.** Each command keeps the prefix `padspan_ha/` and its access rule. Of the 337 legacy commands, 175 always need an administrator, 72 need one only when `enhanced_security` is on, and 90 never need one. The new client uses new command names by the one-name rule. Section 11 gives the rule for the legacy names.
+- **Versions.** The topic `status` carries the contract version. A client with another version shows a banner that asks for a reload. A wall screen reloads itself by the legacy rules: it waits until nobody has touched the screen for 120s, it never reloads under a dialog, a drag or an edit, and a loop guard stops a reload that changes nothing.
+- **Authentication.** Home Assistant's own websocket login covers each message. The engine opens no network port.
+
+## 7. The engine
+
+- **The process.** The bridge starts it with `asyncio.create_subprocess_exec`, with no shell, as `sys.executable -E run_engine.py`. It does not use `-I`, because isolated mode drops the user's site-packages folder, where Home Assistant installs a requirement on an install with no virtual environment. The child gets a short list of environment variables of its own, so it inherits no secret from Home Assistant's environment.
+- **The transport.** Pipes. The bridge writes frames to the child's stdin and reads frames from its stdout. A frame is a 4-byte length and one encoded message. The child exits when stdin ends, so no engine outlives a killed Home Assistant. The child's stdout carries frames only: the engine redirects `sys.stdout` to stderr at start, so a stray `print` cannot corrupt a frame.
+- **One engine for one database.** The engine takes an exclusive lock on a lock file in its data folder. A second engine prints a clear message and exits.
+- **The watchdog.** The engine sends a heartbeat each second. The bridge restarts a silent engine with a growing wait, up to 60s. After 5 failures in 10 minutes it stops and raises a repair issue. At stop and at unload, the bridge sends `shutdown`, waits, terminates, and then kills.
+- **A slow engine never slows Home Assistant's start.** The integration's setup returns before the engine is ready. At a later engine restart, the bridge holds each entity's last state for a grace time of 30s, so a short restart writes no state change and fires no automation.
+- **Resource bounds.** The engine runs at a lower priority. It bounds its ingest queue, drops the oldest unidentified advertisements first, and counts each drop in `status`. Above a soft memory limit it sheds the oldest unidentified devices, which is what `Low-memory mode` does in the legacy build.
+- **Ingest.** The bridge collects the advertisement callbacks and sends one batch frame each 100ms. A record is a compact tuple: address, source, signal strength and time. It carries the name and the payload data only when they changed.
+- **Which addresses the bridge follows.** All of them, as the legacy build does. The conversion may cost less, and it may not discover less.
+- **Start.** After a start, the bridge reads each receiver's own list through Home Assistant's public Bluetooth functions, and the stream feeds the engine from then on. Below Home Assistant 2026.10, which has no per-address function, the bridge keeps the legacy read of each receiver's list as the feed. The engine takes the same batches from either feed.
+- **A known gap in the stream.** habluetooth drops some Apple advertisements before they reach a per-address callback, and the legacy build types devices from such packets. So the bridge keeps a slow read of each receiver's list, every 30s, to carry those device-type facts.
+- **The reseed stays, with its two settings.** `ble_reseed_interval_s` and `aggressive_ble_reseed` keep their meaning: the bridge reads each receiver's own list at that interval, beside the stream. The legacy code calls the reseed essential for passive proxy receivers, such as a Shelly. The per-address stream should carry a passive proxy's packets on a current Home Assistant, by a reading of habluetooth's source, and nobody has measured that on such a receiver. So an upgraded home keeps its interval, and a new home starts at 0, which turns the reseed off. The Settings card keeps its text for a home that needs it.
+- **Jobs.** A heavy job, such as a model fit or the geometry work of a plan import, runs in a process of its own that the engine starts. A job reports progress as events, and the engine can cancel it.
+- **The engine makes no network call.** A feature that needs the network stays in the bridge, and the engine gets its result. The bridge sends the time zone, the unit system, the location and the language in the first frame, and again when Home Assistant changes them.
+- **Logs and numbers.** The engine logs to stderr, and the bridge passes the lines to Home Assistant's logger. `status` carries the tick time, the ingest queue depth, the advertisements a second by receiver, the drops, the memory and the database size.
+
+## 8. Storage, backup and import
+
+- **SQLite in WAL mode,** one file in `<config>/padspan_ha/`, the folder that the legacy build already uses for its map images. One writer connection runs in its own thread. A reader holds a transaction for at most 1s and pages a long result. On a network filesystem, where WAL does not work, the engine uses the rollback journal and the bridge raises a repair issue.
+- **One schema, written once.** Phase 1 designs the final schema. Data that the engine queries or changes in parts gets tables, such as the calibration points, the devices and the histories. A small store that is always read whole stays one JSON row. The importer writes each store into its final form in one step, so no store is imported twice.
+- **Choices and state are separate.** The legacy settings store holds 276 keys with a default. The save command accepts 220 of them and refuses 56, and the code writes more keys with no default. So the conversion keeps a table of a person's choices, each with a default, and a table of the product's own state, such as migration stamps and the licence state. The importer puts each stored key into one of the two.
+- **Home Assistant's backup carries the database.** Home Assistant's native backup archives the whole config folder. A copy of a WAL database in use can be torn, so the bridge implements Home Assistant's backup platform: before a backup, the engine writes a fresh snapshot. The hook never raises, because a failing hook fails the whole backup: on a timeout it logs a warning and returns.
+- **Automatic snapshots.** When the database changed, the engine writes a compressed snapshot every 30 minutes and after each import, with `VACUUM INTO` on a read connection. It keeps the newest 12, one for each day of the last 7 days, and one for each week of the last 4 weeks, inside a size limit.
+- **A readable copy of what people author.** Once a day, the engine writes the maps, rooms, walls, pins, labels and settings as JSON in the legacy store format. The copy leaves out the licence key.
+- **The check at start, and the recovery.** At each start the engine checks the database. When the check fails, it keeps the bad file under another name, restores the newest snapshot that passes, and the bridge raises a repair issue. A new administrator action, `padspan_ha.restore_snapshot`, restores a snapshot by name.
+- **The importer never changes an original file.** The bridge reads each legacy file as bytes, hashes it, runs the store's own load function on those bytes in memory, and sends the result to the engine. The engine keeps a table of imports: the file's path, its hash, its size, the time and the result. At each start:
+  - No row for a file: import it and record its hash.
+  - A row with the same hash: do nothing. A restart never puts an old file over the database.
+  - A row with another hash: ignore the file, warn once, and show a repair issue. A new administrator action, `padspan_ha.import_original_file`, imports such a file on request, and shows what differs first.
+  - The database is lost and the files exist: import them again.
+- **The importer accepts the store versions that the legacy build writes.** It carries no older repair. A person on an older version starts the legacy build once before the upgrade.
+- **Data that is not a `Store` file** moves too: the capture sessions, the robot vacuum's record folders, the traceback segments, the map images and the model library. Each gets an owner, a migration rule and a place in the backup.
+- **Stores that stay with the bridge.** A bridge feature that needs Home Assistant objects keeps its small store in Home Assistant's `Store`: the usage counters, Tell a person's messages, the vacation log, the WLED looks, the emergency test, the performance runs and the list of backups.
+- **The way back** is to restore the Home Assistant backup from before the update. The original files also stay untouched, so the legacy build can start on them with the data from the day of the update. The engine's `export` command writes one store in the legacy format.
+
+## 9. The bridge
+
+- **Entities.** The five platforms keep each unique ID, so each entity ID, its history and each automation stay. One subscription to the engine feeds all entities. An entity writes its state only when its state or its attributes changed.
+- **Actions.** The 12 actions keep their names and fields. Each handler calls an engine command with a timeout and fails soft with a clear message when the engine is down.
+- **Features that need Home Assistant objects** stay bridge modules: lights follow, WLED, the robot vacuum, vacation mode, energy, alarms and the emergency test. They read engine events in place of their own polls.
+- **Each feature that calls the developer's servers stays:** the licence key's activation and its homes, the usage report, the tester sign-up, the Pro invite and the sale cards, the shared furniture catalog, Install Base and the update notice. Each call stays in the bridge. The Pro gates and the add-on gates work as they do in the legacy build.
+- **Panels.** The two panels register as today, and the new client serves both.
+- **Hooks that stay as they are:** the config flow with its single entry, the intents for Assist, the blueprints, the diagnostics download, and the device and entity identity.
+- **Three hooks are new:** the backup platform, the repair issues and the engine's part in the diagnostics.
+- **With the engine down,** the bridge keeps working: entities go `unavailable` after the grace time, the actions fail soft, and a repair issue names the cause.
+- **The validation library.** Current Home Assistant validates with `probatio` and aliases `voluptuous` to it, and Home Assistant 2024.8 has no `probatio`. So the bridge imports one small module that picks the library, and no other bridge file imports either one.
+- **The usage counters' save timer ends at unload.** The legacy build leaves it scheduled, and its own test holds that as an expected failure.
+
+## 10. The client
+
+- **The stack.** TypeScript in strict mode, Svelte 5 with runes, and Vite. One entry defines the custom element `padspan-app`. Home Assistant sets the properties `hass`, `narrow`, `route` and `panel` on a panel element, and the component declares all four. The client holds a narrow adapter in place of `hass` as a whole: it keeps the connection, the service call, the user, the locale, the themes, and a slice of state for only the entities that open views name. A new `hass` assignment that changes no slice renders nothing.
+- **Portable by design.** The client's logic lives in plain TypeScript modules that import no `svelte` module: the stream client, the stores, the adapter, the contract types, the geometry and the formatting. A Svelte component binds these modules to the DOM and holds no business rule. A test fails when a module outside `components/` imports `svelte`. So a later port to plain JavaScript replaces the components, and the rest stays. The repository's contribution rules ask for plain JavaScript, and this is the route to it if the developer asks.
+- **The data layer.** A store for each topic holds its entities by id. A burst of deltas applies in one batch for each animation frame. Each component reads the entities that it shows, so one changed field changes one text node or one attribute.
+- **No `innerHTML` and no `{@html}`,** with one exception: a single component that sanitizes help text. A lint rule and a test hold it.
+- **The views.** Each view is a lazy chunk, keyed by a route. A route takes the screen's word, and a table maps each legacy `?view=` address to its route, so no bookmark and no wall screen breaks. Four legacy view ids differ from their screen title: `purelive` is Live Tracker, `maps` is Mapping, `wifi` is Wi-Fi coverage, and `installbase` is Install Base.
+- **Live Aboard** is 35 files and 36,123 lines. Its scene graph updates from deltas and is never built again from nothing. three.js stays at r170 and pdf.js stays at its version through the conversion, because parity needs no upgrade and an upgrade adds a second cause for each visual difference.
+- **The Atlas renderer** is 7,268 lines of SVG string building in the legacy build. It becomes a scene model in a framework-free module, drawn by keyed components, so a change to one light changes one node.
+- **Preact** is in the legacy build's `vendor/` folder, and some views use it. The conversion does not carry it.
+- **Theme and skins.** Each colour comes from a design token. Both skins stay, `2025` and `classic`, by the setting `ui_skin`. A skin is one set of token values and its own layout rules.
+- **Text.** Each text gets a stable key, and English gets a catalog of its own. The legacy build uses the English text as the key, so a corrected word orphans its `de`, `fr` and `nl` entries. One script writes the new keys into the catalog files, so no translation is lost.
+- **Accessibility** is no worse than in the legacy build, by an automated check on both.
+- **Budgets:** one change replaces at most 3 DOM nodes, and the main thread has no task above 50ms at 10 deltas a second with 100 devices.
+
+## 11. Parity
+
+**The rule.** The conversion gives each feature that works in the legacy build. A feature that the legacy build claims and that does not work gets no build. A feature leaves the list only by the owner's decision.
+
+**The inventories.** `tools/parity/inventory.py` reads the source, imports nothing from the integration, and lists each websocket command with the files that call it, each setting, each stored key, each `config.path` use, each HTTP view, each served folder, each panel, each browser storage key, each view address and each module that reaches the network. It takes the entities, services, events, settings, menu and commands from `scripts/build_manual_reference.py`, so the inventories and the manual's tables never disagree. `tests/test_parity_inventory.py` holds its tests.
+
+**The parity list.** Readers went through every source file of the integration and the panel, with the user manual beside it, and wrote one row for each feature that a person can see or use: 735 rows, with 4,669 finer details as the build's checklist. A check proves that each of the 337 commands, the 304 settings, the 34 stored keys in a `Store` call and the 12 actions is named by a row, and that no source file is left without a row. The list with its evidence is kept with the project's working notes, because part of its evidence comes from a private installation. This section gives its counts and each decision.
+
+| Area | Features |
+|---|---|
+| The Atlas, the wall screens and the robot vacuum | 138 |
+| Live Aboard and Furnish | 107 |
+| Settings and administration | 99 |
+| Mapping | 93 |
+| Home Assistant: entities, actions, events and alerts | 83 |
+| The Diagnose and Internals screens | 80 |
+| Presence: the live views and the panel's shell | 70 |
+| Calibration | 65 |
+
+**How a row counts as working.** A test runs the feature's own code, or a reader read its whole path from the screen's control to the code that does the work. A paid key is no obstacle. A device or an outside service can be a fake in the test. By that rule 719 rows work, 9 do not, and 7 cannot be shown from the repository.
+
+**The 9 features that do not work, each checked in the code:**
+
+| Feature | What the code shows | Decision |
+|---|---|---|
+| Settings switch `Remind me to update calibration when needed for accuracy` | No code acts on the setting | Not built |
+| Manage, Data: `Reset room color settings` | The button sends an empty list of rooms, so no colour changes, and the panel says that it cleared them | Built, and fixed |
+| HA Tags Integration card: the list of tag IDs | The card shows an ID from the followed address, and the event sends an ID from the object's key | Built, and fixed |
+| `Remove everything in Live Aboard` | No screen sends the whole clear. `Remove all furniture` works | Not built |
+| Settings, AI: `Ask your voice assistant where someone is` | Marked as coming soon, with a disabled checkbox | Not built |
+| A sub-zone from a Live Aboard furniture piece | The command has no caller in the panel | Not built |
+| The Events view and the Debug view | Each opens only by a typed address | Not built |
+| Forget one device's lost and found record | The command has no caller in the panel | Not built |
+| A language choice for one browser | The panel reads a browser storage key that nothing writes | Not built |
+
+**The 7 features that cannot be shown from the repository** move as the legacy code has them, with no promise that they work: a wall screen's Wake Lock, night dimming on a Fully Kiosk tablet, three robot vacuum makes that the manual calls not yet tried, NFC tap-to-identify, phone auto-link on an NFC scan, the three blueprints, and the import from ESPresense Companion.
+
+**Design decisions, where exact parity with the legacy design was in question:**
+
+| ID | Area | Decision |
+|---|---|---|
+| D1 | Who may change the home's shared setup | In a new home, each of the 72 commands that change the shared setup needs an administrator. An upgraded home keeps its stored value of `enhanced_security` |
+| D2 | The settings that bound polling | `ble_reseed_interval_s` and `aggressive_ble_reseed` stay (section 7). `optimize_for_scale` leaves the Settings screen, because the stream does what it switches on, and the importer keeps its value |
+| D3 | The key of a translated text | Stable keys and an English catalog |
+| D4 | Colours | Each colour comes from a token. The legacy build mixes inline colours with its role tokens |
+| D5 | Skins | Both skins stay |
+| D6 | Features that call the developer's servers | Each one stays |
+| D7 | The usage counters' save timer | It ends at unload |
+| D8 | One-time repairs inside the start-up | The importer accepts the store versions that the legacy build writes, and carries no older repair |
+| D9 | The legacy command names | A read that only a view used goes with its view. A command that acts keeps its legacy name. Phase 1 sorts each of the 337 commands into `read` or `act` |
+| D10 | One subscription for each heard address | Parity: the bridge follows each address |
+| D11 | Internal state in the settings store | Choices and state get separate tables, and the upgrade from each stored settings file is part of the design |
+
+**A design decision never rests on a finding alone.** A decision that changes, hides or removes a setting, a command or a stored key cites each parity row that names it, and the row's details decide.
+
+## 12. The phases and their gates
+
+The phases follow the layers, and the parts meet only in Phase 5. A phase starts when the previous gate passed and the owner said to go on.
+
+**What a gate holds.** The gates of Phases 1 to 4 hold only checks that stay true to the end: the unit tests of the code that the phase wrote, the replay tests for the solver, the contract check and the static checks. No such gate starts Home Assistant, a browser or a second part.
+
+| Phase | Work | Gate |
+|---|---|---|
+| 0. Preparation | The parity inventories and the parity list, the design decisions, the performance targets, this plan | The owner's review of the list and each decision. Passed |
+| 1. Contract and engine core | The contract classes with the generated schema and types. The engine's process: start, heartbeat, stop, the frame codec and the lock. The final storage schema, and the importer for each engine-owned store. The pure modules move into `padspan_engine/` with their unit tests, picked by a closure check that follows each import and flags a `hass` parameter | The moved modules' unit tests pass. The engine starts, restarts and stops under a fake parent in a unit test. The import of a copy of real stores, then the `export`, gives JSON equal to the source. Ten restarts and a second import leave the database unchanged. The engine imports no `homeassistant` |
+| 2. The engine, complete | Everything that computes or owns data: ingest, the solver, the events, calibration, mapping, the models, the jobs, the settings schema, the histories, the snapshots, and a handler for each engine command and each topic | Each module has unit tests. The engine's positions and events equal those of the code at the starting commit, on replays at the recorded cadence. The tick's 99th percentile stays under 200ms |
+| 3. The bridge | The engine's supervision, the Bluetooth feed and its fallback, the five entity platforms, the 12 actions, the command relay with its access rules, the stream relay with flow control, the backup platform, the repair issues, and each feature that needs Home Assistant objects | Unit tests with a fake engine and plain fakes for Home Assistant's objects. `services.yaml` equals the legacy one. The unique-ID patterns equal the recorded list. No bridge module imports numpy or computes a position, by an import-boundary check. hassfest passes |
+| 4. The client | The shell, the stream layer, the stores, the shared kit, then each view | The type check, the lint and `svelte-check` pass. Each store, each stream rule and each component has unit tests. Each legacy `?view=` address has a route |
+| 5. Integration and validation | The three parts run together for the first time, on disposable targets only. This phase finds what does not mesh and fixes it. It writes the workflow suite and the UI suite, and it runs every comparison with the legacy build | Section 13 |
+| 6. Acceptance | The first install on real instances: a test instance first, then a house. A restore of the Home Assistant backup from before the install is the way back | Seven days with no engine crash, and no engine restart that a fault caused in fourteen days. A capture that the engine records, replayed through the code at the starting commit, gives the rooms and events that the engine gave live. The entities keep their unique IDs |
+
+**Why the layers, and what it costs.** A feature-by-feature order would need a working bridge and a working client for each slice, and glue that the next slice changes. The layer order writes each part once. Its cost is that a mismatch between two parts shows only in Phase 5. Three things bound that cost: one contract with generated types on both sides, the replay tests that prove the solver in Phase 2 with no bridge, and a Phase 5 that ends only when its gate passes.
+
+## 13. Tests
+
+| Layer | What it proves | When |
+|---|---|---|
+| Engine unit tests | One rule for each module, with the tests that the pure legacy modules already have | Phases 1 and 2 |
+| Engine replay tests | Each capture, replayed, gives the output of the code at the starting commit | Phase 2 |
+| Property tests | Geometry never gives a non-finite or an out-of-range value | Phase 2 |
+| Benchmarks with limits | The tick's time, the engine's memory and the batch cost | Phase 2 |
+| Contract tests | The generated schema and types equal the classes. A message that changes on one side fails the other side's build | Phase 1 on |
+| Bridge unit tests | Each bridge module against a fake engine | Phase 3 |
+| Client unit tests | Each store, each stream rule and each component's states | Phase 4 |
+| Static checks | A linter and a type checker for the engine, eslint and `svelte-check` for the client, hassfest | Each phase |
+| Workflow suite, `tests_ha/` | The legacy suite on a real Home Assistant core, moved to the new parts, with the engine running as a child | Phase 5 |
+| UI suite, `e2e/` | Each control on the screen does what its name says, at the screen and at the server's end | Phase 5 |
+| Visual comparison | Legacy against new, from one fixture, at three sizes and in both skins | Phase 5 |
+| Upgrade tests | From each recorded store copy, the new version keeps each unique ID, each setting's meaning and each action | Phase 5 |
+
+**The targets.** A test runs on one of five targets: a harness (the built client on a fixture server), a real Home Assistant core inside pytest, a disposable Home Assistant container, a test instance, and a house. Each test carries the tag `@readonly` or `@mutating`, and the runner refuses a `@mutating` test on a target that is not marked disposable. No file holds a token.
+
+**The workflow suite.** The legacy `tests_ha/` starts a real Home Assistant core, sets the integration up from a config entry, and calls each command over a real websocket. Each file moves to the new parts: the commands (the command list comes from the contract, so no command can hide from it), the hostile values at the bridge's schema and at the engine's decoder, setup and reload with the engine's start and stop, the upgrade from each recorded house, and the stores in a real config folder. New cases follow a user story through the real core: a device walks from one room to another and an automation runs, the engine crashes and the entities recover with the same unique IDs, the backup platform takes a snapshot and a restore returns the data, a user who is no administrator is refused, and the stream holds under a stalled client. It runs on Home Assistant 2024.8, on a current version and on the newest version.
+
+**The UI suite.** A control is functional when pressing it has the effect that its name promises, and a test sees that effect at two ends: the screen shows the result, and the server holds the result, which the test reads through Home Assistant's websocket and never through the page. The suite has four parts: a control inventory from a crawl of the legacy panel, an effect test for each control, the repository's click-through crawler moved to the new client, and hand-written journeys for each user story. A test waits on an observable state, never on a timer, and the gate runs with no retries.
+
+**No test calls the developer's servers.** Four controls hold the rule:
+- Each new unit test folder has a fixture that fails a connection to a host that is not local.
+- The real-core harness already fails each request that leaves the machine, and the new suite keeps that fixture for the bridge and for the engine's child.
+- The container has no route to the outside. A fake server inside the test network answers for the two host names.
+- A test that makes the product call a server carries the tag `@upstream-server`, and the runner never runs that tag on a test instance or a house.
+
+**The Phase 5 gate:**
+- The workflow suite passes on the three Home Assistant versions.
+- The UI suite passes on the container: each control in the inventory has an effect test, the journeys pass, and the crawler finds nothing stuck, no error and no junk text.
+- The visual comparison passes for each view, at the three sizes and in both skins, and the owner looks at each view and approves it.
+- One change replaces at most 3 DOM nodes, and the accessibility count is no worse than the legacy build's.
+- The upgrade and fresh-install tests pass on copies of real stores.
+- The container runs the whole product with a fake Bluetooth feed for 24 hours, and the engine does not restart.
+- Each performance target holds, measured for the legacy build and for the new build on the same container with the same fake feed:
+
+| Measure | Target |
+|---|---|
+| PadSpan's share of Home Assistant's loop time | At most 25% of the legacy build's share |
+| Bytes sent to each open screen each minute | At most 5% of the legacy build's |
+| A browser's processor use on the wall display | At most 50% of the legacy build's |
+| DOM nodes that one change replaces | At most 3 |
+| Recorder rows each hour | No more than the legacy build's |
+| Resident memory of Home Assistant plus the engine | At most 125% of Home Assistant's with the legacy build |
+| The solver's tick, 99th percentile | Under 200ms |
+
+No measurement backs these numbers yet. A target that a measurement shows to be wrong goes back to the owner with its numbers.
+
+## 14. Upgrade, the way back and a fresh install
+
+- **Before the first import,** the bridge copies each legacy store file into `<config>/padspan_ha/pre-import/`, compressed. The copy stays until a person removes it.
+- **The upgrade** is a Marketplace update. The bridge imports, and the entities keep their IDs.
+- **A failed import** leaves the original files untouched and records no import. The bridge raises a repair issue that names the file and the reason, and the entities stay `unavailable`.
+- **The way back** is the restore of the Home Assistant backup from before the update.
+- **A fresh install** starts with an empty database and no legacy files.
+- **A crash during a write** is safe by SQLite's own rule. A test kills the engine in the middle of an import and checks that the database holds the whole store or none of it.
+
+## 15. Risks
+
+| Risk | What bounds it |
+|---|---|
+| The rebuild is very large: 133,202 lines of Python and 162,273 of JavaScript | The layer order, with a gate for each phase. Progress counts parity rows, never lines |
+| The parts meet only in Phase 5 | One contract with generated types on both sides, the replay tests in Phase 2, and a Phase 5 that ends only when its gate passes |
+| A child process is unusual in an integration | Home Assistant's own go2rtc integration keeps a long-lived child with a watchdog, and the legacy build already starts Python children for two jobs. Unit tests start, kill and stop a real child |
+| The stream may miss data that the legacy read of each receiver's list has | The slow read for the Apple packets, and the reseed settings that stay |
+| Home Assistant may close a screen's connection | Flow control with acknowledgements, far under Home Assistant's limits |
+| Data loss at the import, or a corrupt database later | Round-trip tests, originals that stay untouched, the record of imports, automatic snapshots, the daily readable copy, the check at start, and Home Assistant's own backup |
+| The new look drifts from the legacy look | Tokens, the visual comparison in both skins, and the owner's look at each view |
+| A control looks right and does nothing | The control inventory and an effect test at both ends for each control |
+| Committed build output adds a large diff | A deterministic build, the build only under `www/app/`, and a check that rebuilds and compares |
+| A second process that holds numpy uses memory | The memory target, the engine's soft memory limit, and `Low-memory mode` as the engine's retention bound |
+
+## 16. Claims that the build must still prove
+
+Each one has a test in the phase that writes its code, or a measure in Phase 5 or Phase 6. None has a known reason to fail.
+
+- **The engine as a child process:** start, restart, stop and death with its parent on each install type. An install with no virtual environment keeps numpy in the user's site-packages, which is why the launcher avoids isolated mode.
+- **The Bluetooth stream:** the batch cost at a house's advertisement rate, and how completely the stream carries what the legacy read carries. If it falls short, the bridge keeps the read of each receiver's list, which the fallback feed needs anyway.
+- **The stream relay:** no closed connection with several live clients and one stalled client.
+- **SQLite with real data:** load and commit times, the log's size through a day of writes, and a restore from a backup that was taken during writes.
+- **The Svelte panel:** a custom element as a Home Assistant panel on a desktop browser, a phone and a kiosk. Svelte 5 needs Chrome 96 or newer.
+- **A fake Bluetooth feed on a container,** for the Phase 5 run.
