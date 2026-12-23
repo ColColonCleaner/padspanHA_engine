@@ -18,6 +18,8 @@ import symtable
 import sys
 from pathlib import Path
 
+from tests.legacy_worktree import needs_legacy_worktree
+
 REPO =Path(__file__).resolve().parents[2]
 LEGACY_FOLDER = REPO / "custom_components" / "padspan_ha"
 ENGINE = LEGACY_FOLDER / "engine"
@@ -186,3 +188,12 @@ def test_the_name_tables_moved_with_their_module_and_answer() -> None:
     sizes = device_tables.table_sizes()
     assert all(count > 100 for count in sizes.values()), sizes
     assert "Apple" in (device_tables.company(0x004C) or "")
+
+
+@needs_legacy_worktree
+def test_the_inputs_inventory_is_current_with_the_module_table() -> None:
+    """A move changes a module's side in modules.json, and ha-inputs.json lists each module by that side. This file
+    runs at each move, so the inventory cannot stay behind the module table until the whole check list runs."""
+    run = subprocess.run([sys.executable, str(REPO / "tools" / "conversion" / "ha_inputs.py"), "--check", str(TABLES / "ha-inputs.json")],
+                         cwd=REPO, capture_output=True, text=True, check=False)
+    assert run.returncode == 0, run.stdout + run.stderr
