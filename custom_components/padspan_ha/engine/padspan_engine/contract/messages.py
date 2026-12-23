@@ -166,13 +166,48 @@ class Resync:
 class Batch:
     """The advertisements of one ingest window, 100ms by default.
 
-    A record is a list, to keep a batch small: the address, the source (the receiver that heard it), the signal
-    strength in dBm and the time in seconds since the epoch of 1970. Two more places follow only when their value
-    changed since the record before it for that address and source: the device's name, and its payload data as an
-    object. A place with no change holds null, and a record ends after its last place with a value.
+    `now` is the bridge's monotonic clock when it made the batch, and `wall` is its wall clock, both in seconds.
+    The engine works each age out from these two and never from its own clock, so a replay of a recorded stream
+    gives the same ages.
+
+    A record is a list, to keep a batch small. Its places, in this order:
+
+        path      how the reading arrived, one of the PATH_ numbers below
+        address   the device's address
+        source    the receiver that heard it
+        rssi      the signal strength in dBm, or null
+        time      the advertisement's time on the clock of `now`, or null when the receiver keeps no time
+        data      the advertisement's content as an object with the keys of ADVERT_KEYS, or null when it equals
+                  the last content of that path, address and source
+
+    A record ends after its last place with a value. The legacy feed treats each path in its own way
+    (CONVERSION_PLAN.md, section 7), so the engine must know the path:
+
+        PATH_CALLBACK   Home Assistant's general callback: the cache record and a sample for the median
+        PATH_SAMPLE     the callback for one address: a sample for the median alone
+        PATH_LIST       an entry of the receiver's own list that is new or changed: the engine's copy of that list
+        PATH_LIST_END   an entry that left the receiver's own list
+
+    `lists_read` marks the batch in which the bridge read each receiver's own list to its end. At that mark the
+    engine runs the reseed over its copy of the lists.
     """
 
+    now: float = 0.0
+    wall: float = 0.0
     records: list[list[Any]] = field(default_factory=list)
+    lists_read: bool = False
+
+
+PATH_CALLBACK = 0
+PATH_SAMPLE = 1
+PATH_LIST = 2
+PATH_LIST_END = 3
+PATHS = (PATH_CALLBACK, PATH_SAMPLE, PATH_LIST, PATH_LIST_END)
+# The keys of an advertisement's content. `name` is the name that Home Assistant gives the device, and `local_name`
+# the name in the advertisement. The manufacturer data and the service data are objects of hexadecimal text by
+# company number and by UUID. The last three keys are what a receiver says of the address's type.
+ADVERT_KEYS = ("name", "local_name", "tx_power", "manufacturer_data", "service_data", "service_uuids", "connectable",
+               "address_type", "bluez_address_type", "details_source")
 
 
 @dataclass(frozen=True, slots=True)
@@ -187,7 +222,10 @@ class Input:
     data: dict[str, Any] = field(default_factory=dict)
 
 
-INPUT_KINDS = ("home", "areas", "phone_keys", "entity_states", "bridge_settings", "features")
+INPUT_KINDS = ("home", "areas", "phone_keys", "entity_states", "bridge_settings", "features", "receivers")
+# The keys of one receiver in the input of the kind `receivers`, as Home Assistant's Bluetooth integration gives them.
+RECEIVER_KEYS = ("source", "name", "connectable", "scanning", "scan_mode", "requested_scan_mode", "adapter",
+                 "receiver_type", "esphome_version")
 
 
 @dataclass(frozen=True, slots=True)

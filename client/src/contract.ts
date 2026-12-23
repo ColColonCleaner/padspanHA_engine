@@ -101,7 +101,10 @@ export interface Resync {
 
 /** The advertisements of one ingest window, 100ms by default. */
 export interface Batch {
+  now?: number;
+  wall?: number;
   records?: unknown[][];
+  lists_read?: boolean;
 }
 
 /** One fact from Home Assistant that the engine's logic reads, beside the advertisements. */

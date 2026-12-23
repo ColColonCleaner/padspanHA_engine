@@ -252,12 +252,21 @@
    "description": "The advertisements of one ingest window, 100ms by default.",
    "type": "object",
    "properties": {
+    "now": {
+     "type": "number"
+    },
+    "wall": {
+     "type": "number"
+    },
     "records": {
      "type": "array",
      "items": {
       "type": "array",
       "items": {}
      }
+    },
+    "lists_read": {
+     "type": "boolean"
     }
    },
    "required": [],
