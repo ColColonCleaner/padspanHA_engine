@@ -240,6 +240,9 @@ class Input:
 
 INPUT_KINDS = ("home", "areas", "phone_keys", "entity_states", "bridge_settings", "features", "receivers", "devices", "entities",
                "ripple")
+# The keys of the input of the kind `home`: Home Assistant's own settings, as the Init message holds them at the
+# engine's start. The bridge sends the kind when one of them changes.
+HOME_KEYS = ("time_zone", "unit_system", "language", "latitude", "longitude")
 # The key of the input of the kind `ripple`: `kinds` holds {entity id: "room", "device" or "line"} for the motion
 # sensors of the Ripple integration while PadSpan reads Ripple, and an empty object in each other case. The bridge
 # works it out, because the rule reads Home Assistant's registries, the loaded integrations and the licence.

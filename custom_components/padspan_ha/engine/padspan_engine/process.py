@@ -128,6 +128,7 @@ class EngineProcess:
         return {"contract_version": CONTRACT_VERSION, "epoch": self.epoch, "pid": os.getpid(),
                 "uptime_s": round(time.monotonic() - self._started, 3), "init": self.init is not None,
                 "counts": dict(self.counts), "storage": self.storage, "views": self._views(),
+                "home": dict(self.engine.home) if self.engine is not None else None,
                 "modules": sorted({name.split(".")[0] for name in sys.modules})}
 
     def _take_legacy_data(self) -> None:
@@ -221,6 +222,9 @@ class EngineProcess:
                 return True
             if self.init.contract_version != CONTRACT_VERSION:
                 log(f"the bridge speaks contract version {self.init.contract_version}, and the engine speaks {CONTRACT_VERSION}")
+            if self.engine is not None:
+                # Home Assistant's own settings at the start. A later change comes as an input of the kind `home`.
+                inputs.take_home(self.engine, {key: getattr(self.init, key) for key in messages.HOME_KEYS})
             self._take_legacy_data()
             return True
         if frame.kind == Kind.INPUT:

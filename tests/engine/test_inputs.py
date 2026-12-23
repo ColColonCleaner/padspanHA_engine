@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from padspan_engine import bluetooth_live, inputs, ripple_kinds
+from padspan_engine import bluetooth_live, clock, inputs, ripple_kinds
 from padspan_engine.const import DOMAIN
 from padspan_engine.context import Engine
 from padspan_engine.contract import messages
@@ -31,7 +31,7 @@ def test_each_input_kind_of_the_contract_is_taken_or_is_named_as_not_yet_taken()
     assert not set(inputs.TAKEN) & set(inputs.NOT_YET)
 
 
-def test_each_taken_kind_reaches_its_module_and_no_other_kind_is_taken(engine) -> None:
+def test_each_taken_kind_reaches_its_module_and_no_other_kind_is_taken(engine, monkeypatch) -> None:
     ingest = Ingest(bluetooth_live.BluetoothLive(engine))
     data = {
         "areas": {"areas": [{"id": "hall", "name": "Hall"}], "floors": [{"floor_id": "ground", "name": "Ground"}]},
@@ -40,7 +40,9 @@ def test_each_taken_kind_reaches_its_module_and_no_other_kind_is_taken(engine) -
         "entities": {"entities": [{"entity_id": "binary_sensor.hall_motion", "device_id": "dev-1"}]},
         "receivers": {"receivers": [{"source": "0A:00:00:5A:5A:11", "name": "hall-proxy"}], "callbacks": True, "per_address": True},
         "ripple": {"kinds": {"binary_sensor.hall_motion": "room"}},
+        "home": {"time_zone": "Europe/Berlin", "language": "de"},
     }
+    monkeypatch.setattr(clock, "DEFAULT_TIME_ZONE", clock.UTC)       # the clock's zone is as it was after this test
     assert sorted(data) == sorted(inputs.TAKEN)
     for kind in inputs.TAKEN:
         assert inputs.apply(engine, kind, data[kind], ingest), f"the kind {kind} was not taken"
@@ -50,6 +52,7 @@ def test_each_taken_kind_reaches_its_module_and_no_other_kind_is_taken(engine) -
     assert engine.entities.async_get("binary_sensor.hall_motion").device_id == "dev-1"
     assert [r.source for r in ingest.live.receivers] == ["0A:00:00:5A:5A:11"] and ingest.live.gives_every_packet()
     assert ripple_kinds.kinds(engine) == {"binary_sensor.hall_motion": "room"}
+    assert engine.home == {"time_zone": "Europe/Berlin", "language": "de"} and str(clock.DEFAULT_TIME_ZONE) == "Europe/Berlin"
     for kind in inputs.NOT_YET:
         assert not inputs.apply(engine, kind, {}, ingest)
     assert not inputs.apply(engine, "no such kind", {}, ingest)

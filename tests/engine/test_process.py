@@ -185,6 +185,21 @@ def test_an_init_frame_is_kept(start, tmp_path) -> None:
     assert child.reply(1).result["init"] is True
 
 
+def test_the_engine_takes_home_assistants_own_settings_from_init_and_from_each_later_change(start, tmp_path) -> None:
+    child = start()
+    init = messages.Init(config_dir=str(tmp_path), data_dir=str(tmp_path / "data"), contract_version=CONTRACT_VERSION,
+                         time_zone="Europe/Berlin", unit_system="metric", language="de", latitude=10.0, longitude=20.0)
+    child.send(Kind.INIT, codec.dumps(messages.to_dict(init)))
+    child.command(process.INFO_COMMAND, request=1)
+    assert child.reply(1).result["home"] == {"time_zone": "Europe/Berlin", "unit_system": "metric", "language": "de",
+                                             "latitude": 10.0, "longitude": 20.0}
+    # A change of one setting: the others stay.
+    child.send(Kind.INPUT, codec.dumps({"kind": "home", "data": {"time_zone": "America/Chicago"}}))
+    child.command(process.INFO_COMMAND, request=2)
+    home = child.reply(2).result["home"]
+    assert (home["time_zone"], home["language"], home["latitude"]) == ("America/Chicago", "de", 10.0)
+
+
 def _start_with_storage(start, config: Path, data_dir: Path, request: int) -> dict:
     """One start of the engine on a config folder: its report on the stored data, then a clean stop."""
     child = start(data_dir=data_dir)
@@ -281,7 +296,7 @@ def test_an_input_frame_reaches_its_view_in_the_engine_process(start) -> None:
         {"entity_id": "sensor.hall_proxy_uptime", "device_id": "dev-1"}, {"entity_id": "binary_sensor.den_motion", "area_id": "den"}]}}))
     child.send(Kind.INPUT, codec.dumps({"kind": "ripple", "data": {"kinds": {"binary_sensor.den_motion": "room"}}}))
     # A kind that no engine module takes yet, a kind that the contract does not hold, and a payload that is no Input.
-    child.send(Kind.INPUT, codec.dumps({"kind": "home", "data": {"time_zone": "Etc/UTC"}}))
+    child.send(Kind.INPUT, codec.dumps({"kind": "features", "data": {"pro": False}}))
     child.send(Kind.INPUT, codec.dumps({"kind": "from a newer bridge", "data": {}}))
     child.send(Kind.INPUT, b"{not json")
     child.command(process.INFO_COMMAND, request=2)

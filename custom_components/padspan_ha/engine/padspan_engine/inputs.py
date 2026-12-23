@@ -6,6 +6,8 @@
     areas, entity_states, devices, entities   the views of Home Assistant's state machine and registries (ha_views.py)
     receivers                                 the Bluetooth feed's ingest (ingest.py)
     ripple                                    the kinds of Ripple's motion sensors (ripple_kinds.py)
+    home                                      Home Assistant's own settings: `engine.home`, and the time zone of the
+                                              engine's clock (clock.py)
 
 NOT_YET names each kind of the contract that no engine module takes yet. A test
 holds the two lists to the contract's INPUT_KINDS, so a new kind cannot stay
@@ -15,11 +17,21 @@ from __future__ import annotations
 
 from typing import Any
 
-from . import ha_views, ripple_kinds
+from . import clock, ha_views, ripple_kinds
 from .contract import messages
 
-NOT_YET = ("home", "phone_keys", "bridge_settings", "features")
-TAKEN = (*messages.VIEW_LISTS, "receivers", "ripple")
+NOT_YET = ("phone_keys", "bridge_settings", "features")
+TAKEN = (*messages.VIEW_LISTS, "receivers", "ripple", "home")
+
+
+def take_home(engine: Any, data: dict[str, Any]) -> None:
+    """Home Assistant's own settings, from the Init message and from each input of the kind `home`. A key that the
+    message does not hold keeps its value. A time zone that is no zone leaves the clock's zone as it was."""
+    for key in messages.HOME_KEYS:
+        if key in data:
+            engine.home[key] = data[key]
+    if "time_zone" in data:
+        clock.set_time_zone(data["time_zone"])
 
 
 def apply(engine: Any, kind: str, data: dict[str, Any], ingest: Any = None) -> bool:
@@ -35,5 +47,8 @@ def apply(engine: Any, kind: str, data: dict[str, Any], ingest: Any = None) -> b
         return True
     if kind == "ripple":
         ripple_kinds.take_input(engine, data)
+        return True
+    if kind == "home":
+        take_home(engine, data if isinstance(data, dict) else {})
         return True
     return False

@@ -81,6 +81,9 @@ class Engine:
     config_dir: Path | None = None
     data: dict[str, Any] = field(default_factory=dict)
     counts: dict[str, int] = field(default_factory=dict)
+    # Home Assistant's own settings, by the contract's HOME_KEYS: the time zone, the unit system, the language and
+    # the home's place. The Init message and the input message `home` fill it (inputs.py).
+    home: dict[str, Any] = field(default_factory=dict)
     states: States = field(default_factory=States)
     areas: Areas = field(default_factory=Areas)
     floors: Floors = field(default_factory=Floors)
