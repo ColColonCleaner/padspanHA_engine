@@ -20,7 +20,8 @@ This tool loads the harness from the worktree of the starting commit
                                         contract, with a line for each poll
     <FOLDER>/<scenario>/feed.jsonl      the legacy feed's snapshot at each poll: the oracle for the ingest
     <FOLDER>/<scenario>/polls.jsonl     the input of each poll: the device list and the feed's snapshot
-    <FOLDER>/<scenario>/inputs.json     the settings, the house model and the calibration of the scenario
+    <FOLDER>/<scenario>/inputs.json     the settings of the scenario, and what the harness's stand-ins hold and do: the
+                                        house model, the calibration, the learning store and the resolver
     <FOLDER>/<scenario>/set.json        the number of polls, the sha256 of each file, the legacy commit,
                                         and whether the records equal the output that the legacy suite
                                         stores for the scenario

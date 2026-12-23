@@ -16,7 +16,9 @@ From those it makes the parts of a reference set (CONVERSION_PLAN.md, section 13
     script     the advertisement script: one JSON line for each batch of the contract and for each poll
     feed       the legacy feed's snapshot at each poll, which the engine's ingest must give from the script
     polls      the input of each poll, which the engine's solver takes
-    inputs     what stays the same through a scenario: the settings, the house model and the calibration
+    inputs     what stays the same through a scenario: the settings, and what the harness's stand-ins hold and do.
+               Those are the house model, the calibration store, the learning store and the resolver of private
+               addresses. A replay of the solver makes its own stand-ins from them (solver_replay.py)
 
 A script line is one of four objects:
 
@@ -42,6 +44,30 @@ CONTENT_RESEND_S = 60.0
 LEGACY = "custom_components.padspan_ha"
 MODEL_VALUES = ("get_scanner_mappings", "beacon_positions_m", "room_geometry_m", "room_centroids_m", "scanner_positions_m",
                 "scanner_absolute_z_m", "floor_base_elevations_m", "floor_stack_index", "rf_barriers_m", "adjacency")
+
+
+MODEL_WRITERS = ("async_sync_floors", "async_set_adjacency", "async_prune_non_radio_scanners", "async_sync_from_snapshot",
+                 "async_sync_receiver_beacon_pins")
+PROBES = ((10.0, 10.0), (20.0, 30.0), (3.7, 0.1), (123.456, 7.25))
+
+
+def _factor(function: Any, operation: str) -> dict[str, list[float]] | None:
+    """A map conversion of the harness's stand-in as one factor for each axis: `{"divide": [dx, dy]}` or
+    `{"multiply": [mx, my]}`, or None when the function gives None. The factor comes from the first probe, and the
+    function must give that operation's exact result at each other probe. If it does not, the stand-in does
+    something that this description cannot hold, and the tool stops."""
+    results = [function(x, y, "probe") for x, y in PROBES]
+    if all(result is None for result in results):
+        return None
+    if any(result is None for result in results):
+        raise SystemExit(f"the model stand-in's map conversion gives None at some probes alone: {results}")
+    (x0, y0), first = PROBES[0], results[0]
+    factors = [x0 / first[0], y0 / first[1]] if operation == "divide" else [first[0] / x0, first[1] / y0]
+    for (x, y), result in zip(PROBES, results):
+        expected = (x / factors[0], y / factors[1]) if operation == "divide" else (x * factors[0], y * factors[1])
+        if tuple(result) != expected:
+            raise SystemExit(f"the model stand-in's map conversion is no {operation} by {factors}: at {(x, y)} it gives {result}")
+    return {operation: factors}
 
 
 def _hex_by_key(data: Any) -> dict[str, str]:
@@ -207,6 +233,8 @@ class Capture:
             capture.polls.append(capture.tools.line(given))
             if capture.inputs is None:
                 capture.inputs = capture._inputs(coordinator.hass)
+                stand_in = await sys.modules[f"{LEGACY}.private_ble_resolver"].get_resolver(coordinator.hass)
+                capture.inputs["resolver"] = capture.tools.plain(capture.resolver(stand_in))
             return await update(coordinator)
 
         feed._on_adv, feed._seed_from_discovered, feed.get_snapshot, solver._async_update_data = _on_adv, _reseed, _snapshot, _update
@@ -226,10 +254,35 @@ class Capture:
                 values[name] = self.tools.plain(value() if callable(value) else value)
             sync_mode = getattr(model, "sync_mode", None)
             values["sync_mode"] = self.tools.plain(sync_mode() if callable(sync_mode) else sync_mode)
+            values.update(self._model_stand_in(model))
             out["model"] = values
         if calibration is not None:
             out["calibration"] = self.tools.plain(getattr(calibration, "data", None))
+        adaptive = held.get(self.const.DATA_ADAPTIVE)
+        out["adaptive"] = self.tools.plain(getattr(adaptive, "data", None)) if adaptive is not None else None
         return out
+
+    def _model_stand_in(self, model: Any) -> dict[str, Any]:
+        """What the harness's stand-in for the house model does beside the values of MODEL_VALUES, so that a replay
+        can make a stand-in that does the same."""
+        fabric = getattr(model, "fabric", None)
+        room_meta = getattr(model, "room_meta", None)
+        to_frac, to_metres = getattr(model, "metres_to_map_frac", None), getattr(model, "map_frac_to_metres", None)
+        return {"data": self.tools.plain(getattr(model, "data", None)),
+                "floors_status": self.tools.plain(fabric.floors_status()) if fabric is not None else None,
+                "room_meta": self.tools.plain(room_meta()) if room_meta is not None else None,
+                "metres_to_map_frac": _factor(to_frac, "divide") if to_frac is not None else "absent",
+                "map_frac_to_metres": _factor(to_metres, "multiply") if to_metres is not None else "absent",
+                "writers": [name for name in MODEL_WRITERS if hasattr(model, name)]}
+
+    @staticmethod
+    def resolver(stand_in: Any) -> dict[str, Any]:
+        """What the harness's resolver of private addresses knows: whether it has a device, and for the harness's
+        own class each address with the answer that it gives for one."""
+        if not stand_in.has_devices():
+            return {"has_devices": False, "addresses": [], "answer": None}
+        addresses = sorted(stand_in._known)
+        return {"has_devices": True, "addresses": addresses, "answer": stand_in.resolve_address(addresses[0])}
 
     def files(self) -> dict[str, str]:
         """Each file of the reference set but the records, by its name."""

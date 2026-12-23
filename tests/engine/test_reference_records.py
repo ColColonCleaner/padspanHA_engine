@@ -10,6 +10,7 @@ Assistant, and this suite loads neither.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import subprocess
 import sys
@@ -101,7 +102,38 @@ def test_the_feed_and_the_polls_have_one_line_for_each_poll_and_the_inputs_hold_
     assert {"radios", "advertisements", "diag"} <= set(json.loads(feed[-1]))
     assert {"objects", "ble"} <= set(json.loads(given[-1]))
     inputs = json.loads((folder / "inputs.json").read_text(encoding="utf-8"))
-    assert inputs["settings"]["presence_poll_interval_s"] == 5.0 and set(inputs) == {"settings", "model", "calibration"}
+    assert inputs["settings"]["presence_poll_interval_s"] == 5.0
+    assert set(inputs) == {"settings", "model", "calibration", "adaptive", "resolver"}
+    # The phone's walk has no house model, no learning store and a resolver that knows no phone.
+    assert inputs["model"] is None and inputs["adaptive"] is None
+    assert inputs["resolver"] == {"has_devices": False, "addresses": [], "answer": None}
+
+
+def _capture_module():
+    spec = importlib.util.spec_from_file_location("reference_capture", TOOL.with_name("capture.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_a_map_conversion_of_the_model_stand_in_is_recorded_as_one_factor_for_each_axis() -> None:
+    capture = _capture_module()
+    assert capture._factor(lambda x, y, map_id: (x / 10.0, y / 4.0), "divide") == {"divide": [10.0, 4.0]}
+    assert capture._factor(lambda x, y, map_id: (x * 10.0, y * 2.5), "multiply") == {"multiply": [10.0, 2.5]}
+    assert capture._factor(lambda x, y, map_id: None, "divide") is None
+
+
+@pytest.mark.parametrize("function", [
+    lambda x, y, map_id: (x * 0.1, y * 0.1),              # a product rounds in another way than a division
+    lambda x, y, map_id: (x / 10.0 + 1.0, y / 10.0),      # an offset
+    lambda x, y, map_id: None if x > 100 else (x / 10.0, y / 10.0),
+])
+def test_a_map_conversion_that_one_factor_cannot_hold_stops_the_tool(function) -> None:
+    """A replay makes its stand-in from the recorded factor. A function that the factor does not give to each digit
+    would make the replay differ from the harness with no sign of the cause."""
+    capture = _capture_module()
+    with pytest.raises(SystemExit):
+        capture._factor(function, "divide")
 
 
 @needs_legacy_worktree
