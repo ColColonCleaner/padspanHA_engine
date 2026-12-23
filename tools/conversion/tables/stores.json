@@ -1,5 +1,5 @@
 {
- "about": "The owner of each legacy name of the form padspan_ha.<name> (CONVERSION_PLAN.md, sections 4 and 8). The engine owns data that it computes from readings. The bridge owns the store of a feature that acts on a Home Assistant object or calls the network. `basis` says what the owner rests on: `plan` for a store that the plan file names, `rows` for the parity rows that name the store, and `name` for a store whose owner rests on its name and its module alone. Phase 1's schema step reads each engine-owned store's module and corrects a wrong owner here.",
+ "about": "The owner of each legacy name of the form padspan_ha.<name> (CONVERSION_PLAN.md, sections 4 and 8). The engine owns data that it computes from readings. The bridge owns the store of a feature that acts on a Home Assistant object or calls the network. `basis` says what the owner rests on: `plan` for a store that the plan file names, `rows` for the parity rows that name the store, `module` for a read of the store's module, and `name` for a store whose owner rests on its name alone. Phase 1's schema step reads each engine-owned store's module and corrects a wrong owner here.",
  "owners": ["engine", "bridge", "split", "none"],
  "forms": ["tables", "json_row", "files", "ha_store", "none"],
  "stores": [
@@ -38,7 +38,7 @@
   {"name": "padspan_ha.subzones", "kind": "store", "owner": "engine", "form": "tables", "basis": "plan", "holds": "The sub-zones as shapes"},
   {"name": "padspan_ha.telemetry_counters", "kind": "store", "owner": "bridge", "form": "ha_store", "basis": "plan", "holds": "The usage report's counters"},
   {"name": "padspan_ha.tell", "kind": "store", "owner": "bridge", "form": "ha_store", "basis": "plan", "holds": "The messages that wait for a person"},
-  {"name": "padspan_ha.traceback", "kind": "store", "owner": "engine", "form": "tables", "basis": "plan", "holds": "The Traceback index"},
+  {"name": "padspan_ha.traceback", "kind": "store", "owner": "none", "form": "none", "basis": "module", "holds": "An older form of the Traceback history. The legacy build moves its frames into the daily segment files at its start and removes the store (traceback_store.py, async_load). So the importer takes no such file, by decision D8, and the history comes from the folder padspan_ha.traceback_segments"},
   {"name": "padspan_ha.traceback_segments", "kind": "folder", "owner": "engine", "form": "tables", "basis": "plan", "holds": "The Traceback segments. They become tables with retention (section 8)"},
   {"name": "padspan_ha.vacation_log", "kind": "store", "owner": "bridge", "form": "ha_store", "basis": "plan", "holds": "Vacation Mode's log"},
   {"name": "padspan_ha.vacuum", "kind": "per_device", "owner": "bridge", "form": "ha_store", "basis": "plan", "holds": "The start of the name padspan_ha.vacuum.<id>: one store for each robot vacuum"},

@@ -9,13 +9,15 @@
     settings_choices   each settings key that is a person's choice
     settings_state     each settings key that is the product's own state
 
-The tables of the larger stores join this file as each store gets its schema.
+entity_tables.py adds one table for each collection of the larger stores.
 """
 from __future__ import annotations
 
 import sqlite3
 import uuid
 from pathlib import Path
+
+from . import entity_tables
 
 SCHEMA_VERSION = 1
 DATABASE_NAME = "padspan.db"
@@ -60,6 +62,7 @@ def open_database(path: Path) -> sqlite3.Connection:
     conn.execute("PRAGMA synchronous=NORMAL")
     conn.execute("PRAGMA foreign_keys=ON")
     conn.executescript(BASE_DDL)
+    conn.executescript(entity_tables.ddl())
     with conn:
         conn.execute("INSERT OR IGNORE INTO meta (key, value) VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
         conn.execute("INSERT OR IGNORE INTO meta (key, value) VALUES ('database_id', ?)", (uuid.uuid4().hex,))

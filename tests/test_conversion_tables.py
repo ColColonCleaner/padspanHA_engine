@@ -54,7 +54,7 @@ def test_each_row_has_an_owner_a_form_and_a_basis_from_the_tables_own_lists(stor
     for row in stores["stores"]:
         assert row["owner"] in stores["owners"], row
         assert row["form"] in stores["forms"], row
-        assert row["basis"] in ("plan", "rows", "name"), row
+        assert row["basis"] in ("plan", "rows", "module", "name"), row
         assert row["holds"].strip(), row
 
 

@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from padspan_engine.storage import db, importer
+from padspan_engine.storage import db, entity_tables, importer
 from padspan_engine.storage.tables_generated import BRIDGE_SETTINGS, CHOICE_SETTINGS, ENGINE_STORES
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -189,11 +189,13 @@ def test_import_all_takes_each_store_that_has_a_mapper_and_a_second_run_changes_
     assert conn.execute("SELECT name, sha256, imported_at FROM imports ORDER BY name").fetchall() == before
 
 
-def test_each_json_row_store_of_the_design_table_has_a_mapper_and_the_others_are_named(conn) -> None:
+def test_each_engine_store_of_the_design_table_has_a_mapper_of_its_form(conn) -> None:
     have = importer.mappers()
     for name, form in ENGINE_STORES.items():
-        assert (name in have) == (form == "json_row"), name
-    assert importer.without_mapper() == sorted(name for name, form in ENGINE_STORES.items() if form != "json_row")
+        kind = importer.JsonRowMapper if form == "json_row" else entity_tables.CollectionMapper
+        assert isinstance(have[name], kind), name
+    assert importer.without_mapper() == []
+    assert set(have) == set(ENGINE_STORES) | {importer.SETTINGS_STORE}
 
 
 def test_the_originals_are_copied_once_compressed_and_stay_in_place(tmp_path, storage) -> None:

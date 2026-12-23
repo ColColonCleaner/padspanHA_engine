@@ -32,6 +32,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
+from . import entity_tables
 from .tables_generated import BRIDGE_SETTINGS, CHOICE_SETTINGS, ENGINE_STORES
 
 STORE_VERSION = 1
@@ -117,6 +118,7 @@ def engine_part_of_settings(data: dict) -> dict:
 def mappers() -> dict[str, Mapper]:
     """A mapper for each engine-owned store that has its final form."""
     found: dict[str, Mapper] = {name: JsonRowMapper(name) for name, form in ENGINE_STORES.items() if form == "json_row"}
+    found.update(entity_tables.mappers())
     found[SETTINGS_STORE] = SettingsMapper()
     return found
 

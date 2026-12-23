@@ -30,7 +30,6 @@ ENGINE_STORES = {
     "padspan_ha.public_addresses": "json_row",
     "padspan_ha.shared_beacons": "json_row",
     "padspan_ha.subzones": "tables",
-    "padspan_ha.traceback": "tables",
 }
 
 BRIDGE_SETTINGS = frozenset({
