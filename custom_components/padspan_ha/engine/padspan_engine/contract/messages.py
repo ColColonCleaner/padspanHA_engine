@@ -17,7 +17,15 @@ must be present.
     HELLO         Hello         engine to bridge, the first frame
     HEARTBEAT     Heartbeat     engine to bridge, each second
     REPLY         Reply         engine to bridge; the frame's stream field holds the request's number
-    RESYNC        Resync        engine to bridge, on the stream of the frame
+    SNAPSHOT      Snapshot      engine to bridge, on the stream of the frame; the bridge passes it to each client
+    DELTA         Delta         engine to bridge, on the stream of the frame; the bridge passes it to each client
+    RESYNC        Resync        engine to bridge, on the stream of the frame; the bridge passes it to each client
+    BATCH         Batch         bridge to engine, the advertisements of one window
+    INPUT         Input         bridge to engine, one fact from Home Assistant
+
+Two more messages go between a client and the bridge, and no frame carries
+them: SubscribeRequest and Ack. MESSAGES lists every class, for the tool that
+writes the schema and the client's types.
 """
 from __future__ import annotations
 
@@ -117,10 +125,87 @@ class Subscribe:
 
 
 @dataclass(frozen=True, slots=True)
+class Snapshot:
+    """The whole state of one stream: each entity by its id. It is the first event of a subscription.
+
+    The frame's header carries the same `seq`. The payload carries it too, because the bridge passes the payload's
+    bytes to each client with no decode, and a client needs the number.
+    """
+
+    seq: int
+    epoch: int
+    entities: dict[str, dict[str, Any]] = field(default_factory=dict)
+    event: str = "snapshot"
+
+
+@dataclass(frozen=True, slots=True)
+class Delta:
+    """What changed on one stream since the event before it.
+
+    `upserts` holds each new or changed entity by its id, and a changed entity carries only its changed fields.
+    `removals` holds the id of each entity that left.
+    """
+
+    seq: int
+    epoch: int
+    upserts: dict[str, dict[str, Any]] = field(default_factory=dict)
+    removals: list[str] = field(default_factory=list)
+    event: str = "delta"
+
+
+@dataclass(frozen=True, slots=True)
 class Resync:
     """The engine cannot serve the stream from the client's seq, and the client takes a new snapshot."""
 
     reason: str = ""
+    epoch: int = 0
+    event: str = "resync"
+
+
+@dataclass(frozen=True, slots=True)
+class Batch:
+    """The advertisements of one ingest window, 100ms by default.
+
+    A record is a list, to keep a batch small: the address, the source (the receiver that heard it), the signal
+    strength in dBm and the time in seconds since the epoch of 1970. Two more places follow only when their value
+    changed since the record before it for that address and source: the device's name, and its payload data as an
+    object. A place with no change holds null, and a record ends after its last place with a value.
+    """
+
+    records: list[list[Any]] = field(default_factory=list)
+
+
+@dataclass(frozen=True, slots=True)
+class Input:
+    """One fact from Home Assistant that the engine's logic reads, beside the advertisements.
+
+    `kind` names the fact, and `data` holds it whole: the bridge sends the kind again at each change. The kinds of
+    the first cut are in INPUT_KINDS. Phase 1's inventory of the Home Assistant inputs settles the list.
+    """
+
+    kind: str
+    data: dict[str, Any] = field(default_factory=dict)
+
+
+INPUT_KINDS = ("home", "areas", "phone_keys", "entity_states", "bridge_settings", "features")
+
+
+@dataclass(frozen=True, slots=True)
+class SubscribeRequest:
+    """What a client sends with the command `padspan_ha/subscribe`. The bridge adds the role from the user."""
+
+    topic: str
+    client_class: str = "desktop"
+    params: dict[str, Any] = field(default_factory=dict)
+    since_seq: int = 0
+    epoch: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class Ack:
+    """What a client sends once a second with the command `padspan_ha/ack`: the latest seq of each subscription."""
+
+    seqs: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,3 +213,6 @@ class Shutdown:
     """The bridge asks the engine to stop."""
 
     reason: str = ""
+
+
+MESSAGES = (Init, Hello, Heartbeat, Command, Reply, Subscribe, Snapshot, Delta, Resync, Batch, Input, SubscribeRequest, Ack, Shutdown)

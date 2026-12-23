@@ -9,7 +9,7 @@
   {
    "name": "undefined names in the engine and the tools",
    "args": ["-m", "ruff", "check", "--isolated", "--no-cache", "--select", "F821,F822,F823"],
-   "paths": ["custom_components/padspan_ha/engine", "tests/engine", "tools/conversion", "tools/parity"]
+   "paths": ["custom_components/padspan_ha/engine", "tests/engine", "tools/contract", "tools/conversion", "tools/parity"]
   }
  ]
 }
