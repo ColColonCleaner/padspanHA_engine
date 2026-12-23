@@ -22,7 +22,7 @@ from typing import Any, Iterable
 def live_feed(monkeypatch, manager: Any = None, receivers: Iterable[Any] = (), settings: dict[str, Any] | None = None):
     """The feed's module and a BluetoothLive of it."""
     from padspan_engine import bluetooth_live as BL
-    from padspan_engine.const import DATA_SETTINGS
+    from padspan_engine.const import DATA_SETTINGS, DOMAIN
 
     monkeypatch.setattr(BL, "time", time)
     counts: dict[str, int] = {}
@@ -30,7 +30,7 @@ def live_feed(monkeypatch, manager: Any = None, receivers: Iterable[Any] = (), s
     def bump(event: str, n: int = 1) -> None:
         counts[event] = counts.get(event, 0) + n
 
-    data = {DATA_SETTINGS: SimpleNamespace(data=dict(settings))} if settings is not None else {}
+    data = {DOMAIN: {DATA_SETTINGS: SimpleNamespace(data=dict(settings))} if settings is not None else {}}
     bl = BL.BluetoothLive(SimpleNamespace(data=data, counts=counts, bump=bump))
     if manager is not None:
         bl.lists = manager

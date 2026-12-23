@@ -119,14 +119,14 @@ def excluded_sources(settings: dict[str, Any] | None) -> frozenset[str]:
     return frozenset(out)
 
 
-def away_timeout_s(hass: Any) -> float:
+def away_timeout_s(engine: Any) -> float:
     """Configured away timeout in seconds (default 5 min).
 
     Clamped to the same 1..1440 minute range the settings endpoint enforces,
     so a hand-edited store cannot produce a timeout the UI cannot express.
     """
     try:
-        st = hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+        st = engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
         if st:
             val = (st.data or {}).get("away_timeout_m")
             if val is not None:
@@ -299,7 +299,7 @@ def tracker_is_home(state: Any, zones: dict[str, bool] | None = None) -> bool | 
     return (zones or {}).get(n) if n and n in (zones or {}) else None
 
 
-def known_rooms(hass: Any) -> set[str]:
+def known_rooms(engine: Any) -> set[str]:
     """Every room PadSpan knows (place_name): the map's rooms, each receiver's
     room, the receivers' Home Assistant areas the engine uses before a map has
     any, the room each device is in now, and Home Assistant's areas."""
@@ -311,14 +311,14 @@ def known_rooms(hass: Any) -> set[str]:
             if n not in _NOT_ROOMS:
                 out.add(n)
 
-    d = (getattr(hass, "data", None) or {}).get(DOMAIN) or {}
+    d = (getattr(engine, "data", None) or {}).get(DOMAIN) or {}
     mdl, pc = d.get(DATA_MODEL), d.get("presence_coordinator")
     sources = (
         lambda: list((mdl.room_geometry_m() or {}).keys()),
         lambda: list((mdl.get_scanner_mappings()[0] or {}).values()),
         lambda: list((getattr(pc, "_last_source_to_area", None) or {}).values()),
         lambda: [o.get("room") for o in (getattr(pc, "data", None) or {}).values() if isinstance(o, dict)],
-        lambda: [a.name for a in _area_registry(hass).async_list_areas()],
+        lambda: [a.name for a in _area_registry(engine).async_list_areas()],
     )
     for names in sources:
         try:
@@ -330,12 +330,12 @@ def known_rooms(hass: Any) -> set[str]:
     return out
 
 
-def _area_registry(hass: Any) -> Any:
-    from homeassistant.helpers import area_registry as ar  # noqa: PLC0415
-    return ar.async_get(hass)
+def _area_registry(engine: Any) -> Any:
+    # The engine's view of Home Assistant's area registry, from the input message `areas` (ha_views.py).
+    return engine.areas
 
 
-def person_identity(hass: Any, st: Any) -> tuple[set[str], set[str]]:
+def person_identity(engine: Any, st: Any) -> tuple[set[str], set[str]]:
     """A person's device trackers, and the names their things may carry: their
     own, and each tracker's name and object id (lower case)."""
     attrs = getattr(st, "attributes", None) or {}
@@ -344,7 +344,7 @@ def person_identity(hass: Any, st: Any) -> tuple[set[str], set[str]]:
         trackers.add(str(attrs["source"]))
     names = {str(attrs.get("friendly_name") or getattr(st, "entity_id", "")).lower()}
     for t in trackers:
-        tst = hass.states.get(t)
+        tst = engine.states.get(t)
         fn = (getattr(tst, "attributes", None) or {}).get("friendly_name") if tst is not None else None
         if fn:
             names.add(str(fn).lower())
@@ -378,34 +378,34 @@ def placed_in_house(obj: Any, timeout_s: float) -> bool:
     return _finite(obj.get("x_m")) is not None and _finite(obj.get("y_m")) is not None
 
 
-def home_context(hass: Any, objects: Any = None) -> dict[str, Any]:
+def home_context(engine: Any, objects: Any = None) -> dict[str, Any]:
     """What person_home reads, gathered once for many people: the rooms
     PadSpan knows, the zones at home, and the devices it places in the house
     (objects: PadSpan's objects; None: the presence engine's own)."""
     if objects is None:
-        pc = ((getattr(hass, "data", None) or {}).get(DOMAIN) or {}).get("presence_coordinator")
+        pc = ((getattr(engine, "data", None) or {}).get(DOMAIN) or {}).get("presence_coordinator")
         try:
             objects = [o for o in (getattr(pc, "data", None) or {}).values()]
         except Exception:  # noqa: BLE001
             _quiet_error("presence_rules:home_context_objects")
             objects = []
     try:
-        zones = home_zones(hass.states.async_all("zone"))
+        zones = home_zones(engine.states.async_all("zone"))
     except Exception:  # noqa: BLE001 — no states yet: no zones
         _quiet_error("presence_rules:home_context_zones")
         zones = {}
-    timeout = away_timeout_s(hass)
-    return {"rooms": known_rooms(hass), "zones": zones,
+    timeout = away_timeout_s(engine)
+    return {"rooms": known_rooms(engine), "zones": zones,
             "placed": [o for o in objects or [] if placed_in_house(o, timeout)]}
 
 
-def person_home(hass: Any, st: Any, ctx: dict[str, Any] | None = None) -> bool:
+def person_home(engine: Any, st: Any, ctx: dict[str, Any] | None = None) -> bool:
     """Is this person (their State) home? The rule, with what it reads from
     Home Assistant and PadSpan (ctx: home_context's, for many people at once)."""
-    ctx = ctx if ctx is not None else home_context(hass)
+    ctx = ctx if ctx is not None else home_context(engine)
     placed = False
     if str(getattr(st, "state", "") or "").strip() == "unknown":
-        trackers, names = person_identity(hass, st)
+        trackers, names = person_identity(engine, st)
         placed = any(device_is_theirs(o, trackers, names) for o in ctx["placed"])
     return person_is_home(getattr(st, "state", None), rooms=ctx["rooms"], zones=ctx["zones"], placed=placed)
 
@@ -426,7 +426,7 @@ DEFAULT_THING_AWAY_TIMEOUT_H = 0.0   # off: the same as the away timeout
 MAX_THING_AWAY_TIMEOUT_H = 48.0
 
 
-def thing_away_timeout_s(hass: Any) -> float:
+def thing_away_timeout_s(engine: Any) -> float:
     """How long a thing keeps its last room, in seconds.
 
     0 hours (the default) means "as long as a person": things go away after
@@ -435,7 +435,7 @@ def thing_away_timeout_s(hass: Any) -> float:
     """
     hours = DEFAULT_THING_AWAY_TIMEOUT_H
     try:
-        st = hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+        st = engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
         val = (st.data or {}).get("thing_away_timeout_h") if st else None
         if val is not None:
             f = float(val)
@@ -443,14 +443,14 @@ def thing_away_timeout_s(hass: Any) -> float:
                 hours = max(0.0, min(MAX_THING_AWAY_TIMEOUT_H, f))
     except (AttributeError, TypeError, ValueError):
         pass
-    return max(away_timeout_s(hass), hours * 3600.0)
+    return max(away_timeout_s(engine), hours * 3600.0)
 
 
 def _low(value: Any) -> str:
     return str(value or "").strip().lower()
 
 
-def is_carried(hass: Any, obj: dict[str, Any], data: dict[str, Any] | None = None,
+def is_carried(engine: Any, obj: dict[str, Any], data: dict[str, Any] | None = None,
                own_entity_id: str | None = None) -> bool:
     """Does a Home Assistant person carry this device?
 
@@ -469,7 +469,7 @@ def is_carried(hass: Any, obj: dict[str, Any], data: dict[str, Any] | None = Non
     label = _low(obj.get("user_label"))
     key = obj.get("key")
     try:
-        st = hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+        st = engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
         carries = ((st.data if st else None) or {}).get("atlas_3d_carries")
     except AttributeError:
         carries = None
@@ -487,7 +487,7 @@ def is_carried(hass: Any, obj: dict[str, Any], data: dict[str, Any] | None = Non
     if own_entity_id:
         mine.add(str(own_entity_id))
     try:
-        persons = list(hass.states.async_all("person"))
+        persons = list(engine.states.async_all("person"))
     except Exception:  # noqa: BLE001 - no states to read: nobody carries it
         _quiet_error("presence_rules:is_carried_persons")
         return False
@@ -500,7 +500,7 @@ def is_carried(hass: Any, obj: dict[str, Any], data: dict[str, Any] | None = Non
         for t in trackers:
             if t in mine:
                 return True
-            t_attrs = getattr(hass.states.get(t), "attributes", None) or {}
+            t_attrs = getattr(engine.states.get(t), "attributes", None) or {}
             if label and _low(t_attrs.get("user_label")) == label:
                 return True
             names.add(_low(t_attrs.get("friendly_name")))
@@ -510,16 +510,16 @@ def is_carried(hass: Any, obj: dict[str, Any], data: dict[str, Any] | None = Non
     return False
 
 
-def device_away_timeout_s(hass: Any, obj: dict[str, Any], data: dict[str, Any] | None = None,
+def device_away_timeout_s(engine: Any, obj: dict[str, Any], data: dict[str, Any] | None = None,
                           own_entity_id: str | None = None) -> float:
     """This device's away timeout: the away timeout for every device while
     the things' time is off (0, the default); with hours set, the away timeout
     when a person carries it and those hours when nobody does (is_carried).
     A thing with no room to keep (not placed since Home Assistant started)
     goes away after the away timeout too: there is nothing to keep it in."""
-    person_s = away_timeout_s(hass)
-    thing_s = thing_away_timeout_s(hass)
-    if thing_s <= person_s or not obj.get("room") or is_carried(hass, obj, data, own_entity_id):
+    person_s = away_timeout_s(engine)
+    thing_s = thing_away_timeout_s(engine)
+    if thing_s <= person_s or not obj.get("room") or is_carried(engine, obj, data, own_entity_id):
         return person_s
     return thing_s
 
@@ -816,19 +816,19 @@ def outdoor_attribution(live: dict[str, float], source_to_area: dict[str, str],
     return source_to_area.get(best_src) if best_src else None
 
 
-def _distance_params(hass: Any) -> tuple[float, float]:
+def _distance_params(engine: Any) -> tuple[float, float]:
     """Return (ref_power, path_loss_exp) from settings, with safe defaults."""
-    st = hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+    st = engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
     data = (st.data or {}) if st else {}
     ref = float(data.get("ref_power", DEFAULT_REF_POWER))
     exp = float(data.get("path_loss_exp", DEFAULT_PATH_LOSS_EXP))
     return max(-100.0, min(0.0, ref)), max(1.0, min(4.0, exp))
 
 
-def calc_distance(rssi: float, obj: dict, hass: Any) -> float:
+def calc_distance(rssi: float, obj: dict, engine: Any) -> float:
     """Calculate distance using path-loss formula, preferring device's own RSSI@1m.
     Shared by the HA Distance sensors and the MQTT /distance topic."""
-    ref, n = _distance_params(hass)
+    ref, n = _distance_params(engine)
     # A device-advertised reference is only usable when it is a plausible
     # RSSI@1m (e.g. iBeacon measured power, ~-59 dBm).  BLE AD 0x0A
     # "Tx Power Level" is radiated power (0..+12 dBm), NOT RSSI@1m — using it

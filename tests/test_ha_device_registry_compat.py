@@ -91,17 +91,6 @@ def _registry_2026_7(devs: list[_Dev]) -> Any:
 _DEVS = [_Dev("d1", "btproxy_kitchen"), _Dev("d2", "btproxy_garage")]
 
 
-def test_the_2026_9_view_is_read_without_a_deprecated_use() -> None:
-    uses: list[str] = []
-    assert ha_devices(_registry_2026_9(_DEVS, uses)) == _DEVS
-    assert uses == [], f"deprecated device-registry access: {uses}"
-
-
-def test_the_2026_7_mapping_gives_entries_not_ids() -> None:
-    """The trap in 'just iterate it': on 2026.7 that yields device ids."""
-    assert ha_devices(_registry_2026_7(_DEVS)) == _DEVS
-
-
 def test_a_radio_resolves_on_2026_9_without_a_deprecation(monkeypatch) -> None:
     """A real consumer, end to end, against the 2026.9 shape.
 
@@ -168,23 +157,6 @@ class _Dev2026_10:
         return set(self._composite)
 
 
-def test_a_device_s_config_entries_without_the_shim():
-    from custom_components.padspan_ha.util import ha_device_config_entries
-
-    new = _Dev2026_10("entry_a")
-    assert ha_device_config_entries(new) == {"entry_a"}
-    assert new.reads == 0, "read the deprecated property, which reports on every read"
-
-    # A restored composite device belongs to several entries and does not report.
-    comp = _Dev2026_10("entry_a", composite=frozenset({"entry_a", "entry_b"}))
-    assert ha_device_config_entries(comp) == {"entry_a", "entry_b"}
-
-    # Before 2026.9 there is no config_entry_id, only the set.
-    old = SimpleNamespace(config_entries={"entry_x", "entry_y"})
-    assert ha_device_config_entries(old) == {"entry_x", "entry_y"}
-    assert ha_device_config_entries(SimpleNamespace(config_entries=None)) == set()
-
-
 _BANNED_DEVICE_ATTRS = ("config_entries", "primary_config_entry", "config_entries_subentries")
 
 
@@ -226,17 +198,3 @@ def test_nothing_reads_a_device_s_config_entries_directly():
         tree = ast.parse(p.read_text(encoding="utf-8"))
         offenders += [f"{p.name}:{n}" for n in _direct_config_entries_reads(tree)]
     assert not offenders, "read through util.ha_device_config_entries: " + ", ".join(offenders)
-
-
-def test_the_guard_sees_a_read_spelt_as_a_string():
-    """The three reads the guard used to miss (wled_exact, ws_wled x2) were all
-    getattr(dev, "config_entries", ()) or ()."""
-    src = (
-        'for e in getattr(dev, "config_entries", ()) or (): pass\n'
-        'hasattr(dev, "primary_config_entry")\n'
-        'operator.attrgetter("config_entries")(dev)\n'
-        'attrgetter("x.config_entries_subentries")(dev)\n'
-        'getattr(hass, "config_entries")\n'
-        'getattr(dev, "name", None)\n'
-    )
-    assert sorted(_direct_config_entries_reads(ast.parse(src))) == [1, 2, 3, 4]

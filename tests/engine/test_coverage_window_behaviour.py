@@ -14,7 +14,7 @@ written down rather than assumed away.
 
 from __future__ import annotations
 
-from custom_components.padspan_ha.presence_rules import (
+from padspan_engine.presence_rules import (
     COVERAGE_HYSTERESIS_DB,
     coverage_evidence,
     coverage_window_polls,

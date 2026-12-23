@@ -61,16 +61,37 @@ def test_each_moved_module_is_in_the_engine_package_and_no_longer_in_the_integra
 
 
 def test_a_legacy_module_is_in_one_place_only_and_each_engine_module_names_no_hass_object() -> None:
-    """Phase 2 moves more modules. Each one leaves the integration's folder when its engine form exists."""
+    """Phase 2 moves more modules. Each one leaves the integration's folder when its engine form exists.
+
+    A module with the side `split` can keep a file there for the bridge's part. Then no function, class or value
+    is in both files.
+    """
     legacy = set(json.loads((TABLES / "closure.json").read_text(encoding="utf-8"))["modules"])
+    sides = json.loads((TABLES / "modules.json").read_text(encoding="utf-8"))["modules"]
     # Each package has its own `__init__.py`: the engine's is no form of the integration's.
     in_engine = sorted(p.stem for p in PACKAGE.glob("*.py") if p.stem in legacy and p.stem != "__init__")
     assert len(in_engine) >= 34 and {"object_store", "device_detail"} <= set(in_engine)
+
+    def _defined(path: Path) -> set[str]:
+        found: set[str] = set()
+        for node in ast.parse(path.read_text(encoding="utf-8")).body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                found.add(node.name)
+            elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+                found |= {n.id for n in ast.walk(node) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+        return found
+
+    in_both = []
     for name in in_engine:
-        assert not (LEGACY_FOLDER / f"{name}.py").exists(), f"{name}.py is in the engine package and in the integration's folder"
+        if (LEGACY_FOLDER / f"{name}.py").exists():
+            assert sides[name]["side"] == "split", f"{name}.py is in the engine package and in the integration's folder"
+            shared = _defined(LEGACY_FOLDER / f"{name}.py") & _defined(PACKAGE / f"{name}.py")
+            assert not shared, f"{name}.py holds {sorted(shared)} in the engine package and in the integration's folder"
+            in_both.append(name)
         tree = ast.parse((PACKAGE / f"{name}.py").read_text(encoding="utf-8"))
         names = {node.arg for node in ast.walk(tree) if isinstance(node, ast.arg)} | {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
         assert "hass" not in names, f"{name}.py names a hass object"
+    assert in_both == ["util"], "the list of the split modules with a file on each side changed: read each new one"
 
 
 def test_no_moved_module_takes_a_hass_object() -> None:

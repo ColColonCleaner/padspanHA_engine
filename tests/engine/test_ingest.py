@@ -13,7 +13,7 @@ from __future__ import annotations
 import pytest
 
 from padspan_engine import bluetooth_live
-from padspan_engine.const import DATA_SETTINGS, PUBLIC_ADDRESSES_STORE_KEY
+from padspan_engine.const import DOMAIN, PUBLIC_ADDRESSES_STORE_KEY
 from padspan_engine.context import Engine
 from padspan_engine.contract import messages
 from padspan_engine.contract.messages import PATH_CALLBACK, PATH_LIST, PATH_LIST_END, PATH_SAMPLE, Batch
@@ -200,4 +200,4 @@ async def test_the_setup_makes_the_feed_and_loads_the_confirmed_public_addresses
         {"rule": bluetooth_live.PUBLIC_STORE_RULE, "addresses": {PHONE: 1_761_900_000}})
     live = await bluetooth_live.async_setup_bluetooth_live(engine)
     assert bluetooth_live.get_bluetooth_live(engine) is live and live.known_type(PHONE) == "public"
-    assert live.callback_active is False and DATA_SETTINGS not in engine.data
+    assert live.callback_active is False and engine.data == {DOMAIN: {bluetooth_live.DATA_KEY: live}}

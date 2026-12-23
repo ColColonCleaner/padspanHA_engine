@@ -17,6 +17,8 @@ legacy code is in the engine package. It stays when it uses one of these:
     a text that names a legacy module or a path of the legacy tree, and `__file__`
     a helper or a fixture of its file that stays for one of these reasons
     an autouse fixture of its file that stays. An autouse fixture that can move goes with the moved tests
+    a name of a moved module that the module's file in the engine package does not hold, because the module
+    split and the bridge keeps that part
     a row of the table tools/conversion/tables/tests-kept.json, which names a test of a rule that the bridge gets
 
 A file whose tests all move is renamed with `git mv`, so its history follows
@@ -35,6 +37,7 @@ import ast
 import json
 import re
 import subprocess
+import symtable
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -64,6 +67,21 @@ def moved_modules(root: Path = ROOT) -> set[str]:
     legacy = set(json.loads((root / "tools" / "conversion" / "tables" / "closure.json").read_text(encoding="utf-8"))["modules"])
     package = root / "custom_components" / "padspan_ha" / "engine" / ENGINE
     return {p.stem for p in package.glob("*.py")} & legacy
+
+
+def held_names(root: Path, moved: set[str]) -> dict[str, set[str]]:
+    """For each moved module, each name that its file in the engine package binds at its top level.
+
+    A legacy module can split: one part moves into the engine, and the part that calls Home Assistant stays with the
+    bridge. A test of the second part names something that the engine's file does not hold, so it stays.
+    """
+    package = root / "custom_components" / "padspan_ha" / "engine" / ENGINE
+    held: dict[str, set[str]] = {}
+    for module in moved:
+        path = package / f"{module}.py"
+        table = symtable.symtable(path.read_text(encoding="utf-8", errors="replace"), str(path), "exec")
+        held[module] = {s.get_name() for s in table.get_symbols() if s.is_assigned() or s.is_imported() or s.is_namespace()}
+    return held
 
 
 def is_test(node: ast.AST) -> bool:
@@ -136,7 +154,17 @@ def own_reason(node: ast.AST, fixtures: set[str], moved: set[str]) -> str:
     return ""
 
 
-def split(text: str, name: str, moved: set[str], keep_here: set[str] = frozenset()) -> Split:
+def _lacking(node: ast.AST, aliases: dict[str, str], held: dict[str, set[str]]) -> str:
+    """The first `module.name` that a statement reads from a moved module whose engine file does not hold the name."""
+    for inner in ast.walk(node):
+        if isinstance(inner, ast.Attribute) and isinstance(inner.value, ast.Name) and inner.value.id in aliases:
+            module = aliases[inner.value.id]
+            if inner.attr not in held.get(module, {inner.attr}):
+                return f"{inner.value.id}.{inner.attr}, which the engine's {module}.py does not hold"
+    return ""
+
+
+def split(text: str, name: str, moved: set[str], keep_here: set[str] = frozenset(), held: dict[str, set[str]] | None = None) -> Split:
     """The two halves of one test file's text."""
     body = ast.parse(text).body
     lines = text.splitlines(keepends=True)
@@ -149,13 +177,25 @@ def split(text: str, name: str, moved: set[str], keep_here: set[str] = frozenset
     fixtures = {n.name for n in body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
     kinds: dict[int, tuple[str, list[ast.alias]]] = {}
     legacy_names: set[str] = set()
+    aliases: dict[str, str] = {}            # a local name of a moved module, and the module
     for i, node in enumerate(body):
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             kinds[i] = import_kind(node, moved)
+            module = (node.module or "") if isinstance(node, ast.ImportFrom) else ""
+            if held is not None and kinds[i][0] == "moved" and module.startswith(PKG + "."):
+                # A name that the engine's file of a moved module does not hold stays legacy: the bridge keeps it.
+                have = [a for a in node.names if a.name in held.get(module.split(".")[2], {a.name})]
+                if len(have) < len(node.names):
+                    kinds[i] = ("mixed" if have else "legacy", have)
             if kinds[i][0] == "legacy":
                 legacy_names |= defined(node)
             elif kinds[i][0] == "mixed":
                 legacy_names |= {a.asname or a.name for a in node.names if a not in kinds[i][1]}
+            if held is not None and kinds[i][0] in ("moved", "mixed"):
+                if isinstance(node, ast.ImportFrom) and module == PKG:
+                    aliases.update({a.asname or a.name: a.name for a in kinds[i][1]})
+                elif isinstance(node, ast.Import):
+                    aliases.update({a.asname: a.name.split(".")[2] for a in node.names if a.asname})
     reason: dict[int, str] = {}
     for i, node in enumerate(body):
         if i in kinds:
@@ -164,6 +204,8 @@ def split(text: str, name: str, moved: set[str], keep_here: set[str] = frozenset
         hit = used(node) & legacy_names
         if not why and hit:
             why = f"it uses {sorted(hit)[0]} of legacy code"
+        if not why and held is not None and _lacking(node, aliases, held):
+            why = f"it uses {_lacking(node, aliases, held)}"
         if not why and is_test(node) and f"{name}::{node.name}" in keep_here:
             why = keep_here[f"{name}::{node.name}"] if isinstance(keep_here, dict) else "kept by the option --keep"
         if why:
@@ -249,7 +291,8 @@ def main(argv: list[str], root: Path = ROOT) -> int:
     parser.add_argument("--why", nargs="+", metavar="FILE", help="print why each test of those files stays")
     args = parser.parse_args(argv)
     moved = moved_modules(root)
-    keep = {**dict.fromkeys(args.keep, "kept by the option --keep"), **kept_tests(root)}
+    held = held_names(root, moved)
+    keep ={**dict.fromkeys(args.keep, "kept by the option --keep"), **kept_tests(root)}
     tests, engine_tests = root / "tests", root / "tests" / "engine"
     whole = parts = unchanged = moving = staying = 0
     for path in sorted(tests.glob("test_*.py")):
@@ -259,7 +302,7 @@ def main(argv: list[str], root: Path = ROOT) -> int:
         if not names_moved_module(text, moved):
             continue
         try:
-            result = split(text, path.name, moved, keep)
+            result = split(text, path.name, moved, keep, held)
         except SyntaxError as err:
             print(f"SKIPPED {path.name}: {err}")
             continue

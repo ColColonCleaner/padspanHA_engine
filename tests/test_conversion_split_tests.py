@@ -208,6 +208,43 @@ def test_a_test_stays_when_an_autouse_fixture_of_its_file_stays() -> None:
     assert dict(result.staying)["test_the_area"] == "the autouse fixture _every_side_is_two of its file, which stays"
 
 
+HELD = '''from custom_components.padspan_ha import geom
+from custom_components.padspan_ha.geom import area, perimeter
+
+
+def test_the_area():
+    assert area(1, 2) == 2
+
+
+def test_the_perimeter():
+    assert perimeter(1, 2) == 6
+
+
+def test_the_part_that_the_bridge_keeps():
+    assert geom.fetch("x")
+'''
+
+
+def test_a_name_that_the_engines_file_of_a_moved_module_does_not_hold_keeps_its_test() -> None:
+    result = tool.split(HELD, "test_held.py", MOVED, held={"geom": {"area"}, "const": set()})
+    assert result.moving == ["test_the_area"]
+    reasons = dict(result.staying)
+    assert reasons["test_the_perimeter"] == "it uses perimeter of legacy code"
+    assert reasons["test_the_part_that_the_bridge_keeps"] == "it uses geom.fetch, which the engine's geom.py does not hold"
+    assert "from padspan_engine.geom import area\n" in result.engine_text
+    assert "perimeter" not in result.engine_text and "fetch" not in result.engine_text
+    # With no table of the names, each test of a moved module moves, as before.
+    assert tool.split(HELD, "test_held.py", MOVED).moving == ["test_the_area", "test_the_perimeter", "test_the_part_that_the_bridge_keeps"]
+
+
+def test_the_names_of_a_moved_module_are_what_its_engine_file_binds_at_its_top_level(tmp_path) -> None:
+    root = _repository(tmp_path)
+    package = root / "custom_components" / "padspan_ha" / "engine" / "padspan_engine"
+    (package / "geom.py").write_text("import math\nSIDE = 2.0\n\n\ndef area(a, b):\n    inner = a * b\n    return inner\n\n\nclass Shape:\n    pass\n",
+                                     encoding="utf-8")
+    assert tool.held_names(root, {"geom"}) == {"geom": {"math", "SIDE", "area", "Shape"}}
+
+
 def test_a_row_of_the_kept_table_leaves_a_test_in_its_legacy_file_with_the_rows_reason(tmp_path, capsys) -> None:
     root = _repository(tmp_path)
     table = root / tool.KEPT_TABLE

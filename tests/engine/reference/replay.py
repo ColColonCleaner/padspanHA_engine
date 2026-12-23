@@ -18,7 +18,7 @@ from types import SimpleNamespace
 from typing import Any, Iterator
 
 from padspan_engine import bluetooth_live
-from padspan_engine.const import DATA_SETTINGS
+from padspan_engine.const import DATA_SETTINGS, DOMAIN
 from padspan_engine.context import Engine
 from padspan_engine.contract import messages
 from padspan_engine.ingest import Ingest
@@ -52,7 +52,7 @@ def as_line(snapshot: Any) -> str:
 def make_feed(settings: dict[str, Any], data_dir: Path) -> tuple[Engine, Ingest]:
     """An engine feed with these settings and no stored data."""
     engine = Engine(database=sqlite3.connect(":memory:"), data_dir=data_dir)
-    engine.data[DATA_SETTINGS] = SimpleNamespace(data=dict(settings))
+    engine.data[DOMAIN] = {DATA_SETTINGS: SimpleNamespace(data=dict(settings))}
     return engine, Ingest(bluetooth_live.BluetoothLive(engine))
 
 

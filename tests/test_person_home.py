@@ -96,22 +96,6 @@ def test_every_panel_case_passes(js) -> None:
     assert not js["failures"], json.dumps(js["failures"][:6], indent=2, ensure_ascii=False)
 
 
-def test_rooms_padspan_knows_and_devices_it_places() -> None:
-    from custom_components.padspan_ha.const import DATA_MODEL, DOMAIN
-    mdl = SimpleNamespace(room_geometry_m=lambda: {"Living Room": {}}, get_scanner_mappings=lambda: ({"s1": "Kitchen"}, {}))
-    pc = SimpleNamespace(data={"ble:a": {"kind": "ble", "room": "Den", "age_s": 3}, "ble:b": {"kind": "ble", "room": "unknown"}},
-                         _last_source_to_area={"s2": "Bedroom"})
-    hass = SimpleNamespace(data={DOMAIN: {DATA_MODEL: mdl, "presence_coordinator": pc}})
-    assert PR.known_rooms(hass) == {"living room", "kitchen", "bedroom", "den"}
-    assert PR.known_rooms(SimpleNamespace(data={})) == set(), "nothing set up yet: no rooms, no error"
-    here = {"kind": "ble", "room": "Den", "age_s": 3}
-    assert PR.placed_in_house(here, 300)
-    assert PR.placed_in_house({"kind": "private_ble", "x_m": 1.0, "y_m": 2.0, "age_s": 3}, 300)
-    for gone in ({**here, "age_s": 400}, {**here, "_stale": True}, {**here, "away": True}, {**here, "room": "not_home"},
-                 {"kind": "entity", "room": "Den"}, {"kind": "ble", "age_s": 3}):
-        assert not PR.placed_in_house(gone, 300), gone
-
-
 # ── Occupancy ───────────────────────────────────────────────────────────────
 
 _SCANNERS = {"s1": ("Kitchen", "main"), "s2": ("Den", "main"), "s3": ("Office", "main")}

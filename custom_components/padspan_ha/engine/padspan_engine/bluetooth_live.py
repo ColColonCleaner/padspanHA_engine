@@ -1018,8 +1018,8 @@ class BluetoothLive:
             _RESEED_INTERVAL_S = 5
             _median_s = 5.0
             try:
-                from .const import DATA_SETTINGS
-                _st = self.engine.data.get(DATA_SETTINGS)
+                from .const import DOMAIN, DATA_SETTINGS
+                _st = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
                 if _st:
                     _RESEED_INTERVAL_S = reseed_interval_s(_st.data)
                     _median_s = median_window_s(_st.data)
@@ -1205,11 +1205,11 @@ async def async_setup_bluetooth_live(engine: Engine) -> BluetoothLive:
     except Exception as e:  # noqa: BLE001
         _quiet_error("ble:setup_public_store")
         _LOGGER.debug("public address store unavailable: %s", e)
-    engine.data[DATA_KEY] = bl
+    engine.data.setdefault("padspan_ha", {})[DATA_KEY] = bl
     return bl
 
 
 def get_bluetooth_live(engine: Engine) -> Optional[BluetoothLive]:
-    return engine.data.get(DATA_KEY)
+    return engine.data.get("padspan_ha", {}).get(DATA_KEY)
 
 

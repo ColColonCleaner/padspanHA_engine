@@ -681,15 +681,6 @@ def _guard_hass(followed):
     return hass
 
 
-@pytest.mark.parametrize("followed", [A, A.lower(), f"ble:{A}", f"BLE:{A}"])
-def test_a_followed_device_is_guarded(followed) -> None:
-    assert MergeGuard(_guard_hass([followed]))({"key": f"ble:{A}", "address": A}) is True
-
-
-def test_anything_else_stays_free() -> None:
-    assert MergeGuard(_guard_hass([B]))({"key": f"ble:{A}", "address": A}) is False
-
-
 @pytest.mark.asyncio
 @pytest.mark.parametrize("stronger", [True, False])
 async def test_a_followed_device_keeps_its_own_row_every_poll(monkeypatch, stronger) -> None:

@@ -1,0 +1,85 @@
+#!/usr/bin/env python
+# PadSpan HA — BLE Room-Presence Tracking for Home Assistant
+# Copyright (C) 2026 Garry Broeckling
+# Licensed under the GNU General Public License v3.0
+"""Give the object that a moved module takes in place of Home Assistant its engine name (CONVERSION_PLAN.md, section 7).
+
+    python tools/conversion/hass_to_engine.py FILE ...           print each line that would change, and change nothing
+    python tools/conversion/hass_to_engine.py --apply FILE ...   write the files
+
+A legacy module calls the Home Assistant object `hass`: as a parameter, as the
+attribute `self.hass`, and as a keyword of a call. In the engine package the
+object is an `Engine` (padspan_engine/context.py), and its name is `engine`.
+The engine gives the legacy names for what it can give, such as `data`,
+`states` and `async_add_executor_job`, so a line keeps its shape and only the
+object's name changes.
+
+The tool changes each name token `hass` of the code into `engine`. It reads
+the file as tokens, so a comment, a docstring and any other text stay as they
+are. It refuses a file that already uses the name `engine`, because the two
+names would then be one. It also names each line that still reads something
+that the engine does not give, so a person changes that line by hand.
+"""
+from __future__ import annotations
+
+import argparse
+import io
+import sys
+import tokenize
+from pathlib import Path
+
+OLD, NEW = "hass", "engine"
+# What an Engine gives under the legacy name (padspan_engine/context.py). Another attribute needs a change by hand.
+GIVEN = {"data", "states", "areas", "async_add_executor_job", "async_create_task"}
+
+
+class Refused(ValueError):
+    """A file that the tool cannot change."""
+
+
+def rename(source: str) -> tuple[str, list[int], list[tuple[int, str]]]:
+    """The new text, the number of each line that changed, and each line that reads what the engine does not give."""
+    tokens = list(tokenize.generate_tokens(io.StringIO(source).readline))
+    if any(tok.type == tokenize.NAME and tok.string == NEW for tok in tokens):
+        raise Refused(f"the file already uses the name {NEW}")
+    lines = source.splitlines(keepends=True)
+    changed: dict[int, list[int]] = {}
+    by_hand: list[tuple[int, str]] = []
+    for index, tok in enumerate(tokens):
+        if tok.type != tokenize.NAME or tok.string != OLD:
+            continue
+        changed.setdefault(tok.start[0], []).append(tok.start[1])
+        after = tokens[index + 1:index + 3]
+        if len(after) == 2 and after[0].string == "." and after[1].type == tokenize.NAME and after[1].string not in GIVEN:
+            by_hand.append((tok.start[0], after[1].string))
+    for number, columns in changed.items():
+        line = lines[number - 1]
+        for column in sorted(columns, reverse=True):
+            line = line[:column] + NEW + line[column + len(OLD):]
+        lines[number - 1] = line
+    return "".join(lines), sorted(changed), by_hand
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--apply", action="store_true", help="write the files")
+    parser.add_argument("files", nargs="+", type=Path)
+    args = parser.parse_args(argv)
+    failed = 0
+    for path in args.files:
+        try:
+            text, changed, by_hand = rename(path.read_text(encoding="utf-8"))
+        except (Refused, tokenize.TokenError, SyntaxError) as err:
+            print(f"REFUSED {path}: {err}")
+            failed += 1
+            continue
+        print(f"{'CHANGED' if args.apply else 'WOULD CHANGE'} {path}: {len(changed)} lines")
+        for number, attribute in by_hand:
+            print(f"    BY HAND line {number}: {NEW}.{attribute} is nothing that an Engine gives")
+        if args.apply and changed:
+            path.write_text(text, encoding="utf-8", newline="\n")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -3,15 +3,22 @@
 # Licensed under the GNU General Public License v3.0
 """What each part of the engine gets in place of Home Assistant's object (CONVERSION_PLAN.md, section 7).
 
-The legacy code passed `hass` to each store and each function, and it read
-four things from it: the table of PadSpan's own objects, the store files, the
-executor and the loop. A module that moves into the engine takes an `Engine`
-in its place:
+The legacy code passed `hass` to each store and each function. A module that
+moves into the engine takes an `Engine` in its place. Where the engine can give
+what the legacy line read, it gives it under the same name, so the line keeps
+its shape and only the object's name changes:
 
-    engine.data                    PadSpan's own objects by their legacy names, as `hass.data[DOMAIN]` held them
+    engine.data                           as `hass.data`: `engine.data[DOMAIN]` holds PadSpan's own objects by their
+                                          legacy names, so `x.data.get(DOMAIN, {}).get(DATA_SETTINGS)` reads as it did
+    engine.states                         as `hass.states`, from the input message `entity_states` (ha_views.py)
+    engine.areas                          as Home Assistant's area registry, from the input message `areas`
+    engine.async_add_executor_job(f, ..)  runs a blocking function off the loop, as the executor did
+    engine.async_create_task(coro)        starts a coroutine on the engine's loop
+
+What has no legacy name:
+
     engine.database                the engine's database, for a Store
-    engine.run_in_worker(f, ...)   runs a blocking function off the loop, as the executor did
-    engine.create_task(coro)       starts a coroutine on the engine's loop
+    engine.data_dir, config_dir    the engine's data folder, and Home Assistant's config folder once the bridge named it
     engine.bump(event, n)          counts an occurrence, where the legacy code called the opt-in report's counter
 
 It holds no Home Assistant object. A fact of Home Assistant reaches the engine
@@ -25,6 +32,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Coroutine
 
+from .ha_views import Areas, States
+
 
 @dataclass
 class Engine:
@@ -35,6 +44,8 @@ class Engine:
     config_dir: Path | None = None
     data: dict[str, Any] = field(default_factory=dict)
     counts: dict[str, int] = field(default_factory=dict)
+    states: States = field(default_factory=States)
+    areas: Areas = field(default_factory=Areas)
 
     def bump(self, event: str, n: int = 1) -> None:
         """Counts an occurrence for the bridge's opt-in report. The bridge takes the counts, and it decides whether
@@ -48,3 +59,11 @@ class Engine:
     def create_task(self, coro: Coroutine[Any, Any, Any]) -> asyncio.Task:
         """Starts a coroutine on the running loop."""
         return asyncio.get_running_loop().create_task(coro)
+
+    async def async_add_executor_job(self, func: Callable[..., Any], *args: Any) -> Any:
+        """The legacy name of run_in_worker."""
+        return await self.run_in_worker(func, *args)
+
+    def async_create_task(self, coro: Coroutine[Any, Any, Any], name: str | None = None) -> asyncio.Task:
+        """The legacy name of create_task. A task takes the name that the legacy call gave it."""
+        return asyncio.get_running_loop().create_task(coro, name=name)

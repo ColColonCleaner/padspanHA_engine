@@ -45,8 +45,8 @@ class MergeGuard:
     guards everything: a merge held back a moment does no harm.
     """
 
-    def __init__(self, hass: Any) -> None:
-        dom = hass.data.get(DOMAIN, {})
+    def __init__(self, engine: Any) -> None:
+        dom = engine.data.get(DOMAIN, {})
         self._labels = dom.get(DATA_OBJECTS)
         self._registry = dom.get(DATA_DEVICE_REGISTRY)
         self._calibration = dom.get(DATA_CALIBRATION)

@@ -30,15 +30,6 @@ def test_off_by_default_and_nothing_is_below_no_floor():
     assert not below_floor({}, "kit", -99) and not below_floor(None, "kit", -99)
 
 
-def test_only_sources_with_a_floor_in_range_count():
-    s = {"scanner_min_rssi": {"wall": -90, "door": "-80", "junk": "x", "loud": -10, "deaf": -200, "": -85}}
-    assert scanner_floors(s) == {"wall": -90.0, "door": -80.0}
-    assert clean_floors(s["scanner_min_rssi"]) == {"wall": -90, "door": -80}
-    assert clean_floors("nope") == {} and clean_floors({"a": -84.6}) == {"a": -85}
-    fl = scanner_floors(s)
-    assert below_floor(fl, "wall", -91) and not below_floor(fl, "wall", -90) and not below_floor(fl, "other", -100)
-
-
 def test_the_coordinator_reads_floors_with_its_masks():
     from custom_components.padspan_ha.presence_coordinator import PresenceCoordinator
     hass = MagicMock()

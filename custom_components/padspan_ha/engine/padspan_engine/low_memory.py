@@ -41,40 +41,40 @@ LOW_MEM_HISTORY_MAX = 2000
 LOW_MEM_HISTORY_DAYS = 1
 
 
-def _settings(hass: Any) -> dict[str, Any]:
-    st = hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+def _settings(engine: Any) -> dict[str, Any]:
+    st = engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
     data = getattr(st, "data", None) if st is not None else None
     return data if isinstance(data, dict) else {}
 
 
-def enabled(hass: Any) -> bool:
+def enabled(engine: Any) -> bool:
     """Low-memory mode is on."""
-    return bool(_settings(hass).get("low_memory_mode"))
+    return bool(_settings(engine).get("low_memory_mode"))
 
 
-def ble_age_s(hass: Any) -> int:
+def ble_age_s(engine: Any) -> int:
     """How long a Bluetooth address is kept: the BLE Advertisement Timeout
     (60 s - 4 h, 4 h when never set), at most LOW_MEM_BLE_AGE_S in low-memory
     mode."""
     age = BLE_AGE_DEFAULT_S
-    raw = _settings(hass).get("ble_max_age_s")
+    raw = _settings(engine).get("ble_max_age_s")
     if raw is not None:
         try:
             age = max(BLE_AGE_MIN_S, min(BLE_AGE_MAX_S, int(raw)))
         except (TypeError, ValueError):
             pass
-    return min(age, LOW_MEM_BLE_AGE_S) if enabled(hass) else age
+    return min(age, LOW_MEM_BLE_AGE_S) if enabled(engine) else age
 
 
-def ble_max_addrs(hass: Any) -> int:
+def ble_max_addrs(engine: Any) -> int:
     """Bluetooth cache addresses at most; 0: no cap."""
-    return LOW_MEM_BLE_ADDRS if enabled(hass) else 0
+    return LOW_MEM_BLE_ADDRS if enabled(engine) else 0
 
 
-def snapshot_ads(hass: Any) -> int:
-    return LOW_MEM_SNAPSHOT_ADS if enabled(hass) else SNAPSHOT_ADS
+def snapshot_ads(engine: Any) -> int:
+    return LOW_MEM_SNAPSHOT_ADS if enabled(engine) else SNAPSHOT_ADS
 
 
-def history_max(hass: Any) -> int:
+def history_max(engine: Any) -> int:
     """Unidentified objects the object history keeps at most."""
-    return LOW_MEM_HISTORY_MAX if enabled(hass) else HISTORY_MAX
+    return LOW_MEM_HISTORY_MAX if enabled(engine) else HISTORY_MAX
