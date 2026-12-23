@@ -177,7 +177,8 @@
    "a mark _live_feeds_stopped makes the next setup start the live feeds again, because they otherwise start once for each Home Assistant start",
    "known gap that a test records as an expected failure: with the usage report on, an unload leaves a counter save scheduled up to 120 s ahead"
   ],
-  "preparation_change": "Adaptive learning's unsaved observations are written at unload."
+  "preparation_change": "Adaptive learning's unsaved observations are written at unload.",
+  "decision": "The feature stays. One detail changes: the usage counters' save timer ends at unload, where the legacy build leaves it scheduled (decision D7)."
  },
  {
   "id": "P0289",
@@ -332,7 +333,8 @@
    "wrong-kind store file set aside: a store file that parses and holds the wrong kind of data is kept under another name, and the log says so",
    "this is the only kind of repair that PadSpan raises"
   ],
-  "preparation_change": ""
+  "preparation_change": "",
+  "decision": "The issue stays for each store that stays a Store file. A failed commit to the database raises a repair issue of the engine, so this is no longer the only kind of repair (section 9 of CONVERSION_PLAN.md)."
  },
  {
   "id": "P0295",

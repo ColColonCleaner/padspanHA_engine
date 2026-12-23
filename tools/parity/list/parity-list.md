@@ -6,7 +6,7 @@ Each area has one file with its rows in full, such as `calibration.json`. This f
 
 **When a row is wrong.** A row can be wrong, a feature can be missing, and a reader can leave an open note. For each one, open an issue in this repository that names the row's ID. The owner changes the row and writes the files again.
 
-**How to read a row.** A row describes the legacy build, in the legacy build's words. So a detail can speak of a poll where the conversion has a stream. The phase of a row is the phase that finishes it, and an earlier phase can carry a part of it.
+**How to read a row.** A row describes the legacy build, in the legacy build's words. So a detail can speak of a poll where the conversion has a stream. A detail's number is its place in the row's list, and the first detail is number 1.
 
 ## The fields of a row
 
@@ -15,7 +15,7 @@ Each area has one file with its rows in full, such as `calibration.json`. This f
 | `id` | `P0001` and up. An ID stays for the life of its feature |
 | `feature` | What a person does or sees, in the screen's own words |
 | `status` | `works`, `broken` or `unknown`, by the rule below |
-| `phase` | The phase that finishes it: 1 for stored data and its import, 2 for a capability with no screen, 3 for a feature on Home Assistant objects, 4 for a feature with a screen |
+| `phase` | A first sort of the row by its kind: 1 for stored data and its import, 2 for a capability with no screen, 3 for a feature on Home Assistant objects, 4 for a feature with a screen. The plan's `tools/parity/map.json` gives the side that carries a row, and the side decides the plan's phase |
 | `manual` | The sections of the manual in `docs/manual/` that describe it |
 | `files` | The files at the starting commit that carry it |
 | `commands`, `settings`, `stores`, `entities`, `services` | The websocket commands, the settings keys, the stored keys, the entities and the actions that it uses, each by name |
@@ -345,13 +345,13 @@ The rows are in `home-assistant.json`.
 | P0285 | Stored waiting messages of Tell a person: a message for a person who is out is kept until it is delivered, cancelled or 12 hours old | `works` | 1 | 5 |  |
 | P0286 | Add PadSpan HA from Settings, Devices & services: one confirm step with no fields, and only one PadSpan in one Home Assistant | `works` | 3 | 7 |  |
 | P0287 | PadSpan starts with Home Assistant: the stores load in two groups, the websocket commands, the panel and the actions register, the Bluetooth feed starts, and the five entity platforms load | `works` | 2 | 11 |  |
-| P0288 | PadSpan unloads and reloads with no Home Assistant restart: each listener stops, each store writes what it holds, and a reload brings the live feeds back | `works` | 2 | 8 |  |
+| P0288 | PadSpan unloads and reloads with no Home Assistant restart: each listener stops, each store writes what it holds, and a reload brings the live feeds back | `works` | 2 | 8 | The feature stays. One detail changes: the usage counters' save timer ends at unload, where the legacy build leaves it scheduled (decision D7). |
 | P0289 | Manage, Data: the Reload Integration button, which reloads PadSpan's config entry after a second click | `works` | 4 | 3 |  |
 | P0290 | A Home Assistant stop loses no history: Forensics sessions, Traceback frames and adaptive learning go to disk when Home Assistant stops | `works` | 2 | 4 |  |
 | P0291 | Delete a PadSpan device from its Home Assistant device page when nothing uses it any more | `works` | 3 | 6 |  |
 | P0292 | When the integration is deleted, each WLED light that PadSpan runs gets its own sync settings back, and one last usage report says that PadSpan was removed | `works` | 2 | 3 |  |
 | P0293 | Download diagnostics on the integration's page in Home Assistant: the version, the config entry and the coordinator's status, with each tag key hidden | `works` | 3 | 5 |  |
-| P0294 | A repair in Home Assistant's Settings, Repairs: PadSpan could not confirm a save, when a store's file on disk does not hold what PadSpan saved | `works` | 3 | 7 |  |
+| P0294 | A repair in Home Assistant's Settings, Repairs: PadSpan could not confirm a save, when a store's file on disk does not hold what PadSpan saved | `works` | 3 | 7 | The issue stays for each store that stays a Store file. A failed commit to the database raises a repair issue of the engine, so this is no longer the only kind of repair (section 9 of CONVERSION_PLAN.md). |
 | P0295 | Each named device is one Home Assistant device with PadSpan's name for it, and its entities keep their IDs across a restart and an address change | `works` | 3 | 12 |  |
 | P0296 | device_tracker.<device>: a tracker for each named device, whose state is its room, or not_home after the away timeout | `works` | 3 | 11 |  |
 | P0297 | A tracker's latitude and longitude: with a GPS origin set, each named device's position in metres becomes a position on Home Assistant's map | `works` | 3 | 5 |  |
