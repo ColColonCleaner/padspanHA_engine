@@ -48,6 +48,17 @@ CREATE TABLE IF NOT EXISTS settings_state (
     value TEXT NOT NULL
 ) WITHOUT ROWID;
 """
+# The Traceback history: one row for each frame of a legacy daily segment file, with the time for retention.
+FOLDER_DDL = """
+CREATE TABLE IF NOT EXISTS traceback_frames (
+    segment TEXT NOT NULL,
+    ord INTEGER NOT NULL,
+    ts REAL,
+    doc TEXT NOT NULL,
+    PRIMARY KEY (segment, ord)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS traceback_frames_ts ON traceback_frames (ts);
+"""
 
 
 def open_database(path: Path) -> sqlite3.Connection:
@@ -63,6 +74,7 @@ def open_database(path: Path) -> sqlite3.Connection:
     conn.execute("PRAGMA foreign_keys=ON")
     conn.executescript(BASE_DDL)
     conn.executescript(entity_tables.ddl())
+    conn.executescript(FOLDER_DDL)
     with conn:
         conn.execute("INSERT OR IGNORE INTO meta (key, value) VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
         conn.execute("INSERT OR IGNORE INTO meta (key, value) VALUES ('database_id', ?)", (uuid.uuid4().hex,))

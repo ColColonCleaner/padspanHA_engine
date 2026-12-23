@@ -343,7 +343,7 @@ The Phase 4 gate reads a view's rows from that file.
 
 ## 12. The phases and their gates
 
-The phases follow the layers, and the parts meet only in Phase 5. A phase starts when the previous gate passed and the owner said to go on.
+The phases follow the layers, and the parts meet only in Phase 5. A phase starts when the previous gate passed and the owner said to go on. The owner gave that word for every phase in advance: the work goes on from one phase to the next where a step needs nothing from the owner. A check or an approval that needs the owner stays open in the gate's record, and the other work does not wait for it. The first install on an instance stays the owner's act.
 
 **What a gate holds.** The gates of Phases 1 to 4 hold only checks that stay true to the end: the unit tests of the code that the phase wrote, the replay tests for the solver, the contract check and the static checks. No such gate starts Home Assistant, a browser or a second part.
 
