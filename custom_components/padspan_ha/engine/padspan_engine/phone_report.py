@@ -286,19 +286,19 @@ class _App:
         self.sent: list[str] = []
 
 
-def _gate_ok(hass: Any, reg: Any, eid: str) -> bool:
+def _gate_ok(engine: Any, reg: Any, eid: str) -> bool:
     """May this tracker say whether its phone is home: a location's or a
     router's, by its own source_type, and not one that hears Bluetooth."""
     entry = reg.async_get(eid) if reg is not None else None
     if getattr(entry, "platform", None) in _BT_PLATFORMS:
         return False
-    st = hass.states.get(eid)
+    st = engine.states.get(eid)
     return (getattr(st, "attributes", None) or {}).get("source_type") in _GATE_SOURCES
 
 
-def _apps(hass: Any, reg: Any, devices: list[Any]) -> list[_App]:
+def _apps(engine: Any, reg: Any, devices: list[Any]) -> list[_App]:
     from .util import ha_device_config_entries  # noqa: PLC0415
-    entries = {e.entry_id: (getattr(e, "data", None) or {}) for e in hass.config_entries.async_entries("mobile_app")}
+    entries = {e.entry_id: (getattr(e, "data", None) or {}) for e in engine.config_entries.async_entries("mobile_app")}
     if not entries:
         return []
     apps: dict[str, _App] = {}
@@ -319,10 +319,10 @@ def _apps(hass: Any, reg: Any, devices: list[Any]) -> list[_App]:
             app.trackers.append(eid)
             # Its own location tracker; one with no state yet (Home Assistant still starting) is its own all the
             # same, and says nothing until it has one: those polls wait, they never go to a day row.
-            if hass.states.get(eid) is None or _gate_ok(hass, reg, eid):
+            if engine.states.get(eid) is None or _gate_ok(engine, reg, eid):
                 app.own.append(eid)
         elif eid.startswith("sensor.") and "ble_transmitter" in eid:
-            s = hass.states.get(eid)
+            s = engine.states.get(eid)
             if s is not None:
                 app.sent.append(" ".join([str(s.state)] + [str(v) for v in (s.attributes or {}).values()])
                                 .lower().replace("-", ""))
@@ -336,10 +336,10 @@ class _Person:
         self.entity_id, self.all_trackers = entity_id, all_trackers
 
 
-def _people(hass: Any) -> list[_Person]:
+def _people(engine: Any) -> list[_Person]:
     """Each person and their configured trackers (whose a thing is, for the person way)."""
     out = []
-    for st in sorted(hass.states.async_all("person"), key=lambda s: s.entity_id):
+    for st in sorted(engine.states.async_all("person"), key=lambda s: s.entity_id):
         attrs = getattr(st, "attributes", None) or {}
         trackers = {str(t) for t in (attrs.get("device_trackers") or [])}
         if attrs.get("source"):
@@ -469,41 +469,41 @@ def _irk_ids(irk_hex: Any) -> list[str]:
     return ["irk:" + raw.hex(), "irk:" + bytes(reversed(raw)).hex()] if len(raw) == 16 else []
 
 
-def classify(hass: Any, objects: Any, is_identified: Callable[[str], bool] | None = None,
+def classify(engine: Any, objects: Any, is_identified: Callable[[str], bool] | None = None,
              kinds: dict[str, str] | None = None) -> Known:
     """Who is followed and how, from the stores and this poll's objects. Every
     key the resolver holds counts, heard or not; so does every followed or
     labelled key, and every object the engine treats as someone's. Only a
     phone, watch or tablet is kept. `kinds`: the kinds the window remembers,
     which beat unknown, and are kept for a thing whose object is missing now."""
-    from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
-    from .device_tracker import _stable_uid_key, tracker_unique_id  # noqa: PLC0415
+    from .ha_views import entity_registry as er  # noqa: PLC0415
+    from .tracker_ids import _stable_uid_key, tracker_unique_id  # noqa: PLC0415
     objects = objects if isinstance(objects, dict) else {}
     kinds = kinds or {}
-    dom = hass.data.get(DOMAIN, {})
+    dom = engine.data.get(DOMAIN, {})
     settings = getattr(dom.get(DATA_SETTINGS), "data", None) or {}
     known = Known()
     try:
-        reg = er.async_get(hass)
+        reg = er.async_get(engine)
     except Exception:  # noqa: BLE001 — no registry yet: nothing is tied or gated
         _quiet_error("phone_report:registry")
         reg = None
     devices: dict[str, Any] = {}
     if reg is not None:
         try:
-            from homeassistant.helpers import device_registry as dr  # noqa: PLC0415
+            from .ha_views import device_registry as dr  # noqa: PLC0415
             from .util import ha_devices  # noqa: PLC0415
-            devices = {d.id: d for d in ha_devices(dr.async_get(hass))}
-            known.apps = _apps(hass, reg, list(devices.values()))
+            devices = {d.id: d for d in ha_devices(dr.async_get(engine))}
+            known.apps = _apps(engine, reg, list(devices.values()))
         except Exception:  # noqa: BLE001 — no app devices read
             _quiet_error("phone_report:apps")
     try:
-        known.people = _people(hass)
+        known.people = _people(engine)
     except Exception:  # noqa: BLE001 — no persons read: nobody's
         _quiet_error("phone_report:people")
     try:
         from .presence_rules import home_zones  # noqa: PLC0415
-        known.zones = home_zones(hass.states.async_all("zone"))
+        known.zones = home_zones(engine.states.async_all("zone"))
     except Exception:  # noqa: BLE001
         _quiet_error("phone_report:zones")
     labels: dict[str, Any] = {}
@@ -523,7 +523,7 @@ def classify(hass: Any, objects: Any, is_identified: Callable[[str], bool] | Non
             if len(ids) == 2:
                 ties.setdefault(ids[order], str(r["device_id"]))
     by_app = {a.device_id: a for a in known.apps}
-    pbd_entries = {e.entry_id for e in hass.config_entries.async_entries("private_ble_device")}
+    pbd_entries = {e.entry_id for e in engine.config_entries.async_entries("private_ble_device")}
     # PadSpan's own trackers by unique_id, and a Private BLE Device entry's trackers.
     own_trackers: dict[str, str] = {}
     by_entry: dict[str, list[str]] = {}
@@ -546,7 +546,7 @@ def classify(hass: Any, objects: Any, is_identified: Callable[[str], bool] | Non
             mine.add(str(obj["entity_id"]))
         if own_trackers:
             try:
-                tracker = own_trackers.get(tracker_unique_id(_stable_uid_key(hass, str(key), obj)))
+                tracker = own_trackers.get(tracker_unique_id(_stable_uid_key(engine, str(key), obj)))
             except Exception:  # noqa: BLE001 — PadSpan's device registry not ready: its tracker not matched
                 _quiet_error("phone_report:own_tracker")
                 tracker = None
@@ -580,7 +580,7 @@ def classify(hass: Any, objects: Any, is_identified: Callable[[str], bool] | Non
     folded: dict[str, str] = {}
     try:
         from .private_ble_resolver import _resolvers  # noqa: PLC0415
-        res = _resolvers.get(id(hass))
+        res = _resolvers.get(id(engine))
         if res is not None and res.has_devices():
             for k, o in objects.items():
                 if isinstance(o, dict) and "private_ble" in (o.get("merged_protocols") or ()):
@@ -595,7 +595,7 @@ def classify(hass: Any, objects: Any, is_identified: Callable[[str], bool] | Non
     keyed: dict[str, Track] = {}
     try:
         from .private_ble_resolver import _resolvers  # noqa: PLC0415
-        res = _resolvers.get(id(hass))
+        res = _resolvers.get(id(engine))
         from .util import ha_device_config_entries  # noqa: PLC0415
         for cid, src, name, entry_id, entity_id in (res.identities() if res is not None else ()):
             if not cid:
@@ -919,33 +919,33 @@ def _dict(v: Any) -> dict:
     return v if isinstance(v, dict) else {}
 
 
-def window(hass: Any) -> Window:
-    dom = hass.data.setdefault(DOMAIN, {})
+def window(engine: Any) -> Window:
+    dom = engine.data.setdefault(DOMAIN, {})
     w = dom.get(_DATA_WINDOW)
     if not isinstance(w, Window):
         w = dom[_DATA_WINDOW] = Window()
     return w
 
 
-def take_window(hass: Any) -> Window:
+def take_window(engine: Any) -> Window:
     """The window so far, and the next one (a send), which carries what is
     followed and the devices' kinds. The caller holds what it took: two sends
     at once each hold their own, and give_back_window puts back only a send's
     that failed."""
-    w = window(hass)
-    hass.data[DOMAIN][_DATA_WINDOW] = w.next()
+    w = window(engine)
+    engine.data[DOMAIN][_DATA_WINDOW] = w.next()
     return w
 
 
-def give_back_window(hass: Any, w: Any) -> None:
+def give_back_window(engine: Any, w: Any) -> None:
     if isinstance(w, Window):
-        window(hass).merge(w)
+        window(engine).merge(w)
 
 
-def reset_window(hass: Any) -> None:
+def reset_window(engine: Any) -> None:
     """Opt-in, or a refused section: the counts start again from nothing; what
     is followed and the devices' kinds are kept (they are not counts)."""
-    dom = hass.data.setdefault(DOMAIN, {})
+    dom = engine.data.setdefault(DOMAIN, {})
     old = dom.get(_DATA_WINDOW)
     new = Window()
     if isinstance(old, Window):
@@ -957,21 +957,21 @@ def reset_window(hass: Any) -> None:
         c.last = None
 
 
-def saved(hass: Any) -> dict[str, Any] | None:
+def saved(engine: Any) -> dict[str, Any] | None:
     """The window as the counters file keeps it (its counts, and what it carries:
     what is followed and the kinds), or None when there is nothing at all."""
-    w = hass.data.get(DOMAIN, {}).get(_DATA_WINDOW)
+    w = engine.data.get(DOMAIN, {}).get(_DATA_WINDOW)
     if not isinstance(w, Window) or (w.empty() and not w.tracked):
         return None
     return w.to_state()
 
 
-def restore(hass: Any, raw: Any) -> None:
+def restore(engine: Any, raw: Any) -> None:
     """At start: the last run's window under this one, and who is followed worked
     out again at the next poll, with what it carries."""
     try:
-        window(hass).merge(Window.from_state(raw))
-        c = hass.data.get(DOMAIN, {}).get(_DATA)
+        window(engine).merge(Window.from_state(raw))
+        c = engine.data.get(DOMAIN, {}).get(_DATA)
         if isinstance(c, _Counter):
             c.refreshed = -1e18
     except Exception:  # noqa: BLE001 — a bad file starts the window empty
@@ -1057,13 +1057,13 @@ class _Counter:
         self.last: float | None = None
         self.devs: dict[str, _Dev] = {}
 
-    def refresh(self, hass: Any, result: dict[str, Any], is_identified: Callable[[str], bool] | None,
+    def refresh(self, engine: Any, result: dict[str, Any], is_identified: Callable[[str], bool] | None,
                 w: Window) -> None:
         """Who is followed now: what classify() finds, and everything the window
         carries that it doesn't (claimed earlier, or before a send or a restart),
         so every way is counted from the window's start, its silence too."""
         from .presence_rules import away_timeout_s  # noqa: PLC0415
-        new = classify(hass, result, is_identified, w.kinds)
+        new = classify(engine, result, is_identified, w.kinds)
         now_devs = {t.dev for t in new.tracks.values()}
         for t in new.tracks.values():
             w.follow(t, present=t.key in result or bool(t.alias))
@@ -1079,19 +1079,19 @@ class _Counter:
                 t = Track(f"~{dev}", kind, way, by_app.get(app_id), None, entity=bool(entity), dev=dev)
             new.tracks.setdefault(t.key, t)
         self.known = new
-        self.away_s = away_timeout_s(hass)
+        self.away_s = away_timeout_s(engine)
         self.devs = {k: d for k, d in self.devs.items() if k in new.tracks}
 
-    def home(self, hass: Any, t: Track) -> bool | None:
+    def home(self, engine: Any, t: Track) -> bool | None:
         """The phone's own location trackers, all agreeing: home, away, or None when they can't say."""
         from .presence_rules import tracker_is_home  # noqa: PLC0415
         zones = self.known.zones if self.known else {}
-        says = [v for v in (tracker_is_home(hass.states.get(e), zones) for e in t.own) if v is not None]
+        says = [v for v in (tracker_is_home(engine.states.get(e), zones) for e in t.own) if v is not None]
         if not says:
             return None
         return True if all(says) else False if not any(says) else None
 
-    def count(self, hass: Any, w: Window, t: Track, obj: Any, alt: Any, dt: float, now: float, wall: float,
+    def count(self, engine: Any, w: Window, t: Track, obj: Any, alt: Any, dt: float, now: float, wall: float,
               links: Any) -> None:
         """One poll of one device. `alt`: for a phone followed by an address, the
         object MAC Rotation Bridging guessed it onto (keyed by that address)."""
@@ -1099,7 +1099,7 @@ class _Counter:
         if dev is None:
             dev = self.devs[t.key] = _Dev()
         gate = t.gate
-        if gate == "home" and self.home(hass, t) is not True:
+        if gate == "home" and self.home(engine, t) is not True:
             # Out, or its tracker can't say: nothing counted, and its clocks start again when it is back. The
             # address it was on closes as a span (how long it was heard while home), never as a loss.
             dev.away = True
@@ -1117,7 +1117,7 @@ class _Counter:
         if t.entity:
             # Another integration's tracker: heard by the same FRESH_S where it gives a last-seen time, its room
             # shown; with none, a room shown is all there is, and the poll is judged by that other standard.
-            age = _last_seen_age(hass.states.get(t.entity_id), wall) if t.entity_id else None
+            age = _last_seen_age(engine.states.get(t.entity_id), wall) if t.entity_id else None
             if age is None:
                 other = True
                 heard = placed
@@ -1213,7 +1213,7 @@ class _Counter:
             dev.addr = dev.addr_start = dev.addr_last = None
 
 
-def note_poll(hass: Any, result: Any, is_identified: Callable[[str], bool] | None = None,
+def note_poll(engine: Any, result: Any, is_identified: Callable[[str], bool] | None = None,
               now: float | None = None, wall: float | None = None) -> None:
     """One poll's counts, from presence_coordinator after every poll; nothing
     while the report is off. A few whole numbers per followed phone, each on
@@ -1221,22 +1221,22 @@ def note_poll(hass: Any, result: Any, is_identified: Callable[[str], bool] | Non
     worked out again every REFRESH_S, and a failure waits for the next refresh.
     Never raises."""
     try:
-        from .telemetry import _persist_counters, enabled  # noqa: PLC0415
-        if not isinstance(result, dict) or not enabled(hass):
+        from .report import enabled, persist_counters as _persist_counters  # noqa: PLC0415
+        if not isinstance(result, dict) or not enabled(engine):
             return
         now = time.monotonic() if now is None else now
         wall = time.time() if wall is None else wall
-        dom = hass.data.setdefault(DOMAIN, {})
+        dom = engine.data.setdefault(DOMAIN, {})
         c = dom.get(_DATA)
         if not isinstance(c, _Counter):
             c = dom[_DATA] = _Counter()
-        w = window(hass)
+        w = window(engine)
         if c.known is None and now - c.refreshed < REFRESH_S and c.failed:
             return                            # who is followed could not be worked out: again at the next refresh
         if c.known is None or now - c.refreshed >= REFRESH_S or now < c.refreshed:
             c.refreshed = now                 # a failure waits for the next refresh too, never every poll
             try:
-                c.refresh(hass, result, is_identified, w)
+                c.refresh(engine, result, is_identified, w)
                 c.failed = False
             except Exception:
                 _QUIET_COUNTS["phone_report:classify"] += 1
@@ -1244,7 +1244,7 @@ def note_poll(hass: Any, result: Any, is_identified: Callable[[str], bool] | Non
                 if c.known is None:
                     return
             if c.last is not None:
-                _persist_counters(hass)       # within two minutes, with the usage counters
+                _persist_counters(engine)       # within two minutes, with the usage counters
         dt = 0.0 if c.last is None else max(0.0, min(MAX_DT_S, now - c.last))
         c.last = now
         w.secs += dt
@@ -1252,7 +1252,7 @@ def note_poll(hass: Any, result: Any, is_identified: Callable[[str], bool] | Non
         for key, t in c.known.tracks.items():
             try:
                 obj = result.get(key) if not t.alias else result.get(key) or result.get(t.alias)
-                c.count(hass, w, t, obj, result.get(t.root) if t.root else None, dt, now, wall, links)
+                c.count(engine, w, t, obj, result.get(t.root) if t.root else None, dt, now, wall, links)
             except Exception:
                 _QUIET_COUNTS["phone_report:count"] += 1
     except Exception:
@@ -1317,7 +1317,7 @@ def _kind_rank(kind: str) -> int:
     return _KIND_ORDER.index(kind) if kind in _KIND_ORDER else len(_KIND_ORDER)
 
 
-def section(hass: Any, w: Window, objects: Any, advertisements: Any = None,
+def section(engine: Any, w: Window, objects: Any, advertisements: Any = None,
             is_identified: Callable[[str], bool] | None = None) -> dict[str, Any]:
     """health.phones. An empty one is "counted, none here". Raises ValueError
     for a window whose counts can't be (checked_section drops it). Everything
@@ -1325,9 +1325,9 @@ def section(hass: Any, w: Window, objects: Any, advertisements: Any = None,
     every device followed or counted in it, so no gate ever counts more."""
     if not w.valid():
         raise ValueError("health.phones: impossible counts in the window")
-    known = classify(hass, objects, is_identified, w.kinds)
+    known = classify(engine, objects, is_identified, w.kinds)
     tracks = dict(known.tracks)
-    c_ = hass.data.get(DOMAIN, {}).get(_DATA)
+    c_ = engine.data.get(DOMAIN, {}).get(_DATA)
     if isinstance(c_, _Counter) and c_.known is not None:
         have = {t.dev for t in tracks.values()}
         for t in c_.known.tracks.values():          # followed in the window, claimed or not now
@@ -1414,18 +1414,18 @@ def section(hass: Any, w: Window, objects: Any, advertisements: Any = None,
     return out
 
 
-def checked_section(hass: Any, w: Window, objects: Any, advertisements: Any = None,
+def checked_section(engine: Any, w: Window, objects: Any, advertisements: Any = None,
                     is_identified: Callable[[str], bool] | None = None) -> dict[str, Any] | None:
     """section(), checked. One that fails check(), or a window whose counts
     can't be, is left out and its window started again (keeping what is
     followed and the kinds): one bad count never stops the report."""
     try:
-        out = section(hass, w, objects, advertisements, is_identified)
+        out = section(engine, w, objects, advertisements, is_identified)
         check(out)
         return out
     except ValueError:
         _quiet_error("phone_report:refused")
-        reset_window(hass)
+        reset_window(engine)
         return None
 
 

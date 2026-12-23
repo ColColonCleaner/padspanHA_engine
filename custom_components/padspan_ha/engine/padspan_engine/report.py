@@ -11,6 +11,7 @@ its import.
 
     enabled(engine)          the setting `telemetry_enabled`, as the legacy function reads it
     bump(engine, event, n)   counts an occurrence while the report is on
+    persist_counters(engine) marks that the counters changed, where the legacy code asked for a save of them
 
 The engine keeps each count in `engine.counts`. The bridge takes the counts
 when it builds a report. It keeps the list of the event names that a report
@@ -39,3 +40,18 @@ def bump(engine: Any, event: str, n: int = 1) -> bool:
         return False
     engine.bump(event, n)
     return True
+
+
+DATA_SAVE_DUE = "report_save_due"
+
+
+def persist_counters(engine: Any, now: bool = False) -> None:
+    """Marks that the report's counters changed, so the bridge saves them soon.
+
+    The legacy `telemetry._persist_counters` saved the report's window in Home Assistant's storage, at once or
+    within its delay. The store of the usage counters stays with the bridge. So the engine sets a mark in its data,
+    and the bridge reads the mark when it takes the counts. `now` says that the legacy call asked for a save at
+    once.
+    """
+    marks = engine.data.setdefault(DOMAIN, {})
+    marks[DATA_SAVE_DUE] = "now" if now or marks.get(DATA_SAVE_DUE) == "now" else "soon"
