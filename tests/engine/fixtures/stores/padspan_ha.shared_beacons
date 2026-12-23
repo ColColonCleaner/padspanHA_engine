@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "minor_version": 1,
+  "key": "padspan_ha.shared_beacons",
+  "data": {
+    "ids": {
+      "ibeacon:5e5e5e5e-0000-4000-8000-000000000001:1:2": {
+        "why": "named as two things",
+        "since": 1767528000.0,
+        "macs": {
+          "02:00:00:5A:5A:04": 1767614340.0,
+          "02:00:00:5A:5A:05": 1767614280.0
+        },
+        "heir": "02:00:00:5A:5A:04",
+        "lasted": ""
+      }
+    }
+  }
+}

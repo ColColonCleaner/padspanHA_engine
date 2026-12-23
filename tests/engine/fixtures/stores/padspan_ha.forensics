@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "minor_version": 1,
+  "key": "padspan_ha.forensics",
+  "data": {
+    "addrs": {
+      "02:00:00:5A:5A:01": {
+        "name": "Example Tag",
+        "sessions": [
+          [
+            1767607200,
+            1767607260,
+            -55,
+            [
+              "scanner_example_hall",
+              "scanner_example_kitchen",
+              "scanner_example_attic"
+            ]
+          ],
+          [
+            1767613800,
+            1767613800,
+            -64,
+            [
+              "scanner_example_hall"
+            ]
+          ]
+        ]
+      },
+      "02:00:00:5A:5A:06": {
+        "name": "",
+        "sessions": [
+          [
+            1767607200,
+            1767607200,
+            -88,
+            [
+              "scanner_example_attic"
+            ]
+          ]
+        ]
+      }
+    }
+  }
+}

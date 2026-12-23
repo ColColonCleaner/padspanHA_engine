@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "minor_version": 1,
+  "key": "padspan_ha.adaptive",
+  "data": {
+    "fp_version": 2,
+    "room_fingerprints": {
+      "Kitchen": {
+        "scanner_example_kitchen": {
+          "mean": 14.604,
+          "var": 0.349,
+          "n": 12,
+          "ts": 1767614400.0
+        },
+        "scanner_example_hall": {
+          "mean": -0.684,
+          "var": 0.214,
+          "n": 12,
+          "ts": 1767614400.0
+        },
+        "scanner_example_attic": {
+          "mean": -13.92,
+          "var": 0.057,
+          "n": 12,
+          "ts": 1767614400.0
+        }
+      },
+      "Attic": {
+        "scanner_example_kitchen": {
+          "mean": -11.455,
+          "var": 0.015,
+          "n": 6,
+          "ts": 1767614400.0
+        },
+        "scanner_example_hall": {
+          "mean": -6.59,
+          "var": 0.055,
+          "n": 6,
+          "ts": 1767614400.0
+        },
+        "scanner_example_attic": {
+          "mean": 18.045,
+          "var": 0.015,
+          "n": 6,
+          "ts": 1767614400.0
+        }
+      }
+    },
+    "transition_counts": {
+      "Kitchen": {
+        "Hall": 3
+      },
+      "Hall": {
+        "Attic": 1
+      }
+    },
+    "lately": {
+      "day": "2026-01-05",
+      "bounces": {
+        "Kitchen": {
+          "Hall": 1
+        }
+      },
+      "moves": {
+        "Kitchen": {
+          "Hall": 3
+        },
+        "Hall": {
+          "Attic": 1
+        }
+      }
+    },
+    "floor_pairs": {
+      "ground|upper": {
+        "mean": -20.879,
+        "var": 0.129,
+        "n": 12,
+        "ts": 1767614400.0
+      },
+      "upper|ground": {
+        "mean": -28.445,
+        "var": 3.858,
+        "n": 12,
+        "ts": 1767614400.0
+      }
+    },
+    "floor_transitions": {
+      "ground|upper": {
+        "mean": 42.275,
+        "var": 1.012,
+        "n": 2,
+        "ts": 1767614400.0
+      }
+    },
+    "stats": {
+      "total_observations": 18,
+      "learning_since": "2026-01-05T12:00:00+00:00",
+      "days_active": 0
+    }
+  }
+}

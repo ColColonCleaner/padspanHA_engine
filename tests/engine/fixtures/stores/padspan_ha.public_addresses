@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "minor_version": 1,
+  "key": "padspan_ha.public_addresses",
+  "data": {
+    "rule": 2,
+    "addresses": {
+      "02:00:00:5A:5A:04": 1767614400,
+      "02:00:00:5A:5A:05": 1767614400,
+      "02:00:00:5A:5A:03": 1767614400
+    }
+  }
+}

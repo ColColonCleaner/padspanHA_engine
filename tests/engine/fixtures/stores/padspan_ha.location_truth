@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "minor_version": 1,
+  "key": "padspan_ha.location_truth",
+  "data": {
+    "days": {
+      "2026-01-03": {
+        "dock": {
+          "n": 1,
+          "floor": 1,
+          "room_n": 1,
+          "room": 1,
+          "m": 0.4,
+          "rooms": {
+            "Hall": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        "spots": {
+          "n": 6,
+          "floor": 6,
+          "room_n": 6,
+          "room": 5,
+          "m": 1.1,
+          "rooms": {
+            "Kitchen": [
+              3,
+              3,
+              4
+            ],
+            "Attic": [
+              2,
+              3,
+              2
+            ]
+          }
+        }
+      },
+      "2026-01-04": {
+        "clean": {
+          "n": 9,
+          "floor": 8,
+          "room_n": 7,
+          "room": 6,
+          "m": 0.9,
+          "rooms": {
+            "Kitchen": [
+              4,
+              4,
+              5
+            ],
+            "Hall": [
+              2,
+              3,
+              2
+            ]
+          }
+        }
+      }
+    }
+  }
+}

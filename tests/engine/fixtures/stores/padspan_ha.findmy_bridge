@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "minor_version": 1,
+  "key": "padspan_ha.findmy_bridge",
+  "data": {
+    "tags": {
+      "02:00:00:5A:5A:01": {
+        "addr": "02:00:00:5A:5A:11",
+        "type": 1,
+        "rssi": -63,
+        "last_ts": 1767614370.0,
+        "past": [
+          "02:00:00:5A:5A:01",
+          "02:00:00:5A:5A:10"
+        ],
+        "refused": [],
+        "linked_ts": 1767613500.0
+      },
+      "02:00:00:5A:5A:03": {
+        "addr": "02:00:00:5A:5A:03",
+        "type": 2,
+        "rssi": -71,
+        "last_ts": 1767610400.0,
+        "past": []
+      }
+    }
+  }
+}
