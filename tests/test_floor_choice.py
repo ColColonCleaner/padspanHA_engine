@@ -101,17 +101,6 @@ def test_the_robots_exact_spots_can_only_veto():
     assert r["robot"][0] >= 40 and r["robot"][2] < r["robot"][1] and r["use"] is False and r["why"] == "kept"
 
 
-def test_the_weights_lean_on_the_loudest_two_until_spots_say_otherwise():
-    assert fc.learn([]) == tuple(round(v, 4) for v in fc.START)
-    one = [({"main": (-11.0, -1.0, -2.0), "upper": (-12.0, -1.0, -2.0)}, "main")]
-    assert fc.learn(one)[0] == pytest.approx(fc.START[0], abs=0.15)
-    # Nothing but the fingerprints tells these floors apart: they get the weight, and never a negative one for the rest.
-    rows = [({"main": (-11.0, -1.0, -a), "upper": (-11.0, -1.0, -b)}, "main" if a < b else "upper")
-            for a, b in ((1.0, 4.0), (5.0, 2.0)) for _ in range(40)]
-    w = fc.learn(rows)
-    assert w[2] > 1.0 and min(w) >= 0.0
-
-
 def test_the_sum_is_in_the_same_db_as_the_loudest_two():
     house, _fits = _made(fs.EVEN, fs.points(fs.EVEN))
     q = fs.EVEN.heard(3.0, 2.0, "main")

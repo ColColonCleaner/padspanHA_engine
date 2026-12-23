@@ -1,6 +1,7 @@
 {
  "about": "Each import of an engine module that names a legacy module which has not moved into the engine package yet. The import stands inside a function, so the module loads, and the function fails until the named module moves. tests/engine/test_moved_modules.py fails for an import that is not in this table, and for a row whose module has moved.",
  "waiting": [
+  {"module": "floor_choice", "imports": "presence_coordinator", "why": "House.reading takes _barrier_attenuation from the solver's file, for the walls between a receiver and a spot. The solver is the next module to move, and it imports floor_choice inside a function too"},
   {"module": "signal_locator", "imports": "robot_beacon_store", "why": "_async_refresh reads the records of the Beacon improvement program for the signal map. The store moves with the robot modules"},
   {"module": "signal_locator", "imports": "robot_fleet", "why": "_async_refresh reads each robot's link and its dock. robot_fleet.py moves with the robot modules"},
   {"module": "signal_locator", "imports": "robot_beacon", "why": "_async_refresh asks whether a robot cleans now. robot_beacon.py moves with the robot modules"},
