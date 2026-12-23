@@ -41,7 +41,8 @@ from .quiet_errors import note as _quiet_error
 
 _LOGGER = logging.getLogger(__name__)
 
-DATA_TASMOTA_BLE = "tasmota_ble"
+# The key of this feed in the object table is in the engine package's const.py, because the snapshot build reads it.
+from .engine.padspan_engine.const import DATA_TASMOTA_BLE  # noqa: E402, F401
 _PRUNE_AGE_S = 14400          # 4 h, as bluetooth_live and ESPresense
 _MAX_ADDRS = 5000             # a device near a busy street lists a lot
 _REQUEST_EVERY_S = 900        # cmnd/<topic>/BLEDevices, per device

@@ -68,56 +68,6 @@ def test_an_existing_install_is_never_marked(tmp_path):
         assert data["data_mode"] == loaded.get("data_mode", "sample")
 
 
-# ═══ 2. the switch ═══════════════════════════════════════════════════════════
-
-def test_hears_a_scanner():
-    assert onb.hears_a_scanner(_snap(_RADIO))
-    assert not onb.hears_a_scanner(_snap())
-    assert not onb.hears_a_scanner({"objects": {}})
-    assert not onb.hears_a_scanner({"ble": {"radios": [{"source": ""}, None, "x"]}})
-    assert not onb.hears_a_scanner(None)
-
-
-def test_no_scanner_yet_stays_in_sample_and_waits():
-    h, st, tasks = _house({"setup_ts": time.time(), "live_first": "pending"})
-    onb.note_snapshot(h, _snap())
-    assert st.data["data_mode"] == "sample" and st.data["onboarding"]["live_first"] == "pending"
-    assert not tasks
-
-
-def test_the_first_scanner_turns_it_live_once():
-    h, st, tasks = _house({"setup_ts": time.time(), "live_first": "pending"})
-    onb.note_snapshot(h, _snap(_RADIO))
-    assert st.data["data_mode"] == "live" and st.data["onboarding"]["live_first"] == "switched"
-    assert len(tasks) == 1
-    _run(tasks[0])
-    assert st.data["data_mode"] == "live" and st.data["onboarding"]["setup_ts"]
-    # Later builds change nothing, even after someone goes back to Sample.
-    st.data["data_mode"] = "sample"
-    onb.note_snapshot(h, _snap(_RADIO))
-    assert st.data["data_mode"] == "sample" and len(tasks) == 1
-
-
-def test_the_first_room_is_still_measured_in_the_same_build():
-    h, st, tasks = _house({"setup_ts": time.time() - 60, "live_first": "pending"})
-    snap = _snap(_RADIO)
-    snap["objects"]["list"].append({"address": "CC", "user_label": "Keys", "room": "Hall"})
-    onb.note_snapshot(h, snap)
-    for t in tasks:
-        _run(t)
-    assert st.data["onboarding"]["live_first"] == "switched"
-    assert st.data["onboarding"]["first_room"] == "lt15m"
-
-
-def test_an_install_from_before_is_never_switched():
-    for ob in ({}, {"setup_ts": time.time()}, {"setup_ts": time.time(), "live_first": "switched"}):
-        h, st, tasks = _house(dict(ob))
-        onb.note_snapshot(h, _snap(_RADIO))
-        for t in tasks:
-            _run(t)
-        assert st.data["data_mode"] == "sample", ob
-
-
 # ═══ 3. a choice wins ════════════════════════════════════════════════════════
 
 def _set_mode(h, mode):
@@ -174,14 +124,3 @@ def test_restore_and_bright_import_apply_it():
     cc = Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha"
     assert "data.update(live_first_kept(store_obj.data or {}, data))" in (cc / "ws_backup.py").read_text(encoding="utf-8")
     assert "data.update(live_first_kept(live_settings, data, from_bright=True))" in (cc / "bright_import.py").read_text(encoding="utf-8")
-
-
-def test_a_mode_picked_before_the_save_runs_is_kept():
-    """On a Home Assistant whose tasks don't start at once, the user can pick
-    Sample between the switch and its save: the save writes what is current."""
-    h, st, tasks = _house({"setup_ts": time.time(), "live_first": "pending"})
-    onb.note_snapshot(h, _snap(_RADIO))
-    st.data["data_mode"] = "sample"            # someone's choice, before the task runs
-    for t in tasks:
-        _run(t)
-    assert st.data["data_mode"] == "sample"

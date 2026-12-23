@@ -35,24 +35,18 @@ from homeassistant.core import HomeAssistant, callback
 
 from .const import DATA_ESPRESENSE_MQTT, DATA_SETTINGS, DOMAIN
 from .quiet_errors import note as _quiet_error
+# The engine's part of this module (the engine package's espresense_mqtt.py). Each name stays importable from here,
+# for this file's own code and for the bridge's other files.
+from .engine.padspan_engine.espresense_mqtt import (  # noqa: F401
+    RANDOM_KIND_IDS,
+    random_kind_id,
+)
 
 _LOGGER = logging.getLogger(__name__)
 _PRUNE_AGE_S = 14400  # 4 hours — same as bluetooth_live
 
-# The ids ESPresense gives only an address that is not public (#91;
-# BleFingerprint.cpp, the same since v3.0.0): a public address takes its own
-# MAC as its id at priority 55 (ID_TYPE_PUBLIC_MAC), first, and an id of lower
-# priority never replaces it. These are the generic ones that are only ever
-# set below it: advertised services (10), service data (15), maker data (20),
-# Microsoft CDP (40). Not "name:": the advert's name is 35, but a GATT query
-# (NameModelHandler.cpp, ID_TYPE_QUERY_NAME) sets it at 160, on a public
-# address too. One list: snapshot_builder._non_resolvable_private reads it.
-RANDOM_KIND_IDS = ("ad:", "sd:", "md:", "msft:")
 
 
-def random_kind_id(esp_id: Any) -> bool:
-    """Whether an ESPresense id is one only a random address is given."""
-    return isinstance(esp_id, str) and esp_id.startswith(RANDOM_KIND_IDS)
 
 
 def _now() -> dt.datetime:

@@ -68,6 +68,7 @@ DATA_TAG_INTEGRATION = "tag_integration"
 DATA_FABRIC = "fabric"                       # FabricStore — room-geometry ground truth
 DATA_DEVICE_REGISTRY = "device_registry"     # stable device identity registry
 DATA_ESPRESENSE_MQTT = "espresense_mqtt"     # ESPresense MQTT ingestion module
+DATA_TASMOTA_BLE = "tasmota_ble"             # tasmota_ble.TasmotaBle — the feed of Tasmota's BLE over MQTT
 DATA_FORENSICS = "forensics"                 # presence-session recorder (opt-in)
 DATA_CAPTURE = "capture"                     # RSSI vector session recorder (opt-in)
 DATA_WLED_LOOKS = "wled_looks"               # wled_exact.WledLooksStore — each WLED device's remembered look

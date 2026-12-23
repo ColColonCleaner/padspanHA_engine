@@ -30,6 +30,11 @@ from .build_info import EDITION
 from .const import SETTINGS_STORE_KEY
 from .quiet_errors import note as _quiet_error
 from .safe_store import async_load_readable
+# The engine's part of this module (the engine package's settings_store.py). Each name stays importable from here,
+# for this file's own code and for the bridge's other files.
+from .engine.padspan_engine.settings_store import (  # noqa: F401
+    purpose_ask_kept,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -165,13 +170,6 @@ BRIDGE_DEFAULT_SETTINGS: dict[str, Any] = {
 }
 
 
-def purpose_ask_kept(live: dict[str, Any] | None, other: dict[str, Any] | None) -> str:
-    """settings["purpose_ask"] through a settings restore (`other` is the settings coming in): this install's own,
-    never the backup's, so a backup from a new install's first day never asks an older one. A new install still
-    asking ("due", or "skipped") whose restored settings already hold an answer is done: it was answered there."""
-    from .onboarding import purpose_keys  # noqa: PLC0415
-    mine = str((live or {}).get("purpose_ask") or "")
-    return "done" if mine in ("due", "skipped") and purpose_keys((other or {}).get("purpose")) else mine
 
 
 def free_basics_3d_due(data: dict[str, Any]) -> bool:

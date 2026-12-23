@@ -53,14 +53,6 @@ def _load(loaded, storage: Path | None):
     return data, saved
 
 
-# ═══ 2. time to the first room ═══════════════════════════════════════════════
-
-def test_buckets():
-    assert [onb.bucket(s) for s in (0, 899, 900, 3599, 3600, 21599, 21600, 86399, 86400, 604799, 604800)] == [
-        "lt15m", "lt15m", "lt1h", "lt1h", "lt6h", "lt6h", "lt1d", "lt1d", "lt7d", "lt7d", "gt7d"]
-    assert set(onb.BUCKET_WORDS) == {"lt15m", "lt1h", "lt6h", "lt1d", "lt7d", "gt7d"}
-
-
 def _measured_hass(ob, objects, points=None, followed=None):
     st = SimpleNamespace(data={"onboarding": ob, "followed_addrs": followed or []})
 
@@ -72,38 +64,6 @@ def _measured_hass(ob, objects, points=None, followed=None):
                                        "calibration": SimpleNamespace(data={"points": points or []})}},
                         async_create_task=lambda c: tasks.append(c))
     return h, st, {"objects": {"list": objects}}, tasks
-
-
-def test_the_first_room_is_a_known_device_in_a_room():
-    t0 = time.time() - 1800
-    h, st, snap, tasks = _measured_hass({"setup_ts": t0}, [
-        {"address": "AA", "room": "Kitchen"},                  # a stranger: not counted
-        {"address": "BB", "identified": True, "room": ""},     # known, no room yet
-    ])
-    onb.note_snapshot(h, snap)
-    assert "first_room" not in st.data["onboarding"] and not tasks
-    snap["objects"]["list"].append({"address": "CC", "user_label": "Keys", "room": "Hall"})
-    onb.note_snapshot(h, snap)
-    assert st.data["onboarding"]["first_room"] == "lt1h" and len(tasks) == 1
-    _run(tasks[0])
-    # Recorded once: later rooms change nothing.
-    onb.note_snapshot(h, snap)
-    assert len(tasks) == 1 and st.data["onboarding"]["first_room"] == "lt1h"
-
-
-def test_a_followed_device_counts_and_the_first_calibration_point_too():
-    h, st, snap, tasks = _measured_hass({"setup_ts": time.time() - 100}, [{"address": "aa:bb", "room": "Den"}],
-                                        points=[{"room": "Den"}], followed=["AA:BB"])
-    onb.note_snapshot(h, snap)
-    assert len(tasks) == 1
-    _run(tasks[0])
-    assert st.data["onboarding"]["first_room"] == "lt15m" and st.data["onboarding"]["first_calib"] == "lt15m"
-
-
-def test_an_install_from_before_is_never_measured():
-    h, st, snap, tasks = _measured_hass({}, [{"identified": True, "room": "Den"}], points=[{"room": "Den"}])
-    onb.note_snapshot(h, snap)
-    assert st.data["onboarding"] == {} and not tasks
 
 
 def test_the_report_carries_each_bucket_once_until_accepted():

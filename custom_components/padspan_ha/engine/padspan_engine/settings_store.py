@@ -731,3 +731,12 @@ class SettingsStore:
 
     def get(self, key: str, default: Any = None) -> Any:
         return self.data.get(key, default)
+
+
+def purpose_ask_kept(live: dict[str, Any] | None, other: dict[str, Any] | None) -> str:
+    """settings["purpose_ask"] through a settings restore (`other` is the settings coming in): this install's own,
+    never the backup's, so a backup from a new install's first day never asks an older one. A new install still
+    asking ("due", or "skipped") whose restored settings already hold an answer is done: it was answered there."""
+    from .onboarding import purpose_keys  # noqa: PLC0415
+    mine = str((live or {}).get("purpose_ask") or "")
+    return "done" if mine in ("due", "skipped") and purpose_keys((other or {}).get("purpose")) else mine

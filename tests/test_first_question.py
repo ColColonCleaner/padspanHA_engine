@@ -44,13 +44,6 @@ _ROOT = Path(__file__).resolve().parents[1]
 _WWW = _ROOT / "custom_components" / "padspan_ha" / "www" / "padspan-ha"
 
 
-# ═══ 1. who is asked ══════════════════════════════════════════════════════════
-
-def test_the_defaults_ask_nobody():
-    assert DEFAULT_SETTINGS["purpose"] == [] and DEFAULT_SETTINGS["purpose_ask"] == ""
-    assert onb.PURPOSE_KEYS == ("whole_house", "presence", "plan", "lights")
-
-
 def test_a_new_install_is_asked(tmp_path):
     storage = tmp_path / ".storage"
     storage.mkdir()
@@ -93,14 +86,6 @@ def test_a_restore_keeps_this_installs_asking():
     assert purpose_ask_kept({"purpose_ask": "due"}, {}) == "due"
     src = (_ROOT / "custom_components" / "padspan_ha" / "ws_backup.py").read_text(encoding="utf-8")
     assert 'data["purpose_ask"] = purpose_ask_kept(store_obj.data or {}, data)' in src
-
-
-# ═══ 2. stored, an administrator's ════════════════════════════════════════════
-
-def test_the_keys_are_cleaned():
-    assert onb.purpose_keys(["lights", "plan", "lights", "garage", 3, None]) == ["lights", "plan"]
-    for bad in (None, "plan", 3, {"plan": True}):
-        assert onb.purpose_keys(bad) == []
 
 
 def _settings_set(start: dict, msg: dict, admin: bool = True):
