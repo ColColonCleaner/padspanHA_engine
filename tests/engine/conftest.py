@@ -4,6 +4,8 @@
 """The engine's tests import `padspan_engine` as a top-level package, as the engine's own process does."""
 from __future__ import annotations
 
+import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -20,6 +22,32 @@ def _fresh_quiet_error_counts():
     from padspan_engine import quiet_errors
     quiet_errors.reset()
     yield
+
+
+REPO = Path(__file__).resolve().parents[2]
+UPGRADE_FIXTURE = REPO / "tests_ha" / "upgrade_fixtures" / "v0.38.231.json"
+STORE_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "stores"
+
+
+@pytest.fixture
+def synthetic_config(tmp_path) -> Path:
+    """A made-up Home Assistant config folder: each store of the upgrade fixture, each synthetic store file, one
+    Traceback segment and one capture session, under `.storage`."""
+    config = tmp_path / "config"
+    storage = config / ".storage"
+    storage.mkdir(parents=True)
+    for name, store in json.loads(UPGRADE_FIXTURE.read_text(encoding="utf-8"))["storage"].items():
+        (storage / name).write_text(json.dumps(store), encoding="utf-8")
+    for path in STORE_FIXTURES.iterdir():
+        shutil.copyfile(path, storage / path.name)
+    segments = storage / "padspan_ha.traceback_segments"
+    segments.mkdir()
+    frames = [{"ts": 100.0 + 30 * n, "o": [{"k": "02:00:00:5A:5A:01", "r": "Hall", "x_m": 1.5, "y_m": 2.0, "f": "ground"}]} for n in range(3)]
+    (segments / "20260101.jsonl").write_text("".join(json.dumps(f) + "\n" for f in frames), encoding="utf-8")
+    captures = storage / "padspan_ha.capture_sessions"
+    captures.mkdir()
+    (captures / "session-a.jsonl").write_bytes(b'{"t":1}\n')
+    return config
 
 
 @pytest.fixture(scope="session", autouse=True)

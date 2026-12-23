@@ -30,13 +30,14 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import sys
 from pathlib import Path
 
-MIN_DATA_KEYS = 5
-DATA_KEY = re.compile(r"[0-9:\sA-Z]")
-SAME_SHAPE = 0.5
+ENGINE = Path(__file__).resolve().parents[2] / "custom_components" / "padspan_ha" / "engine"
+if str(ENGINE) not in sys.path:
+    sys.path.insert(0, str(ENGINE))
+# The rule for an object whose keys are data is the engine's own, so this tool and the round-trip check agree.
+from padspan_engine.storage.compare import MIN_DATA_KEYS, keys_are_data  # noqa: E402,F401
 
 
 def _type(value: object) -> str:
@@ -45,19 +46,6 @@ def _type(value: object) -> str:
     if isinstance(value, bool):
         return "bool"
     return {int: "int", float: "float", str: "str", list: "list", dict: "object"}[type(value)]
-
-
-def keys_are_data(obj: dict) -> bool:
-    """True when the keys of an object are data and no names from the code."""
-    if len(obj) < MIN_DATA_KEYS:
-        return False
-    values = list(obj.values())
-    if all(isinstance(v, dict) for v in values):
-        first = set(values[0])
-        alike = [v for v in values if (len(first & set(v)) / len(first | set(v)) if first | set(v) else 1.0) >= SAME_SHAPE]
-        if len(alike) == len(values):
-            return True
-    return sum(1 for key in obj if DATA_KEY.search(key)) * 2 >= len(obj)
 
 
 def walk(value: object, path: str, found: dict[str, dict[str, int]]) -> None:

@@ -45,6 +45,14 @@ CHANGED = "changed"
 FAILED = "failed"
 MISSING = "missing"
 
+# What the round trip of a store allows (CONVERSION_PLAN.md, section 8). The export of a store equals the file's `data`
+# object, but for the paths of these two lists. Each list is by store, and each entry gives a path in the form of
+# compare.differences with its reason. Each mapper keeps a store's whole document, so no store has an entry.
+# A key that a legacy load function adds or changes: the path, and the legacy function that does it.
+LOAD_CHANGES: dict[str, dict[str, str]] = {}
+# A key that the legacy build writes and the conversion does not carry: the path, and the reason.
+NOT_CARRIED: dict[str, dict[str, str]] = {}
+
 
 class Mapper(Protocol):
     name: str

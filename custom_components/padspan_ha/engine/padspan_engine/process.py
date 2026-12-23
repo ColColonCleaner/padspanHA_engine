@@ -7,6 +7,8 @@ The bridge writes frames to this process's stdin and reads frames from its
 stdout. The process:
 
 - takes the exclusive lock of its data folder, or says that another engine holds it and exits;
+- opens its database in that folder, or says that it does not open and exits with code 4;
+- takes the legacy stores of Home Assistant's config folder into the database once, when INIT names that folder;
 - sends HELLO with the contract version and its epoch, a number that changes at each start;
 - sends HEARTBEAT at a fixed interval;
 - answers each COMMAND with a REPLY on the same request number;
@@ -20,6 +22,7 @@ from __future__ import annotations
 import argparse
 import os
 import queue
+import sqlite3
 import sys
 import threading
 import time
@@ -30,10 +33,12 @@ from . import codec
 from .contract import CONTRACT_VERSION, frames, messages
 from .contract.frames import Frame, Kind
 from .lock import EngineLock
+from .storage import startup
 
 EXIT_OK = 0
 EXIT_PROTOCOL = 2
 EXIT_LOCKED = 3
+EXIT_DATABASE = 4
 LOCK_NAME = "engine.lock"
 INFO_COMMAND = "engine/info"
 READ_SIZE = 65536
@@ -68,10 +73,14 @@ def log(text: str) -> None:
 class Engine:
     """The frame loop of one engine process."""
 
-    def __init__(self, read: Callable[[], bytes], sink: BinaryIO, heartbeat_s: float = 1.0) -> None:
+    def __init__(self, read: Callable[[], bytes], sink: BinaryIO, heartbeat_s: float = 1.0,
+                 database: sqlite3.Connection | None = None, data_dir: Path | None = None) -> None:
         self._read_piece = read
         self._sink = sink
         self._heartbeat_s = heartbeat_s
+        self._database = database
+        self._data_dir = data_dir
+        self.storage: dict[str, Any] | None = None
         self._inbox: queue.Queue[bytes | None] = queue.Queue()
         self._started = time.monotonic()
         self.epoch = time.time_ns() // 1_000_000
@@ -104,7 +113,24 @@ class Engine:
         """What the engine says of itself, for the diagnostics and for the import-boundary test."""
         return {"contract_version": CONTRACT_VERSION, "epoch": self.epoch, "pid": os.getpid(),
                 "uptime_s": round(time.monotonic() - self._started, 3), "init": self.init is not None,
-                "counts": dict(self.counts), "modules": sorted({name.split(".")[0] for name in sys.modules})}
+                "counts": dict(self.counts), "storage": self.storage,
+                "modules": sorted({name.split(".")[0] for name in sys.modules})}
+
+    def _take_legacy_data(self) -> None:
+        """After INIT: the legacy stores of Home Assistant's config folder go into the database, once."""
+        if self._database is None or self._data_dir is None or self.init is None:
+            return
+        try:
+            report = startup.take_legacy_data(self._database, Path(self.init.config_dir), self._data_dir)
+        except (OSError, sqlite3.Error) as err:
+            log(f"the import of the legacy data stopped: {type(err).__name__}: {err}")
+            self.storage = {"error": f"{type(err).__name__}: {err}"}
+            return
+        self.storage = report.as_dict()
+        for name in report.names(startup.CHANGED):
+            log(f"{name} changed after its import. The engine ignores the file")
+        for failed in self.storage["failed"]:
+            log(f"{failed['name']} was not imported: {failed['reason']}")
 
     def _command(self, frame: Frame) -> bool:
         try:
@@ -132,6 +158,7 @@ class Engine:
                 return True
             if self.init.contract_version != CONTRACT_VERSION:
                 log(f"the bridge speaks contract version {self.init.contract_version}, and the engine speaks {CONTRACT_VERSION}")
+            self._take_legacy_data()
             return True
         if frame.kind in (Kind.BATCH, Kind.INPUT, Kind.SUBSCRIBE, Kind.UNSUBSCRIBE):
             self.counts["not_handled_yet"] += 1
@@ -178,7 +205,14 @@ def main(argv: list[str] | None = None) -> int:
     if not lock.acquire():
         log(f"another engine holds the lock {lock.path}. One database takes one engine, so this one stops")
         return EXIT_LOCKED
+    database = None
     try:
-        return Engine(stdin_reader(), sink, args.heartbeat_s).run()
+        database = startup.open_database(args.data_dir)
+        return Engine(stdin_reader(), sink, args.heartbeat_s, database, args.data_dir).run()
+    except sqlite3.Error as err:
+        log(f"the database in {args.data_dir} does not open: {type(err).__name__}: {err}")
+        return EXIT_DATABASE
     finally:
+        if database is not None:
+            database.close()
         lock.release()

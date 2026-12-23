@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import queue
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -182,6 +183,60 @@ def test_an_init_frame_is_kept(start, tmp_path) -> None:
     child.send(Kind.INIT, codec.dumps(messages.to_dict(init)))
     child.command(process.INFO_COMMAND, request=1)
     assert child.reply(1).result["init"] is True
+
+
+def _start_with_storage(start, config: Path, data_dir: Path, request: int) -> dict:
+    """One start of the engine on a config folder: its report on the stored data, then a clean stop."""
+    child = start(data_dir=data_dir)
+    child.next(Kind.HELLO)
+    init = messages.Init(config_dir=str(config), data_dir=str(data_dir), contract_version=CONTRACT_VERSION)
+    child.send(Kind.INIT, codec.dumps(messages.to_dict(init)))
+    child.command(process.INFO_COMMAND, request=request)
+    told = child.reply(request).result["storage"]
+    child.send(Kind.SHUTDOWN)
+    assert child.exit_code() == process.EXIT_OK
+    return told
+
+
+def _dump(data_dir: Path) -> str:
+    conn = sqlite3.connect(data_dir / "padspan.db")
+    try:
+        return "\n".join(conn.iterdump())
+    finally:
+        conn.close()
+
+
+def test_the_engine_opens_its_database_at_its_start_and_says_so_before_any_init(start, tmp_path) -> None:
+    child = start()
+    child.command(process.INFO_COMMAND, request=1)
+    assert child.reply(1).result["storage"] is None
+    assert (tmp_path / "data" / "padspan.db").is_file()
+
+
+def test_the_first_start_takes_the_legacy_data_and_reports_it(start, synthetic_config, tmp_path) -> None:
+    told = _start_with_storage(start, synthetic_config, tmp_path / "data", 1)
+    assert len(told["imported"]) == 23 and told["failed"] == [] and told["changed"] == [] and told["healthy"] is True
+    assert "padspan_ha.calibration" in told["imported"] and told["originals_copied"] > 20
+
+
+def test_ten_restarts_and_a_second_import_leave_the_database_unchanged(start, synthetic_config, tmp_path) -> None:
+    data_dir = tmp_path / "data"
+    first = _start_with_storage(start, synthetic_config, data_dir, 1)
+    dump = _dump(data_dir)
+    for n in range(2, 12):
+        told = _start_with_storage(start, synthetic_config, data_dir, n)
+        assert told["imported"] == [] and told["unchanged"] == len(first["imported"]), f"start {n}"
+        assert told["database_id"] == first["database_id"] and told["originals_copied"] == 0
+        assert _dump(data_dir) == dump, f"the database changed at start {n}"
+
+
+def test_a_database_file_that_is_no_database_stops_the_engine_with_exit_code_4(start, tmp_path) -> None:
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    (data_dir / "padspan.db").write_bytes(b"this is no database file, and it is longer than a page header" * 40)
+    child = start(data_dir=data_dir)
+    assert child.exit_code() == process.EXIT_DATABASE
+    assert "does not open" in child.stderr()
 
 
 def test_an_unknown_command_gets_a_reply_that_says_so(start) -> None:
