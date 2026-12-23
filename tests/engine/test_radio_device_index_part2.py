@@ -27,8 +27,11 @@ from unittest.mock import MagicMock
 
 import pytest
 
-import homeassistant.helpers.device_registry as _dr_mod
-from custom_components.padspan_ha.ws_common import RadioDeviceIndex, radio_slug
+from padspan_engine import ha_views
+from padspan_engine.ws_common import RadioDeviceIndex
+
+# The engine's view of Home Assistant's device registry, where the legacy tests took the registry's helper module.
+_dr_mod = ha_views.device_registry
 
 
 class _Dev:
@@ -187,7 +190,7 @@ def test_many_same_named_devices_index_in_linear_time():
     reg = MagicMock()
     reg.devices = {d.id: d for d in devs}
     from unittest.mock import patch
-    import custom_components.padspan_ha.ws_common as WC
+    import padspan_engine.ws_common as WC
     with patch.object(_dr_mod, "async_get", return_value=reg), patch.object(WC, "ha_devices", lambda r: devs):
         idx = RadioDeviceIndex(MagicMock())
         assert idx.resolve("same_name").reason == "ambiguous"

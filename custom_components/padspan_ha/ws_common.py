@@ -69,6 +69,7 @@ from .quiet_errors import note as _quiet_error
 # for this file's own code and for the bridge's other files.
 from .engine.padspan_engine.ws_common import (  # noqa: F401
     NAME_FROM,
+    RadioDeviceIndex,
     RadioMatch,
     _ALL_ADDR_CAP,
     _DATA_SNAPSHOT_CACHE,
@@ -88,6 +89,7 @@ from .engine.padspan_engine.ws_common import (  # noqa: F401
     _is_rpa_addr,
     _is_shelly,
     _norm_mac,
+    _object_history_ttl_s,
     _point_in_polygon,
     _room_from_bounds,
     _shelly_bluetooth_mac,
@@ -113,27 +115,6 @@ _LOG_BUFFER_SIZE = 500
 
 
 
-def _object_history_ttl_s(hass) -> int:
-    """Seconds an unidentified object is kept, from the object_history_days setting.
-
-    Identified/tagged objects never expire, so this only bounds anonymous
-    rotating-MAC churn.  Longer windows are paid for on every live_snapshot
-    poll, which is why this is a small fixed set of choices rather than free
-    input — see the retention note in _build_live_snapshot.
-    """
-    days = _OBJECT_HISTORY_DAYS_DEFAULT
-    try:
-        st = hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
-        if st:
-            raw = st.get("object_history_days")
-            if raw in _OBJECT_HISTORY_DAY_CHOICES:
-                days = raw
-    except Exception:
-        _quiet_error("ws_common:object_history_ttl_s")
-        pass
-    if _low_memory.enabled(hass):
-        days = min(days, _low_memory.LOW_MEM_HISTORY_DAYS)
-    return days * 86400
 
 
 
@@ -696,160 +677,3 @@ def shallow(value: Any) -> Any:
 
 
 
-class RadioDeviceIndex:
-    """Device-registry lookup for BLE radios.
-
-    Built once per pass and queried per radio: the old code walked the whole
-    registry for every radio, and resolving one at a time would do the same.
-    """
-
-    def __init__(self, hass: HomeAssistant) -> None:
-        self._by_slug: dict[str, list] = {}
-        self._by_mac: dict[str, list] = {}
-        self._by_shelly_bt: dict[str, list] = {}   # _shelly_bluetooth_mac
-        # How often the two Shelly rules (0.38.175 and 0.38.176) decided a
-        # radio, read by the snapshot for the opt-in report. Counts only.
-        self.shelly_matched = 0
-        self.area_from_via = 0
-        self._by_id: dict[str, Any] = {}           # area_id_of's via device
-        # Membership by id, beside each list: `dev not in bucket` compared
-        # whole DeviceEntry objects, quadratic in devices sharing a name
-        # (4,000 same-named devices took 1.5 s, on every snapshot build).
-        seen_slug: dict[str, set[int]] = {}
-        seen_mac: dict[str, set[int]] = {}
-        seen_bt: dict[str, set[int]] = {}
-        try:
-            from homeassistant.helpers import device_registry  # noqa: PLC0415
-            devices = ha_devices(device_registry.async_get(hass))
-        except Exception:
-            _quiet_error("ws_common:init")
-            devices = []
-        # Sorted by id so a run is reproducible. Ties are refused rather than
-        # broken, but determinism means the same install answers the same way.
-        for dev in sorted(devices, key=lambda d: str(getattr(d, "id", ""))):
-            if getattr(dev, "id", None):
-                self._by_id[str(dev.id)] = dev
-            for cand in (getattr(dev, "name_by_user", None), getattr(dev, "name", None)):
-                slug = radio_slug(cand)
-                if slug and id(dev) not in seen_slug.setdefault(slug, set()):
-                    seen_slug[slug].add(id(dev))
-                    self._by_slug.setdefault(slug, []).append(dev)
-            shelly = _is_shelly(dev)
-            for conn in (getattr(dev, "connections", None) or set()):
-                try:
-                    mac = _norm_mac(conn[1])
-                except (IndexError, TypeError):
-                    continue
-                if mac and id(dev) not in seen_mac.setdefault(mac, set()):
-                    seen_mac[mac].add(id(dev))
-                    self._by_mac.setdefault(mac, []).append(dev)
-                if shelly and mac and conn[0] == "mac":
-                    bt = _shelly_bluetooth_mac(mac)
-                    if bt and id(dev) not in seen_bt.setdefault(bt, set()):
-                        seen_bt[bt].add(id(dev))
-                        self._by_shelly_bt.setdefault(bt, []).append(dev)
-
-    def parent_of(self, dev: Any) -> Any:
-        """The device a scanner device belongs to, its "via" device, or None.
-        Only a scanner device (see area_id_of): any other device's via device
-        is something else, a hub for one."""
-        if not any(isinstance(c, (tuple, list)) and c and c[0] == "bluetooth" for c in (getattr(dev, "connections", None) or ())):
-            return None
-        return self._by_id.get(str(getattr(dev, "via_device_id", None) or ""))
-
-    def area_id_of(self, dev: Any) -> str | None:
-        """A radio device's area, else the area of the device it belongs to.
-
-        Since 2025.2 Home Assistant files each remote Bluetooth scanner as its
-        own device under the Bluetooth integration, via the device that
-        provides it, and copies that device's area to it only when the
-        scanner's device is set up and has none. A Shelly given its area after
-        its scanner appeared therefore had a scanner with no area, and so no
-        room, until Home Assistant's next start. A scanner device with no area
-        takes its via device's, as that next start would; one with an area of
-        its own keeps it.
-        """
-        area = getattr(dev, "area_id", None)
-        if area:
-            return area
-        # Only a scanner device Home Assistant's Bluetooth integration made
-        # (connections {("bluetooth", <its MAC>)}, via the proxy's device) takes
-        # its via device's area, as HA itself does at setup; any other device
-        # with no area stays without one (the stable review, 2026-10-29: the
-        # rule reached every device with a via device).
-        if not any(isinstance(c, (tuple, list)) and c and c[0] == "bluetooth" for c in (getattr(dev, "connections", None) or ())):
-            return None
-        via = self._by_id.get(str(getattr(dev, "via_device_id", None) or ""))
-        area = (getattr(via, "area_id", None) or None) if via is not None else None
-        if area:
-            self.area_from_via += 1           # for the opt-in report (0.38.176's field signal)
-        return area
-
-    @property
-    def devices_n(self) -> int:
-        return len({id(d) for b in self._by_slug.values() for d in b})
-
-    @property
-    def same_name_max(self) -> int:
-        """The most devices sharing one name (for the opt-in report)."""
-        return max((len(b) for b in self._by_slug.values()), default=0)
-
-    def _result(self, hits: list, reason: str) -> RadioMatch | None:
-        if len(hits) == 1:
-            return RadioMatch(hits[0], reason, [])
-        if len(hits) > 1:
-            return RadioMatch(None, "ambiguous", [_device_label(d) for d in hits])
-        return None
-
-    def resolve(self, source: Any, name: Any = "") -> RadioMatch:
-        """Identify the HA device behind one radio."""
-        # 1. A MAC is the only identifier here that is unique by construction.
-        mac = _norm_mac(source)
-        if mac:
-            found = self._result(self._by_mac.get(mac) or [], "mac")
-            if found:
-                return found
-            # A Shelly's scanner: its Bluetooth MAC, which its device doesn't
-            # list (_shelly_bluetooth_mac). Still a MAC, so still before names.
-            found = self._result(self._by_shelly_bt.get(mac) or [], "mac")
-            if found:
-                self.shelly_matched += 1      # for the opt-in report (0.38.175's field signal)
-                return found
-
-        keys = {k for k in (radio_slug(source), radio_slug(name)) if k}
-        if not keys:
-            return RadioMatch(None, "none", [])
-
-        # 2. The whole name, not part of one. "btproxy_livingroom" matches the
-        #    device of that name and does not match "btproxy".
-        exact: list = []
-        seen: set[int] = set()
-        for key in sorted(keys):
-            for dev in self._by_slug.get(key, []):
-                if id(dev) not in seen:
-                    seen.add(id(dev))
-                    exact.append(dev)
-        found = self._result(exact, "name")
-        if found:
-            return found
-
-        # 3. Last resort: containment, accepted ONLY when it names exactly one
-        #    device. This is what keeps an install working where the device
-        #    name and the scanner source are related but not equal ("Living
-        #    Room Hub BLE Proxy" against "living_room_hub"). Demanding
-        #    uniqueness is what stops a shared prefix claiming three scanners.
-        partial: list = []
-        seen = set()
-        for slug, devs in self._by_slug.items():
-            if len(slug) < _MIN_PARTIAL_LEN:
-                continue
-            if any(slug in k or (len(k) >= _MIN_PARTIAL_LEN and k in slug) for k in keys):
-                for dev in devs:
-                    if id(dev) not in seen:
-                        seen.add(id(dev))
-                        partial.append(dev)
-        found = self._result(partial, "partial")
-        if found:
-            return found
-
-        return RadioMatch(None, "none", [])

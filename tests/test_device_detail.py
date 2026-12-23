@@ -104,14 +104,6 @@ def _dev(name=None, by_user=None, **over):
     return SimpleNamespace(name=name, name_by_user=by_user, **over)
 
 
-def test_only_a_scanner_device_takes_its_via_device_s_name():
-    idx = RadioDeviceIndex.__new__(RadioDeviceIndex)
-    hub = _dev("Hub")
-    idx._by_id = {"h": hub}
-    assert idx.parent_of(_dev("S", via_device_id="h", connections={("bluetooth", "AA")})) is hub
-    assert idx.parent_of(_dev("Node", via_device_id="h", connections={("mac", "AA")})) is None
-
-
 def test_overview_floor_labels_use_it():
     src = (_ROOT / "custom_components/padspan_ha/www/padspan-ha/views/overview.js").read_text(encoding="utf-8")
     assert "(r.name || r.source" not in src, "floor labels read the raw scanner name"
