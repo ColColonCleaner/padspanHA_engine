@@ -4,7 +4,7 @@
   {
    "name": "unit tests of the phase",
    "args": ["-m", "pytest", "-q", "-p", "no:cacheprovider"],
-   "paths": ["tests/test_conversion_checks.py", "tests/test_parity_inventory.py"]
+   "paths": ["tests/test_conversion_checks.py", "tests/test_conversion_closure.py", "tests/test_parity_inventory.py"]
   },
   {
    "name": "undefined names in the tools",

@@ -1,0 +1,4040 @@
+{
+ "counts": {
+  "bound": 165,
+  "hass_object": 7,
+  "pure": 39,
+  "type_only": 0
+ },
+ "modules": {
+  "__init__": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/__init__.py",
+   "hass_object": [
+    "_async_flush_adaptive() takes hass, line 919",
+    "_async_flush_history() takes hass, line 899",
+    "_async_start_live_feeds() takes hass, line 341",
+    "_ensure_deferred_stores() takes hass, line 333",
+    "_ensure_stores() takes hass, line 90",
+    "async_remove_config_entry_device() takes hass, line 941",
+    "async_remove_entry() takes hass, line 970",
+    "async_setup() takes hass, line 405",
+    "async_setup_entry() takes hass, line 664",
+    "async_unload_entry() takes hass, line 984",
+    "hass.data, line 102",
+    "hass.data, line 1021",
+    "hass.data, line 1040",
+    "hass.data, line 1094",
+    "hass.data, line 1127",
+    "hass.data, line 1136",
+    "hass.data, line 1146",
+    "hass.data, line 1156",
+    "hass.data, line 1169",
+    "hass.data, line 1176",
+    "hass.data, line 1181",
+    "hass.data, line 1193",
+    "hass.data, line 1202",
+    "hass.data, line 1214",
+    "hass.data, line 135",
+    "hass.data, line 176",
+    "hass.data, line 204",
+    "hass.data, line 211",
+    "hass.data, line 243",
+    "hass.data, line 261",
+    "hass.data, line 263",
+    "hass.data, line 265",
+    "hass.data, line 276",
+    "hass.data, line 284",
+    "hass.data, line 286",
+    "hass.data, line 288",
+    "hass.data, line 290",
+    "hass.data, line 292",
+    "hass.data, line 294",
+    "hass.data, line 296",
+    "hass.data, line 298",
+    "hass.data, line 300",
+    "hass.data, line 302",
+    "hass.data, line 304",
+    "hass.data, line 306",
+    "hass.data, line 315",
+    "hass.data, line 321",
+    "hass.data, line 323",
+    "hass.data, line 328",
+    "hass.data, line 351",
+    "hass.data, line 407",
+    "hass.data, line 417",
+    "hass.data, line 466",
+    "hass.data, line 467",
+    "hass.data, line 468",
+    "hass.data, line 469",
+    "hass.data, line 487",
+    "hass.data, line 497",
+    "hass.data, line 515",
+    "hass.data, line 516",
+    "hass.data, line 544",
+    "hass.data, line 547",
+    "hass.data, line 552",
+    "hass.data, line 571",
+    "hass.data, line 666",
+    "hass.data, line 686",
+    "hass.data, line 689",
+    "hass.data, line 692",
+    "hass.data, line 706",
+    "hass.data, line 721",
+    "hass.data, line 730",
+    "hass.data, line 733",
+    "hass.data, line 765",
+    "hass.data, line 889",
+    "hass.data, line 901",
+    "hass.data, line 927",
+    "hass.data, line 952",
+    "hass.data, line 955",
+    "hass.data, line 958",
+    "presence_keepalive() takes hass, line 885"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "__init__ -> homeassistant.components.persistent_notification"
+  },
+  "adaptive_curve": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/adaptive_curve.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "adaptive_store": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/adaptive_store.py",
+   "hass_object": [
+    "__init__() takes hass, line 150"
+   ],
+   "third_party": [],
+   "why": "adaptive_store -> homeassistant.core"
+  },
+  "addon_report": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/addon_report.py",
+   "hass_object": [
+    "_c4() takes hass, line 281",
+    "_history_word() takes hass, line 304",
+    "async_note_moved() takes hass, line 251",
+    "hass.data, line 242",
+    "hass.data, line 254",
+    "market() takes hass, line 317",
+    "moved_now() takes hass, line 225",
+    "note_gained() takes hass, line 263",
+    "section() takes hass, line 411"
+   ],
+   "third_party": [],
+   "why": "addon_report -> homeassistant.helpers"
+  },
+  "ai_usage": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ai_usage.py",
+   "hass_object": [
+    "__init__() takes hass, line 314",
+    "_bump() takes hass, line 285",
+    "_check_warning() takes hass, line 502",
+    "_platform() takes hass, line 372",
+    "_settings() takes hass, line 391",
+    "_stop() takes hass, line 440",
+    "_tell_ended() takes hass, line 482",
+    "async_ready() takes hass, line 366",
+    "hass.data, line 359",
+    "hass.data, line 392",
+    "model_of() takes hass, line 378",
+    "note_read() takes hass, line 398",
+    "refused() takes hass, line 462",
+    "summary() takes hass, line 535",
+    "unusable() takes hass, line 446",
+    "usage() takes hass, line 358",
+    "ws_ai_usage_get() takes hass, line 568"
+   ],
+   "third_party": [],
+   "why": "ai_usage -> homeassistant.components"
+  },
+  "ai_wizard": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ai_wizard.py",
+   "hass_object": [
+    "_house_rooms() takes hass, line 817",
+    "after_save() takes hass, line 792",
+    "async_mark() takes hass, line 437",
+    "ensure_area() takes hass, line 768",
+    "facts() takes hass, line 316",
+    "ha_areas() takes hass, line 738",
+    "hass.data, line 286",
+    "hass.data, line 323",
+    "hass.data, line 439",
+    "hass.data, line 866",
+    "hass.data, line 915",
+    "report_env() takes hass, line 360",
+    "setup_state() takes hass, line 283",
+    "ws_ai_wizard_check_claude() takes hass, line 907",
+    "ws_ai_wizard_info() takes hass, line 829",
+    "ws_ai_wizard_mark() takes hass, line 859",
+    "ws_area_add() takes hass, line 940"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ai_wizard -> homeassistant.components"
+  },
+  "alert_link": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/alert_link.py",
+   "hass_object": [
+    "_bump() takes hass, line 149",
+    "_from_outside() takes hass, line 139",
+    "_phone_service() takes hass, line 113",
+    "_settings() takes hass, line 34",
+    "_shut_out() takes hass, line 124",
+    "atlas_page() takes hass, line 38",
+    "carry() takes hass, line 158",
+    "follow_page() takes hass, line 49",
+    "hass.data, line 35",
+    "hass.data, line 54",
+    "hass.data, line 78",
+    "is_up() takes hass, line 94",
+    "notify_entry() takes hass, line 107",
+    "notify_owners() takes hass, line 73",
+    "phone_services() takes hass, line 88"
+   ],
+   "third_party": [],
+   "why": "alert_link -> homeassistant.helpers"
+  },
+  "alert_store": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/alert_store.py",
+   "hass_object": [
+    "__init__() takes hass, line 33",
+    "follow_alert_targets() takes hass, line 70",
+    "hass.data, line 77"
+   ],
+   "third_party": [],
+   "why": "alert_store -> homeassistant.core"
+  },
+  "api": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/api.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "apple_models": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/apple_models.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "area_rename": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/area_rename.py",
+   "hass_object": [
+    "_area_name() takes hass, line 243",
+    "_on_area_updated() takes hass, line 250",
+    "async_rename_room() takes hass, line 177",
+    "async_setup_area_rename() takes hass, line 273",
+    "async_stop_area_rename() takes hass, line 284",
+    "has_room() takes hass, line 150",
+    "hass.data, line 153",
+    "hass.data, line 167",
+    "hass.data, line 184",
+    "hass.data, line 251",
+    "hass.data, line 276",
+    "hass.data, line 285",
+    "uses_room() takes hass, line 163"
+   ],
+   "third_party": [],
+   "why": "area_rename -> homeassistant.core"
+  },
+  "beacon_drift": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/beacon_drift.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "beacon_identity": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/beacon_identity.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "binary_sensor": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/binary_sensor.py",
+   "hass_object": [
+    "__init__() takes hass, line 119",
+    "__init__() takes hass, line 137",
+    "__init__() takes hass, line 85",
+    "async_setup_entry() takes hass, line 27"
+   ],
+   "third_party": [],
+   "why": "binary_sensor -> homeassistant.components.binary_sensor"
+  },
+  "ble_enrichment": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/ble_enrichment.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "bluetooth_live": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/bluetooth_live.py",
+   "hass_object": [
+    "__init__() takes hass, line 374",
+    "async_setup_bluetooth_live() takes hass, line 1237",
+    "esphome_version() takes hass, line 1197",
+    "get_bluetooth_live() takes hass, line 1304",
+    "hass.data, line 1300",
+    "hass.data, line 1305"
+   ],
+   "third_party": [
+    "habluetooth"
+   ],
+   "why": "bluetooth_live -> homeassistant.components"
+  },
+  "bright_import": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/bright_import.py",
+   "hass_object": [
+    "_live() takes hass, line 162",
+    "_live_house3d() takes hass, line 168",
+    "_storage_dir() takes hass, line 100",
+    "async_import() takes hass, line 202",
+    "async_status() takes hass, line 179",
+    "bright_files() takes hass, line 104",
+    "hass.data, line 163",
+    "hass.data, line 275"
+   ],
+   "third_party": [],
+   "why": "bright_import -> homeassistant.core"
+  },
+  "build_info": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/build_info.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "button": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/button.py",
+   "hass_object": [
+    "__init__() takes hass, line 74",
+    "_press_capture_start() takes hass, line 26",
+    "_press_capture_stop() takes hass, line 35",
+    "_press_restart() takes hass, line 22",
+    "async_setup_entry() takes hass, line 93"
+   ],
+   "third_party": [],
+   "why": "button -> homeassistant.components.button"
+  },
+  "c4local_install": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/c4local_install.py",
+   "hass_object": [
+    "_lock() takes hass, line 416",
+    "_os2_versions() takes hass, line 294",
+    "_running() takes hass, line 310",
+    "async_download() takes hass, line 385",
+    "async_install() takes hass, line 420",
+    "async_latest() takes hass, line 365",
+    "async_status() takes hass, line 325",
+    "async_undo() takes hass, line 436",
+    "hass.data, line 417",
+    "ws_c4local_check() takes hass, line 460",
+    "ws_c4local_install() takes hass, line 482",
+    "ws_c4local_status() takes hass, line 452",
+    "ws_c4local_undo() takes hass, line 509"
+   ],
+   "third_party": [
+    "aiohttp",
+    "yarl"
+   ],
+   "why": "c4local_install -> homeassistant.components"
+  },
+  "calibration_store": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/calibration_store.py",
+   "hass_object": [
+    "__init__() takes hass, line 364",
+    "train_in_executor() takes hass, line 50"
+   ],
+   "third_party": [
+    "numpy"
+   ],
+   "why": "calibration_store -> homeassistant.core"
+  },
+  "capture_replay": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/capture_replay.py",
+   "hass_object": [
+    "hass.data, line 137"
+   ],
+   "third_party": [],
+   "why": "capture_replay -> capture_store -> homeassistant.core"
+  },
+  "capture_store": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/capture_store.py",
+   "hass_object": [
+    "__init__() takes hass, line 238",
+    "build_header() takes hass, line 97",
+    "hass.data, line 125"
+   ],
+   "third_party": [],
+   "why": "capture_store -> homeassistant.core"
+  },
+  "cleanup": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/cleanup.py",
+   "hass_object": [
+    "_backup() takes hass, line 325",
+    "_count() takes hass, line 132",
+    "_inputs() takes hass, line 79",
+    "_judged() takes hass, line 238",
+    "_site() takes hass, line 181",
+    "_vs() takes hass, line 66",
+    "async_act() takes hass, line 330",
+    "async_check() takes hass, line 154",
+    "async_evidence() takes hass, line 148",
+    "async_preview() takes hass, line 277",
+    "async_radio_act() takes hass, line 381",
+    "async_radio_preview() takes hass, line 311",
+    "async_undo() takes hass, line 437",
+    "hass.data, line 161",
+    "hass.data, line 177",
+    "hass.data, line 185",
+    "hass.data, line 284",
+    "hass.data, line 347",
+    "hass.data, line 349",
+    "hass.data, line 368",
+    "hass.data, line 394",
+    "hass.data, line 448",
+    "hass.data, line 68",
+    "hass.data, line 84",
+    "one_check() takes hass, line 491",
+    "points_listed() takes hass, line 173",
+    "schedule() takes hass, line 192"
+   ],
+   "third_party": [],
+   "why": "cleanup -> calibration_store -> homeassistant.core"
+  },
+  "cloud": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/cloud.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "config": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/config.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "config_flow": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/config_flow.py",
+   "hass_object": [],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "config_flow -> homeassistant"
+  },
+  "const": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/const.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "coordinator": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/coordinator.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "device_detail": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/device_detail.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": "device_detail -> object_store -> homeassistant.core"
+  },
+  "device_registry": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/device_registry.py",
+   "hass_object": [
+    "__init__() takes hass, line 95"
+   ],
+   "third_party": [],
+   "why": "device_registry -> homeassistant.core"
+  },
+  "device_tables": {
+   "class": "hass_object",
+   "file": "custom_components/padspan_ha/device_tables.py",
+   "hass_object": [
+    "async_load_tables() takes hass, line 135"
+   ],
+   "third_party": [],
+   "why": "async_load_tables() takes hass, line 135"
+  },
+  "device_tracker": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/device_tracker.py",
+   "hass_object": [
+    "_guest_attrs() takes hass, line 374",
+    "_stable_uid_key() takes hass, line 184",
+    "async_setup_entry() takes hass, line 65",
+    "hass.data, line 101",
+    "hass.data, line 196",
+    "hass.data, line 74"
+   ],
+   "third_party": [],
+   "why": "device_tracker -> homeassistant.components.device_tracker"
+  },
+  "diagnostics": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/diagnostics.py",
+   "hass_object": [
+    "async_get_config_entry_diagnostics() takes hass, line 27",
+    "hass.data, line 37"
+   ],
+   "third_party": [],
+   "why": "diagnostics -> homeassistant.config_entries"
+  },
+  "dwell_analytics": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/dwell_analytics.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "emergency_test": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/emergency_test.py",
+   "hass_object": [
+    "__init__() takes hass, line 215",
+    "_async_check_pending() takes hass, line 300",
+    "_async_pending_back() takes hass, line 283",
+    "_bump() takes hass, line 359",
+    "_expand() takes hass, line 115",
+    "_from_default() takes hass, line 154",
+    "_from_groups() takes hass, line 128",
+    "_name() takes hass, line 104",
+    "_on_state_changed() takes hass, line 310",
+    "_switch() takes hass, line 244",
+    "_switch_all() takes hass, line 271",
+    "async_force_off() takes hass, line 429",
+    "async_get_store() takes hass, line 229",
+    "async_member() takes hass, line 440",
+    "async_setup_emergency_test() takes hass, line 321",
+    "async_status() takes hass, line 340",
+    "async_stop_emergency_test() takes hass, line 334",
+    "async_test() takes hass, line 390",
+    "emergency_automations_since() takes hass, line 364",
+    "hass.data, line 190",
+    "hass.data, line 230",
+    "hass.data, line 287",
+    "hass.data, line 311",
+    "hass.data, line 325",
+    "hass.data, line 335",
+    "hass.data, line 394",
+    "hass.data, line 432",
+    "hass.data, line 446",
+    "licensed() takes hass, line 94",
+    "resolve_members() takes hass, line 188",
+    "ws_emergency_force_off() takes hass, line 481",
+    "ws_emergency_member() takes hass, line 493",
+    "ws_emergency_status() takes hass, line 463",
+    "ws_emergency_test() takes hass, line 469"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "emergency_test -> homeassistant.components"
+  },
+  "energy": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/energy.py",
+   "hass_object": [
+    "__init__() takes hass, line 869",
+    "_all_states() takes hass, line 689",
+    "_area_of() takes hass, line 649",
+    "_async_prefs() takes hass, line 617",
+    "_async_samples() takes hass, line 897",
+    "_async_stats() takes hass, line 633",
+    "_async_today() takes hass, line 806",
+    "_async_trace() takes hass, line 758",
+    "_currency() takes hass, line 855",
+    "_day_start() takes hass, line 682",
+    "_map_rooms() takes hass, line 673",
+    "_mem() takes hass, line 862",
+    "_receiver_rooms() takes hass, line 734",
+    "_room_sensors() takes hass, line 740",
+    "_settings() takes hass, line 116",
+    "_sun_below() takes hass, line 850",
+    "allowed() takes hass, line 121",
+    "async_setup_energy() takes hass, line 965",
+    "async_spikes() takes hass, line 989",
+    "async_stop_energy() takes hass, line 978",
+    "async_summary() takes hass, line 908",
+    "async_tick() takes hass, line 947",
+    "async_yesterday() takes hass, line 1035",
+    "away_since() takes hass, line 716",
+    "everyone_out() takes hass, line 729",
+    "hass.data, line 1018",
+    "hass.data, line 117",
+    "hass.data, line 674",
+    "hass.data, line 700",
+    "hass.data, line 736",
+    "hass.data, line 763",
+    "hass.data, line 863",
+    "on() takes hass, line 127",
+    "padspan_person_home() takes hass, line 697",
+    "report() takes hass, line 1086",
+    "ws_energy_get() takes hass, line 1116",
+    "ws_energy_spikes() takes hass, line 1129"
+   ],
+   "third_party": [],
+   "why": "energy -> homeassistant.components"
+  },
+  "entity_identity": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/entity_identity.py",
+   "hass_object": [
+    "hass.data, line 73",
+    "kept_device_info() takes hass, line 30",
+    "pick_uid_key() takes hass, line 77",
+    "registry_ready() takes hass, line 72"
+   ],
+   "third_party": [],
+   "why": "entity_identity -> homeassistant.helpers"
+  },
+  "espresense_mqtt": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/espresense_mqtt.py",
+   "hass_object": [
+    "__init__() takes hass, line 111",
+    "async_setup_espresense_mqtt() takes hass, line 468",
+    "hass.data, line 472"
+   ],
+   "third_party": [],
+   "why": "espresense_mqtt -> homeassistant.components.mqtt"
+  },
+  "fabric_judge": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/fabric_judge.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": "fabric_judge -> heldout -> calibration_store -> homeassistant.core"
+  },
+  "fabric_process": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/fabric_process.py",
+   "hass_object": [
+    "work_in_process() takes hass, line 49"
+   ],
+   "third_party": [],
+   "why": "fabric_process -> fabric_work -> floor_choice -> calibration_store -> homeassistant.core"
+  },
+  "fabric_refresh": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/fabric_refresh.py",
+   "hass_object": [
+    "_count() takes hass, line 274",
+    "_in_executor() takes hass, line 207",
+    "_readings() takes hass, line 187",
+    "floors_on() takes hass, line 86",
+    "hass.data, line 146",
+    "hass.data, line 192",
+    "hass.data, line 237",
+    "hass.data, line 67",
+    "hass.data, line 81",
+    "hass.data, line 87",
+    "learning() takes hass, line 65",
+    "radio() takes hass, line 80",
+    "since() takes hass, line 91",
+    "summary() takes hass, line 300"
+   ],
+   "third_party": [],
+   "why": "fabric_refresh -> robot_beacon_store -> homeassistant.core"
+  },
+  "fabric_store": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/fabric_store.py",
+   "hass_object": [
+    "__init__() takes hass, line 195"
+   ],
+   "third_party": [],
+   "why": "fabric_store -> homeassistant.core"
+  },
+  "fabric_truth": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/fabric_truth.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "fabric_work": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/fabric_work.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": "fabric_work -> floor_choice -> calibration_store -> homeassistant.core"
+  },
+  "fabric_worker": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/fabric_worker.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "findmy": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/findmy.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "flood_latch": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/flood_latch.py",
+   "hass_object": [
+    "_async_ended() takes hass, line 328",
+    "_async_gone() takes hass, line 599",
+    "_async_latch() takes hass, line 149",
+    "_async_renamed() takes hass, line 626",
+    "_async_say() takes hass, line 263",
+    "_cancel_end() takes hass, line 277",
+    "_disabled() takes hass, line 590",
+    "_on_entity_registry_updated() takes hass, line 567",
+    "_on_state_changed() takes hass, line 528",
+    "_schedule_end() takes hass, line 283",
+    "_sensor_gone() takes hass, line 314",
+    "_still_alarming() takes hass, line 305",
+    "async_choice_saved() takes hass, line 726",
+    "async_counted_now() takes hass, line 713",
+    "async_reset_latch() takes hass, line 745",
+    "async_setup_flood_latch() takes hass, line 659",
+    "async_stop_flood_latch() takes hass, line 699",
+    "hass.data, line 160",
+    "hass.data, line 231",
+    "hass.data, line 278",
+    "hass.data, line 292",
+    "hass.data, line 339",
+    "hass.data, line 493",
+    "hass.data, line 539",
+    "hass.data, line 601",
+    "hass.data, line 632",
+    "hass.data, line 662",
+    "hass.data, line 700",
+    "hass.data, line 754",
+    "not_counted() takes hass, line 484",
+    "notice() takes hass, line 223",
+    "panel_latches() takes hass, line 509"
+   ],
+   "third_party": [],
+   "why": "flood_latch -> homeassistant.core"
+  },
+  "floor_choice": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/floor_choice.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": "floor_choice -> calibration_store -> homeassistant.core"
+  },
+  "forensics_store": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/forensics_store.py",
+   "hass_object": [
+    "__init__() takes hass, line 78",
+    "_recording_enabled() takes hass, line 276",
+    "_tick() takes hass, line 304",
+    "async_setup_forensics() takes hass, line 332",
+    "async_stop_forensics() takes hass, line 351",
+    "hass.data, line 286",
+    "hass.data, line 295",
+    "hass.data, line 311",
+    "hass.data, line 341",
+    "hass.data, line 352",
+    "retention_days() takes hass, line 294"
+   ],
+   "third_party": [],
+   "why": "forensics_store -> homeassistant.core"
+  },
+  "geo_bridge": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/geo_bridge.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "guest_tags": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/guest_tags.py",
+   "hass_object": [
+    "__init__() takes hass, line 110",
+    "_async_notify() takes hass, line 352",
+    "_bump() takes hass, line 393",
+    "anyone_guest_home() takes hass, line 489",
+    "async_get_store() takes hass, line 240",
+    "async_poll() takes hass, line 402",
+    "counts_home_present() takes hass, line 481",
+    "enabled() takes hass, line 62",
+    "fire() takes hass, line 374",
+    "hass.data, line 241",
+    "hass.data, line 250",
+    "hass.data, line 444",
+    "hass.data, line 63",
+    "hass.data, line 68",
+    "key_in_active_session() takes hass, line 469",
+    "refresh() takes hass, line 384",
+    "report_buckets() takes hass, line 563",
+    "retention_days() takes hass, line 67",
+    "session_for_object() takes hass, line 457",
+    "snapshot_overlay() takes hass, line 512",
+    "store_if_loaded() takes hass, line 249",
+    "tracker_attributes() takes hass, line 496"
+   ],
+   "third_party": [],
+   "why": "guest_tags -> homeassistant.components.persistent_notification"
+  },
+  "heldout": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/heldout.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": "heldout -> calibration_store -> homeassistant.core"
+  },
+  "house3d_builders": {
+   "class": "hass_object",
+   "file": "custom_components/padspan_ha/house3d_builders.py",
+   "hass_object": [
+    "async_data() takes hass, line 65"
+   ],
+   "third_party": [],
+   "why": "async_data() takes hass, line 65"
+  },
+  "house3d_heights": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/house3d_heights.py",
+   "hass_object": [
+    "async_move_heights() takes hass, line 94",
+    "hass.data, line 103"
+   ],
+   "third_party": [],
+   "why": "house3d_heights -> homeassistant.core"
+  },
+  "house3d_library": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/house3d_library.py",
+   "hass_object": [
+    "flush_pending() takes hass, line 565",
+    "get() takes hass, line 639",
+    "hass.data, line 568",
+    "post() takes hass, line 365",
+    "report() takes hass, line 620",
+    "search() takes hass, line 632",
+    "share() takes hass, line 506",
+    "withdraw_all() takes hass, line 592"
+   ],
+   "third_party": [],
+   "why": "house3d_library -> homeassistant.core"
+  },
+  "house3d_models": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/house3d_models.py",
+   "hass_object": [
+    "async_serve() takes hass, line 333",
+    "register_services() takes hass, line 303",
+    "ws_house3d_models() takes hass, line 347"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "house3d_models -> homeassistant.components"
+  },
+  "house3d_people": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/house3d_people.py",
+   "hass_object": [
+    "_carries() takes hass, line 65",
+    "_on_entity_registry_updated() takes hass, line 48",
+    "async_carries_follow() takes hass, line 72",
+    "async_forget_person() takes hass, line 91",
+    "async_rename_person() takes hass, line 118",
+    "async_setup_house3d_people() takes hass, line 146",
+    "async_stop_house3d_people() takes hass, line 158",
+    "hass.data, line 150",
+    "hass.data, line 159",
+    "hass.data, line 67",
+    "hass.data, line 81"
+   ],
+   "third_party": [],
+   "why": "house3d_people -> homeassistant.core"
+  },
+  "house3d_store": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/house3d_store.py",
+   "hass_object": [
+    "__init__() takes hass, line 150",
+    "async_file_exists() takes hass, line 127",
+    "async_get_store() takes hass, line 978",
+    "async_restore_absent() takes hass, line 744",
+    "async_restore_data() takes hass, line 718",
+    "enabled() takes hass, line 135",
+    "hass.data, line 137",
+    "hass.data, line 763",
+    "hass.data, line 983"
+   ],
+   "third_party": [],
+   "why": "house3d_store -> homeassistant.core"
+  },
+  "house_import": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/house_import.py",
+   "hass_object": [
+    "_house3d_store() takes hass, line 231",
+    "async_house_import() takes hass, line 343",
+    "hass.data, line 347",
+    "register_services() takes hass, line 555"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "house_import -> homeassistant.core"
+  },
+  "ignored_strip": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ignored_strip.py",
+   "hass_object": [
+    "async_strip_ignored() takes hass, line 52",
+    "hass.data, line 60"
+   ],
+   "third_party": [],
+   "why": "ignored_strip -> ws_backup -> homeassistant.components"
+  },
+  "ingest_policy": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/ingest_policy.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "instance": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/instance.py",
+   "hass_object": [
+    "_coordinator() takes hass, line 43",
+    "_heldout_in_use() takes hass, line 60",
+    "async_restart() takes hass, line 129",
+    "calibration_points() takes hass, line 50",
+    "capture_recording() takes hass, line 123",
+    "hass.data, line 125",
+    "hass.data, line 44",
+    "hass.data, line 52",
+    "pinned_drift() takes hass, line 88",
+    "positioning_error() takes hass, line 72",
+    "positioning_rooms_right() takes hass, line 81",
+    "receivers_placed() takes hass, line 105"
+   ],
+   "third_party": [],
+   "why": "instance -> homeassistant.exceptions"
+  },
+  "intents": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/intents.py",
+   "hass_object": [
+    "async_setup_intents() takes hass, line 95"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "intents -> homeassistant.core"
+  },
+  "label_follow": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/label_follow.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "licence": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/licence.py",
+   "hass_object": [
+    "hass.data, line 228",
+    "hass.data, line 354",
+    "hass_addon_allowed() takes hass, line 351",
+    "hass_addon_gate() takes hass, line 366",
+    "hass_addon_or_bright() takes hass, line 359",
+    "hass_tier() takes hass, line 224",
+    "hass_tier_at_least() takes hass, line 233"
+   ],
+   "third_party": [],
+   "why": "licence -> ws_common -> homeassistant.core"
+  },
+  "licence_homes": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/licence_homes.py",
+   "hass_object": [
+    "_post() takes hass, line 145",
+    "call() takes hass, line 126",
+    "hass.data, line 51",
+    "machine_id() takes hass, line 38",
+    "trial_start() takes hass, line 135"
+   ],
+   "third_party": [],
+   "why": "licence_homes -> homeassistant.core"
+  },
+  "light": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/light.py",
+   "hass_object": [
+    "__init__() takes hass, line 56",
+    "async_setup_entry() takes hass, line 23"
+   ],
+   "third_party": [],
+   "why": "light -> homeassistant.components.light"
+  },
+  "lights_follow": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/lights_follow.py",
+   "hass_object": [
+    "_area_entities() takes hass, line 413",
+    "_async_switch_room() takes hass, line 395",
+    "_bump() takes hass, line 336",
+    "_room_names() takes hass, line 446",
+    "_settings() takes hass, line 173",
+    "_state() takes hass, line 271",
+    "_targets() takes hass, line 276",
+    "async_poll() takes hass, line 344",
+    "enabled() takes hass, line 92",
+    "guest_keys() takes hass, line 320",
+    "hass.data, line 348",
+    "hass.data, line 454",
+    "hass.data, line 482",
+    "hass.data, line 500",
+    "is_dark() takes hass, line 298",
+    "lights_state() takes hass, line 291",
+    "status() takes hass, line 478",
+    "ws_lights_follow_get() takes hass, line 515"
+   ],
+   "third_party": [],
+   "why": "lights_follow -> homeassistant.components"
+  },
+  "location_truth": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/location_truth.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": "location_truth -> calibration_store -> homeassistant.core"
+  },
+  "location_truth_store": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/location_truth_store.py",
+   "hass_object": [
+    "__init__() takes hass, line 97",
+    "_action() takes hass, line 239",
+    "async_get_store() takes hass, line 132",
+    "async_health() takes hass, line 256",
+    "hass.data, line 134",
+    "hass.data, line 153"
+   ],
+   "third_party": [],
+   "why": "location_truth_store -> homeassistant.core"
+  },
+  "lost_and_found_store": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/lost_and_found_store.py",
+   "hass_object": [
+    "__init__() takes hass, line 41"
+   ],
+   "third_party": [],
+   "why": "lost_and_found_store -> homeassistant.core"
+  },
+  "low_memory": {
+   "class": "hass_object",
+   "file": "custom_components/padspan_ha/low_memory.py",
+   "hass_object": [
+    "_settings() takes hass, line 44",
+    "ble_age_s() takes hass, line 55",
+    "ble_max_addrs() takes hass, line 69",
+    "enabled() takes hass, line 50",
+    "hass.data, line 45",
+    "history_max() takes hass, line 78",
+    "snapshot_ads() takes hass, line 74"
+   ],
+   "third_party": [],
+   "why": "_settings() takes hass, line 44"
+  },
+  "map_image_view": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/map_image_view.py",
+   "hass_object": [
+    "__init__() takes hass, line 118",
+    "async_register_map_image_view() takes hass, line 152",
+    "hass.data, line 154",
+    "hass.data, line 157",
+    "hass.data, line 89",
+    "signed_image_urls() takes hass, line 83"
+   ],
+   "third_party": [
+    "aiohttp"
+   ],
+   "why": "map_image_view -> homeassistant.components.http"
+  },
+  "maps_store": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/maps_store.py",
+   "hass_object": [
+    "__init__() takes hass, line 171",
+    "legacy_maps_dir_for() takes hass, line 74",
+    "maps_dir_for() takes hass, line 65"
+   ],
+   "third_party": [],
+   "why": "maps_store -> homeassistant.core"
+  },
+  "merge_guard": {
+   "class": "hass_object",
+   "file": "custom_components/padspan_ha/merge_guard.py",
+   "hass_object": [
+    "__init__() takes hass, line 48",
+    "hass.data, line 49"
+   ],
+   "third_party": [],
+   "why": "__init__() takes hass, line 48"
+  },
+  "migrations": {
+   "class": "hass_object",
+   "file": "custom_components/padspan_ha/migrations.py",
+   "hass_object": [
+    "async_run_photo_divorce() takes hass, line 127"
+   ],
+   "third_party": [],
+   "why": "async_run_photo_divorce() takes hass, line 127"
+  },
+  "model_store": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/model_store.py",
+   "hass_object": [
+    "__init__() takes hass, line 378"
+   ],
+   "third_party": [],
+   "why": "model_store -> homeassistant.core"
+  },
+  "motion_reconnects": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/motion_reconnects.py",
+   "hass_object": [
+    "_data() takes hass, line 46",
+    "_on_state_changed() takes hass, line 57",
+    "async_setup_motion_reconnects() takes hass, line 88",
+    "hass.data, line 47",
+    "ws_motion_reconnects() takes hass, line 98"
+   ],
+   "third_party": [],
+   "why": "motion_reconnects -> homeassistant.components"
+  },
+  "movement_store": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/movement_store.py",
+   "hass_object": [
+    "__init__() takes hass, line 41"
+   ],
+   "third_party": [],
+   "why": "movement_store -> homeassistant.core"
+  },
+  "object_store": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/object_store.py",
+   "hass_object": [
+    "__init__() takes hass, line 53"
+   ],
+   "third_party": [],
+   "why": "object_store -> homeassistant.core"
+  },
+  "onboarding": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/onboarding.py",
+   "hass_object": [
+    "async_mark_reported() takes hass, line 140",
+    "hass.data, line 100",
+    "hass.data, line 142",
+    "note_snapshot() takes hass, line 96"
+   ],
+   "third_party": [],
+   "why": "onboarding -> homeassistant.core"
+  },
+  "panel": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/panel.py",
+   "hass_object": [
+    "_register_static() takes hass, line 50",
+    "_register_static_once() takes hass, line 58",
+    "_remove_panels() takes hass, line 92",
+    "async_setup_panel() takes hass, line 108",
+    "hass.data, line 109",
+    "hass.data, line 118",
+    "hass.data, line 140",
+    "hass.data, line 186",
+    "hass.data, line 51",
+    "hass.data, line 99"
+   ],
+   "third_party": [],
+   "why": "panel -> homeassistant.components"
+  },
+  "perf_sampler": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/perf_sampler.py",
+   "hass_object": [
+    "__init__() takes hass, line 1041",
+    "__init__() takes hass, line 895",
+    "_runs_store() takes hass, line 856",
+    "_settling() takes hass, line 301",
+    "_start_runs() takes hass, line 985",
+    "async_ensure_hw() takes hass, line 736",
+    "async_runs_opted_in() takes hass, line 1012",
+    "async_runs_opted_out() takes hass, line 1024",
+    "async_start() takes hass, line 1262",
+    "async_stop() takes hass, line 1282",
+    "cached_cpus() takes hass, line 805",
+    "give_back_window() takes hass, line 282",
+    "hass.data, line 1015",
+    "hass.data, line 1027",
+    "hass.data, line 1265",
+    "hass.data, line 1285",
+    "hass.data, line 264",
+    "hass.data, line 275",
+    "hass.data, line 292",
+    "hass.data, line 308",
+    "hass.data, line 479",
+    "hass.data, line 724",
+    "hass.data, line 747",
+    "hass.data, line 806",
+    "hass.data, line 818",
+    "hass.data, line 827",
+    "hass.data, line 836",
+    "hass.data, line 981",
+    "hass.data, line 988",
+    "hw_class() takes hass, line 721",
+    "note_snapshot_request() takes hass, line 824",
+    "note_view() takes hass, line 813",
+    "padspan_sizes() takes hass, line 472",
+    "record_duration() takes hass, line 322",
+    "reset_window() takes hass, line 290",
+    "run_log() takes hass, line 980",
+    "take_window() takes hass, line 271",
+    "views_on_screen() takes hass, line 834",
+    "window() takes hass, line 263"
+   ],
+   "third_party": [],
+   "why": "perf_sampler -> homeassistant.components"
+  },
+  "phone_report": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/phone_report.py",
+   "hass_object": [
+    "_apps() takes hass, line 299",
+    "_gate_ok() takes hass, line 289",
+    "_people() takes hass, line 339",
+    "checked_section() takes hass, line 1417",
+    "classify() takes hass, line 472",
+    "count() takes hass, line 1094",
+    "give_back_window() takes hass, line 940",
+    "hass.data, line 1229",
+    "hass.data, line 1330",
+    "hass.data, line 483",
+    "hass.data, line 923",
+    "hass.data, line 936",
+    "hass.data, line 948",
+    "hass.data, line 963",
+    "hass.data, line 974",
+    "home() takes hass, line 1085",
+    "note_poll() takes hass, line 1216",
+    "refresh() takes hass, line 1060",
+    "reset_window() takes hass, line 945",
+    "restore() takes hass, line 969",
+    "saved() takes hass, line 960",
+    "section() takes hass, line 1320",
+    "take_window() takes hass, line 930",
+    "window() takes hass, line 922"
+   ],
+   "third_party": [],
+   "why": "phone_report -> homeassistant.helpers"
+  },
+  "pin_tune": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/pin_tune.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "plan_ai": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/plan_ai.py",
+   "hass_object": [
+    "__init__() takes hass, line 1076",
+    "__init__() takes hass, line 212",
+    "__init__() takes hass, line 2915",
+    "_bump() takes hass, line 328",
+    "_bump_once() takes hass, line 2021",
+    "_mark_scale_saved() takes hass, line 1020",
+    "_model_text() takes hass, line 442",
+    "_registry() takes hass, line 427",
+    "_start_job() takes hass, line 4470",
+    "answer_locally() takes hass, line 3257",
+    "async_get_store() takes hass, line 312",
+    "build_on() takes hass, line 1991",
+    "build_switch() takes hass, line 1986",
+    "check_session() takes hass, line 1688",
+    "claude_unchosen() takes hass, line 1976",
+    "count_items() takes hass, line 3199",
+    "count_rooms() takes hass, line 4445",
+    "count_scale_check() takes hass, line 4702",
+    "count_scale_read() takes hass, line 4686",
+    "enabled() takes hass, line 337",
+    "frame_kind() takes hass, line 456",
+    "hass.data, line 1012",
+    "hass.data, line 1022",
+    "hass.data, line 1028",
+    "hass.data, line 1040",
+    "hass.data, line 1646",
+    "hass.data, line 1969",
+    "hass.data, line 1980",
+    "hass.data, line 1987",
+    "hass.data, line 2025",
+    "hass.data, line 2081",
+    "hass.data, line 315",
+    "hass.data, line 3221",
+    "hass.data, line 3251",
+    "hass.data, line 339",
+    "hass.data, line 383",
+    "hass.data, line 384",
+    "hass.data, line 4420",
+    "hass.data, line 4438",
+    "hass.data, line 4472",
+    "hass.data, line 740",
+    "hass.data, line 741",
+    "house_snapshot() takes hass, line 2075",
+    "model_sources() takes hass, line 1956",
+    "note_stop() takes hass, line 2033",
+    "placed_lights() takes hass, line 735",
+    "plan_estimate() takes hass, line 2866",
+    "plan_now() takes hass, line 403",
+    "plans() takes hass, line 377",
+    "plans_moved() takes hass, line 411",
+    "read_again() takes hass, line 4403",
+    "resume_lineup() takes hass, line 3232",
+    "resume_refused() takes hass, line 3183",
+    "resume_rooms() takes hass, line 4488",
+    "rooms_estimate() takes hass, line 3654",
+    "rooms_inputs() takes hass, line 4427",
+    "rooms_resume_refused() takes hass, line 4500",
+    "running() takes hass, line 1011",
+    "settle_rails() takes hass, line 1658",
+    "start() takes hass, line 1641",
+    "start_allowed() takes hass, line 1032",
+    "start_answer() takes hass, line 3246",
+    "start_lineup() takes hass, line 3217",
+    "start_rooms() takes hass, line 4483",
+    "start_scale() takes hass, line 4825",
+    "stop_resolved() takes hass, line 2059",
+    "sweep_abandoned() takes hass, line 3340",
+    "sweep_lineups() takes hass, line 191",
+    "take_scale_gap() takes hass, line 1025",
+    "unlock() takes hass, line 1966",
+    "unsettle_rails() takes hass, line 1676"
+   ],
+   "third_party": [
+    "PIL"
+   ],
+   "why": "plan_ai -> homeassistant.core"
+  },
+  "plan_ai_write": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/plan_ai_write.py",
+   "hass_object": [
+    "_at_side() takes hass, line 1324",
+    "_auto_backup_rooms() takes hass, line 1742",
+    "_backup() takes hass, line 965",
+    "_excluded() takes hass, line 1732",
+    "_fab_record() takes hass, line 1293",
+    "_fitted_to() takes hass, line 826",
+    "_floor_side() takes hass, line 2060",
+    "_house_stores() takes hass, line 613",
+    "_indoor() takes hass, line 184",
+    "_invalidate() takes hass, line 970",
+    "_landed() takes hass, line 859",
+    "_ledger_entry() takes hass, line 797",
+    "_live() takes hass, line 622",
+    "_metre_files_read() takes hass, line 2024",
+    "_metres_fp() takes hass, line 2035",
+    "_points_on() takes hass, line 2004",
+    "_rederive() takes hass, line 748",
+    "_refile_whole() takes hass, line 707",
+    "_repropose() takes hass, line 1719",
+    "_resign() takes hass, line 842",
+    "_room_at() takes hass, line 1311",
+    "_rooms_undo_plan() takes hass, line 1748",
+    "_scale_landed() takes hass, line 2208",
+    "_scale_same() takes hass, line 2311",
+    "_stood() takes hass, line 926",
+    "_stop() takes hass, line 763",
+    "_storey() takes hass, line 670",
+    "_write_entries() takes hass, line 1397",
+    "_write_place() takes hass, line 642",
+    "_write_refile() takes hass, line 687",
+    "_write_room() takes hass, line 1328",
+    "_write_side() takes hass, line 719",
+    "commit() takes hass, line 267",
+    "feet_on() takes hass, line 1919",
+    "hass.data, line 1295",
+    "hass.data, line 1336",
+    "hass.data, line 1650",
+    "hass.data, line 1734",
+    "hass.data, line 1758",
+    "hass.data, line 185",
+    "hass.data, line 1921",
+    "hass.data, line 2048",
+    "hass.data, line 614",
+    "lineup_commit() takes hass, line 979",
+    "lineup_undo() takes hass, line 1167",
+    "rooms_commit() takes hass, line 1533",
+    "rooms_undo() takes hass, line 1779",
+    "rooms_undo_scale() takes hass, line 2339",
+    "scale_check() takes hass, line 2082",
+    "scale_preview() takes hass, line 2098",
+    "scale_replace() takes hass, line 2427",
+    "scale_replace_word() takes hass, line 2526",
+    "scale_save() takes hass, line 2229",
+    "scale_stops() takes hass, line 2072",
+    "scale_undo() takes hass, line 2362",
+    "scale_undo_word() takes hass, line 2327",
+    "settle_lineups() takes hass, line 880",
+    "settle_rooms() takes hass, line 1468",
+    "settle_scale() takes hass, line 2145",
+    "typed_feet() takes hass, line 1925",
+    "undo() takes hass, line 483"
+   ],
+   "third_party": [],
+   "why": "plan_ai_write -> homeassistant.core"
+  },
+  "plan_carry": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/plan_carry.py",
+   "hass_object": [
+    "_forget() takes hass, line 317",
+    "_stores() takes hass, line 108",
+    "_zones() takes hass, line 87",
+    "attach() takes hass, line 95",
+    "carry_apply() takes hass, line 342",
+    "carry_list() takes hass, line 324",
+    "carry_plan() takes hass, line 113",
+    "hass.data, line 109",
+    "hass.data, line 295",
+    "hass.data, line 416",
+    "hass.data, line 428",
+    "hass.data, line 90",
+    "moves_between() takes hass, line 133",
+    "write_moves() takes hass, line 378",
+    "ws_plan_carry_apply() takes hass, line 460",
+    "ws_plan_carry_dismiss() takes hass, line 467",
+    "ws_plan_carry_list() takes hass, line 453"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "plan_carry -> homeassistant.components"
+  },
+  "plan_file_import": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/plan_file_import.py",
+   "hass_object": [],
+   "third_party": [
+    "yaml"
+   ],
+   "why": ""
+  },
+  "plan_geom": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/plan_geom.py",
+   "hass_object": [],
+   "third_party": [
+    "PIL",
+    "numpy"
+   ],
+   "why": ""
+  },
+  "point_labels": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/point_labels.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "power_team": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/power_team.py",
+   "hass_object": [
+    "__init__() takes hass, line 1334",
+    "_stored() takes hass, line 1620",
+    "_woke() takes hass, line 1613",
+    "async_register() takes hass, line 1716",
+    "async_setup_power_teams() takes hass, line 1626",
+    "async_stop_power_teams() takes hass, line 1635",
+    "async_switch() takes hass, line 1592",
+    "hass.data, line 1610",
+    "hass.data, line 1615",
+    "hass.data, line 1622",
+    "hass.data, line 1630",
+    "hass.data, line 1636",
+    "hass.data, line 1678",
+    "manager() takes hass, line 1609",
+    "team_light_of() takes hass, line 1575",
+    "view() takes hass, line 1646",
+    "ws_power_team_sleep() takes hass, line 1696",
+    "ws_power_teams_get() takes hass, line 1662",
+    "ws_power_teams_set() takes hass, line 1668"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "power_team -> homeassistant.components"
+  },
+  "presence_coordinator": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/presence_coordinator.py",
+   "hass_object": [
+    "__init__() takes hass, line 1200",
+    "_address_targets() takes hass, line 688",
+    "_async_notify() takes hass, line 560",
+    "_async_phone_or_entity() takes hass, line 584",
+    "_async_to_address() takes hass, line 698",
+    "_auto_targets() takes hass, line 601",
+    "_house_tz() takes hass, line 924",
+    "_mailboxes() takes hass, line 649",
+    "_members() takes hass, line 635",
+    "_old_pick() takes hass, line 804",
+    "_past_time() takes hass, line 945",
+    "_told_by() takes hass, line 749",
+    "address_route() takes hass, line 711",
+    "address_targets() takes hass, line 667",
+    "async_send_follow_alert() takes hass, line 724",
+    "async_send_follow_notice() takes hass, line 768",
+    "async_send_follow_notify() takes hass, line 813",
+    "async_send_yesterday_home() takes hass, line 1081",
+    "hass.data, line 1090",
+    "hass.data, line 1097",
+    "mqtt_ready() takes hass, line 270",
+    "yesterday_due() takes hass, line 954",
+    "yesterday_link() takes hass, line 976",
+    "yesterday_stamp_on() takes hass, line 964",
+    "yesterday_window() takes hass, line 933"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "presence_coordinator -> homeassistant.components.mqtt"
+  },
+  "presence_rules": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/presence_rules.py",
+   "hass_object": [
+    "_area_registry() takes hass, line 333",
+    "_distance_params() takes hass, line 819",
+    "away_timeout_s() takes hass, line 122",
+    "calc_distance() takes hass, line 828",
+    "device_away_timeout_s() takes hass, line 513",
+    "hass.data, line 129",
+    "hass.data, line 438",
+    "hass.data, line 472",
+    "hass.data, line 821",
+    "home_context() takes hass, line 381",
+    "is_carried() takes hass, line 453",
+    "known_rooms() takes hass, line 302",
+    "person_home() takes hass, line 402",
+    "person_identity() takes hass, line 338",
+    "thing_away_timeout_s() takes hass, line 429"
+   ],
+   "third_party": [],
+   "why": "presence_rules -> homeassistant.helpers"
+  },
+  "private_ble_resolver": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/private_ble_resolver.py",
+   "hass_object": [
+    "__init__() takes hass, line 90",
+    "get_resolver() takes hass, line 600"
+   ],
+   "third_party": [
+    "cryptography"
+   ],
+   "why": "private_ble_resolver -> homeassistant.core"
+  },
+  "pro_invite": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/pro_invite.py",
+   "hass_object": [
+    "_post() takes hass, line 103",
+    "_send_decline() takes hass, line 112",
+    "hass.data, line 113",
+    "hass.data, line 140",
+    "hass.data, line 215",
+    "hass.data, line 79",
+    "store_from_reply() takes hass, line 74",
+    "ws_pro_invite_claim() takes hass, line 132",
+    "ws_pro_invite_decline() takes hass, line 211"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "pro_invite -> homeassistant.components"
+  },
+  "proxy_health": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/proxy_health.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "quiet_errors": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/quiet_errors.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "radio_check": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/radio_check.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": "radio_check -> calibration_store -> homeassistant.core"
+  },
+  "radio_model": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/radio_model.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "rain_wet": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/rain_wet.py",
+   "hass_object": [
+    "_async_note() takes hass, line 97",
+    "_on_state_changed() takes hass, line 113",
+    "async_setup_rain_wet() takes hass, line 126",
+    "async_stop_rain_wet() takes hass, line 141",
+    "hass.data, line 103",
+    "hass.data, line 114",
+    "hass.data, line 130",
+    "hass.data, line 142",
+    "wet_since_for() takes hass, line 89"
+   ],
+   "third_party": [],
+   "why": "rain_wet -> homeassistant.core"
+  },
+  "random_forest": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/random_forest.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "receiver_beacons": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/receiver_beacons.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "report_context": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/report_context.py",
+   "hass_object": [
+    "hass.data, line 50",
+    "install_store() takes hass, line 40",
+    "used_in() takes hass, line 71"
+   ],
+   "third_party": [],
+   "why": "report_context -> homeassistant.components"
+  },
+  "rf_process": {
+   "class": "hass_object",
+   "file": "custom_components/padspan_ha/rf_process.py",
+   "hass_object": [
+    "train_in_process() takes hass, line 43"
+   ],
+   "third_party": [],
+   "why": "train_in_process() takes hass, line 43"
+  },
+  "rf_worker": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/rf_worker.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "ripple": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ripple.py",
+   "hass_object": [
+    "_scan() takes hass, line 97",
+    "active() takes hass, line 73",
+    "enabled() takes hass, line 67",
+    "kinds() takes hass, line 119",
+    "panel_state() takes hass, line 125",
+    "present() takes hass, line 62",
+    "report() takes hass, line 130"
+   ],
+   "third_party": [],
+   "why": "ripple -> homeassistant.helpers"
+  },
+  "robot_beacon": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/robot_beacon.py",
+   "hass_object": [
+    "_block() takes hass, line 3341",
+    "_listen() takes hass, line 169",
+    "_shutdown_job() takes hass, line 175",
+    "_spawn() takes hass, line 192",
+    "_switch_on() takes hass, line 185",
+    "_track_state() takes hass, line 159",
+    "_track_time() takes hass, line 164",
+    "_vs() takes hass, line 3185",
+    "async_act() takes hass, line 3326",
+    "async_seed_reached() takes hass, line 3264",
+    "async_shutdown() takes hass, line 3371",
+    "async_unseed() takes hass, line 3309",
+    "atlas_block() takes hass, line 3366",
+    "clean_owners() takes hass, line 412",
+    "hass.data, line 1383",
+    "hass.data, line 1529",
+    "hass.data, line 188",
+    "hass.data, line 3186",
+    "hass.data, line 417",
+    "note_mapping() takes hass, line 3243",
+    "note_sent() takes hass, line 3232",
+    "status_block() takes hass, line 3361"
+   ],
+   "third_party": [],
+   "why": "robot_beacon -> homeassistant.core"
+  },
+  "robot_beacon_plan": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/robot_beacon_plan.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": "robot_beacon_plan -> subzones -> homeassistant.core"
+  },
+  "robot_beacon_score": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/robot_beacon_score.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": "robot_beacon_score -> subzones -> homeassistant.core"
+  },
+  "robot_beacon_store": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/robot_beacon_store.py",
+   "hass_object": [
+    "__init__() takes hass, line 97",
+    "hass.data, line 266",
+    "hass.data, line 302",
+    "store_for() takes hass, line 264",
+    "versions() takes hass, line 289"
+   ],
+   "third_party": [],
+   "why": "robot_beacon_store -> homeassistant.core"
+  },
+  "robot_beacon_tighten": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/robot_beacon_tighten.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": "robot_beacon_tighten -> subzones -> homeassistant.core"
+  },
+  "robot_dreame": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/robot_dreame.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": "robot_dreame -> homeassistant.exceptions"
+  },
+  "robot_fleet": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/robot_fleet.py",
+   "hass_object": [
+    "_add() takes hass, line 329",
+    "_blank() takes hass, line 303",
+    "_count_size() takes hass, line 275",
+    "_drop() takes hass, line 480",
+    "_forget_history() takes hass, line 396",
+    "_load() takes hass, line 132",
+    "_lock() takes hass, line 293",
+    "_retire() takes hass, line 422",
+    "async_add() takes hass, line 318",
+    "async_after_restore() takes hass, line 525",
+    "async_remove() takes hass, line 440",
+    "async_reset_all() takes hass, line 466",
+    "async_start_all() takes hass, line 171",
+    "backup_stores() takes hass, line 515",
+    "choices() takes hass, line 252",
+    "entries() takes hass, line 113",
+    "first() takes hass, line 88",
+    "fleet_block() takes hass, line 243",
+    "hass.data, line 115",
+    "hass.data, line 125",
+    "hass.data, line 133",
+    "hass.data, line 184",
+    "hass.data, line 233",
+    "hass.data, line 296",
+    "hass.data, line 354",
+    "hass.data, line 453",
+    "hass.data, line 476",
+    "hass.data, line 508",
+    "hass.data, line 531",
+    "hass.data, line 90",
+    "kept_fleet() takes hass, line 504",
+    "known() takes hass, line 153",
+    "loaded() takes hass, line 123",
+    "name_of() takes hass, line 202",
+    "robots() takes hass, line 223",
+    "several() takes hass, line 118",
+    "snapshot_vacuums() takes hass, line 260",
+    "status_now() takes hass, line 228",
+    "stop_all() takes hass, line 182",
+    "store_for() takes hass, line 143",
+    "wrapper() takes hass, line 163"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "robot_fleet -> robot_beacon -> homeassistant.core"
+  },
+  "robot_floors": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/robot_floors.py",
+   "hass_object": [
+    "_still_bytes() takes hass, line 165",
+    "hass.data, line 169",
+    "hass.data, line 208",
+    "hass.data, line 222",
+    "ws_house3d_robot_floors() takes hass, line 182"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "robot_floors -> homeassistant.components"
+  },
+  "robot_furnish": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/robot_furnish.py",
+   "hass_object": [
+    "_dreame() takes hass, line 1168",
+    "_store() takes hass, line 945",
+    "_stores() takes hass, line 1047",
+    "allowed() takes hass, line 951",
+    "any_allowed() takes hass, line 1054",
+    "arrived() takes hass, line 1115",
+    "async_read() takes hass, line 1001",
+    "async_read_all() takes hass, line 1178",
+    "furnish_block() takes hass, line 1088",
+    "hass.data, line 948",
+    "hass.data, line 960",
+    "hass.data, line 971",
+    "robot_map() takes hass, line 1142",
+    "robot_pieces() takes hass, line 1059",
+    "rooms_for() takes hass, line 967"
+   ],
+   "third_party": [
+    "PIL"
+   ],
+   "why": "robot_furnish -> house3d_store -> homeassistant.core"
+  },
+  "robot_ha": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/robot_ha.py",
+   "hass_object": [
+    "__init__() takes hass, line 452",
+    "driver_for_entity() takes hass, line 432",
+    "ha_segments() takes hass, line 246",
+    "profile() takes hass, line 368",
+    "registry() takes hass, line 235",
+    "vacuum_entities() takes hass, line 404"
+   ],
+   "third_party": [],
+   "why": "robot_ha -> homeassistant.exceptions"
+  },
+  "robot_home": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/robot_home.py",
+   "hass_object": [
+    "hass.data, line 421",
+    "note_sent() takes hass, line 418"
+   ],
+   "third_party": [],
+   "why": "robot_home -> robot_beacon -> homeassistant.core"
+  },
+  "robot_lineup": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/robot_lineup.py",
+   "hass_object": [
+    "_empty_floors() takes hass, line 81",
+    "_floors_with_rooms() takes hass, line 77",
+    "_free() takes hass, line 158",
+    "_read() takes hass, line 142",
+    "_rooms_flat() takes hass, line 60",
+    "_saved() takes hass, line 173",
+    "async_after_mapping() takes hass, line 285",
+    "async_lineup() takes hass, line 185",
+    "async_link() takes hass, line 220",
+    "async_make_floor() takes hass, line 233",
+    "async_undo() takes hass, line 253",
+    "hass.data, line 61",
+    "hass.data, line 68",
+    "hass.data, line 84",
+    "house_floors() takes hass, line 65",
+    "status_of() takes hass, line 319"
+   ],
+   "third_party": [],
+   "why": "robot_lineup -> robot_beacon -> homeassistant.core"
+  },
+  "robot_names": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/robot_names.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": "robot_names -> robot_ha -> homeassistant.exceptions"
+  },
+  "robot_presets": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/robot_presets.py",
+   "hass_object": [],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "robot_presets -> presence_rules -> homeassistant.helpers"
+  },
+  "robot_progress": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/robot_progress.py",
+   "hass_object": [
+    "_progress() takes hass, line 126",
+    "_reached_m2() takes hass, line 77",
+    "hass.data, line 81",
+    "hass.data, line 93",
+    "progress() takes hass, line 117",
+    "target_m2() takes hass, line 86"
+   ],
+   "third_party": [],
+   "why": "robot_progress -> robot_beacon_store -> homeassistant.core"
+  },
+  "robot_signal": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/robot_signal.py",
+   "hass_object": [
+    "__init__() takes hass, line 46",
+    "start() takes hass, line 153"
+   ],
+   "third_party": [],
+   "why": "robot_signal -> vacuum_sampler -> homeassistant.components"
+  },
+  "robot_tighten": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/robot_tighten.py",
+   "hass_object": [
+    "__init__() takes hass, line 77",
+    "_inputs() takes hass, line 224",
+    "_rooms_flat() takes hass, line 133",
+    "active() takes hass, line 363",
+    "async_after_records() takes hass, line 344",
+    "async_fabric_changed() takes hass, line 352",
+    "async_rebuild() takes hass, line 234",
+    "async_rollback() takes hass, line 206",
+    "async_set() takes hass, line 161",
+    "async_status() takes hass, line 288",
+    "async_undo() takes hass, line 178",
+    "hass.data, line 104",
+    "hass.data, line 129",
+    "hass.data, line 134",
+    "hass.data, line 148",
+    "hass.data, line 164",
+    "hass.data, line 190",
+    "hass.data, line 294",
+    "hass.data, line 356",
+    "hass.data, line 358",
+    "hass.data, line 365",
+    "note_applied() takes hass, line 372",
+    "note_room_floor() takes hass, line 377",
+    "on_start() takes hass, line 330",
+    "refresh() takes hass, line 143",
+    "room_floor_on() takes hass, line 128",
+    "store_for() takes hass, line 103"
+   ],
+   "third_party": [],
+   "why": "robot_tighten -> homeassistant.helpers.storage"
+  },
+  "robot_valetudo_names": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/robot_valetudo_names.py",
+   "hass_object": [
+    "_rooms_flat() takes hass, line 92",
+    "hass.data, line 93"
+   ],
+   "third_party": [],
+   "why": "robot_valetudo_names -> robot_dreame -> homeassistant.exceptions"
+  },
+  "robot_zones": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/robot_zones.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": "robot_zones -> homeassistant.exceptions"
+  },
+  "room_walk": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/room_walk.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "roomplan_import": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/roomplan_import.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "safe_store": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/safe_store.py",
+   "hass_object": [
+    "__init__() takes hass, line 86",
+    "wrap_store() takes hass, line 244"
+   ],
+   "third_party": [],
+   "why": "safe_store -> homeassistant.core"
+  },
+  "scan_correct": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/scan_correct.py",
+   "hass_object": [
+    "_apply_place() takes hass, line 1990",
+    "_bearing() takes hass, line 821",
+    "_candidates() takes hass, line 751",
+    "_corners() takes hass, line 1271",
+    "_correctable() takes hass, line 908",
+    "_invalidate() takes hass, line 2261",
+    "_joint() takes hass, line 1497",
+    "_load_more() takes hass, line 1977",
+    "_moves() takes hass, line 1798",
+    "_picked() takes hass, line 952",
+    "_prepare() takes hass, line 1583",
+    "_prepare_hand() takes hass, line 1419",
+    "_put_back() takes hass, line 1951",
+    "_report() takes hass, line 2089",
+    "_robovac_maps() takes hass, line 1020",
+    "_save() takes hass, line 1936",
+    "_size() takes hass, line 892",
+    "_stores() takes hass, line 691",
+    "_undo_info() takes hass, line 1824",
+    "apply() takes hass, line 2118",
+    "candidates() takes hass, line 740",
+    "floor_maps() takes hass, line 1036",
+    "hass.data, line 692",
+    "map_ident() takes hass, line 1296",
+    "preview() takes hass, line 1714",
+    "undo() takes hass, line 2216",
+    "ws_scan_correct_apply() takes hass, line 2303",
+    "ws_scan_correct_hide_note() takes hass, line 2330",
+    "ws_scan_correct_preview() takes hass, line 2287",
+    "ws_scan_correct_undo() takes hass, line 2318"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "scan_correct -> homeassistant.components"
+  },
+  "screens": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/screens.py",
+   "hass_object": [
+    "_bump() takes hass, line 73",
+    "_count_sent() takes hass, line 78",
+    "_screens() takes hass, line 69",
+    "enabled() takes hass, line 63",
+    "hass.data, line 65",
+    "hass.data, line 70",
+    "listed() takes hass, line 86",
+    "register_services() takes hass, line 246",
+    "register_ws() takes hass, line 239",
+    "send() takes hass, line 103",
+    "ws_screens_command() takes hass, line 210",
+    "ws_screens_join() takes hass, line 149",
+    "ws_screens_list() takes hass, line 197",
+    "ws_screens_update() takes hass, line 180"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "screens -> homeassistant.components"
+  },
+  "sensor": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/sensor.py",
+   "hass_object": [
+    "__init__() takes hass, line 227",
+    "__init__() takes hass, line 633",
+    "_stable_uid_key() takes hass, line 270",
+    "async_setup_entry() takes hass, line 82",
+    "hass.data, line 116",
+    "hass.data, line 205",
+    "hass.data, line 282",
+    "hass.data, line 87"
+   ],
+   "third_party": [],
+   "why": "sensor -> homeassistant.components.sensor"
+  },
+  "server_http": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/server_http.py",
+   "hass_object": [
+    "request() takes hass, line 47"
+   ],
+   "third_party": [],
+   "why": "server_http -> homeassistant.core"
+  },
+  "settings_store": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/settings_store.py",
+   "hass_object": [
+    "__init__() takes hass, line 798"
+   ],
+   "third_party": [],
+   "why": "settings_store -> homeassistant.core"
+  },
+  "setup_checks": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/setup_checks.py",
+   "hass_object": [
+    "hass.data, line 192",
+    "hass.data, line 205",
+    "hass.data, line 246",
+    "hass.data, line 251",
+    "hass.data, line 307",
+    "house3d_pieces() takes hass, line 189",
+    "setup_tips() takes hass, line 197",
+    "ws_rooms_overlap() takes hass, line 262",
+    "ws_setup_phones() takes hass, line 304",
+    "ws_setup_tips() takes hass, line 238"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "setup_checks -> homeassistant.components"
+  },
+  "sh3d_import": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/sh3d_import.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "shared_beacons": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/shared_beacons.py",
+   "hass_object": [
+    "_carry() takes hass, line 186",
+    "_move_alert() takes hass, line 320",
+    "_move_all() takes hass, line 206",
+    "_move_follow() takes hass, line 308",
+    "_move_guest() takes hass, line 283",
+    "_move_keys() takes hass, line 270",
+    "_move_last_place() takes hass, line 297",
+    "_move_name() takes hass, line 227",
+    "_move_pin() takes hass, line 243",
+    "_name_on() takes hass, line 222",
+    "_save() takes hass, line 83",
+    "after_restore() takes hass, line 113",
+    "async_shared_beacons() takes hass, line 63",
+    "async_tell_apart() takes hass, line 158",
+    "hass.data, line 100",
+    "hass.data, line 116",
+    "hass.data, line 137",
+    "hass.data, line 164",
+    "hass.data, line 189",
+    "hass.data, line 223",
+    "hass.data, line 228",
+    "hass.data, line 244",
+    "hass.data, line 271",
+    "hass.data, line 299",
+    "hass.data, line 309",
+    "hass.data, line 321",
+    "hass.data, line 67",
+    "hass.data, line 85",
+    "hass.data, line 93",
+    "is_shared_id() takes hass, line 91",
+    "moved_keys() takes hass, line 97",
+    "own_names() takes hass, line 131",
+    "pinned_keys() takes hass, line 104"
+   ],
+   "third_party": [],
+   "why": "shared_beacons -> homeassistant.core"
+  },
+  "signal_evidence": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/signal_evidence.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": "signal_evidence -> calibration_store -> homeassistant.core"
+  },
+  "signal_locator": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/signal_locator.py",
+   "hass_object": [
+    "__init__() takes hass, line 111",
+    "__init__() takes hass, line 123"
+   ],
+   "third_party": [],
+   "why": "signal_locator -> robot_beacon -> homeassistant.core"
+  },
+  "signal_map": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/signal_map.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "snapshot_builder": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/snapshot_builder.py",
+   "hass_object": [
+    "_apple_on() takes hass, line 705",
+    "_build_live_snapshot() takes hass, line 999",
+    "_enrich_advertisements() takes hass, line 4624",
+    "_enrich_adverts() takes hass, line 814",
+    "_findmy_bridge() takes hass, line 101",
+    "_findmy_step() takes hass, line 403",
+    "_finish_held() takes hass, line 4445",
+    "_held_adverts_answer() takes hass, line 4545",
+    "_hold_adverts() takes hass, line 853",
+    "_label_follow_step() takes hass, line 356",
+    "_label_links() takes hass, line 299",
+    "_label_links_save() takes hass, line 318",
+    "_live_snapshot() takes hass, line 523",
+    "_prune_lost_and_found_strangers() takes hass, line 4342",
+    "_radio_says_for() takes hass, line 722",
+    "_scale_on() takes hass, line 4394",
+    "_screen_snapshot() takes hass, line 514",
+    "ensure_ads_enriched() takes hass, line 4636",
+    "hass.data, line 104",
+    "hass.data, line 1080",
+    "hass.data, line 1098",
+    "hass.data, line 1131",
+    "hass.data, line 1273",
+    "hass.data, line 1676",
+    "hass.data, line 1914",
+    "hass.data, line 1923",
+    "hass.data, line 1997",
+    "hass.data, line 2000",
+    "hass.data, line 2061",
+    "hass.data, line 2143",
+    "hass.data, line 2147",
+    "hass.data, line 2150",
+    "hass.data, line 2365",
+    "hass.data, line 2705",
+    "hass.data, line 302",
+    "hass.data, line 3060",
+    "hass.data, line 321",
+    "hass.data, line 3451",
+    "hass.data, line 3499",
+    "hass.data, line 3501",
+    "hass.data, line 3548",
+    "hass.data, line 364",
+    "hass.data, line 3902",
+    "hass.data, line 4108",
+    "hass.data, line 4149",
+    "hass.data, line 4173",
+    "hass.data, line 4220",
+    "hass.data, line 423",
+    "hass.data, line 4290",
+    "hass.data, line 4349",
+    "hass.data, line 4395",
+    "hass.data, line 4449",
+    "hass.data, line 4484",
+    "hass.data, line 4517",
+    "hass.data, line 4550",
+    "hass.data, line 4639",
+    "hass.data, line 4686",
+    "hass.data, line 4729",
+    "hass.data, line 4730",
+    "hass.data, line 4763",
+    "hass.data, line 4765",
+    "hass.data, line 4768",
+    "hass.data, line 4781",
+    "hass.data, line 4789",
+    "hass.data, line 4823",
+    "hass.data, line 4832",
+    "hass.data, line 4882",
+    "hass.data, line 4883",
+    "hass.data, line 4909",
+    "hass.data, line 4953",
+    "hass.data, line 506",
+    "hass.data, line 517",
+    "hass.data, line 535",
+    "hass.data, line 707",
+    "hass.data, line 835",
+    "hass.data, line 862",
+    "held_adverts() takes hass, line 4536",
+    "held_for_report() takes hass, line 4512",
+    "held_objects() takes hass, line 4473",
+    "screen_snapshot_age_s() takes hass, line 499",
+    "snapshot_ttl_s() takes hass, line 4399",
+    "ws_adverts_held() takes hass, line 4602",
+    "ws_live_snapshot() takes hass, line 4649",
+    "ws_objects_held() takes hass, line 4611"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "snapshot_builder -> homeassistant.components"
+  },
+  "solve_geometry": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/solve_geometry.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "starter_house": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/starter_house.py",
+   "hass_object": [
+    "_devices_per_area() takes hass, line 161",
+    "async_make() takes hass, line 199",
+    "facts() takes hass, line 183",
+    "hass.data, line 156",
+    "hass.data, line 186",
+    "hass.data, line 205",
+    "house_floors() takes hass, line 144"
+   ],
+   "third_party": [],
+   "why": "starter_house -> homeassistant.core"
+  },
+  "still_watch": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/still_watch.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "subzones": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/subzones.py",
+   "hass_object": [
+    "__init__() takes hass, line 366",
+    "async_get_store() takes hass, line 418",
+    "async_setup_entities() takes hass, line 436",
+    "current() takes hass, line 311",
+    "enabled() takes hass, line 71",
+    "get_monitor() takes hass, line 340",
+    "hass.data, line 316",
+    "hass.data, line 341",
+    "hass.data, line 421",
+    "hass.data, line 441",
+    "hass.data, line 451",
+    "hass.data, line 73"
+   ],
+   "third_party": [],
+   "why": "subzones -> homeassistant.core"
+  },
+  "tag_integration": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/tag_integration.py",
+   "hass_object": [
+    "__init__() takes hass, line 81",
+    "_ha_tag_name() takes hass, line 48",
+    "hass.data, line 69"
+   ],
+   "third_party": [],
+   "why": "tag_integration -> homeassistant.components.tag"
+  },
+  "tasmota_ble": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/tasmota_ble.py",
+   "hass_object": [
+    "__init__() takes hass, line 86",
+    "async_setup_tasmota_ble() takes hass, line 237",
+    "hass.data, line 242",
+    "hass.data, line 246"
+   ],
+   "third_party": [],
+   "why": "tasmota_ble -> homeassistant.components.mqtt"
+  },
+  "telemetry": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/telemetry.py",
+   "hass_object": [
+    "_counters_store() takes hass, line 2867",
+    "_days_since_report() takes hass, line 4549",
+    "_give_back_windows() takes hass, line 3028",
+    "_ha_tz() takes hass, line 2768",
+    "_history_days() takes hass, line 3165",
+    "_hw_payload() takes hass, line 3116",
+    "_padspan_device_ids() takes hass, line 3284",
+    "_persist_counters() takes hass, line 2879",
+    "_take_counters() takes hass, line 2967",
+    "_take_windows() takes hass, line 2985",
+    "_window_start() takes hass, line 2797",
+    "ai_task_word() takes hass, line 2154",
+    "async_restore_counters() takes hass, line 2939",
+    "async_send_removed() takes hass, line 4687",
+    "async_setup_telemetry() takes hass, line 4759",
+    "async_stop_telemetry() takes hass, line 4806",
+    "build_payload() takes hass, line 3342",
+    "bump() takes hass, line 2670",
+    "enabled() takes hass, line 2636",
+    "ensure_hw() takes hass, line 4582",
+    "ensure_install_id() takes hass, line 4532",
+    "ensure_plan_ai() takes hass, line 4594",
+    "ensure_snapshot() takes hass, line 4559",
+    "hass.data, line 2155",
+    "hass.data, line 2637",
+    "hass.data, line 2678",
+    "hass.data, line 2718",
+    "hass.data, line 2741",
+    "hass.data, line 2798",
+    "hass.data, line 2812",
+    "hass.data, line 2868",
+    "hass.data, line 2893",
+    "hass.data, line 2940",
+    "hass.data, line 2969",
+    "hass.data, line 3044",
+    "hass.data, line 3047",
+    "hass.data, line 3346",
+    "hass.data, line 4258",
+    "hass.data, line 4534",
+    "hass.data, line 4551",
+    "hass.data, line 4599",
+    "hass.data, line 4622",
+    "hass.data, line 4694",
+    "hass.data, line 4722",
+    "hass.data, line 4723",
+    "hass.data, line 4724",
+    "hass.data, line 4725",
+    "hass.data, line 4726",
+    "hass.data, line 4727",
+    "hass.data, line 4766",
+    "hass.data, line 4796",
+    "hass.data, line 4807",
+    "note_screen() takes hass, line 2734",
+    "note_screen_minute() takes hass, line 2805",
+    "note_screen_word() takes hass, line 2713",
+    "power_teams_report() takes hass, line 1720",
+    "reset_windows() takes hass, line 4719",
+    "send_now() takes hass, line 4607"
+   ],
+   "third_party": [],
+   "why": "telemetry -> homeassistant.const"
+  },
+  "tell": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/tell.py",
+   "hass_object": [
+    "__init__() takes hass, line 178",
+    "_area_id() takes hass, line 246",
+    "_area_names() takes hass, line 383",
+    "_async_deliver() takes hass, line 511",
+    "_async_deliver_waiting() takes hass, line 537",
+    "_async_in_turn() takes hass, line 530",
+    "_async_phone() takes hass, line 491",
+    "_async_speak() takes hass, line 477",
+    "_async_within() takes hass, line 501",
+    "_bump() takes hass, line 164",
+    "_now_view() takes hass, line 558",
+    "_phone_device() takes hass, line 253",
+    "_platform() takes hass, line 240",
+    "_settings() takes hass, line 133",
+    "_speaker() takes hass, line 350",
+    "allowed() takes hass, line 142",
+    "async_clear() takes hass, line 221",
+    "async_get_store() takes hass, line 212",
+    "async_poll() takes hass, line 565",
+    "enabled() takes hass, line 160",
+    "hass.data, line 213",
+    "hass.data, line 226",
+    "hass.data, line 560",
+    "hass.data, line 647",
+    "hass.data, line 652",
+    "hass.data, line 716",
+    "hass.data, line 720",
+    "person_place() takes hass, line 264",
+    "phone_of() takes hass, line 400",
+    "place() takes hass, line 415",
+    "places() takes hass, line 444",
+    "speaking_rooms() takes hass, line 389",
+    "switched_on() takes hass, line 138",
+    "tts_entity() takes hass, line 339",
+    "ws_tell_cancel() takes hass, line 766",
+    "ws_tell_room() takes hass, line 690",
+    "ws_tell_send() takes hass, line 627",
+    "ws_tell_status() takes hass, line 745"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "tell -> homeassistant.components"
+  },
+  "tester": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/tester.py",
+   "hass_object": [
+    "_gate() takes hass, line 447",
+    "_post() takes hass, line 404",
+    "_settings() takes hass, line 129",
+    "_wled_devices() takes hass, line 206",
+    "_wled_outputs() takes hass, line 214",
+    "build_body() takes hass, line 370",
+    "hass.data, line 130",
+    "hass.data, line 138",
+    "hass.data, line 218",
+    "hass.data, line 393",
+    "lines_from_report() takes hass, line 233",
+    "preview() takes hass, line 457",
+    "record() takes hass, line 136",
+    "setup_lines() takes hass, line 284",
+    "sign_up() takes hass, line 473",
+    "status() takes hass, line 435",
+    "withdraw() takes hass, line 508"
+   ],
+   "third_party": [],
+   "why": "tester -> homeassistant.core"
+  },
+  "tips": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/tips.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "traceback_store": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/traceback_store.py",
+   "hass_object": [
+    "__init__() takes hass, line 81"
+   ],
+   "third_party": [],
+   "why": "traceback_store -> homeassistant.core"
+  },
+  "trial_end": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/trial_end.py",
+   "hass_object": [
+    "async_used() takes hass, line 199",
+    "hass.data, line 202",
+    "ws_trial_end_used() takes hass, line 244"
+   ],
+   "third_party": [],
+   "why": "trial_end -> homeassistant.components"
+  },
+  "tx_scale": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/tx_scale.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "tx_strength": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/tx_strength.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "update_check": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/update_check.py",
+   "hass_object": [
+    "_bring_back_kept_addons() takes hass, line 394",
+    "_check() takes hass, line 157",
+    "_enabled() takes hass, line 60",
+    "_keep_answer() takes hass, line 249",
+    "_keep_offers() takes hass, line 75",
+    "_keep_tips() takes hass, line 93",
+    "_revalidate_license() takes hass, line 205",
+    "_run_if_due() takes hass, line 439",
+    "_tester_line() takes hass, line 113",
+    "_update_how() takes hass, line 152",
+    "async_setup_update_check() takes hass, line 457",
+    "async_stop_update_check() takes hass, line 480",
+    "hass.data, line 116",
+    "hass.data, line 176",
+    "hass.data, line 186",
+    "hass.data, line 188",
+    "hass.data, line 221",
+    "hass.data, line 443",
+    "hass.data, line 462",
+    "hass.data, line 481",
+    "hass.data, line 61",
+    "hass.data, line 77",
+    "hass.data, line 95"
+   ],
+   "third_party": [],
+   "why": "update_check -> homeassistant.components.persistent_notification"
+  },
+  "util": {
+   "class": "hass_object",
+   "file": "custom_components/padspan_ha/util.py",
+   "hass_object": [
+    "async_check_address() takes hass, line 108"
+   ],
+   "third_party": [],
+   "why": "async_check_address() takes hass, line 108"
+  },
+  "vacation_mode": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/vacation_mode.py",
+   "hass_object": [
+    "__init__() takes hass, line 1486",
+    "_async_end_trip() takes hass, line 1304",
+    "_async_fetch_history() takes hass, line 530",
+    "_async_preview_build() takes hass, line 1389",
+    "_async_refresh_pattern_if_stale() takes hass, line 850",
+    "_async_tick() takes hass, line 1510",
+    "_count_rule_once_a_day() takes hass, line 1281",
+    "_dark_now() takes hass, line 1206",
+    "_eligible_entity_ids() takes hass, line 575",
+    "_platform_of() takes hass, line 569",
+    "_sun_times() takes hass, line 1194",
+    "announce() takes hass, line 1234",
+    "async_notify_turned_off() takes hass, line 808",
+    "async_preview() takes hass, line 1417",
+    "async_setup_vacation_mode() takes hass, line 1628",
+    "async_stop_vacation_mode() takes hass, line 1649",
+    "eligible_lights() takes hass, line 1375",
+    "hass.data, line 1257",
+    "hass.data, line 1282",
+    "hass.data, line 1396",
+    "hass.data, line 1412",
+    "hass.data, line 1413",
+    "hass.data, line 1426",
+    "hass.data, line 1513",
+    "hass.data, line 1638",
+    "hass.data, line 1650",
+    "hass.data, line 616",
+    "refresh_status() takes hass, line 1271",
+    "someone_home() takes hass, line 1172",
+    "status_attributes() takes hass, line 1245",
+    "who_from_connection() takes hass, line 775"
+   ],
+   "third_party": [],
+   "why": "vacation_mode -> homeassistant.components.persistent_notification"
+  },
+  "vacuum_findings": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/vacuum_findings.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": "vacuum_findings -> calibration_store -> homeassistant.core"
+  },
+  "vacuum_import": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/vacuum_import.py",
+   "hass_object": [
+    "__init__() takes hass, line 1057",
+    "camera_image() takes hass, line 1370",
+    "count_event() takes hass, line 508",
+    "count_event_daily() takes hass, line 516",
+    "fetch_url_json() takes hass, line 1419",
+    "hass.data, line 1009",
+    "hass.data, line 1356",
+    "hass.data, line 1381",
+    "hass.data, line 1476",
+    "hass.data, line 1484",
+    "licensed() takes hass, line 105",
+    "live_position() takes hass, line 1481",
+    "read_link_map() takes hass, line 1395",
+    "robot_count() takes hass, line 493",
+    "robot_count_daily() takes hass, line 500",
+    "room_of() takes hass, line 1006",
+    "room_of() takes hass, line 1471",
+    "tag_samples() takes hass, line 1351"
+   ],
+   "third_party": [
+    "PIL",
+    "aiohttp"
+   ],
+   "why": "vacuum_import -> homeassistant.components.camera"
+  },
+  "vacuum_moving": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/vacuum_moving.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": "vacuum_moving -> subzones -> homeassistant.core"
+  },
+  "vacuum_run": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/vacuum_run.py",
+   "hass_object": [
+    "__init__() takes hass, line 1020",
+    "__init__() takes hass, line 1282",
+    "__init__() takes hass, line 813",
+    "async_shutdown_run() takes hass, line 1989",
+    "calibration_points() takes hass, line 1223",
+    "driver_for() takes hass, line 1204",
+    "engine() takes hass, line 1972",
+    "engine_now() takes hass, line 1984",
+    "frame_moved() takes hass, line 426",
+    "hass.data, line 1226",
+    "hass.data, line 1343",
+    "hass.data, line 1385",
+    "hass.data, line 1417",
+    "hass.data, line 1952",
+    "hass.data, line 1975",
+    "hass.data, line 1986",
+    "hass.data, line 1992",
+    "hass.data, line 441",
+    "hass.data, line 778",
+    "robot_call() takes hass, line 245",
+    "robot_wifi_snapshot() takes hass, line 1939",
+    "tag_heard() takes hass, line 764"
+   ],
+   "third_party": [
+    "aiohttp"
+   ],
+   "why": "vacuum_run -> homeassistant.helpers.aiohttp_client"
+  },
+  "vacuum_sampler": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/vacuum_sampler.py",
+   "hass_object": [
+    "__init__() takes hass, line 48"
+   ],
+   "third_party": [
+    "habluetooth"
+   ],
+   "why": "vacuum_sampler -> homeassistant.components"
+  },
+  "vacuum_use": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/vacuum_use.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": "vacuum_use -> calibration_store -> homeassistant.core"
+  },
+  "websocket": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/websocket.py",
+   "hass_object": [
+    "async_register_websockets() takes hass, line 313",
+    "hass.data, line 1007",
+    "hass.data, line 1036",
+    "hass.data, line 1109",
+    "hass.data, line 1123",
+    "hass.data, line 1225",
+    "hass.data, line 645",
+    "hass.data, line 671",
+    "hass.data, line 699",
+    "hass.data, line 714",
+    "hass.data, line 734",
+    "hass.data, line 755",
+    "hass.data, line 784",
+    "hass.data, line 901",
+    "hass.data, line 921",
+    "hass.data, line 934",
+    "hass.data, line 956",
+    "hass.data, line 980",
+    "ws_flood_reset() takes hass, line 1083",
+    "ws_insights_get() takes hass, line 998",
+    "ws_integration_reload() takes hass, line 867",
+    "ws_logs_get() takes hass, line 1178",
+    "ws_lost_and_found_forget() takes hass, line 931",
+    "ws_lost_and_found_get() takes hass, line 917",
+    "ws_model_get() takes hass, line 663",
+    "ws_model_update() takes hass, line 753",
+    "ws_movement_history_get() takes hass, line 898",
+    "ws_room_height_set() takes hass, line 779",
+    "ws_status() takes hass, line 643",
+    "ws_suspend_databases() takes hass, line 1107",
+    "ws_tags_status() takes hass, line 1214",
+    "ws_traceback_get() takes hass, line 953",
+    "ws_traceback_objects() takes hass, line 977",
+    "ws_unsuspend_databases() takes hass, line 1121",
+    "ws_vacation_lights() takes hass, line 1068",
+    "ws_vacation_log_get() takes hass, line 1030",
+    "ws_vacation_preview() takes hass, line 1051",
+    "ws_version() takes hass, line 654"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "websocket -> homeassistant.components"
+  },
+  "wled_exact": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/wled_exact.py",
+   "hass_object": [
+    "__init__() takes hass, line 113",
+    "__init__() takes hass, line 379",
+    "_aim() takes hass, line 355",
+    "_answer() takes hass, line 842",
+    "_apply() takes hass, line 601",
+    "_boot_time() takes hass, line 1099",
+    "_capture() takes hass, line 1582",
+    "_catch_up() takes hass, line 1127",
+    "_cfg_write() takes hass, line 1271",
+    "_exact_record() takes hass, line 256",
+    "_gate() takes hass, line 1500",
+    "_has_main() takes hass, line 225",
+    "_identify() takes hass, line 179",
+    "_lapsed_team_follows() takes hass, line 993",
+    "_late_check() takes hass, line 767",
+    "_later() takes hass, line 92",
+    "_master_bri() takes hass, line 306",
+    "_master_light() takes hass, line 291",
+    "_maybe_check_setup() takes hass, line 578",
+    "_outside_change() takes hass, line 1016",
+    "_plain_call() takes hass, line 821",
+    "_plain_calls() takes hass, line 924",
+    "_plain_targets() takes hass, line 880",
+    "_post_all() takes hass, line 538",
+    "_public() takes hass, line 1485",
+    "_put_sync_back() takes hass, line 1285",
+    "_refresh_listener() takes hass, line 1154",
+    "_report() takes hass, line 323",
+    "_runs() takes hass, line 268",
+    "_schedule_late() takes hass, line 729",
+    "_schedule_retry() takes hass, line 747",
+    "_service_entities() takes hass, line 1850",
+    "_shown_bri() takes hass, line 363",
+    "_store() takes hass, line 158",
+    "_submit() takes hass, line 831",
+    "_team_of_entity() takes hass, line 274",
+    "_team_wants() takes hass, line 851",
+    "_teams() takes hass, line 235",
+    "_worker() takes hass, line 482",
+    "async_get_store() takes hass, line 162",
+    "async_give_back_all() takes hass, line 1428",
+    "async_power() takes hass, line 946",
+    "async_register_services() takes hass, line 1878",
+    "async_setup_wled_exact() takes hass, line 1184",
+    "async_stop_wled_exact() takes hass, line 1199",
+    "device_lights() takes hass, line 205",
+    "hass.data, line 1002",
+    "hass.data, line 1155",
+    "hass.data, line 1186",
+    "hass.data, line 1200",
+    "hass.data, line 1419",
+    "hass.data, line 159",
+    "hass.data, line 166",
+    "hass.data, line 172",
+    "hass.data, line 1731",
+    "hass.data, line 236",
+    "hass.data, line 483",
+    "hass.data, line 928",
+    "hass.data, line 985",
+    "is_exact_entity() takes hass, line 280",
+    "on_state_change() takes hass, line 968",
+    "padspan_team_of() takes hass, line 247",
+    "switch_to_padspan() takes hass, line 1310",
+    "switch_to_wled() takes hass, line 1400",
+    "team_of() takes hass, line 240",
+    "undo_switch() takes hass, line 1389",
+    "ws_wled_exact_list() takes hass, line 1518",
+    "ws_wled_exact_set() takes hass, line 1665",
+    "ws_wled_look_get() takes hass, line 1549",
+    "ws_wled_look_remember() takes hass, line 1598",
+    "ws_wled_look_use_history() takes hass, line 1642",
+    "ws_wled_power() takes hass, line 1822",
+    "ws_wled_team_mode() takes hass, line 1722"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "wled_exact -> homeassistant.components"
+  },
+  "wled_look": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/wled_look.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "ws_adaptive": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_adaptive.py",
+   "hass_object": [
+    "hass.data, line 23",
+    "hass.data, line 25",
+    "hass.data, line 40",
+    "hass.data, line 77",
+    "ws_adaptive_fingerprints_get() takes hass, line 33",
+    "ws_adaptive_reset() takes hass, line 75",
+    "ws_adaptive_status_get() takes hass, line 21"
+   ],
+   "third_party": [],
+   "why": "ws_adaptive -> homeassistant.components"
+  },
+  "ws_backup": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_backup.py",
+   "hass_object": [
+    "_auto_backup() takes hass, line 149",
+    "_backup_exists() takes hass, line 138",
+    "_backups_lock() takes hass, line 95",
+    "_load_backups() takes hass, line 80",
+    "_save_backups() takes hass, line 88",
+    "_store_lock() takes hass, line 106",
+    "hass.data, line 103",
+    "hass.data, line 117",
+    "hass.data, line 181",
+    "hass.data, line 242",
+    "hass.data, line 474",
+    "hass.data, line 502",
+    "hass.data, line 511",
+    "hass.data, line 520",
+    "hass.data, line 531",
+    "hass.data, line 546",
+    "hass.data, line 560",
+    "hass.data, line 719",
+    "hass.data, line 725",
+    "hass.data, line 772",
+    "hass.data, line 773",
+    "ws_store_backup_create() takes hass, line 229",
+    "ws_store_backup_delete() takes hass, line 795",
+    "ws_store_backup_list() takes hass, line 357",
+    "ws_store_backup_restore() takes hass, line 382"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_backup -> homeassistant.components"
+  },
+  "ws_bright_import": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_bright_import.py",
+   "hass_object": [
+    "ws_bright_import() takes hass, line 34",
+    "ws_bright_import_status() takes hass, line 26"
+   ],
+   "third_party": [],
+   "why": "ws_bright_import -> homeassistant.components"
+  },
+  "ws_calibration": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_calibration.py",
+   "hass_object": [
+    "_get_cal_store() takes hass, line 193",
+    "_heldout() takes hass, line 285",
+    "_note_points_seen() takes hass, line 468",
+    "_pins() takes hass, line 238",
+    "_room_walk_on() takes hass, line 340",
+    "_unpinned() takes hass, line 252",
+    "hass.data, line 112",
+    "hass.data, line 199",
+    "hass.data, line 244",
+    "hass.data, line 279",
+    "hass.data, line 288",
+    "hass.data, line 341",
+    "hass.data, line 391",
+    "hass.data, line 410",
+    "hass.data, line 473",
+    "hass.data, line 551",
+    "hass.data, line 568",
+    "hass.data, line 57",
+    "hass.data, line 61",
+    "hass.data, line 747",
+    "ws_calibration_beacon_profiles() takes hass, line 767",
+    "ws_calibration_clear() takes hass, line 487",
+    "ws_calibration_clear_map() takes hass, line 513",
+    "ws_calibration_compute_model() takes hass, line 560",
+    "ws_calibration_delete_point() takes hass, line 457",
+    "ws_calibration_get() takes hass, line 213",
+    "ws_calibration_health_check() takes hass, line 45",
+    "ws_calibration_relearn_radio() takes hass, line 679",
+    "ws_calibration_retrain_rf() takes hass, line 586",
+    "ws_calibration_room_walk_preview() takes hass, line 353",
+    "ws_calibration_room_walk_remove() takes hass, line 442",
+    "ws_calibration_room_walk_save() takes hass, line 378",
+    "ws_calibration_save_point() takes hass, line 306",
+    "ws_calibration_swap_radio() takes hass, line 612",
+    "ws_calibration_unpinned_auto_remove() takes hass, line 261",
+    "ws_object_evict() takes hass, line 540"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_calibration -> homeassistant.components"
+  },
+  "ws_capture": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_capture.py",
+   "hass_object": [
+    "_capture_store() takes hass, line 25",
+    "_require_admin() takes hass, line 336",
+    "async_start_capture() takes hass, line 39",
+    "hass.data, line 28",
+    "hass.data, line 56",
+    "hass.data, line 77",
+    "register_services() takes hass, line 346",
+    "ws_capture_delete() takes hass, line 248",
+    "ws_capture_get() takes hass, line 223",
+    "ws_capture_list() takes hass, line 204",
+    "ws_capture_mark() takes hass, line 185",
+    "ws_capture_replay() takes hass, line 266",
+    "ws_capture_start() takes hass, line 131",
+    "ws_capture_status() takes hass, line 163",
+    "ws_capture_stop() takes hass, line 147"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_capture -> homeassistant.components"
+  },
+  "ws_cleanup": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_cleanup.py",
+   "hass_object": [
+    "_gate() takes hass, line 32",
+    "ws_cleanup_act() takes hass, line 74",
+    "ws_cleanup_get() takes hass, line 50",
+    "ws_cleanup_preview() takes hass, line 64",
+    "ws_cleanup_radio_act() takes hass, line 87",
+    "ws_cleanup_undo() takes hass, line 99"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_cleanup -> homeassistant.components"
+  },
+  "ws_common": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_common.py",
+   "hass_object": [
+    "__init__() takes hass, line 878",
+    "_gated() takes hass, line 352",
+    "_get_settings() takes hass, line 190",
+    "_invalidate_snapshot_cache() takes hass, line 478",
+    "_object_history_ttl_s() takes hass, line 101",
+    "_padspan_pro_active() takes hass, line 414",
+    "_pro_expiry_state() takes hass, line 367",
+    "_store_file_written() takes hass, line 579",
+    "_tier_at_least() takes hass, line 431",
+    "enhanced_security_on() takes hass, line 328",
+    "hass.data, line 111",
+    "hass.data, line 205",
+    "hass.data, line 330",
+    "hass.data, line 378",
+    "hass.data, line 485",
+    "require_admin_if_enhanced() takes hass, line 335"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_common -> homeassistant.core"
+  },
+  "ws_companion": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_companion.py",
+   "hass_object": [
+    "_link_phone_keys() takes hass, line 232",
+    "_phone_canonical_ids() takes hass, line 122",
+    "companion_phones() takes hass, line 88",
+    "hass.data, line 1063",
+    "hass.data, line 1080",
+    "hass.data, line 1090",
+    "hass.data, line 252",
+    "hass.data, line 436",
+    "hass.data, line 698",
+    "hass.data, line 738",
+    "hass.data, line 905",
+    "hass.data, line 943",
+    "mobile_app_notify_service() takes hass, line 152",
+    "ws_companion_discover() takes hass, line 302",
+    "ws_companion_follow() takes hass, line 865",
+    "ws_companion_unfollow() takes hass, line 1055",
+    "ws_my_apple_devices() takes hass, line 267"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_companion -> homeassistant.components"
+  },
+  "ws_devices": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_devices.py",
+   "hass_object": [
+    "hass.data, line 116",
+    "hass.data, line 124",
+    "hass.data, line 151",
+    "hass.data, line 175",
+    "hass.data, line 200",
+    "hass.data, line 253",
+    "hass.data, line 298",
+    "hass.data, line 39",
+    "hass.data, line 409",
+    "hass.data, line 57",
+    "hass.data, line 58",
+    "hass.data, line 85",
+    "ws_device_registry_add_identity() takes hass, line 148",
+    "ws_device_registry_delete() takes hass, line 172",
+    "ws_device_registry_label_set() takes hass, line 113",
+    "ws_device_registry_list() takes hass, line 36",
+    "ws_device_registry_merge() takes hass, line 82",
+    "ws_device_registry_migrate() takes hass, line 54",
+    "ws_espresense_companion_import() takes hass, line 190"
+   ],
+   "third_party": [
+    "aiohttp",
+    "voluptuous"
+   ],
+   "why": "ws_devices -> homeassistant.components"
+  },
+  "ws_diagnostics": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_diagnostics.py",
+   "hass_object": [
+    "geometry_critics() takes hass, line 415",
+    "hass.data, line 123",
+    "hass.data, line 124",
+    "hass.data, line 242",
+    "hass.data, line 418",
+    "hass.data, line 440",
+    "hass.data, line 441",
+    "hass.data, line 61",
+    "hass.data, line 646",
+    "hass.data, line 81",
+    "ws_auto_diagnostics() takes hass, line 55",
+    "ws_ha_entities_audit() takes hass, line 1004",
+    "ws_location_health() takes hass, line 618",
+    "ws_positioning_diag() takes hass, line 121",
+    "ws_propagation_health() takes hass, line 229",
+    "ws_quiet_errors() takes hass, line 1168",
+    "ws_system_critics() takes hass, line 626"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_diagnostics -> homeassistant.components"
+  },
+  "ws_fabric": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_fabric.py",
+   "hass_object": [
+    "_redraw_plan_pins() takes hass, line 552",
+    "async_write_measured_transform() takes hass, line 1187",
+    "hass.data, line 1001",
+    "hass.data, line 1002",
+    "hass.data, line 1003",
+    "hass.data, line 1052",
+    "hass.data, line 1079",
+    "hass.data, line 109",
+    "hass.data, line 1106",
+    "hass.data, line 1133",
+    "hass.data, line 1164",
+    "hass.data, line 1199",
+    "hass.data, line 1223",
+    "hass.data, line 1230",
+    "hass.data, line 1239",
+    "hass.data, line 1280",
+    "hass.data, line 1281",
+    "hass.data, line 1293",
+    "hass.data, line 1328",
+    "hass.data, line 1329",
+    "hass.data, line 1330",
+    "hass.data, line 1331",
+    "hass.data, line 1466",
+    "hass.data, line 152",
+    "hass.data, line 1567",
+    "hass.data, line 1578",
+    "hass.data, line 1602",
+    "hass.data, line 1605",
+    "hass.data, line 1617",
+    "hass.data, line 1630",
+    "hass.data, line 1647",
+    "hass.data, line 1648",
+    "hass.data, line 1677",
+    "hass.data, line 1678",
+    "hass.data, line 1694",
+    "hass.data, line 1695",
+    "hass.data, line 1729",
+    "hass.data, line 1830",
+    "hass.data, line 1874",
+    "hass.data, line 1880",
+    "hass.data, line 1937",
+    "hass.data, line 1942",
+    "hass.data, line 221",
+    "hass.data, line 250",
+    "hass.data, line 292",
+    "hass.data, line 336",
+    "hass.data, line 374",
+    "hass.data, line 388",
+    "hass.data, line 414",
+    "hass.data, line 465",
+    "hass.data, line 493",
+    "hass.data, line 535",
+    "hass.data, line 560",
+    "hass.data, line 662",
+    "hass.data, line 727",
+    "hass.data, line 753",
+    "hass.data, line 789",
+    "hass.data, line 803",
+    "hass.data, line 804",
+    "hass.data, line 842",
+    "hass.data, line 843",
+    "hass.data, line 920",
+    "hass.data, line 921",
+    "hass.data, line 922",
+    "ws_fabric_beacon_height_set() takes hass, line 329",
+    "ws_fabric_beacon_position_set() takes hass, line 290",
+    "ws_fabric_beacon_remove() takes hass, line 361",
+    "ws_fabric_correct_room() takes hass, line 775",
+    "ws_fabric_floor_elevations_set() takes hass, line 746",
+    "ws_fabric_health() takes hass, line 1325",
+    "ws_fabric_light_height_set() takes hass, line 207",
+    "ws_fabric_light_position_set() takes hass, line 142",
+    "ws_fabric_light_remove() takes hass, line 245",
+    "ws_fabric_map_reanchor() takes hass, line 1269",
+    "ws_fabric_map_transform_set() takes hass, line 1155",
+    "ws_fabric_open_edges_apply() takes hass, line 1127",
+    "ws_fabric_reset_spatial() takes hass, line 1923",
+    "ws_fabric_resync() takes hass, line 1868",
+    "ws_fabric_rf_barrier_rails_stamp() takes hass, line 1100",
+    "ws_fabric_rf_barrier_remove() takes hass, line 1077",
+    "ws_fabric_rf_barrier_set() takes hass, line 1046",
+    "ws_fabric_room_add() takes hass, line 412",
+    "ws_fabric_room_remove() takes hass, line 455",
+    "ws_fabric_rooms_merge() takes hass, line 831",
+    "ws_fabric_rooms_reconcile() takes hass, line 986",
+    "ws_fabric_scanner_position_set() takes hass, line 533",
+    "ws_fabric_scanner_remove() takes hass, line 107",
+    "ws_fabric_scanner_z_set() takes hass, line 725",
+    "ws_fabric_sync_mode_set() takes hass, line 491",
+    "ws_fabric_truth_candidates() takes hass, line 896",
+    "ws_receivers_to_rooms() takes hass, line 652"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_fabric -> homeassistant.components"
+  },
+  "ws_factory_reset": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_factory_reset.py",
+   "hass_object": [
+    "hass.data, line 108",
+    "ws_factory_reset() takes hass, line 63"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_factory_reset -> homeassistant.components"
+  },
+  "ws_floorplan_import": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_floorplan_import.py",
+   "hass_object": [
+    "hass.data, line 99",
+    "ws_floorplan_import_roomplan() takes hass, line 92",
+    "ws_floorplan_import_sh3d() takes hass, line 46"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_floorplan_import -> homeassistant.components"
+  },
+  "ws_follow": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_follow.py",
+   "hass_object": [
+    "hass.data, line 100",
+    "hass.data, line 103",
+    "hass.data, line 116",
+    "hass.data, line 136",
+    "hass.data, line 141",
+    "hass.data, line 171",
+    "hass.data, line 214",
+    "hass.data, line 232",
+    "hass.data, line 45",
+    "hass.data, line 74",
+    "ws_area_delete() takes hass, line 157",
+    "ws_entity_delete() takes hass, line 194",
+    "ws_follow_alert_delete() takes hass, line 129",
+    "ws_follow_alert_get() takes hass, line 71",
+    "ws_follow_alert_save() takes hass, line 88",
+    "ws_room_tag_purge_missing() takes hass, line 212",
+    "ws_room_tags() takes hass, line 34"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_follow -> homeassistant.components"
+  },
+  "ws_forensics": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_forensics.py",
+   "hass_object": [
+    "hass.data, line 171",
+    "hass.data, line 194",
+    "hass.data, line 256",
+    "hass.data, line 416",
+    "hass.data, line 488",
+    "hass.data, line 500",
+    "hass.data, line 58",
+    "ws_forensics_clear() takes hass, line 496",
+    "ws_forensics_license_activate() takes hass, line 248",
+    "ws_forensics_license_reveal() takes hass, line 163",
+    "ws_forensics_query() takes hass, line 40",
+    "ws_forensics_stats() takes hass, line 484",
+    "ws_licence_homes() takes hass, line 191",
+    "ws_trial_start() takes hass, line 400"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_forensics -> homeassistant.components"
+  },
+  "ws_guests": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_guests.py",
+   "hass_object": [
+    "_bump() takes hass, line 35",
+    "_objects() takes hass, line 44",
+    "_on_or_refuse() takes hass, line 100",
+    "hass.data, line 120",
+    "ws_guest_session_end() takes hass, line 232",
+    "ws_guest_session_forget() takes hass, line 252",
+    "ws_guest_session_start() takes hass, line 171",
+    "ws_guest_session_update() takes hass, line 200",
+    "ws_guest_tag_mark() takes hass, line 110",
+    "ws_guest_tag_unmark() takes hass, line 140",
+    "ws_guests_get() takes hass, line 64",
+    "ws_guests_here() takes hass, line 268"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_guests -> homeassistant.components"
+  },
+  "ws_house3d": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_house3d.py",
+   "hass_object": [
+    "_heights_back() takes hass, line 259",
+    "_loaded() takes hass, line 71",
+    "hass.data, line 263",
+    "ws_house3d_clear() takes hass, line 160",
+    "ws_house3d_edit() takes hass, line 219",
+    "ws_house3d_get() takes hass, line 82"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_house3d -> homeassistant.components"
+  },
+  "ws_house3d_import": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_house3d_import.py",
+   "hass_object": [
+    "hass.data, line 489",
+    "hass.data, line 613",
+    "scan_pieces() takes hass, line 485",
+    "ws_house3d_import_preview() takes hass, line 589"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_house3d_import -> homeassistant.components"
+  },
+  "ws_house3d_library": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_house3d_library.py",
+   "hass_object": [
+    "_open() takes hass, line 46",
+    "_send_waiting() takes hass, line 69",
+    "_store() takes hass, line 61",
+    "hass.data, line 42",
+    "library_on() takes hass, line 40",
+    "ws_house3d_library_get() takes hass, line 104",
+    "ws_house3d_library_report() takes hass, line 124",
+    "ws_house3d_library_search() takes hass, line 86",
+    "ws_house3d_library_share() takes hass, line 145",
+    "ws_house3d_library_withdraw() takes hass, line 167",
+    "ws_house3d_terms_accept() takes hass, line 188"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_house3d_library -> homeassistant.components"
+  },
+  "ws_house3d_photo": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_house3d_photo.py",
+   "hass_object": [
+    "_ask_once() takes hass, line 807",
+    "_away_until() takes hass, line 903",
+    "_bump() takes hass, line 1022",
+    "_entity_ready() takes hass, line 199",
+    "_media_dir() takes hass, line 723",
+    "_platform() takes hass, line 140",
+    "_probe() takes hass, line 931",
+    "_read_furniture() takes hass, line 1057",
+    "_remembered_away() takes hass, line 907",
+    "_server_url() takes hass, line 917",
+    "_state_of() takes hass, line 194",
+    "ai_task() takes hass, line 151",
+    "ask() takes hass, line 783",
+    "ask_ai() takes hass, line 962",
+    "hass.data, line 1132",
+    "hass.data, line 165",
+    "hass.data, line 813",
+    "hass.data, line 904",
+    "ws_house3d_from_photo() takes hass, line 1121"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_house3d_photo -> homeassistant.components"
+  },
+  "ws_house3d_stairs": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_house3d_stairs.py",
+   "hass_object": [
+    "_bump() takes hass, line 289",
+    "_plans() takes hass, line 254",
+    "_refused() takes hass, line 271",
+    "hass.data, line 256",
+    "hass.data, line 257",
+    "hass.data, line 279",
+    "hass.data, line 329",
+    "hass.data, line 330",
+    "ws_house3d_stairs_plans() takes hass, line 301",
+    "ws_house3d_stairs_read() takes hass, line 319"
+   ],
+   "third_party": [
+    "PIL",
+    "voluptuous"
+   ],
+   "why": "ws_house3d_stairs -> homeassistant.components"
+  },
+  "ws_irk": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_irk.py",
+   "hass_object": [
+    "_follow_key() takes hass, line 131",
+    "_irk_capture_devices() takes hass, line 418",
+    "_live_matches() takes hass, line 45",
+    "_live_rpas() takes hass, line 29",
+    "_looks_like_a_beacon_uuid() takes hass, line 53",
+    "hass.data, line 224",
+    "hass.data, line 594",
+    "ws_irk_add() takes hass, line 172",
+    "ws_irk_auto_detect() takes hass, line 473",
+    "ws_irk_remove() takes hass, line 591",
+    "ws_irk_validate() takes hass, line 311",
+    "ws_private_ble_add_irk() takes hass, line 621",
+    "ws_private_ble_delete_irk() takes hass, line 821",
+    "ws_private_ble_status() takes hass, line 95"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_irk -> homeassistant.components"
+  },
+  "ws_maps": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_maps.py",
+   "hass_object": [
+    "_forget_placement() takes hass, line 635",
+    "_image_urls() takes hass, line 68",
+    "_note_map_deleted() takes hass, line 643",
+    "async_add_blank_floor() takes hass, line 254",
+    "hass.data, line 1021",
+    "hass.data, line 1083",
+    "hass.data, line 1102",
+    "hass.data, line 1112",
+    "hass.data, line 117",
+    "hass.data, line 1231",
+    "hass.data, line 181",
+    "hass.data, line 237",
+    "hass.data, line 290",
+    "hass.data, line 318",
+    "hass.data, line 352",
+    "hass.data, line 418",
+    "hass.data, line 436",
+    "hass.data, line 471",
+    "hass.data, line 498",
+    "hass.data, line 504",
+    "hass.data, line 53",
+    "hass.data, line 552",
+    "hass.data, line 583",
+    "hass.data, line 590",
+    "hass.data, line 601",
+    "hass.data, line 616",
+    "hass.data, line 638",
+    "hass.data, line 653",
+    "hass.data, line 681",
+    "hass.data, line 697",
+    "hass.data, line 849",
+    "hass.data, line 85",
+    "hass.data, line 907",
+    "hass.data, line 971",
+    "hass.data, line 977",
+    "ws_maps_blank_create() takes hass, line 232",
+    "ws_maps_delete() takes hass, line 571",
+    "ws_maps_delete_migrate() takes hass, line 673",
+    "ws_maps_fit_suggest() takes hass, line 1017",
+    "ws_maps_image_urls() takes hass, line 79",
+    "ws_maps_list() takes hass, line 50",
+    "ws_maps_replace_image() takes hass, line 496",
+    "ws_maps_revert_extend() takes hass, line 969",
+    "ws_maps_scale_measure() takes hass, line 175",
+    "ws_maps_scale_nudge_end() takes hass, line 316",
+    "ws_maps_scan_create() takes hass, line 1072",
+    "ws_maps_starter_house() takes hass, line 285",
+    "ws_maps_update() takes hass, line 340",
+    "ws_maps_upload() takes hass, line 111"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_maps -> homeassistant.components"
+  },
+  "ws_notify": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_notify.py",
+   "hass_object": [
+    "ws_notify_services_list() takes hass, line 29",
+    "ws_notify_test() takes hass, line 141"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_notify -> homeassistant.components"
+  },
+  "ws_objects": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_objects.py",
+   "hass_object": [
+    "_name_links_root() takes hass, line 508",
+    "_name_links_saved() takes hass, line 515",
+    "hass.data, line 107",
+    "hass.data, line 198",
+    "hass.data, line 258",
+    "hass.data, line 297",
+    "hass.data, line 330",
+    "hass.data, line 350",
+    "hass.data, line 367",
+    "hass.data, line 373",
+    "hass.data, line 452",
+    "hass.data, line 499",
+    "hass.data, line 501",
+    "hass.data, line 557",
+    "hass.data, line 599",
+    "hass.data, line 60",
+    "ws_device_how_known() takes hass, line 554",
+    "ws_findmy_unlink() takes hass, line 477",
+    "ws_label_link_answer() takes hass, line 524",
+    "ws_label_link_hint_off() takes hass, line 580",
+    "ws_label_link_undo() takes hass, line 565",
+    "ws_object_label_delete() takes hass, line 256",
+    "ws_object_label_list() takes hass, line 365",
+    "ws_object_label_set() takes hass, line 45",
+    "ws_object_names() takes hass, line 448",
+    "ws_objects_clear_history() takes hass, line 591"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_objects -> homeassistant.components"
+  },
+  "ws_occupancy": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_occupancy.py",
+   "hass_object": [
+    "_companion_owners() takes hass, line 185",
+    "_entity_area_name() takes hass, line 91",
+    "_known_people() takes hass, line 132",
+    "_seen_objects() takes hass, line 163",
+    "_sensor_room() takes hass, line 120",
+    "_sensor_rooms() takes hass, line 391",
+    "compute_occupancy_estimate() takes hass, line 506",
+    "hass.data, line 511",
+    "hass.data, line 520",
+    "hass.data, line 528",
+    "hass.data, line 547",
+    "hass.data, line 716",
+    "ws_occupancy_estimate() takes hass, line 699",
+    "ws_occupancy_train() takes hass, line 714"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_occupancy -> homeassistant.components"
+  },
+  "ws_plan_ai": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_plan_ai.py",
+   "hass_object": [
+    "_ai_info() takes hass, line 126",
+    "_anthropic_set_up() takes hass, line 508",
+    "_areas() takes hass, line 937",
+    "_build_refused() takes hass, line 470",
+    "_candidates() takes hass, line 488",
+    "_floors() takes hass, line 517",
+    "_held_rooms() takes hass, line 1093",
+    "_lineup_write() takes hass, line 858",
+    "_refused() takes hass, line 110",
+    "_reprojected() takes hass, line 1121",
+    "_rooms_answer() takes hass, line 946",
+    "_rooms_floors() takes hass, line 1005",
+    "_rooms_settled() takes hass, line 922",
+    "_rooms_write() takes hass, line 1389",
+    "_scale_check() takes hass, line 978",
+    "_settled() takes hass, line 456",
+    "_undo_scale_word() takes hass, line 1109",
+    "_unscaled() takes hass, line 531",
+    "_wizard_undone() takes hass, line 1379",
+    "_write() takes hass, line 389",
+    "hass.data, line 1097",
+    "hass.data, line 1128",
+    "hass.data, line 1533",
+    "hass.data, line 331",
+    "hass.data, line 492",
+    "hass.data, line 534",
+    "hass.data, line 566",
+    "hass.data, line 576",
+    "hass.data, line 589",
+    "hass.data, line 590",
+    "hass.data, line 972",
+    "hass.data, line 985",
+    "hass.data, line 989",
+    "helper_undo() takes hass, line 961",
+    "ws_plan_ai_cancel() takes hass, line 244",
+    "ws_plan_ai_commit() takes hass, line 421",
+    "ws_plan_ai_plans() takes hass, line 149",
+    "ws_plan_ai_reject_forget() takes hass, line 341",
+    "ws_plan_ai_rejects_get() takes hass, line 327",
+    "ws_plan_ai_sessions_get() takes hass, line 372",
+    "ws_plan_ai_start() takes hass, line 172",
+    "ws_plan_ai_status() takes hass, line 212",
+    "ws_plan_ai_undo() takes hass, line 434",
+    "ws_plan_ai_verdict() takes hass, line 266",
+    "ws_plan_build_answer() takes hass, line 725",
+    "ws_plan_build_cancel() takes hass, line 678",
+    "ws_plan_build_commit() takes hass, line 884",
+    "ws_plan_build_info() takes hass, line 548",
+    "ws_plan_build_refile() takes hass, line 816",
+    "ws_plan_build_resume() takes hass, line 693",
+    "ws_plan_build_rooms_check() takes hass, line 1319",
+    "ws_plan_build_rooms_commit() takes hass, line 1347",
+    "ws_plan_build_rooms_edit() takes hass, line 1208",
+    "ws_plan_build_rooms_read_again() takes hass, line 1284",
+    "ws_plan_build_rooms_resume() takes hass, line 1161",
+    "ws_plan_build_rooms_start() takes hass, line 1030",
+    "ws_plan_build_rooms_status() takes hass, line 1065",
+    "ws_plan_build_rooms_undo() takes hass, line 1369",
+    "ws_plan_build_scale_preview() takes hass, line 1450",
+    "ws_plan_build_scale_save() takes hass, line 1479",
+    "ws_plan_build_scale_start() takes hass, line 1521",
+    "ws_plan_build_scale_status() takes hass, line 1587",
+    "ws_plan_build_scale_undo() takes hass, line 1502",
+    "ws_plan_build_start() takes hass, line 612",
+    "ws_plan_build_status() takes hass, line 648",
+    "ws_plan_build_undo() takes hass, line 897",
+    "ws_plan_build_verdict() takes hass, line 765"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_plan_ai -> homeassistant.components"
+  },
+  "ws_radios": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_radios.py",
+   "hass_object": [
+    "hass.data, line 148",
+    "hass.data, line 177",
+    "hass.data, line 217",
+    "hass.data, line 240",
+    "hass.data, line 254",
+    "hass.data, line 262",
+    "hass.data, line 313",
+    "hass.data, line 51",
+    "live_radios() takes hass, line 277",
+    "ws_radio_area_set() takes hass, line 71",
+    "ws_radio_audit() takes hass, line 287",
+    "ws_radio_disabled_set() takes hass, line 170",
+    "ws_radio_lost_set() takes hass, line 141",
+    "ws_radio_reset() takes hass, line 198",
+    "ws_scanner_offset_set() takes hass, line 44"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_radios -> homeassistant.components"
+  },
+  "ws_robot_areas": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_robot_areas.py",
+   "hass_object": [
+    "status_block() takes hass, line 88",
+    "ws_robot_area_map() takes hass, line 111"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_robot_areas -> homeassistant.components"
+  },
+  "ws_robot_atlas": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_robot_atlas.py",
+   "hass_object": [
+    "_clean() takes hass, line 330",
+    "_clean_areas() takes hass, line 439",
+    "_count_started() takes hass, line 185",
+    "_read() takes hass, line 196",
+    "_refuse() takes hass, line 481",
+    "_room_now() takes hass, line 158",
+    "_rooms() takes hass, line 140",
+    "_rooms_flat() takes hass, line 93",
+    "_rooms_now() takes hass, line 173",
+    "atlas_read() takes hass, line 276",
+    "fleet_read() takes hass, line 297",
+    "forget() takes hass, line 106",
+    "hass.data, line 108",
+    "hass.data, line 279",
+    "hass.data, line 314",
+    "hass.data, line 94",
+    "ws_robot_vacuum_atlas() takes hass, line 323",
+    "ws_robot_vacuum_clean() takes hass, line 509"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_robot_atlas -> homeassistant.components"
+  },
+  "ws_robot_beacon": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_robot_beacon.py",
+   "hass_object": [
+    "_gate() takes hass, line 42",
+    "_ready() takes hass, line 47",
+    "_vs() takes hass, line 52",
+    "hass.data, line 104",
+    "hass.data, line 196",
+    "hass.data, line 48",
+    "ws_robot_beacon_earlier() takes hass, line 184",
+    "ws_robot_beacon_export() takes hass, line 137",
+    "ws_robot_beacon_results() takes hass, line 89",
+    "ws_robot_beacon_set() takes hass, line 67",
+    "ws_robot_beacon_signal() takes hass, line 209",
+    "ws_robot_beacon_undo() takes hass, line 163"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_robot_beacon -> homeassistant.components"
+  },
+  "ws_robot_fleet": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_robot_fleet.py",
+   "hass_object": [
+    "_answer() takes hass, line 30",
+    "ws_robot_fleet() takes hass, line 47",
+    "ws_robot_fleet_add() takes hass, line 60",
+    "ws_robot_fleet_remove() takes hass, line 78"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_robot_fleet -> homeassistant.components"
+  },
+  "ws_robot_setup": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_robot_setup.py",
+   "hass_object": [
+    "ws_robot_setup() takes hass, line 98"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_robot_setup -> homeassistant.components"
+  },
+  "ws_robot_tighten": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_robot_tighten.py",
+   "hass_object": [
+    "_answer() takes hass, line 44",
+    "_ready() takes hass, line 39",
+    "_vs() takes hass, line 34",
+    "hass.data, line 40",
+    "ws_robot_tighten_rollback() takes hass, line 112",
+    "ws_robot_tighten_set() takes hass, line 76",
+    "ws_robot_tighten_status() takes hass, line 57",
+    "ws_robot_tighten_undo() takes hass, line 96"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_robot_tighten -> homeassistant.components"
+  },
+  "ws_settings": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_settings.py",
+   "hass_object": [
+    "_addon_after() takes hass, line 636",
+    "hass.data, line 1241",
+    "hass.data, line 1255",
+    "hass.data, line 2115",
+    "hass.data, line 2127",
+    "hass.data, line 2139",
+    "hass.data, line 2142",
+    "hass.data, line 2157",
+    "hass.data, line 690",
+    "hass.data, line 973",
+    "ws_settings_get() takes hass, line 687",
+    "ws_settings_set() takes hass, line 966"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_settings -> homeassistant.components"
+  },
+  "ws_subzones": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_subzones.py",
+   "hass_object": [
+    "_own_sensor() takes hass, line 63",
+    "_payload() takes hass, line 49",
+    "_with_room() takes hass, line 37",
+    "_write() takes hass, line 71",
+    "hass.data, line 40",
+    "hass.data, line 50",
+    "ws_subzone_add() takes hass, line 91",
+    "ws_subzone_from_piece() takes hass, line 140",
+    "ws_subzone_remove() takes hass, line 118",
+    "ws_subzone_update() takes hass, line 99",
+    "ws_subzones_list() takes hass, line 58"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_subzones -> homeassistant.components"
+  },
+  "ws_telemetry": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_telemetry.py",
+   "hass_object": [
+    "hass.data, line 122",
+    "hass.data, line 127",
+    "hass.data, line 159",
+    "ws_install_base() takes hass, line 108",
+    "ws_telemetry_event() takes hass, line 66",
+    "ws_telemetry_preview() takes hass, line 35",
+    "ws_telemetry_reset_id() takes hass, line 158",
+    "ws_telemetry_send_now() takes hass, line 94"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_telemetry -> homeassistant.components"
+  },
+  "ws_tester": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_tester.py",
+   "hass_object": [
+    "hass.data, line 72",
+    "ws_tester_preview() takes hass, line 56",
+    "ws_tester_signup() takes hass, line 63",
+    "ws_tester_status() takes hass, line 49",
+    "ws_tester_withdraw() takes hass, line 82"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_tester -> homeassistant.components"
+  },
+  "ws_tx_strength": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_tx_strength.py",
+   "hass_object": [
+    "_settings() takes hass, line 38",
+    "hass.data, line 120",
+    "hass.data, line 39",
+    "hass.data, line 57",
+    "hass.data, line 66",
+    "hass.data, line 85",
+    "ws_tx_strength_device_set() takes hass, line 64",
+    "ws_tx_strength_from_pin() takes hass, line 117",
+    "ws_tx_strength_get() takes hass, line 55",
+    "ws_tx_strength_type_set() takes hass, line 83"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_tx_strength -> homeassistant.components"
+  },
+  "ws_vacuum": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_vacuum.py",
+   "hass_object": [
+    "_after_mapping() takes hass, line 781",
+    "_count_answer() takes hass, line 1348",
+    "_count_ignored() takes hass, line 1335",
+    "_count_shown() takes hass, line 1321",
+    "_fit_preview() takes hass, line 208",
+    "_footprint() takes hass, line 198",
+    "_found_now() takes hass, line 1273",
+    "_kept() takes hass, line 799",
+    "_pick() takes hass, line 834",
+    "_picked_kind() takes hass, line 868",
+    "_refused() takes hass, line 67",
+    "_robot_status() takes hass, line 606",
+    "_runs() takes hass, line 433",
+    "_store() takes hass, line 76",
+    "_use_change() takes hass, line 579",
+    "commit_candidate() takes hass, line 322",
+    "hass.data, line 1191",
+    "hass.data, line 1242",
+    "hass.data, line 1278",
+    "hass.data, line 1383",
+    "hass.data, line 211",
+    "hass.data, line 332",
+    "hass.data, line 443",
+    "hass.data, line 520",
+    "hass.data, line 587",
+    "hass.data, line 647",
+    "hass.data, line 807",
+    "read_camera() takes hass, line 178",
+    "ws_robot_wifi_readings() takes hass, line 1483",
+    "ws_vacuum_cal_pending_accept() takes hass, line 515",
+    "ws_vacuum_cal_pending_list() takes hass, line 502",
+    "ws_vacuum_cal_pending_reject() takes hass, line 555",
+    "ws_vacuum_findings() takes hass, line 1234",
+    "ws_vacuum_found_act() takes hass, line 1373",
+    "ws_vacuum_import_commit() takes hass, line 299",
+    "ws_vacuum_import_preview() takes hass, line 118",
+    "ws_vacuum_link_set() takes hass, line 463",
+    "ws_vacuum_robot_control() takes hass, line 964",
+    "ws_vacuum_robot_home_set() takes hass, line 1150",
+    "ws_vacuum_robot_level_set() takes hass, line 1089",
+    "ws_vacuum_robot_set() takes hass, line 902",
+    "ws_vacuum_robot_start_mode_set() takes hass, line 1121",
+    "ws_vacuum_robot_status() takes hass, line 820",
+    "ws_vacuum_robot_use_apply() takes hass, line 1177",
+    "ws_vacuum_run_confirm() takes hass, line 1067",
+    "ws_vacuum_run_start() takes hass, line 1010",
+    "ws_vacuum_run_stop() takes hass, line 1035",
+    "ws_vacuum_run_undo() takes hass, line 1048",
+    "ws_vacuum_status() takes hass, line 425"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "ws_vacuum -> homeassistant.components"
+  },
+  "ws_wled": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/ws_wled.py",
+   "hass_object": [
+    "__init__() takes hass, line 1036",
+    "_backup_dir() takes hass, line 460",
+    "_gate() takes hass, line 501",
+    "_identify_restore() takes hass, line 934",
+    "_licensed() takes hass, line 75",
+    "_post_form() takes hass, line 866",
+    "_request() takes hass, line 383",
+    "_request_once() takes hass, line 399",
+    "_target() takes hass, line 352",
+    "_upload() takes hass, line 429",
+    "_wled_entries() takes hass, line 289",
+    "async_register() takes hass, line 1244",
+    "async_restore_pending_identify() takes hass, line 1006",
+    "device_lock() takes hass, line 927",
+    "follower_light_entities() takes hass, line 1178",
+    "hass.data, line 1008",
+    "hass.data, line 1096",
+    "hass.data, line 1203",
+    "hass.data, line 1217",
+    "hass.data, line 1236",
+    "hass.data, line 1250",
+    "hass.data, line 930",
+    "hass.data, line 941",
+    "hass.data, line 975",
+    "resolve_device() takes hass, line 293",
+    "safe_cfg_write() takes hass, line 590",
+    "sanitize_teams() takes hass, line 1128",
+    "unreachable_host() takes hass, line 327",
+    "ws_wled_backups() takes hass, line 710",
+    "ws_wled_cfg() takes hass, line 688",
+    "ws_wled_devices() takes hass, line 522",
+    "ws_wled_get() takes hass, line 546",
+    "ws_wled_identify() takes hass, line 968",
+    "ws_wled_live() takes hass, line 1092",
+    "ws_wled_matrix() takes hass, line 835",
+    "ws_wled_state() takes hass, line 570",
+    "ws_wled_teams_get() takes hass, line 1201",
+    "ws_wled_teams_set() takes hass, line 1212"
+   ],
+   "third_party": [
+    "aiohttp",
+    "voluptuous",
+    "yarl"
+   ],
+   "why": "ws_wled -> homeassistant.components"
+  },
+  "xiaomi_models": {
+   "class": "pure",
+   "file": "custom_components/padspan_ha/xiaomi_models.py",
+   "hass_object": [],
+   "third_party": [],
+   "why": ""
+  },
+  "zigbee_twins": {
+   "class": "bound",
+   "file": "custom_components/padspan_ha/zigbee_twins.py",
+   "hass_object": [
+    "_async_house3d_use() takes hass, line 399",
+    "_on_device_registry_updated() takes hass, line 527",
+    "_on_entity_registry_updated() takes hass, line 541",
+    "_read() takes hass, line 240",
+    "async_setup_zigbee_twins() takes hass, line 547",
+    "async_stop_zigbee_twins() takes hass, line 561",
+    "async_tell() takes hass, line 289",
+    "async_tell_existing() takes hass, line 336",
+    "async_use_twin() takes hass, line 443",
+    "hass.data, line 248",
+    "hass.data, line 292",
+    "hass.data, line 340",
+    "hass.data, line 447",
+    "hass.data, line 528",
+    "hass.data, line 542",
+    "hass.data, line 550",
+    "hass.data, line 562",
+    "panel_twins() takes hass, line 262",
+    "twins() takes hass, line 245",
+    "ws_zigbee_twin_use() takes hass, line 507"
+   ],
+   "third_party": [
+    "voluptuous"
+   ],
+   "why": "zigbee_twins -> homeassistant.components"
+  }
+ },
+ "package": "custom_components/padspan_ha"
+}
