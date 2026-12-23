@@ -3,7 +3,6 @@
  "waiting": [
   {"module": "location_truth", "imports": "presence_coordinator", "why": "robovac_checks takes the solver's class for the rule that a reading of the robot counts. The solver is the next module to move"},
   {"module": "location_truth_store", "imports": "robot_beacon_store", "why": "async_make reads the records of the Beacon improvement program for the daily location checks. The store moves with the robot modules"},
-  {"module": "location_truth_store", "imports": "vacuum_run", "why": "async_make takes HELD_DAYS from it, the days that a held reading can still count. vacuum_run.py moves with the robot modules"},
   {"module": "location_truth_store", "imports": "cleanup", "why": "async_make brings the Cleanup card's check up to date, and _action reads its count of listed points. cleanup.py splits later, by the file index"},
   {"module": "location_truth_store", "imports": "ws_diagnostics", "why": "_action takes geometry_critics from it for the Overview's one finding. The critics move with the diagnostics"},
   {"module": "floor_choice", "imports": "presence_coordinator", "why": "House.reading takes _barrier_attenuation from the solver's file, for the walls between a receiver and a spot. The solver is the next module to move, and it imports floor_choice inside a function too"},

@@ -14,6 +14,7 @@ import ast
 import json
 import os
 import subprocess
+import symtable
 import sys
 from pathlib import Path
 
@@ -94,7 +95,7 @@ def test_a_legacy_module_is_in_one_place_only_and_each_engine_module_names_no_ha
         tree = ast.parse((PACKAGE / f"{name}.py").read_text(encoding="utf-8"))
         names = {node.arg for node in ast.walk(tree) if isinstance(node, ast.arg)} | {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
         assert "hass" not in names, f"{name}.py names a hass object"
-    assert in_both == ["perf_sampler", "private_ble_resolver", "subzones", "util", "ws_common"], "the list of the split modules with a file on each side changed: read each new one"
+    assert in_both == ["perf_sampler", "private_ble_resolver", "subzones", "util", "vacuum_run", "ws_common"], "the list of the split modules with a file on each side changed: read each new one"
 
 
 def test_each_import_of_an_engine_module_names_a_file_of_the_engine_package() -> None:
@@ -125,6 +126,36 @@ def test_each_import_of_an_engine_module_names_a_file_of_the_engine_package() ->
     not_named = sorted(f"{module}.py, {missing[(module, target)]}: {target}" for module, target in set(missing) - waiting)
     assert not_named == [], "an engine module imports a module that the engine package does not hold"
     assert sorted(waiting - set(missing)) == [], "a row of imports-waiting.json names an import that waits no more"
+
+
+def test_each_name_that_an_engine_module_imports_from_another_is_in_that_modules_file() -> None:
+    """A legacy module can have a file on each side. The engine's file then holds a part of the legacy names. An
+    import of a name that stayed with the bridge finds the file and not the name, so it fails only when its line
+    runs. The case above sees the file alone: it took the row of location_truth_store.py for vacuum_run.py as done
+    when the engine's vacuum_run.py held one other constant.
+    """
+    def _bound(path: Path) -> set[str]:
+        table = symtable.symtable(path.read_text(encoding="utf-8"), str(path), "exec")
+        return {s.get_name() for s in table.get_symbols() if s.is_assigned() or s.is_imported() or s.is_namespace()}
+
+    bound: dict[Path, set[str]] = {}
+    not_there: list[str] = []
+    for path in sorted(PACKAGE.rglob("*.py")):
+        base = list(path.relative_to(PACKAGE).parts[:-1])
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.ImportFrom) or node.level == 0 or not node.module:
+                continue
+            up = base[:len(base) - (node.level - 1)] if node.level > 1 else base
+            target = PACKAGE.joinpath(*up, *node.module.split("."))
+            source = target.with_suffix(".py") if target.with_suffix(".py").is_file() else target / "__init__.py"
+            if not source.is_file():
+                continue                    # a module that the package does not hold: the case above names it
+            names = bound.setdefault(source, _bound(source))
+            for alias in node.names:
+                submodule = source.name == "__init__.py" and ((target / f"{alias.name}.py").is_file() or (target / alias.name).is_dir())
+                if alias.name != "*" and alias.name not in names and not submodule:
+                    not_there.append(f"{path.relative_to(PACKAGE).as_posix()}, line {node.lineno}: {alias.name} of {node.module}")
+    assert not_there == [], "an engine module imports a name that the engine's file of that module does not hold"
 
 
 def test_no_moved_module_takes_a_hass_object() -> None:

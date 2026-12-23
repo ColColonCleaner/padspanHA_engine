@@ -135,7 +135,9 @@ _LOGGER = logging.getLogger(__name__)
 DATA_RUN = "vacuum_run"
 
 RUN_SPACING_M = 1.5          # spots this far apart, a grid in each room
-WALL_CLEAR_M = 0.4           # a spot this far from any wall, on floor the robot mapped
+# WALL_CLEAR_M, a spot's distance from any wall, and HELD_DAYS, the days that a held stop can still count, are in
+# the engine package's vacuum_run.py, because an engine module reads each one too.
+from .engine.padspan_engine.vacuum_run import HELD_DAYS, WALL_CLEAR_M  # noqa: E402
 MIN_SPOTS_PER_ROOM = 2       # in a room big enough: a small room gets these, further than SMALL_APART_M apart
 SMALL_APART_M = 1.0
 ARRIVE_M = 0.3               # there: this close to the spot
@@ -154,7 +156,6 @@ RUN_MIN_BATTERY = 40         # %: a robot leaves its dock, for a run or to map, 
 STATS_EVERY_S = 30.0         # a Valetudo robot's clean statistics read at most this often while it cleans (job_refresh)
 ROBOT_SILENT_S = 180.0       # one that should be on the move and sends no new map frame this long is not answering
 SILENT_WHILE = ("cleaning", "moving", "returning")
-HELD_DAYS = 7                # held stops of a run from before 2026-12-16, not added this long, are left out
 POLL_FAILS = 3               # robot reads in a row that may fail while it drives before the run gives up
 LABEL_PREFIX = ROBOT_LABEL     # calibration_store.is_owner_point: a run's points are PadSpan's, not the owner's
 HEARD_WINDOW_S = 60.0        # "heard now": within the last minute
