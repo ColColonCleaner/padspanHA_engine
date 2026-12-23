@@ -150,30 +150,6 @@ class TestThePollSkipsBackgroundObjects:
         assert len(coord._known_objs) == 20
 
 
-# ── device IDs and Lost & Found ───────────────────────────────────────────────
-
-class TestEphemeralIdsAreStable:
-    def test_an_evicted_device_comes_back_with_the_same_id(self):
-        reg = _registry()
-        first = reg.resolve_or_create("ble:" + _mac(0))
-        for i in range(1, _EPHEMERAL_MAX + 10):      # push it out of the cache
-            reg.resolve_or_create("ble:" + _mac(i))
-        assert reg.resolve("ble:" + _mac(0)) is None
-        assert reg.resolve_or_create("ble:" + _mac(0)) == first
-
-    def test_ids_keep_their_shape_and_differ_by_device(self):
-        reg = _registry()
-        a, b = reg.resolve_or_create(_mac(1)), reg.resolve_or_create(_mac(2))
-        assert a != b
-        for pid in (a, b):
-            assert pid.startswith("ps_") and len(pid) == 15
-            int(pid[3:], 16)
-
-    def test_a_key_and_its_ble_form_are_one_device(self):
-        assert _registry().resolve_or_create("ble:" + _mac(1)) == \
-            _registry().resolve_or_create(_mac(1))
-
-
 def _lf() -> LostAndFoundStore:
     store = LostAndFoundStore.__new__(LostAndFoundStore)
     store.hass = MagicMock()

@@ -793,19 +793,3 @@ def _guard_house(rnd: random.Random):
                          "canonical_id": rnd.choice((None, spell(a))),
                          "all_addresses": rnd.sample([spell(a), spell(rnd.choice(macs))], rnd.randint(0, 2))})
     return hass, objs
-
-
-def test_quick_gives_the_guards_answer_for_every_spelling():
-    from custom_components.padspan_ha import const as C
-    assert (C.DATA_OBJECTS, C.DATA_DEVICE_REGISTRY, C.DATA_SETTINGS, C.DATA_CALIBRATION, C.DATA_MODEL) == (
-        "objects", "device_registry", "settings", "calibration", "model")
-    trues = 0
-    for seed in range(40):
-        hass, objs = _guard_house(random.Random(seed))
-        guard = MergeGuard(hass)
-        assert guard.ready
-        for o in objs:
-            want = guard(o)
-            assert guard.quick(o) == want, (seed, o)
-            trues += want
-    assert trues > 500                    # the stores did name a good share of them

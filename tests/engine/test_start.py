@@ -13,8 +13,11 @@ import pytest
 from padspan_engine import bluetooth_live, start
 from padspan_engine.adaptive_store import AdaptiveStore
 from padspan_engine.calibration_store import CalibrationStore
-from padspan_engine.const import DATA_ADAPTIVE, DATA_CALIBRATION, DATA_FABRIC, DATA_MODEL, DATA_OBJECTS, DATA_SETTINGS, DOMAIN
+from padspan_engine.const import (
+    DATA_ADAPTIVE, DATA_CALIBRATION, DATA_DEVICE_REGISTRY, DATA_FABRIC, DATA_MODEL, DATA_OBJECTS, DATA_SETTINGS, DOMAIN,
+)
 from padspan_engine.context import Engine
+from padspan_engine.device_registry import DeviceRegistry
 from padspan_engine.contract import messages
 from padspan_engine.fabric_store import FabricStore
 from padspan_engine.model_store import ModelStore
@@ -22,7 +25,7 @@ from padspan_engine.object_store import ObjectStore
 from padspan_engine.settings_store import SettingsStore
 from padspan_engine.storage import db, stored
 
-PARTS = ["settings", "model", "objects", "adaptive", "calibration", "bluetooth_live"]
+PARTS = ["settings", "model", "objects", "adaptive", "calibration", "device_registry", "bluetooth_live"]
 
 
 @pytest.fixture
@@ -39,7 +42,7 @@ async def test_the_start_makes_each_store_and_the_feed_under_its_legacy_key(engi
     assert started.failed == {} and started.ready == PARTS
     held = engine.data[DOMAIN]
     kinds = {DATA_SETTINGS: SettingsStore, DATA_MODEL: ModelStore, DATA_FABRIC: FabricStore, DATA_OBJECTS: ObjectStore,
-             DATA_ADAPTIVE: AdaptiveStore, DATA_CALIBRATION: CalibrationStore}
+             DATA_ADAPTIVE: AdaptiveStore, DATA_CALIBRATION: CalibrationStore, DATA_DEVICE_REGISTRY: DeviceRegistry}
     for key, kind in kinds.items():
         assert isinstance(held[key], kind), key
     # The calibration store reads the model, and the feed's ingest feeds the engine's one feed.
@@ -76,8 +79,19 @@ async def test_a_second_start_keeps_each_store_and_the_feed(engine) -> None:
     first = dict(engine.data[DOMAIN])
     second = await start.start(engine)
     assert second.ready == PARTS
-    for key in (DATA_SETTINGS, DATA_MODEL, DATA_OBJECTS, DATA_ADAPTIVE, DATA_CALIBRATION, bluetooth_live.DATA_KEY):
+    for key in (DATA_SETTINGS, DATA_MODEL, DATA_OBJECTS, DATA_ADAPTIVE, DATA_CALIBRATION, DATA_DEVICE_REGISTRY, bluetooth_live.DATA_KEY):
         assert engine.data[DOMAIN][key] is first[key], key
+
+
+async def test_the_registry_of_device_identities_takes_each_label_of_the_object_store_at_the_start(engine) -> None:
+    labels = ObjectStore(engine)
+    await labels.async_load()
+    await labels.async_set("02:00:00:5A:5A:21", "Example keys")
+    started = await start.start(engine)
+    assert started.failed == {}
+    registry = engine.data[DOMAIN][DATA_DEVICE_REGISTRY]
+    assert isinstance(registry, DeviceRegistry)
+    assert registry.get_label_by_key("02:00:00:5A:5A:21") == "Example keys" and registry.device_count() == 1
 
 
 async def test_a_batch_reaches_the_feed_through_the_starts_ingest(engine) -> None:

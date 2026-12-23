@@ -12,24 +12,14 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from custom_components.padspan_ha.device_registry import DeviceRegistry
-from custom_components.padspan_ha.object_store import ObjectStore, is_address_label
+from padspan_engine.device_registry import DeviceRegistry
 
 ADDR = "D0:B4:5A:5A:5A:1A"
 
 
-def _object_store() -> ObjectStore:
-    store = ObjectStore.__new__(ObjectStore)
-    store.hass = MagicMock()
-    store._store = AsyncMock()
-    store._store.async_save = AsyncMock()
-    store._data = {}
-    return store
-
-
 def _registry() -> DeviceRegistry:
     reg = DeviceRegistry.__new__(DeviceRegistry)
-    reg.hass = MagicMock()
+    reg.engine = MagicMock()
     reg._store = MagicMock()
     reg._store.async_save = AsyncMock()
     reg._devices, reg._index = {}, {}

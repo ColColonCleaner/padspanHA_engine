@@ -28,8 +28,11 @@ from typing import Any, Awaitable, Callable
 from .adaptive_store import AdaptiveStore
 from .bluetooth_live import async_setup_bluetooth_live, get_bluetooth_live
 from .calibration_store import CalibrationStore
-from .const import DATA_ADAPTIVE, DATA_CALIBRATION, DATA_FABRIC, DATA_MODEL, DATA_OBJECTS, DATA_SETTINGS, DOMAIN
+from .const import (
+    DATA_ADAPTIVE, DATA_CALIBRATION, DATA_DEVICE_REGISTRY, DATA_FABRIC, DATA_MODEL, DATA_OBJECTS, DATA_SETTINGS, DOMAIN,
+)
 from .context import Engine
+from .device_registry import DeviceRegistry
 from .fabric_store import FabricStore
 from .ingest import Ingest
 from .model_store import ModelStore
@@ -116,14 +119,30 @@ async def _calibration(engine: Engine) -> CalibrationStore:
     return store
 
 
+async def _device_registry(engine: Engine) -> DeviceRegistry:
+    registry = DeviceRegistry(engine)
+    await registry.async_load()
+    # Each label of the object store that the registry does not hold yet goes into it. This runs at each start, and
+    # it skips a key that the registry knows.
+    objects = engine.data[DOMAIN].get(DATA_OBJECTS)
+    if objects and objects.all():
+        stats = await registry.async_migrate_from_object_store(objects)
+        if stats["migrated"] or stats["merged"]:
+            _LOGGER.info("DeviceRegistry migration: %d devices, %d merged, %d skipped",
+                         stats["migrated"], stats["merged"], stats["skipped"])
+    return registry
+
+
 # Each store with its key in the engine's object table, in the legacy order: the settings and the model first,
-# because the calibration store reads both.
+# because the calibration store reads both, and the registry of device identities after the device labels, because
+# it takes each label that it does not hold yet.
 STORES: tuple[tuple[str, Callable[[Engine], Awaitable[Any]]], ...] = (
     (DATA_SETTINGS, _settings),
     (DATA_MODEL, _model),
     (DATA_OBJECTS, _objects),
     (DATA_ADAPTIVE, _adaptive),
     (DATA_CALIBRATION, _calibration),
+    (DATA_DEVICE_REGISTRY, _device_registry),
 )
 
 

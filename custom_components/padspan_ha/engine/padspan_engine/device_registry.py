@@ -14,7 +14,8 @@ of BLE MAC rotation, iBeacon UUID changes, or firmware updates.
 All other stores (calibration, beacon positions, presence coordinator state)
 reference padspan_id instead of volatile BLE addresses.
 
-Storage: ``.storage/padspan_ha.devices``
+Storage: the engine's database, under the store's legacy name
+``padspan_ha.devices`` (storage/stored.py)
 """
 
 import hashlib
@@ -24,13 +25,11 @@ from collections import OrderedDict
 from datetime import datetime, timezone
 from typing import Any
 
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.storage import Store
-
 from .const import DOMAIN
-from .safe_store import async_load_readable
+from .context import Engine
 from .object_store import is_address_label, is_generic_beacon_label
 from .receiver_beacons import is_receiver_beacon_key
+from .storage.stored import Store, async_load_readable
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -92,9 +91,9 @@ class DeviceRegistry:
     The ``resolve()`` method is O(1) — safe for the 10s poll loop.
     """
 
-    def __init__(self, hass: HomeAssistant) -> None:
-        self.hass = hass
-        self._store = Store(hass, STORE_VERSION, DEVICE_REGISTRY_STORE_KEY)
+    def __init__(self, engine: Engine) -> None:
+        self.engine = engine
+        self._store = Store(engine.database, DEVICE_REGISTRY_STORE_KEY)
         self._devices: dict[str, dict[str, Any]] = {}  # padspan_id → device record
         self._index: dict[str, str] = {}  # normalized volatile key → padspan_id
         # Ephemeral LRU for transient devices (not persisted)
@@ -346,8 +345,8 @@ class DeviceRegistry:
             # not something the user can act on from the log: debug, counted.
             _LOGGER.debug("Identity %s already belongs to %s, not adding to %s",
                           value, existing_pid, padspan_id)
-            from .telemetry import bump  # noqa: PLC0415
-            bump(self.hass, "device_identity_refused")
+            from .report import bump  # noqa: PLC0415
+            bump(self.engine, "device_identity_refused")
             return
         # Add if not already present
         idents = dev.setdefault("identities", [])
@@ -534,7 +533,11 @@ class DeviceRegistry:
                 stats["merged"] += len(entries) - 1
 
         self._rebuild_index()
-        await self._async_save()
+        # The legacy store wrote its file here at each start, also with no change. A save of the engine's store stamps
+        # its row with the time, so a save with no change would alter a database that a start must leave as it was.
+        # The registry changes above only where it counts a migrated or a merged key.
+        if stats["migrated"] or stats["merged"]:
+            await self._async_save()
         _LOGGER.info("DeviceRegistry migration: %d devices, %d merged, %d skipped",
                       stats["migrated"], stats["merged"], stats["skipped"])
         return stats
