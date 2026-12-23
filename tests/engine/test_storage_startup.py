@@ -41,6 +41,27 @@ def test_the_first_start_imports_each_engine_store_the_settings_and_both_folders
     assert told["healthy"] is True and told["journal_mode"] in ("wal", "delete") and len(told["database_id"]) == 32
 
 
+def test_no_licence_key_of_the_legacy_settings_reaches_the_database(synthetic_config, tmp_path) -> None:
+    """The licence belongs to the bridge. The legacy settings file holds the licence key as `forensics_license_key`,
+    and the made-up config folder holds a made-up key there."""
+    path = synthetic_config / ".storage" / importer.SETTINGS_STORE
+    document = json.loads(path.read_text(encoding="utf-8"))
+    key = document["data"]["forensics_license_key"]
+    assert len(key) > 10, "the fixture holds no licence key, so this case would prove nothing"
+    document["data"].update({"license_refused_keys": ["0" * 64], "report_locked_key": "1" * 64, "a_new_licence_fact": key})
+    path.write_text(json.dumps(document), encoding="utf-8")
+    _report, dump = _start(synthetic_config, tmp_path / "data")
+    assert key not in dump and "0" * 64 not in dump and "1" * 64 not in dump
+    conn = startup.open_database(tmp_path / "data")
+    try:
+        stored = importer.export_store(conn, importer.SETTINGS_STORE)
+    finally:
+        conn.close()
+    assert len(stored) > 100 and "kalman_q" in stored
+    assert [name for name in stored if "licen" in name or name == "report_locked_key"] == []
+    assert importer.belongs_to_the_bridge("forensics_license_key") and not importer.belongs_to_the_bridge("kalman_q")
+
+
 def test_the_originals_are_copied_once_and_no_original_changes(synthetic_config, tmp_path) -> None:
     storage = synthetic_config / ".storage"
     before = _hashes(storage)

@@ -98,11 +98,23 @@ class JsonRowMapper:
         conn.execute("DELETE FROM json_rows WHERE name = ?", (self.name,))
 
 
+LICENCE_WORDS = ("license", "licence")
+
+
+def belongs_to_the_bridge(key: str) -> bool:
+    """True for a settings key that the engine never stores: a key of the bridge's list, and each licence key.
+
+    A licence key is a key whose name holds a licence word at any place, as `forensics_license_key` does. The rule
+    reads the name, so a licence key that no table knows stays out of the engine's database too.
+    """
+    return key in BRIDGE_SETTINGS or any(word in str(key).lower() for word in LICENCE_WORDS)
+
+
 class SettingsMapper:
     """The engine's part of the settings store: a person's choices in one table, the product's state in another.
 
-    A key that belongs to the bridge is left out: the bridge imports it into its own store. A key that no table
-    knows is the product's state, so the import loses nothing.
+    A key that belongs to the bridge is left out: the bridge imports it into its own store. Another key that no
+    table knows is the product's state, so the import loses nothing.
     """
 
     name = SETTINGS_STORE
@@ -113,7 +125,7 @@ class SettingsMapper:
         conn.execute("DELETE FROM settings_choices")
         conn.execute("DELETE FROM settings_state")
         for key, value in data.items():
-            if key in BRIDGE_SETTINGS:
+            if belongs_to_the_bridge(key):
                 continue
             table = "settings_choices" if key in CHOICE_SETTINGS else "settings_state"
             conn.execute(f"INSERT INTO {table} (key, value) VALUES (?, ?)", (key, _dump(value)))
@@ -129,7 +141,7 @@ class SettingsMapper:
 
 def engine_part_of_settings(data: dict) -> dict:
     """The keys of a legacy settings object that the engine imports."""
-    return {key: value for key, value in data.items() if key not in BRIDGE_SETTINGS}
+    return {key: value for key, value in data.items() if not belongs_to_the_bridge(key)}
 
 
 def mappers() -> dict[str, Mapper]:

@@ -1,9 +1,9 @@
 {
  "counts": {
   "bridge choice": 46,
-  "bridge state": 37,
+  "bridge state": 41,
   "engine choice": 174,
-  "engine state": 55
+  "engine state": 52
  },
  "settings": [
   {
@@ -881,10 +881,10 @@
    }
   },
   {
-   "basis": "an engine reader",
+   "basis": "licence key",
    "key": "forensics_license_expires",
    "kind": "state",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {
     "bright_import.py": "split",
     "licence.py": "split",
@@ -896,10 +896,10 @@
    }
   },
   {
-   "basis": "an engine reader",
+   "basis": "licence key",
    "key": "forensics_license_key",
    "kind": "state",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {
     "ai_wizard.py": "bridge",
     "bright_import.py": "split",
@@ -1268,6 +1268,13 @@
   {
    "basis": "extra: The licence code writes it. The licence belongs to the bridge",
    "key": "license_plan",
+   "kind": "state",
+   "owner": "bridge",
+   "readers": {}
+  },
+  {
+   "basis": "extra: The licence code writes it: the hash of each key that the licence server refused (settings_store.py). The licence belongs to the bridge",
+   "key": "license_refused_keys",
    "kind": "state",
    "owner": "bridge",
    "readers": {}
@@ -1955,10 +1962,10 @@
    }
   },
   {
-   "basis": "an engine reader",
+   "basis": "override: It holds the hash of the licence key that keeps the usage report on (settings_store.py, report_locked_until). The licence belongs to the bridge",
    "key": "report_locked_key",
    "kind": "state",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {
     "pro_invite.py": "bridge",
     "update_check.py": "bridge",

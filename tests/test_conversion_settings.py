@@ -74,6 +74,11 @@ def test_a_module_that_the_rebuild_does_not_carry_is_no_owner() -> None:
 def test_a_licence_key_goes_to_the_bridge_whoever_reads_it() -> None:
     row = _row("license_tier_override", ["solver.py"])
     assert (row["owner"], row["basis"]) == ("bridge", "licence key")
+    # The licence key itself has the word in the middle of its name.
+    for key in ("forensics_license_key", "forensics_license_expires", "a_licence_of_any_name"):
+        row = _row(key, ["solver.py"])
+        assert (row["owner"], row["basis"]) == ("bridge", "licence key"), key
+    assert _row("silence_alerts", ["solver.py"])["owner"] == "engine"
 
 
 def test_a_choice_has_a_default_and_the_save_command_accepts_it() -> None:
@@ -111,4 +116,9 @@ def test_the_committed_table_holds_each_extra_key_and_no_key_twice(committed) ->
 
 
 def test_no_licence_key_goes_to_the_engine(committed) -> None:
-    assert [r["key"] for r in committed["settings"] if r["key"].startswith(("license_", "licence_")) and r["owner"] != "bridge"] == []
+    names = ("license", "licence")
+    assert [r["key"] for r in committed["settings"] if any(n in r["key"] for n in names) and r["owner"] != "bridge"] == []
+    owners = {r["key"]: r["owner"] for r in committed["settings"]}
+    # The licence key, its end, the hash that locks the usage report to it, and the hashes of the refused keys.
+    for key in ("forensics_license_key", "forensics_license_expires", "report_locked_key", "license_refused_keys"):
+        assert owners[key] == "bridge", key

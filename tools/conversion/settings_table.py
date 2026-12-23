@@ -9,7 +9,8 @@
 
 The legacy settings file is split key by key. The rule for the owner:
 
-    bridge   each Python module that reads the key stays in the bridge, or the key is a licence key
+    bridge   each Python module that reads the key stays in the bridge, or the key is a licence key:
+             its name holds `license` or `licence` at any place, as `forensics_license_key` does
     engine   every other key: a module that moves into the engine reads it, a file of command handlers
              reads it, or no Python module reads it
 
@@ -41,8 +42,13 @@ TABLES = Path(__file__).resolve().with_name("tables")
 PLUMBING = {"settings_store.py", "ws_settings.py", "ws_factory_reset.py"}
 # The usage report and the trial notice read many keys only to report what a home uses. They own none of them.
 REPORTERS = {"telemetry.py", "addon_report.py", "trial_end.py"}
-LICENCE_PREFIXES = ("license_", "licence_")
+LICENCE_WORDS = ("license", "licence")
 ENGINE_SIDES = {"engine", "split"}
+
+
+def is_licence_key(key: str) -> bool:
+    """True for a key whose name holds a licence word at any place. The licence key itself is `forensics_license_key`."""
+    return any(word in key.lower() for word in LICENCE_WORDS)
 
 
 def _inventory():
@@ -58,7 +64,7 @@ def classify(setting: dict, sides: dict[str, str]) -> dict:
     readers = sorted(Path(f).name for f in setting["python_files"] if Path(f).name not in PLUMBING | REPORTERS)
     by_side = {name: sides.get(name, "unknown") for name in readers}
     live = {side for side in by_side.values() if side != "retire"}
-    if setting["key"].startswith(LICENCE_PREFIXES):
+    if is_licence_key(setting["key"]):
         owner, basis = "bridge", "licence key"
     elif not live:
         owner, basis = "engine", "no reader"
