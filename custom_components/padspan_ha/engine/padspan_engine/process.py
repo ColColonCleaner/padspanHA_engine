@@ -12,6 +12,7 @@ stdout. The process:
 - sends HELLO with the contract version and its epoch, a number that changes at each start;
 - sends HEARTBEAT at a fixed interval;
 - answers each COMMAND with a REPLY on the same request number;
+- hands each INPUT to the engine module that holds its fact (inputs.py);
 - stops on SHUTDOWN, and when stdin ends, so no engine outlives its parent.
 
 Its stdout carries frames only. `sys.stdout` points at stderr from the start,
@@ -34,7 +35,7 @@ import time
 from pathlib import Path
 from typing import Any, BinaryIO, Callable
 
-from . import codec
+from . import codec, inputs
 from .context import Engine
 from .contract import CONTRACT_VERSION, frames, messages
 from .contract.frames import Frame, Kind
@@ -92,7 +93,7 @@ class EngineProcess:
         self._started = time.monotonic()
         self.epoch = time.time_ns() // 1_000_000
         self.init: messages.Init | None = None
-        self.counts = {"unknown_kinds": 0, "not_handled_yet": 0, "bad_payloads": 0}
+        self.counts = {"unknown_kinds": 0, "not_handled_yet": 0, "bad_payloads": 0, "inputs": 0}
 
     def _read(self, loop: asyncio.AbstractEventLoop, inbox: asyncio.Queue) -> None:
         """Runs in its own thread: each piece of stdin goes to the loop's inbox, and None marks its end."""
@@ -126,7 +127,7 @@ class EngineProcess:
         """What the engine says of itself, for the diagnostics and for the import-boundary test."""
         return {"contract_version": CONTRACT_VERSION, "epoch": self.epoch, "pid": os.getpid(),
                 "uptime_s": round(time.monotonic() - self._started, 3), "init": self.init is not None,
-                "counts": dict(self.counts), "storage": self.storage,
+                "counts": dict(self.counts), "storage": self.storage, "views": self._views(),
                 "modules": sorted({name.split(".")[0] for name in sys.modules})}
 
     def _take_legacy_data(self) -> None:
@@ -156,6 +157,29 @@ class EngineProcess:
         reply = messages.Reply(ok=False, error=f"the engine has no command {command.type}", code="unknown_command")
         return self._send(Kind.REPLY, reply, stream=frame.stream)
 
+    def _input(self, frame: Frame) -> None:
+        """One fact of Home Assistant from the bridge, for the engine module that holds it (inputs.py). A kind that
+        no module takes yet is counted, and it breaks nothing."""
+        try:
+            message = messages.from_dict(messages.Input, codec.loads(frame.payload))
+        except (codec.CodecError, messages.ContractError) as err:
+            self.counts["bad_payloads"] += 1
+            log(f"an INPUT frame that is no Input message: {err}")
+            return
+        if self.engine is not None and inputs.apply(self.engine, message.kind, message.data):
+            self.counts["inputs"] += 1
+        else:
+            self.counts["not_handled_yet"] += 1
+
+    def _views(self) -> dict[str, int] | None:
+        """How many entries each view of Home Assistant holds, for the diagnostics."""
+        engine = self.engine
+        if engine is None:
+            return None
+        return {"areas": len(engine.areas.async_list_areas()), "floors": len(engine.floors.async_list_floors()),
+                "states": len(engine.states.async_all()), "devices": len(engine.devices.devices),
+                "entities": len(engine.entities.entities)}
+
     def _handle(self, frame: Frame) -> bool | None:
         """True to go on, False when the parent is gone, None on SHUTDOWN."""
         if frame.kind == Kind.SHUTDOWN:
@@ -173,7 +197,10 @@ class EngineProcess:
                 log(f"the bridge speaks contract version {self.init.contract_version}, and the engine speaks {CONTRACT_VERSION}")
             self._take_legacy_data()
             return True
-        if frame.kind in (Kind.BATCH, Kind.INPUT, Kind.SUBSCRIBE, Kind.UNSUBSCRIBE):
+        if frame.kind == Kind.INPUT:
+            self._input(frame)
+            return True
+        if frame.kind in (Kind.BATCH, Kind.SUBSCRIBE, Kind.UNSUBSCRIBE):
             self.counts["not_handled_yet"] += 1
             return True
         self.counts["unknown_kinds"] += 1

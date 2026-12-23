@@ -48,14 +48,15 @@ from __future__ import annotations
 from typing import Any
 
 from .const import DATA_SETTINGS, DOMAIN as _PADSPAN
+# The three words and the rule for what is kept out are in the engine package, because the engine's rules read them
+# too. kinds() below gives what the bridge sends the engine as the input message `ripple`.
+from .engine.padspan_engine.ripple_kinds import DEVICE, KEPT_OUT, LINE, ROOM  # noqa: F401 - KEPT_OUT is for the importers
 from .quiet_errors import note as _quiet_error
 
 DOMAIN = "ripple_presence"
 # The add-on Ripple support is part of (licence.ADDONS); the owner's pick, a one-line change.
 RIPPLE_ADDON = "insights"
 SETTING = "ripple_enabled"
-ROOM, DEVICE, LINE = "room", "device", "line"
-KEPT_OUT = (DEVICE, LINE)          # may be someone in another room: never the area's evidence
 REPORT_KEYS: tuple[str, ...] = ("rooms", "rooms_used", "rooms_unused", "devices", "lines")
 
 

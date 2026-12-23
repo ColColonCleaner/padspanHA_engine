@@ -121,6 +121,10 @@ Home Assistant (Bluetooth integration)
 | Phone keys | The Private BLE Device integration, each key that a person adds in PadSpan (`padspan_ha/irk_add`), and each key that PadSpan finds in the system's Bluetooth bonds (`padspan_ha/irk_auto_detect`). The engine resolves a private address with the key |
 | Entity states that the engine's logic reads | Person entities and motion sensors for occupancy, door and window sensors, and the Companion app's beacons |
 | Settings, time zone, unit system, location and language | Home Assistant's configuration, in the first frame and at each change |
+| The entries of the device registry and the entity registry that the engine's logic reads | Home Assistant's device and entity registries. The solver reads each entity of a room |
+| The kind of each motion sensor of the Ripple integration: room, device or line | The legacy module `ripple.py`, which stays with the bridge. Its rule reads the registries, each sensor's state, the loaded integrations and the licence's word for the add-on, and the engine needs its result alone |
+
+In the engine, `padspan_engine/inputs.py` hands each input message to the module that holds its fact. It names each kind that no module takes yet, and a test holds its two lists to the contract's list of kinds.
 
 The table holds the inputs that the manual and the parity rows name, and it is not yet complete. Phase 1 takes an inventory of these inputs before it fixes the contract: `tools/parity/inventory.py` gains a list of each read of a Home Assistant state or registry by a module that moves into the engine. Each such read becomes a message kind from the bridge, or the module stays in the bridge. That inventory is `tools/conversion/tables/ha-inputs.json`, which `tools/conversion/ha_inputs.py` writes from the source. Of the modules that go to the engine, whole or in part, 64 use Home Assistant today: 17 read entity states, 14 read a registry, 20 read Home Assistant's configuration, and 27 hold a `Store`.
 

@@ -238,7 +238,12 @@ class Input:
     data: dict[str, Any] = field(default_factory=dict)
 
 
-INPUT_KINDS = ("home", "areas", "phone_keys", "entity_states", "bridge_settings", "features", "receivers", "devices", "entities")
+INPUT_KINDS = ("home", "areas", "phone_keys", "entity_states", "bridge_settings", "features", "receivers", "devices", "entities",
+               "ripple")
+# The key of the input of the kind `ripple`: `kinds` holds {entity id: "room", "device" or "line"} for the motion
+# sensors of the Ripple integration while PadSpan reads Ripple, and an empty object in each other case. The bridge
+# works it out, because the rule reads Home Assistant's registries, the loaded integrations and the licence.
+RIPPLE_KEYS = ("kinds",)
 # The four kinds that hold a part of Home Assistant's state machine or registries. Each one's data holds lists under
 # the keys below, and each list is whole: an entry that is not in a new message is gone. The engine's views of
 # ha_views.py give each entry under the attribute names that Home Assistant gives it.

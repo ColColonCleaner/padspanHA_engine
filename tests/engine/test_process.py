@@ -268,6 +268,32 @@ def test_a_kind_that_the_engine_does_not_know_is_counted_and_breaks_nothing(star
     assert counts["not_handled_yet"] == 1
 
 
+def test_an_input_frame_reaches_its_view_in_the_engine_process(start) -> None:
+    child = start()
+    child.command(process.INFO_COMMAND, request=1)
+    assert child.reply(1).result["views"] == {"areas": 0, "floors": 0, "states": 0, "devices": 0, "entities": 0}
+    child.send(Kind.INPUT, codec.dumps({"kind": "areas", "data": {
+        "areas": [{"id": "hall", "name": "Hall", "floor_id": "ground"}, {"id": "den", "name": "Den"}],
+        "floors": [{"floor_id": "ground", "name": "Ground", "level": 0}]}}))
+    child.send(Kind.INPUT, codec.dumps({"kind": "entity_states", "data": {"states": [{"entity_id": "person.example_owner", "state": "home"}]}}))
+    child.send(Kind.INPUT, codec.dumps({"kind": "devices", "data": {"devices": [{"id": "dev-1", "name": "hall-proxy", "area_id": "hall"}]}}))
+    child.send(Kind.INPUT, codec.dumps({"kind": "entities", "data": {"entities": [
+        {"entity_id": "sensor.hall_proxy_uptime", "device_id": "dev-1"}, {"entity_id": "binary_sensor.den_motion", "area_id": "den"}]}}))
+    child.send(Kind.INPUT, codec.dumps({"kind": "ripple", "data": {"kinds": {"binary_sensor.den_motion": "room"}}}))
+    # A kind that no engine module takes yet, a kind that the contract does not hold, and a payload that is no Input.
+    child.send(Kind.INPUT, codec.dumps({"kind": "home", "data": {"time_zone": "Etc/UTC"}}))
+    child.send(Kind.INPUT, codec.dumps({"kind": "from a newer bridge", "data": {}}))
+    child.send(Kind.INPUT, b"{not json")
+    child.command(process.INFO_COMMAND, request=2)
+    result = child.reply(2).result
+    assert result["views"] == {"areas": 2, "floors": 1, "states": 1, "devices": 1, "entities": 2}
+    assert (result["counts"]["inputs"], result["counts"]["not_handled_yet"], result["counts"]["bad_payloads"]) == (5, 2, 1)
+    # A later message of a kind is whole: the den is gone.
+    child.send(Kind.INPUT, codec.dumps({"kind": "areas", "data": {"areas": [{"id": "hall", "name": "Hall"}]}}))
+    child.command(process.INFO_COMMAND, request=3)
+    assert child.reply(3).result["views"] == {"areas": 1, "floors": 0, "states": 1, "devices": 1, "entities": 2}
+
+
 def test_bytes_that_break_the_wire_format_stop_the_engine_with_exit_code_2(start) -> None:
     child = start()
     child.next(Kind.HELLO)
