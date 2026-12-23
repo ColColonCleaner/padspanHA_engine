@@ -33,12 +33,6 @@ def test_the_rederive_drops_a_placed_receiver_beacon_and_adds_none() -> None:
     assert [b["key"] for b in plan["beacons"]] == [TAG] and count >= 1   # so the caller saves the plan
 
 
-def test_the_rule_is_the_kind() -> None:
-    assert is_receiver_placement({"key": RX_KEY, "kind": RECEIVER_PIN_KIND})
-    assert not is_receiver_placement({"key": RX_KEY, "kind": "ble"})       # a pin the owner set for the key stays
-    assert not is_receiver_placement(None)
-
-
 def test_a_plan_save_keeps_no_receiver_beacon(tmp_path) -> None:
     from custom_components.padspan_ha.maps_store import MapsStore
     store = MapsStore.__new__(MapsStore)

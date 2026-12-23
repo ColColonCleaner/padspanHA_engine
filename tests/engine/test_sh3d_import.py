@@ -13,7 +13,7 @@ import zipfile
 
 import pytest
 
-from custom_components.padspan_ha.sh3d_import import Sh3dParseError, parse_sh3d
+from padspan_engine.sh3d_import import Sh3dParseError, parse_sh3d
 
 
 def _make_sh3d(home_xml: str, entry_name: str = "Home.xml") -> bytes:

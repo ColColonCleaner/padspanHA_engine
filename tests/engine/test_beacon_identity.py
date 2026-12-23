@@ -7,7 +7,7 @@ and it is wrong in opposite directions for the two populations it serves.
 
 from __future__ import annotations
 
-from custom_components.padspan_ha.beacon_identity import (
+from padspan_engine.beacon_identity import (
     PERSIST_SPLIT_MIN,
     decide_split,
 )
@@ -183,7 +183,7 @@ def test_a_bridge_needs_the_old_address_to_have_stopped() -> None:
     second) were chained into one object because the bridge never checked
     that the address it bridged FROM had gone silent. Two addresses live at
     once are two devices, whatever their fingerprints say."""
-    from custom_components.padspan_ha.beacon_identity import rotation_bridge_allowed
+    from padspan_engine.beacon_identity import rotation_bridge_allowed
 
     assert rotation_bridge_allowed(None).split is False          # old address gone
     assert rotation_bridge_allowed(12.0).split is False          # silent — a hand-over
@@ -196,7 +196,7 @@ def test_a_shared_label_merges_only_on_a_shared_address() -> None:
     """A live beacon that inherited 'MaschineBOX' through its MAC was folded
     into a stale cached ghost wearing the same label; the ghost had the frozen
     higher RSSI and won, and the live object vanished every poll."""
-    from custom_components.padspan_ha.beacon_identity import object_macs, same_device_by_address
+    from padspan_engine.beacon_identity import object_macs, same_device_by_address
 
     live = {"key": "ibeacon:u:1:2:48:87:2D:9D:D1:DB", "address": "ibeacon:u:1:2",
             "all_addresses": ["48:87:2D:9D:D1:DB"], "user_label": "MaschineBOX"}
@@ -219,7 +219,7 @@ def test_a_shared_label_merges_only_on_a_shared_address() -> None:
 #
 # The unit was never wrong. The caller was. These drive the real bookkeeping.
 
-from custom_components.padspan_ha.beacon_identity import (  # noqa: E402
+from padspan_engine.beacon_identity import (  # noqa: E402
     durable_addresses,
     memory_is_settled,
     update_address_memory,

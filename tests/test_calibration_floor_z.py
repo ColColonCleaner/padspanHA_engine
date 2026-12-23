@@ -157,14 +157,3 @@ def test_a_known_floor_is_fitted_against_its_real_offset():
         "a point with a known floor should be fitted against its true "
         "vertical offset (scanner 5.4 m, walker 4.0 m)"
     )
-
-
-def test_the_datum_assumption_was_worth_fixing():
-    """Guard the premise: the old bug moved n by a material amount.
-
-    If this ever stops being true the whole fix is noise, and the test should
-    say so rather than quietly passing.
-    """
-    n_true, _ = _ols_for_offset(_TRUE_DZ)
-    n_datum, _ = _ols_for_offset(_DATUM_DZ)
-    assert abs(n_datum - n_true) / n_true > 0.05

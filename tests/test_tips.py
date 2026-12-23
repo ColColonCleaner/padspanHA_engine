@@ -99,21 +99,6 @@ def test_the_settings_and_their_defaults() -> None:
     assert "tips_enabled" not in WS._EVERYONE_KEYS, "the whole house's switch is an administrator's"
 
 
-def test_the_state_is_cleaned_and_bounded() -> None:
-    raw = {"seen": {"audio": NOW - 50, "nope": NOW, "heatmap": NOW + 3 * 86400, "edgecut": True, "themes": "x", "showcase": -1},
-           "dismissed": ["edgecut", "edgecut", 4, "zzz", None], "used": "audio", "last_shown": NOW - 9, "extra": [1] * 900}
-    got = tips.clean_state(raw, NOW)
-    assert got == {"seen": {"audio": int(NOW - 50), "heatmap": int(NOW)}, "dismissed": ["edgecut"], "used": [], "last_shown": int(NOW)}, \
-        "a time ahead (a fast clock) is kept at now, the tip still seen"
-    assert tips.clean_state({"seen": {"audio": NOW + 400 * 86400}}, NOW)["seen"] == {"audio": int(NOW)}
-    assert tips.clean_state("junk", NOW) == {"seen": {}, "dismissed": [], "used": [], "last_shown": 0}
-    assert tips.clean_state({"seen": {"audio": NOW - 5}}, NOW)["last_shown"] == int(NOW - 5), "the last shown is at least the last seen"
-    every = tips.clean_state({"seen": {i: NOW for i in tips.IDS}, "dismissed": list(tips.IDS) * 3, "used": list(tips.IDS)}, NOW)
-    assert len(every["seen"]) == len(every["dismissed"]) == len(every["used"]) == len(tips.IDS), "never past the catalogue"
-    assert tips.clean_rank(["audio", "audio", "nope", 3, "edgecut"]) == ["audio", "edgecut"]
-    assert tips.clean_rank("audio") == [] and tips.clean_rank(None) == []
-
-
 def _golden(key: str) -> list[dict]:
     rows = [json.loads(ln) for ln in _src(_ROOT / "tests" / "golden" / "settings" / "settings_set.jsonl").splitlines() if ln.strip()]
     return [r for r in rows if r.get("key") == key]

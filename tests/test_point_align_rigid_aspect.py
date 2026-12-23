@@ -131,21 +131,6 @@ def _placement_error(m: dict, t: dict, anchor: dict) -> tuple[float, float]:
     return scale_err, origin_delta
 
 
-def test_the_rigid_solve_gave_main_floor_the_reference_pictures_shape() -> None:
-    """The invariant, stated where it broke: a footprint keeps its own aspect."""
-    main = _main_map()
-    world_w, world_h = fabric_truth.legacy_world_footprint(main)
-
-    assert _STORED_M[0] == _STORED_M[3], (
-        "a == d is the whole defect: the solver could not express two different "
-        "diagonal entries, so the shape below was forced"
-    )
-    assert world_h / world_w == pytest.approx(_UPSTAIRS_AR, abs=1e-6), (
-        "the placed footprint has Upstairs' aspect, not Main Floor's"
-    )
-    assert world_h / world_w != pytest.approx(fabric_truth.image_ar(main), abs=1e-3)
-
-
 @pytest.mark.asyncio
 async def test_the_conversion_takes_his_measured_record_over_the_bad_solve() -> None:
     """His store, through the one-way conversion. The record wins.

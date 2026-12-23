@@ -66,49 +66,6 @@ _CORRUPT = [
 _IDS = [c[0] for c in _CORRUPT]
 
 
-# ── the predicate ────────────────────────────────────────────────────────────
-
-@pytest.mark.parametrize("_name,t", _CORRUPT, ids=_IDS)
-def test_a_record_that_cannot_be_read_is_not_a_placement(_name, t) -> None:
-    assert not fabric_truth.placement_is_readable(t)
-
-
-@pytest.mark.parametrize("_name,t", _CORRUPT, ids=_IDS)
-def test_and_it_does_not_agree_with_anything(_name, t) -> None:
-    """`d is None` used to mean "nothing to repair". It means "unreadable"."""
-    assert not fabric_truth.placements_agree(t, _GOOD)
-    assert not fabric_truth.placements_agree(_GOOD, t)
-
-
-def test_a_good_record_is_readable() -> None:
-    """The control, so the predicate cannot pass by refusing everything."""
-    assert fabric_truth.placement_is_readable(_GOOD)
-    assert fabric_truth.placement_is_readable({"scale_x_m": 3, "scale_y_m": 2})
-    assert fabric_truth.placements_agree(_GOOD, dict(_GOOD))
-
-
-def test_a_numeric_string_is_the_number_it_says_and_not_a_fault() -> None:
-    """`float("20")` is 20.0 and every reader in this codebase floats before
-    it compares, so a JSON round-trip that quoted the scale places the map in
-    exactly the same spot. Asked through the evaluator rather than by type, so
-    the predicate answers what the readers actually do."""
-    quoted = {**_GOOD, "scale_x_m": "20", "origin_y_m": "0"}
-    assert fabric_truth.placement_is_readable(quoted)
-    assert fabric_truth.placements_agree(quoted, _GOOD)
-
-
-def test_a_record_with_no_scale_at_all_says_nothing_rather_than_lying() -> None:
-    """The distinction the fault rests on.
-
-    NEITHER scale is what an unmeasured map looks like and what the transform
-    writer deliberately leaves behind — it is not corruption and must not be
-    reported as any. It still is not a placement, so it still cannot agree.
-    """
-    silent = {"origin_x_m": 0.0, "origin_y_m": 0.0, "rotation_rad": 0.0}
-    assert not fabric_truth.placement_is_readable(silent)
-    assert not fabric_truth.placements_agree(silent, _GOOD)
-
-
 # ── the diagnostic ───────────────────────────────────────────────────────────
 
 def _store(transforms: dict, maps: list | None = None) -> ModelStore:

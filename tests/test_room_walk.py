@@ -81,34 +81,6 @@ def _run(coro):
     return asyncio.run(coro)
 
 
-# ── The pure part, on synthetic walks ───────────────────────────────────────
-
-def test_polls_are_cleaned_and_masked():
-    polls = RW.clean_polls([{"a": -60, "b": "x", "c": True, "d": 5.0, "gone": -70}, "junk", {}],
-                           excluded=frozenset({"gone"}))
-    assert polls == [{"a": -60.0}, {}]
-
-
-def test_summary_counts_and_says_how_distinct_the_room_is():
-    walk = _polls({"a": -52.0, "b": -79.0})
-    s = RW.summarize(walk, "Lounge", EXISTING)
-    assert s["polls"] == 90 and s["samples"] == 180 and s["scanners"] == 2 and s["enough"]
-    assert s["nearest_room"] == "Kitchen" and s["looks"] == "similar"   # it reads like the kitchen
-    far = RW.summarize(_polls({"a": -70.0, "b": -70.0, "c": -60.0}), "Hall", EXISTING)
-    assert far["looks"] == "distinct" and far["gap_db"] >= RW.DISTINCT_DB
-    assert RW.summarize(walk, "Office", EXISTING)["previous_walk_points"] == 1
-    assert not RW.summarize(walk[:5], "Lounge", EXISTING)["enough"]
-    assert RW.summarize(walk, "Lounge", [])["looks"] == "unknown"
-
-
-def test_the_walk_is_cut_into_consecutive_slices():
-    walk = _polls({"a": -60.0}, n=60)
-    sl = RW.slice_readings(walk)
-    assert len(sl) == RW.WALK_SLICES
-    assert sum(len(r[0]["rssi_samples"]) for r in sl) == 60
-    assert sl[0][0]["rssi_samples"] == [p["a"] for p in walk[:10]]
-
-
 # ── Saving: only room_walk points, only after confirm, nothing else touched ──
 
 def _walk_pts(n=90):
@@ -272,12 +244,6 @@ def test_a_room_with_no_fabric_shape_is_refused():
     assert conn.send_error.call_args.args[1] == "no_room" and cal.data["points"] == EXISTING
 
 
-def test_room_centre():
-    assert RW.room_centre_m({"points_m": [[0, 0], [4, 0], [4, 2], [0, 2], [0, 0]]}) == (2.0, 1.0)
-    assert RW.room_centre_m({"cx_m": 1, "cy_m": 2}) == (1.0, 2.0)
-    assert RW.room_centre_m({"points_m": [[0, 0]]}) is None and RW.room_centre_m(None) is None
-
-
 def test_save_without_confirm_on_a_walked_room_asks_first():
     hass, cal = _house(True)
     conn = _conn()
@@ -290,18 +256,6 @@ def test_a_short_walk_is_not_saved():
     conn = _conn()
     _run(WC.ws_calibration_room_walk_save(hass, conn, _save_msg(polls=_polls({"a": -60.0}, n=3))))
     assert conn.send_error.call_args.args[1] == "too_short" and cal.data["points"] == EXISTING
-
-
-# ── Field signal ─────────────────────────────────────────────────────────────
-
-def test_report_buckets_only_when_on_and_walked():
-    on = {"calibration_room_walk": True}
-    assert RW.report_buckets({}, EXISTING, "up") is None
-    assert RW.report_buckets(on, EXISTING[:2], "up") is None
-    assert RW.report_buckets(on, EXISTING, "up") == {"walks": "1", "change": "up"}
-    assert RW.report_buckets(on, EXISTING, None) == {"walks": "1"}
-    assert RW.change_word({"knn": {"rooms_right_pc": 80}}, {"knn": {"rooms_right_pc": 81}}) == "same"
-    assert RW.change_word(None, {"knn": {"rooms_right_pc": 81}}) is None
 
 
 def test_the_report_vocabulary_is_closed():

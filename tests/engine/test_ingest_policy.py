@@ -7,9 +7,7 @@ it has to survive: a commercial site where nobody can enumerate MACs by hand.
 
 from __future__ import annotations
 
-import pytest
-
-from custom_components.padspan_ha.ingest_policy import (
+from padspan_engine.ingest_policy import (
     ALLOW,
     MASK,
     Identity,

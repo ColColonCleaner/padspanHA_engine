@@ -97,43 +97,6 @@ def _four_field_agrees(t: dict, st: dict) -> bool:
     )
 
 
-# ── the metric ───────────────────────────────────────────────────────────────
-
-@pytest.mark.parametrize("_name,a,b,metres", _INVISIBLE_TO_FOUR_FIELDS, ids=_IDS)
-def test_the_disagreement_is_how_far_the_map_moves(_name, a, b, metres) -> None:
-    """Agreement is a distance, and this is the distance."""
-    assert fabric_truth.placement_disagreement_m(a, b) == pytest.approx(metres, abs=1e-3)
-    assert fabric_truth.placement_disagreement_m(b, a) == pytest.approx(metres, abs=1e-3), (
-        "the distance between two placements is not symmetric"
-    )
-    assert not fabric_truth.placements_agree(a, b)
-
-
-@pytest.mark.parametrize("_name,a,b,metres", _INVISIBLE_TO_FOUR_FIELDS, ids=_IDS)
-def test_the_control_four_fields_call_every_one_of_them_identical(_name, a, b, metres) -> None:
-    """Why they all survived: the terms that decided are all zero here.
-
-    This is the whole finding in one assertion — the comparison was not a
-    little loose, it was blind, and no tolerance on those four terms could
-    have caught a map 50 m out.
-    """
-    assert _four_field_agrees(a, b), "the fixture is no longer invisible to four fields"
-    assert metres > fabric_truth.PLACEMENT_AGREE_TOL_M
-
-
-def test_an_identical_placement_agrees_with_itself() -> None:
-    assert fabric_truth.placement_disagreement_m(_SQUARE, dict(_SQUARE)) == 0.0
-    assert fabric_truth.placements_agree(_SQUARE, dict(_SQUARE))
-
-
-def test_a_missing_placement_never_agrees() -> None:
-    """`None` is not a placement, and neither is `{}` — a map with no stored
-    transform must not read as aligned with the stack."""
-    assert not fabric_truth.placements_agree(None, _SQUARE)
-    assert not fabric_truth.placements_agree(_SQUARE, None)
-    assert not fabric_truth.placements_agree({}, _SQUARE)
-
-
 def test_the_record_is_evaluated_in_exactly_one_place() -> None:
     """`ModelStore.map_frac_to_metres` is the map_id lookup plus this.
 

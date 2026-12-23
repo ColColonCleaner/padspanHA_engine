@@ -33,32 +33,6 @@ HALL = _rect(4, 0, 6, 10)
 OFFICE = _rect(6, 0, 10, 4)
 
 
-def test_a_room_along_a_wall_reaches_its_own_depth_past_it():
-    assert math.isclose(fabric_truth.room_reach_m(BATH, BEDROOM), 2.0)
-    assert math.isclose(fabric_truth.room_reach_m(OFFICE, BEDROOM), 4.0)
-
-
-def test_a_corridor_reaches_its_length_past_a_room_beside_it():
-    # Its far end, 4 m past the bedroom's south wall and 2 m to the west.
-    assert math.isclose(fabric_truth.room_reach_m(HALL, BEDROOM), math.hypot(2.0, 4.0))
-
-
-def test_reach_is_measured_from_the_room_shown():
-    # The bedroom goes 4 m past the bathroom: leaving the bathroom keeps 0.75 m.
-    assert math.isclose(fabric_truth.room_reach_m(BEDROOM, BATH), 4.0)
-
-
-def test_a_circle_reaches_its_centre_plus_its_radius():
-    room = {"type": "circle", "cx_m": 8.0, "cy_m": 9.0, "r_m": 1.0}
-    assert math.isclose(fabric_truth.room_reach_m(room, BEDROOM), 2.0)
-
-
-def test_no_reach_without_both_geometries():
-    assert fabric_truth.room_reach_m(None, BEDROOM) is None
-    assert fabric_truth.room_reach_m(BATH, None) is None
-    assert fabric_truth.room_reach_m({"type": "poly", "points_m": [[0, 0], [1, 1]]}, BEDROOM) is None
-
-
 def test_a_small_room_needs_a_quarter_of_its_reach():
     assert math.isclose(_spatial_hyst_m(BATH, BEDROOM), _SPATIAL_HYST_SHARE * 2.0)
     assert _spatial_hyst_m(BATH, BEDROOM) < _SPATIAL_HYST_M

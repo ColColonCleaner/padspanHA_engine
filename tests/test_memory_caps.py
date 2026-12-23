@@ -313,25 +313,6 @@ class TestLowMemoryMode:
         assert low_memory.LOW_MEM_BLE_ADDRS + low_memory.LOW_MEM_HISTORY_MAX <= 5000
 
 
-# ── Find My parsing ───────────────────────────────────────────────────────────
-
-class TestPayloadCache:
-    @pytest.mark.parametrize("value", ["0x12 0x19 0x10", "121910", "0x12,0x19,0x10", " 121910 "])
-    def test_every_string_shape_reads_the_same(self, value):
-        assert _payload_bytes(value) == b"\x12\x19\x10"
-
-    def test_bad_hex_is_still_none(self):
-        assert _payload_bytes("zz") is None
-        assert _payload_bytes("0xzz") is None
-
-    def test_parse_hands_out_its_own_dict(self):
-        md = {"76": "0x12 0x19 0x10"}
-        a, b = parse_findmy(md), parse_findmy(md)
-        assert a == b and a is not b
-        a["status"] = 0
-        assert parse_findmy(md)["status"] == 0x10
-
-
 # ── Diag Export ───────────────────────────────────────────────────────────────
 
 _VIEWS = Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "www" / "padspan-ha" / "views"

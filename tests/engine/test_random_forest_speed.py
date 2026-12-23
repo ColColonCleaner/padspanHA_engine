@@ -12,8 +12,8 @@ from __future__ import annotations
 import random
 import time
 
-from custom_components.padspan_ha import random_forest as RF
-from custom_components.padspan_ha.random_forest import MISSING_RSSI, RandomForestLocator, _DecisionTree, _Node
+from padspan_engine import random_forest as RF
+from padspan_engine.random_forest import MISSING_RSSI, RandomForestLocator, _DecisionTree, _Node
 
 
 class _OldTree(_DecisionTree):

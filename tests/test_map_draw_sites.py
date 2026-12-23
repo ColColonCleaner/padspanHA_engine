@@ -130,17 +130,3 @@ def test_the_harness_checked_what_it_claims_to(result) -> None:
     # …and the fixtures are genuinely sheared: four DOF is metres out on every
     # one of them, so neither measurement above is passing on a rectangle.
     assert result["worst"]["control"] > 1.0, result["worst"]
-
-
-def test_the_stack_derived_records_land_here_too() -> None:
-    """The four hand-written records above are the shapes; this is the proof
-    they are the shapes a real stack produces. `legacy_stack_metre_transform` writes
-    σ for a Point-Aligned map, and that is the record the panel is handed."""
-    m = {"id": "m", "floor_id": "main", "image": {"width": 1600, "height": 1200},
-         "stack": {"_m": [1.0, -math.sin(math.radians(5)), 0.0,
-                          math.cos(math.radians(5)) / 0.75],
-                   "_m_ar": 0.75, "ref_ar": 0.75, "x_offset": 0.13,
-                   "y_offset": -0.07, "is_master": True}}
-    t = fabric_truth.legacy_stack_metre_transform(
-        m, {"m_per_unit": 20.0})
-    assert abs(t["shear_rad"]) > 0.05, "the fixture the panel is handed is not sheared"

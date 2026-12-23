@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 import random
 
-from custom_components.padspan_ha.random_forest import MISSING_RSSI, RandomForestLocator
+from padspan_engine.random_forest import MISSING_RSSI, RandomForestLocator
 
 _SCANNERS = {f"sc_{i}": (float(i % 4) * 4.0, float(i // 4) * 4.0) for i in range(8)}
 

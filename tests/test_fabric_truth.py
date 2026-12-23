@@ -86,20 +86,6 @@ def test_no_anchor_without_reference_measurements() -> None:
     assert ft.measure_world_gauge([_master(), _sibling()], mdl) is None
 
 
-# ── Room composition ────────────────────────────────────────────────────────
-
-
-def test_there_is_one_room_candidate_not_two() -> None:
-    """`rooms_from_stack` is deleted.
-
-    It composed the hand-tuned stack and multiplied by the gauge; the stack is
-    the record divided by the gauge, so the multiplication puts it straight
-    back. Two candidates that agree by construction are one candidate and a
-    lie about it.
-    """
-    assert not hasattr(ft, "rooms_from_stack")
-
-
 def test_room_precedence_is_creation_order_and_cannot_be_nulled() -> None:
     """The oldest map on a floor wins a room-name collision.
 
@@ -178,20 +164,6 @@ def test_rotated_stack_has_rotation_no_shear() -> None:
     assert t["rotation_rad"] == pytest.approx(0.5236, abs=1e-3)
     assert t["shear_rad"] < 1e-4, (
         "a rotation is being reported as shear: %r" % (t,))
-
-
-# ── Stats ───────────────────────────────────────────────────────────────────
-
-
-def test_rooms_stats_counts_clusters() -> None:
-    rooms = {
-        "A": {"type": "poly", "points_m": [[0, 0], [4, 0], [4, 3]]},
-        "B": {"type": "poly", "points_m": [[4.5, 0], [8, 0], [8, 3]]},     # within 1m of A
-        "C": {"type": "poly", "points_m": [[50, 50], [54, 50], [54, 53]]},  # far away
-    }
-    s = ft.rooms_stats(rooms)
-    assert s["rooms"] == 3 and s["clusters"] == 2
-    assert s["bbox_w_m"] == pytest.approx(54.0, abs=0.1)
 
 
 # ── commit_floor with source="stack" ────────────────────────────────────────

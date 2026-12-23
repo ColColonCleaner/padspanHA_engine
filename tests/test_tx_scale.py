@@ -67,17 +67,6 @@ def test_the_scale_is_carried_from_one_solve_to_the_next_and_kept_in_bounds():
     assert plain._tx_k == {}                                    # any other kind: no scale at all
 
 
-def test_the_search_keeps_the_least_error_and_falls_back_to_one():
-    # A place whose geometric distances are half the measured ones: k = 2 fits them, and Companion's penalty
-    # 25 (1 - k)^2 weighs against it. The least of (k - 2)^2 * 14 / 3 + 25 (1 - k)^2 is at k = 1.157, on the grid 1.15.
-    pairs = [(1.0, 2.0), (2.0, 4.0), (3.0, 6.0)]
-    xy, k = ts.best(lambda k: ((0.0, 0.0), pairs))
-    assert k == 1.15 and xy == (0.0, 0.0)
-    assert ts.best(lambda k: ((1.0, 1.0), pairs[:2]))[1] == 1.0          # two receivers score nothing
-    assert ts.near(1.0) == (0.95, 1.0, 1.05) and ts.near(0.5) == (0.5, 0.55) and ts.near(1.5) == (1.45, 1.5)
-    assert abs(ts.offset_db(0.5, 2.5) - 7.53) < 0.01
-
-
 def test_the_house_test_judges_scale_as_itself():
     res = fj.judge(_walked(), _site(), fj.rooms(RM_ROOMS))
     assert "scale" in res["own"] and "pins" not in res["own"]

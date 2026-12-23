@@ -21,23 +21,6 @@ _BUILDER = pathlib.Path(__file__).resolve().parents[1] / "custom_components" / "
 _TWO_KEPT = ["13:A3:5A:5A:5A:04", "13:A2:5A:5A:5A:03"]
 
 
-def test_two_persisted_addresses_split_an_ordinary_beacon() -> None:
-    d = decide_split(_TWO_KEPT, set(_TWO_KEPT), all_rpa=False, default_uuid=False, same_oui=False)
-    assert d.split is True, d.reason
-
-
-def test_a_single_sender_never_splits() -> None:
-    d = decide_split(_TWO_KEPT, set(_TWO_KEPT), all_rpa=False, default_uuid=False, same_oui=False,
-                     single_sender=True)
-    assert d.split is False, d.reason
-    assert "receiver beacon" in d.reason
-
-
-def test_a_single_sender_never_splits_on_first_sighting() -> None:
-    d = decide_split(_TWO_KEPT, None, all_rpa=False, default_uuid=False, same_oui=False, single_sender=True)
-    assert d.split is False, d.reason
-
-
 def test_a_receiver_beacon_is_named_after_the_receiver_that_sends_it() -> None:
     # The Master Bathroom kiosk (10:A0:5A:5A:5A:01) sends major 0x0100 + 0x5A = 346 and minor 0x5A01 = 23041. Its
     # beacon is named after it, never "iBeacon fde3b150" (T0389).

@@ -24,8 +24,8 @@ import zipfile
 
 import pytest
 
-from custom_components.padspan_ha import sh3d_import as S
-from custom_components.padspan_ha.sh3d_import import Sh3dParseError, parse_sh3d, parse_sh3d_furniture
+from padspan_engine import sh3d_import as S
+from padspan_engine.sh3d_import import Sh3dParseError, parse_sh3d, parse_sh3d_furniture
 
 
 def _make_sh3d(home_xml: str, extra: dict[str, bytes] | None = None) -> bytes:

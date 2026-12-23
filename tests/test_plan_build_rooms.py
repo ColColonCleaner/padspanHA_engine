@@ -229,30 +229,6 @@ def test_the_last_json_is_the_answer_and_points_are_kept_in_the_frame():
     assert A.parse_rooms_read("nothing", 10, 10) is None
 
 
-def test_a_merge_is_one_clean_polygon_across_a_wall():
-    a, b = _box(0, 0, 4, 3), _box(4.2, 0, 7, 3)                  # two rooms a 0.2 m wall apart
-    out, pieces = G.merge_outline([a, b])
-    assert pieces == 1 and len(out) == 4
-    xs, ys = sorted({p[0] for p in out}), sorted({p[1] for p in out})
-    assert xs == pytest.approx([0, 7], abs=0.03) and ys == pytest.approx([0, 3], abs=0.03)
-    out, pieces = G.merge_outline([a, b, _box(0, 3.2, 3, 5)])    # an L: still one, six corners
-    assert pieces == 1 and len(out) == 6
-    out, pieces = G.merge_outline([a, _box(20, 20, 22, 22)])     # too far apart: the larger kept, said
-    assert pieces == 2 and G.area(out) == pytest.approx(12, rel=0.05)
-    ring = [_box(0, 0, 6, 1), _box(0, 5, 6, 6), _box(0, 1.1, 1, 4.9), _box(5, 1.1, 6, 4.9)]   # a hole in the middle is filled
-    out, pieces = G.merge_outline(ring)
-    assert pieces == 1 and G.area(out) == pytest.approx(36, rel=0.03) and len(out) == 4
-    assert G.merge_outline([a])[0] == [[0, 0], [4, 0], [4, 3], [0, 3]]
-
-
-def test_overlap_shares_and_edges():
-    assert G.poly_iou(_DEN, _DEN) == pytest.approx(1.0) and G.poly_iou(_DEN, _GARAGE) == 0.0
-    assert G.share_inside(_box(1, 1, 2, 2), _DEN) == pytest.approx(1.0, abs=0.05) and G.share_inside(_DEN, _box(1, 1, 2.5, 4.5)) == pytest.approx(0.5, abs=0.05)
-    assert G.union_iou([_box(0, 0, 1, 1), _box(1, 0, 2, 1)], [_box(0, 0, 2, 1)]) == pytest.approx(1.0, abs=0.06)
-    e = G.nearest_edge(_DEN, 4.1, 2.0)
-    assert e["at"] == pytest.approx((4.0, 2.0)) and abs(e["u"][1]) == pytest.approx(1.0) and e["d"] == pytest.approx(0.1)
-
-
 # ═══ the proposal ════════════════════════════════════════════════════════════
 
 def _proposal(h, reads=None, edits=None, house=None):

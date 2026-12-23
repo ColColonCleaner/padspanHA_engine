@@ -13,7 +13,7 @@ import statistics
 
 import pytest
 
-from custom_components.padspan_ha import signal_map as sm
+from padspan_engine import signal_map as sm
 
 ROOMS = [("Living", 0, [(0, 0), (8, 0), (8, 5), (0, 5)]), ("Kitchen", 0, [(8, 0), (12, 0), (12, 5), (8, 5)]),
          ("Hall", 0, [(0, 5), (12, 5), (12, 7), (0, 7)]),

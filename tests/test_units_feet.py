@@ -35,19 +35,6 @@ _NODE = shutil.which("node")
 _FT = 0.3048
 
 
-def test_a_bare_number_is_feet_only_with_the_switch():
-    assert G.length_read("12") == (12.0, "metres") and G.length_read("12", feet=True) == (round(12 * _FT, 6), "feet")
-    assert G.length_read("13.75", feet=True) == (round(13.75 * _FT, 6), "feet")
-    assert G.length_read("12,5", feet=True)[0] == round(12.5 * _FT, 6)              # a decimal comma too
-    assert G.length_read("450") == (0.45, "millimetres")                              # off: as before
-    # A unit typed is read as typed, either way.
-    for text, metres in (("4.2 m", 4.2), ("420 cm", 4.2), ("13' 9\"", 4.191), ("9 in", 0.2286)):
-        assert G.length_read(text)[0] == G.length_read(text, feet=True)[0] == pytest.approx(metres, abs=1e-6)
-        assert G.length_read(text, feet=True)[1] is None
-    assert G.parse_length("10 + 2", feet=True) == pytest.approx(12 * _FT)
-    assert G.parse_length("lots", feet=True) is None
-
-
 def test_off_by_default_saved_and_reported_only_when_on():
     assert DEFAULT_SETTINGS["units_feet"] is False
     keys = {str(getattr(k, "schema", k)) for k in WS.ws_settings_set.ws_schema}

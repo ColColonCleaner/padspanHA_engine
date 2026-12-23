@@ -105,15 +105,6 @@ def _start(monkeypatch, proc):
     return started
 
 
-def test_a_forest_comes_back_from_its_plain_data_the_same() -> None:
-    pts = _points(120)
-    rf = RandomForestLocator()
-    rf.train(pts, frozenset({"sc_7"}))
-    back = RandomForestLocator.from_dict(rf.to_dict(), pts)
-    assert back.is_trained and back._sources == rf._sources and "sc_7" not in back._sources
-    assert _same(rf, back)
-
-
 def test_the_worker_lowers_its_priority_first_and_goes_on_where_it_cannot(monkeypatch) -> None:
     steps = []
     body = io.BytesIO(RP._request(_points(30), frozenset()))

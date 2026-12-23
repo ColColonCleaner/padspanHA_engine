@@ -1,10 +1,10 @@
-"""Unit tests for custom_components.padspan_ha.ble_enrichment."""
+"""Unit tests for padspan_engine.ble_enrichment."""
 
 from __future__ import annotations
 
 import pytest
 
-from custom_components.padspan_ha.ble_enrichment import (
+from padspan_engine.ble_enrichment import (
     APPLE_SUBTYPES,
     SERVICE_UUIDS,
     decode_apple_subtype,

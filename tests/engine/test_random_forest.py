@@ -10,7 +10,7 @@ Covers the three P0-12 fixes (docs/improvement-review-2026-07-15.md):
 
 from __future__ import annotations
 
-from custom_components.padspan_ha.random_forest import RandomForestLocator
+from padspan_engine.random_forest import RandomForestLocator
 
 
 # ---------------------------------------------------------------------------

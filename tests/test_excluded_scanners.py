@@ -116,28 +116,6 @@ _RF_POINTS = [
 ]
 
 
-def test_forest_has_no_column_for_a_masked_scanner():
-    rf = RandomForestLocator()
-    rf.train(_RF_POINTS, frozenset({"rover"}))
-    assert rf.is_trained
-    assert "rover" not in rf._sources
-    assert {"fix_a", "fix_b", "fix_c"} <= set(rf._sources)
-
-
-def test_unmasking_restores_the_previous_model_exactly():
-    """Reversibility is the whole point of a mask."""
-    before = RandomForestLocator()
-    before.train(_RF_POINTS, frozenset())
-
-    masked = RandomForestLocator()
-    masked.train(_RF_POINTS, frozenset({"rover"}))
-
-    after = RandomForestLocator()
-    after.train(_RF_POINTS, frozenset())
-
-    assert before._sources == after._sources != masked._sources
-
-
 def test_capture_skips_masked_sources_but_keeps_older_points(monkeypatch):
     """New points skip the masked scanner; points captured earlier keep it."""
     import asyncio

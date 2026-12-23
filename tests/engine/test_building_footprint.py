@@ -16,7 +16,7 @@ hallways, landings and stairwells are almost never drawn) and the fail-open
 
 from __future__ import annotations
 
-from custom_components.padspan_ha.fabric_truth import (
+from padspan_engine.fabric_truth import (
     FOOTPRINT_TOLERANCE_M,
     inside_building_footprint,
 )

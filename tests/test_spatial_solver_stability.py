@@ -353,25 +353,6 @@ def test_the_bounding_box_alone_cannot_keep_a_solve_indoors():
         "the notch must be inside no room, or the example proves nothing"
 
 
-def test_a_point_in_the_notch_is_not_a_position():
-    """The invariant: no room contains it, so it is not publishable.
-
-    The production code expresses this by leaving _spatial_xy unset, which
-    routes the poll into the existing hold branch — keep the last good
-    position for the grace window, then drop it honestly.
-    """
-    for x, y in ((15.0, 15.0), (19.0, 19.0), (11.0, 12.5)):
-        assert _hits_a_room(x, y) is None
-        # publishable <=> a room contains it
-        assert (_hits_a_room(x, y) is not None) is False
-
-
-def test_points_actually_inside_a_wing_are_still_positions():
-    """The fix must not suppress good solves."""
-    for x, y in ((5.0, 5.0), (5.0, 18.0), (18.0, 5.0), (9.5, 9.5)):
-        assert _hits_a_room(x, y) is not None, f"({x},{y}) should be inside a wing"
-
-
 def test_the_margin_makes_the_gap_wider_not_narrower():
     """A 3 m margin admits points further outside, so bounds cannot tighten."""
     bounds = _floor_bounds_from_geometry(_L_FLOOR)

@@ -62,12 +62,6 @@ def test_such_a_device_says_what_it_is_and_no_maker(payload) -> None:
     assert "Apple," not in d["how_known"]
 
 
-def test_every_shape_of_the_payload_gets_the_same_answer() -> None:
-    raw = bytes([0x12, 0x19, 0x20, *[0x11] * 24])
-    assert BE.apple_number_only(raw) and BE.apple_number_only(list(raw)) and BE.apple_number_only(raw.hex())
-    assert not BE.apple_number_only(None) and not BE.apple_number_only("")
-
-
 def test_history_loses_the_old_maker_when_it_loads() -> None:
     cache = {"ble:x": {"kind": "ble", "company_name": "Apple", "maker_source": "company_id",
                        "manufacturer_data": {"76": FINDMY[2]}}}

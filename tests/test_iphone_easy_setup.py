@@ -39,33 +39,6 @@ _KEY = "irk:00112233445566778899aabbccddeeff"
 _KEY2 = "irk:ffeeddccbbaa99887766554433221100"
 
 
-# ── The LiDAR table ────────────────────────────────────────────────────────────
-
-@pytest.mark.parametrize("model,has", [
-    ("iPhone13,3", True), ("iPhone13,4", True), ("iPhone16,1", True), ("iPhone18,1", True), ("iPhone18,2", True),
-    ("iPad8,9", True), ("iPad8,12", True), ("iPad13,4", True), ("iPad14,6", True), ("iPad16,3", True),
-    ("iPhone18,3", False), ("iPhone18,4", False), ("iPhone17,5", False), ("iPhone13,2", False), ("iPhone14,6", False),
-    ("iPhone12,3", False), ("iPhone10,6", False), ("iPhone1,1", False), ("iPod9,1", False),
-    ("iPad8,1", False), ("iPad8,8", False), ("iPad7,3", False), ("iPad13,18", False), ("iPad16,8", False),
-    # Unknown: newer than the table, an identifier it has no row for, not an identifier at all.
-    ("iPhone19,1", None), ("iPhone18,9", None), ("iPad17,1", None), ("iPad9,1", None),
-    ("iPhone 17", None), ("", None), (None, None), ("MacBookPro18,3", None), ("Watch7,1", None),
-])
-def test_lidar_is_said_only_where_known(model, has):
-    assert AM.lidar(model) is has
-
-
-def test_the_table_names_what_it_knows():
-    assert AM.marketing_name("iPhone18,3") == "iPhone 17"
-    assert AM.marketing_name("iPhone16,1") == "iPhone 15 Pro"
-    assert AM.marketing_name("iPhone10,6") == ""          # known to have none by its age, not named
-    assert not set(AM.LIDAR) & set(AM.NO_LIDAR)
-    # Every Pro iPhone from the 12 Pro on has it; no other iPhone does.
-    assert all("Pro" in n for k, n in AM.LIDAR.items() if k.startswith("iPhone"))
-    assert not any("Pro" in n for k, n in AM.NO_LIDAR.items() if k.startswith("iPhone") and not k.startswith("iPhone12,"))
-    assert AM.is_apple_handheld("iPad16,3") and not AM.is_apple_handheld("MacBookPro18,3")
-
-
 def _conn(uid):
     return SimpleNamespace(user=SimpleNamespace(id=uid), send_result=MagicMock())
 

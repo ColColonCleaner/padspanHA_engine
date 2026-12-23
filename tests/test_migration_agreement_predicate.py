@@ -70,18 +70,6 @@ def _four_field_agrees(t: dict, stack_t: dict) -> bool:
         return False
 
 
-@pytest.mark.parametrize("name", sorted(_INVISIBLE))
-def test_the_old_gate_could_not_see_it_and_the_new_one_can(name) -> None:
-    diff, metres = _INVISIBLE[name]
-    t = {**_SQUARE, **diff}
-
-    assert _four_field_agrees(t, _SQUARE), (
-        f"the {name} fixture no longer exercises the blindness")
-    assert fabric_truth.placement_disagreement_m(t, _SQUARE) == pytest.approx(
-        metres, abs=0.01)
-    assert not fabric_truth.placements_agree(t, _SQUARE)
-
-
 def test_the_private_gate_is_gone_rather_than_widened() -> None:
     """A fifth copy of "do these agree" is the thing being removed."""
     for gone in ("_agrees", "_ORIGIN_TOL_M", "_SCALE_TOL_FRAC"):

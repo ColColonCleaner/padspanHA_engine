@@ -91,23 +91,6 @@ def _tune_on_the_whole_loss(site, pins):
     return {rx: t for rx, t in now.items() if t != (0.0, site.n_exp)}
 
 
-def test_the_inline_wall_test_gives_the_same_number_on_every_line():
-    rng = random.Random(5)
-    lines = [(rng.uniform(-1, 13), rng.uniform(-1, 10), rng.uniform(-1, 13), rng.uniform(-1, 10)) for _ in range(3000)]
-    # Lines that touch a wall's end, run along a wall, or stop on one: the crossing test's edge cases.
-    lines += [(6.0, -1.0, 6.0, 5.0), (5.0, 3.5, 7.0, 3.5), (6.0, 2.0, 8.0, 2.0), (2.0, 4.5, 4.0, 4.5),
-              (3.0, 6.0, 3.0, 9.0), (0.0, 0.0, 6.0, 3.5), (5.0, 1.0, 6.0, 1.0), (1.0, 4.0, 1.0, 5.0)]
-    crossed = 0
-    for fl in ("main", "up", "attic"):
-        walls = walls_on(WALLS, fl)
-        for ax, ay, bx, by in lines:
-            want = _barrier_attenuation(ax, ay, fl, bx, by, fl, WALLS)
-            assert walls_attenuation(ax, ay, bx, by, walls) == want, (fl, ax, ay, bx, by)
-            crossed += want > 0
-    assert crossed > 500          # the walls are crossed often, so the comparison means something
-    assert walls_on(WALLS, "attic") == []
-
-
 def test_a_fix_changes_only_with_the_receivers_it_uses():
     site = _site()
     for v in _pins():

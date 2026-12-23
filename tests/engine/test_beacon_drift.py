@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from custom_components.padspan_ha.beacon_drift import (
+from padspan_engine.beacon_drift import (
     DRIFT_BAD_M,
     DRIFT_WARN_M,
     compute_drift_m,

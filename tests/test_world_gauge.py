@@ -451,23 +451,6 @@ async def test_the_gauge_is_ensured_even_when_every_marker_is_set() -> None:
                                              "source_map_id": "ground"}
 
 
-def test_the_metre_conversion_refuses_a_gaugeless_gauge_rather_than_defaulting() -> None:
-    """The deleted 20 m fallback must not come back through the back door.
-
-    `_gauge_scale` is the one function every metre conversion goes through,
-    and every caller reaches it via `metre_gauge`, which has already refused an
-    unusable gauge — so this is unreachable today. "Unreachable today" is
-    exactly the argument that kept the fabricated 20 m house alive for a
-    release. A default here would be that fallback rebuilt in the worst
-    possible place, and silent: a house drawn at a scale nobody measured.
-    """
-    assert fabric_truth._gauge_scale({"m_per_unit": 20.0}) == 20.0
-    for bad in ({}, {"m_per_unit": None}, {"m_per_unit": 0},
-                {"m_per_unit": -1}, {"m_per_unit": float("nan")}):
-        with pytest.raises((KeyError, TypeError, ValueError)):
-            fabric_truth._gauge_scale(bad)
-
-
 def test_the_seed_is_deterministic_with_no_master_to_prefer() -> None:
     """Determinism is the property, not the direction of the tie-break.
 

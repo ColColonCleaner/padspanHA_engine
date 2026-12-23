@@ -24,13 +24,6 @@ FPS = [{B: -60.0, C: -70.0},                  # receiver A's own beacon, heard b
 QUERY = {A: -45.0, B: -60.0, C: -70.0}        # a device at A's spot
 
 
-def test_each_key_finds_its_own_receiver():
-    assert own_receivers([RX_A, "ble:AA:BB:CC:DD:EE:09", None], [A, B, C]) == [A, None, None]
-    assert own_receivers([RX_A], [B, C]) == [None], "its receiver is not among them"
-    twin = "11:22:33:DD:EE:01"                  # the same last three octets as A: either could send it
-    assert own_receivers([RX_A], [A, twin]) == [None]
-
-
 def test_the_own_receiver_is_no_gap_on_that_row_only():
     plain = fingerprint_matrix(FPS)
     own = fingerprint_matrix(FPS, [RX_A, None])

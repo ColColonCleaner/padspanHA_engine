@@ -19,7 +19,7 @@ so the tuning conversation happens against numbers.
 
 from __future__ import annotations
 
-from custom_components.padspan_ha.beacon_identity import (
+from padspan_engine.beacon_identity import (
     READVERTISE_DROP_S,
     decide_split,
     durable_addresses,

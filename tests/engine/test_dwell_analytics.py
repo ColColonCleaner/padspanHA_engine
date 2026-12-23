@@ -4,7 +4,7 @@ over TracebackStore-shaped frames, no HA dependency.
 """
 from __future__ import annotations
 
-from custom_components.padspan_ha.dwell_analytics import (
+from padspan_engine.dwell_analytics import (
     MAX_DWELL_GAP_S,
     compute_dwell_stats,
 )

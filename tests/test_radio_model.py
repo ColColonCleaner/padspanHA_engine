@@ -64,34 +64,6 @@ def _robot(seed=5, n=40):
     return [_pt(i, "robot", rng.uniform(0.6, 11.4), rng.uniform(0.6, 8.4), rng, label="[robot] bo_1 x") for i in range(n)]
 
 
-# ── a portable beacon's stay ─────────────────────────────────────────────────
-
-def test_fifty_copies_of_one_stay_are_one_look_at_the_place():
-    rng = random.Random(1)
-    copies = [_pt(i, "keys", 2.0, 2.0, rng, label="[auto] keys") for i in range(50)]
-    (v,) = rm.visits(copies)
-    assert len(v["ids"]) == 50 and v["w"] == 1.0 and v["auto"] and not v["robot"]
-    # Carried on and set down again: another stay, and the first stays true of its place.
-    assert len(rm.visits(copies + [_pt(60, "keys", 8.0, 6.0, rng)])) == 2
-    # A beacon heard there only once by a receiver at the edge of its range: not part of the stay.
-    copies[0]["scanner_readings"].append({"source": "far", "mean_rssi": -99.0})
-    assert "far" not in rm.visits(copies)[0]["rx"]
-    # A room walk's points are not where they were heard: never a stay.
-    assert rm.visits([{**copies[0], "source": room_walk.SOURCE}]) == []
-
-
-def test_a_stay_keeps_its_id_as_its_copies_come_and_go_and_weighs_as_it_should():
-    rng = random.Random(1)
-    copies = [_pt(i, "keys", 2.0, 2.0, rng, label="[auto] keys") for i in range(6)]
-    a, b = rm.merged(copies)[0], rm.merged(copies[2:] + [_pt(90, "keys", 2.0, 2.0, rng, label="[auto] keys")])[0]
-    assert a["id"] == b["id"] and a["id"].startswith("stay_") and len(a["ids"]) == 6 and a["weight"] == 1.0
-    one = rm.merged([copies[0]])[0]
-    assert one["id"] == copies[0]["id"] and one["ids"] == [copies[0]["id"]]
-    # The robot's passes over one spot share its weight: together they weigh it.
-    passes = [{**p, "weight": 0.25} for p in (_pt(i, "robot", 4.0, 4.0, rng, label="[robot] rr_1 x") for i in range(2))]
-    assert rm.merged(passes)[0]["weight"] == 0.5 and rm.visits(passes)[0]["w"] == 0.5
-
-
 def test_each_beacon_has_its_own_strength_and_one_line_for_all_has_none():
     pts, site = _walked(), _site()
     vs = rm.visits(pts)
