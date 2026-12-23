@@ -675,7 +675,8 @@
    "an invalid value falls back to shared, and dedicated falls back to single without pinning support",
    "it applies from the next poll cycle with no restart"
   ],
-  "preparation_change": ""
+  "preparation_change": "",
+  "decision": "The setting and each stored value stay. Dedicated core pins the engine process, and Shared and Single core both run it unpinned (decision D12)."
  },
  {
   "id": "P0656",
@@ -740,7 +741,8 @@
    "the card lists What it does, and each screen picks the change up within 30 seconds",
    "the atlas area's row Optimize for scale: with several screens open, each asks only for what it draws holds the feature whole; this row is the Settings card"
   ],
-  "preparation_change": ""
+  "preparation_change": "",
+  "decision": "The switch leaves the Settings screen, and the importer keeps its value. The stream does for every home what the switch turns on (decision D2)."
  },
  {
   "id": "P0658",
@@ -3403,7 +3405,8 @@
    "Privacy, updates and feedback: the six cards of this area",
    "each card's save goes through padspan_ha/settings_set, and no setting is switched in two places"
   ],
-  "preparation_change": "Phone tracking has one home: Settings, Phone Tracking, above the IRK keys (views/phone_card.js)."
+  "preparation_change": "Phone tracking has one home: Settings, Phone Tracking, above the IRK keys (views/phone_card.js).",
+  "decision": "Each card stays. The reseed's two settings stay, by decision D2."
  },
  {
   "id": "P0735",

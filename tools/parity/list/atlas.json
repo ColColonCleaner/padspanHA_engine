@@ -3265,7 +3265,8 @@
    "the flat Atlas wall does not ask for the whole live picture",
    "the switch is in Settings, Tracking, Performance, off by default; the settings-and-admin area holds that card"
   ],
-  "preparation_change": "A screen's poll takes the presence poll's build while that build is young enough: one presence poll interval plus 1 s, or 4.5 s at least, with or without Optimize for scale. Upstream gives a screen a build up to 2 s old, or up to 4.5 s old with Optimize for scale on."
+  "preparation_change": "A screen's poll takes the presence poll's build while that build is young enough: one presence poll interval plus 1 s, or 4.5 s at least, with or without Optimize for scale. Upstream gives a screen a build up to 2 s old, or up to 4.5 s old with Optimize for scale on.",
+  "decision": "Carried by the stream for every home, with no switch (decision D2 in CONVERSION_PLAN.md)."
  },
  {
   "id": "P0104",

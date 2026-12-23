@@ -2,7 +2,11 @@
 
 This folder holds the parity list of the conversion that `CONVERSION_PLAN.md` describes. One row is one feature of the legacy build that a person can see or use. The legacy build is this repository at the starting commit, `9c6fc55a6`. The conversion gives each row whose status is `works`, and it treats each other row by its decision.
 
-Each area has one file with its rows in full, such as `calibration.json`. This file is the index of those files. A script writes all of them from the owner's working notes, which also hold each row's evidence. The evidence stays there, because part of it comes from a private installation. So a change to a row goes to the owner, and nobody changes these files by hand.
+Each area has one file with its rows in full, such as `calibration.json`. This file is the index of those files. A script writes all of them from the owner's working notes, which also hold each row's evidence. The evidence stays there, because part of it comes from a private installation. So nobody changes these files by hand.
+
+**When a row is wrong.** A row can be wrong, a feature can be missing, and a reader can leave an open note. For each one, open an issue in this repository that names the row's ID. The owner changes the row and writes the files again.
+
+**How to read a row.** A row describes the legacy build, in the legacy build's words. So a detail can speak of a poll where the conversion has a stream. The phase of a row is the phase that finishes it, and an earlier phase can carry a part of it.
 
 ## The fields of a row
 
@@ -17,7 +21,7 @@ Each area has one file with its rows in full, such as `calibration.json`. This f
 | `commands`, `settings`, `stores`, `entities`, `services` | The websocket commands, the settings keys, the stored keys, the entities and the actions that it uses, each by name |
 | `details` | The finer behaviours of the feature. They are the build's checklist: a view is done when each detail of each of its rows is done. A detail in the first person is a reader's note on a thing that the reader did not check |
 | `preparation_change` | What the preparation changed in this feature, against upstream's release v0.38.364. Some rows say `the fork` for the preparation |
-| `decision` | The owner's decision, for a row that is not `works` |
+| `decision` | The owner's decision, for a row that is not `works`, and for a `works` row that a design decision of the plan changes |
 
 ## The status rule
 
@@ -135,7 +139,7 @@ The rows are in `atlas.json`.
 | P0100 | After an update, a wall screen reloads itself once, so it never runs old code; any other browser gets a bar with Reload | `works` | 4 | 6 |  |
 | P0101 | The Overview as a wall, /padspan-ha?kiosk=1: the map fills the screen with People in building and the counts in a column beside it, and the buttons fade as on the Atlas's wall | `works` | 4 | 7 |  |
 | P0102 | Each open PadSpan page is a screen with its own identity: an ID and a name kept in its browser, which the Open screens card lists, reloads, renames and sends a test announcement | `works` | 4 | 6 |  |
-| P0103 | Optimize for scale: with several screens open, each asks only for what it draws, screens that ask close together share one build, and a hidden page asks for nothing | `works` | 2 | 5 |  |
+| P0103 | Optimize for scale: with several screens open, each asks only for what it draws, screens that ask close together share one build, and a hidden page asks for nothing | `works` | 2 | 5 | Carried by the stream for every home, with no switch (decision D2 in CONVERSION_PLAN.md). |
 | P0104 | Show the Atlas as Overview: the main panel's Overview is the Atlas, and /padspan-lights?kiosk=1 is its wall (PadSpan Pro) | `works` | 4 | 3 |  |
 | P0105 | A round robovac button in the map's lower right corner on every screen, which opens the robovac's full card for an administrator | `works` | 4 | 7 |  |
 | P0106 | The robovac's small card on the Atlas, above the button: what the robovac is doing, its battery, its clean progress, and what it can clean | `works` | 4 | 7 |  |
@@ -649,10 +653,10 @@ The rows are in `presence.json`.
 | P0572 | The followed devices list, kept on the server so that every screen follows the same devices | `works` | 1 | 7 |  |
 | P0573 | Stored Follow alert settings for each device: the email address, the notify target, and which changes send an alert | `works` | 1 | 4 |  |
 | P0574 | Stored guest tags and guest stays: which tags are guest tags, who has each one, and the report of each finished stay | `works` | 1 | 4 |  |
-| P0575 | The Bluetooth feed: PadSpan takes every advertisement that Home Assistant's Bluetooth hears, from each ESPHome proxy, Shelly and local adapter | `works` | 2 | 10 |  |
+| P0575 | The Bluetooth feed: PadSpan takes every advertisement that Home Assistant's Bluetooth hears, from each ESPHome proxy, Shelly and local adapter | `works` | 2 | 10 | The reseed stays with both settings. A new install starts with the interval at 0. An upgraded home keeps its value, or 5s when it stored none (decision D2). |
 | P0576 | Receivers over MQTT (experimental, off by default): ESPresense nodes, and Tasmota devices with Bluetooth | `works` | 2 | 11 |  |
 | P0577 | Each receiver's name and room come from its Home Assistant device and that device's area | `works` | 2 | 8 |  |
-| P0578 | One live snapshot of every device, room and receiver, which each screen reads with live_snapshot | `works` | 2 | 13 |  |
+| P0578 | One live snapshot of every device, room and receiver, which each screen reads with live_snapshot | `works` | 2 | 13 | The data stays, and the way changes: each screen gets it as a stream of topics, and no screen polls (goal 3 and section 6 of CONVERSION_PLAN.md). |
 | P0579 | Private address (IRK) resolution: a phone or watch that changes its Bluetooth address stays one device once PadSpan holds its key | `works` | 2 | 9 |  |
 | P0580 | A beacon is known by its iBeacon ID, and several beacons that send one ID become separate devices | `works` | 2 | 7 |  |
 | P0581 | One row for one device: PadSpan joins the addresses and the Home Assistant entries of one device, and never joins a device that a person named, pinned or follows by a guess | `works` | 2 | 8 |  |
@@ -671,7 +675,7 @@ The rows are in `presence.json`.
 | P0594 | Ripple motion as room evidence: the Ripple integration's motion sensors count as evidence for their rooms | `works` | 2 | 4 |  |
 | P0595 | Outside by coverage: a device that every indoor receiver hears faintly goes to the best outdoor receiver's area | `works` | 2 | 4 |  |
 | P0596 | Signal map positioning (off by default): devices are placed on a map of what each receiver hears at each half-metre cell, where enough was measured | `works` | 2 | 6 |  |
-| P0597 | The presence poll keeps Home Assistant responsive: one device that fails does not stop the others, a slow cycle never runs twice, and the CPU mode sets where the work runs | `works` | 2 | 6 |  |
+| P0597 | The presence poll keeps Home Assistant responsive: one device that fails does not stop the others, a slow cycle never runs twice, and the CPU mode sets where the work runs | `works` | 2 | 6 | The room work never runs on Home Assistant's loop, because the engine is a process of its own (decision D12). |
 | P0598 | Suspend All Databases (60 min): rooms come from the live signals alone for a test, with a banner on the Overview and the Live Tracker and Resume Normal | `works` | 4 | 7 |  |
 | P0599 | Events padspan_device_arrived and padspan_device_departed: Home Assistant gets an event when a named device arrives or leaves | `works` | 3 | 6 |  |
 | P0600 | Automations card in Settings: simple rules that turn a light, switch, scene or script on or off when a named device arrives or departs | `works` | 3 | 5 |  |
@@ -684,7 +688,7 @@ The rows are in `presence.json`.
 | P0607 | The menu: each screen in a main list under the headings Live, Build, Diagnose and Internals, the rest under More tools, and on a phone a bar along the bottom with More | `works` | 4 | 11 |  |
 | P0608 | The mode button: Basic, Advanced or Dev, which this browser remembers, and in Basic a link to an expert screen opens only one part with a way back | `works` | 4 | 7 |  |
 | P0609 | The Data button and the sample house: Live shows the house, Sample shows a made-up house on three floors that refuses each change, and a new install turns to Live at its first receiver | `works` | 4 | 10 |  |
-| P0610 | Live data on every screen: the panel asks for new data every 5 seconds, shows how old the data is, and wakes up when its tab comes back | `works` | 4 | 12 |  |
+| P0610 | Live data on every screen: the panel asks for new data every 5 seconds, shows how old the data is, and wakes up when its tab comes back | `works` | 4 | 12 | The data stays, and the way changes: each screen gets its updates as a stream, and no screen polls (goal 3). The top bar still shows how old the data is. |
 | P0611 | The status dot in the top bar: it shows only when something is wrong, red or amber with a count, and a click opens Health | `works` | 4 | 7 |  |
 | P0612 | The address holds the page: a link with ?view=, ?tab=, ?follow= or ?room= opens that page, and the browser's Back button works inside the panel | `works` | 4 | 7 |  |
 | P0613 | A kiosk link, ?kiosk=1, hides PadSpan's menu for a tablet, and the Hide HA button hides Home Assistant's own sidebar in this browser | `works` | 4 | 5 |  |
@@ -736,9 +740,9 @@ The rows are in `settings-and-admin.json`.
 | P0652 | Settings, Tracking, What the panel shows: the Quiet Mode card, which says whether Quiet is on and opens the Overview, where the Quiet tick switches it | `works` | 4 | 4 |  |
 | P0653 | Settings, Tracking, What the panel shows: BLE Advertisement Timeout, the seconds that a device stays listed after its last advertisement | `works` | 4 | 4 |  |
 | P0654 | Settings, Tracking, Performance: Presence Poll Interval, the seconds between room updates, with Save | `works` | 4 | 5 |  |
-| P0655 | Settings, Tracking, Performance: CPU Mode, with Shared, Single core and, where the machine can pin a core, Dedicated core | `works` | 4 | 5 |  |
+| P0655 | Settings, Tracking, Performance: CPU Mode, with Shared, Single core and, where the machine can pin a core, Dedicated core | `works` | 4 | 5 | The setting and each stored value stay. Dedicated core pins the engine process, and Shared and Single core both run it unpinned (decision D12). |
 | P0656 | Settings, Tracking, Performance: Low-memory mode, for a machine with 2 GB of memory, which asks before it turns on | `works` | 4 | 7 |  |
-| P0657 | Settings, Tracking, Performance: Optimize for scale, the switch for a house with several screens | `works` | 4 | 3 |  |
+| P0657 | Settings, Tracking, Performance: Optimize for scale, the switch for a house with several screens | `works` | 4 | 3 | The switch leaves the Settings screen, and the importer keeps its value. The stream does for every home what the switch turns on (decision D2). |
 | P0658 | The performance sampler: while the usage report is on, PadSpan samples the machine's load, Home Assistant's CPU and memory and its own sizes once a minute, and each open screen sends a heartbeat that names its kind of view | `works` | 2 | 10 |  |
 | P0659 | Settings, Tracking, Privacy, updates and feedback: Update Check, a switch between Enabled and Disabled | `works` | 4 | 3 |  |
 | P0660 | The daily check with the server: once a day PadSpan asks padspan.traks.ca for the newest stable version, first at a random time after Home Assistant starts, and never sooner than 20 hours after the last check | `works` | 2 | 8 |  |
@@ -815,5 +819,5 @@ The rows are in `settings-and-admin.json`.
 | P0731 | Home Assistant's own texts for PadSpan in 11 languages: the setup dialog, the actions and their fields | `works` | 3 | 4 |  |
 | P0732 | Settings, Appearance: Overview map, the experimental switch Show the Flat map instead of the Tilted map | `works` | 4 | 4 |  |
 | P0733 | Settings, Atlas: Draw lit lights in their own colour on the Atlas, a switch on the Atlas — Mapped Light Control card | `works` | 4 | 5 |  |
-| P0734 | Settings, Tracking: the cards that belong to features of other areas, by section, as a list for the build | `works` | 4 | 9 |  |
+| P0734 | Settings, Tracking: the cards that belong to features of other areas, by section, as a list for the build | `works` | 4 | 9 | Each card stays. The reseed's two settings stay, by decision D2. |
 | P0735 | The Overview's Getting started card, the onboarding checklist: a short row for a feature that the presence and mapping areas hold in full | `works` | 4 | 5 |  |

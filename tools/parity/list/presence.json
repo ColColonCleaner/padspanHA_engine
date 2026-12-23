@@ -305,7 +305,8 @@
    "a Radio Reset clears one receiver's adverts and samples",
    "the banner Bluetooth feed unavailable when the feed did not start (panel.js line 6558)"
   ],
-  "preparation_change": ""
+  "preparation_change": "",
+  "decision": "The reseed stays with both settings. A new install starts with the interval at 0. An upgraded home keeps its value, or 5s when it stored none (decision D2)."
  },
  {
   "id": "P0576",
@@ -424,7 +425,8 @@
    "status gives the coordinator's state, and version gives the build for the cache-buster check",
    "the diagnostics download shows the coordinator status (coordinator.py)"
   ],
-  "preparation_change": "A screen's poll takes the presence poll's build up to one presence poll interval plus 1 s old, or 4.5 s at least (snapshot_builder.screen_snapshot_age_s). A build decodes the raw advertisements only when a screen asks (ensure_ads_enriched)."
+  "preparation_change": "A screen's poll takes the presence poll's build up to one presence poll interval plus 1 s old, or 4.5 s at least (snapshot_builder.screen_snapshot_age_s). A build decodes the raw advertisements only when a screen asks (ensure_ads_enriched).",
+  "decision": "The data stays, and the way changes: each screen gets it as a stream of topics, and no screen polls (goal 3 and section 6 of CONVERSION_PLAN.md)."
  },
  {
   "id": "P0579",
@@ -1055,7 +1057,8 @@
    "guest tags, lights follow and tell a person are stepped by each poll (other areas' rows)",
    "mqtt publishing of each device's room and distance (experimental, another area's row)"
   ],
-  "preparation_change": ""
+  "preparation_change": "",
+  "decision": "The room work never runs on Home Assistant's loop, because the engine is a process of its own (decision D12)."
  },
  {
   "id": "P0598",
@@ -1530,7 +1533,8 @@
    "a page drawn once keeps its live values current in place (parts.js livePage)",
    "live updates survive a home assistant restart on a wall kiosk (push_subscription.js)"
   ],
-  "preparation_change": "The Bluetooth page is drawn again at each poll. Each page's top bar shows how old its live data is (panel.js _paintDataAge). A failed poll draws again only a view that the poll draws. A page can be a set of parts that each draw again on their own (views/parts.js)."
+  "preparation_change": "The Bluetooth page is drawn again at each poll. Each page's top bar shows how old its live data is (panel.js _paintDataAge). A failed poll draws again only a view that the poll draws. A page can be a set of parts that each draw again on their own (views/parts.js).",
+  "decision": "The data stays, and the way changes: each screen gets its updates as a stream, and no screen polls (goal 3). The top bar still shows how old the data is."
  },
  {
   "id": "P0611",
