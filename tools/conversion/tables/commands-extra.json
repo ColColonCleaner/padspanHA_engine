@@ -1,0 +1,393 @@
+{
+ "about": "What the command table cannot read from the source alone. `module_sides` gives the side of the commands of a file of command handlers or of a split module, by the subject of the file (CONVERSION_PLAN.md, section 4). `overrides` gives one command its class, its side or its fate where the rule in tools/conversion/command_table.py is wrong, and each one says why.",
+ "module_sides": {
+  "house3d_models.py": "engine",
+  "plan_carry.py": "engine",
+  "scan_correct.py": "engine",
+  "setup_checks.py": "engine",
+  "snapshot_builder.py": "engine",
+  "ws_adaptive.py": "engine",
+  "ws_backup.py": "bridge",
+  "ws_bright_import.py": "engine",
+  "ws_calibration.py": "engine",
+  "ws_capture.py": "engine",
+  "ws_cleanup.py": "engine",
+  "ws_companion.py": "bridge",
+  "ws_devices.py": "engine",
+  "ws_diagnostics.py": "engine",
+  "ws_fabric.py": "engine",
+  "ws_factory_reset.py": "bridge",
+  "ws_floorplan_import.py": "engine",
+  "ws_follow.py": "bridge",
+  "ws_forensics.py": "engine",
+  "ws_guests.py": "engine",
+  "ws_house3d.py": "engine",
+  "ws_house3d_import.py": "engine",
+  "ws_house3d_library.py": "bridge",
+  "ws_house3d_photo.py": "bridge",
+  "ws_house3d_stairs.py": "engine",
+  "ws_irk.py": "bridge",
+  "ws_maps.py": "engine",
+  "ws_notify.py": "bridge",
+  "ws_objects.py": "engine",
+  "ws_occupancy.py": "engine",
+  "ws_plan_ai.py": "bridge",
+  "ws_radios.py": "engine",
+  "ws_robot_areas.py": "bridge",
+  "ws_robot_atlas.py": "bridge",
+  "ws_robot_beacon.py": "bridge",
+  "ws_robot_fleet.py": "bridge",
+  "ws_robot_setup.py": "bridge",
+  "ws_robot_tighten.py": "bridge",
+  "ws_settings.py": "engine",
+  "ws_subzones.py": "engine",
+  "ws_telemetry.py": "bridge",
+  "ws_tester.py": "bridge",
+  "ws_tx_strength.py": "engine",
+  "ws_vacuum.py": "bridge"
+ },
+ "overrides": {
+  "padspan_ha/ai_wizard_check_claude": {
+   "why": "The check asks the AI, which counts as a use of AI credit",
+   "class": "act"
+  },
+  "padspan_ha/auto_diagnostics": {
+   "why": "It runs the health checks when a person asks, and it returns their result",
+   "class": "read",
+   "fate": "command"
+  },
+  "padspan_ha/calibration_compute_model": {
+   "why": "It starts a new computation of the calibration model",
+   "class": "act"
+  },
+  "padspan_ha/calibration_swap_radio": {
+   "why": "It replaces one receiver with another in the calibration data",
+   "class": "act"
+  },
+  "padspan_ha/capture_replay": {
+   "why": "It replays a recording and scores it, and it stores nothing",
+   "class": "read"
+  },
+  "padspan_ha/companion_follow": {
+   "why": "It follows a phone of the Companion app",
+   "class": "act"
+  },
+  "padspan_ha/device_how_known": {
+   "why": "It returns how PadSpan knows one device",
+   "class": "read"
+  },
+  "padspan_ha/emergency_force_off": {
+   "why": "It turns each emergency light off",
+   "class": "act"
+  },
+  "padspan_ha/emergency_member": {
+   "why": "It switches one emergency light",
+   "class": "act"
+  },
+  "padspan_ha/emergency_test": {
+   "why": "It starts or ends the emergency lighting test",
+   "class": "act"
+  },
+  "padspan_ha/energy_spikes": {
+   "why": "It returns who was home at the power spikes",
+   "class": "read"
+  },
+  "padspan_ha/espresense_companion_import": {
+   "why": "It reads the ESPresense Companion over the network",
+   "side": "bridge"
+  },
+  "padspan_ha/fabric_resync": {
+   "why": "It builds the receiver entries again",
+   "class": "act"
+  },
+  "padspan_ha/fabric_rf_barrier_rails_stamp": {
+   "why": "It writes a railing onto older open wall edges",
+   "class": "act"
+  },
+  "padspan_ha/fabric_rooms_reconcile": {
+   "why": "It derives a floor's rooms again from its maps",
+   "class": "act"
+  },
+  "padspan_ha/fabric_truth_candidates": {
+   "why": "The manual calls it a read-only preview",
+   "class": "read"
+  },
+  "padspan_ha/forensics_license_activate": {
+   "why": "The licence belongs to the bridge",
+   "side": "bridge"
+  },
+  "padspan_ha/forensics_license_reveal": {
+   "why": "It returns the licence key on a person's request. The licence belongs to the bridge, and the key never goes into a stream",
+   "class": "read",
+   "side": "bridge",
+   "fate": "command"
+  },
+  "padspan_ha/ha_entities_audit": {
+   "why": "It audits Home Assistant's entities",
+   "side": "bridge"
+  },
+  "padspan_ha/house3d_from_photo": {
+   "why": "It asks the AI Task, which counts as a use of AI credit",
+   "class": "act"
+  },
+  "padspan_ha/house3d_library_report": {
+   "why": "It sends a report on a shared piece",
+   "class": "act"
+  },
+  "padspan_ha/house3d_models": {
+   "why": "It returns each imported library's catalog",
+   "class": "read"
+  },
+  "padspan_ha/house3d_robot_floors": {
+   "why": "The manual says that it stores nothing",
+   "class": "read"
+  },
+  "padspan_ha/house3d_stairs_read": {
+   "why": "It asks the AI Task, which reaches the network and counts as a use of AI credit",
+   "class": "act",
+   "side": "bridge"
+  },
+  "padspan_ha/insights_get": {
+   "why": "It sums the Traceback frames, which the engine owns",
+   "side": "engine"
+  },
+  "padspan_ha/install_base": {
+   "why": "Its name ends with a word of ACT_WORDS, and it returns the data of the Install Base screen",
+   "class": "read"
+  },
+  "padspan_ha/irk_auto_detect": {
+   "why": "It scans the system's Bluetooth bonds when a person asks, and it returns what it finds",
+   "class": "read",
+   "fate": "command"
+  },
+  "padspan_ha/label_link_hint_off": {
+   "why": "It dismisses a pointer for good",
+   "class": "act"
+  },
+  "padspan_ha/licence_homes": {
+   "why": "It can remove or name a home of the licence key. The licence belongs to the bridge",
+   "class": "act",
+   "side": "bridge"
+  },
+  "padspan_ha/live_snapshot": {
+   "why": "Each screen repeats it every 5s. Its data is what the topics carry",
+   "class": "read",
+   "fate": "topic"
+  },
+  "padspan_ha/lost_and_found_forget": {
+   "why": "The engine owns the last room of each device",
+   "side": "engine"
+  },
+  "padspan_ha/lost_and_found_get": {
+   "why": "The engine owns the last room of each device",
+   "side": "engine"
+  },
+  "padspan_ha/maps_revert_extend": {
+   "why": "It undoes a canvas extension of a map",
+   "class": "act"
+  },
+  "padspan_ha/maps_scale_measure": {
+   "why": "With the field save, it writes the plan's scale",
+   "class": "act"
+  },
+  "padspan_ha/maps_starter_house": {
+   "why": "It makes maps and rooms, unless the field dry_run is set",
+   "class": "act"
+  },
+  "padspan_ha/model_get": {
+   "why": "The engine owns the room model",
+   "side": "engine"
+  },
+  "padspan_ha/model_update": {
+   "why": "The engine owns the room model",
+   "side": "engine"
+  },
+  "padspan_ha/motion_reconnects": {
+   "why": "It is a subscription already",
+   "class": "read",
+   "fate": "topic"
+  },
+  "padspan_ha/movement_history_get": {
+   "why": "The engine owns the movement history",
+   "side": "engine"
+  },
+  "padspan_ha/my_apple_devices": {
+   "why": "It returns the signed-in user's own phones",
+   "class": "read"
+  },
+  "padspan_ha/notify_test": {
+   "why": "It sends a test notification",
+   "class": "act"
+  },
+  "padspan_ha/object_evict": {
+   "why": "It removes one device from the smoothed state",
+   "class": "act"
+  },
+  "padspan_ha/plan_ai_verdict": {
+   "why": "It stores a person's verdict on a suggestion",
+   "class": "act"
+  },
+  "padspan_ha/plan_build_rooms_read_again": {
+   "why": "It asks the AI Task again",
+   "class": "act"
+  },
+  "padspan_ha/plan_build_verdict": {
+   "why": "It stores a person's verdict on an item",
+   "class": "act"
+  },
+  "padspan_ha/quiet_errors": {
+   "why": "It returns the errors that PadSpan handled quietly",
+   "class": "read"
+  },
+  "padspan_ha/receivers_to_rooms": {
+   "why": "It puts receivers into their rooms, unless the field dry_run is set",
+   "class": "act"
+  },
+  "padspan_ha/robot_area_map": {
+   "why": "It ties the robot vacuum's rooms to Home Assistant areas",
+   "class": "act"
+  },
+  "padspan_ha/robot_beacon_earlier": {
+   "why": "It can add an earlier clean's calibration points",
+   "class": "act"
+  },
+  "padspan_ha/robot_beacon_signal": {
+   "why": "It returns the signals of one clean",
+   "class": "read"
+  },
+  "padspan_ha/robot_fleet": {
+   "why": "It returns the house's robot vacuums",
+   "class": "read"
+  },
+  "padspan_ha/robot_setup": {
+   "why": "It runs one setup step on a robot vacuum",
+   "class": "act"
+  },
+  "padspan_ha/robot_vacuum_atlas": {
+   "why": "The Atlas's card reads it again every 10s while it is open",
+   "class": "read",
+   "fate": "topic"
+  },
+  "padspan_ha/room_height_set": {
+   "why": "The engine owns the room model",
+   "side": "engine"
+  },
+  "padspan_ha/room_tags": {
+   "why": "It returns the map from rooms to devices",
+   "class": "read"
+  },
+  "padspan_ha/rooms_overlap": {
+   "why": "It returns which rooms are drawn over each other",
+   "class": "read"
+  },
+  "padspan_ha/settings_set": {
+   "why": "The bridge takes its own keys out of a save and relays the rest to the engine",
+   "side": "engine"
+  },
+  "padspan_ha/setup_phones": {
+   "why": "It returns the phones that PadSpan follows",
+   "class": "read"
+  },
+  "padspan_ha/setup_tips": {
+   "why": "It returns the accuracy tips that apply",
+   "class": "read"
+  },
+  "padspan_ha/status": {
+   "why": "It returns the solver's state, which the status topic carries",
+   "side": "engine"
+  },
+  "padspan_ha/subzone_from_piece": {
+   "why": "It makes a sub-zone over a furniture piece",
+   "class": "act"
+  },
+  "padspan_ha/suspend_databases": {
+   "why": "It suspends the engine's learned data",
+   "side": "engine"
+  },
+  "padspan_ha/system_critics": {
+   "why": "It returns Health's list of problems",
+   "class": "read"
+  },
+  "padspan_ha/telemetry_event": {
+   "why": "It counts one event for the usage report",
+   "class": "act"
+  },
+  "padspan_ha/tell_room": {
+   "why": "It announces a message in a room",
+   "class": "act"
+  },
+  "padspan_ha/traceback_get": {
+   "why": "The engine owns the Traceback history",
+   "side": "engine"
+  },
+  "padspan_ha/traceback_objects": {
+   "why": "It returns the devices in the Traceback history, which the engine owns",
+   "class": "read",
+   "side": "engine"
+  },
+  "padspan_ha/trial_end_used": {
+   "why": "Its name holds the word end, and it returns what the home used with Pro",
+   "class": "read"
+  },
+  "padspan_ha/trial_start": {
+   "why": "The licence belongs to the bridge",
+   "side": "bridge"
+  },
+  "padspan_ha/tx_strength_from_pin": {
+   "why": "It works a value out and returns it, and Set keeps it",
+   "class": "read"
+  },
+  "padspan_ha/unsuspend_databases": {
+   "why": "It ends the suspension of the engine's learned data",
+   "side": "engine"
+  },
+  "padspan_ha/vacation_lights": {
+   "why": "It returns the lights that Vacation Mode switches",
+   "class": "read"
+  },
+  "padspan_ha/vacuum_run_confirm": {
+   "why": "It puts held stops into the calibration",
+   "class": "act"
+  },
+  "padspan_ha/version": {
+   "why": "It returns the version",
+   "class": "read"
+  },
+  "padspan_ha/wled_backups": {
+   "why": "With an action, it takes a backup of a WLED device",
+   "class": "act"
+  },
+  "padspan_ha/wled_cfg": {
+   "why": "It writes a WLED device's configuration",
+   "class": "act"
+  },
+  "padspan_ha/wled_devices": {
+   "why": "It returns each WLED device that Home Assistant knows",
+   "class": "read"
+  },
+  "padspan_ha/wled_identify": {
+   "why": "It flashes one segment of a WLED device",
+   "class": "act"
+  },
+  "padspan_ha/wled_live": {
+   "why": "It returns a WLED device's live state",
+   "class": "read"
+  },
+  "padspan_ha/wled_matrix": {
+   "why": "It sets a WLED device's matrix",
+   "class": "act"
+  },
+  "padspan_ha/wled_power": {
+   "why": "It switches an exact light",
+   "class": "act"
+  },
+  "padspan_ha/wled_state": {
+   "why": "It posts a state change to a WLED device",
+   "class": "act"
+  },
+  "padspan_ha/wled_team_mode": {
+   "why": "It sets how a team of WLED devices runs",
+   "class": "act"
+  }
+ }
+}

@@ -1,0 +1,3253 @@
+{
+ "commands": [
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_adaptive.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/adaptive_fingerprints_get"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 0,
+   "module": "ws_adaptive.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/adaptive_reset"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_adaptive.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/adaptive_status_get"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "snapshot_builder.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/adverts_held"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ai_usage.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/ai_usage_get"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 0,
+   "module": "ai_wizard.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/ai_wizard_check_claude",
+   "why": "The check asks the AI, which counts as a use of AI credit"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 3,
+   "module": "ai_wizard.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/ai_wizard_info"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 9,
+   "module": "ai_wizard.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/ai_wizard_mark"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 2,
+   "module": "ai_wizard.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/area_add"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_follow.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/area_delete"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "command",
+   "fields": 0,
+   "module": "ws_diagnostics.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/auto_diagnostics",
+   "why": "It runs the health checks when a person asks, and it returns their result"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 0,
+   "module": "ws_bright_import.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/bright_import"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_bright_import.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/bright_import_status"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 0,
+   "module": "c4local_install.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/c4local_check"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 0,
+   "module": "c4local_install.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/c4local_install"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "c4local_install.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/c4local_status"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 0,
+   "module": "c4local_install.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/c4local_undo"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_calibration.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/calibration_beacon_profiles"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 0,
+   "module": "ws_calibration.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/calibration_clear"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_calibration.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/calibration_clear_map"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 0,
+   "module": "ws_calibration.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/calibration_compute_model",
+   "why": "It starts a new computation of the calibration model"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_calibration.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/calibration_delete_point"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_calibration.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/calibration_get"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "command",
+   "fields": 0,
+   "module": "ws_calibration.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/calibration_health_check"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_calibration.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/calibration_relearn_radio"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 0,
+   "module": "ws_calibration.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/calibration_retrain_rf"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "command",
+   "fields": 2,
+   "module": "ws_calibration.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/calibration_room_walk_preview"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_calibration.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/calibration_room_walk_remove"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 6,
+   "module": "ws_calibration.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/calibration_room_walk_save"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_calibration.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/calibration_save_point"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_calibration.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/calibration_swap_radio",
+   "why": "It replaces one receiver with another in the calibration data"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 0,
+   "module": "ws_calibration.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/calibration_unpinned_auto_remove"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_capture.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/capture_delete"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 3,
+   "module": "ws_capture.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/capture_get"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_capture.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/capture_list"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 4,
+   "module": "ws_capture.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/capture_mark"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 2,
+   "module": "ws_capture.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/capture_replay",
+   "why": "It replays a recording and scores it, and it stores nothing"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 5,
+   "module": "ws_capture.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/capture_start"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_capture.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/capture_status"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 0,
+   "module": "ws_capture.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/capture_stop"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_cleanup.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/cleanup_act"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 2,
+   "module": "ws_cleanup.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/cleanup_get"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 3,
+   "module": "ws_cleanup.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/cleanup_preview"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_cleanup.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/cleanup_radio_act"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_cleanup.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/cleanup_undo"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "command",
+   "fields": 0,
+   "module": "ws_companion.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/companion_discover"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_companion.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/companion_follow",
+   "why": "It follows a phone of the Companion app"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_companion.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/companion_unfollow"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "command",
+   "fields": 1,
+   "module": "ws_objects.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/device_how_known",
+   "why": "It returns how PadSpan knows one device"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_devices.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/device_registry_add_identity"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_devices.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/device_registry_delete"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_devices.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/device_registry_label_set"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_devices.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/device_registry_list"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_devices.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/device_registry_merge"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 0,
+   "module": "ws_devices.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/device_registry_migrate"
+  },
+  {
+   "admin": "never",
+   "class": "act",
+   "fields": 0,
+   "module": "emergency_test.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/emergency_force_off",
+   "why": "It turns each emergency light off"
+  },
+  {
+   "admin": "never",
+   "class": "act",
+   "fields": 2,
+   "module": "emergency_test.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/emergency_member",
+   "why": "It switches one emergency light"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "emergency_test.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/emergency_status"
+  },
+  {
+   "admin": "never",
+   "class": "act",
+   "fields": 1,
+   "module": "emergency_test.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/emergency_test",
+   "why": "It starts or ends the emergency lighting test"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "energy.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/energy_get"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "energy.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/energy_spikes",
+   "why": "It returns who was home at the power spikes"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_follow.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/entity_delete"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 0,
+   "module": "ws_devices.py",
+   "side": "bridge",
+   "side_basis": "override",
+   "type": "padspan_ha/espresense_companion_import",
+   "why": "It reads the ESPresense Companion over the network"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/fabric_beacon_height_set"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 8,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/fabric_beacon_position_set"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/fabric_beacon_remove"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 4,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/fabric_correct_room"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/fabric_floor_elevations_set"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/fabric_health"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/fabric_light_height_set"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 12,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/fabric_light_position_set"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/fabric_light_remove"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 7,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/fabric_map_reanchor"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/fabric_map_transform_set"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/fabric_open_edges_apply"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 0,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/fabric_reset_spatial"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 0,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/fabric_resync",
+   "why": "It builds the receiver entries again"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/fabric_rf_barrier_rails_stamp",
+   "why": "It writes a railing onto older open wall edges"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/fabric_rf_barrier_remove"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/fabric_rf_barrier_set"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/fabric_room_add"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/fabric_room_remove"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/fabric_rooms_merge"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/fabric_rooms_reconcile",
+   "why": "It derives a floor's rooms again from its maps"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 5,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/fabric_scanner_position_set"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/fabric_scanner_remove"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/fabric_scanner_z_set"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/fabric_sync_mode_set"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "command",
+   "fields": 1,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/fabric_truth_candidates",
+   "why": "The manual calls it a read-only preview"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_factory_reset.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/factory_reset"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_objects.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/findmy_unlink"
+  },
+  {
+   "admin": "never",
+   "class": "act",
+   "fields": 1,
+   "module": "websocket.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/flood_reset"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_floorplan_import.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/floorplan_import_roomplan"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_floorplan_import.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/floorplan_import_sh3d"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_follow.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/follow_alert_delete"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_follow.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/follow_alert_get"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_follow.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/follow_alert_save"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 0,
+   "module": "ws_forensics.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/forensics_clear"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_forensics.py",
+   "side": "bridge",
+   "side_basis": "override",
+   "type": "padspan_ha/forensics_license_activate",
+   "why": "The licence belongs to the bridge"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 0,
+   "module": "ws_forensics.py",
+   "side": "bridge",
+   "side_basis": "override",
+   "type": "padspan_ha/forensics_license_reveal",
+   "why": "It returns the licence key on a person's request. The licence belongs to the bridge, and the key never goes into a stream"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 2,
+   "module": "ws_forensics.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/forensics_query"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_forensics.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/forensics_stats"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_guests.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/guest_session_end"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_guests.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/guest_session_forget"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_guests.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/guest_session_start"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_guests.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/guest_session_update"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_guests.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/guest_tag_mark"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_guests.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/guest_tag_unmark"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_guests.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/guests_get"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_guests.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/guests_here"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "command",
+   "fields": 0,
+   "module": "ws_diagnostics.py",
+   "side": "bridge",
+   "side_basis": "override",
+   "type": "padspan_ha/ha_entities_audit",
+   "why": "It audits Home Assistant's entities"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_house3d.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/house3d_clear"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 9,
+   "module": "ws_house3d.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/house3d_edit"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_house3d_photo.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/house3d_from_photo",
+   "why": "It asks the AI Task, which counts as a use of AI credit"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_house3d.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/house3d_get"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "command",
+   "fields": 2,
+   "module": "ws_house3d_import.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/house3d_import_preview"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "command",
+   "fields": 2,
+   "module": "ws_house3d_library.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/house3d_library_get"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_house3d_library.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/house3d_library_report",
+   "why": "It sends a report on a shared piece"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "command",
+   "fields": 5,
+   "module": "ws_house3d_library.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/house3d_library_search"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_house3d_library.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/house3d_library_share"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 0,
+   "module": "ws_house3d_library.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/house3d_library_withdraw"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "house3d_models.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/house3d_models",
+   "why": "It returns each imported library's catalog"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "read",
+   "fate": "command",
+   "fields": 1,
+   "module": "robot_floors.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/house3d_robot_floors",
+   "why": "The manual says that it stores nothing"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_house3d_stairs.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/house3d_stairs_plans"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_house3d_stairs.py",
+   "side": "bridge",
+   "side_basis": "override",
+   "type": "padspan_ha/house3d_stairs_read",
+   "why": "It asks the AI Task, which reaches the network and counts as a use of AI credit"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_house3d_library.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/house3d_terms_accept"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "command",
+   "fields": 1,
+   "module": "websocket.py",
+   "side": "engine",
+   "side_basis": "override",
+   "type": "padspan_ha/insights_get",
+   "why": "It sums the Traceback frames, which the engine owns"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 1,
+   "module": "ws_telemetry.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/install_base",
+   "why": "Its name ends with a word of ACT_WORDS, and it returns the data of the Install Base screen"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 0,
+   "module": "websocket.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/integration_reload"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 7,
+   "module": "ws_irk.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/irk_add"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 0,
+   "module": "ws_irk.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/irk_auto_detect",
+   "why": "It scans the system's Bluetooth bonds when a person asks, and it returns what it finds"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_irk.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/irk_remove"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 1,
+   "module": "ws_irk.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/irk_validate"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_objects.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/label_link_answer"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_objects.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/label_link_hint_off",
+   "why": "It dismisses a pointer for good"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_objects.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/label_link_undo"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_forensics.py",
+   "side": "bridge",
+   "side_basis": "override",
+   "type": "padspan_ha/licence_homes",
+   "why": "It can remove or name a home of the licence key. The licence belongs to the bridge"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "lights_follow.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/lights_follow_get"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 1,
+   "module": "snapshot_builder.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/live_snapshot",
+   "why": "Each screen repeats it every 5s. Its data is what the topics carry"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 1,
+   "module": "ws_diagnostics.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/location_health"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "read",
+   "fate": "command",
+   "fields": 2,
+   "module": "websocket.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/logs_get"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 1,
+   "module": "websocket.py",
+   "side": "engine",
+   "side_basis": "override",
+   "type": "padspan_ha/lost_and_found_forget",
+   "why": "The engine owns the last room of each device"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "websocket.py",
+   "side": "engine",
+   "side_basis": "override",
+   "type": "padspan_ha/lost_and_found_get",
+   "why": "The engine owns the last room of each device"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 4,
+   "module": "ws_maps.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/maps_blank_create"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_maps.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/maps_delete"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_maps.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/maps_delete_migrate"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 2,
+   "module": "ws_maps.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/maps_fit_suggest"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_maps.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/maps_image_urls"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_maps.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/maps_list"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 6,
+   "module": "ws_maps.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/maps_replace_image"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_maps.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/maps_revert_extend",
+   "why": "It undoes a canvas extension of a map"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 4,
+   "module": "ws_maps.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/maps_scale_measure",
+   "why": "With the field save, it writes the plan's scale"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_maps.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/maps_scale_nudge_end"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 9,
+   "module": "ws_maps.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/maps_scan_create"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 4,
+   "module": "ws_maps.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/maps_starter_house",
+   "why": "It makes maps and rooms, unless the field dry_run is set"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 9,
+   "module": "ws_maps.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/maps_update"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 10,
+   "module": "ws_maps.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/maps_upload"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "websocket.py",
+   "side": "engine",
+   "side_basis": "override",
+   "type": "padspan_ha/model_get",
+   "why": "The engine owns the room model"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 2,
+   "module": "websocket.py",
+   "side": "engine",
+   "side_basis": "override",
+   "type": "padspan_ha/model_update",
+   "why": "The engine owns the room model"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "motion_reconnects.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/motion_reconnects",
+   "why": "It is a subscription already"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "command",
+   "fields": 2,
+   "module": "websocket.py",
+   "side": "engine",
+   "side_basis": "override",
+   "type": "padspan_ha/movement_history_get",
+   "why": "The engine owns the movement history"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_companion.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/my_apple_devices",
+   "why": "It returns the signed-in user's own phones"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "command",
+   "fields": 1,
+   "module": "ws_notify.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/notify_services_list"
+  },
+  {
+   "admin": "never",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_notify.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/notify_test",
+   "why": "It sends a test notification"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_calibration.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/object_evict",
+   "why": "It removes one device from the smoothed state"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_objects.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/object_label_delete"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_objects.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/object_label_list"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_objects.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/object_label_set"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "command",
+   "fields": 1,
+   "module": "ws_objects.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/object_names"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 0,
+   "module": "ws_objects.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/objects_clear_history"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "snapshot_builder.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/objects_held"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_occupancy.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/occupancy_estimate"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_occupancy.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/occupancy_train"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_ai_cancel"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_ai_commit"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_ai_plans"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_ai_reject_forget"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_ai_rejects_get"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_ai_sessions_get"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_ai_start"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 1,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_ai_status"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_ai_undo"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 5,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_ai_verdict",
+   "why": "It stores a person's verdict on a suggestion"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_build_answer"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_build_cancel"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 4,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_build_commit"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 1,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_build_info"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 4,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_build_refile"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_build_resume"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 2,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_build_rooms_check"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 6,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_build_rooms_commit"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 13,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_build_rooms_edit"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 4,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_build_rooms_read_again",
+   "why": "It asks the AI Task again"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_build_rooms_resume"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_build_rooms_start"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 4,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_build_rooms_status"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_build_rooms_undo"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 5,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_build_scale_preview"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 8,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_build_scale_save"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 5,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_build_scale_start"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 2,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_build_scale_status"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_build_scale_undo"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_build_start"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 1,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_build_status"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_build_undo"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 5,
+   "module": "ws_plan_ai.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_build_verdict",
+   "why": "It stores a person's verdict on an item"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 2,
+   "module": "plan_carry.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_carry_apply"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "plan_carry.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_carry_dismiss"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "plan_carry.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/plan_carry_list"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "command",
+   "fields": 0,
+   "module": "ws_diagnostics.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/positioning_diag"
+  },
+  {
+   "admin": "never",
+   "class": "act",
+   "fields": 3,
+   "module": "power_team.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/power_team_sleep"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "power_team.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/power_teams_get"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "power_team.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/power_teams_set"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_irk.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/private_ble_add_irk"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_irk.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/private_ble_delete_irk"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_irk.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/private_ble_status"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "pro_invite.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/pro_invite_claim"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 0,
+   "module": "pro_invite.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/pro_invite_decline"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_diagnostics.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/propagation_health"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_diagnostics.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/quiet_errors",
+   "why": "It returns the errors that PadSpan handled quietly"
+  },
+  {
+   "admin": "never",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_radios.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/radio_area_set"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "command",
+   "fields": 0,
+   "module": "ws_radios.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/radio_audit"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_radios.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/radio_disabled_set"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_radios.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/radio_lost_set"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_radios.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/radio_reset"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_fabric.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/receivers_to_rooms",
+   "why": "It puts receivers into their rooms, unless the field dry_run is set"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_robot_areas.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/robot_area_map",
+   "why": "It ties the robot vacuum's rooms to Home Assistant areas"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_robot_beacon.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/robot_beacon_earlier",
+   "why": "It can add an earlier clean's calibration points"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 4,
+   "module": "ws_robot_beacon.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/robot_beacon_export"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 2,
+   "module": "ws_robot_beacon.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/robot_beacon_results"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 4,
+   "module": "ws_robot_beacon.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/robot_beacon_set"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "none",
+   "fields": 3,
+   "module": "ws_robot_beacon.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/robot_beacon_signal",
+   "why": "It returns the signals of one clean"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_robot_beacon.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/robot_beacon_undo"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "command",
+   "fields": 1,
+   "module": "ws_robot_fleet.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/robot_fleet",
+   "why": "It returns the house's robot vacuums"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_robot_fleet.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/robot_fleet_add"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_robot_fleet.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/robot_fleet_remove"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 7,
+   "module": "ws_robot_setup.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/robot_setup",
+   "why": "It runs one setup step on a robot vacuum"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_robot_tighten.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/robot_tighten_rollback"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_robot_tighten.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/robot_tighten_set"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 1,
+   "module": "ws_robot_tighten.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/robot_tighten_status"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_robot_tighten.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/robot_tighten_undo"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 1,
+   "module": "ws_robot_atlas.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/robot_vacuum_atlas",
+   "why": "The Atlas's card reads it again every 10s while it is open"
+  },
+  {
+   "admin": "never",
+   "class": "act",
+   "fields": 7,
+   "module": "ws_robot_atlas.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/robot_vacuum_clean"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "none",
+   "fields": 1,
+   "module": "ws_vacuum.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/robot_wifi_readings"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 5,
+   "module": "websocket.py",
+   "side": "engine",
+   "side_basis": "override",
+   "type": "padspan_ha/room_height_set",
+   "why": "The engine owns the room model"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 0,
+   "module": "ws_follow.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/room_tag_purge_missing"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_follow.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/room_tags",
+   "why": "It returns the map from rooms to devices"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "command",
+   "fields": 1,
+   "module": "setup_checks.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/rooms_overlap",
+   "why": "It returns which rooms are drawn over each other"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 10,
+   "module": "scan_correct.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/scan_correct_apply"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "scan_correct.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/scan_correct_hide_note"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 9,
+   "module": "scan_correct.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/scan_correct_preview"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "scan_correct.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/scan_correct_undo"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_radios.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/scanner_offset_set"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 4,
+   "module": "screens.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/screens_command"
+  },
+  {
+   "admin": "never",
+   "class": "act",
+   "fields": 7,
+   "module": "screens.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/screens_join"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "screens.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/screens_list"
+  },
+  {
+   "admin": "never",
+   "class": "act",
+   "fields": 3,
+   "module": "screens.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/screens_update"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_settings.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/settings_get"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 248,
+   "module": "ws_settings.py",
+   "side": "engine",
+   "side_basis": "override",
+   "type": "padspan_ha/settings_set",
+   "why": "The bridge takes its own keys out of a save and relays the rest to the engine"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "setup_checks.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/setup_phones",
+   "why": "It returns the phones that PadSpan follows"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "setup_checks.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/setup_tips",
+   "why": "It returns the accuracy tips that apply"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "websocket.py",
+   "side": "engine",
+   "side_basis": "override",
+   "type": "padspan_ha/status",
+   "why": "It returns the solver's state, which the status topic carries"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_backup.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/store_backup_create"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_backup.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/store_backup_delete"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_backup.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/store_backup_list"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_backup.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/store_backup_restore"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_subzones.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/subzone_add"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_subzones.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/subzone_from_piece",
+   "why": "It makes a sub-zone over a furniture piece"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_subzones.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/subzone_remove"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_subzones.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/subzone_update"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_subzones.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/subzones_list"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 1,
+   "module": "websocket.py",
+   "side": "engine",
+   "side_basis": "override",
+   "type": "padspan_ha/suspend_databases",
+   "why": "It suspends the engine's learned data"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_diagnostics.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/system_critics",
+   "why": "It returns Health's list of problems"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "websocket.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/tags_status"
+  },
+  {
+   "admin": "never",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_telemetry.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/telemetry_event",
+   "why": "It counts one event for the usage report"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "command",
+   "fields": 0,
+   "module": "ws_telemetry.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/telemetry_preview"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 0,
+   "module": "ws_telemetry.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/telemetry_reset_id"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 0,
+   "module": "ws_telemetry.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/telemetry_send_now"
+  },
+  {
+   "admin": "never",
+   "class": "act",
+   "fields": 1,
+   "module": "tell.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/tell_cancel"
+  },
+  {
+   "admin": "never",
+   "class": "act",
+   "fields": 2,
+   "module": "tell.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/tell_room",
+   "why": "It announces a message in a room"
+  },
+  {
+   "admin": "never",
+   "class": "act",
+   "fields": 2,
+   "module": "tell.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/tell_send"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "tell.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/tell_status"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 0,
+   "module": "ws_tester.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/tester_preview"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 0,
+   "module": "ws_tester.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/tester_signup"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_tester.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/tester_status"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 0,
+   "module": "ws_tester.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/tester_withdraw"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "command",
+   "fields": 4,
+   "module": "websocket.py",
+   "side": "engine",
+   "side_basis": "override",
+   "type": "padspan_ha/traceback_get",
+   "why": "The engine owns the Traceback history"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "websocket.py",
+   "side": "engine",
+   "side_basis": "override",
+   "type": "padspan_ha/traceback_objects",
+   "why": "It returns the devices in the Traceback history, which the engine owns"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "trial_end.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/trial_end_used",
+   "why": "Its name holds the word end, and it returns what the home used with Pro"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_forensics.py",
+   "side": "bridge",
+   "side_basis": "override",
+   "type": "padspan_ha/trial_start",
+   "why": "The licence belongs to the bridge"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_tx_strength.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/tx_strength_device_set"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "command",
+   "fields": 1,
+   "module": "ws_tx_strength.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/tx_strength_from_pin",
+   "why": "It works a value out and returns it, and Set keeps it"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_tx_strength.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/tx_strength_get"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_tx_strength.py",
+   "side": "engine",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/tx_strength_type_set"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 0,
+   "module": "websocket.py",
+   "side": "engine",
+   "side_basis": "override",
+   "type": "padspan_ha/unsuspend_databases",
+   "why": "It ends the suspension of the engine's learned data"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "websocket.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/vacation_lights",
+   "why": "It returns the lights that Vacation Mode switches"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "command",
+   "fields": 2,
+   "module": "websocket.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/vacation_log_get"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "command",
+   "fields": 0,
+   "module": "websocket.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/vacation_preview"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_vacuum.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/vacuum_cal_pending_accept"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 1,
+   "module": "ws_vacuum.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/vacuum_cal_pending_list"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_vacuum.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/vacuum_cal_pending_reject"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 2,
+   "module": "ws_vacuum.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/vacuum_findings"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 4,
+   "module": "ws_vacuum.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/vacuum_found_act"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 7,
+   "module": "ws_vacuum.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/vacuum_import_commit"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 5,
+   "module": "ws_vacuum.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/vacuum_import_preview"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 6,
+   "module": "ws_vacuum.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/vacuum_link_set"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_vacuum.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/vacuum_robot_control"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_vacuum.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/vacuum_robot_home_set"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_vacuum.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/vacuum_robot_level_set"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 7,
+   "module": "ws_vacuum.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/vacuum_robot_set"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_vacuum.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/vacuum_robot_start_mode_set"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 3,
+   "module": "ws_vacuum.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/vacuum_robot_status"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_vacuum.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/vacuum_robot_use_apply"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_vacuum.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/vacuum_run_confirm",
+   "why": "It puts held stops into the calibration"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_vacuum.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/vacuum_run_start"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_vacuum.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/vacuum_run_stop"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_vacuum.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/vacuum_run_undo"
+  },
+  {
+   "admin": "always",
+   "class": "read",
+   "fate": "command",
+   "fields": 1,
+   "module": "ws_vacuum.py",
+   "side": "bridge",
+   "side_basis": "subject of the file",
+   "type": "padspan_ha/vacuum_status"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "websocket.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/version",
+   "why": "It returns the version"
+  },
+  {
+   "admin": "never",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_wled.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/wled_backups",
+   "why": "With an action, it takes a backup of a WLED device"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 4,
+   "module": "ws_wled.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/wled_cfg",
+   "why": "It writes a WLED device's configuration"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_wled.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/wled_devices",
+   "why": "It returns each WLED device that Home Assistant knows"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "wled_exact.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/wled_exact_list"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 2,
+   "module": "wled_exact.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/wled_exact_set"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "command",
+   "fields": 1,
+   "module": "ws_wled.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/wled_get"
+  },
+  {
+   "admin": "never",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_wled.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/wled_identify",
+   "why": "It flashes one segment of a WLED device"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_wled.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/wled_live",
+   "why": "It returns a WLED device's live state"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "command",
+   "fields": 1,
+   "module": "wled_exact.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/wled_look_get"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 2,
+   "module": "wled_exact.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/wled_look_remember"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 1,
+   "module": "wled_exact.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/wled_look_use_history"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 3,
+   "module": "ws_wled.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/wled_matrix",
+   "why": "It sets a WLED device's matrix"
+  },
+  {
+   "admin": "never",
+   "class": "act",
+   "fields": 5,
+   "module": "wled_exact.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/wled_power",
+   "why": "It switches an exact light"
+  },
+  {
+   "admin": "never",
+   "class": "act",
+   "fields": 1,
+   "module": "ws_wled.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/wled_state",
+   "why": "It posts a state change to a WLED device"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 2,
+   "module": "wled_exact.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/wled_team_mode",
+   "why": "It sets how a team of WLED devices runs"
+  },
+  {
+   "admin": "never",
+   "class": "read",
+   "fate": "topic",
+   "fields": 0,
+   "module": "ws_wled.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/wled_teams_get"
+  },
+  {
+   "admin": "always",
+   "class": "act",
+   "fields": 2,
+   "module": "ws_wled.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/wled_teams_set"
+  },
+  {
+   "admin": "with Enhanced security",
+   "class": "act",
+   "fields": 2,
+   "module": "zigbee_twins.py",
+   "side": "bridge",
+   "side_basis": "module table",
+   "type": "padspan_ha/zigbee_twin_use"
+  }
+ ],
+ "counts": {
+  "bridge act": 112,
+  "bridge read": 65,
+  "engine act": 103,
+  "engine read": 57
+ },
+ "fates": {
+  "command": 57,
+  "none": 2,
+  "topic": 63
+ }
+}
