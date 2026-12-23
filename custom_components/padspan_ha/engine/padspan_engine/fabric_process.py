@@ -46,12 +46,12 @@ def _result(out: bytes) -> dict[str, Any]:
     return got
 
 
-async def work_in_process(hass, points: list[dict], site: Any, geometry: dict, readings: list[dict],
+async def work_in_process(engine, points: list[dict], site: Any, geometry: dict, readings: list[dict],
                           excluded: frozenset[str], current: str, learn: bool = False, floors: bool = False, *,
                           python: str | None = None,
                           timeout: float = TIMEOUT_S) -> dict[str, Any]:
     """fabric_work.work, run in a child process. Raises RemakeFailed when the child gives no result."""
-    body = await hass.async_add_executor_job(_request, points, site, geometry, readings, excluded, current, learn,
+    body = await engine.async_add_executor_job(_request, points, site, geometry, readings, excluded, current, learn,
                                               floors)
     try:
         proc = await asyncio.create_subprocess_exec(
@@ -71,6 +71,6 @@ async def work_in_process(hass, points: list[dict], site: Any, geometry: dict, r
         tail = err_out.decode("utf-8", "replace").strip().splitlines()[-3:]
         raise RemakeFailed(f"the remake process exited with {proc.returncode}: {' | '.join(tail)}")
     try:
-        return await hass.async_add_executor_job(_result, out)
+        return await engine.async_add_executor_job(_result, out)
     except (ValueError, KeyError, TypeError) as err:
         raise RemakeFailed(f"the remake process returned no result: {err}") from err

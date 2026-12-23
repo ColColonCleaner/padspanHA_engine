@@ -46,9 +46,10 @@ def _moved() -> list[str]:
     return sorted([*pure, *MOVED_WITH_ITS_IMPORTER])
 
 
-def test_the_tables_name_32_pure_engine_modules_and_one_more_moved_with_its_importer() -> None:
-    # 31 moved in Phase 1. The forest's worker script, rf_worker.py, is pure too, and it moved with the calibration store.
-    assert len(_moved()) == 33 and "rf_worker" in _moved()
+def test_the_tables_name_33_pure_engine_modules_and_one_more_moved_with_its_importer() -> None:
+    # 31 moved in Phase 1. Two worker scripts are pure too, and each moved with the module that starts it: rf_worker.py
+    # with the calibration store, and fabric_worker.py with fabric_refresh.py.
+    assert len(_moved()) == 34 and {"rf_worker", "fabric_worker"} <= set(_moved())
     sides = json.loads((TABLES / "modules.json").read_text(encoding="utf-8"))["modules"]
     for name, importer in MOVED_WITH_ITS_IMPORTER.items():
         assert sides[name]["side"] == "engine" and sides[name]["closure"] == "hass_object"

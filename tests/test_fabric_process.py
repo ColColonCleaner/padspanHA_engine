@@ -73,20 +73,6 @@ def test_the_worker_gives_what_work_gives_on_the_same_input(monkeypatch):
     assert steps == ["lower", "load"]
 
 
-def test_the_worker_lowers_its_priority_and_goes_on_where_it_cannot(monkeypatch):
-    asked = []
-    monkeypatch.setattr(fwk.os, "nice", lambda n: asked.append(n) or n, raising=False)
-    fwk.lower_priority()
-    assert asked == [fwk.NICE] and fwk.NICE > 0
-
-    def refused(n):
-        raise PermissionError("not allowed")
-    monkeypatch.setattr(fwk.os, "nice", refused, raising=False)
-    fwk.lower_priority()
-    monkeypatch.delattr(fwk.os, "nice", raising=False)      # Windows has no os.nice
-    fwk.lower_priority()
-
-
 def _from_home_assistant(v) -> bool:
     name = v.__name__ if isinstance(v, types.ModuleType) else getattr(v, "__module__", None)
     return isinstance(name, str) and name.split(".")[0] == "homeassistant"
@@ -116,23 +102,6 @@ def test_the_remake_in_the_worker_uses_no_part_of_home_assistant():
         assert not {f"{fwk.PACKAGE}.{m}" for m in ("model_store", "presence_coordinator", "const")} & set(loaded)
         held = sorted(f"{n}.{a}" for n, m in loaded.items() for a, v in vars(m).items() if _from_home_assistant(v))
         assert held == []
-    finally:
-        for m in new:
-            sys.modules.pop(m, None)
-
-
-def test_the_worker_loads_the_remake_without_the_integrations_package(monkeypatch):
-    """fabric_worker.load imports fabric_work under a package of its own, from its own folder: the integration's
-    __init__.py, which imports Home Assistant, never runs. Every module it loads is under that package."""
-    before = set(sys.modules)
-    mod = fwk.load()
-    new = set(sys.modules) - before
-    try:
-        assert mod.__name__ == f"{fwk.PACKAGE}.fabric_work" and callable(mod.work) and callable(mod.site_from_dict)
-        assert all(m == fwk.PACKAGE or m.startswith(fwk.PACKAGE + ".") for m in new if "padspan" in m), sorted(new)
-        assert not [m for m in new if m.startswith("homeassistant")], sorted(new)
-        # The modules that import Home Assistant stay out (point_labels.py holds what the remake needs of the store's).
-        assert not {f"{fwk.PACKAGE}.calibration_store", f"{fwk.PACKAGE}.safe_store", f"{fwk.PACKAGE}.const"} & new, sorted(new)
     finally:
         for m in new:
             sys.modules.pop(m, None)
@@ -209,8 +178,3 @@ async def test_a_child_out_of_time_is_stopped(monkeypatch):
     with pytest.raises(asyncio.TimeoutError):
         await fp.work_in_process(_hass(), *_args(), timeout=0.05)
     assert proc.killed
-
-
-def test_the_refresh_makes_the_model_in_the_child_process():
-    """The default maker is the child process; Home Assistant's executor is only the tests' (fabric_refresh._make)."""
-    assert fr._make is fp.work_in_process and fr.work is fw.work

@@ -218,7 +218,8 @@
   "fabric_process": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/fabric_process.py",
-   "side": "retire"
+   "needs": "its parameter for the Home Assistant object becomes the engine's context. It moves as the remake's child process with fabric_refresh.py",
+   "side": "engine"
   },
   "fabric_refresh": {
    "closure": "bound",
@@ -246,7 +247,7 @@
   "fabric_worker": {
    "closure": "pure",
    "file": "custom_components/padspan_ha/fabric_worker.py",
-   "side": "retire"
+   "side": "engine"
   },
   "findmy": {
    "closure": "pure",

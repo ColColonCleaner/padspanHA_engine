@@ -49,7 +49,7 @@ from .quiet_errors import note as _quiet_error
 
 _LOGGER = logging.getLogger(__name__)
 
-DATA_STATE = "fabric_refresh"     # hass.data[DOMAIN]: {"looked", "points": (changes, hash), "sig", "sig_at", "busy"}
+DATA_STATE = "fabric_refresh"     # engine.data[DOMAIN]: {"looked", "points": (changes, hash), "sig", "sig_at", "busy"}
 LOOK_S = 30.0
 SETTLE_S = 60.0
 FIRST_S = 180.0                   # after a start, the house settles first
@@ -62,9 +62,9 @@ PIN_STEP_DB = 3.0                 # a pin's reading counts as changed when it cr
 PIN_REMAKE_S = 3600.0             # the pins' readings alone make the model again at most this often
 
 
-def learning(hass) -> bool:
+def learning(engine) -> bool:
     """Adaptive learning on (Settings → Adaptive Learning)."""
-    st = hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+    st = engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
     return bool((getattr(st, "data", None) or {}).get("adaptive_learning_enabled", False))
 
 
@@ -77,20 +77,20 @@ def pins_hash(points: list[dict], excluded: frozenset[str] | set[str] = frozense
     return hashlib.sha1(repr(rows).encode()).hexdigest()[:8]
 
 
-def radio(hass) -> dict[str, Any]:
-    cal = hass.data.get(DOMAIN, {}).get(DATA_CALIBRATION)
+def radio(engine) -> dict[str, Any]:
+    cal = engine.data.get(DOMAIN, {}).get(DATA_CALIBRATION)
     r = (getattr(cal, "data", None) or {}).get("radio")
     return r if isinstance(r, dict) else {}
 
 
-def floors_on(hass) -> bool:
-    st = hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+def floors_on(engine) -> bool:
+    st = engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
     return (getattr(st, "data", None) or {}).get("positioning_floor_choice") is True
 
 
-def since(hass) -> float:
+def since(engine) -> float:
     """When PadSpan's guesses last changed for good, as a time; 0.0 when never known."""
-    v = radio(hass).get("since")
+    v = radio(engine).get("since")
     return float(v) if isinstance(v, (int, float)) else 0.0
 
 
@@ -142,8 +142,8 @@ def _without_pins(sig: str) -> str:
 def watch(coord: Any) -> None:
     """From the coordinator after each poll. Cheap, and never raises into it."""
     try:
-        hass = coord.hass
-        dom = hass.data.setdefault(DOMAIN, {})
+        engine = coord.engine
+        dom = engine.data.setdefault(DOMAIN, {})
         now = time.monotonic()
         st = dom.setdefault(DATA_STATE, {"from": now})
         if st.get("busy") or now - st.get("looked", -LOOK_S) < LOOK_S or now - st["from"] < FIRST_S:
@@ -152,9 +152,9 @@ def watch(coord: Any) -> None:
         cal, mdl = dom.get(DATA_CALIBRATION), dom.get(DATA_MODEL)
         if cal is None or mdl is None or not (cal.data.get("points") or []):
             return
-        sig = signature(st, cal, mdl, learning(hass))
-        made = radio(hass)
-        if sig == made.get("sig") and ("floors" in made or not floors_on(hass)):
+        sig = signature(st, cal, mdl, learning(engine))
+        made = radio(engine)
+        if sig == made.get("sig") and ("floors" in made or not floors_on(engine)):
             st["sig"] = sig
             return
         # The pins' readings alone changed (learning on both times): at most once in PIN_REMAKE_S.
@@ -167,7 +167,7 @@ def watch(coord: Any) -> None:
         if now - st.setdefault("sig_at", now) < SETTLE_S or now - st.get("failed", -RETRY_S) < RETRY_S:
             return
         st["busy"] = True
-        hass.async_create_background_task(_run(coord, st, sig), "padspan_ha radio model")
+        engine.async_create_background_task(_run(coord, st, sig), "padspan_ha radio model")
     except Exception:  # noqa: BLE001 - positions go on with the model they have
         _quiet_error("fabric_refresh:watch")
 
@@ -184,15 +184,15 @@ async def _run(coord: Any, st: dict, sig: str) -> None:
         st["busy"] = False
 
 
-async def _readings(hass) -> list[dict]:
+async def _readings(engine) -> list[dict]:
     """The Beacon program's exact spots that are not calibration points, tested only (fabric_judge); none without it."""
     try:
         from . import robot_beacon_store as BS  # noqa: PLC0415
         from . import vacuum_findings as vf  # noqa: PLC0415
-        cal = hass.data.get(DOMAIN, {}).get(DATA_CALIBRATION)
+        cal = engine.data.get(DOMAIN, {}).get(DATA_CALIBRATION)
         points = list(cal.data.get("points") or []) if cal is not None else []
-        records = await (await BS.store_for(hass)).async_records()
-        return await hass.async_add_executor_job(lambda: vf.readings_beside(points, vf.beacon_points(records)))
+        records = await (await BS.store_for(engine)).async_records()
+        return await engine.async_add_executor_job(lambda: vf.readings_beside(points, vf.beacon_points(records)))
     except Exception:  # noqa: BLE001 - the owner's spots alone
         _quiet_error("fabric_refresh:readings")
         return []
@@ -204,10 +204,10 @@ def in_use(cal: Any) -> str:
     return k if k in fj.KINDS else ("lines" if cal.path_loss_by_source() else "default")
 
 
-async def _in_executor(hass, *args) -> dict:
+async def _in_executor(engine, *args) -> dict:
     """fabric_work.work in Home Assistant's executor. Only tests make the model this way (_make), so that each making
     runs at once and can be counted: in an executor thread the remake stopped Home Assistant for minutes (T0389 A186)."""
-    return await hass.async_add_executor_job(lambda: work(*args))
+    return await engine.async_add_executor_job(lambda: work(*args))
 
 
 # How the model is made: in a child process (fabric_process.py), so that it holds no lock in Home Assistant. A child
@@ -233,19 +233,19 @@ def moved_on(old: dict, new: dict, geo_changed: bool) -> bool:
 
 async def async_make(coord: Any, sig: str | None = None) -> dict:
     """The model made again from what is there now, kept, and everything after it in the fabric told."""
-    hass = coord.hass
-    dom = hass.data[DOMAIN]
+    engine = coord.engine
+    dom = engine.data[DOMAIN]
     cal, mdl = dom[DATA_CALIBRATION], dom[DATA_MODEL]
-    learn = learning(hass)
+    learn = learning(engine)
     sig = sig or signature(dom.setdefault(DATA_STATE, {"from": time.monotonic()}), cal, mdl, learn)
     old, current = dict(cal.data.get("radio") or {}), in_use(cal)
     excluded = cal.excluded_sources()
     site = coord.spatial_site(list(mdl.scanner_positions_m() or {}), walls=mdl.rf_barriers_m() or [])
     points = list(cal.data.get("points") or [])
     geometry = dict(mdl.room_geometry_m() or {})
-    readings = await _readings(hass)
+    readings = await _readings(engine)
     # With positioning_floor_choice on, the same making judges what to weigh a floor by (floor_choice.judge, in the child).
-    got = await _make(hass, points, site, geometry, readings, excluded, current, learn, floors_on(hass))
+    got = await _make(engine, points, site, geometry, readings, excluded, current, learn, floors_on(engine))
     if cal.data.get("points") is None or dom.get(DATA_CALIBRATION) is not cal:
         return {}
     geo_changed = bool(old.get("sig")) and str(old["sig"]).split(".")[-1] != sig.split(".")[-1]
@@ -258,51 +258,51 @@ async def async_make(coord: Any, sig: str | None = None) -> dict:
     if got["kind"] == "lines" and (got["why"] != "too_few" or points_changed):
         # The same lines Recalculate draws, brought up to date: also in a house with too few spots to test, once its
         # points have changed (some removed, say): lines of points no longer there are nobody's.
-        new_lines = await hass.async_add_executor_job(cal.path_loss_lines)
+        new_lines = await engine.async_add_executor_job(cal.path_loss_lines)
         cal.data.setdefault("model", {})["path_loss"] = new_lines
     cal.data["radio"] = new
     if got["kind"] in MODEL_KINDS and got["why"] != "too_few":
         cal.data.setdefault("model", {})["path_loss"] = cal.path_loss_shown(cal.data["model"].get("path_loss") or {})
     await cal.store.async_save(cal.data)
-    _count(hass, got)
+    _count(engine, got)
     if new["since"] == now:
         from . import robot_tighten  # noqa: PLC0415
-        await robot_tighten.async_fabric_changed(hass)
+        await robot_tighten.async_fabric_changed(engine)
     return new
 
 
-def _count(hass, got: dict) -> None:
+def _count(engine, got: dict) -> None:
     """The opt-in report: which kind the test chose, once a day each; never a score, a place or a receiver."""
     from . import vacuum_import as vi  # noqa: PLC0415
     if got["why"] == "too_few":
-        vi.count_event_daily(hass, "radio_model:too_few")
+        vi.count_event_daily(engine, "radio_model:too_few")
     elif got["kind"] == "visits":
-        vi.count_event_daily(hass, "radio_model:visits")
+        vi.count_event_daily(engine, "radio_model:visits")
     elif got["kind"] == "visits_robot":
-        vi.count_event_daily(hass, "radio_model:visits_robot")
+        vi.count_event_daily(engine, "radio_model:visits_robot")
     elif got["kind"] == "lines":
-        vi.count_event_daily(hass, "radio_model:lines")
+        vi.count_event_daily(engine, "radio_model:lines")
     elif got["kind"] == "pins":
-        vi.count_event_daily(hass, "radio_model:pins")
+        vi.count_event_daily(engine, "radio_model:pins")
     elif got["kind"] == "scale":
-        vi.count_event_daily(hass, "radio_model:scale")
+        vi.count_event_daily(engine, "radio_model:scale")
     else:
-        vi.count_event_daily(hass, "radio_model:default")
+        vi.count_event_daily(engine, "radio_model:default")
     why = (got.get("floors") or {}).get("why")
     if why == "better":
-        vi.count_event_daily(hass, "floor_choice:better")
+        vi.count_event_daily(engine, "floor_choice:better")
     elif why == "kept":
-        vi.count_event_daily(hass, "floor_choice:kept")
+        vi.count_event_daily(engine, "floor_choice:kept")
     elif why == "too_few":
-        vi.count_event_daily(hass, "floor_choice:too_few")
+        vi.count_event_daily(engine, "floor_choice:too_few")
 
 
-def summary(hass) -> dict[str, Any] | None:
+def summary(engine) -> dict[str, Any] | None:
     """For the Calibration page: what is in use, what it was made from, and the test's answer before and after."""
-    r = radio(hass)
+    r = radio(engine)
     if not r.get("made"):
         return None
     out = {k: r.get(k) for k in ("kind", "why", "by", "made", "visits", "scores", "before")}
-    if floors_on(hass) and isinstance(r.get("floors"), dict):
+    if floors_on(engine) and isinstance(r.get("floors"), dict):
         out["floors"] = {k: r["floors"].get(k) for k in ("use", "why", "spots", "today", "house")}
     return out

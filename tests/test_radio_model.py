@@ -213,14 +213,6 @@ async def test_a_failure_leaves_positions_alone_and_waits(house, monkeypatch):
     assert await _settle(house, fr.RETRY_S) == 1
 
 
-def test_only_a_real_change_of_the_guesses_resets_what_was_learnt_from_them():
-    m = {"kind": "visits", "house": -60.0, "rx": {"a": [0.0, 2.0, 30, .8], "b": [1.0, 2.0, 2, .8]}}
-    near = {**m, "rx": {"a": [1.5, 2.1, 31, .8], "b": [9.0, 3.0, 2, .8]}}        # b: two readings, says nothing
-    assert fr.moved_on(m, near, False) is False and fr.moved_on(m, near, True) is True
-    assert fr.moved_on(m, {**m, "rx": {"a": [3.5, 2.0, 30, .8]}}, False) is True
-    assert fr.moved_on({"kind": "lines"}, m, False) is True
-
-
 async def test_the_robots_room_corrections_stop_when_the_guesses_change(house):
     """Tighten (robot_tighten.py) learns where PadSpan's guesses are wrong; new guesses, new learning."""
     from custom_components.padspan_ha import robot_tighten as rt

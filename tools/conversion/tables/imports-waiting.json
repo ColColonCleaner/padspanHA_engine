@@ -5,12 +5,14 @@
   {"module": "location_truth_store", "imports": "robot_beacon_store", "why": "async_make reads the records of the Beacon improvement program for the daily location checks. The store moves with the robot modules"},
   {"module": "location_truth_store", "imports": "vacuum_run", "why": "async_make takes HELD_DAYS from it, the days that a held reading can still count. vacuum_run.py moves with the robot modules"},
   {"module": "location_truth_store", "imports": "cleanup", "why": "async_make brings the Cleanup card's check up to date, and _action reads its count of listed points. cleanup.py splits later, by the file index"},
-  {"module": "location_truth_store", "imports": "fabric_refresh", "why": "_spots reads the floor weights in use. fabric_refresh.py splits in one of the next steps"},
   {"module": "location_truth_store", "imports": "ws_diagnostics", "why": "_action takes geometry_critics from it for the Overview's one finding. The critics move with the diagnostics"},
   {"module": "floor_choice", "imports": "presence_coordinator", "why": "House.reading takes _barrier_attenuation from the solver's file, for the walls between a receiver and a spot. The solver is the next module to move, and it imports floor_choice inside a function too"},
   {"module": "signal_locator", "imports": "robot_beacon_store", "why": "_async_refresh reads the records of the Beacon improvement program for the signal map. The store moves with the robot modules"},
   {"module": "signal_locator", "imports": "robot_fleet", "why": "_async_refresh reads each robot's link and its dock. robot_fleet.py moves with the robot modules"},
   {"module": "signal_locator", "imports": "robot_beacon", "why": "_async_refresh asks whether a robot cleans now. robot_beacon.py moves with the robot modules"},
-  {"module": "signal_locator", "imports": "fabric_refresh", "why": "_async_refresh takes points_hash from it. fabric_refresh.py moves with the poll, which calls it"}
+  {"module": "fabric_refresh", "imports": "robot_beacon_store", "why": "_readings takes the records of the Beacon improvement program for the remake. The store moves with the robot modules"},
+  {"module": "fabric_refresh", "imports": "vacuum_findings", "why": "_readings takes the robot's readings beside each calibration point from it. vacuum_findings.py moves with the robot modules"},
+  {"module": "fabric_refresh", "imports": "vacuum_import", "why": "_count reads the robot's live state for the opt-in report's words. vacuum_import.py moves with the robot modules"},
+  {"module": "fabric_refresh", "imports": "robot_tighten", "why": "async_make tells the robot's room corrections that the guesses changed. robot_tighten.py splits in one of the next steps"}
  ]
 }
