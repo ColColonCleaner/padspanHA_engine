@@ -309,6 +309,38 @@ def test_an_input_frame_reaches_its_view_in_the_engine_process(start) -> None:
     assert child.reply(3).result["views"] == {"areas": 1, "floors": 0, "states": 1, "devices": 1, "entities": 2, "config_entries": 0}
 
 
+def test_after_init_the_engine_makes_its_stores_and_its_feed_and_a_batch_reaches_the_feed(start, tmp_path) -> None:
+    child = start()
+    batch = {"now": 100.0, "wall": 1_790_000_000.0, "records": [
+        [messages.PATH_CALLBACK, "02:00:00:5A:5A:01", "02:00:00:5A:5A:F1", -60, 99.5,
+         {"name": "", "manufacturer_data": {"65535": "0102"}, "service_data": {}, "service_uuids": [], "connectable": False}]]}
+    # Before INIT the engine has no feed: a batch is counted, and it breaks nothing.
+    child.send(Kind.BATCH, codec.dumps(batch))
+    child.command(process.INFO_COMMAND, request=1)
+    before = child.reply(1).result
+    assert before["started"] is None and (before["counts"]["batches"], before["counts"]["not_handled_yet"]) == (0, 1)
+    (tmp_path / "config" / ".storage").mkdir(parents=True)
+    init = messages.Init(config_dir=str(tmp_path / "config"), data_dir=str(tmp_path / "data"), contract_version=CONTRACT_VERSION)
+    child.send(Kind.INIT, codec.dumps(messages.to_dict(init)))
+    # The frames after INIT wait until the start is done, so each one finds the feed.
+    child.send(Kind.INPUT, codec.dumps({"kind": "receivers", "data": {"receivers": [], "callbacks": True, "per_address": False}}))
+    child.send(Kind.BATCH, codec.dumps(batch))
+    child.send(Kind.BATCH, b"{not json")
+    child.command(process.INFO_COMMAND, request=2)
+    result = child.reply(2).result
+    assert result["started"] == {"ready": ["settings", "model", "objects", "adaptive", "calibration", "bluetooth_live"], "failed": {},
+                                 "ingest": {"records": 1, "unknown_paths": 0, "content_missing": 0}}
+    assert (result["counts"]["batches"], result["counts"]["inputs"], result["counts"]["bad_payloads"]) == (1, 1, 1)
+    # The start loaded each store's module, and still no module of Home Assistant.
+    assert "padspan_engine" in result["modules"] and "homeassistant" not in result["modules"] and "custom_components" not in result["modules"]
+    # A second INIT makes nothing again: the feed keeps its record.
+    child.send(Kind.INIT, codec.dumps(messages.to_dict(init)))
+    child.command(process.INFO_COMMAND, request=3)
+    assert child.reply(3).result["started"]["ingest"]["records"] == 1
+    child.send(Kind.SHUTDOWN)
+    assert child.exit_code() == process.EXIT_OK
+
+
 def test_bytes_that_break_the_wire_format_stop_the_engine_with_exit_code_2(start) -> None:
     child = start()
     child.next(Kind.HELLO)

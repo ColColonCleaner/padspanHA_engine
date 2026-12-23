@@ -1,0 +1,160 @@
+# PadSpan HA — BLE Room-Presence Tracking for Home Assistant
+# Copyright (C) 2026 Garry Broeckling
+# Licensed under the GNU General Public License v3.0
+"""The engine's start: its stores and its Bluetooth feed (CONVERSION_PLAN.md, section 7).
+
+The legacy integration made and loaded its stores in `_ensure_stores` of its
+`__init__.py`, and its feeds in `_async_start_live_feeds`. The engine's process
+calls `start` once, after the INIT frame and the import of the legacy data.
+`start` makes each store that the engine package holds, in the legacy order,
+and puts each one into the engine's object table under its legacy key. Then it
+makes the feed and the feed's ingest, which takes the bridge's batches.
+
+A store that does not load costs no other store its load, as in the legacy
+setup: its error goes to the log and into `Started.failed`.
+
+One legacy step waits for the bridge. In its sync mode `auto`, the legacy model
+store read Home Assistant's devices and areas at its setup, and it took each
+Bluetooth proxy with an area as a scanner. The engine's views of them are empty
+until the bridge's first inputs arrive, so a sync here would find no device.
+The sync must run when those inputs arrive, and it does not run here.
+"""
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass, field
+from typing import Any, Awaitable, Callable
+
+from .adaptive_store import AdaptiveStore
+from .bluetooth_live import async_setup_bluetooth_live, get_bluetooth_live
+from .calibration_store import CalibrationStore
+from .const import DATA_ADAPTIVE, DATA_CALIBRATION, DATA_FABRIC, DATA_MODEL, DATA_OBJECTS, DATA_SETTINGS, DOMAIN
+from .context import Engine
+from .fabric_store import FabricStore
+from .ingest import Ingest
+from .model_store import ModelStore
+from .object_store import ObjectStore
+from .quiet_errors import note as _quiet_error
+from .settings_store import SettingsStore
+
+_LOGGER = logging.getLogger(__name__)
+FEED = "bluetooth_live"
+
+
+@dataclass
+class Started:
+    """What `start` made: the feed's ingest, each part that is ready, and each part that failed with its error."""
+
+    ingest: Ingest | None = None
+    ready: list[str] = field(default_factory=list)
+    failed: dict[str, str] = field(default_factory=dict)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"ready": list(self.ready), "failed": dict(self.failed),
+                "ingest": dict(self.ingest.counts) if self.ingest is not None else None}
+
+
+async def _settings(engine: Engine) -> SettingsStore:
+    store = SettingsStore(engine)
+    await store.async_load()
+    return store
+
+
+async def _model(engine: Engine) -> ModelStore:
+    model = ModelStore(engine)
+    await model.async_setup()
+    # The fabric holds the room geometry and the spatial ground truth. At its first load it takes the model's legacy
+    # copies once, and the model reads each of them through the fabric after that.
+    fabric = FabricStore(engine)
+    await fabric.async_setup(
+        legacy_geometry=model.data.get("room_geometry_m"),
+        legacy_spatial={
+            "scanner_positions_m": model.data.get("scanner_positions_m"),
+            "beacon_positions_m": model.data.get("beacon_positions_m"),
+            "rf_barriers_m": model.data.get("rf_barriers_m"),
+        },
+    )
+    model.attach_fabric(fabric)
+    engine.data[DOMAIN][DATA_FABRIC] = fabric
+    return model
+
+
+async def _objects(engine: Engine) -> ObjectStore:
+    store = ObjectStore(engine)
+    await store.async_load()
+    return store
+
+
+async def _adaptive(engine: Engine) -> AdaptiveStore:
+    store = AdaptiveStore(engine)
+    await store.async_load()
+    return store
+
+
+async def _calibration(engine: Engine) -> CalibrationStore:
+    held = engine.data[DOMAIN]
+    store = CalibrationStore(engine)
+    model = held.get(DATA_MODEL)
+    if model:
+        store.set_model_store(model)
+    # The data loads now, and the forest trains in the background.
+    await store.async_setup_fast()
+    settings = held.get(DATA_SETTINGS)
+    if settings is not None:
+        # Walk a room on by default, once, now that the saved walks are there to see. A save of the settings that
+        # fails must not keep the calibration from its load: the rule runs again at the next start.
+        try:
+            await settings.async_room_walk_default_once(store.data.get("points", []))
+        except Exception:  # noqa: BLE001
+            _quiet_error("setup:room_walk_default")
+        # And whether this house has points from pinned beacons: a house that never had one never starts to take
+        # them, and a house that has them goes on as it was.
+        try:
+            await settings.async_auto_points_once(store.data.get("points", []))
+        except Exception:  # noqa: BLE001
+            _quiet_error("setup:auto_points")
+    return store
+
+
+# Each store with its key in the engine's object table, in the legacy order: the settings and the model first,
+# because the calibration store reads both.
+STORES: tuple[tuple[str, Callable[[Engine], Awaitable[Any]]], ...] = (
+    (DATA_SETTINGS, _settings),
+    (DATA_MODEL, _model),
+    (DATA_OBJECTS, _objects),
+    (DATA_ADAPTIVE, _adaptive),
+    (DATA_CALIBRATION, _calibration),
+)
+
+
+async def start(engine: Engine) -> Started:
+    """Makes each store and the feed. A part that the object table holds already stays as it is."""
+    held = engine.data.setdefault(DOMAIN, {})
+    started = Started()
+    for key, make in STORES:
+        if key in held:
+            started.ready.append(key)
+            continue
+        try:
+            held[key] = await make(engine)
+        except Exception as err:  # noqa: BLE001 - one store that does not load must not cost the others theirs
+            _LOGGER.error("PadSpan store failed to load: %s: %s: %s", key, type(err).__name__, err)
+            started.failed[key] = f"{type(err).__name__}: {err}"
+            continue
+        started.ready.append(key)
+    # The forest trains in the background, and only when the positioning setting uses it.
+    calibration = held.get(DATA_CALIBRATION)
+    if calibration is not None:
+        try:
+            calibration.rf_train_if_used()
+        except Exception as err:  # noqa: BLE001 - the feed must still start
+            _LOGGER.error("PadSpan's forest did not start its training: %s: %s", type(err).__name__, err)
+            started.failed["forest"] = f"{type(err).__name__}: {err}"
+    try:
+        started.ingest = Ingest(get_bluetooth_live(engine) or await async_setup_bluetooth_live(engine))
+        started.ready.append(FEED)
+    except Exception as err:  # noqa: BLE001
+        _quiet_error("setup:feeds_bluetooth")
+        _LOGGER.error("PadSpan's Bluetooth feed did not start: %s: %s", type(err).__name__, err)
+        started.failed[FEED] = f"{type(err).__name__}: {err}"
+    return started

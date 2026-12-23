@@ -9,6 +9,7 @@ stdout. The process:
 - takes the exclusive lock of its data folder, or says that another engine holds it and exits;
 - opens its database in that folder, or says that it does not open and exits with code 4;
 - takes the legacy stores of Home Assistant's config folder into the database once, when INIT names that folder;
+- makes its stores and its Bluetooth feed after that import (start.py), and hands each BATCH to the feed's ingest;
 - sends HELLO with the contract version and its epoch, a number that changes at each start;
 - sends HEARTBEAT at a fixed interval;
 - answers each COMMAND with a REPLY on the same request number;
@@ -35,7 +36,7 @@ import time
 from pathlib import Path
 from typing import Any, BinaryIO, Callable
 
-from . import codec, inputs
+from . import codec, inputs, start
 from .context import Engine
 from .contract import CONTRACT_VERSION, frames, messages
 from .contract.frames import Frame, Kind
@@ -93,7 +94,10 @@ class EngineProcess:
         self._started = time.monotonic()
         self.epoch = time.time_ns() // 1_000_000
         self.init: messages.Init | None = None
-        self.counts = {"unknown_kinds": 0, "not_handled_yet": 0, "bad_payloads": 0, "inputs": 0, "events": 0, "requests": 0}
+        # The engine's stores and its feed, made once after INIT (start.py).
+        self.started: start.Started | None = None
+        self.counts = {"unknown_kinds": 0, "not_handled_yet": 0, "bad_payloads": 0, "inputs": 0, "events": 0, "requests": 0,
+                       "batches": 0}
 
     def _read(self, loop: asyncio.AbstractEventLoop, inbox: asyncio.Queue) -> None:
         """Runs in its own thread: each piece of stdin goes to the loop's inbox, and None marks its end."""
@@ -128,6 +132,7 @@ class EngineProcess:
         return {"contract_version": CONTRACT_VERSION, "epoch": self.epoch, "pid": os.getpid(),
                 "uptime_s": round(time.monotonic() - self._started, 3), "init": self.init is not None,
                 "counts": dict(self.counts), "storage": self.storage, "views": self._views(),
+                "started": self.started.as_dict() if self.started is not None else None,
                 "home": dict(self.engine.home) if self.engine is not None else None,
                 "modules": sorted({name.split(".")[0] for name in sys.modules})}
 
@@ -167,10 +172,40 @@ class EngineProcess:
             self.counts["bad_payloads"] += 1
             log(f"an INPUT frame that is no Input message: {err}")
             return
-        if self.engine is not None and inputs.apply(self.engine, message.kind, message.data):
+        ingest = self.started.ingest if self.started is not None else None
+        if self.engine is not None and inputs.apply(self.engine, message.kind, message.data, ingest):
             self.counts["inputs"] += 1
         else:
             self.counts["not_handled_yet"] += 1
+
+    def _batch(self, frame: Frame) -> None:
+        """The advertisements of one ingest window, for the Bluetooth feed (ingest.py). Before the engine's start
+        there is no feed, and the batch is counted as not handled yet."""
+        ingest = self.started.ingest if self.started is not None else None
+        if ingest is None:
+            self.counts["not_handled_yet"] += 1
+            return
+        try:
+            batch = messages.from_dict(messages.Batch, codec.loads(frame.payload))
+        except (codec.CodecError, messages.ContractError) as err:
+            self.counts["bad_payloads"] += 1
+            log(f"a BATCH frame that is no Batch message: {err}")
+            return
+        ingest.apply(batch)
+        self.counts["batches"] += 1
+
+    async def _start_engine(self) -> None:
+        """After the first INIT: the engine's stores and its feed. The frames that arrive meanwhile wait in the inbox,
+        so no batch reaches a feed that is not there yet."""
+        if self.engine is None or self.init is None or self.started is not None:
+            return
+        try:
+            self.started = await start.start(self.engine)
+        except Exception as err:  # noqa: BLE001 - the engine goes on, and its info says what failed
+            log(f"the engine's start stopped: {type(err).__name__}: {err}")
+            self.started = start.Started(failed={"start": f"{type(err).__name__}: {err}"})
+        for name, reason in self.started.failed.items():
+            log(f"{name} did not start: {reason}")
 
     def _send_events(self) -> bool:
         """Each event that an engine rule fired since the last call goes to the bridge, in its order. False when the
@@ -235,7 +270,10 @@ class EngineProcess:
         if frame.kind == Kind.RESULT:
             self._result(frame)
             return True
-        if frame.kind in (Kind.BATCH, Kind.SUBSCRIBE, Kind.UNSUBSCRIBE):
+        if frame.kind == Kind.BATCH:
+            self._batch(frame)
+            return True
+        if frame.kind in (Kind.SUBSCRIBE, Kind.UNSUBSCRIBE):
             self.counts["not_handled_yet"] += 1
             return True
         self.counts["unknown_kinds"] += 1
@@ -276,6 +314,8 @@ class EngineProcess:
                 result = self._handle(frame)
                 if result is None or result is False:
                     return EXIT_OK
+                if frame.kind == Kind.INIT:
+                    await self._start_engine()
                 if not self._send_events():
                     return EXIT_OK
             if not arrived and not self._send_events():      # a wake of the engine's own, or a piece with no whole frame
