@@ -29,17 +29,32 @@ Each use gets a group, by the first rule of GROUPS that fits it:
     data         `hass.data`, the integration's own object table: the engine's own objects
     types        the `HomeAssistant` type, `callback` and constants: code that goes
     other        every other use, for a person to read
+
+The inventory describes the legacy build, so the tool reads each module from
+the worktree of the starting commit (tools/conversion/legacy.py).
 """
 from __future__ import annotations
 
 import argparse
 import ast
+import importlib.util
 import json
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 TABLES = Path(__file__).resolve().with_name("tables")
+
+
+def legacy_root() -> Path:
+    """The worktree of the starting commit."""
+    spec = importlib.util.spec_from_file_location("conversion_legacy", ROOT / "tools" / "conversion" / "legacy.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.root()
+
+
+
 ENGINE_SIDES = {"engine", "split"}
 GROUPS = (
     ("states", ("hass.states", "homeassistant.helpers.event", "homeassistant.helpers.state")),
@@ -136,7 +151,8 @@ def build_inventory(sources: dict[str, str], sides: dict[str, str]) -> dict:
 def inventory_from_source() -> dict:
     table = json.loads((TABLES / "modules.json").read_text(encoding="utf-8"))["modules"]
     sides = {row["file"]: row["side"] for row in table.values()}
-    sources = {path: (ROOT / path).read_text(encoding="utf-8") for path in sides}
+    legacy = legacy_root()
+    sources = {path: (legacy / path).read_text(encoding="utf-8") for path in sides}
     return build_inventory(sources, sides)
 
 

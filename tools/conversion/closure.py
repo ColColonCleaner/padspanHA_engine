@@ -18,18 +18,29 @@ table gives each module one of four classes:
 
 For a `bound` module the table names the first chain of imports that reaches
 Home Assistant. It never imports the integration: it reads the source with ast.
+
+The table describes the legacy build, so the tool reads the integration from
+the worktree of the starting commit (tools/conversion/legacy.py).
 """
 from __future__ import annotations
 
 import argparse
 import ast
+import importlib.util
 import json
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PACKAGE = ROOT / "custom_components" / "padspan_ha"
 HA = "homeassistant"
+
+
+def legacy_package() -> Path:
+    """The integration's folder in the worktree of the starting commit."""
+    spec = importlib.util.spec_from_file_location("conversion_legacy", ROOT / "tools" / "conversion" / "legacy.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.root() / "custom_components" / "padspan_ha"
 
 
 def module_name(path: Path, package: Path) -> str:
@@ -110,8 +121,9 @@ def read_module(path: Path, name: str, known: set[str]) -> dict:
     return info
 
 
-def closure_table(package: Path = PACKAGE) -> dict:
+def closure_table(package: Path | None = None) -> dict:
     """Each module of the package with its class, and the chain to Home Assistant for a bound one."""
+    package = package or legacy_package()
     # The panel's folder holds no module of the integration, and the folder `engine` holds the new engine package,
     # which is the target of the move and no legacy module.
     files = sorted(p for p in package.rglob("*.py")
@@ -155,7 +167,7 @@ def render(table: dict) -> str:
     return json.dumps(table, indent=1, sort_keys=True) + "\n"
 
 
-def main(argv: list[str], package: Path = PACKAGE) -> int:
+def main(argv: list[str], package: Path | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--out", type=Path)

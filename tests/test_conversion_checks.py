@@ -84,3 +84,25 @@ def test_a_failing_check_fails_the_run_and_a_passing_one_passes(tmp_path, capsys
 def test_the_workflow_runs_the_same_command() -> None:
     workflow = (ROOT / ".github" / "workflows" / "pytest.yml").read_text(encoding="utf-8")
     assert "python tools/conversion/run_checks.py" in workflow
+
+
+def test_a_list_that_needs_the_legacy_worktree_runs_nothing_without_it(tmp_path, capsys) -> None:
+    (tmp_path / "ok.py").write_text("raise SystemExit(0)\n", encoding="utf-8")
+    listed = tmp_path / "checks.json"
+    listed.write_text(json.dumps({"phase": 1, "legacy_worktree": True, "checks": [{"name": "good", "args": [], "paths": ["ok.py"]}]}),
+                      encoding="utf-8")
+    run_checks = _load()
+    assert run_checks.main([], path=listed, root=tmp_path, worktree=None) == 2
+    out = capsys.readouterr().out
+    assert "MISSING the worktree of the starting commit" in out and "git worktree add --detach ../starting-commit" in out
+    assert "no check ran" in out
+    assert run_checks.main([], path=listed, root=tmp_path, worktree=tmp_path) == 0
+    assert run_checks.main(["--list"], path=listed, root=tmp_path, worktree=None) == 0
+
+
+def test_the_phase_in_work_needs_the_legacy_worktree_and_the_workflow_makes_it() -> None:
+    run_checks = _load()
+    assert run_checks.load_checks().get("legacy_worktree") is True
+    workflow = (ROOT / ".github" / "workflows" / "pytest.yml").read_text(encoding="utf-8")
+    assert run_checks.legacy().HOW in workflow
+    assert "fetch-depth: 0" in workflow

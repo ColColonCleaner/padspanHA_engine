@@ -14,6 +14,10 @@ This file adds what that script does not read: who calls each command, the
 stored keys, each config.path use, the HTTP views and static paths, the panels,
 the browser storage keys, the view addresses, the modules that reach the
 network, and the test files that name each command, setting and stored key.
+
+The inventories describe the legacy build, so the tool reads each file from the
+worktree of the starting commit (tools/conversion/legacy.py), never from the
+working tree of `main`.
 """
 from __future__ import annotations
 
@@ -27,8 +31,8 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PKG = ROOT / "custom_components" / "padspan_ha"
-WWW = PKG / "www" / "padspan-ha"
+THIS_TOOL = "tools/parity/inventory.py"
+_LEGACY: list[Path] = []
 SKIP_JS = ("vendor", "lib")
 NETWORK_IMPORTS = ("aiohttp", "requests", "httpx", "urllib.request", "socket", "websockets", "http.client")
 NETWORK_CALLS = ("async_get_clientsession", "async_create_clientsession")
@@ -45,9 +49,23 @@ CAPITALS = re.compile(r"^_*[A-Z][A-Z0-9_]*$")
 STORAGE_KEY_VALUE = re.compile(r"^padspan[a-z0-9_]*$")
 
 
+def legacy_root() -> Path:
+    """The worktree of the starting commit, found once for each run."""
+    if not _LEGACY:
+        spec = importlib.util.spec_from_file_location("conversion_legacy", ROOT / "tools" / "conversion" / "legacy.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _LEGACY.append(module.root())
+    return _LEGACY[0]
+
+
+def package() -> Path:
+    return legacy_root() / "custom_components" / "padspan_ha"
+
+
 def manual_reference():
-    """scripts/build_manual_reference.py as a module."""
-    spec = importlib.util.spec_from_file_location("build_manual_reference", ROOT / "scripts" / "build_manual_reference.py")
+    """The legacy build's scripts/build_manual_reference.py as a module. It reads the tree that holds it."""
+    spec = importlib.util.spec_from_file_location("build_manual_reference", legacy_root() / "scripts" / "build_manual_reference.py")
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
@@ -55,17 +73,18 @@ def manual_reference():
 
 
 def rel(path: Path) -> str:
-    return path.relative_to(ROOT).as_posix()
+    return path.relative_to(legacy_root()).as_posix()
 
 
 def python_sources() -> dict[str, str]:
-    return {rel(p): p.read_text(encoding="utf-8") for p in sorted(PKG.glob("*.py"))}
+    return {rel(p): p.read_text(encoding="utf-8") for p in sorted(package().glob("*.py"))}
 
 
 def js_sources() -> dict[str, str]:
     out = {}
-    for p in sorted(WWW.rglob("*.js")):
-        if not any(part in SKIP_JS for part in p.relative_to(WWW).parts):
+    www = package() / "www" / "padspan-ha"
+    for p in sorted(www.rglob("*.js")):
+        if not any(part in SKIP_JS for part in p.relative_to(www).parts):
             out[rel(p)] = p.read_text(encoding="utf-8", errors="replace")
     return out
 
@@ -76,8 +95,8 @@ def other_sources() -> dict[str, str]:
     for folder, patterns in (("tests", ("*.py", "*.mjs")), ("tests_ha", ("*.py",)), ("tools", ("*.py", "*.js")),
                              ("scripts", ("*.py",))):
         for pattern in patterns:
-            for p in sorted((ROOT / folder).rglob(pattern)):
-                if p.resolve() != Path(__file__).resolve():
+            for p in sorted((legacy_root() / folder).rglob(pattern)):
+                if rel(p) != THIS_TOOL:
                     out[rel(p)] = p.read_text(encoding="utf-8", errors="replace")
     return out
 

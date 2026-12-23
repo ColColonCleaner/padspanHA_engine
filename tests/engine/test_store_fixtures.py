@@ -4,14 +4,12 @@
 """The synthetic store files: each one imports and exports equal, and each engine store has a file.
 
 `tests/engine/fixtures/build_store_files.py` writes the files with the legacy
-store code of a worktree at the starting commit. The last case runs its check
-where such a worktree exists: beside the repository as `starting-commit`, or at
-the path in the variable PADSPAN_LEGACY_WORKTREE.
+store code of the worktree at the starting commit (tools/conversion/legacy.py).
+The last case runs its check against that worktree.
 """
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -21,6 +19,7 @@ import pytest
 
 from padspan_engine.storage import db, importer
 from padspan_engine.storage.tables_generated import ENGINE_STORES
+from tests.legacy_worktree import WORKTREE, needs_legacy_worktree
 
 REPO = Path(__file__).resolve().parents[2]
 STORES = REPO / "tests" / "engine" / "fixtures" / "stores"
@@ -34,12 +33,6 @@ def conn(tmp_path):
     connection = db.open_database(tmp_path / "data" / db.DATABASE_NAME)
     yield connection
     connection.close()
-
-
-def _worktree() -> Path | None:
-    named = os.environ.get("PADSPAN_LEGACY_WORKTREE")
-    path = Path(named) if named else REPO.parent / "starting-commit"
-    return path if (path / "custom_components" / "padspan_ha" / "const.py").is_file() else None
 
 
 def test_each_engine_store_has_a_synthetic_file_here_or_in_the_upgrade_fixture() -> None:
@@ -77,10 +70,8 @@ def test_the_files_import_twice_with_no_change(conn, tmp_path) -> None:
     assert "\n".join(conn.iterdump()) == dump
 
 
+@needs_legacy_worktree
 def test_the_legacy_store_code_of_the_starting_commit_writes_the_same_files() -> None:
-    worktree = _worktree()
-    if worktree is None:
-        pytest.skip("no worktree of the starting commit: git worktree add --detach ../starting-commit 9c6fc55a6")
-    run = subprocess.run([sys.executable, str(BUILDER), "--worktree", str(worktree), "--check"],
+    run = subprocess.run([sys.executable, str(BUILDER), "--worktree", str(WORKTREE), "--check"],
                          capture_output=True, text=True, timeout=300, check=False)
     assert run.returncode == 0, run.stdout + run.stderr

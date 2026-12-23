@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.legacy_worktree import needs_legacy_worktree
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "tools" / "conversion" / "settings_table.py"
 TABLES = ROOT / "tools" / "conversion" / "tables"
@@ -95,6 +97,7 @@ def committed() -> dict:
     return json.loads((TABLES / "settings.json").read_text(encoding="utf-8"))
 
 
+@needs_legacy_worktree
 def test_the_committed_table_is_current() -> None:
     assert st.main(["--check", str(TABLES / "settings.json")]) == 0
 

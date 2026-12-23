@@ -14,10 +14,15 @@ run the same checks.
 
 A check is a Python module call: `args` after the interpreter, then `paths`.
 A path that does not exist is a fault of the list, and nothing runs then.
+
+Where the list holds `"legacy_worktree": true`, a check of the phase reads the
+legacy build from the worktree of the starting commit (tools/conversion/legacy.py).
+Without that worktree nothing runs, because a test that needs it skips itself.
 """
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import subprocess
 import sys
@@ -25,6 +30,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CHECKS = Path(__file__).resolve().with_name("checks.json")
+
+
+def legacy():
+    """tools/conversion/legacy.py as a module."""
+    spec = importlib.util.spec_from_file_location("conversion_legacy", Path(__file__).resolve().with_name("legacy.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def load_checks(path: Path = CHECKS) -> dict:
@@ -42,7 +55,7 @@ def commands(checks: dict, python: str = sys.executable) -> list[tuple[str, list
     return [(check["name"], [python, *check["args"], *check["paths"]]) for check in checks["checks"]]
 
 
-def main(argv: list[str], path: Path = CHECKS, root: Path = ROOT) -> int:
+def main(argv: list[str], path: Path = CHECKS, root: Path = ROOT, worktree: Path | None | bool = False) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--list", action="store_true", help="print each command, and run nothing")
     args = parser.parse_args(argv)
@@ -53,6 +66,12 @@ def main(argv: list[str], path: Path = CHECKS, root: Path = ROOT) -> int:
     if missing:
         print("no check ran, because the list names a path that does not exist")
         return 2
+    if checks.get("legacy_worktree") and not args.list:
+        found = legacy().find() if worktree is False else worktree
+        if found is None:
+            print(f"MISSING the worktree of the starting commit. From the repository's root, run: {legacy().HOW}")
+            print("no check ran, because a check of the phase reads the legacy build from that worktree")
+            return 2
     failed: list[str] = []
     for name, command in commands(checks):
         print(f"phase {checks['phase']}: {name}: {' '.join(command[1:])}", flush=True)

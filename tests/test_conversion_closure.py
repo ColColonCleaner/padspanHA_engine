@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.legacy_worktree import needs_legacy_worktree
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "tools" / "conversion" / "closure.py"
 TABLE = ROOT / "tools" / "conversion" / "tables" / "closure.json"
@@ -143,5 +145,6 @@ def test_check_passes_on_a_current_file_and_fails_on_a_stale_one(tmp_path, capsy
     assert "out of date" in capsys.readouterr().out
 
 
+@needs_legacy_worktree
 def test_the_committed_table_is_current() -> None:
     assert _load().main(["--check", str(TABLE)]) == 0

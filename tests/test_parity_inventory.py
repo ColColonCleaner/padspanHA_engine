@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.legacy_worktree import needs_legacy_worktree
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -137,6 +139,7 @@ def test_network_modules_names_the_import_or_the_call():
                                           {"module": "b.py", "through": ["async_get_clientsession"]}]
 
 
+@needs_legacy_worktree
 def test_commands_equal_the_manual_generators_list(built):
     ref = inv.manual_reference()
     assert [c["type"] for c in built["commands"]] == [c["type"] for c in ref.ws_commands_in_code()]
@@ -152,6 +155,7 @@ def test_callers_counts_the_name_with_and_without_its_prefix():
     assert inv.callers(["padspan_ha/map_get"], sources) == {"padspan_ha/map_get": ["a.js", "b.js"]}
 
 
+@needs_legacy_worktree
 def test_settings_hold_each_default_and_each_key_that_the_save_command_accepts(built):
     ref = inv.manual_reference()
     by_key = {s["key"]: s for s in built["settings"]}
@@ -164,6 +168,7 @@ def test_settings_hold_each_default_and_each_key_that_the_save_command_accepts(b
     assert all(by_key[k]["has_default"] for k in ref.default_settings())
 
 
+@needs_legacy_worktree
 def test_stored_keys_views_and_storage_hold_rows(built):
     assert len(built["stored_keys"]) >= 40
     assert all(k["key"].startswith("padspan_ha.") for k in built["stored_keys"])
@@ -172,6 +177,7 @@ def test_stored_keys_views_and_storage_hold_rows(built):
     assert built["browser_storage"] and built["view_addresses"] and built["network_modules"] and built["panels"]
 
 
+@needs_legacy_worktree
 def test_outputs_are_json_and_the_check_sees_a_stale_file(built, tmp_path, monkeypatch):
     monkeypatch.setattr(inv, "build", lambda: built)
     assert inv.main(["--out", str(tmp_path)]) == 0

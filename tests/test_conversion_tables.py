@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.legacy_worktree import needs_legacy_worktree
+
 ROOT = Path(__file__).resolve().parents[1]
 TABLES = ROOT / "tools" / "conversion" / "tables"
 
@@ -43,6 +45,7 @@ def stores() -> dict:
     return json.loads((TABLES / "stores.json").read_text(encoding="utf-8"))
 
 
+@needs_legacy_worktree
 def test_the_store_table_has_one_row_for_each_name_of_the_source(stored, stores) -> None:
     names = [row["name"] for row in stores["stores"]]
     assert [n for n, c in Counter(names).items() if c > 1] == [], "a name has two rows"
@@ -58,6 +61,7 @@ def test_each_row_has_an_owner_a_form_and_a_basis_from_the_tables_own_lists(stor
         assert row["holds"].strip(), row
 
 
+@needs_legacy_worktree
 def test_a_row_is_a_store_exactly_when_a_store_call_holds_its_name(stored, stores) -> None:
     for row in stores["stores"]:
         in_call = bool(stored[row["name"]].get("in_store_call"))

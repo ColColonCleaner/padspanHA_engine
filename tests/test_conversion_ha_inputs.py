@@ -11,6 +11,8 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
+from tests.legacy_worktree import needs_legacy_worktree
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "tools" / "conversion" / "ha_inputs.py"
 SOURCE = '''
@@ -103,5 +105,6 @@ def test_the_inventory_holds_only_the_engine_bound_modules_that_use_home_assista
     assert table["totals"] == {group: 2 * count for group, count in groups.items()}
 
 
+@needs_legacy_worktree
 def test_the_committed_inventory_is_current() -> None:
     assert hi.main(["--check", str(ROOT / "tools" / "conversion" / "tables" / "ha-inputs.json")]) == 0
