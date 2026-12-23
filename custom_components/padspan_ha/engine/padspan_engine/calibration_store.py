@@ -33,11 +33,9 @@ from datetime import datetime, timezone
 from typing import Any
 
 import numpy as np
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.storage import Store
-
+from .context import Engine
 from .const import CALIBRATION_STORE_KEY, DATA_SETTINGS, DOMAIN
-from .safe_store import async_load_readable, wrap_store
+from .storage.stored import Store, async_load_readable
 from .random_forest import MISSING_RSSI, RandomForestLocator
 from .rf_process import TrainingFailed, train_in_process
 from .quiet_errors import note as _quiet_error
@@ -47,12 +45,12 @@ from .receiver_beacons import own_receivers
 _LOGGER = logging.getLogger(__name__)
 
 
-async def train_in_executor(hass, points, excluded) -> RandomForestLocator:
+async def train_in_executor(engine, points, excluded) -> RandomForestLocator:
     """The forest trained in Home Assistant's executor. The store trains in a child process (rf_process.py), because
     a pure-Python training in an executor thread stopped Home Assistant for minutes (T0389, T0395). Tests of the
     training's scheduling use this one, so that each training runs at once and can be counted."""
     rf = RandomForestLocator()
-    await hass.async_add_executor_job(rf.train, points, excluded)
+    await engine.async_add_executor_job(rf.train, points, excluded)
     return rf
 
 GRID_N = 10           # 10×10 coverage grid per floor map
@@ -169,7 +167,7 @@ def place_floor(bases: dict[str, float], weights: dict[str, float], abs_z: float
 def carry_height_m(store: Any) -> float:
     """The assumed device height above its floor (setting assumed_device_height_m), for a point that holds none."""
     try:
-        st = store.hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+        st = store.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
         if st:
             return max(0.0, min(3.0, float(st.data.get("assumed_device_height_m", 1.0))))
     except Exception:  # noqa: BLE001 - a stand-in store with no hass: the default height
@@ -338,7 +336,7 @@ class CalibrationStore:
     # and type checkers. The default_factory here is never actually called;
     # __init__ always sets self.data itself, then async_setup()/
     # async_setup_fast() immediately replace it again from the store.
-    hass: HomeAssistant
+    engine: Engine
     store: Store
     data: dict[str, Any] = field(default_factory=lambda: {"points": [], "model": {}})
 
@@ -361,10 +359,12 @@ class CalibrationStore:
     _rf_last_start = float("-inf")   # time.monotonic() of the last background training's start
     _rf_running = 0         # trainings in progress now (the retrain button can overlap a background one)
 
-    def __init__(self, hass: HomeAssistant) -> None:
-        self.hass = hass
-        self._raw_store = Store(hass, 1, CALIBRATION_STORE_KEY)
-        self.store = wrap_store(self._raw_store, hass, "calibration")
+    def __init__(self, engine: Engine) -> None:
+        self.engine = engine
+        self._raw_store = Store(engine.database, CALIBRATION_STORE_KEY)
+        # The legacy wrapper checked that a save reached the disk. The engine's Store writes in one transaction of
+        # the database, so the store stands for itself.
+        self.store = self._raw_store
         self.data = {"points": [], "model": {}}
         self._rf: RandomForestLocator = RandomForestLocator()
         self._model: Any = None  # ModelStore reference (Phase 3, set via set_model_store)
@@ -760,7 +760,7 @@ class CalibrationStore:
         and two cars, unpinned weeks before)."""
         from .shared_beacons import pinned_keys  # noqa: PLC0415
         out: dict[str, int] = {}
-        pinned = pinned_keys(getattr(self, "hass", None), pins)
+        pinned = pinned_keys(getattr(self, "engine", None), pins)
         for p in self.data.get("points") or []:
             if isinstance(p, dict) and is_beacon_auto_point(p.get("label")):
                 key = str(p.get("device_id") or "")
@@ -795,7 +795,7 @@ class CalibrationStore:
         from .shared_beacons import moved_keys  # noqa: PLC0415
         points = self.data.get("points", [])
         # Group auto-points by device_id, one beacon's under both its keys (moved_keys) together
-        moved = moved_keys(getattr(self, "hass", None))
+        moved = moved_keys(getattr(self, "engine", None))
         by_dev: dict[str, list[dict]] = {}
         for p in points:
             if is_beacon_auto_point(p.get("label")):
@@ -1130,7 +1130,7 @@ class CalibrationStore:
             try:
                 _sz_abs = self._model.scanner_absolute_z_m().get(scanner_source)
                 _floor_bases = self._model.floor_base_elevations_m()
-                _st = self.hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+                _st = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
                 if _st:
                     _dev_h = max(0.0, min(3.0, float(_st.data.get("assumed_device_height_m", 1.0))))
             except Exception:
@@ -1276,7 +1276,7 @@ class CalibrationStore:
         """The settings' own path-loss exponent (the solver's for a receiver with no fit)."""
         from .const import DEFAULT_PATH_LOSS_EXP  # noqa: PLC0415
         try:
-            st = self.hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+            st = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
             return float(((st.data if st else {}) or {}).get("path_loss_exp", DEFAULT_PATH_LOSS_EXP))
         except Exception:
             _quiet_error("calibration_store:default_n")
@@ -1298,7 +1298,7 @@ class CalibrationStore:
         it and silently keep a masked scanner in the maths.
         """
         try:
-            _st = self.hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+            _st = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
             d = (_st.data if _st else {}) or {}
             from .presence_rules import excluded_sources  # noqa: PLC0415
 
@@ -1587,7 +1587,7 @@ class CalibrationStore:
         if len(metre_pts) >= 4:
             self._rf_running += 1
             try:
-                rf = await self._rf_trainer(self.hass, metre_pts, self.excluded_sources())
+                rf = await self._rf_trainer(self.engine, metre_pts, self.excluded_sources())
             except (TrainingFailed, asyncio.TimeoutError) as err:
                 # The previous forest stays, out of date, and positioning matches calibration points until one trains.
                 # No training in Home Assistant's own process in its place: that one stopped it for minutes.
@@ -1651,7 +1651,7 @@ class CalibrationStore:
         # finishes and trains once more (_async_rf_background's loop), so
         # however many points arrive meanwhile there is at most one queued.
         if not self._rf_task_alive():
-            self._rf_task = self.hass.async_create_background_task(
+            self._rf_task = self.engine.async_create_background_task(
                 self._async_rf_background(), "padspan_ha forest training")
 
     async def _async_rf_background(self) -> None:
@@ -1730,7 +1730,7 @@ class CalibrationStore:
         cache = self._loo_cache_dict()
         if cache_key in cache:
             return copy.deepcopy(cache[cache_key])
-        result = await self.hass.async_add_executor_job(_loo_knn, rows, fps, keysets)
+        result = await self.engine.async_add_executor_job(_loo_knn, rows, fps, keysets)
         return self._loo_keep(cache_key, result)
 
     async def async_prepare_model(self) -> None:
@@ -1807,7 +1807,7 @@ class CalibrationStore:
         entry = kept.get(map_id)
         if entry is not None and entry[0] is rf:
             return
-        result = await self.hass.async_add_executor_job(CalibrationStore._rf_oob_compute, rf, map_id)
+        result = await self.engine.async_add_executor_job(CalibrationStore._rf_oob_compute, rf, map_id)
         kept[map_id] = (rf, copy.deepcopy(result))
 
     @staticmethod
@@ -1897,7 +1897,7 @@ class CalibrationStore:
     def _active_algorithm(self) -> str:
         """Active positioning algorithm from settings ('knn' | 'rf')."""
         try:
-            settings = (self.hass.data.get(DOMAIN) or {}).get(DATA_SETTINGS)
+            settings = (self.engine.data.get(DOMAIN) or {}).get(DATA_SETTINGS)
             algo = str(
                 (getattr(settings, "data", None) or {}).get("positioning_algorithm")
                 or "knn"

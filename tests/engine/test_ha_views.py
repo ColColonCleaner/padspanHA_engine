@@ -86,3 +86,21 @@ def test_the_engine_runs_a_blocking_function_and_a_coroutine_under_the_legacy_na
 
     worker, task_name, loop_thread = asyncio.run(run())
     assert worker != loop_thread and task_name == "padspan test task"
+
+
+def test_the_engine_keeps_a_background_task_until_it_ends(engine) -> None:
+    async def run() -> tuple[int, str, int]:
+        gate = asyncio.Event()
+
+        async def work() -> str:
+            await gate.wait()
+            return asyncio.current_task().get_name()
+
+        task = engine.async_create_background_task(work(), "padspan forest training")
+        held = len(engine.background_tasks)
+        gate.set()
+        name = await task
+        await asyncio.sleep(0)
+        return held, name, len(engine.background_tasks)
+
+    assert asyncio.run(run()) == (1, "padspan forest training", 0)

@@ -24,6 +24,10 @@ The type of the object changes with its name: each name token `HomeAssistant`
 becomes `Engine`, and the line `from homeassistant.core import HomeAssistant`
 becomes `from .context import Engine`. The tool names each other line that
 imports from `homeassistant`, because the engine imports no such module.
+
+It also names each text that is the word `hass` alone, because a line such as
+`getattr(self, "hass", None)` reads the attribute by that text, and it would
+get None with no error after the rename.
 """
 from __future__ import annotations
 
@@ -37,7 +41,7 @@ OLD, NEW = "hass", "engine"
 OLD_TYPE, NEW_TYPE = "HomeAssistant", "Engine"
 TYPE_IMPORT, ENGINE_IMPORT = "from homeassistant.core import HomeAssistant", "from .context import Engine"
 # What an Engine gives under the legacy name (padspan_engine/context.py). Another attribute needs a change by hand.
-GIVEN = {"data", "states", "areas", "async_add_executor_job", "async_create_task", "loop"}
+GIVEN = {"data", "states", "areas", "async_add_executor_job", "async_create_task", "async_create_background_task", "loop"}
 
 
 class Refused(ValueError):
@@ -54,6 +58,10 @@ def rename(source: str) -> tuple[str, list[int], list[tuple[int, str]]]:
     changed: dict[int, list[tuple[int, str, str]]] = {}
     by_hand: list[tuple[int, str]] = []
     for index, tok in enumerate(tokens):
+        if tok.type == tokenize.STRING and tok.string in (f'"{OLD}"', f"'{OLD}'"):
+            # `getattr(self, "hass", None)` reads the attribute by a text, and it gives None for a name that is gone.
+            by_hand.append((tok.start[0], f'the text "{OLD}" may name the attribute, which is `{NEW}` now'))
+            continue
         if tok.type != tokenize.NAME or tok.string not in (OLD, OLD_TYPE):
             continue
         new = NEW if tok.string == OLD else NEW_TYPE

@@ -40,10 +40,10 @@ def _forest(out: bytes, points: list[dict[str, Any]]) -> RandomForestLocator:
     return RandomForestLocator.from_dict(json.loads(out.decode("utf-8")), points)
 
 
-async def train_in_process(hass, points: list[dict[str, Any]], excluded, *, python: str | None = None,
+async def train_in_process(engine, points: list[dict[str, Any]], excluded, *, python: str | None = None,
                            timeout: float = TIMEOUT_S) -> RandomForestLocator:
     """The forest trained on `points` in a child process. Raises TrainingFailed when the child gives none."""
-    body = await hass.async_add_executor_job(_request, points, excluded)
+    body = await engine.async_add_executor_job(_request, points, excluded)
     try:
         proc = await asyncio.create_subprocess_exec(
             python or sys.executable, "-I", str(WORKER),
@@ -62,6 +62,6 @@ async def train_in_process(hass, points: list[dict[str, Any]], excluded, *, pyth
         tail = err_out.decode("utf-8", "replace").strip().splitlines()[-3:]
         raise TrainingFailed(f"the training process exited with {proc.returncode}: {' | '.join(tail)}")
     try:
-        return await hass.async_add_executor_job(_forest, out, points)
+        return await engine.async_add_executor_job(_forest, out, points)
     except (ValueError, KeyError, TypeError) as err:
         raise TrainingFailed(f"the training process returned no forest: {err}") from err

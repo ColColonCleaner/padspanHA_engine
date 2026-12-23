@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import math
 
-from custom_components.padspan_ha.calibration_store import CalibrationStore, knn_weight
+from padspan_engine.calibration_store import CalibrationStore, knn_weight
 
 QUERY = {"s1": -60.0, "s2": -70.0, "s3": -80.0, "s4": -65.0}
 

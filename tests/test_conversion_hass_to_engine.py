@@ -71,7 +71,8 @@ def test_a_line_stays_where_it_was_so_the_file_differs_only_in_the_name() -> Non
 
 def test_a_read_that_the_engine_does_not_give_is_named_for_a_change_by_hand() -> None:
     _text, _changed, by_hand = tool.rename(SOURCE)
-    assert by_hand == [(17, "engine.bus is nothing that an Engine gives")]
+    assert by_hand == [(11, 'the text "hass" may name the attribute, which is `engine` now'),
+                       (17, "engine.bus is nothing that an Engine gives")]
     context = (ROOT / "custom_components" / "padspan_ha" / "engine" / "padspan_engine" / "context.py").read_text(encoding="utf-8")
     tree = ast.parse(context)
     engine = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "Engine")
@@ -104,6 +105,25 @@ def test_the_type_of_the_object_changes_with_its_name_and_each_other_import_is_n
                        (7, "an import from homeassistant.helpers, and the engine imports no such module")]
     with pytest.raises(tool.Refused, match="already uses the name Engine"):
         tool.rename("from .context import Engine\n\n\ndef run(hass):\n    return hass\n")
+
+
+def test_a_text_that_names_the_attribute_is_named_for_a_change_by_hand() -> None:
+    """`getattr(self, "hass", None)` reads the attribute by a text. After the rename the object has no such attribute,
+    and the line gets None with no error."""
+    source = ('class Store:\n'
+              '    def keys(self):\n'
+              '        return moved_keys(getattr(self, "hass", None))\n'
+              '\n'
+              '    def ready(self):\n'
+              "        return hasattr(self, 'hass') and self.hass is not None\n"
+              '\n'
+              '    def words(self):\n'
+              '        return "the hass object"\n')
+    text, changed, by_hand = tool.rename(source)
+    assert by_hand == [(3, 'the text "hass" may name the attribute, which is `engine` now'),
+                       (6, 'the text "hass" may name the attribute, which is `engine` now')]
+    assert 'getattr(self, "hass", None)' in text, "the tool changes no text"
+    assert "self.engine is not None" in text and changed == [6]
 
 
 def test_a_file_that_already_uses_the_engine_name_is_refused(tmp_path, capsys) -> None:

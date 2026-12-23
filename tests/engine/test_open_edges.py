@@ -33,7 +33,7 @@ from padspan_engine.fabric_store import FabricStore
 
 def _fabric(barriers: list[dict]) -> FabricStore:
     fab = FabricStore.__new__(FabricStore)
-    fab.hass = MagicMock()
+    fab.engine = MagicMock()
     fab.store = AsyncMock()
     fab.store.async_save = AsyncMock()
     fab.data = {"floors": {"main": {"rooms": {"Kitchen": {"type": "poly", "points_m": [[0, 0], [4, 0], [4, 3]]}}}},

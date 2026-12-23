@@ -11,9 +11,9 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock
 
-from custom_components.padspan_ha.calibration_store import CalibrationStore
-from custom_components.padspan_ha.const import DATA_SETTINGS, DOMAIN
-from custom_components.padspan_ha.random_forest import RandomForestLocator
+from padspan_engine.calibration_store import CalibrationStore
+from padspan_engine.const import DATA_SETTINGS, DOMAIN
+from padspan_engine.random_forest import RandomForestLocator
 
 
 def _store(points: list[dict], settings: dict | None = None) -> CalibrationStore:
@@ -22,7 +22,7 @@ def _store(points: list[dict], settings: dict | None = None) -> CalibrationStore
     settings_obj.data = settings or {}
     hass.data = {DOMAIN: {DATA_SETTINGS: settings_obj}}
     st = CalibrationStore.__new__(CalibrationStore)
-    st.hass = hass
+    st.engine = hass
     st.store = AsyncMock()
     st.data = {"points": list(points), "model": {}}
     st._rf = RandomForestLocator()
@@ -104,16 +104,6 @@ def test_lost_and_disabled_radios_are_masked_too():
         "disabled_radios": {"fix_b": {"marked_at": "2026-08-11T00:00:00+00:00"}},
     })
     assert st.excluded_sources() == frozenset({"rover", "fix_b", "fix_c"})
-
-
-# The forest needs at least four points to train, and only keeps a scanner as
-# a feature column if it appears in enough of them — so the RF cases get their
-# own fixture with the rover present throughout.
-_RF_POINTS = [
-    _pt(f"p{i}", 0.1 * i, 0.1 * i,
-        {"fix_a": -60 - i, "fix_b": -70 + i, "fix_c": -80 + i, "rover": -50})
-    for i in range(6)
-]
 
 
 def test_capture_skips_masked_sources_but_keeps_older_points(monkeypatch):

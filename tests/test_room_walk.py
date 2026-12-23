@@ -89,51 +89,6 @@ def _walk_pts(n=90):
             for r in RW.slice_readings(_polls({"a": -60.0, "b": -65.0}, n=n))]
 
 
-def test_save_adds_only_room_walk_points_and_leaves_the_rest_untouched():
-    s = _store(EXISTING)
-    res = _run(s.async_add_room_walk("Lounge", _walk_pts()))
-    assert res["added"] == RW.WALK_SLICES and res["replaced"] == 0
-    assert s.data["points"][:3] == EXISTING           # byte-for-byte as they were
-    new = s.data["points"][3:]
-    assert all(p["source"] == "room_walk" and p["room"] == "Lounge" and p["walk_id"] == res["walk_id"]
-               and p["label"] == "[walk] Lounge" for p in new)
-    assert s.data["model"] == {"k": 1}
-
-
-def test_a_room_with_a_walk_is_refused_without_confirm():
-    s = _store(EXISTING)
-    try:
-        _run(s.async_add_room_walk("Office", _walk_pts()))
-        raise AssertionError("should refuse")
-    except ValueError as e:
-        assert "already has a walk" in str(e)
-    assert s.data["points"] == EXISTING
-    s.store.async_save.assert_not_called()
-
-
-def test_replace_touches_only_that_rooms_walk_points():
-    s = _store(EXISTING + [_pt("cp_walk_kitchen", "Kitchen", {"a": -49.0}, source="room_walk")])
-    res = _run(s.async_add_room_walk("Office", _walk_pts(), replace=True))
-    ids = [p["id"] for p in s.data["points"]]
-    assert res["replaced"] == 1 and "cp_walk_office" not in ids
-    assert ids[:3] == ["cp_kitchen", "cp_auto", "cp_walk_kitchen"]   # the Office [auto] point stays
-    assert s.data["points"][0] == EXISTING[0] and s.data["points"][1] == EXISTING[1]
-
-
-def test_remove_takes_only_that_rooms_walk():
-    s = _store(EXISTING)
-    assert _run(s.async_remove_room_walk("Kitchen")) == 0
-    assert _run(s.async_remove_room_walk("Office")) == 1
-    assert s.data["points"] == EXISTING[:2]
-
-
-def test_an_ordinary_point_save_is_unchanged():
-    s = _store([])
-    p = _run(s.async_add_point({"map_id": "m", "x_frac": 0.5, "y_frac": 0.5, "room": "Den", "source": "room_walk",
-                                "scanner_readings": [{"source": "a", "rssi_samples": [-60, -61, -62]}]}))
-    assert "source" not in p and "walk_id" not in p
-
-
 # ── Walk points train k-NN only, never the path-loss fits ─────────────────────
 
 class _ScannerModel(_Model):
@@ -156,36 +111,6 @@ def _walked():
     # says nothing about the distance from the middle to the scanner.
     return [_pt(f"rw{i}", "Office", {"a": -95.0 + i}, x_m=1.5, y_m=0.0, source="room_walk", walk_id="rw_x")
             for i in range(6)]
-
-
-def test_walk_points_never_feed_the_path_loss_fit():
-    from custom_components.padspan_ha.heldout import SpatialSite
-    plain, walked = _store(_surveyed()), _store(_surveyed() + _walked())
-    plain._model = walked._model = _ScannerModel()
-    assert plain.fit_path_loss("a") is not None
-    assert walked.fit_path_loss("a") == plain.fit_path_loss("a")
-    site = SpatialSite(positions={"a": (0.0, 0.0, "ground")}, fit_sources={"a"}, ref=-59.0, n_exp=2.5)
-    pts = _surveyed() + _walked()
-    per, sums = site.fit_terms(pts, frozenset())["a"]
-    assert set(per) == set(range(5)) and sums == site.fit_terms(_surveyed(), frozenset())["a"][1]
-
-
-def test_walk_points_still_train_knn():
-    from custom_components.padspan_ha.heldout import _HeldIn
-    pts = [_pt(f"cp{i}", "Kitchen", {"a": -50.0 - i, "b": -80.0}) for i in range(4)] +         [_pt(f"rw{i}", "Office", {"a": -82.0 - i, "b": -52.0}, x_m=7.0, y_m=1.0, source="room_walk")
-         for i in range(6)]
-    hit = CalibrationStore.knn_locate(_HeldIn(pts, frozenset()), {"a": -83.0, "b": -53.0}, k=3)
-    assert hit and hit["nearest_room"] == "Office"
-
-
-def test_before_and_after_a_walk_are_scored_on_the_same_spots():
-    from custom_components.padspan_ha import heldout as H
-    base = [_pt(f"cp{i}", "Kitchen" if i % 2 else "Office",
-                {"a": -50.0 - 4 * i, "b": -80.0 + 4 * i}, x_m=2.0 * i, y_m=0.0) for i in range(8)]
-    before = H.evaluate(base)
-    after = H.evaluate(base + _walked())
-    assert before and after and after["knn"]["spots"] == before["knn"]["spots"] == 8
-    assert after["knn"]["room_spots"] == before["knn"]["room_spots"]
 
 
 # ── The websocket commands ──────────────────────────────────────────────────
@@ -480,15 +405,6 @@ def test_the_card_and_changelog_say_off_keeps_saved_walks():
     log = (Path(__file__).resolve().parents[1] / "CHANGELOG.md").read_text(encoding="utf-8")
     sec = log[log.index("## 0.38.167"):log.index("## 0.38.166")]
     assert "keeps saved walks in positioning" in sec and "Remove on that room's walk" in sec
-
-
-def test_remove_finds_a_long_room_name_the_way_save_stored_it():
-    long = "R" * 150
-    s = _store(EXISTING)
-    _run(s.async_add_room_walk(long, _walk_pts()))
-    assert s.data["points"][-1]["room"] == long[:120]
-    assert _run(s.async_remove_room_walk(long)) == RW.WALK_SLICES
-    assert s.data["points"] == EXISTING
 
 
 def test_leaving_calibration_stops_the_walk_loop():

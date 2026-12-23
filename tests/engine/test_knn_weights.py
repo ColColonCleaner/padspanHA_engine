@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import math
 
-from custom_components.padspan_ha.calibration_store import (
+from padspan_engine.calibration_store import (
     KNN_K, KNN_WEIGHT_POWER, CalibrationStore, knn_weight,
 )
 

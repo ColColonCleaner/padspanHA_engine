@@ -46,8 +46,9 @@ def _moved() -> list[str]:
     return sorted([*pure, *MOVED_WITH_ITS_IMPORTER])
 
 
-def test_the_tables_name_31_pure_engine_modules_and_one_more_moved_with_its_importer() -> None:
-    assert len(_moved()) == 32
+def test_the_tables_name_32_pure_engine_modules_and_one_more_moved_with_its_importer() -> None:
+    # 31 moved in Phase 1. The forest's worker script, rf_worker.py, is pure too, and it moved with the calibration store.
+    assert len(_moved()) == 33 and "rf_worker" in _moved()
     sides = json.loads((TABLES / "modules.json").read_text(encoding="utf-8"))["modules"]
     for name, importer in MOVED_WITH_ITS_IMPORTER.items():
         assert sides[name]["side"] == "engine" and sides[name]["closure"] == "hass_object"
@@ -96,12 +97,16 @@ def test_a_legacy_module_is_in_one_place_only_and_each_engine_module_names_no_ha
 
 def test_each_import_of_an_engine_module_names_a_file_of_the_engine_package() -> None:
     """Also an import inside a function. Such an import of a module that has not moved fails only when the function
-    runs, so the tests of the moved module failed for it after the splitter had moved them."""
+    runs, so the tests of the moved module failed for it after the splitter had moved them.
+
+    The table imports-waiting.json names each import that waits for its module, with the reason. A row goes when
+    its module has moved.
+    """
     def _exists(parts: list[str]) -> bool:
         path = PACKAGE.joinpath(*parts)
         return path.with_suffix(".py").is_file() or (path / "__init__.py").is_file()
 
-    missing = []
+    missing: dict[tuple[str, str], str] = {}
     for path in sorted(PACKAGE.rglob("*.py")):
         base = list(path.relative_to(PACKAGE).parts[:-1])
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
@@ -109,8 +114,15 @@ def test_each_import_of_an_engine_module_names_a_file_of_the_engine_package() ->
                 continue
             up = base[:len(base) - (node.level - 1)] if node.level > 1 else base
             targets = [up + node.module.split(".")] if node.module else [up + [alias.name] for alias in node.names]
-            missing += [f"{path.relative_to(PACKAGE).as_posix()}, line {node.lineno}: {'.'.join(t)}" for t in targets if not _exists(t)]
-    assert missing == []
+            for target in targets:
+                if not _exists(target):
+                    missing[(path.relative_to(PACKAGE).with_suffix("").as_posix(), ".".join(target))] = f"line {node.lineno}"
+    rows = json.loads((TABLES / "imports-waiting.json").read_text(encoding="utf-8"))["waiting"]
+    waiting = {(row["module"], row["imports"]) for row in rows}
+    assert all(row["why"].strip() for row in rows), "a row gives no reason"
+    not_named = sorted(f"{module}.py, {missing[(module, target)]}: {target}" for module, target in set(missing) - waiting)
+    assert not_named == [], "an engine module imports a module that the engine package does not hold"
+    assert sorted(waiting - set(missing)) == [], "a row of imports-waiting.json names an import that waits no more"
 
 
 def test_no_moved_module_takes_a_hass_object() -> None:

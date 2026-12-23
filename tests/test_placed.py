@@ -55,15 +55,6 @@ def test_where_the_points_have_had_their_say_in_the_floor_only_a_close_call_is_u
     assert "floor_split" not in _placed({"floor_id": "upper", "confidence": 0.5}, up, "spatial", lead=2.0)
 
 
-def test_the_floors_with_points_follow_the_points():
-    from custom_components.padspan_ha.calibration_store import CalibrationStore
-    c = object.__new__(CalibrationStore)
-    c.data = {"points": [{"floor_id": "main"}, {"floor_id": "main"}, {"floor_id": ""}]}
-    assert c.point_floors() == {"main"}
-    c.data["points"].append({"floor_id": "upper"})
-    assert c.point_floors() == {"main", "upper"}
-
-
 @pytest.fixture(scope="module")
 def said():
     if _NODE is None:

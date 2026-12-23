@@ -45,7 +45,7 @@ _OLD_T = {"origin_x_m": 0.0, "origin_y_m": 0.0, "scale_x_m": 10.0,
 
 def _fab() -> FabricStore:
     fs = FabricStore.__new__(FabricStore)
-    fs.hass = MagicMock()
+    fs.engine = MagicMock()
     fs.store = AsyncMock()
     fs.data = {"floors": {}, "history": []}
     return fs

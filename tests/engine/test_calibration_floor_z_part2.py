@@ -21,14 +21,14 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from custom_components.padspan_ha.calibration_store import CalibrationStore
-from custom_components.padspan_ha.random_forest import RandomForestLocator
+from padspan_engine.calibration_store import CalibrationStore
+from padspan_engine.random_forest import RandomForestLocator
 
 
 def _make_store(points=None, floors=None, scanner=None) -> CalibrationStore:
     store = CalibrationStore.__new__(CalibrationStore)
-    store.hass = MagicMock()
-    store.hass.data = {}
+    store.engine = MagicMock()
+    store.engine.data = {}
     store.store = AsyncMock()
     store.store.async_save = AsyncMock()
     store.data = {"points": list(points or []), "model": {}}

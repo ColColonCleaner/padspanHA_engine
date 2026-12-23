@@ -130,13 +130,6 @@ def test_the_fit_finds_the_floor_with_the_devices_strength_unknown_and_uses_the_
     assert house.misfits({"a": -60.0, "b": -70.0}) == {}                # two receivers fit anywhere
 
 
-def test_the_match_measure_is_the_fingerprint_matchs_own():
-    q, fp = {"a": -60.0, "b": -70.0, "c": -80.0}, {"a": -65.0, "b": -70.0, "d": -90.0}
-    far, shared = CalibrationStore.match_distance(q, fp)
-    assert shared == 2 and far == pytest.approx((2 * 2.5 ** 2 + 2 * 12.0 ** 2) / 4)
-    assert CalibrationStore.match_distance(q, {"z": -60.0}) is None
-
-
 # ── in use ───────────────────────────────────────────────────────────────────
 
 def _radio(house, pts, judged):

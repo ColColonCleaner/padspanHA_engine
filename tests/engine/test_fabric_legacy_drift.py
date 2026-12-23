@@ -17,7 +17,7 @@ from padspan_engine.fabric_store import FabricStore
 
 def _store(loaded=None) -> FabricStore:
     fs = FabricStore.__new__(FabricStore)
-    fs.hass = MagicMock()
+    fs.engine = MagicMock()
     fs.store = AsyncMock()
     fs.store.async_load = AsyncMock(return_value=loaded)
     fs.store.async_save = AsyncMock()

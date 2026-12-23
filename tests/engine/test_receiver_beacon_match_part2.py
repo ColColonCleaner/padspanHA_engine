@@ -13,9 +13,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from custom_components.padspan_ha.calibration_store import fingerprint_matrix, fp_distances
-from custom_components.padspan_ha.heldout import _Fingerprints
-from custom_components.padspan_ha.receiver_beacons import own_receivers, receiver_beacon_key
+from padspan_engine.calibration_store import fingerprint_matrix, fp_distances
+from padspan_engine.heldout import _Fingerprints
+from padspan_engine.receiver_beacons import own_receivers, receiver_beacon_key
 
 A, B, C = "AA:BB:CC:DD:EE:01", "AA:BB:CC:DD:EE:02", "AA:BB:CC:DD:EE:03"
 RX_A = receiver_beacon_key(A)

@@ -16,7 +16,7 @@ ADDR = "D0:B4:5A:5A:5A:1A"
 
 def _object_store() -> ObjectStore:
     store = ObjectStore.__new__(ObjectStore)
-    store.hass = MagicMock()
+    store.engine = MagicMock()
     store._store = AsyncMock()
     store._store.async_save = AsyncMock()
     store._data = {}

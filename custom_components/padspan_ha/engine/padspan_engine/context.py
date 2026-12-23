@@ -14,6 +14,7 @@ its shape and only the object's name changes:
     engine.areas                          as Home Assistant's area registry, from the input message `areas`
     engine.async_add_executor_job(f, ..)  runs a blocking function off the loop, as the executor did
     engine.async_create_task(coro)        starts a coroutine on the engine's loop
+    engine.async_create_background_task(coro, name)   the same, for a task that nothing waits for
     engine.loop                           the engine's asyncio loop, as `hass.loop`
 
 What has no legacy name:
@@ -47,6 +48,7 @@ class Engine:
     counts: dict[str, int] = field(default_factory=dict)
     states: States = field(default_factory=States)
     areas: Areas = field(default_factory=Areas)
+    background_tasks: set[asyncio.Task] = field(default_factory=set)
 
     @property
     def loop(self) -> asyncio.AbstractEventLoop:
@@ -73,3 +75,11 @@ class Engine:
     def async_create_task(self, coro: Coroutine[Any, Any, Any], name: str | None = None) -> asyncio.Task:
         """The legacy name of create_task. A task takes the name that the legacy call gave it."""
         return asyncio.get_running_loop().create_task(coro, name=name)
+
+    def async_create_background_task(self, coro: Coroutine[Any, Any, Any], name: str) -> asyncio.Task:
+        """The legacy name for a task that nothing waits for, such as the forest's training. The engine keeps the
+        task until it ends, because the loop holds a task by a weak reference alone."""
+        task = asyncio.get_running_loop().create_task(coro, name=name)
+        self.background_tasks.add(task)
+        task.add_done_callback(self.background_tasks.discard)
+        return task

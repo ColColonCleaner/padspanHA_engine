@@ -32,7 +32,7 @@ from padspan_engine.fabric_store import FabricStore, device_height
 
 def _fab() -> FabricStore:
     f = FabricStore.__new__(FabricStore)
-    f.hass = MagicMock()
+    f.engine = MagicMock()
     f.store = AsyncMock()
     f.store.async_save = AsyncMock()
     f.data = {"floors": {}, "history": [], "scanner_positions_m": {},

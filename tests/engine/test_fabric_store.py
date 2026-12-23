@@ -17,7 +17,7 @@ from padspan_engine.fabric_store import FabricStore, _norm_geometry
 
 def _make_fabric(data: dict | None = None) -> FabricStore:
     fab = FabricStore.__new__(FabricStore)
-    fab.hass = MagicMock()
+    fab.engine = MagicMock()
     fab.store = AsyncMock()
     fab.store.async_save = AsyncMock()
     fab.data = data if data is not None else {"floors": {}, "history": []}

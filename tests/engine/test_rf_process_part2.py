@@ -24,10 +24,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from custom_components.padspan_ha import rf_process as RP
-from custom_components.padspan_ha import rf_worker as RW
-from custom_components.padspan_ha.calibration_store import CalibrationStore, train_in_executor
-from custom_components.padspan_ha.random_forest import RandomForestLocator
+from padspan_engine import rf_process as RP
+from padspan_engine import rf_worker as RW
+from padspan_engine.calibration_store import CalibrationStore, train_in_executor
+from padspan_engine.random_forest import RandomForestLocator
 
 _SCANNERS = {f"sc_{i}": (float(i % 4) * 4.0, float(i // 4) * 4.0) for i in range(8)}
 
@@ -144,7 +144,7 @@ async def test_the_store_trains_through_the_child_process(monkeypatch) -> None:
     pts = _points(80)
     _start(monkeypatch, _Proc(monkeypatch))
     store = CalibrationStore.__new__(CalibrationStore)
-    store.hass = _Hass()
+    store.engine = _Hass()
     store.data = {"points": pts, "model": {}, "settings": {}}
     store._rf = RandomForestLocator()
     store._rf_changes, store._rf_trained_at, store._rf_running = 1, 0, 0
@@ -162,7 +162,7 @@ async def test_a_training_that_cannot_start_keeps_the_old_forest_and_says_so(mon
     old = RandomForestLocator()
     old.train(pts, frozenset())
     store = CalibrationStore.__new__(CalibrationStore)
-    store.hass = _Hass()
+    store.engine = _Hass()
     store.data = {"points": pts + _points(5, seed=9), "model": {}, "settings": {}}
     store._rf = old
     store._rf_changes, store._rf_trained_at, store._rf_running = 2, 1, 0

@@ -283,27 +283,6 @@ def _site() -> H.SpatialSite:
                          abs_z={s: 2.3 for s in SCANNERS}, floor_bases={"main": 0.0})
 
 
-def test_leave_one_out_leaves_the_spot_out_on_duplicate_heavy_data():
-    # Leave-one-out used to leave out one point only, so a pinned beacon's near-copy answered for each of its points
-    # left out: under 0.1 m here, and ~0.19 m on the owner's house, where the spots held out read about 2 m (T0389).
-    # It now leaves out the spot, by held_in's rule, so it reads as the held-out test does, not 30 times better.
-    pts = calibration_points()
-    loo = make_store(pts).loo_accuracy()
-    ho = H.evaluate(pts, room_at=room_at, site=_site(), source_area=S2A)
-    assert loo["median_error_m"] > 1.0, loo
-    assert loo["median_error_m"] > ho["knn"]["median_error_m"] / 3, (loo, ho["knn"])
-
-
-def test_the_beacon_pile_is_one_test_spot_and_is_held_out_whole():
-    pts = calibration_points()
-    ho = H.evaluate(pts, room_at=room_at)
-    assert ho["knn"]["spots"] == 12 + 1
-    beacon = next(i for i, p in enumerate(pts) if p.get("device_id") == "b1")
-    train = H.held_in(pts, beacon)
-    assert not any(p.get("device_id") == "b1" for p in train)
-    assert all(math.hypot(p["x_m"] - 2.0, p["y_m"] - 2.0) > H.HELDOUT_RADIUS_M for p in train)
-
-
 def test_the_held_out_test_never_changes_calibration_data():
     import copy
     pts = calibration_points()
@@ -319,25 +298,9 @@ def test_the_held_out_test_never_changes_calibration_data():
     assert cal.data == snap
 
 
-def test_too_few_points_is_no_score():
-    assert H.evaluate(calibration_points()[:3]) is None
-
-
 def _res(kr, sr, km=1.0, sm=1.0, n=20):
     return {"knn": {"rooms_right_pc": kr, "median_error_m": km, "room_spots": n},
             "spatial": {"rooms_right_pc": sr, "median_error_m": sm, "room_spots": n}}
-
-
-def test_better_needs_a_clear_win_and_a_tie_keeps_what_is_in_use():
-    assert H.better_method(_res(90, 80)) == "knn"
-    assert H.better_method(_res(80, 90)) == "spatial"
-    assert H.better_method(_res(85, 83)) == "tie"
-    assert H.better_method(_res(85, 83, km=1.0, sm=2.0)) == "knn"
-    assert H.better_method(_res(90, 80, n=5)) is None
-    assert H.next_preferred("spatial", _res(90, 80)) == "knn"
-    assert H.next_preferred("knn", _res(85, 83)) == "knn"      # no flip on noise
-    assert H.next_preferred("knn", None) == "knn"
-    assert H.next_preferred("knn", _res(70, 90)) == "spatial"
 
 
 def test_the_refresh_runs_only_while_something_uses_it():
@@ -436,64 +399,6 @@ def _big_house(n: int, seed: int = 5) -> list[dict]:
     return pts
 
 
-def test_a_big_calibration_is_sampled_across_rooms_the_same_way_every_run():
-    import time as _t
-    from custom_components.padspan_ha.calibration_store import KNN_K
-    pts = _big_house(5000)
-    site = _site()
-    # What made it fast, counted (the same on any machine): the spatial sums built once, not once per spot, and each
-    # spot's k-NN run over its few nearest held-in prints, never the whole house.
-    real_knn, knn_sizes = CalibrationStore.knn_locate, []
-    def knn_locate(store, *a, **kw):
-        knn_sizes.append(len(store.data["points"]))
-        return real_knn(store, *a, **kw)
-    # The time is this process's CPU time, not the wall clock: a machine busy with the rest of the suite (-n auto)
-    # took 11.5 s of wall clock for what is about 3 s of work.
-    t0 = _t.process_time()
-    with (patch.object(CalibrationStore, "knn_locate", knn_locate),
-          patch.object(site, "fit_terms", wraps=site.fit_terms) as fit_terms):
-        ho = H.evaluate(pts, room_at=room_at, site=site, source_area=S2A)
-    took = _t.process_time() - t0
-    assert ho["knn"]["spots"] <= H.MAX_TEST_SPOTS == 400
-    assert fit_terms.call_count == 1
-    assert 0 < len(knn_sizes) <= H.MAX_TEST_SPOTS and max(knn_sizes) <= KNN_K + H._KNN_SPARE, knn_sizes[:10]
-    assert took < 10.0         # was ~20 s for 5000 points before the sample + sums (60 spots then, 400 now)
-    assert H.evaluate(pts, room_at=room_at, site=_site(), source_area=S2A) == ho
-    spots = list(range(len(pts)))
-    picked = H.sample_spots(pts, spots)
-    assert picked == H.sample_spots(pts, spots)
-    groups = {(p["floor_id"], p["room"]) for p in pts}
-    assert {(pts[i]["floor_id"], pts[i]["room"]) for i in picked} == groups
-    assert H.sample_spots(pts, spots[:40]) == spots[:40]          # under the cap: all
-
-
-def test_the_quick_k_nn_pass_finds_what_knn_locate_over_every_held_in_point_finds():
-    for pts in (calibration_points(), _big_house(900, seed=8)):
-        fps = [CalibrationStore._readings_to_map(p, frozenset()) for p in pts]
-        prints = H._Fingerprints(fps)
-        for i in H.sample_spots(pts, list(range(len(pts))), 40):
-            train = H.held_in(pts, i)
-            kept = {id(p) for p in train}
-            out = {j for j, p in enumerate(pts) if id(p) not in kept}
-            cand = prints.nearest(fps[i], out, 3 + H._KNN_SPARE)
-            full = CalibrationStore.knn_locate(H._HeldIn(train, frozenset()), fps[i])
-            quick = CalibrationStore.knn_locate(
-                H._HeldIn([pts[j] for j in cand], frozenset()), fps[i])
-            assert quick == full
-
-
-def test_spatial_fits_off_the_sums_match_fits_rebuilt_from_the_held_in_points():
-    pts = _big_house(600, seed=9)
-    site = _site()
-    terms = site.fit_terms(pts, frozenset())
-    for i in (0, 150, 420):
-        train = H.held_in(pts, i)
-        kept = {id(p) for p in train}
-        out = {j for j, p in enumerate(pts) if id(p) not in kept}
-        rebuilt = site.fits_without(site.fit_terms(train, frozenset()), set())
-        assert site.fits_without(terms, out) == rebuilt
-
-
 # ── unsure ───────────────────────────────────────────────────────────────────
 
 def test_unsure_keeps_the_room_and_says_why():
@@ -574,17 +479,6 @@ def test_fusion_on_in_a_house_with_no_sensors_changes_nothing():
     c = make_coord({"positioning_sensor_fusion": True})
     c._room_corroborated = lambda r: None
     assert digest(walk(c)) == GOLDEN_0_38_164
-
-
-# ── the opt-in report: buckets only, only where they apply ───────────────────
-
-def test_report_buckets_are_words_from_the_list():
-    pts = calibration_points()
-    b = H.report_buckets(H.evaluate(pts, room_at=room_at, site=_site(), source_area=S2A))
-    assert set(b) <= {"knn_room", "knn_med", "sp_room", "sp_med", "better", "untest", "disagree"}
-    assert b["better"] in H.BETTER_WORDS and b["knn_room"] in H.ROOM_BUCKETS
-    assert H.report_buckets(None) is None
-    assert H.room_bucket(94.9) == "85_95" and H.median_bucket(0.4) == "lt1"
 
 
 def test_the_report_refuses_a_heldout_word_off_the_list():

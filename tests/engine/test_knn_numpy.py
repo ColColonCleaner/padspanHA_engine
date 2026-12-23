@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 import random
 
-from custom_components.padspan_ha.calibration_store import (
+from padspan_engine.calibration_store import (
     KNN_K, KNN_WEIGHT_POWER, MISSING_SCANNER_PENALTY_DB, CalibrationStore, fingerprint_matrix, fp_distances,
 )
 

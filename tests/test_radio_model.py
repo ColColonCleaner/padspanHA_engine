@@ -64,58 +64,10 @@ def _robot(seed=5, n=40):
     return [_pt(i, "robot", rng.uniform(0.6, 11.4), rng.uniform(0.6, 8.4), rng, label="[robot] bo_1 x") for i in range(n)]
 
 
-def test_each_beacon_has_its_own_strength_and_one_line_for_all_has_none():
-    pts, site = _walked(), _site()
-    vs = rm.visits(pts)
-    model = rm.solve(rm.cells(vs, rm.terms(vs, site)), site)
-    lv = model["level"]
-    # Strengths apart as they are (the model leans each a little on the usual one).
-    assert 10 < lv["keys"] - lv["bag"] < 20 and lv["keys"] > lv["phone"] > lv["bag"]
-    assert set(model["rx"]) == set(RX) and all(rm.N_MIN <= n <= rm.N_MAX for _o, n, _c in model["rx"].values())
-    assert model["rx"]["c"][0] - model["rx"]["b"][0] > 6.0                   # 10 dB apart in truth
-    assert rm.r_squared(vs, rm.terms(vs, site), model, "e") > 0.7
-    assert rm.fits(model)["a"][0] == pytest.approx(model["house"] + model["rx"]["a"][0], abs=0.06)
-
-
 def _wrong(n=12, who="keys", pinned=(2.0, 2.0), really=(10.5, 8.0), label="[auto] Keys"):
     """A pinned beacon's own points, read while it was somewhere else: keys pinned in one place and carried to another."""
     rng = random.Random(21)
     return [{**_pt(i, who, *really, rng, label=label), "id": f"auto_{who}{i}", "x_m": pinned[0], "y_m": pinned[1]} for i in range(n)]
-
-
-def test_automatic_points_go_with_their_pin_and_only_those():
-    """The owner's house, 2026-12-11: 513 of 690 points were the automatic points of keys, a phone and two cars,
-    unpinned weeks before and still believed. With its pin gone nothing says a beacon was ever at that spot."""
-    mine, robot = _walked(), [_pt(1, "robot", 3.0, 3.0, random.Random(1), label="[robot] r1 Kitchen")]
-    keys, tv = _wrong(), _wrong(4, "tv", label="[auto] [TV] Samsung 8 Series")
-    cs = CalibrationStore.__new__(CalibrationStore)
-    cs.data, cs.store = {"points": mine + keys + robot + tv, "model": {}}, SimpleNamespace(async_save=AsyncMock())
-    assert cs.unpinned_auto({"tv": {}}) == {"keys": 12} and cs.unpinned_auto({"keys": {}, "tv": {}}) == {}
-    assert cs.unpinned_auto(None) == {"keys": 12, "tv": 4}
-
-    async def go():
-        assert await cs.async_remove_auto({"keys"}) == 12 and cs.data["points"] == mine + robot + tv
-        assert await cs.async_remove_auto({"keys", "phone", "robot"}) == 0       # never the owner's own, or the robot's
-        assert cs.store.async_save.await_count == 1
-    import asyncio
-    asyncio.run(go())
-
-
-def test_a_receiver_the_model_has_not_heard_is_read_at_the_houses_strength():
-    """Beside the receivers of the model at the settings' own number, it sat a house's whole difference off."""
-    pts, site = _walked(), _site(z=(3.0, 3.0))                          # "z": placed, and in no point
-    vs = rm.visits(pts)
-    model = rm.solve(rm.cells(vs, rm.terms(vs, site)), site)
-    got = rm.fits(model, site)
-    assert got["z"] == (model["house"], site.n_exp) and set(rm.fits(model)) == set(RX) and rm.fits(None, site) == {}
-    cs = CalibrationStore.__new__(CalibrationStore)
-    cs.hass = SimpleNamespace(data={DOMAIN: {}})
-    cs.data = {"points": pts, "radio": {"kind": "visits", "why": "better", "house": model["house"],
-                                         "rx": {s: [*v, 0.9] for s, v in model["rx"].items()}}}
-    cs._model = SimpleNamespace(scanner_positions_m=lambda: {**{s: {} for s in RX}, "z": {}})
-    live = cs.path_loss_by_source()
-    assert live["z"] == {"rssi_1m": model["house"], "n": 2.5, "points": 0}
-    assert {s: (v["rssi_1m"], v["n"]) for s, v in live.items()} == got
 
 
 # ── the one test ─────────────────────────────────────────────────────────────

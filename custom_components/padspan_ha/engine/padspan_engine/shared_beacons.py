@@ -29,7 +29,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from homeassistant.core import HomeAssistant
+from .context import Engine
 
 from .beacon_identity import CHANGING, SharedBeacons, own_address
 from .const import (
@@ -60,15 +60,15 @@ _KEYED_SETTINGS = ("atlas_3d_carries", "atlas_3d_director_people", "beacon_group
                    "locate_self_key", "padspan_automations", "room_tag_map")
 
 
-async def async_shared_beacons(hass: HomeAssistant) -> SharedBeacons:
+async def async_shared_beacons(engine: Engine) -> SharedBeacons:
     """The ids known to be shared, loaded from their file once. Whoever asks
     about a beacon's old key (moved_keys, pinned_keys) outside a build awaits
     this first: the first build may not have been yet."""
-    dom = hass.data.setdefault(DOMAIN, {})
+    dom = engine.data.setdefault(DOMAIN, {})
     shared = dom.get(DATA_SHARED_BEACONS)
     if shared is None:
-        from homeassistant.helpers.storage import Store  # noqa: PLC0415
-        store = Store(hass, 1, SHARED_BEACONS_STORE_KEY)
+        from .storage.stored import Store  # noqa: PLC0415
+        store = Store(engine.database, SHARED_BEACONS_STORE_KEY)
         try:
             state = await store.async_load()
         except Exception:  # noqa: BLE001 — a bad file starts empty, never blocks the snapshot
@@ -80,40 +80,40 @@ async def async_shared_beacons(hass: HomeAssistant) -> SharedBeacons:
     return shared
 
 
-def _save(hass: HomeAssistant, shared: SharedBeacons) -> None:
+def _save(engine: Engine, shared: SharedBeacons) -> None:
     """Once for each change: no file until an id is told apart."""
-    store = hass.data.get(DOMAIN, {}).get(_STORE)
+    store = engine.data.get(DOMAIN, {}).get(_STORE)
     if shared.dirty and store is not None:
         shared.dirty = False
         store.async_delay_save(shared.to_state, _SAVE_DELAY_S)
 
 
-def is_shared_id(hass: HomeAssistant, key: Any) -> bool:
+def is_shared_id(engine: Engine, key: Any) -> bool:
     """Is this key the bare id of beacons told apart, so no device's own?"""
-    shared = hass.data.get(DOMAIN, {}).get(DATA_SHARED_BEACONS)
+    shared = engine.data.get(DOMAIN, {}).get(DATA_SHARED_BEACONS)
     return shared is not None and shared.is_shared(key)
 
 
-def moved_keys(hass: HomeAssistant) -> dict[str, str]:
+def moved_keys(engine: Engine) -> dict[str, str]:
     """{the id something was made on while its beacons were one object: the key
     of the beacon that has it now}. Empty in a house without a shared id."""
-    shared = hass.data.get(DOMAIN, {}).get(DATA_SHARED_BEACONS) if hass is not None else None
+    shared = engine.data.get(DOMAIN, {}).get(DATA_SHARED_BEACONS) if engine is not None else None
     return shared.moved() if isinstance(shared, SharedBeacons) else {}
 
 
-def pinned_keys(hass: HomeAssistant, pins: Any) -> set[str]:
+def pinned_keys(engine: Engine, pins: Any) -> set[str]:
     """Every key whose beacon is pinned: the pins' own, and the id a pinned
     beacon's calibration points were taken under while it was one object. The
     other way about too: a restore puts the pin back on the id, and it is the
     beacon's again only at the next build."""
     out = {str(k) for k in pins or ()}
-    return out | {k for pair in moved_keys(hass).items() if out & set(pair) for k in pair}
+    return out | {k for pair in moved_keys(engine).items() if out & set(pair) for k in pair}
 
 
-def after_restore(hass: HomeAssistant) -> None:
+def after_restore(engine: Engine) -> None:
     """A backup put stores back: what it has on an id goes to its beacon at the
     next build, whichever stores they were."""
-    shared = hass.data.get(DOMAIN, {}).get(DATA_SHARED_BEACONS)
+    shared = engine.data.get(DOMAIN, {}).get(DATA_SHARED_BEACONS)
     if shared is not None:
         shared.again()
 
@@ -128,13 +128,13 @@ def other_names_of(labels: Any, addr: str) -> list[str]:
     return [k for k in keys if k != addr] if own_address(addr) or any(own_address(k) for k in keys) else []
 
 
-def own_names(hass: HomeAssistant) -> tuple[dict[str, str], dict[str, set[str]]]:
+def own_names(engine: Engine) -> tuple[dict[str, str], dict[str, set[str]]]:
     """({address: the name a person gave it}, {id: the addresses named under it}).
 
     A name sits on a beacon's address or on its own key. One PadSpan made up
     ("iBeacon e2c56db5 (00:0A:01)", when the beacon was followed) is no name.
     Nothing until both stores have loaded."""
-    dom = hass.data.get(DOMAIN, {})
+    dom = engine.data.get(DOMAIN, {})
     labels, registry = dom.get(DATA_OBJECTS), dom.get(DATA_DEVICE_REGISTRY)
     names: dict[str, str] = {}
     by_id: dict[str, set[str]] = {}
@@ -155,13 +155,13 @@ def own_names(hass: HomeAssistant) -> tuple[dict[str, str], dict[str, set[str]]]
     return names, by_id
 
 
-async def async_tell_apart(hass: HomeAssistant, shared: SharedBeacons, heard: dict[str, dict[str, Any]]) -> None:
+async def async_tell_apart(engine: Engine, shared: SharedBeacons, heard: dict[str, dict[str, Any]]) -> None:
     """One build's work: prove which ids heard now are shared, and carry what a
     person made on one. `heard`: {id: {address: what a radio said}}."""
     try:
         waiting = [k for k in heard if not shared.is_shared(k)]
-        names, by_id = own_names(hass) if waiting else ({}, {})
-        history = hass.data.get(DOMAIN, {}).get(DATA_OBJECT_HISTORY) or {}
+        names, by_id = own_names(engine) if waiting else ({}, {})
+        history = engine.data.get(DOMAIN, {}).get(DATA_OBJECT_HISTORY) or {}
         for key in waiting:
             known = dict(heard[key])
             for mac in (*by_id.get(key, ()), *((history.get(key) or {}).get("all_addresses") or ())):
@@ -169,24 +169,24 @@ async def async_tell_apart(hass: HomeAssistant, shared: SharedBeacons, heard: di
             if len(known) > 1 and shared.prove(key, known, {m: names[m] for m in known if m in names}):
                 _LOGGER.info("%d beacons send the same iBeacon id (%s): each is its own device now",
                              len(shared.ids[key]["macs"]), shared.ids[key]["why"])
-                from .telemetry import bump  # noqa: PLC0415
-                bump(hass, "shared_beacon_told_apart")
+                from .report import bump  # noqa: PLC0415
+                bump(engine, "shared_beacon_told_apart")
         for key in list(shared.unchecked):
-            done = await _carry(hass, shared, key)
+            done = await _carry(engine, shared, key)
             if done is not None:            # None: a store is still loading, ask again at the next build
                 shared.unchecked.discard(key)
                 if not done:
                     shared.again(key)
-        _save(hass, shared)
+        _save(engine, shared)
     except Exception as err:  # noqa: BLE001 — the beacons are still listed, as the last build had them
         _quiet_error("shared_beacons:tell_apart")
         _LOGGER.debug("Shared beacon ids: %s", err)
 
 
-async def _carry(hass: HomeAssistant, shared: SharedBeacons, key: str) -> bool | None:
+async def _carry(engine: Engine, shared: SharedBeacons, key: str) -> bool | None:
     """Give what is on this id to its beacon. None while a store is loading,
     False when something could not be saved."""
-    dom = hass.data.get(DOMAIN, {})
+    dom = engine.data.get(DOMAIN, {})
     if any(dom.get(k) is None for k in (DATA_OBJECTS, DATA_DEVICE_REGISTRY, DATA_SETTINGS, DATA_MODEL, DATA_ALERTS,
                                         DATA_OBJECT_HISTORY)):
         return None
@@ -194,16 +194,16 @@ async def _carry(hass: HomeAssistant, shared: SharedBeacons, key: str) -> bool |
     # now: one of them may be the one without a name.
     for addr in (dom[DATA_OBJECT_HISTORY].get(key) or {}).get("all_addresses") or ():
         shared.admit(key, str(addr).upper(), 0.0, None)
-    mac, whole = shared.heir(key, own_names(hass)[0], _name_on(hass, key))
-    ok, moved = await _move_all(hass, key, f"{key}:{mac}", whole)
+    mac, whole = shared.heir(key, own_names(engine)[0], _name_on(engine, key))
+    ok, moved = await _move_all(engine, key, f"{key}:{mac}", whole)
     if moved and whole and not shared.ids[key]["heir"]:
         shared.ids[key]["heir"], shared.dirty = mac, True
     if shared.ids[key]["lasted"]:
-        ok = (await _move_all(hass, f"{key}:{CHANGING}", f"{key}:{shared.ids[key]['lasted']}", True))[0] and ok
+        ok = (await _move_all(engine, f"{key}:{CHANGING}", f"{key}:{shared.ids[key]['lasted']}", True))[0] and ok
     return ok
 
 
-async def _move_all(hass: HomeAssistant, old: str, new: str, whole: bool) -> tuple[bool, bool]:
+async def _move_all(engine: Engine, old: str, new: str, whole: bool) -> tuple[bool, bool]:
     """(Everything that could be moved was, something was.) Each by itself: one
     store that can't be saved holds none of the others back. Not `whole`: the
     beacon has a name of its own, so only what watches the device goes."""
@@ -211,7 +211,7 @@ async def _move_all(hass: HomeAssistant, old: str, new: str, whole: bool) -> tup
     for move in (_move_name, _move_pin, _move_keys, _move_guest, _move_last_place, _move_follow, _move_alert):
         if whole or move in (_move_follow, _move_alert):
             try:
-                moved = await move(hass, old, new) or moved
+                moved = await move(engine, old, new) or moved
             except Exception as err:  # noqa: BLE001 — still under the id, and tried again
                 ok = False
                 _quiet_error("shared_beacons:carry")
@@ -219,15 +219,15 @@ async def _move_all(hass: HomeAssistant, old: str, new: str, whole: bool) -> tup
     return ok, moved
 
 
-def _name_on(hass: HomeAssistant, key: str) -> str:
-    dom = hass.data[DOMAIN]
+def _name_on(engine: Engine, key: str) -> str:
+    dom = engine.data[DOMAIN]
     return dom[DATA_OBJECTS].get_label(key) or dom[DATA_DEVICE_REGISTRY].get_label_by_key(key) or ""
 
 
-async def _move_name(hass: HomeAssistant, old: str, new: str) -> bool:
-    labels, registry = hass.data[DOMAIN][DATA_OBJECTS], hass.data[DOMAIN][DATA_DEVICE_REGISTRY]
-    mac, name = own_address(new), _name_on(hass, old)
-    mine = own_names(hass)[0].get(mac)
+async def _move_name(engine: Engine, old: str, new: str) -> bool:
+    labels, registry = engine.data[DOMAIN][DATA_OBJECTS], engine.data[DOMAIN][DATA_DEVICE_REGISTRY]
+    mac, name = own_address(new), _name_on(engine, old)
+    mine = own_names(engine)[0].get(mac)
     if name and mine and mine != name:
         return False
     # One PadSpan made up gives way to a person's, not to another made up one.
@@ -240,8 +240,8 @@ async def _move_name(hass: HomeAssistant, old: str, new: str) -> bool:
     return bool(name)
 
 
-async def _move_pin(hass: HomeAssistant, old: str, new: str) -> bool:
-    model = hass.data[DOMAIN][DATA_MODEL]
+async def _move_pin(engine: Engine, old: str, new: str) -> bool:
+    model = engine.data[DOMAIN][DATA_MODEL]
     pins = model.beacon_positions_m()
     pin, mine = pins.get(old), pins.get(new)
     if not isinstance(pin, dict) or pin.get("x_m") is None:
@@ -267,8 +267,8 @@ def _renamed(value: Any, old: str, new: str) -> Any:
     return new if value == old else f"beacon:{new}" if value == f"beacon:{old}" else value
 
 
-async def _move_keys(hass: HomeAssistant, old: str, new: str) -> bool:
-    settings, coordinator = hass.data[DOMAIN][DATA_SETTINGS], hass.data[DOMAIN].get(DATA_COORDINATOR)
+async def _move_keys(engine: Engine, old: str, new: str) -> bool:
+    settings, coordinator = engine.data[DOMAIN][DATA_SETTINGS], engine.data[DOMAIN].get(DATA_COORDINATOR)
     changed = {name: now for name in _KEYED_SETTINGS
                if (now := _renamed(was := settings.data.get(name), old, new)) != was}
     if changed:
@@ -280,9 +280,9 @@ async def _move_keys(hass: HomeAssistant, old: str, new: str) -> bool:
     return bool(changed)
 
 
-async def _move_guest(hass: HomeAssistant, old: str, new: str) -> bool:
+async def _move_guest(engine: Engine, old: str, new: str) -> bool:
     from .guest_tags import async_get_store  # noqa: PLC0415
-    store = await async_get_store(hass)
+    store = await async_get_store(engine)
     tags = [t for t in store.tags().values() if old in (t.get("key"), *(t.get("keys") or ()))]
     for tag in tags:
         # Every address the one object had was on it: the pack's, not this beacon's.
@@ -294,9 +294,9 @@ async def _move_guest(hass: HomeAssistant, old: str, new: str) -> bool:
     return bool(tags)
 
 
-async def _move_last_place(hass: HomeAssistant, old: str, new: str) -> bool:
+async def _move_last_place(engine: Engine, old: str, new: str) -> bool:
     """Lost & Found: where it was last is the beacon's, unless it has a place of its own since."""
-    store = hass.data[DOMAIN].get(DATA_LOST_AND_FOUND)
+    store = engine.data[DOMAIN].get(DATA_LOST_AND_FOUND)
     record = (store.get_all() if store is not None else {}).get(old)
     if record is None:
         return False
@@ -305,8 +305,8 @@ async def _move_last_place(hass: HomeAssistant, old: str, new: str) -> bool:
     return True
 
 
-async def _move_follow(hass: HomeAssistant, old: str, new: str) -> bool:
-    settings = hass.data[DOMAIN][DATA_SETTINGS]
+async def _move_follow(engine: Engine, old: str, new: str) -> bool:
+    settings = engine.data[DOMAIN][DATA_SETTINGS]
     followed = list(settings.data.get("followed_addrs") or [])
     held = [str(f).upper() for f in followed]
     if old.upper() not in held:
@@ -317,8 +317,8 @@ async def _move_follow(hass: HomeAssistant, old: str, new: str) -> bool:
     return True
 
 
-async def _move_alert(hass: HomeAssistant, old: str, new: str) -> bool:
-    alerts = hass.data[DOMAIN][DATA_ALERTS]
+async def _move_alert(engine: Engine, old: str, new: str) -> bool:
+    alerts = engine.data[DOMAIN][DATA_ALERTS]
     was = next((k for k in (old, old.upper()) if alerts.get_config(k)), None)
     if was is None:
         return False

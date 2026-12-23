@@ -208,6 +208,22 @@ def test_a_test_stays_when_an_autouse_fixture_of_its_file_stays() -> None:
     assert dict(result.staying)["test_the_area"] == "the autouse fixture _every_side_is_two of its file, which stays"
 
 
+def test_a_moved_test_sets_the_engine_attribute_where_the_legacy_test_set_hass() -> None:
+    source = ('from custom_components.padspan_ha import geom\n\n\n'
+              'def test_a_store_made_with_new():\n'
+              '    hass = object()\n'
+              '    store = geom.Store.__new__(geom.Store)\n'
+              '    store.hass = hass                      # the hass object of the test\n'
+              '    store.hass.data = {"hass": 1}\n'
+              '    assert geom.height(store) == 1.0 and store.hass is hass\n')
+    text = tool.split(source, "test_store.py", MOVED).engine_text
+    assert "    hass = object()\n" in text, "a local name stays"
+    assert "    store.engine = hass                      # the hass object of the test\n" in text
+    assert '    store.engine.data = {"hass": 1}\n' in text and "store.engine is hass" in text
+    assert ".hass" not in text
+    assert tool.engine_attribute("") == "" and tool.engine_attribute("x = (\n") == "x = (\n"
+
+
 HELD = '''from custom_components.padspan_ha import geom
 from custom_components.padspan_ha.geom import area, perimeter
 

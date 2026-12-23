@@ -6,7 +6,7 @@
   "data": 299,
   "other": 3,
   "registries": 25,
-  "runtime": 85,
+  "runtime": 87,
   "states": 48,
   "storage": 27,
   "types": 51
@@ -831,6 +831,16 @@
     "homeassistant.helpers.device_registry": []
    },
    "hass": {}
+  },
+  "custom_components/padspan_ha/rf_process.py": {
+   "side": "engine",
+   "groups": {
+    "runtime": 2
+   },
+   "imports": {},
+   "hass": {
+    "hass.async_add_executor_job": 2
+   }
   },
   "custom_components/padspan_ha/robot_beacon.py": {
    "side": "split",

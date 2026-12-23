@@ -106,16 +106,3 @@ def test_the_dialog_and_the_help_say_what_happens_to_guide_points() -> None:
                 words.update(json.loads(f.read_text(encoding="utf-8")))
         guide = words.get("Calibration Guide", "Calibration Guide")
         assert guide in value and "0.38.209" in value and "0.38.217" in value and "Model" in value, lang
-
-
-def test_the_store_keeps_the_beacon_tune_mark_and_nothing_else() -> None:
-    store = CalibrationStore.__new__(CalibrationStore)
-    store.data = {"points": [], "excluded_sources": []}
-    store._model = None
-    reads = [{"source": "s1", "rssi_samples": [-60, -61, -62]}]
-    base = {"x_m": 1.0, "y_m": 2.0, "scanner_readings": reads, "floor_id": "f"}
-    tuned = store._clean_point({**base, "source": BEACON_TUNE_SOURCE})
-    other = store._clean_point({**base, "source": "room_walk"})
-    plain = store._clean_point(base)
-    assert tuned["source"] == "beacon_tune"
-    assert "source" not in other and "source" not in plain

@@ -24,7 +24,9 @@ legacy code is in the engine package. It stays when it uses one of these:
 A file whose tests all move is renamed with `git mv`, so its history follows
 it. Another file is split: the moved tests leave it, and tests/engine/ gets a
 file with the same name that holds them, each helper that they use, and each
-import that they use, with `custom_components.padspan_ha` as `padspan_engine`.
+import that they use, with `custom_components.padspan_ha` as `padspan_engine`,
+and with each attribute `.hass` as `.engine`, the name that a moved module
+gives the object that stood for Home Assistant.
 If that name is taken, the new file gets the ending `_partN`.
 
 The tool looks at a test file only when the file names a moved module other
@@ -34,11 +36,13 @@ from __future__ import annotations
 
 import argparse
 import ast
+import io
 import json
 import re
 import subprocess
 import symtable
 import sys
+import tokenize
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -154,6 +158,33 @@ def own_reason(node: ast.AST, fixtures: set[str], moved: set[str]) -> str:
     return ""
 
 
+def engine_attribute(text: str) -> str:
+    """A moved test's text with each attribute `.hass` as `.engine`.
+
+    A moved module keeps the object that stood for Home Assistant under the name `engine`
+    (tools/conversion/hass_to_engine.py). A legacy test that makes a store with `__new__` sets that object as
+    `store.hass`. With the old name the engine's code finds no object, and a rule that falls back to a default would
+    pass its test for the wrong reason. A local name `hass` of the test stays: only an attribute changes.
+    """
+    if not text:
+        return text
+    try:
+        tokens = list(tokenize.generate_tokens(io.StringIO(text).readline))
+    except (tokenize.TokenError, SyntaxError):
+        return text
+    lines = text.splitlines(keepends=True)
+    places: dict[int, list[int]] = {}
+    for before, tok in zip(tokens, tokens[1:]):
+        if tok.type == tokenize.NAME and tok.string == "hass" and before.type == tokenize.OP and before.string == ".":
+            places.setdefault(tok.start[0], []).append(tok.start[1])
+    for number, columns in places.items():
+        line = lines[number - 1]
+        for column in sorted(columns, reverse=True):
+            line = line[:column] + "engine" + line[column + len("hass"):]
+        lines[number - 1] = line
+    return "".join(lines)
+
+
 def _lacking(node: ast.AST, aliases: dict[str, str], held: dict[str, set[str]]) -> str:
     """The first `module.name` that a statement reads from a moved module whose engine file does not hold the name."""
     for inner in ast.walk(node):
@@ -251,7 +282,7 @@ def split(text: str, name: str, moved: set[str], keep_here: set[str] = frozenset
             only_moved = ast.ImportFrom(module=body[i].module, names=kinds[i][1], level=0)
             piece = "".join(lines[first:starts[i] - 1]) + ast.unparse(only_moved) + "\n"
         pieces.append(piece)
-    engine_text = PACKAGE_NAME.sub(ENGINE, "".join(pieces))
+    engine_text = engine_attribute(PACKAGE_NAME.sub(ENGINE, "".join(pieces)))
     if engine_text and not engine_text.endswith("\n"):
         engine_text += "\n"
     legacy_text = "".join("".join(lines[chunks[i][0]:chunks[i][1]]) for i in range(len(body)) if i not in moving) + tail
