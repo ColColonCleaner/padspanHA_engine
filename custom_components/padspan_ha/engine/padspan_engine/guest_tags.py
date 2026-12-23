@@ -35,17 +35,17 @@ import time
 from datetime import datetime, timedelta
 from typing import Any
 
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.storage import Store
+from .context import Engine
 
 from .const import DATA_SETTINGS, DOMAIN
 from .quiet_errors import note as _quiet_error
-from .safe_store import async_load_readable
+from .storage.stored import Store, async_load_readable
 
 _LOGGER = logging.getLogger(__name__)
 
 STORE_KEY = "padspan_ha.guests"
 DATA_GUESTS = "_guest_store"
+DATA_GUESTS_REV = "_guest_rev"     # the count of the changes of the guests' data, which refresh() raises
 SIGNAL_GUESTS = "padspan_ha_guest_update"
 EVENT_GUEST = "padspan_ha_guest"
 RETENTION_CHOICES = (0, 7, 30, 90)
@@ -59,13 +59,13 @@ TICK_MAX_S = 60                 # a poll gap longer than this is not counted as 
 SAVE_DELAY_S = 120
 
 
-def enabled(hass: HomeAssistant) -> bool:
-    st = (hass.data.get(DOMAIN) or {}).get(DATA_SETTINGS)
+def enabled(engine: Engine) -> bool:
+    st = (engine.data.get(DOMAIN) or {}).get(DATA_SETTINGS)
     return bool(st and (st.data or {}).get("guest_tags_enabled"))
 
 
-def retention_days(hass: HomeAssistant) -> int:
-    st = (hass.data.get(DOMAIN) or {}).get(DATA_SETTINGS)
+def retention_days(engine: Engine) -> int:
+    st = (engine.data.get(DOMAIN) or {}).get(DATA_SETTINGS)
     v = (st.data if st else {}).get("guest_retention_days", 30)
     return v if isinstance(v, int) and not isinstance(v, bool) and v in RETENTION_CHOICES else 30
 
@@ -107,9 +107,9 @@ def _empty_summary() -> dict:
 class GuestStore:
     """The guest tags and their stays. Loaded on first use; no file until then."""
 
-    def __init__(self, hass: HomeAssistant) -> None:
-        self.hass = hass
-        self._store = Store(hass, 1, STORE_KEY)
+    def __init__(self, engine: Engine) -> None:
+        self.engine = engine
+        self._store = Store(engine.database, STORE_KEY)
         self.data: dict[str, Any] = {"tags": {}, "sessions": {}}
         self.loaded = False
 
@@ -237,17 +237,17 @@ def clean_opts(o: dict | None) -> dict:
     }
 
 
-async def async_get_store(hass: HomeAssistant) -> GuestStore:
-    dom = hass.data.setdefault(DOMAIN, {})
+async def async_get_store(engine: Engine) -> GuestStore:
+    dom = engine.data.setdefault(DOMAIN, {})
     st = dom.get(DATA_GUESTS)
     if st is None:
-        st = dom[DATA_GUESTS] = GuestStore(hass)
+        st = dom[DATA_GUESTS] = GuestStore(engine)
     await st.async_load()
     return st
 
 
-def store_if_loaded(hass: HomeAssistant) -> GuestStore | None:
-    st = (hass.data.get(DOMAIN) or {}).get(DATA_GUESTS)
+def store_if_loaded(engine: Engine) -> GuestStore | None:
+    st = (engine.data.get(DOMAIN) or {}).get(DATA_GUESTS)
     return st if st is not None and st.loaded else None
 
 
@@ -349,63 +349,61 @@ def notice_text(kind: str, name: str, label: str, detail: dict) -> tuple[str, st
     return None
 
 
-async def _async_notify(hass: HomeAssistant, session: dict, title: str, message: str) -> bool:
-    from .alert_link import GUESTS_PAGE, in_notification  # noqa: PLC0415
+async def _async_notify(engine: Engine, session: dict, title: str, message: str) -> bool:
+    """The bridge sends the notice, because the send is an act on Home Assistant: to the stay's notify target, or
+    as a notification in Home Assistant where the stay names no target. Each one links to the Guests page. True
+    when it went."""
     target = (session.get("opts") or {}).get("notify_target") or ""
-    if target:
-        try:
-            from .presence_coordinator import async_send_follow_notify  # noqa: PLC0415
-            await async_send_follow_notify(hass, target, "", title, message, link=GUESTS_PAGE)
-            return True
-        except Exception as err:  # noqa: BLE001
-            _LOGGER.warning("Guest notice not sent via %s: %s", target, err)
-            return False
-    try:
-        from homeassistant.components.persistent_notification import async_create  # noqa: PLC0415
-        async_create(hass, in_notification(message, GUESTS_PAGE), title=title,
-                     notification_id=f"padspan_ha_guest_{session.get('id')}")
+    result = await engine.bridge.ask("guest_notify", {"session": session.get("id"), "target": target, "title": title,
+                                                     "message": message})
+    if result.ok and result.result is True:
         return True
-    except Exception as err:  # noqa: BLE001
+    if target:
+        _LOGGER.warning("Guest notice not sent via %s: %s", target, result.error)
+    else:
         _quiet_error("guest_tags:notify")
-        _LOGGER.debug("Guest notice not shown: %s", err)
-        return False
+        _LOGGER.debug("Guest notice not shown: %s", result.error)
+    return False
 
 
-def fire(hass: HomeAssistant, kind: str, session: dict, tag: dict | None, detail: dict | None = None) -> None:
+def fire(engine: Engine, kind: str, session: dict, tag: dict | None, detail: dict | None = None) -> None:
     try:
-        hass.bus.async_fire(EVENT_GUEST, {"type": kind, "session": session.get("id"), "guest": session.get("name"),
+        engine.bus.async_fire(EVENT_GUEST, {"type": kind, "session": session.get("id"), "guest": session.get("name"),
                                           "tag": (tag or {}).get("label"), **(detail or {})})
     except Exception:  # noqa: BLE001
         _quiet_error("guest_tags:fire")
         pass
-    refresh(hass)
+    refresh(engine)
 
 
-def refresh(hass: HomeAssistant) -> None:
+def refresh(engine: Engine) -> None:
+    """Something of the guests' data changed. The legacy code sent the signal SIGNAL_GUESTS to PadSpan's entities in
+    Home Assistant. The engine counts the change, and the stream that carries the guests to the bridge reads the
+    count."""
     try:
-        from homeassistant.helpers.dispatcher import async_dispatcher_send  # noqa: PLC0415
-        async_dispatcher_send(hass, SIGNAL_GUESTS)
+        dom = engine.data.setdefault(DOMAIN, {})
+        dom[DATA_GUESTS_REV] = int(dom.get(DATA_GUESTS_REV) or 0) + 1
     except Exception:  # noqa: BLE001
         _quiet_error("guest_tags:refresh")
         pass
 
 
-def _bump(hass: HomeAssistant, name: str) -> None:
+def _bump(engine: Engine, name: str) -> None:
     try:
-        from .telemetry import bump  # noqa: PLC0415
-        bump(hass, name)
+        from .report import bump  # noqa: PLC0415
+        bump(engine, name)
     except Exception:  # noqa: BLE001
         _quiet_error("guest_tags:bump")
         pass
 
 
-async def async_poll(hass: HomeAssistant, result: dict, present_keys: set[str], now: float | None = None) -> None:
+async def async_poll(engine: Engine, result: dict, present_keys: set[str], now: float | None = None) -> None:
     """Called by the presence poll. Nothing at all while guest tags are off."""
-    if not enabled(hass):
+    if not enabled(engine):
         return
-    st = await async_get_store(hass)
+    st = await async_get_store(engine)
     now = time.time() if now is None else now
-    from homeassistant.util import dt as dt_util  # noqa: PLC0415
+    from . import clock as dt_util  # noqa: PLC0415
     at_local = dt_util.as_local(dt_util.utc_from_timestamp(now))
     changed = False
     for s in list(st.active()):
@@ -417,47 +415,47 @@ async def async_poll(hass: HomeAssistant, result: dict, present_keys: set[str], 
             if kind in ("end_scheduled", "end_stale"):
                 st.end(s["id"], now, "scheduled" if kind == "end_scheduled" else "stale")
                 if kind == "end_stale":
-                    _bump(hass, "guest_stale_ended")
-                fire(hass, "ended", s, tag, {"how": s.get("end_how")})
-                _bump(hass, "guest_session_ended")
+                    _bump(engine, "guest_stale_ended")
+                fire(engine, "ended", s, tag, {"how": s.get("end_how")})
+                _bump(engine, "guest_session_ended")
             else:
-                fire(hass, kind, s, tag, detail)
+                fire(engine, kind, s, tag, detail)
                 if kind == "off_limits":
-                    _bump(hass, "guest_offlimits_sent")
+                    _bump(engine, "guest_offlimits_sent")
             opts = s.get("opts") or {}
             wanted = (kind == "arrived" and opts.get("notify_arrive")) or (kind == "left" and opts.get("notify_leave")) \
                 or kind in ("off_limits", "end_scheduled", "end_stale")
             if not wanted:
                 continue
             if kind in ("arrived", "left") and quiet_now(opts.get("quiet") or "", at_local):
-                _bump(hass, "guest_quiet_held")
+                _bump(engine, "guest_quiet_held")
                 continue
             text = notice_text(kind, s.get("name") or "Guest", tag.get("label") or "the tag", detail)
-            if text and await _async_notify(hass, s, *text):
+            if text and await _async_notify(engine, s, *text):
                 s["summary"]["notices"] = s["summary"].get("notices", 0) + 1
-                _bump(hass, "guest_notice_sent")
+                _bump(engine, "guest_notice_sent")
             elif text:
-                _bump(hass, "guest_notice_failed")
+                _bump(engine, "guest_notice_failed")
         if present != was:
             changed = True
     # Retention, about once an hour.
-    dom = hass.data.setdefault(DOMAIN, {})
+    dom = engine.data.setdefault(DOMAIN, {})
     if now - dom.get("_guest_pruned", 0) > 3600:
         dom["_guest_pruned"] = now
-        if st.prune(now, retention_days(hass)):
+        if st.prune(now, retention_days(engine)):
             changed = True
     if st.active():
         st.save()           # the running stays' time per room
     if changed:
-        refresh(hass)
+        refresh(engine)
 
 
 # ── what other parts of PadSpan ask ─────────────────────────────────────────
 
-def session_for_object(hass: HomeAssistant, obj: dict) -> tuple[dict, dict] | None:
+def session_for_object(engine: Engine, obj: dict) -> tuple[dict, dict] | None:
     """(session, tag) for an object that is a guest tag lent right now."""
-    st = store_if_loaded(hass)
-    if st is None or not enabled(hass) or not isinstance(obj, dict):
+    st = store_if_loaded(engine)
+    if st is None or not enabled(engine) or not isinstance(obj, dict):
         return None
     for s in st.active():
         tag = st.tags().get(s.get("pid")) or {}
@@ -466,10 +464,10 @@ def session_for_object(hass: HomeAssistant, obj: dict) -> tuple[dict, dict] | No
     return None
 
 
-def key_in_active_session(hass: HomeAssistant, key: str, obj: dict | None = None) -> bool:
+def key_in_active_session(engine: Engine, key: str, obj: dict | None = None) -> bool:
     """Follow's own alerts stay quiet for a tag while it is lent (the stay sends its own)."""
-    st = store_if_loaded(hass)
-    if st is None or not enabled(hass):
+    st = store_if_loaded(engine)
+    if st is None or not enabled(engine):
         return False
     for s in st.active():
         tag = st.tags().get(s.get("pid")) or {}
@@ -478,27 +476,27 @@ def key_in_active_session(hass: HomeAssistant, key: str, obj: dict | None = None
     return False
 
 
-def counts_home_present(hass: HomeAssistant) -> bool:
+def counts_home_present(engine: Engine) -> bool:
     """A stay set to count as someone home (a house-sitter), with its tag here."""
-    st = store_if_loaded(hass)
-    if st is None or not enabled(hass):
+    st = store_if_loaded(engine)
+    if st is None or not enabled(engine):
         return False
     return any((s.get("opts") or {}).get("counts_home") and (s.get("live") or {}).get("present") for s in st.active())
 
 
-def anyone_guest_home(hass: HomeAssistant) -> bool:
-    st = store_if_loaded(hass)
-    if st is None or not enabled(hass):
+def anyone_guest_home(engine: Engine) -> bool:
+    st = store_if_loaded(engine)
+    if st is None or not enabled(engine):
         return False
     return any((s.get("live") or {}).get("present") for s in st.active())
 
 
-def tracker_attributes(hass: HomeAssistant, obj: dict) -> dict:
-    found = session_for_object(hass, obj)
+def tracker_attributes(engine: Engine, obj: dict) -> dict:
+    found = session_for_object(engine, obj)
     if not found:
         return {}
     s, _tag = found
-    from homeassistant.util import dt as dt_util  # noqa: PLC0415
+    from . import clock as dt_util  # noqa: PLC0415
 
     def iso(ts: Any) -> str | None:
         return dt_util.utc_from_timestamp(ts).isoformat() if isinstance(ts, (int, float)) and ts > 0 else None
@@ -509,11 +507,11 @@ def tracker_attributes(hass: HomeAssistant, obj: dict) -> dict:
             "guest_in_off_limits": bool(live.get("room") and live.get("room") in off)}
 
 
-def snapshot_overlay(hass: HomeAssistant, objects: list[dict]) -> None:
+def snapshot_overlay(engine: Engine, objects: list[dict]) -> None:
     """Mark each lent tag's objects in the snapshot copy with its guest (the
     Overview, Atlas and Live Aboard draw a Guest badge from it)."""
-    st = store_if_loaded(hass)
-    if st is None or not enabled(hass):
+    st = store_if_loaded(engine)
+    if st is None or not enabled(engine):
         return
     act = st.active()
     if not act:
@@ -560,11 +558,11 @@ def _b(n: float, edges: tuple, words: tuple) -> str:
     return words[-1]
 
 
-def report_buckets(hass: HomeAssistant, now: float) -> dict | None:
+def report_buckets(engine: Engine, now: float) -> dict | None:
     """env.guest for the opt-in report: words only, never a name, and only
     where guest tags are on and have a tag."""
-    st = store_if_loaded(hass)
-    if st is None or not enabled(hass) or not st.tags():
+    st = store_if_loaded(engine)
+    if st is None or not enabled(engine) or not st.tags():
         return None
     ses = list(st.sessions().values())
     recent = [s for s in ses if (s.get("ended") or now) >= now - 30 * 86400]
@@ -572,7 +570,7 @@ def report_buckets(hass: HomeAssistant, now: float) -> dict | None:
     out = {"tags": _b(len(st.tags()), (1, 3), REPORT_WORDS["tags"]),
            "active": _b(len(st.active()), (0, 1), REPORT_WORDS["active"]),
            "sessions_30d": _b(len(recent), (0, 1, 5), REPORT_WORDS["sessions_30d"]),
-           "retention": str(retention_days(hass))}
+           "retention": str(retention_days(engine))}
     kinds = [t.get("kind") for t in st.tags().values() if t.get("kind") in REPORT_WORDS["tag_kind"]]
     if kinds:
         out["tag_kind"] = max(set(kinds), key=kinds.count)
