@@ -38,7 +38,7 @@ FILES = {
     "sub/up.py": "from .. import store\n",
     "sub/side.py": "from . import leaf\n",
     "www/skipped.py": "from homeassistant.core import HomeAssistant\n",
-    "engine/run_engine.py": "import sys\n",
+    "engine/run_padspan_engine.py": "import sys\n",
     "engine/padspan_engine/__init__.py": "",
 }
 

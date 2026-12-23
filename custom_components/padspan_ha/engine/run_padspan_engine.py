@@ -1,7 +1,7 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""The launcher of the PadSpan engine. The bridge starts it as `python -E run_engine.py --data-dir <folder>`.
+"""The launcher of the PadSpan engine. The bridge starts it as `python -E run_padspan_engine.py --data-dir <folder>`.
 
 It puts its own folder on `sys.path`, so `padspan_engine` is a top-level
 package, and it adds each entry of the bridge's `sys.path` that this process

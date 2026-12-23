@@ -23,7 +23,7 @@ from padspan_engine import codec, process
 from padspan_engine.contract import CONTRACT_VERSION, frames, messages
 from padspan_engine.contract.frames import Frame, Kind
 
-LAUNCHER = Path(__file__).resolve().parents[2] / "custom_components" / "padspan_ha" / "engine" / "run_engine.py"
+LAUNCHER = Path(__file__).resolve().parents[2] / "custom_components" / "padspan_ha" / "engine" / "run_padspan_engine.py"
 WAIT_S = 20
 
 
@@ -330,7 +330,7 @@ def test_the_launcher_adds_each_entry_of_the_bridges_sys_path(start, tmp_path) -
 def test_the_launcher_reads_the_sys_path_argument_in_both_forms_and_survives_a_broken_one() -> None:
     import importlib.util
 
-    spec = importlib.util.spec_from_file_location("run_engine_for_test", LAUNCHER)
+    spec = importlib.util.spec_from_file_location("run_padspan_engine_for_test", LAUNCHER)
     launcher = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(launcher)
     assert launcher.extra_paths(["--data-dir", "x", "--sys-path", '["a", "b"]']) == ["a", "b"]

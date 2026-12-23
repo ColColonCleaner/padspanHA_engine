@@ -4,6 +4,6 @@
 """The PadSpan engine: the computing and the data, in a process of its own.
 
 This package imports no `homeassistant` module. The bridge in
-custom_components/padspan_ha starts it through engine/run_engine.py and talks
+custom_components/padspan_ha starts it through engine/run_padspan_engine.py and talks
 to it in frames over pipes (CONVERSION_PLAN.md, sections 4 to 7).
 """

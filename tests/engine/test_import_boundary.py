@@ -35,8 +35,23 @@ def _files(folder: Path) -> list[Path]:
 
 def test_the_engine_folder_holds_the_package_and_the_launcher_and_nothing_else() -> None:
     names = sorted(p.name for p in ENGINE.iterdir() if p.name != "__pycache__")
-    assert set(names) <= {"padspan_engine", "run_engine.py"}, names
+    assert set(names) <= {"padspan_engine", "run_padspan_engine.py"}, names
     assert "padspan_engine" in names
+
+
+def test_each_name_of_the_engine_that_a_person_or_another_program_sees_carries_padspans_name() -> None:
+    """The engine is PadSpan's engine. A file in Home Assistant's config folder, a line of a process list and a
+    command on the frame stream each say whose engine it is (CONVERSION_PLAN.md, section 5)."""
+    from padspan_engine import process
+    from padspan_engine.storage import db
+
+    seen = {"the launcher": next(p.name for p in ENGINE.glob("*.py")), "the lock file": process.LOCK_NAME,
+            "the database": db.DATABASE_NAME, "the info command": process.INFO_COMMAND}
+    for what, name in seen.items():
+        assert "padspan" in name, f"{what} is {name}"
+    source = (PACKAGE / "process.py").read_text(encoding="utf-8")
+    # The line prefix of the error stream, and the name of the thread that reads the input.
+    assert 'print(f"padspan_engine: {text}"' in source and 'name="padspan-engine-stdin"' in source
 
 
 def test_no_file_of_the_engine_imports_home_assistant_or_the_integration() -> None:

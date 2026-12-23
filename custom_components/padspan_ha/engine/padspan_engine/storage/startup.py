@@ -11,7 +11,7 @@ Home Assistant's config folder, the engine takes the legacy data once:
     3. It imports the Traceback segments, and it copies the capture sessions.
 
 A second start imports nothing, and no original file changes. The report says
-what each start did, for the engine's `engine/info` answer and for a repair
+what each start did, for the engine's `padspan_engine/info` answer and for a repair
 issue of the bridge.
 """
 from __future__ import annotations

@@ -46,8 +46,8 @@ EXIT_OK = 0
 EXIT_PROTOCOL = 2
 EXIT_LOCKED = 3
 EXIT_DATABASE = 4
-LOCK_NAME = "engine.lock"
-INFO_COMMAND = "engine/info"
+LOCK_NAME = "padspan_engine.lock"
+INFO_COMMAND = "padspan_engine/info"
 READ_SIZE = 65536
 
 
