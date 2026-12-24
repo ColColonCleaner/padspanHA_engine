@@ -37,6 +37,10 @@ over: the commands answer read_failed until a read succeeds. The two that
 write leave a newer PadSpan's file alone (house3d_newer). A write counts only
 once the file reads back as written (save_failed otherwise, with nothing
 changed), and the writes take turns (House3dStore.lock).
+
+The engine's file of the same name (engine/padspan_engine/ws_house3d.py) holds the bodies of house3d_clear and
+house3d_edit. Each of those two handlers here keeps its schema and its access rule, and forwards the command to the
+engine. The read house3d_get stays here whole until the topic `house3d` replaces it.
 """
 
 from __future__ import annotations
@@ -47,25 +51,27 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 
-from .const import DATA_FABRIC, DATA_MODEL, DOMAIN, HOUSE3D_STORE_KEY
-from .house3d_library import carried_over, without_tokens
-from .engine.padspan_engine.house3d_store import (EDIT_SECTIONS, NEWER_MESSAGE, EditError, House3dStore, NewerFile, ReadFailed,
-                            apply_edit, async_get_store, empty, enabled, without_pieces, writable)
-from .licence import hass_addon_allowed
-from .ws_common import admin_if_enhanced_security, _tier_at_least
+from .engine_forward import forward
+from .house3d_library import without_tokens
+from .engine.padspan_engine.house3d_store import House3dStore, ReadFailed, async_get_store, enabled, writable
+# The engine's part of this module (the engine package's ws_house3d.py): the bodies of house3d_clear and house3d_edit,
+# with the codes and the sentences of their refusals. Each name stays importable from here, for this file's own code
+# and for the bridge's other files.
+from .engine.padspan_engine.ws_house3d import (  # noqa: F401
+    MAPS_ORIGINS,
+    NEWER_CODE,
+    OFF_CODE,
+    OFF_MESSAGE,
+    PRO_MESSAGE,
+    READ_CODE,
+    READ_MESSAGE,
+    _heights_back,
+    _maps_edit,
+)
+from .ws_common import admin_if_enhanced_security
 from .quiet_errors import note as _quiet_error
 
 _LOGGER = logging.getLogger(__name__)
-
-OFF_CODE = "house3d_off"
-OFF_MESSAGE = "Live Aboard is off. Turn it on in Settings → Atlas → Live Aboard."
-# Below Pro the 3D house is as if off, whatever the switch says; the message
-# says what would bring it back (editions.js: a gate is never a dead end).
-PRO_MESSAGE = ("Live Aboard (experimental) needs PadSpan Pro. Enter a key in Settings → Features "
-               "→ PadSpan licence, or get one at https://padspan.traks.ca/#pro")
-READ_CODE = "read_failed"
-READ_MESSAGE = "Could not read Live Aboard's file. Nothing was changed; try again."
-NEWER_CODE = "house3d_newer"
 
 
 async def _loaded(hass: HomeAssistant, connection, msg) -> House3dStore | None:
@@ -129,74 +135,11 @@ async def ws_house3d_get(hass: HomeAssistant, connection, msg) -> None:
     connection.send_result(msg["id"], out)
 
 
-# What Advanced map creation (the maps add-on) saves into the 3D house without PadSpan Pro: what a scan's import
-# (live_aboard_import.js: its doors, windows, doorways, furniture and stairs, origin "import"; the stairs read off a
-# plan the same) and a photo read (origin "photo": a piece, or a person's figure) bring. Everything else in the 3D
-# house is PadSpan Pro's.
-MAPS_ORIGINS = ("import", "photo")
-
-
-def _maps_edit(data: dict, msg: dict) -> bool:
-    """Whether a house3d_edit message only saves Advanced map creation's work (MAPS_ORIGINS): openings, and pieces and
-    figures that come from a scan or a photo, or remove one that did. Nothing else is in it."""
-    if set(k for k in (*EDIT_SECTIONS, "heights_set", "rails_chosen") if k in msg) - {"openings", "pieces", "figures"}:
-        return False
-    for section in ("pieces", "figures"):
-        stored = data.get(section) if isinstance(data.get(section), dict) else {}
-        for key, entry in (msg.get(section) or {}).items():
-            was = stored.get(key) if isinstance(stored.get(key), dict) else None
-            if entry is None:
-                if was is not None and was.get("origin") not in MAPS_ORIGINS:
-                    return False
-            elif not isinstance(entry, dict) or entry.get("origin") not in MAPS_ORIGINS \
-                    or (was is not None and was.get("origin") not in MAPS_ORIGINS):
-                return False
-    return True
-
-
 @websocket_api.websocket_command({"type": "padspan_ha/house3d_clear", vol.Optional("only"): vol.In(("pieces",))})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_house3d_clear(hass: HomeAssistant, connection, msg) -> None:
-    furniture = msg.get("only") == "pieces"      # "Remove all furniture": the other sections stay
-    if not enabled(hass):
-        connection.send_error(msg["id"], OFF_CODE, OFF_MESSAGE)
-        return
-    # Removing all furniture undoes a scan's import too: Advanced map creation's as well as Pro's. The whole house, Pro's.
-    if not (_tier_at_least(hass, "pro") or (furniture and hass_addon_allowed(hass, "maps"))):
-        connection.send_error(msg["id"], OFF_CODE, PRO_MESSAGE)
-        return
-    store = await _loaded(hass, connection, msg)
-    if store is None:
-        return
-    async with store.lock:
-        if not writable(store.data):
-            connection.send_error(msg["id"], NEWER_CODE, NEWER_MESSAGE)
-            return
-        from .engine.padspan_engine.house3d_store import async_file_exists  # noqa: PLC0415
-        if (furniture and not store.data["pieces"]) or not await async_file_exists(hass):
-            # Never written, or no furniture to remove: nothing to remove. No
-            # backup (an empty one would push a real safety backup out of the
-            # three kept) and no new file.
-            store.data = {**store.data, "pieces": {}} if furniture else empty()   # a cleared house is a new one (its rails chosen)
-            connection.send_result(msg["id"], {"cleared": True, "backup_id": None})
-            return
-        from .ws_backup import _auto_backup  # noqa: PLC0415
-        backup_id = await _auto_backup(hass, "Before removing all furniture in Live Aboard" if furniture
-                                       else "Before removing everything in Live Aboard", [HOUSE3D_STORE_KEY])
-        if not backup_id:
-            connection.send_error(msg["id"], "backup_failed",
-                                  "Could not take the safety backup — nothing was removed.")
-            return
-        # What this house shared to the library stays: the owner tokens are
-        # the only way to withdraw it (house3d_library.carried_over).
-        # A strip run on a piece stays where it was (without_pieces).
-        if not await store.async_write(without_pieces(store.data) if furniture
-                                       else carried_over(store.data, empty())):
-            connection.send_error(msg["id"], "save_failed",
-                                  "Could not empty Live Aboard's file. Nothing was removed; the safety backup is kept.")
-            return
-        connection.send_result(msg["id"], {"cleared": True, "backup_id": backup_id})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command({
@@ -220,54 +163,7 @@ async def ws_house3d_edit(hass: HomeAssistant, connection, msg) -> None:
     """Save the 3D editor's draft: {openings, lights, devices, pieces, figures, rooms, floors}, each
     {key: entry to set | None to remove}, and heights_set (see above). Returns
     the whole file."""
-    if not enabled(hass):
-        connection.send_error(msg["id"], OFF_CODE, OFF_MESSAGE)
-        return
-    pro = _tier_at_least(hass, "pro")
-    if not pro and not hass_addon_allowed(hass, "maps"):
-        connection.send_error(msg["id"], OFF_CODE, PRO_MESSAGE)
-        return
-    store = await _loaded(hass, connection, msg)
-    if store is None:
-        return
-    # Advanced map creation without Pro saves only its own work (a scan's import, a photo read: _maps_edit).
-    if not pro and not _maps_edit(store.data, msg):
-        connection.send_error(msg["id"], OFF_CODE, PRO_MESSAGE)
-        return
-    if "figures" in msg:                 # FIGURE's lists (house3d_builders), read off the loop
-        from .house3d_builders import async_data  # noqa: PLC0415
-        await async_data(hass)
-    async with store.lock:
-        try:
-            new = apply_edit(store.data, {k: msg[k] for k in (*EDIT_SECTIONS, "rails_chosen") if k in msg})
-        except NewerFile as err:
-            connection.send_error(msg["id"], NEWER_CODE, str(err))
-            return
-        except EditError as err:
-            connection.send_error(msg["id"], "invalid", str(err))
-            return
-        if not await store.async_write(new):
-            connection.send_error(msg["id"], "save_failed", "Could not save Live Aboard. Nothing was changed.")
-            return
-        answer = {"data": without_tokens(store.data), "counts": store.counts()}
-        if "heights_set" in msg:
-            # The file holds them now: only then are they taken off the list.
-            answer["light_heights_gone"] = await _heights_back(hass, msg["heights_set"])
-        connection.send_result(msg["id"], answer)
-
-
-async def _heights_back(hass: HomeAssistant, eids: list[str]) -> list[str]:
-    """Take the devices Live Aboard just wrote a height for in its file off
-    fabric_store's light_heights_gone (one fabric write, only when one was
-    on it); returns the list as it is now."""
-    dom = hass.data.get(DOMAIN, {})
-    fab = getattr(dom.get(DATA_MODEL), "fabric", None) or dom.get(DATA_FABRIC)
-    if fab is None:
-        return []
-    back = sorted(set(eids) & set(fab.light_heights_gone()))
-    if back:
-        await fab.async_spatial_update(file_heights_set=back, op="house3d_heights")
-    return fab.light_heights_gone()
+    await forward(hass, connection, msg)
 
 
 WS_COMMANDS = (ws_house3d_get, ws_house3d_clear, ws_house3d_edit)

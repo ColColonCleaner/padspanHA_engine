@@ -7,8 +7,9 @@
 
 The 3D file's restore, its restore of a file that was absent, a factory reset and a Bright import keep this house's
 submissions and its prefix from the live file (house3d_store.async_restore_data, async_restore_absent). That rule
-reads the 3D file alone, so it moves with the store. The legacy file keeps the rest: the calls to the library's
-server, the checks of a share and the writes of the library section.
+reads the 3D file alone, so it moves with the store. So does the form of the 3D file that a browser may see, with
+no owner token (without_tokens), which the engine's commands of the 3D house send. The legacy file keeps the rest:
+the calls to the library's server, the checks of a share and the writes of the library section.
 """
 from __future__ import annotations
 
@@ -39,3 +40,16 @@ def carried_over(live: Any, into: Any) -> Any:
         return into
     mine = into.get("library") if isinstance(into.get("library"), dict) else {}
     return {**into, "library": {**{k: v for k, v in mine.items() if k not in _CARRIED}, **keep, "pending_shares": []}}
+
+
+def without_tokens(data: Any) -> Any:
+    """The 3D file as a browser may see it (house3d_get, house3d_edit): each
+    submission without its owner token. The token stays in the file; only
+    this house's withdraw and share send it, and only to the library."""
+    lib = data.get("library") if isinstance(data, dict) else None
+    subs = lib.get("submissions") if isinstance(lib, dict) else None
+    if not isinstance(subs, dict):
+        return data
+    return {**data, "library": {**lib, "submissions": {
+        k: {kk: vv for kk, vv in v.items() if kk != "owner_token"} if isinstance(v, dict) else v
+        for k, v in subs.items()}}}

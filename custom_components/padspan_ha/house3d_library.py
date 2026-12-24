@@ -51,8 +51,9 @@ from homeassistant.core import HomeAssistant
 from .build_info import BUILD_VERSION
 from .const import DOMAIN
 # The engine's part of this module (the engine package's house3d_library.py): what a restore of the 3D file keeps of
-# this house's shares. The names stay importable from here.
-from .engine.padspan_engine.house3d_library import _CARRIED, carried_over  # noqa: F401
+# this house's shares, and the 3D file as a browser may see it. The names stay importable from here, for this file's
+# own code and for the bridge's other files.
+from .engine.padspan_engine.house3d_library import _CARRIED, carried_over, without_tokens  # noqa: F401
 from .engine.padspan_engine.house3d_store import House3dStore, writable
 
 _LOGGER = logging.getLogger(__name__)
@@ -431,17 +432,6 @@ def status(data: Any) -> dict[str, Any]:
             "shared": len(lib["submissions"]), "waiting": len(lib["pending_shares"])}
 
 
-def without_tokens(data: Any) -> Any:
-    """The 3D file as a browser may see it (house3d_get, house3d_edit): each
-    submission without its owner token. The token stays in the file; only
-    this house's withdraw and share send it, and only to the library."""
-    lib = data.get("library") if isinstance(data, dict) else None
-    subs = lib.get("submissions") if isinstance(lib, dict) else None
-    if not isinstance(subs, dict):
-        return data
-    return {**data, "library": {**lib, "submissions": {
-        k: {kk: vv for kk, vv in v.items() if kk != "owner_token"} if isinstance(v, dict) else v
-        for k, v in subs.items()}}}
 
 
 async def _write_library(store: House3dStore, change) -> bool:

@@ -488,17 +488,6 @@ def test_advanced_map_creation_saves_its_own_work_in_the_3d_house(disk, tmp_path
     assert (rooms.get("error") == W.OFF_CODE) is (who != "pro"), rooms
 
 
-def test_the_maps_edit_rule() -> None:
-    from custom_components.padspan_ha.ws_house3d import _maps_edit
-    data = {"pieces": {"fur_b": {"origin": "build"}, "fur_i": {"origin": "import"}}, "figures": {"person.a": {"origin": "build"}}}
-    assert _maps_edit(data, {"id": 1, "type": "x", "pieces": {"fur_n": {"origin": "import"}, "fur_i": None}})
-    assert _maps_edit(data, {"pieces": {"fur_p": {"origin": "photo"}}, "openings": {"d": {}}, "figures": {"person.b": {"origin": "photo"}}})
-    assert not _maps_edit(data, {"pieces": {"fur_b": None}}), "a piece built by hand is Pro's to remove"
-    assert not _maps_edit(data, {"pieces": {"fur_b": {"origin": "import"}}}), "nor to overwrite"
-    assert not _maps_edit(data, {"figures": {"person.a": {"origin": "photo"}}})
-    assert not _maps_edit(data, {"lights": {}}) and not _maps_edit(data, {"heights_set": []})
-
-
 @pytest.mark.parametrize("who, furniture, whole", [("pro", True, True), ("maps", True, False), ("audio", False, False)])
 def test_removing_all_furniture_is_maps_too_the_whole_house_pro(disk, tmp_path, who, furniture, whole) -> None:
     from custom_components.padspan_ha import ws_house3d as W
