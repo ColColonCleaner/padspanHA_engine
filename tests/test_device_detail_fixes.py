@@ -2,7 +2,9 @@
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
 """What the 2026-11-02 review of device detail found. See tests/js/device_detail_fixes.mjs
-for the browser's half."""
+for the browser's half.
+
+The case of the command `device_how_known` is in tests/engine/test_ws_objects.py."""
 
 from __future__ import annotations
 
@@ -19,8 +21,7 @@ from custom_components.padspan_ha import ble_enrichment as BE
 from custom_components.padspan_ha import device_detail as DD
 from custom_components.padspan_ha import snapshot_builder as SB
 from custom_components.padspan_ha import telemetry as TM
-from custom_components.padspan_ha import ws_calibration, ws_objects
-from custom_components.padspan_ha.const import DATA_SETTINGS, DOMAIN
+from custom_components.padspan_ha import ws_calibration
 from tests.test_device_detail import _ad, _hex, _obj, house  # noqa: F401  (house is a fixture)
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -147,19 +148,6 @@ async def test_the_build_leaves_them_off(house) -> None:  # noqa: F811
     assert rows[A]["company_name"] == "Apple" and "maker_source" not in rows[A], "the object says it"
     assert "user_label" not in rows[A]["_xref"], "empty"
     assert '"maker_source": null' not in json.dumps(snap, default=str)
-
-
-async def test_the_window_asks_for_how_known(house) -> None:  # noqa: F811
-    house.hass.data[DOMAIN][DATA_SETTINGS].data["apple_auto_classify"] = True
-    out = {}
-    conn = SimpleNamespace(send_result=lambda _i, r: out.update(r))
-    fn = ws_objects.ws_device_how_known
-    fn = getattr(fn, "__wrapped__", fn)
-    res = fn(house.hass, conn, {"id": 1, "object": {"kind": "ble", "company_name": "Apple", "maker_source": "company_id",
-                                                    "manufacturer_data": {"76": FINDMY[1]}}})
-    if res is not None:
-        await res
-    assert out == {"how_known": "Apple, from its company number. AirTag, from its Find My broadcast."}
 
 
 # ── The screens, by their source ────────────────────────────────────────

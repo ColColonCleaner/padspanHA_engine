@@ -6,6 +6,9 @@
 An ignored key loses its pin in metres, its beacon on each plan and its calibration points, in either
 key form, `ble:D0:AF:5A:5A:5A:15` or `D0:AF:5A:5A:5A:15`. An ignored device also takes its Home
 Assistant name for the Ignored devices list (ws_objects.ha_names_by_address).
+
+The case of the Home Assistant name, `test_an_ignored_device_takes_its_home_assistant_name`, is in
+tests/engine/test_ws_objects.py.
 """
 
 from __future__ import annotations
@@ -15,7 +18,6 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from custom_components.padspan_ha import ignored_strip as S
-from custom_components.padspan_ha import ws_objects as W
 from custom_components.padspan_ha.const import DATA_CALIBRATION, DATA_MAPS, DATA_MODEL, DOMAIN
 
 
@@ -121,18 +123,3 @@ def test_settings_set_and_the_start_run_it() -> None:
     assert 'await async_strip_ignored(hass, payload["excluded_objects"])' in ws
     init = (cc / "__init__.py").read_text(encoding="utf-8")
     assert "await async_strip_ignored(hass, _ex)" in init
-
-
-def _dev(did, name, mac, by_user=None):
-    return SimpleNamespace(id=did, name=name, name_by_user=by_user, manufacturer="", model="",
-                           connections={("bluetooth", mac)}, identifiers=set(), config_entries=set())
-
-
-def test_an_ignored_device_takes_its_home_assistant_name() -> None:
-    names = W.ha_names_by_address([
-        _dev("d1", "Climate - Refrigerator Level 1", "d2:b2:5a:5a:5a:18"),
-        _dev("d2", "AA:BB:CC:DD:EE:FF", "AA:BB:CC:DD:EE:FF"),
-        _dev("d3", "Sensor", "11:22:33:44:55:66", by_user="Freezer"),
-    ])
-    assert names == {"D2:B2:5A:5A:5A:18": "Climate - Refrigerator Level 1", "11:22:33:44:55:66": "Freezer"}
-    assert W.stored_name(None, None, "ble:D2:B2:5A:5A:5A:18", names) == "Climate - Refrigerator Level 1"
