@@ -162,17 +162,30 @@ def _release_devices(engine: Engine) -> None:
     held.pop(_DEVICES_ENTITIES, None)
 
 
+MODEL = "model"
+
+
+def _model(engine: Engine, _role: str, _params: dict[str, Any]) -> Entities:
+    """The house model, as the legacy read `model_get` gave it: one entity `model`, with a field for each field of
+    that read. A save of a room, a receiver, a wall or a map's placement changes one field, and the delta holds that
+    field alone."""
+    from .ws_model import model_get  # noqa: PLC0415 - the stores' modules load at the engine's start, not for a topic's table
+
+    return {MODEL: model_get(engine)}
+
+
 TOPICS: dict[str, Callable[[Engine, str, dict[str, Any]], Entities]] = {
     "capture": _capture,
     DEVICES: _devices,
     "lost_and_found": _lost_and_found,
     "maps": _maps,
+    MODEL: _model,
     "movement": _movement,
 }
 # Each topic that only an administrator may read, by the topic table. The bridge checks the rule before it sends a
 # subscribe, and the engine checks it again, because a frame is no proof of the role.
 ADMINISTRATOR_ONLY = ("capture",)
-NOT_YET = ("status", "model", "calibration", "house3d", "settings", "guests", "occupancy", "setup")
+NOT_YET = ("status", "calibration", "house3d", "settings", "guests", "occupancy", "setup")
 # A topic whose state the engine makes, and does not only read from a store. `PREPARE` makes the state: the process
 # awaits it before the first stream's snapshot, and after each poll of the solver while a stream of the topic is
 # open. `RELEASE` drops the state when the topic's last stream closes, so the engine makes nothing for a topic that

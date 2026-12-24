@@ -29,8 +29,9 @@ TAKEN = (*messages.VIEW_LISTS, "receivers", "ripple", "home", "phone_keys", "ale
 
 def take_home(engine: Any, data: dict[str, Any]) -> None:
     """Home Assistant's own settings, from the Init message and from each input of the kind `home`. A key that the
-    message does not hold keeps its value. A time zone that is no zone leaves the clock's zone as it was."""
-    for key in messages.HOME_KEYS:
+    message does not hold keeps its value. A time zone that is no zone leaves the clock's zone as it was. The input
+    `home` can also hold `started_at`, which the Init message does not."""
+    for key in messages.HOME_INPUT_KEYS:
         if key in data:
             engine.home[key] = data[key]
     if "time_zone" in data:
