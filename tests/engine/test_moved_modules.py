@@ -89,7 +89,10 @@ def test_a_legacy_module_is_in_one_place_only_and_each_engine_module_names_no_ha
     in_both = []
     for name in in_engine:
         if (LEGACY_FOLDER / f"{name}.py").exists():
-            assert sides[name]["side"] == "split", f"{name}.py is in the engine package and in the integration's folder"
+            # A file of command handlers has the side `command`: the integration's file keeps each command's schema
+            # and access rule for the bridge, and the engine's file holds the bodies of the commands of the engine's
+            # side (CONVERSION_PLAN.md, section 6).
+            assert sides[name]["side"] in ("split", "command"), f"{name}.py is in the engine package and in the integration's folder"
             # Each file has a logger of its own under the usual name. A logger is no rule and no data.
             shared = (_defined(LEGACY_FOLDER / f"{name}.py") & _defined(PACKAGE / f"{name}.py")) - {"_LOGGER"}
             assert not shared, f"{name}.py holds {sorted(shared)} in the engine package and in the integration's folder"
@@ -98,7 +101,7 @@ def test_a_legacy_module_is_in_one_place_only_and_each_engine_module_names_no_ha
         names = {node.arg for node in ast.walk(tree) if isinstance(node, ast.arg)} | {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
         assert "hass" not in names, f"{name}.py names a hass object"
     assert in_both == ["espresense_mqtt", "onboarding", "perf_sampler", "presence_coordinator", "private_ble_resolver", "settings_store",
-                       "setup_checks", "snapshot_builder", "subzones", "util", "vacuum_run", "ws_common"], "the list of the split modules with a file on each side changed: read each new one"
+                       "setup_checks", "snapshot_builder", "subzones", "util", "vacuum_run", "ws_capture", "ws_common"], "the list of the split modules with a file on each side changed: read each new one"
 
 
 def test_each_import_of_an_engine_module_names_a_file_of_the_engine_package() -> None:

@@ -5,115 +5,23 @@
 """Websocket handlers for RSSI vector capture sessions.
 
 Split out of websocket.py; registration stays there.
+
+The engine's file of the same name (engine/padspan_engine/ws_capture.py) holds the body of each command of the
+engine's side. Each handler here keeps its schema and its access rule, and forwards the command to the engine. The two
+reads that the topic `capture` replaces, and the actions, stay here.
 """
 
 from __future__ import annotations
 
-import logging
 from typing import Any
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
-from .const import DOMAIN, DATA_MODEL, NOT_LOADED_MESSAGE
+from .const import DOMAIN
+from .engine.padspan_engine.ws_capture import CaptureError, _capture_store, async_start_capture
+from .engine_forward import forward
 from .ws_common import _get_settings
-from .telemetry import bump as _bump
-
-_LOGGER = logging.getLogger(__name__)
-
-
-def _capture_store(hass: HomeAssistant):
-    from .const import DATA_CAPTURE
-
-    return hass.data.get(DOMAIN, {}).get(DATA_CAPTURE)
-
-
-class CaptureError(Exception):
-    """A capture request refused: `code` for the websocket's error, the message for a person."""
-
-    def __init__(self, code: str, message: str) -> None:
-        super().__init__(message)
-        self.code = code
-
-
-async def async_start_capture(hass: HomeAssistant, *, minutes: int = 5, label: str = "",
-                              keys: list[str] | None = None, ground_truth: str = "",
-                              include_calibration: bool = False) -> dict[str, Any]:
-    """Open a recording session against the live coordinator state: the panel's Record (ws_capture_start) and the
-    padspan_ha.capture_start action both start a session here (T0389). Raises CaptureError when it cannot."""
-    from .capture_store import build_header
-
-    cap = _capture_store(hass)
-    if not cap:
-        raise CaptureError("no_capture", NOT_LOADED_MESSAGE)
-    if _get_settings(hass).get("rssi_capture_enabled") is not True:
-        raise CaptureError("not_enabled", "Enable RSSI Vector Capture in Settings → Features")
-    # "presence_coordinator", NOT DATA_COORDINATOR — those are two different
-    # objects. DATA_COORDINATOR is the PadSpanCoordinator that drives the
-    # snapshot; the positioning state a capture records (Kalman filters, votes,
-    # scanner geometry) lives on the PresenceCoordinator, which is stored under
-    # its own literal key. Everything else that needs it reads it this way too.
-    coord = hass.data.get(DOMAIN, {}).get("presence_coordinator")
-    if not coord:
-        raise CaptureError("no_coordinator", NOT_LOADED_MESSAGE)
-    if cap.recording:
-        raise CaptureError("already_recording", "A capture session is already running")
-    # The coordinator's poll IS the recorder's clock, so a session started
-    # before the first poll records a header, an end line, and nothing else —
-    # while reporting a healthy scanner count, because that comes from the
-    # fabric rather than from anything having run. Measured after a restart:
-    # a full minute of "recording" with zero frames and no error anywhere.
-    # Refusing is the only answer that tells the truth.
-    if getattr(coord, "data", None) is None:
-        raise CaptureError(
-            "not_polling",
-            "Positioning has not completed its first poll yet — wait a few "
-            "seconds after a restart and try again")
-
-    # Scanner attribution comes from the fabric, which is where the coordinator
-    # reads it from every poll — not from a fresh scan.  A session must be
-    # pinned to what the pipeline is actually running on.  Any radio the fabric
-    # does not know about yet is appended by the first frame's env line.
-    model = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-    s2a, s2f = model.get_scanner_mappings() if model else ({}, {})
-    s2a, s2f = dict(s2a), dict(s2f)
-    srcs = sorted(set(getattr(coord, "_scanner_positions", None) or {}) | set(s2a))
-    rooms = set(model.room_geometry_m()) if model else set()
-
-    # The vote window is derived, not stored — the coordinator recomputes it
-    # every poll from room_change_delay_s against the live poll interval.  The
-    # same derivation here keeps the header honest on frame zero; a mid-session
-    # change to either input still surfaces as a per-frame vw/vt override.
-    poll_s = coord.update_interval.total_seconds() if coord.update_interval else 5.0
-    from .presence_rules import room_change_delay_s  # noqa: PLC0415
-    delay_s = room_change_delay_s(_get_settings(hass))
-    vote_window = max(1, round(delay_s / max(1.0, poll_s)))
-
-    minutes = int(minutes or 5)
-    hdr = build_header(
-        hass, coord,
-        label=label or "",
-        poll_s=poll_s,
-        vote_window=vote_window,
-        vote_threshold=vote_window // 2 + 1,
-        fabric_rooms=rooms,
-        include_calibration=bool(include_calibration),
-    )
-    sid = cap.start_session(
-        hdr,
-        minutes=minutes,
-        label=label or "",
-        keys=[str(k) for k in (keys or [])],
-        followed=set(_get_settings(hass).get("followed_addrs") or []),
-        sources=srcs, source_to_area=s2a, source_to_floor=s2f,
-    )
-    if ground_truth:
-        cap.mark_ground_truth(str(ground_truth))
-    await cap.async_flush()   # the header hits disk before the first frame
-    _LOGGER.info("Capture session %s started (%d min, %d sources)", sid, minutes, len(srcs))
-    _bump(hass, "capture_started")
-    return {"ok": True, "session_id": sid, "ends_ts": cap.status().get("ends_ts"),
-            "minutes": minutes, "sources": len(srcs)}
 
 
 @websocket_api.websocket_command(
@@ -130,15 +38,7 @@ async def async_start_capture(hass: HomeAssistant, *, minutes: int = 5, label: s
 @websocket_api.async_response
 async def ws_capture_start(hass: HomeAssistant, connection, msg) -> None:
     """Open a recording session against the live coordinator state."""
-    try:
-        res = await async_start_capture(
-            hass, minutes=msg.get("minutes") or 5, label=msg.get("label") or "",
-            keys=[str(k) for k in (msg.get("keys") or [])], ground_truth=msg.get("ground_truth") or "",
-            include_calibration=bool(msg.get("include_calibration")))
-    except CaptureError as err:
-        connection.send_error(msg["id"], err.code, str(err))
-        return
-    connection.send_result(msg["id"], res)
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/capture_stop"})
@@ -146,15 +46,7 @@ async def ws_capture_start(hass: HomeAssistant, connection, msg) -> None:
 @websocket_api.async_response
 async def ws_capture_stop(hass: HomeAssistant, connection, msg) -> None:
     """Close the running session.  Idle is an answer, not an error."""
-    cap = _capture_store(hass)
-    if not cap or not cap.recording:
-        connection.send_result(msg["id"], {"ok": False, "error": "Not recording"})
-        return
-    sess = await cap.async_stop("manual")
-    connection.send_result(msg["id"], {
-        "ok": True, "session_id": sess.get("id"), "frames": sess.get("frames"),
-        "bytes": sess.get("bytes"), "stop_reason": sess.get("stop_reason"),
-    })
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/capture_status"})
@@ -189,13 +81,7 @@ async def ws_capture_mark(hass: HomeAssistant, connection, msg) -> None:
     position alongside the room, so a later replay can score metre error and
     not just room accuracy.
     """
-    cap = _capture_store(hass)
-    if not cap or not cap.recording:
-        connection.send_result(msg["id"], {"ok": False, "error": "Not recording"})
-        return
-    cap.mark_ground_truth(str(msg["room"]), [str(k) for k in (msg.get("keys") or [])],
-                          x_m=msg.get("x_m"), y_m=msg.get("y_m"))
-    connection.send_result(msg["id"], {"ok": True, "room": str(msg["room"])})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/capture_list"})
@@ -227,14 +113,7 @@ async def ws_capture_get(hass: HomeAssistant, connection, msg) -> None:
     `limit` asks for.  The 19.5 MB live_snapshot that took a browser down is
     why every bulk read in this file carries a hard response cap.
     """
-    cap = _capture_store(hass)
-    page = await cap.async_read_lines(
-        str(msg["session_id"]), int(msg.get("offset") or 0),
-        int(msg.get("limit") or 2000)) if cap else None
-    if page is None:
-        connection.send_error(msg["id"], "not_found", "No such capture session")
-        return
-    connection.send_result(msg["id"], page)
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -249,9 +128,7 @@ async def ws_capture_delete(hass: HomeAssistant, connection, msg) -> None:
     """Remove one recorded session file by id. Silently reports removed=False
     for an unknown id rather than erroring — the UI list can go stale by one
     entry (another tab deleted it first) without that being a real failure."""
-    cap = _capture_store(hass)
-    removed = await cap.async_delete(str(msg["session_id"])) if cap else False
-    connection.send_result(msg["id"], {"ok": True, "removed": removed})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -280,39 +157,7 @@ async def ws_capture_replay(hass: HomeAssistant, connection, msg) -> None:
     accuracy is unaffected by either pass — see capture_replay's module
     docstring for why position is not re-solved here.
     """
-    from .capture_replay import load_capture, replay, score_replay
-
-    cap = _capture_store(hass)
-    session_id = str(msg["session_id"])
-    meta = cap._meta(session_id) if cap else None
-    if not cap or not meta:
-        connection.send_error(msg["id"], "not_found", "No such capture session")
-        return
-    if meta.get("open"):
-        connection.send_error(msg["id"], "still_recording",
-                              "Stop the session before replaying it")
-        return
-
-    try:
-        header, frames = await hass.async_add_executor_job(
-            load_capture, cap._path(session_id))
-    except (OSError, ValueError) as err:
-        connection.send_error(msg["id"], "load_failed", str(err))
-        return
-    if not frames:
-        connection.send_error(msg["id"], "empty", "This session recorded no frames")
-        return
-
-    result: dict[str, Any] = {"ok": True, "baseline": score_replay(replay(header, frames))}
-
-    overrides = msg.get("settings")
-    if overrides:
-        ab_header = dict(header)
-        ab_header["set"] = {**dict(header.get("set") or {}), **dict(overrides)}
-        result["variant"] = score_replay(replay(ab_header, frames))
-        result["variant_settings"] = ab_header["set"]
-
-    connection.send_result(msg["id"], result)
+    await forward(hass, connection, msg)
 
 
 # ── Actions ──────────────────────────────────────────────────────────────────

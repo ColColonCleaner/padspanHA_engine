@@ -227,6 +227,8 @@ def _whole(node: ast.AST, here: dict[str, str], anywhere: dict[str, set[str]]) -
 
 # System Critics' words (ws_diagnostics.py), shown by Health: these keys of each critic.
 CRITIC_FIELDS = ("title", "message", "action")
+# The exception classes of a refused command, each called as (code, sentence).
+ENGINE_REFUSALS = ("CommandError", "CaptureError")
 
 
 def server_sentences() -> dict[str, Path]:
@@ -246,9 +248,10 @@ def server_sentences() -> dict[str, Path]:
             elif isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) == "refusal" \
                     and node.args:
                 said = _whole(node.args[0], local[p], anywhere)   # const.refusal(template, **values)
-            elif isinstance(node, ast.Call) and getattr(node.func, "id", "") == "CaptureError" and len(node.args) >= 2:
-                # ws_capture.CaptureError(code, message): its message is what ws_capture_start sends with
-                # send_error (T0389).
+            elif isinstance(node, ast.Call) and getattr(node.func, "id", "") in ENGINE_REFUSALS and len(node.args) >= 2:
+                # A refusal of an engine command: CommandError(code, sentence) (the engine package's commands.py),
+                # and ws_capture.CaptureError(code, sentence), which the capture's start raises. The bridge sends
+                # the sentence to the client as the legacy handler sent it with send_error.
                 said = _whole(node.args[1], local[p], anywhere)
             elif p.name == "ws_diagnostics.py" and isinstance(node, ast.Dict):
                 for k, v in zip(node.keys, node.values):
