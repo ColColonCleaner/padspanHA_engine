@@ -11,6 +11,8 @@ features to track there use and success").
 Held here: each list closed (a word not on it is dropped), each event counted where it happens and nowhere else, the
 Install Base and the nightly summary naming every word, and nothing identifying able to ride in any of them: no room, no
 plan, no size in metres, no id. A made-up house only: no real house data.
+
+The count of carry-along's new rule is the engine's, and its two cases are in tests/engine/test_plan_carry_engine.py.
 """
 from __future__ import annotations
 
@@ -26,7 +28,6 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from custom_components.padspan_ha import plan_carry as C
 from custom_components.padspan_ha import scan_correct as S
 from custom_components.padspan_ha import telemetry as T
 from custom_components.padspan_ha import ws_house3d_import as HI
@@ -290,28 +291,6 @@ def test_nothing_is_counted_while_the_report_is_off(monkeypatch, tmp_path, disk)
     assert _apply(h, conn, outline="rectangle")["ok"] is True
     assert _call(S.ws_scan_correct_undo, h, conn, map_id="n1")["ok"] is True
     assert _counters(h) == {}
-
-
-# ═══ carry-along's new rule ════════════════════════════════════════════════════
-
-def test_a_move_that_held_a_receiver_back_is_counted_once(monkeypatch, tmp_path, disk):  # noqa: F811
-    from tests.test_plan_carry import _POSE, _house, _move, _second_plan
-    h, conn, mdl, ms, cal = _house(monkeypatch, tmp_path, disk)
-    _second_plan(mdl, ms)
-    _move(mdl, ms, cal, **_POSE)
-    assert C.carry_plan(h, "n1")["receivers_held"] == 2, "the hall's receiver and the one in no room another plan reaches"
-    assert _call(C.ws_plan_carry_list, h, conn)["plans"] and _ours(h, "plan_carry:") == {}, "listing it is no move"
-    out = _call(C.ws_plan_carry_apply, h, conn, map_id="n1", kinds=["rooms"])
-    assert out["ok"] is True and _ours(h, "plan_carry:") == {"held_back_receivers": 1}, "once a move, whatever was ticked"
-
-
-def test_a_move_with_nothing_held_back_says_nothing_new(monkeypatch, tmp_path, disk):  # noqa: F811
-    from tests.test_plan_carry import _POSE, _house, _move
-    h, conn, mdl, ms, cal = _house(monkeypatch, tmp_path, disk)
-    _move(mdl, ms, cal, **_POSE)
-    assert "receivers_held" not in C.carry_plan(h, "n1")
-    assert _call(C.ws_plan_carry_apply, h, conn, map_id="n1", kinds=["receivers"])["ok"] is True
-    assert _ours(h, "plan_carry:") == {}
 
 
 # ═══ a scan's furniture guessed as boxes ═══════════════════════════════════════

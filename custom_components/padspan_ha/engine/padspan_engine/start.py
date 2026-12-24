@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from . import live_snapshot, migrations, snapshot_builder
+from . import live_snapshot, migrations, plan_carry, snapshot_builder
 from .adaptive_store import AdaptiveStore
 from .bluetooth_live import async_setup_bluetooth_live, get_bluetooth_live
 from .calibration_store import CalibrationStore
@@ -405,6 +405,9 @@ async def start(engine: Engine) -> Started:
             started.failed[key] = f"{type(err).__name__}: {err}"
             continue
         started.ready.append(key)
+    # The model store's note of a moved plan also takes the sub-zones' places (plan_carry.py). The legacy websocket
+    # registration made this call after the stores were made.
+    plan_carry.attach(engine)
     # The forest trains in the background, and only when the positioning setting uses it.
     calibration = held.get(DATA_CALIBRATION)
     if calibration is not None:

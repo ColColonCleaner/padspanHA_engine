@@ -516,8 +516,7 @@ def async_register_websockets(hass: HomeAssistant) -> None:
     from .plan_carry import WS_COMMANDS as _plan_carry_commands
     for _c in _plan_carry_commands:
         websocket_api.async_register_command(hass, _c)
-    from .plan_carry import attach as _plan_carry_attach
-    _plan_carry_attach(hass)
+    # The engine's start gives the model store the sub-zones' places (plan_carry.attach, engine package's start.py).
     # A room scan corrects its room and its plan's scale (scan_correct.py): previewed, done and undone only when asked.
     from .scan_correct import WS_COMMANDS as _scan_correct_commands
     for _c in _scan_correct_commands:

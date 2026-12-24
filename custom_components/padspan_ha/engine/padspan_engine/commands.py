@@ -38,6 +38,7 @@ from typing import Any
 from . import (  # noqa: F401
     area_rename,
     house3d_people,
+    plan_carry,
     setup_checks,
     snapshot_builder,
     ws_adaptive,

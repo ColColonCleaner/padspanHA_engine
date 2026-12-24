@@ -110,7 +110,7 @@ def test_a_legacy_module_is_in_one_place_only_and_each_engine_module_names_no_ha
         names = {node.arg for node in ast.walk(tree) if isinstance(node, ast.arg)} | {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
         assert "hass" not in names, f"{name}.py names a hass object"
     assert set(ONE_GATE_ON_EACH_SIDE) <= set(in_both), "the table of the gates names a module that is not on each side"
-    assert in_both == ["ai_wizard", "area_rename", "espresense_mqtt", "house3d_library", "house3d_people", "licence", "onboarding", "perf_sampler", "presence_coordinator",
+    assert in_both == ["ai_wizard", "area_rename", "espresense_mqtt", "house3d_library", "house3d_people", "licence", "onboarding", "perf_sampler", "plan_carry", "presence_coordinator",
                        "private_ble_resolver", "settings_store", "setup_checks", "snapshot_builder", "starter_house", "subzones", "util", "vacuum_run", "ws_adaptive", "ws_calibration", "ws_capture", "ws_common",
                        "ws_devices", "ws_diagnostics", "ws_floorplan_import", "ws_guests", "ws_house3d", "ws_house3d_import", "ws_objects", "ws_radios", "ws_subzones", "ws_tx_strength"], "the list of the split modules with a file on each side changed: read each new one"
 
