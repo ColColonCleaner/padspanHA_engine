@@ -43,7 +43,7 @@ from .context import Engine
 from .contract import CONTRACT_VERSION, frames, messages
 from .contract.frames import Frame, Kind
 from .lock import EngineLock
-from .storage import startup, stored
+from .storage import snapshots, startup, stored
 
 EXIT_OK = 0
 EXIT_PROTOCOL = 2
@@ -84,10 +84,14 @@ class EngineProcess:
     """The frame loop of one engine process, on an asyncio loop."""
 
     def __init__(self, read: Callable[[], bytes], sink: BinaryIO, heartbeat_s: float = 1.0,
-                 database: sqlite3.Connection | None = None, data_dir: Path | None = None) -> None:
+                 database: sqlite3.Connection | None = None, data_dir: Path | None = None,
+                 snapshot_s: float = snapshots.INTERVAL_S) -> None:
         self._read_piece = read
         self._sink = sink
         self._heartbeat_s = heartbeat_s
+        # The database's snapshots: the time between two looks of the timer, and its task (storage/snapshots.py).
+        self._snapshot_s = snapshot_s
+        self._snapshot_task: asyncio.Task | None = None
         self._database = database
         self._data_dir = data_dir
         self.storage: dict[str, Any] | None = None
@@ -141,6 +145,7 @@ class EngineProcess:
                 "counts": dict(self.counts), "storage": self.storage, "views": self._views(),
                 "started": self.started.as_dict() if self.started is not None else None,
                 "polls": self._polls_told(),
+                "snapshots": self._snapshots().told() if self._snapshots() is not None else None,
                 "model_synced": start.model_synced(self.engine) if self.engine is not None else None,
                 "home": dict(self.engine.home) if self.engine is not None else None,
                 "modules": sorted({name.split(".")[0] for name in sys.modules})}
@@ -227,6 +232,49 @@ class EngineProcess:
         self._sync_model()
         if self.started.solver is not None and self._poll_task is None:
             self._poll_task = asyncio.get_running_loop().create_task(self._poll_loop(), name="padspan-engine-polls")
+        held = self._snapshots()
+        if held is not None and self._snapshot_task is None:
+            imported = bool((self.storage or {}).get("imported"))
+            self._snapshot_task = asyncio.get_running_loop().create_task(self._snapshot_loop(held, imported),
+                                                                         name="padspan-engine-snapshots")
+
+    def _snapshots(self) -> snapshots.Snapshots | None:
+        """The engine's snapshots, which its start made, or None for an engine with no database file."""
+        if self.engine is None:
+            return None
+        return self.engine.data.get(start.DOMAIN, {}).get(start.DATA_SNAPSHOTS)
+
+    async def _snapshot_loop(self, held: snapshots.Snapshots, imported: bool) -> None:
+        """The database's snapshots: one after an import of legacy data, and one at each look of the timer when the
+        engine wrote to the database since the last one. The copy runs on the worker thread."""
+        if imported:
+            await self._snapshot(held, "import")
+        while True:
+            await asyncio.sleep(self._snapshot_s)
+            if held.changed():
+                await self._snapshot(held, "auto")
+
+    async def _snapshot(self, held: snapshots.Snapshots, reason: str) -> None:
+        try:
+            snapshot = await held.take(self.engine, reason)
+        except asyncio.CancelledError:
+            raise
+        except Exception as err:  # noqa: BLE001 - the timer goes on, and the next look tries again
+            log(f"a snapshot of the database stopped: {type(err).__name__}: {err}")
+            return
+        if snapshot is None:
+            log(f"a snapshot of the database failed: {held.failed}")
+
+    async def _stop_snapshots(self) -> None:
+        """At the engine's stop: the timer ends. A copy that runs on the worker thread ends by itself, and its half
+        file goes at the next snapshot."""
+        task, self._snapshot_task = self._snapshot_task, None
+        if task is not None:
+            task.cancel()
+            try:
+                await task
+            except (asyncio.CancelledError, Exception):  # noqa: BLE001 - the engine stops
+                pass
 
     async def _poll_loop(self) -> None:
         """The solver's tick. A poll starts one interval after the poll before it ended, as Home Assistant's base
@@ -355,6 +403,7 @@ class EngineProcess:
             return await self._run_frames()
         finally:
             await self._stop_polls()
+            await self._stop_snapshots()
             if self.engine is not None and self.started is not None:
                 await start.stop(self.engine)
 

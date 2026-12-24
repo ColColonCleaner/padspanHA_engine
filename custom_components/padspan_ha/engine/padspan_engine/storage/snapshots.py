@@ -227,6 +227,11 @@ class Snapshots:
         """The timer's snapshot: one when the database changed, and none when it did not."""
         return await self.take(engine, "auto", now) if self.changed() else None
 
+    def told(self) -> dict:
+        """What the engine's info command gives, from memory, with no read of the folder: the last snapshot of this
+        run, the last fault, and whether the engine wrote since the last snapshot."""
+        return {"last": self.last.name if self.last is not None else None, "failed": self.failed, "changed": self.changed()}
+
     def as_dict(self) -> dict:
         found = list_snapshots(self.folder)
         return {"count": len(found), "bytes": sum(snapshot.size for snapshot in found),
