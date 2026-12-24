@@ -18,6 +18,9 @@ occupancy.
 Ripple support is part of an add-on (ripple.RIPPLE_ADDON) and off by default
 (ripple_enabled): without the add-on, switched off or without Ripple, a house
 reads exactly as before, Ripple's sensors being motion like any other.
+
+Two cases of the occupancy estimate are in the engine's suite, in tests/engine/test_ws_occupancy_engine.py: a line
+and a switch are no motion in the receiver's room, and a Ripple room is motion when HA calls it occupancy.
 """
 
 from __future__ import annotations
@@ -201,15 +204,6 @@ def test_the_switch_is_off_by_default_and_admin_only_in_settings():
 
 # ── the occupancy estimate ──────────────────────────────────────────────────
 
-def test_a_line_and_a_switch_are_not_motion_in_the_receivers_room(monkeypatch):
-    """Someone in the kitchen: Ripple's kitchen room, the living-room switch and its line from the kitchen switch all
-    turn on. Only the kitchen has motion; the living room, where the receiver hangs, has none."""
-    res = _estimate(_occ_hass(monkeypatch))
-    assert res["evidence"]["motion_rooms"] == ["Kitchen"]
-    assert [r["room"] for r in res["rooms"]] == ["Kitchen"]
-    assert [(p["room"], p["via"]) for p in res["people"]] == [("Kitchen", "motion")]
-
-
 @pytest.mark.parametrize("settings", [{}, _addon_key(R.RIPPLE_ADDON), {R.SETTING: True}])
 def test_without_the_add_on_or_switched_off_ripple_is_plain_motion(monkeypatch, settings):
     """Exactly as before: each of Ripple's sensors is motion in the area it sits in."""
@@ -217,14 +211,6 @@ def test_without_the_add_on_or_switched_off_ripple_is_plain_motion(monkeypatch, 
     assert res["evidence"]["motion_rooms"] == ["Kitchen", "Living Room"]
     monkeypatch.setattr(ws_occupancy, "_ripple_kinds", lambda hass: {})
     assert _estimate(_occ_hass(monkeypatch, settings=settings)) == res
-
-
-def test_a_ripple_room_is_motion_even_when_ha_calls_it_occupancy(monkeypatch):
-    """Ripple measures motion, not someone sitting still: a room re-classed as occupancy in HA is still motion
-    (it does not raise the floor of people the way an occupancy sensor does)."""
-    room = _state(RIPPLE_ROOM.entity_id, "on", device_class="occupancy", friendly_name="Ripple - Kitchen Motion")
-    ev = _estimate(_occ_hass(monkeypatch, sensors=[(room, "Kitchen")], entries=[_entry(room, "dev_ripple_kitchen")]))["evidence"]
-    assert ev["occupancy_rooms"] == [] and ev["motion_rooms"] == ["Kitchen"]
 
 
 def test_a_ble_only_house_reads_as_before_and_never_asks_the_registry(monkeypatch):

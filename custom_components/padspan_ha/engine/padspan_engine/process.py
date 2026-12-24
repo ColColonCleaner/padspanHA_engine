@@ -102,6 +102,9 @@ class EngineProcess:
         # same object at the next window means no change, with no comparison.
         self._preparing: dict[int, asyncio.Task] = {}
         self._took: dict[int, Any] = {}
+        # The time (time.monotonic) at which the engine last made the state of each topic of topics.PREPARE. A topic of
+        # topics.PREPARE_EVERY_S gets a new state after a poll only when its interval passed since that time.
+        self._made_at: dict[str, float] = {}
         # What the check of the database did at this start, when the database came back from a snapshot
         # (storage/startup.py). The bridge reads it from the info command, for its repair issue.
         self.recovery = recovery
@@ -575,6 +578,7 @@ class EngineProcess:
             self._preparing.pop(number, None)
             self._resync(number, messages.RESYNC_NOT_READY)
             return
+        self._made_at[request.topic] = time.monotonic()
         self._preparing.pop(number, None)
         self._begin(number, request)
 
@@ -588,13 +592,19 @@ class EngineProcess:
         self._took.pop(number, None)
         if stream is not None and stream.topic in topics.RELEASE and not self._topic_open(stream.topic) and self.engine is not None:
             topics.RELEASE[stream.topic](self.engine)
+            self._made_at.pop(stream.topic, None)
 
     async def _prepare_open_topics(self) -> None:
         """After a poll of the solver: each topic whose state the engine makes, and that has an open stream, gets
-        its new state. A topic with no stream gets none, as the legacy read ran only for a screen that asked."""
+        its new state. A topic with no stream gets none, as the legacy read ran only for a screen that asked. A topic
+        of topics.PREPARE_EVERY_S gets none until its interval passed since the engine last made its state."""
         for topic in sorted({stream.topic for stream in self.streams.values()} & set(topics.PREPARE)):
+            every = topics.PREPARE_EVERY_S.get(topic)
+            if every is not None and topic in self._made_at and time.monotonic() - self._made_at[topic] < every:
+                continue
             try:
                 await topics.PREPARE[topic](self.engine)
+                self._made_at[topic] = time.monotonic()
             except asyncio.CancelledError:
                 raise
             except Exception as err:  # noqa: BLE001 - the tick goes on, and the streams keep the last state

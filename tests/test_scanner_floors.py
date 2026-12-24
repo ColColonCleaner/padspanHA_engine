@@ -29,15 +29,6 @@ def _ad(addr, src, rssi):
     return {"address": addr, "source": src, "rssi": rssi, "manufacturer_data": {76: bytes.fromhex("10050b1c")}}
 
 
-def test_occupancy_drops_a_neighbours_phone_only_when_floors_say_so():
-    nb = "7A:11:22:33:44:55"            # rotating (RPA) address
-    ads = [_ad(nb, "wall", -72), _ad(nb, "door", -74)]
-    same_as_before = OC._phone_candidates(ads, set())
-    assert OC._phone_candidates(ads, set(), {}) == same_as_before and nb in same_as_before
-    # The wall receiver ignores anything weaker than -70: one scanner left, not counted.
-    assert nb not in OC._phone_candidates(ads, set(), {"wall": -70.0})
-
-
 def test_nothing_that_needs_every_reading_reads_the_floors():
     for f in ("snapshot_builder.py", "findmy.py", "forensics_store.py", "calibration_store.py",
               "ws_capture.py", "traceback_store.py", "bluetooth_live.py"):

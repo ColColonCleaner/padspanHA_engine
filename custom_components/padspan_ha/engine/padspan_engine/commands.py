@@ -55,6 +55,7 @@ from . import (  # noqa: F401
     ws_house3d_import,
     ws_model,
     ws_objects,
+    ws_occupancy,
     ws_radios,
     ws_solver,
     ws_subzones,

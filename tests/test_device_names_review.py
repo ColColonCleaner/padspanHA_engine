@@ -1,7 +1,10 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""What the device names review found (2026-11-02), held."""
+"""What the device names review found (2026-11-02), held.
+
+The four cases of section 7, whether the wearable correction moved the estimate, are in the engine's suite, in
+tests/engine/test_ws_occupancy_engine.py."""
 
 from __future__ import annotations
 
@@ -81,35 +84,6 @@ def _wearing(monkeypatch, company, *extra):
     ads = [_occ_ad("4F:49:7F:E7:CD:2B", "s1", -50, company=company), _occ_ad("4F:49:7F:E7:CD:2B", "s2", -60, company=company),
            *extra]
     return _occ_hass(monkeypatch, ads=ads, scanners=SCANNERS)
-
-
-def test_a_watch_on_a_charger_is_one_person_more(monkeypatch) -> None:
-    got = _recorded(monkeypatch)
-    assert _estimate(_wearing(monkeypatch, GARMIN))["total_estimate"] == 1
-    assert got["occ_wear_gain"] == 1 and got["occ_wear_more"] == 1 and "occ_wear_fewer" not in got
-
-
-def test_a_mouse_no_longer_counted_is_one_person_fewer(monkeypatch) -> None:
-    got = _recorded(monkeypatch)
-    assert _estimate(_wearing(monkeypatch, LOGITECH))["total_estimate"] == 0
-    assert got["occ_wear_lost"] == 1 and got["occ_wear_fewer"] == 1 and "occ_wear_more" not in got
-
-
-def test_a_watch_beside_its_owner_s_phone_moves_addresses_but_not_the_estimate(monkeypatch) -> None:
-    got = _recorded(monkeypatch)
-    phone = [_occ_ad("4A:49:7F:E7:CD:2B", "s1", -52, apple="Nearby Info"), _occ_ad("4A:49:7F:E7:CD:2B", "s2", -61, apple="Nearby Info")]
-    assert _estimate(_wearing(monkeypatch, GARMIN, *phone))["total_estimate"] == 1
-    assert got["occ_wear_gain"] == 1 and "occ_wear_more" not in got and "occ_wear_fewer" not in got
-
-
-def test_a_house_it_doesnt_touch_reports_nothing_and_pays_for_nothing(monkeypatch) -> None:
-    got = _recorded(monkeypatch)
-    calls = []
-    real = ws_occupancy._cluster
-    monkeypatch.setattr(ws_occupancy, "_cluster", lambda *a: calls.append(1) or real(*a))
-    phone = [_occ_ad("4A:49:7F:E7:CD:2B", "s1", -52, apple="Nearby Info"), _occ_ad("4A:49:7F:E7:CD:2B", "s2", -61, apple="Nearby Info")]
-    _estimate(_occ_hass(monkeypatch, ads=phone, scanners=SCANNERS))
-    assert not {k for k in got if k.startswith("occ_wear")} and len(calls) == 1
 
 
 # ── 8. `named` isn't PadSpan's own names ──────────────────────────────────────

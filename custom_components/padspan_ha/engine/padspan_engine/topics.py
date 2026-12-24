@@ -262,6 +262,31 @@ def _release_setup(engine: Engine) -> None:
     held.pop(_SETUP_ENTITIES, None)
 
 
+OCCUPANCY = "occupancy"
+_OCCUPANCY_STATE = "_occupancy_state"
+
+
+def _occupancy(engine: Engine, _role: str, _params: dict[str, Any]) -> Entities:
+    """How many people are in the building and in each room: one entity `occupancy`, with the fields of the legacy
+    read `occupancy_estimate`. Each role gets the same fields, as the legacy read gave each user. The state is what
+    the engine's process made last (`PREPARE`), and the function gives the same object until the next one."""
+    made = engine.data.get(DOMAIN, {}).get(_OCCUPANCY_STATE)
+    return made if isinstance(made, dict) else {}
+
+
+async def _prepare_occupancy(engine: Engine) -> None:
+    """The legacy read `occupancy_estimate`. It reads the live advertisements and the views of Home Assistant, and it
+    sends samples to the performance sampler, so it is no read of a store, and the process runs it."""
+    from .ws_occupancy import compute_occupancy_estimate  # noqa: PLC0415
+
+    estimate = await compute_occupancy_estimate(engine)
+    engine.data.setdefault(DOMAIN, {})[_OCCUPANCY_STATE] = {OCCUPANCY: estimate}
+
+
+def _release_occupancy(engine: Engine) -> None:
+    engine.data.get(DOMAIN, {}).pop(_OCCUPANCY_STATE, None)
+
+
 CALIBRATION = "calibration"
 _CALIBRATION_STATE = "_calibration_state"
 # The field of the legacy read that no stream holds: each calibration point with its readings is bulk data, and a
@@ -317,6 +342,7 @@ TOPICS: dict[str, Callable[[Engine, str, dict[str, Any]], Entities]] = {
     "maps": _maps,
     MODEL: _model,
     "movement": _movement,
+    OCCUPANCY: _occupancy,
     SETUP: _setup,
     "status": _status,
 }
@@ -326,15 +352,21 @@ ADMINISTRATOR_ONLY = ("capture",)
 # Each topic whose content differs by the stream's role, by the topic table: each role may read it, and a member's
 # stream holds the fields that the legacy reads gave a member.
 BY_ROLE = (GUESTS, SETUP)
-NOT_YET = ("house3d", "settings", "occupancy")
+NOT_YET = ("house3d", "settings")
 # A topic whose state the engine makes, and does not only read from a store. `PREPARE` makes the state: the process
 # awaits it before the first stream's snapshot, and after each poll of the solver while a stream of the topic is
 # open. `RELEASE` drops the state when the topic's last stream closes, so the engine makes nothing for a topic that
 # no client reads. The state function of such a topic gives the same object until the next `PREPARE`.
 PREPARE: dict[str, Callable[[Engine], Any]] = {
-    CALIBRATION: _prepare_calibration, DEVICES: _prepare_devices, GUESTS: _prepare_guests, SETUP: _prepare_setup}
+    CALIBRATION: _prepare_calibration, DEVICES: _prepare_devices, GUESTS: _prepare_guests, OCCUPANCY: _prepare_occupancy,
+    SETUP: _prepare_setup}
 RELEASE: dict[str, Callable[[Engine], None]] = {
-    CALIBRATION: _release_calibration, DEVICES: _release_devices, GUESTS: _release_guests, SETUP: _release_setup}
+    CALIBRATION: _release_calibration, DEVICES: _release_devices, GUESTS: _release_guests, OCCUPANCY: _release_occupancy,
+    SETUP: _release_setup}
+# A topic whose legacy read a screen repeated at its own interval, with that interval in seconds. After a poll of the
+# solver, such a topic gets a new state only when that many seconds passed since the engine last made it. The first
+# stream of the topic always gets a new state. A topic that is not in the table gets a new state after each poll.
+PREPARE_EVERY_S: dict[str, float] = {OCCUPANCY: 30.0}
 
 
 def state(engine: Engine, topic: str, role: str, params: dict[str, Any] | None = None) -> Entities:

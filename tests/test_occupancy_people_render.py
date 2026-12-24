@@ -9,6 +9,9 @@ Python estimator produces for the pinned house in test_occupancy_people.py,
 clicks through to the modal, saves a headcount, and fails the moment either
 surface prints "undefined", "NaN" or "?". The payload crosses from Python to
 node as JSON, so the two sides cannot drift apart without this failing.
+
+The two cases are in the engine's suite, in tests/engine/test_ws_occupancy_engine.py, with the payload of the
+engine's estimator.
 """
 from __future__ import annotations
 
@@ -43,14 +46,3 @@ def run(tmp_path_factory) -> subprocess.CompletedProcess:
         [_NODE, str(_SCRIPT), str(_VIEWS), str(payload)],
         capture_output=True, text=True, encoding="utf-8", timeout=60,
     )
-
-
-def test_the_card_and_the_tab_say_people_and_never_undefined(run) -> None:
-    if run.returncode != 0:
-        pytest.fail(f"the occupancy surfaces failed when executed:\n{run.stdout}\n{run.stderr[-2000:]}")
-
-
-def test_the_harness_ran_its_cases(run) -> None:
-    lines = [json.loads(ln) for ln in run.stdout.splitlines() if ln.startswith("{")]
-    summary = next((l for l in lines if l.get("summary")), None)
-    assert summary and summary["cases"] >= 20 and summary["failed"] == 0, run.stdout

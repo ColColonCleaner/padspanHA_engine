@@ -20,6 +20,8 @@ Held here:
 - Occupancy counts each such person, and never one who is away;
 - Vacation Mode pauses for them, and not for someone away;
 - nothing else in PadSpan compares a person's state to "home" by itself.
+
+The four cases of Occupancy are in the engine's suite, in tests/engine/test_ws_occupancy_engine.py.
 """
 
 from __future__ import annotations
@@ -104,51 +106,6 @@ _ZONES = [_state(z["entity_id"], "0", **z["attributes"]) for z in _table()["zone
 
 def _house(monkeypatch, persons, trackers=(), objects=None):
     return _hass(monkeypatch, persons=persons, trackers=list(trackers) + _ZONES, objects=objects or {}, scanners=_SCANNERS)
-
-
-def test_occupancy_counts_a_person_whose_state_is_a_padspan_room(monkeypatch) -> None:
-    """Linked to PadSpan's own tracker, as its guide says: the person reads the room."""
-    h = _house(monkeypatch, [_person("person.ann", "Ann", "device_tracker.ann_phone", state="Kitchen")],
-               [_state("device_tracker.ann_phone", "Kitchen", friendly_name="Ann's phone", source_type="bluetooth_le")],
-               {"ble:ann": _obj("ble:ann", "ble", label="Ann's phone", room="Kitchen", linked=["device_tracker.ann_phone"])})
-    res = _estimate(h)
-    assert res["known"] == 1 and res["evidence"]["persons_home"] == ["Ann"]
-    ann = res["people"][0]
-    assert ann["room"] == "Kitchen" and not ann["assumed"]
-
-
-def test_occupancy_counts_unknown_only_while_their_device_is_placed_in_the_house(monkeypatch) -> None:
-    bob = _person("person.bob", "Bob", None, state="unknown")
-    here = {"ble:bob": _obj("ble:bob", "ble", label="Bob", room="Den")}
-    res = _estimate(_house(monkeypatch, [bob], objects=here))
-    assert res["evidence"]["persons_home"] == ["Bob"] and res["people"][0]["room"] == "Den"
-    # Nothing of his heard: not counted. Heard long ago (away): not counted.
-    assert _estimate(_house(monkeypatch, [bob]))["known"] == 0
-    gone = {"ble:bob": _obj("ble:bob", "ble", label="Bob", room="Den", age=4000.0)}
-    assert _estimate(_house(monkeypatch, [bob], objects=gone))["known"] == 0
-    # An HA entity's room (a tracker kept in its area for good) is not PadSpan placing him.
-    cara = _person("person.cara", "Cara", "device_tracker.cara", state="unknown")
-    ent = {"entity:device_tracker.cara": _obj("entity:device_tracker.cara", "entity", room="Den", age=None,
-                                              linked=["device_tracker.cara"])}
-    assert _estimate(_house(monkeypatch, [cara], [_tracker("device_tracker.cara", "Cara")], ent))["known"] == 0
-
-
-def test_occupancy_counts_a_zone_inside_the_home_zone_and_never_one_elsewhere(monkeypatch) -> None:
-    people = [_person("person.eve", "Eve", None, state="Garden"),
-              _person("person.fay", "Fay", None, state="Office"),       # a zone 5 km away; also a room here
-              _person("person.gus", "Gus", None, state="Workshop"),     # crosses the home zone's edge
-              _person("person.hal", "Hal", None, state="not_home"),
-              _person("person.ida", "Ida", None, state="Home")]         # the home zone, by its name
-    res = _estimate(_house(monkeypatch, people))
-    assert sorted(res["evidence"]["persons_home"]) == ["Eve", "Ida"]
-
-
-def test_occupancy_still_counts_home_and_dedupes_a_shared_tracker(monkeypatch) -> None:
-    people = [_person("person.remote", "remote", "device_tracker.pixel", state="Kitchen"),
-              _person("person.pixel", "pixel", "device_tracker.pixel", state="Kitchen"),
-              _person("person.sam", "Sam", "device_tracker.iphone")]
-    res = _estimate(_house(monkeypatch, people, [_tracker("device_tracker.pixel", "Pixel"), _tracker("device_tracker.iphone", "iPhone")]))
-    assert res["known"] == 2
 
 
 # ── Vacation Mode ───────────────────────────────────────────────────────────

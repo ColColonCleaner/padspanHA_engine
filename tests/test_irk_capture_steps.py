@@ -130,36 +130,6 @@ def _phone_obj():
             "name": "Sam's iPhone", "room": "Kitchen"}
 
 
-def test_an_irk_phone_counts_as_the_person_it_was_picked_for():
-    people = [{"name": "Sam", "entity_id": "person.sam", "trackers": set(), "match_names": {"sam"}, "aliases": [],
-               "room": None, "via": "person entity"}]
-    ws_occupancy._irk_phones([_phone_obj()], people, {"person.sam": [f"IRK:{_KEY.upper()}"]})
-    assert len(people) == 1 and people[0]["room"] == "Kitchen" and people[0]["via"] == "Sam's iPhone (IRK)"
-
-
-def test_without_a_pick_the_name_decides_as_before():
-    people = [{"name": "Sam", "entity_id": "person.sam", "trackers": set(), "match_names": {"sam"}, "aliases": [],
-               "room": None, "via": "person entity"}]
-    ws_occupancy._irk_phones([_phone_obj()], people)
-    assert [p["name"] for p in people] == ["Sam", "Sam's iPhone"]
-
-
-def test_the_count_reads_the_picks_from_settings(monkeypatch):
-    h = MagicMock()
-    st = SimpleNamespace(data={"atlas_3d_carries": {"person.sam": [f"irk:{_KEY}"]}})
-    pc = SimpleNamespace(data={f"irk:{_KEY}": {**_phone_obj(), "age_s": 3}})
-    mdl = SimpleNamespace(get_scanner_mappings=lambda: ({"s1": "Kitchen"}, {"s1": "main"}))
-    from custom_components.padspan_ha.const import DATA_MODEL, DATA_SETTINGS, DOMAIN
-    h.data = {DOMAIN: {DATA_SETTINGS: st, DATA_MODEL: mdl, "presence_coordinator": pc}}
-    states = [_person("person.sam", "Sam")]
-    h.states.async_all = lambda domain=None: [s for s in states if domain is None or s.entity_id.startswith(domain + ".")]
-    h.states.get = lambda eid: next((s for s in states if s.entity_id == eid), None)
-    monkeypatch.setattr(ws_occupancy, "get_bluetooth_live", lambda hass: None)
-    monkeypatch.setattr(ws_occupancy, "_entity_area_name", lambda hass, eid: None)
-    res = _run(ws_occupancy.compute_occupancy_estimate(h))
-    assert res["known"] == 1 and res["people"][0]["name"] == "Sam" and res["people"][0]["room"] == "Kitchen"
-
-
 # ── The panel ───────────────────────────────────────────────────────────────
 
 @pytest.fixture(scope="module")
