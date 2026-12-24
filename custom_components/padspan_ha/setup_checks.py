@@ -16,10 +16,12 @@ rooms overlap; Mapping's Edit and Layout name them to the person drawing
 (2026-11-18, padspan_ha/rooms_overlap), by the same rule.
 
 The rules are in the engine package's setup_checks.py. This file keeps the
-three websocket handlers, the read of Home Assistant's states for the phone
-step, and the read of the 3D file's store. The engine's file holds the body
-of `rooms_overlap`: its handler here keeps its schema, and forwards the
-command to the engine.
+three websocket handlers and the read of the 3D file's store. The engine's
+file holds the body of `rooms_overlap`: its handler here keeps its schema, and
+forwards the command to the engine. It also holds the bodies of the two reads
+`setup_tips` and `setup_phones`, which the topic `setup` gives: their handlers
+here call the engine's functions until Phase 3 removes the reads, and the
+handler of `setup_tips` keeps the rule that only an administrator gets a tip.
 """
 
 from __future__ import annotations
@@ -30,9 +32,8 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 
-from .const import DATA_HOUSE3D, DATA_MAPS, DATA_MODEL, DATA_OBJECTS, DATA_SETTINGS, DOMAIN
+from .const import DATA_HOUSE3D, DOMAIN
 from .engine_forward import forward
-from .quiet_errors import note as _quiet_error
 # The engine's part of this module (the engine package's setup_checks.py). Each name stays importable from here,
 # for this file's own code and for the bridge's other files.
 from .engine.padspan_engine.setup_checks import (  # noqa: F401
@@ -51,7 +52,9 @@ from .engine.padspan_engine.setup_checks import (  # noqa: F401
     phones_tracked,
     plans_out_of_shape,
     rooms_overlapping,
+    setup_phones_get,
     setup_tips,
+    setup_tips_get,
     stairs_summary,
 )
 
@@ -74,15 +77,7 @@ async def ws_setup_tips(hass: HomeAssistant, connection, msg) -> None:
     if not (user and getattr(user, "is_admin", False)):
         connection.send_result(msg["id"], {"tips": []})
         return
-    st = hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
-    hidden = set((getattr(st, "data", None) or {}).get("accuracy_tips_hidden") or [])
-    tips = [] if "all" in hidden else [t for t in setup_tips(hass) if t not in hidden]
-    res: dict[str, Any] = {"tips": tips}
-    if "plan_shape" in tips:                    # which plans, for the tip's words and its button
-        dom = hass.data.get(DOMAIN, {})
-        res["plan_shape"] = plans_out_of_shape((getattr(dom.get(DATA_MAPS), "data", None) or {}).get("maps"),
-                                               (getattr(dom.get(DATA_MODEL), "data", None) or {}).get("map_transforms"))
-    connection.send_result(msg["id"], res)
+    connection.send_result(msg["id"], setup_tips_get(hass))
 
 
 @websocket_api.websocket_command({
@@ -104,19 +99,7 @@ async def ws_rooms_overlap(hass: HomeAssistant, connection, msg) -> None:
 async def ws_setup_phones(hass: HomeAssistant, connection, msg) -> None:
     """Setup's "Track your phone or watch" step: the phones and watches PadSpan follows as someone's
     (phones_tracked), {phones: [{name, how}]}. Reads and writes nothing else, so anyone may ask."""
-    dom = hass.data.get(DOMAIN, {})
-    devices: list = []
-    try:
-        from .private_ble_resolver import get_resolver  # noqa: PLC0415
-        devices = (await get_resolver(hass)).get_status().get("devices") or []
-    except Exception:  # noqa: BLE001 — no keys known is the answer a failed read can give
-        _quiet_error("setup_checks:setup_phones")
-    obj = dom.get(DATA_OBJECTS)
-    labels = obj.all() if obj is not None else {}
-    followed = (getattr(dom.get(DATA_SETTINGS), "data", None) or {}).get("followed_addrs") or []
-    sent = [" ".join([str(s.state)] + [str(v) for v in (s.attributes or {}).values()])
-            for s in hass.states.async_all("sensor") if "ble_transmitter" in (s.entity_id or "")]
-    connection.send_result(msg["id"], {"phones": phones_tracked(devices, labels, followed, sent)})
+    connection.send_result(msg["id"], await setup_phones_get(hass))
 
 
 WS_COMMANDS = (ws_setup_tips, ws_rooms_overlap, ws_setup_phones)

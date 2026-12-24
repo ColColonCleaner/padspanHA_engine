@@ -17,11 +17,15 @@ many rooms overlap; Mapping's Edit and Layout name them to the person drawing,
 by the same rule.
 
 The rules work on PadSpan's own model, fabric and map data. The legacy file
-keeps the two reads that the topic `setup` replaces, the read of Home
-Assistant's states for the phone step, and the read of the 3D file's store.
+keeps the handlers of the two reads that the topic `setup` replaces, and the
+read of the 3D file's store.
 
 - rooms_overlap: the body of the legacy websocket handler of the same command
   (commands.py). The legacy file keeps its schema.
+- setup_tips_get / setup_phones_get: the bodies of the two legacy reads that
+  the topic `setup` gives (topics.py). The phone step reads the Companion
+  app's BLE Transmitter sensors from the engine's view of the states. The
+  legacy handlers call the two functions until Phase 3 removes the reads.
 """
 from __future__ import annotations
 
@@ -29,7 +33,7 @@ import math
 from typing import Any
 
 from .command_registry import command, field_of
-from .const import DATA_FABRIC, DATA_MAPS, DATA_MODEL, DOMAIN
+from .const import DATA_FABRIC, DATA_MAPS, DATA_MODEL, DATA_OBJECTS, DATA_SETTINGS, DOMAIN
 from .context import Engine
 from .presence_rules import is_outdoor_floor
 from .quiet_errors import note as _quiet_error
@@ -274,3 +278,41 @@ def phones_tracked(irk_devices: Any, labels: Any, followed: Any, transmitters: A
         name = str((entry.get("label") if isinstance(entry, dict) else "") or key)
         out.setdefault(name.casefold(), {"name": name, "how": "app"})
     return sorted(out.values(), key=lambda p: p["name"].casefold())
+
+
+# ── The two reads that the topic `setup` gives (topics.py) ───────────────────
+# Each function is the body of the legacy read of the same name. The legacy handlers call them until Phase 3
+# removes the reads.
+
+def setup_tips_get(engine: Engine) -> dict[str, Any]:
+    """The accuracy tips for the Overview: {tips: [ids that apply and are not
+    hidden]}, with every tip hidden ("all") none. With the tip `plan_shape`, also the plans that it names. The legacy
+    read gave this to an administrator, who can make the fix, and no tip to anyone else: the topic gives a member's
+    stream none of it."""
+    st = engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+    hidden = set((getattr(st, "data", None) or {}).get("accuracy_tips_hidden") or [])
+    tips = [] if "all" in hidden else [t for t in setup_tips(engine) if t not in hidden]
+    res: dict[str, Any] = {"tips": tips}
+    if "plan_shape" in tips:                    # which plans, for the tip's words and its button
+        dom = engine.data.get(DOMAIN, {})
+        res["plan_shape"] = plans_out_of_shape((getattr(dom.get(DATA_MAPS), "data", None) or {}).get("maps"),
+                                               (getattr(dom.get(DATA_MODEL), "data", None) or {}).get("map_transforms"))
+    return res
+
+
+async def setup_phones_get(engine: Engine) -> dict[str, Any]:
+    """Setup's "Track your phone or watch" step: the phones and watches PadSpan follows as someone's
+    (phones_tracked), {phones: [{name, how}]}. Reads and writes nothing else, so anyone may ask."""
+    dom = engine.data.get(DOMAIN, {})
+    devices: list = []
+    try:
+        from .private_ble_resolver import get_resolver  # noqa: PLC0415
+        devices = (await get_resolver(engine)).get_status().get("devices") or []
+    except Exception:  # noqa: BLE001 — no keys known is the answer a failed read can give
+        _quiet_error("setup_checks:setup_phones")
+    obj = dom.get(DATA_OBJECTS)
+    labels = obj.all() if obj is not None else {}
+    followed = (getattr(dom.get(DATA_SETTINGS), "data", None) or {}).get("followed_addrs") or []
+    sent = [" ".join([str(s.state)] + [str(v) for v in (s.attributes or {}).values()])
+            for s in engine.states.async_all("sensor") if "ble_transmitter" in (s.entity_id or "")]
+    return {"phones": phones_tracked(devices, labels, followed, sent)}

@@ -205,6 +205,48 @@ def _release_guests(engine: Engine) -> None:
     held.pop(_GUESTS_ENTITIES, None)
 
 
+SETUP = "setup"
+_SETUP_WHOLE = "_setup_whole"
+_SETUP_ENTITIES = "_setup_entities"
+# What a member's stream holds, by the topic table: the phones. The tips are for a person who can make the fix.
+SETUP_MEMBER_FIELDS = ("phones",)
+
+
+def _setup(engine: Engine, role: str, _params: dict[str, Any]) -> Entities:
+    """What Setup and the Overview show of the house's readiness: one entity `setup`, with the fields of the two
+    legacy reads `setup_phones` and `setup_tips`. An administrator gets each field: the phones that PadSpan follows
+    as a person's, the accuracy tips that apply, and the plans that the tip `plan_shape` names. A member gets the
+    phones alone, as the legacy read of the tips gave a member none. The state is what the engine's process made
+    last (`PREPARE`), and the function gives the same object for a role until the next one."""
+    held = engine.data.get(DOMAIN, {})
+    whole = held.get(_SETUP_WHOLE)
+    if not isinstance(whole, dict):
+        return {}
+    full = role == ADMINISTRATOR
+    made = held.get(_SETUP_ENTITIES)
+    if made is None or made[0] is not whole:
+        made = held[_SETUP_ENTITIES] = (whole, {})
+    if full not in made[1]:
+        made[1][full] = {SETUP: whole if full else {name: whole[name] for name in SETUP_MEMBER_FIELDS if name in whole}}
+    return made[1][full]
+
+
+async def _prepare_setup(engine: Engine) -> None:
+    """The whole state, as an administrator gets it: the legacy read `setup_tips`, and the legacy read
+    `setup_phones`, which asks the resolver of the phone keys."""
+    from .setup_checks import setup_phones_get, setup_tips_get  # noqa: PLC0415
+
+    whole = setup_tips_get(engine)
+    whole["phones"] = (await setup_phones_get(engine))["phones"]
+    engine.data.setdefault(DOMAIN, {})[_SETUP_WHOLE] = whole
+
+
+def _release_setup(engine: Engine) -> None:
+    held = engine.data.get(DOMAIN, {})
+    held.pop(_SETUP_WHOLE, None)
+    held.pop(_SETUP_ENTITIES, None)
+
+
 MODEL = "model"
 
 
@@ -225,20 +267,21 @@ TOPICS: dict[str, Callable[[Engine, str, dict[str, Any]], Entities]] = {
     "maps": _maps,
     MODEL: _model,
     "movement": _movement,
+    SETUP: _setup,
 }
 # Each topic that only an administrator may read, by the topic table. The bridge checks the rule before it sends a
 # subscribe, and the engine checks it again, because a frame is no proof of the role.
 ADMINISTRATOR_ONLY = ("capture",)
 # Each topic whose content differs by the stream's role, by the topic table: each role may read it, and a member's
 # stream holds the fields that the legacy reads gave a member.
-BY_ROLE = (GUESTS,)
-NOT_YET = ("status", "calibration", "house3d", "settings", "occupancy", "setup")
+BY_ROLE = (GUESTS, SETUP)
+NOT_YET = ("status", "calibration", "house3d", "settings", "occupancy")
 # A topic whose state the engine makes, and does not only read from a store. `PREPARE` makes the state: the process
 # awaits it before the first stream's snapshot, and after each poll of the solver while a stream of the topic is
 # open. `RELEASE` drops the state when the topic's last stream closes, so the engine makes nothing for a topic that
 # no client reads. The state function of such a topic gives the same object until the next `PREPARE`.
-PREPARE: dict[str, Callable[[Engine], Any]] = {DEVICES: _prepare_devices, GUESTS: _prepare_guests}
-RELEASE: dict[str, Callable[[Engine], None]] = {DEVICES: _release_devices, GUESTS: _release_guests}
+PREPARE: dict[str, Callable[[Engine], Any]] = {DEVICES: _prepare_devices, GUESTS: _prepare_guests, SETUP: _prepare_setup}
+RELEASE: dict[str, Callable[[Engine], None]] = {DEVICES: _release_devices, GUESTS: _release_guests, SETUP: _release_setup}
 
 
 def state(engine: Engine, topic: str, role: str, params: dict[str, Any] | None = None) -> Entities:
