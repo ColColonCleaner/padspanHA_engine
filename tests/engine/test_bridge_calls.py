@@ -117,5 +117,6 @@ def test_a_request_with_no_result_in_time_counts_as_not_done_and_a_late_result_i
 
 def test_the_contract_names_each_request_and_its_two_messages() -> None:
     assert {messages.Request, messages.Result} <= set(messages.MESSAGES)
-    assert messages.BRIDGE_REQUESTS == ("guest_notify", "follow_alert", "rule_switch", "alert_move") and messages.REQUEST_TIMEOUT_S == 10.0
+    assert messages.BRIDGE_REQUESTS == ("guest_notify", "follow_alert", "rule_switch", "alert_move", "auto_backup")
+    assert messages.REQUEST_TIMEOUT_S == 10.0 and messages.AUTO_BACKUP_TIMEOUT_S == 60.0
     assert (int(Kind.REQUEST), int(Kind.RESULT)) == (24, 10)

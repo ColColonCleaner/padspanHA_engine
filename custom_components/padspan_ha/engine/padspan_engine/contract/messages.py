@@ -403,9 +403,17 @@ class Result:
 #                  id apart: `old`, `new` and `own`, the new key's own address. The bridge moves the alert in its
 #                  settings by the legacy rule, and the result is true when it moved one. It then sends the input
 #                  `alert_rules` again.
-BRIDGE_REQUESTS = ("guest_notify", "follow_alert", "rule_switch", "alert_move")
+#   auto_backup    the automatic backup before a risky change of an engine command, in PadSpan's own backup list,
+#                  which the bridge holds: `note` (what the list shows), `store_keys` (the legacy name of each store
+#                  that the backup takes), and the legacy options `mark_absent`, `slot`, `exact` and `slot_keep`. The
+#                  bridge takes each named store's part from the engine, writes the backup by the legacy rules, and
+#                  reads it back. The result is the backup's id. A result that is not ok means that no backup is
+#                  there, and the command that asked does not go on.
+BRIDGE_REQUESTS = ("guest_notify", "follow_alert", "rule_switch", "alert_move", "auto_backup")
 # How long the engine waits for a Result. After it, the act counts as not done.
 REQUEST_TIMEOUT_S = 10.0
+# How long the engine waits for the Result of `auto_backup`: the bridge reads stores and writes a file for it.
+AUTO_BACKUP_TIMEOUT_S = 60.0
 
 
 MESSAGES = (Init, Hello, Heartbeat, Command, Reply, Subscribe, Snapshot, Delta, Resync, Batch, Input, SubscribeRequest, Ack, Shutdown,
