@@ -47,39 +47,36 @@ name in ADDONS (and a line in the licence server's and the site's tables).
 
 from __future__ import annotations
 
-import time
 from typing import Any
 
 from .build_info import EDITION, TIER_FLOOR
-from .const import DATA_SETTINGS, DOMAIN, FREE_BASICS_FROM_TS
+from .const import DATA_SETTINGS, DOMAIN
+# The engine's part of this module (the engine package's licence.py). Each name stays importable from here,
+# for this file's own code and for the bridge's other files.
+from .engine.padspan_engine.licence import (  # noqa: F401
+    ADDONS,
+    ADDON_ON_SALE_FROM,
+    NOT_ON_SALE,
+    TIERS,
+    _RANK,
+    _clock,
+    _now,
+    addon_on_sale,
+    addons_on_sale,
+    free_basics,
+    house3d_tier,
+    normalize_addons,
+    normalize_tier,
+    placement_tier,
+    tier_at_least,
+)
 
-TIERS: tuple[str, ...] = ("free", "bright", "pro")
-_RANK = {t: i for i, t in enumerate(TIERS)}
-# The add-ons this PadSpan knows. Sent with every validate (licence_homes.home_params);
-# views/editions.js ADDONS has their words and prices.
-ADDONS: tuple[str, ...] = ("audio", "alarm", "wifi", "climate", "timetravel", "vacation", "looks", "forensics",
-                           "insights", "maps", "lighting", "vacuum", "energy", "c4local")
 # The plan the licence server names an add-on key's answers with. Stored with the key (license_plan) at activation
 # and on every check, so a key whose add-ons this PadSpan doesn't know yet still reads as an add-on key, never Pro.
 ADDON_PLAN = "addons"
 # The licence server's answer status for an add-on key whose add-ons are all newer than this PadSpan: kept as
 # license_home_status, said on the licence card ("This add-on needs a newer PadSpan — update PadSpan."), never Pro.
 NEEDS_UPDATE = "needs_update"
-# Add-ons that go on sale at a moment (the owner, 2026-11-25): "maps" (Advanced map creation) and "vacuum" (Robot
-# vacuum) go on sale with the free basics, December 1 (const.FREE_BASICS_FROM_TS). PadSpan Pro includes them
-# meanwhile; nothing offers them (views/editions.js ADDONS on_sale_from says the same), and a feature that is free
-# today and moves into one stays everyone's until it is on sale (hass_addon_gate), so nobody loses one before it can
-# be bought. Read on every call: an install running across the moment switches by itself.
-ADDON_ON_SALE_FROM: dict[str, int] = {"maps": FREE_BASICS_FROM_TS, "vacuum": FREE_BASICS_FROM_TS}
-# Add-ons not on sale, with no moment yet. Specialty (the owner, 2026-11-25): c4local, OS 2 Local for Control4, a
-# separate integration PadSpan can install (c4local_install.py). One payment for life (no end date: the server's list
-# of running add-ons decides), never in a sale, PadSpan Pro includes it; not on sale until the product is published
-# (views/editions.js on_sale: false says the same). Nothing free moves into it, so its gate is Pro or the add-on
-# (hass_addon_allowed) whether or not it is on sale.
-# Energy (the owner, 2026-11-26): a regular add-on (energy.py), PadSpan Pro includes it; not sold until the owner
-# publishes it (views/editions.js on_sale: false says the same), so nothing offers it. Pro installs and keys holding it
-# use it meanwhile.
-NOT_ON_SALE: tuple[str, ...] = ("c4local", "forensics", "energy")
 # Held back from a Pro trial while not on sale (the owner, 2026-11-26: "Hold it back from trials"): a trial key does not
 # unlock it, a paid Pro key and a key holding it do. Taken out of NOT_ON_SALE, it follows the trial like any add-on.
 HELD_FROM_TRIALS: tuple[str, ...] = ("energy",)
@@ -88,34 +85,14 @@ HELD_FROM_TRIALS: tuple[str, ...] = ("energy",)
 # keeps working and gets the rest. The licence server answers the same way (license/index.php ps_addons).
 ADDON_PART_OF: dict[str, str] = {"forensics": "insights"}
 
-# The clock the moments here are read by (the tests pin it: tests/conftest.py).
-_clock = time.time
 
 
-def _now(now: float | None = None) -> float:
-    """The time a moment is read at: `now` (a Unix time) when given, else the clock."""
-    return _clock() if now is None else float(now)
 
 
-def addon_on_sale(name: str, now: float | None = None) -> bool:
-    """Whether add-on `name` is sold at `now` (a known add-on not in NOT_ON_SALE whose ADDON_ON_SALE_FROM moment, if
-    any, has come)."""
-    return name in ADDONS and name not in NOT_ON_SALE and _now(now) >= ADDON_ON_SALE_FROM.get(name, 0)
 
 
-def addons_on_sale(now: float | None = None) -> list[str]:
-    """Every add-on on sale at `now`, in ADDONS order: the settings payload's addons_on_sale, which the panel's
-    gates read (views/editions.js addonGate), so the panel and this side switch on one clock."""
-    return [a for a in ADDONS if addon_on_sale(a, now)]
 
 
-def normalize_addons(value: Any) -> list[str]:
-    """The add-ons a server answer (or the store) names: known ones only, in
-    ADDONS order. Anything that is not a list of them is none."""
-    if not isinstance(value, (list, tuple)):
-        return []
-    got = {v.strip().lower() for v in value if isinstance(v, str)}
-    return [a for a in ADDONS if a in got]
 
 
 def normalize_addons_until(value: Any) -> dict[str, str]:
@@ -126,10 +103,6 @@ def normalize_addons_until(value: Any) -> dict[str, str]:
     return {a: value[a][:32] for a in ADDONS if isinstance(value.get(a), str) and value[a].strip()}
 
 
-def normalize_tier(value: Any, default: str = "free") -> str:
-    """A tier string the ladder knows, or the default."""
-    t = str(value or "").strip().lower()
-    return t if t in _RANK else default
 
 
 def tier_max(a: str, b: str) -> str:
@@ -179,41 +152,12 @@ def effective_tier(settings: dict[str, Any] | None, key_active: bool, *,
     return tier
 
 
-def tier_at_least(tier: str, want: str) -> bool:
-    return _RANK.get(normalize_tier(tier), 0) >= _RANK.get(normalize_tier(want, "pro"), 0)
 
 
-# ── Features that move down the ladder ──────────────────────────────────────
-# One switch moves three features to the bottom rung at once: exact placement
-# of lights and devices on the Atlas (from bright), the plain full-screen wall
-# mode and the 3D house's basics (both from pro). Nothing else moves with
-# them: fixture shapes, Showcase and the rest of the lighting tier stay at
-# bright; the wall's night dimming, burn-in shift and floor cycling, and the
-# 3D house's furniture, AI features, people figures and editor stay at pro.
-#
-# Still one ladder: each gate asks tier_at_least, only the rung it asks for
-# moves. Off, every rung is where it always was, and the settings payload
-# does not even say the switch exists (ws_common: free_basics only while on).
-# The frontend's mirror is views/editions.js (placementTier, wallTier,
-# house3dTier), which reads settings.free_basics. tests/test_free_basics.py.
-#
-# The switch is a moment (the owner, 2026-11-25): from const.FREE_BASICS_FROM_TS
-# (December 1, 00:00 Pacific) it is on, read on every call, so an install
-# running across the moment switches without a restart, and the panel with the
-# next settings read. tests/test_free_basics_dec1.py.
-def free_basics(now: float | None = None) -> bool:
-    """Whether the free basics are on at `now` (from const.FREE_BASICS_FROM_TS)."""
-    return _now(now) >= FREE_BASICS_FROM_TS
 
 
-def placement_tier() -> str:
-    """The rung exact placement of lights and devices needs."""
-    return "free" if free_basics() else "bright"
 
 
-def house3d_tier() -> str:
-    """The rung the 3D house (Live Aboard) needs to show at all."""
-    return "free" if free_basics() else "pro"
 
 
 def edition() -> str:

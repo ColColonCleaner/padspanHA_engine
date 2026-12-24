@@ -102,20 +102,6 @@ def test_one_moment_in_the_backend_the_panel_and_the_add_ons() -> None:
     assert licence._clock() < _T and not licence.free_basics()
 
 
-def test_the_rungs_and_the_add_ons_on_sale_switch_at_the_moment(monkeypatch) -> None:
-    assert licence.free_basics(_JUST_BEFORE) is False and licence.free_basics(_T) is True
-    for a in licence.ADDONS:
-        # OS 2 Local for Control4 (licence.NOT_ON_SALE) is not on sale at either moment: it has none yet.
-        assert licence.addon_on_sale(a, _JUST_BEFORE) is (a not in ("maps", "vacuum", *licence.NOT_ON_SALE)), a
-        assert licence.addon_on_sale(a, _T) is (a not in licence.NOT_ON_SALE), a
-    _at(monkeypatch, _JUST_BEFORE)
-    assert (licence.placement_tier(), licence.house3d_tier()) == ("bright", "pro")
-    assert "maps" not in licence.addons_on_sale() and "vacuum" not in licence.addons_on_sale()
-    _at(monkeypatch, _T)
-    assert (licence.placement_tier(), licence.house3d_tier()) == ("free", "free")
-    assert licence.addons_on_sale() == [a for a in licence.ADDONS if a not in licence.NOT_ON_SALE]
-
-
 def test_a_running_install_tells_the_panel_with_its_next_settings_read(monkeypatch) -> None:
     """No restart: the same Home Assistant, read just before and at the moment."""
     h = _hass({})

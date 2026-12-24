@@ -21,6 +21,8 @@
   {"test": "test_conversion.py::test_an_existing_install_is_stamped_first_seen_now_and_saved", "why": "the stamp first_seen_ts is a rule of the bridge's settings load (BridgeSettingsLoad in the legacy settings_store.py)"},
   {"test": "test_conversion.py::test_first_seen_is_never_moved_once_set", "why": "the stamp first_seen_ts is a rule of the bridge's settings load (BridgeSettingsLoad in the legacy settings_store.py)"},
   {"test": "test_conversion.py::test_a_bad_first_seen_is_restamped", "why": "the stamp first_seen_ts is a rule of the bridge's settings load (BridgeSettingsLoad in the legacy settings_store.py)"},
-  {"test": "test_other_integration_actions.py::test_radio_area_set_is_left_open_to_the_overview_any_user_sees", "why": "the access rule of radio_area_set is the bridge's: the handler in the legacy ws_radios.py keeps its decorators, and the case reads them"}
+  {"test": "test_other_integration_actions.py::test_radio_area_set_is_left_open_to_the_overview_any_user_sees", "why": "the access rule of radio_area_set is the bridge's: the handler in the legacy ws_radios.py keeps its decorators, and the case reads them"},
+  {"test": "test_licence_tiers.py::test_the_running_gate_reads_the_settings_store", "why": "the bridge's form of the gate hass_tier works the tier out from the licence key in the bridge's store (the legacy licence.py). The engine's form has the same name and reads the input features, and tests/engine/test_licence.py holds it"},
+  {"test": "test_free_basics.py::test_on_live_aboard_never_comes_on_over_a_choice", "why": "the rule free_basics_3d_once is a rule of the bridge's settings load (the legacy settings_store.py), and it asks the bridge's check whether a store's file was written (_store_file_written in the legacy ws_common.py)"}
  ]
 }

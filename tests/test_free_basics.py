@@ -63,15 +63,6 @@ async def _place(mdl, *, pro: bool, **msg):
     return conn
 
 
-# ═══ Off: nothing changed ══════════════════════════════════════════════════════
-
-def test_the_switch_ships_off_and_every_rung_is_where_it_was() -> None:
-    assert licence.free_basics() is False
-    assert licence.placement_tier() == "bright"
-    assert licence.house3d_tier() == "pro"
-    assert licence.TIERS == ("free", "bright", "pro")
-
-
 def test_off_the_settings_payload_does_not_name_the_switch() -> None:
     assert "free_basics" not in ws._get_settings(_settings_hass())
 
@@ -93,16 +84,6 @@ async def test_off_live_aboard_stays_as_stored_and_no_marker_is_written() -> Non
     _, data, saved = await _load({"atlas_3d_enabled": False, "atlas_default_v1_applied": True})
     assert data["atlas_3d_enabled"] is False
     assert "atlas_3d_default_v1_applied" not in data and "atlas_3d_default_v1_applied" not in saved
-
-
-# ═══ On: what moves ════════════════════════════════════════════════════════════
-
-def test_on_placement_and_the_3d_house_move_to_free(free_basics) -> None:
-    assert licence.placement_tier() == "free"
-    assert licence.house3d_tier() == "free"
-    assert licence.tier_at_least("free", licence.placement_tier())
-    # One ladder: nothing else about it changes.
-    assert licence.TIERS == ("free", "bright", "pro")
 
 
 def test_on_the_settings_payload_says_so(free_basics) -> None:

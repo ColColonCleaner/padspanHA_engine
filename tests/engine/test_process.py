@@ -322,14 +322,14 @@ def test_an_input_frame_reaches_its_view_in_the_engine_process(start) -> None:
     child.send(Kind.INPUT, codec.dumps({"kind": "entities", "data": {"entities": [
         {"entity_id": "sensor.hall_proxy_uptime", "device_id": "dev-1"}, {"entity_id": "binary_sensor.den_motion", "area_id": "den"}]}}))
     child.send(Kind.INPUT, codec.dumps({"kind": "ripple", "data": {"kinds": {"binary_sensor.den_motion": "room"}}}))
-    # A kind that no engine module takes yet, a kind that the contract does not hold, and a payload that is no Input.
-    child.send(Kind.INPUT, codec.dumps({"kind": "features", "data": {"pro": False}}))
+    child.send(Kind.INPUT, codec.dumps({"kind": "features", "data": {"tier": "free", "addons": []}}))
+    # A kind that the contract does not hold, and a payload that is no Input.
     child.send(Kind.INPUT, codec.dumps({"kind": "from a newer bridge", "data": {}}))
     child.send(Kind.INPUT, b"{not json")
     child.command(process.INFO_COMMAND, request=2)
     result = child.reply(2).result
     assert result["views"] == {"areas": 2, "floors": 1, "states": 1, "devices": 1, "entities": 2, "config_entries": 0}
-    assert (result["counts"]["inputs"], result["counts"]["not_handled_yet"], result["counts"]["bad_payloads"]) == (5, 2, 1)
+    assert (result["counts"]["inputs"], result["counts"]["not_handled_yet"], result["counts"]["bad_payloads"]) == (6, 1, 1)
     # A later message of a kind is whole: the den is gone.
     child.send(Kind.INPUT, codec.dumps({"kind": "areas", "data": {"areas": [{"id": "hall", "name": "Hall"}]}}))
     child.command(process.INFO_COMMAND, request=3)

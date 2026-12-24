@@ -31,13 +31,6 @@ def test_a_key_with_no_tier_field_is_a_pro_key() -> None:
     assert licence.key_tier({}) == "free"
 
 
-def test_the_ladder_is_strict_and_a_gate_is_one_comparison() -> None:
-    assert licence.tier_at_least("pro", "bright") and licence.tier_at_least("pro", "pro")
-    assert licence.tier_at_least("bright", "bright") and not licence.tier_at_least("bright", "pro")
-    assert not licence.tier_at_least("free", "bright")
-    assert licence.tier_at_least("nonsense", "free")          # unknown reads as free
-
-
 def test_effective_tier_is_max_of_floor_and_key_while_active() -> None:
     pro = {"forensics_license_key": "K", "license_tier": "pro"}
     bright = {"forensics_license_key": "K", "license_tier": "bright"}

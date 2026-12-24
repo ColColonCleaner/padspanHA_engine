@@ -13,6 +13,8 @@
     alert_rules                               the rule of each Follow alert, with no address (alert_rules.py)
     bridge_settings                           the config entry's values, for the holder under the key `coordinator`
                                               (coordinator.py)
+    features                                  which gated features are open: the tier and the add-ons, with no
+                                              licence key (licence.py)
 
 NOT_YET names each kind of the contract that no engine module takes yet. A test
 holds the two lists to the contract's INPUT_KINDS, so a new kind cannot stay
@@ -22,11 +24,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from . import alert_rules, clock, coordinator, ha_views, private_ble_resolver, ripple_kinds
+from . import alert_rules, clock, coordinator, ha_views, licence, private_ble_resolver, ripple_kinds
 from .contract import messages
 
-NOT_YET = ("features",)
-TAKEN = (*messages.VIEW_LISTS, "receivers", "ripple", "home", "phone_keys", "alert_rules", "bridge_settings")
+NOT_YET = ()
+TAKEN = (*messages.VIEW_LISTS, "receivers", "ripple", "home", "phone_keys", "alert_rules", "bridge_settings", "features")
 
 
 def take_home(engine: Any, data: dict[str, Any]) -> None:
@@ -65,5 +67,8 @@ def apply(engine: Any, kind: str, data: dict[str, Any], ingest: Any = None) -> b
         return True
     if kind == "bridge_settings":
         coordinator.take_input(engine, data)
+        return True
+    if kind == "features":
+        licence.take_input(engine, data)
         return True
     return False

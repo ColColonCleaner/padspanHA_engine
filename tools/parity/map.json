@@ -1,10 +1,10 @@
 {
  "counts": {
-  "bridge": 38,
+  "bridge": 36,
   "bridge and client": 87,
   "client": 135,
   "engine": 10,
-  "engine and bridge": 85,
+  "engine and bridge": 87,
   "engine and bridge and client": 209,
   "engine and client": 169,
   "tools": 2
@@ -3140,6 +3140,7 @@
   },
   "P0287": {
    "sides": [
+    "engine",
     "bridge"
    ],
    "views": [],
@@ -3185,6 +3186,7 @@
   },
   "P0293": {
    "sides": [
+    "engine",
     "bridge"
    ],
    "views": [],

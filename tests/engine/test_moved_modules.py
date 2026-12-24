@@ -27,6 +27,10 @@ PACKAGE = ENGINE / "padspan_engine"
 TABLES = REPO / "tools" / "conversion" / "tables"
 # A module that moved with a pure module that imports it. Its one function with a `hass` parameter went.
 MOVED_WITH_ITS_IMPORTER = {"device_tables": "ble_enrichment"}
+# A gate with one name on each side of a split module. The bridge's form works its answer out from the licence key
+# in the bridge's own store. The engine's form reads the bridge's answer from the input `features`, because the
+# engine holds no key. A moved line keeps its call, and a bridge module keeps its own.
+ONE_GATE_ON_EACH_SIDE = {"licence": {"hass_tier", "hass_tier_at_least", "hass_addon_allowed", "hass_addon_gate"}}
 
 IMPORT_EACH = """
 import importlib, json, sys
@@ -97,12 +101,16 @@ def test_a_legacy_module_is_in_one_place_only_and_each_engine_module_names_no_ha
             assert sides[name]["side"] in ("split", "command"), f"{name}.py is in the engine package and in the integration's folder"
             # Each file has a logger of its own under the usual name. A logger is no rule and no data.
             shared = (_defined(LEGACY_FOLDER / f"{name}.py") & _defined(PACKAGE / f"{name}.py")) - {"_LOGGER"}
+            gates = ONE_GATE_ON_EACH_SIDE.get(name, set())
+            assert gates <= shared, f"{name}.py: {sorted(gates - shared)} is in the table of the gates and not in both files"
+            shared -= gates
             assert not shared, f"{name}.py holds {sorted(shared)} in the engine package and in the integration's folder"
             in_both.append(name)
         tree = ast.parse((PACKAGE / f"{name}.py").read_text(encoding="utf-8"))
         names = {node.arg for node in ast.walk(tree) if isinstance(node, ast.arg)} | {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
         assert "hass" not in names, f"{name}.py names a hass object"
-    assert in_both == ["espresense_mqtt", "house3d_library", "onboarding", "perf_sampler", "presence_coordinator", "private_ble_resolver", "settings_store",
+    assert set(ONE_GATE_ON_EACH_SIDE) <= set(in_both), "the table of the gates names a module that is not on each side"
+    assert in_both == ["espresense_mqtt", "house3d_library", "licence", "onboarding", "perf_sampler", "presence_coordinator", "private_ble_resolver", "settings_store",
                        "setup_checks", "snapshot_builder", "starter_house", "subzones", "util", "vacuum_run", "ws_adaptive", "ws_calibration", "ws_capture", "ws_common",
                        "ws_devices", "ws_diagnostics", "ws_guests", "ws_objects", "ws_radios", "ws_tx_strength"], "the list of the split modules with a file on each side changed: read each new one"
 

@@ -24,6 +24,18 @@ def _fresh_quiet_error_counts():
     yield
 
 
+# The day at which the licence's moments are read (licence._clock): before December 1, when the free basics start
+# and two add-ons go on sale. The legacy suite fixed the same day for each test, so a moved test keeps its day. A test
+# of the moment sets the clock itself.
+LICENCE_TODAY_TS = 1796040000.0  # 2026-11-30T12:00:00Z
+
+
+@pytest.fixture(autouse=True)
+def _licence_clock_before_dec1(monkeypatch):
+    from padspan_engine import licence
+    monkeypatch.setattr(licence, "_clock", lambda: LICENCE_TODAY_TS)
+
+
 REPO = Path(__file__).resolve().parents[2]
 UPGRADE_FIXTURE = REPO / "tests_ha" / "upgrade_fixtures" / "v0.38.231.json"
 STORE_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "stores"

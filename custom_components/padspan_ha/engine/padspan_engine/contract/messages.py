@@ -291,6 +291,16 @@ ALERT_RULE_KEYS = ("key", "on_room_change", "on_arrive", "on_depart", "watch_roo
 #   enable_cloud    whether the entry has the cloud hub on
 #   hub_url         the address of the cloud hub, or empty text
 BRIDGE_SETTINGS_KEYS = ("scan_interval", "enable_cloud", "hub_url")
+# The keys of the input of the kind `features`: which gated features are open. The licence key and its state stay
+# in the bridge's own store, and no message of the contract carries the key, its end or its plan. The bridge works
+# the two values out with the legacy rules of licence.py, and the engine's gates read them (the engine's licence.py):
+#   tier     the tier that this install runs at: "free", "bright" or "pro" (the legacy effective_tier)
+#   addons   the name of each add-on that this install may use (the legacy addons_allowed)
+# The bridge sends the kind after INIT and after each change of one of the two values: a change to the key, the
+# daily check of the key, and the end of a key's or an add-on's grace. Until the first message the engine runs at
+# the tier "free" with no add-on. The engine takes a tier that the ladder does not know as "free", and it leaves
+# out an add-on that it does not know.
+FEATURES_KEYS = ("tier", "addons")
 # The keys of the input of the kind `home`: Home Assistant's own settings, as the Init message holds them at the
 # engine's start. The bridge sends the kind when one of them changes.
 HOME_KEYS = ("time_zone", "unit_system", "language", "latitude", "longitude")
