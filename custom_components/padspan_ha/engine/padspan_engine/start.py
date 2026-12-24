@@ -8,7 +8,8 @@ The legacy integration made and loaded its stores in `_ensure_stores` of its
 calls `start` once, after the INIT frame and the import of the legacy data.
 `start` makes each store that the engine package holds, in the legacy order,
 and puts each one into the engine's object table under its legacy key. Then it
-makes the feed and the feed's ingest, which takes the bridge's batches.
+makes the feed and the feed's ingest, which takes the bridge's batches, and
+the solver, whose tick the process runs.
 
 A store that does not load costs no other store its load, as in the legacy
 setup: its error goes to the log and into `Started.failed`.
@@ -38,11 +39,13 @@ from .fabric_store import FabricStore
 from .ingest import Ingest
 from .model_store import ModelStore
 from .object_store import ObjectStore
+from .presence_coordinator import PresenceCoordinator
 from .quiet_errors import note as _quiet_error
 from .settings_store import SettingsStore
 
 _LOGGER = logging.getLogger(__name__)
 FEED = "bluetooth_live"
+SOLVER = "presence_coordinator"
 
 
 @dataclass
@@ -50,6 +53,7 @@ class Started:
     """What `start` made: the feed's ingest, each part that is ready, and each part that failed with its error."""
 
     ingest: Ingest | None = None
+    solver: PresenceCoordinator | None = None
     ready: list[str] = field(default_factory=list)
     failed: dict[str, str] = field(default_factory=dict)
 
@@ -179,4 +183,12 @@ async def start(engine: Engine) -> Started:
         _quiet_error("setup:feeds_bluetooth")
         _LOGGER.error("PadSpan's Bluetooth feed did not start: %s: %s", type(err).__name__, err)
         started.failed[FEED] = f"{type(err).__name__}: {err}"
+    # The solver, under the key that the legacy setup gave it. It runs no poll here: the process starts its tick.
+    try:
+        started.solver = held.get(SOLVER) or PresenceCoordinator(engine)
+        held[SOLVER] = started.solver
+        started.ready.append(SOLVER)
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.error("PadSpan's solver did not start: %s: %s", type(err).__name__, err)
+        started.failed[SOLVER] = f"{type(err).__name__}: {err}"
     return started

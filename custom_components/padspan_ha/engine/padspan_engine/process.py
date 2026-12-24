@@ -9,7 +9,9 @@ stdout. The process:
 - takes the exclusive lock of its data folder, or says that another engine holds it and exits;
 - opens its database in that folder, or says that it does not open and exits with code 4;
 - takes the legacy stores of Home Assistant's config folder into the database once, when INIT names that folder;
-- makes its stores and its Bluetooth feed after that import (start.py), and hands each BATCH to the feed's ingest;
+- makes its stores, its Bluetooth feed and its solver after that import (start.py), and hands each BATCH to the
+  feed's ingest;
+- runs the solver's poll at the solver's interval, as a task of its loop;
 - sends HELLO with the contract version and its epoch, a number that changes at each start;
 - sends HEARTBEAT at a fixed interval;
 - answers each COMMAND with a REPLY on the same request number;
@@ -98,6 +100,9 @@ class EngineProcess:
         self.started: start.Started | None = None
         self.counts = {"unknown_kinds": 0, "not_handled_yet": 0, "bad_payloads": 0, "inputs": 0, "events": 0, "requests": 0,
                        "batches": 0}
+        # The solver's tick: how many polls ran, how many failed, and how long the last one took.
+        self.polls: dict[str, Any] = {"done": 0, "failed": 0, "last_s": None}
+        self._poll_task: asyncio.Task | None = None
 
     def _read(self, loop: asyncio.AbstractEventLoop, inbox: asyncio.Queue) -> None:
         """Runs in its own thread: each piece of stdin goes to the loop's inbox, and None marks its end."""
@@ -133,6 +138,7 @@ class EngineProcess:
                 "uptime_s": round(time.monotonic() - self._started, 3), "init": self.init is not None,
                 "counts": dict(self.counts), "storage": self.storage, "views": self._views(),
                 "started": self.started.as_dict() if self.started is not None else None,
+                "polls": self._polls_told(),
                 "home": dict(self.engine.home) if self.engine is not None else None,
                 "modules": sorted({name.split(".")[0] for name in sys.modules})}
 
@@ -206,6 +212,50 @@ class EngineProcess:
             self.started = start.Started(failed={"start": f"{type(err).__name__}: {err}"})
         for name, reason in self.started.failed.items():
             log(f"{name} did not start: {reason}")
+        if self.started.solver is not None and self._poll_task is None:
+            self._poll_task = asyncio.get_running_loop().create_task(self._poll_loop(), name="padspan-engine-polls")
+
+    async def _poll_loop(self) -> None:
+        """The solver's tick. A poll starts one interval after the poll before it ended, as Home Assistant's base
+        class started the legacy poll. The interval is the solver's own: it takes the setting
+        `presence_poll_interval_s` at each poll. An event that a poll fires wakes the frame loop, which sends it."""
+        solver = self.started.solver
+        while True:
+            began = time.monotonic()
+            try:
+                await solver.async_refresh()
+            except asyncio.CancelledError:
+                raise
+            except Exception as err:  # noqa: BLE001 - the base class logs each other error itself. The tick goes on
+                log(f"a poll of the solver stopped: {type(err).__name__}: {err}")
+            self.polls["done"] += 1
+            self.polls["failed"] += 0 if solver.last_update_success else 1
+            self.polls["last_s"] = round(time.monotonic() - began, 3)
+            interval = solver.update_interval.total_seconds() if solver.update_interval else 5.0
+            await asyncio.sleep(max(1.0, interval))
+
+    def _polls_told(self) -> dict[str, Any]:
+        """The tick's counts for the info command, with how many devices the last result holds."""
+        solver = self.started.solver if self.started is not None else None
+        data = getattr(solver, "data", None)
+        devices = len([key for key in data if not str(key).startswith("__")]) if isinstance(data, dict) else None
+        return {**self.polls, "devices": devices}
+
+    async def _stop_polls(self) -> None:
+        """At the engine's stop: the tick ends, and the solver gives its worker thread back."""
+        task, self._poll_task = self._poll_task, None
+        if task is not None:
+            task.cancel()
+            try:
+                await task
+            except (asyncio.CancelledError, Exception):  # noqa: BLE001 - the engine stops
+                pass
+        solver = self.started.solver if self.started is not None else None
+        if solver is not None:
+            try:
+                solver.shutdown_compute_executor()
+            except Exception as err:  # noqa: BLE001
+                log(f"the solver's worker did not stop: {type(err).__name__}: {err}")
 
     def _send_events(self) -> bool:
         """Each event that an engine rule fired since the last call goes to the bridge, in its order. False when the
@@ -280,7 +330,14 @@ class EngineProcess:
         return True
 
     async def run(self) -> int:
-        """Runs until SHUTDOWN, the end of stdin or a frame that breaks the wire format."""
+        """Runs until SHUTDOWN, the end of stdin or a frame that breaks the wire format. The solver's tick stops with
+        it."""
+        try:
+            return await self._run_frames()
+        finally:
+            await self._stop_polls()
+
+    async def _run_frames(self) -> int:
         inbox: asyncio.Queue[bytes | None] = asyncio.Queue()
         threading.Thread(target=self._read, args=(asyncio.get_running_loop(), inbox), name="padspan-engine-stdin", daemon=True).start()
         if not self._send(Kind.HELLO, messages.Hello(contract_version=CONTRACT_VERSION, epoch=self.epoch, pid=os.getpid())):

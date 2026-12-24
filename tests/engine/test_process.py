@@ -15,6 +15,7 @@ import sqlite3
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -328,7 +329,8 @@ def test_after_init_the_engine_makes_its_stores_and_its_feed_and_a_batch_reaches
     child.send(Kind.BATCH, b"{not json")
     child.command(process.INFO_COMMAND, request=2)
     result = child.reply(2).result
-    assert result["started"] == {"ready": ["settings", "model", "objects", "adaptive", "calibration", "device_registry", "bluetooth_live"],
+    assert result["started"] == {"ready": ["settings", "model", "objects", "adaptive", "calibration", "device_registry", "bluetooth_live",
+                                           "presence_coordinator"],
                                  "failed": {},
                                  "ingest": {"records": 1, "unknown_paths": 0, "content_missing": 0}}
     assert (result["counts"]["batches"], result["counts"]["inputs"], result["counts"]["bad_payloads"]) == (1, 1, 1)
@@ -338,6 +340,36 @@ def test_after_init_the_engine_makes_its_stores_and_its_feed_and_a_batch_reaches
     child.send(Kind.INIT, codec.dumps(messages.to_dict(init)))
     child.command(process.INFO_COMMAND, request=3)
     assert child.reply(3).result["started"]["ingest"]["records"] == 1
+    child.send(Kind.SHUTDOWN)
+    assert child.exit_code() == process.EXIT_OK
+
+
+def test_after_init_the_solver_polls_in_the_engine_process_and_stops_with_it(start, tmp_path) -> None:
+    """The real process: the feed takes a batch, the snapshot build gives the solver its input, and the solver's tick
+    runs a poll. No bridge answers here, so the test reads the tick's counts from the info command."""
+    child = start()
+    child.command(process.INFO_COMMAND, request=1)
+    assert child.reply(1).result["polls"] == {"done": 0, "failed": 0, "last_s": None, "devices": None}
+    (tmp_path / "config" / ".storage").mkdir(parents=True)
+    init = messages.Init(config_dir=str(tmp_path / "config"), data_dir=str(tmp_path / "data"), contract_version=CONTRACT_VERSION)
+    child.send(Kind.INIT, codec.dumps(messages.to_dict(init)))
+    child.send(Kind.INPUT, codec.dumps({"kind": "receivers", "data": {"receivers": [], "callbacks": True, "per_address": False}}))
+    child.send(Kind.BATCH, codec.dumps({"now": 100.0, "wall": 1_790_000_000.0, "records": [
+        [messages.PATH_CALLBACK, "02:00:00:5A:5A:01", "02:00:00:5A:5A:F1", -60, 99.5,
+         {"name": "", "manufacturer_data": {"65535": "0102"}, "service_data": {}, "service_uuids": [], "connectable": False}]]}))
+    polls = {}
+    for request in range(2, 60):
+        child.command(process.INFO_COMMAND, request=request)
+        result = child.reply(request).result
+        polls = result["polls"]
+        # The first poll can run before the batch's frame. The poll after it holds the device that the batch named.
+        if polls["done"] >= 1 and polls["devices"] == 1:
+            break
+        time.sleep(0.25)
+    assert polls["done"] >= 1 and polls["failed"] == 0 and polls["devices"] == 1, child.stderr()
+    assert isinstance(polls["last_s"], float) and result["started"]["ingest"]["records"] == 1
+    assert "presence_coordinator" in result["started"]["ready"] and result["started"]["failed"] == {}
+    assert "homeassistant" not in result["modules"]
     child.send(Kind.SHUTDOWN)
     assert child.exit_code() == process.EXIT_OK
 
