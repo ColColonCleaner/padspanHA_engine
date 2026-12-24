@@ -65,6 +65,8 @@ export interface Reply {
   result?: unknown;
   error?: string;
   code?: string;
+  translation_key?: string;
+  translation_placeholders?: Record<string, unknown>;
 }
 
 /** A request for one stream: a topic for one class and one role, with the topic's parameters. */

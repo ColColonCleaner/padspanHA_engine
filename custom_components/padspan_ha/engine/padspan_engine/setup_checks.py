@@ -17,14 +17,18 @@ many rooms overlap; Mapping's Edit and Layout name them to the person drawing,
 by the same rule.
 
 The rules work on PadSpan's own model, fabric and map data. The legacy file
-keeps the three websocket handlers, the read of Home Assistant's states for the
-phone step, and the read of the 3D file's store.
+keeps the two reads that the topic `setup` replaces, the read of Home
+Assistant's states for the phone step, and the read of the 3D file's store.
+
+- rooms_overlap: the body of the legacy websocket handler of the same command
+  (commands.py). The legacy file keeps its schema.
 """
 from __future__ import annotations
 
 import math
 from typing import Any
 
+from .commands import command, field_of
 from .const import DATA_FABRIC, DATA_MAPS, DATA_MODEL, DOMAIN
 from .context import Engine
 from .presence_rules import is_outdoor_floor
@@ -164,6 +168,17 @@ def overlapping_pairs(geometry: dict[str, Any]) -> list[tuple[str, str]]:
 def rooms_overlapping(geometry: dict[str, Any]) -> int:
     """How many pairs of rooms overlapping_pairs finds: the report's count, never which rooms."""
     return len(overlapping_pairs(geometry))
+
+
+@command("padspan_ha/rooms_overlap")
+async def rooms_overlap(engine: Engine, data: dict[str, Any]) -> dict[str, Any]:
+    """Which rooms are drawn over each other, for Mapping's Edit and Layout
+    (2026-11-18: the report counted them and nobody was told). The outlines
+    sent, one floor's, in metres ({room: [[x, y], ...]}, unsaved drafts
+    included), by the report's own rule (overlapping_pairs): {pairs: [[room,
+    room], ...]}. Reads and writes nothing, so anyone may ask."""
+    geo = {str(r): {"points_m": pts} for r, pts in field_of(data, "rooms", dict).items()}
+    return {"pairs": [list(p) for p in overlapping_pairs(geo)]}
 
 
 def stairs_summary(pieces: Any) -> dict[str, int] | None:

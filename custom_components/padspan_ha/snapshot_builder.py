@@ -5,6 +5,9 @@
 """The live snapshot: one build of every object the system currently sees, cached for a short TTL and shared by every view. This is the largest single piece of PadSpan and it has its own file for that reason.
 
 Split out of websocket.py; registration stays there.
+
+The engine's file of the same name holds the build, and the bodies of the two commands `adverts_held` and
+`objects_held`. Each of their handlers here keeps its schema, and forwards the command to the engine.
 """
 
 from __future__ import annotations
@@ -16,7 +19,6 @@ import asyncio
 from collections import deque
 
 import voluptuous as vol
-import time
 from typing import Any
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, State
@@ -52,6 +54,7 @@ from .beacon_identity import (
     update_address_memory as _update_address_memory,
 )
 from .shared_beacons import async_shared_beacons, async_tell_apart
+from .engine_forward import forward
 
 from .ble_enrichment import apply_address_maker as _apply_address_maker, enrich_object as _enrich_ble_object
 from .device_detail import (
@@ -305,8 +308,7 @@ _LOGGER = logging.getLogger(__name__)
 async def ws_adverts_held(hass: HomeAssistant, connection, msg) -> None:
     """The adverts a big crowd's live update leaves out (held_adverts), for a
     screen that lists adverts, when it opens (panel.js _mergeHeldAds)."""
-    await _live_snapshot(hass)
-    connection.send_result(msg["id"], await _held_adverts_answer(hass, True))
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/objects_held"})
@@ -316,9 +318,7 @@ async def ws_objects_held(hass: HomeAssistant, connection, msg) -> None:
     the screens that list them, when opened (views/held_objects.js). With the
     seconds since their build (built_s_ago), for the panel to age them; the
     panel lists each key once, the live update's first."""
-    await _live_snapshot(hass)
-    answer = await held_objects(hass, True)
-    connection.send_result(msg["id"], {**answer, "built_s_ago": max(0.0, time.time() - (answer.get("now") or time.time()))})
+    await forward(hass, connection, msg)
 
 
 

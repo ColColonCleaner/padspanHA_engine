@@ -17,7 +17,9 @@ rooms overlap; Mapping's Edit and Layout name them to the person drawing
 
 The rules are in the engine package's setup_checks.py. This file keeps the
 three websocket handlers, the read of Home Assistant's states for the phone
-step, and the read of the 3D file's store.
+step, and the read of the 3D file's store. The engine's file holds the body
+of `rooms_overlap`: its handler here keeps its schema, and forwards the
+command to the engine.
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 
 from .const import DATA_HOUSE3D, DATA_MAPS, DATA_MODEL, DATA_OBJECTS, DATA_SETTINGS, DOMAIN
+from .engine_forward import forward
 from .quiet_errors import note as _quiet_error
 # The engine's part of this module (the engine package's setup_checks.py). Each name stays importable from here,
 # for this file's own code and for the bridge's other files.
@@ -93,8 +96,7 @@ async def ws_rooms_overlap(hass: HomeAssistant, connection, msg) -> None:
     sent, one floor's, in metres ({room: [[x, y], ...]}, unsaved drafts
     included), by the report's own rule (overlapping_pairs): {pairs: [[room,
     room], ...]}. Reads and writes nothing, so anyone may ask."""
-    geo = {str(r): {"points_m": pts} for r, pts in msg["rooms"].items()}
-    connection.send_result(msg["id"], {"pairs": [list(p) for p in overlapping_pairs(geo)]})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/setup_phones"})

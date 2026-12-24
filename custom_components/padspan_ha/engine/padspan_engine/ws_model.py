@@ -2,23 +2,28 @@
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
 # See LICENSE file or https://www.gnu.org/licenses/gpl-3.0.html
-"""The house model's read, from the legacy module `websocket.py`.
+"""The house model's read and its two commands, from the legacy module `websocket.py`.
 
 The legacy `websocket.py` registers each command with Home Assistant, which is the bridge's work, and it also holds
 the handlers of the house model. The module table gives that file to the bridge, so the engine has no file of its
-name. This file holds the body of the house model's read.
+name. This file holds the bodies of the house model's handlers.
 
 - model_get: the house model, as the legacy read `padspan_ha/model_get` gave it. The topic `model` gives its result
   (topics.py).
+- model_update / room_height_set: each handler is the body of the legacy websocket handler of the same command
+  (commands.py). The legacy file keeps each command's schema and access rule.
 """
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
-from .const import DATA_FABRIC, DATA_MODEL, DOMAIN
+from .commands import CommandError, command, field_of
+from .const import DATA_FABRIC, DATA_MODEL, DOMAIN, NOT_LOADED_MESSAGE, refusal
 from .context import Engine
 from .ha_views import area_registry
+from .presence_rules import outdoor_kind
 from .quiet_errors import note as _quiet_error
 
 
@@ -101,3 +106,55 @@ def model_get(engine: Engine) -> dict[str, Any]:
         # different maps. There is one number and this is where it comes from.
         "world_gauge": mdl.world_gauge() if mdl else {"m_per_unit": None, "source_map_id": None},
     }
+
+
+@command("padspan_ha/model_update")
+async def model_update(engine: Engine, data: dict[str, Any]) -> dict[str, Any]:
+    """Update room_meta (color, floor assignment). Floors are read-only from HA floor registry."""
+    mdl = engine.data.get(DOMAIN, {}).get(DATA_MODEL)
+    if not mdl:
+        raise CommandError("no_model_store", NOT_LOADED_MESSAGE)
+    return await mdl.async_update(room_meta=data.get("room_meta"))
+
+
+@command("padspan_ha/room_height_set")
+async def room_height_set(engine: Engine, data: dict[str, Any]) -> dict[str, Any]:
+    """Set one room's own height (room_meta[room].height_m) for Live Aboard:
+    a double-height living room, a hall under a mezzanine, on a floor that
+    keeps its normal height. Kept 1.5 m to 30 m (ROOM_HEIGHT_MAX_M); null clears it.
+    Drawing only: positioning reads the floors' heights, never this."""
+    mdl = engine.data.get(DOMAIN, {}).get(DATA_MODEL)
+    if not mdl:
+        raise CommandError("no_model_store", NOT_LOADED_MESSAGE)
+    room = field_of(data, "room")
+    if not any(k in data for k in ("height_m", "floor_raise_m", "surface", "space")):
+        raise CommandError("invalid", "Nothing to change: give a height, a floor raise, a surface or a space.")
+    if data.get("space") is not None:
+        # A room on an Outside floor is outside ground: no kind to choose.
+        geo = (mdl.room_geometry_m() or {}).get(room) or {}
+        floor = geo.get("floor_id") or (mdl.room_meta().get(room) or {}).get("floor_id")
+        if outdoor_kind(room, floor) == "ground":
+            raise CommandError("invalid", **refusal("{room} is on an outdoor floor: it is outside ground.", room=room))
+    out: dict[str, Any] = {"ok": True, "room": room}
+    for key in ("height_m", "floor_raise_m"):
+        v = data.get(key)
+        if v is not None and not math.isfinite(v):
+            raise CommandError("invalid", ("The height must be a number of metres, or empty." if key == "height_m"
+                               else "The floor raise must be a number of metres, or empty."))
+    if "height_m" in data:
+        ok, out["height_m"] = await mdl.async_set_room_height(room, data["height_m"])
+        if not ok:
+            raise CommandError("not_found", **refusal("{room} is not a room on the map.", room=room))
+    if "floor_raise_m" in data:
+        ok, out["floor_raise_m"] = await mdl.async_set_room_raise(room, data["floor_raise_m"])
+        if not ok:
+            raise CommandError("not_found", **refusal("{room} is not a room on the map.", room=room))
+    if "surface" in data:
+        ok, out["surface"] = await mdl.async_set_room_surface(room, data["surface"])
+        if not ok:
+            raise CommandError("not_found", **refusal("{room} is not a room on the map.", room=room))
+    if "space" in data:
+        ok, out["space"] = await mdl.async_set_room_space(room, data["space"])
+        if not ok:
+            raise CommandError("not_found", **refusal("{room} is not a room on the map.", room=room))
+    return out

@@ -19,6 +19,9 @@ here:
 - positioning never reads it: the floors' elevations are what they were.
 
 The rule that the house model's read hands over room_meta (ws_model.model_get) is in tests/engine/test_room_height.py.
+The engine holds the body of room_height_set, so that file also holds the cases of the handler: a height set and
+cleared, a drawn room with no entry, each refusal, and a split level. This file keeps the command's schema, which
+stays with the bridge, and the backup case.
 """
 
 from __future__ import annotations
@@ -34,7 +37,7 @@ import voluptuous as vol
 
 from custom_components.padspan_ha.const import DATA_FABRIC, DATA_MODEL, DATA_SETTINGS, DOMAIN, MAPS_STORE_KEY, MODEL_STORE_KEY
 from custom_components.padspan_ha.fabric_store import FabricStore
-from custom_components.padspan_ha.model_store import ROOM_HEIGHT_MAX_M, ModelStore, room_height
+from custom_components.padspan_ha.model_store import ModelStore
 from custom_components.padspan_ha.websocket import ws_room_height_set
 
 
@@ -81,14 +84,6 @@ def _wire(msg):
         {"id": 1, "type": "padspan_ha/room_height_set", **msg})
 
 
-def _call(h, msg):
-    conn = MagicMock()
-    _run(ws_room_height_set(h, conn, _wire(msg)))
-    if conn.send_error.called:
-        return {"error": conn.send_error.call_args[0][1]}
-    return conn.send_result.call_args[0][1]
-
-
 # ═══ room_height_set ═════════════════════════════════════════════════════════
 
 def test_the_schema_takes_a_number_or_null_and_nothing_else() -> None:
@@ -100,33 +95,10 @@ def test_the_schema_takes_a_number_or_null_and_nothing_else() -> None:
             _wire(bad)
 
 
-def test_set_and_clear_a_rooms_height() -> None:
-    mdl = _mdl()
-    h = _hass(mdl)
-    assert _call(h, {"room": "Kitchen", "height_m": 5.6}) == {"ok": True, "room": "Kitchen", "height_m": 5.6}
-    assert mdl.room_meta()["Kitchen"] == {"floor_id": "g", "color": "#112233", "height_m": 5.6}
-    assert mdl.store.async_save.await_count == 1
-    assert _call(h, {"room": "Kitchen", "height_m": None})["height_m"] is None
-    assert mdl.room_meta()["Kitchen"] == {"floor_id": "g", "color": "#112233"}, "cleared: the floor's again"
-
-
-def test_a_drawn_room_with_no_meta_gets_one_on_its_fabric_floor() -> None:
-    mdl = _mdl()
-    h = _hass(mdl)
-    assert _call(h, {"room": "Gallery", "height_m": None}) == {"ok": True, "room": "Gallery", "height_m": None}
-    assert "Gallery" not in mdl.room_meta() and not mdl.store.async_save.await_count, "clearing nothing writes nothing"
-    assert _call(h, {"room": "Gallery", "height_m": 99999})["height_m"] == ROOM_HEIGHT_MAX_M
-    meta = mdl.room_meta()["Gallery"]
-    assert meta["floor_id"] == "u" and meta["height_m"] == ROOM_HEIGHT_MAX_M and meta["color"].startswith("#")
-
-
-def test_a_room_not_on_the_map_and_a_nan_are_refused() -> None:
-    mdl = _mdl()
-    h = _hass(mdl)
-    before = copy.deepcopy(mdl.data)
-    assert _call(h, {"room": "Nowhere", "height_m": 3.0}) == {"error": "not_found"}
-    assert _call(h, {"room": "Kitchen", "height_m": "nan"}) == {"error": "invalid"}
-    assert mdl.data == before and not mdl.store.async_save.await_count
+def test_the_schema_passes_a_nan_which_the_engines_handler_refuses() -> None:
+    """The schema coerces the text "nan" to the float, and the engine's handler refuses it
+    (tests/engine/test_room_height.py)."""
+    assert math.isnan(_wire({"room": "Kitchen", "height_m": "nan"})["height_m"])
 
 
 def test_a_backup_and_its_restore_keep_it(monkeypatch) -> None:
@@ -136,7 +108,7 @@ def test_a_backup_and_its_restore_keep_it(monkeypatch) -> None:
     mdl = _mdl()
     h = _hass(mdl)
     h.async_add_executor_job = AsyncMock(return_value=False)
-    assert _call(h, {"room": "Kitchen", "height_m": 5.6})["ok"]
+    assert _run(mdl.async_set_room_height("Kitchen", 5.6))[0]
     saved = {}
 
     class _St:
@@ -154,7 +126,7 @@ def test_a_backup_and_its_restore_keep_it(monkeypatch) -> None:
     _run(ws_backup.ws_store_backup_create(h, MagicMock(), {"id": 1}))
     bk = box["backups"][-1]
     assert bk["stores"][MODEL_STORE_KEY]["room_meta"]["Kitchen"]["height_m"] == 5.6
-    assert _call(h, {"room": "Kitchen", "height_m": None})["ok"]
+    assert _run(mdl.async_set_room_height("Kitchen", None))[0]
     assert "height_m" not in mdl.room_meta()["Kitchen"]
     # Model with Maps (a restore refuses one without the other: map placements).
     keys = [MODEL_STORE_KEY] + ([MAPS_STORE_KEY] if MAPS_STORE_KEY in bk["stores"] else [])
@@ -163,21 +135,3 @@ def test_a_backup_and_its_restore_keep_it(monkeypatch) -> None:
     assert not conn.send_error.called, conn.send_error.call_args
     assert saved[MODEL_STORE_KEY]["room_meta"]["Kitchen"]["height_m"] == 5.6
     assert mdl.room_meta()["Kitchen"]["height_m"] == 5.6, "in memory too"
-
-
-
-# ── a split level (0.38.190) ──────────────────────────────────────────────────
-
-def test_a_room_raised_above_its_floor_is_kept_beside_its_height_and_cleared_by_null() -> None:
-    mdl = _mdl()
-    h = _hass(mdl)
-    assert _call(h, {"room": "Living"}) == {"error": "invalid"}, "neither a height nor a raise"
-    assert _call(h, {"room": "Kitchen", "floor_raise_m": 0.75}) == {"ok": True, "room": "Kitchen", "floor_raise_m": 0.75}
-    assert mdl.room_meta()["Kitchen"]["floor_raise_m"] == 0.75
-    out = _call(h, {"room": "Kitchen", "height_m": 2.6})
-    assert out["height_m"] == 2.6 and mdl.room_meta()["Kitchen"]["floor_raise_m"] == 0.75, "a height leaves the raise alone"
-    assert _call(h, {"room": "Kitchen", "floor_raise_m": 9})["floor_raise_m"] == 3.0
-    assert _call(h, {"room": "Kitchen", "floor_raise_m": -0.45})["floor_raise_m"] == -0.45, "a step-down room"
-    assert _call(h, {"room": "Kitchen", "floor_raise_m": -4})["floor_raise_m"] == -1.5
-    assert _call(h, {"room": "Kitchen", "floor_raise_m": -0.01})["floor_raise_m"] is None, "under 5 cm is level"
-    assert "floor_raise_m" not in mdl.room_meta()["Kitchen"]

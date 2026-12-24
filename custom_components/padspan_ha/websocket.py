@@ -35,26 +35,27 @@ registers everything (async_register_websockets), so the panel sees one API.
 
 Every moved name is imported back here, so `from .websocket import ws_x`
 still works for tests and callers.
+
+The engine package holds the body of each command of the engine's side that this file's handlers name:
+`model_update` and `room_height_set` in its ws_model.py, `suspend_databases` and `unsuspend_databases` in its
+ws_solver.py, and `lost_and_found_forget` in its commands.py. Each of their handlers here keeps its schema and its
+access rule, and forwards the command to the engine.
 """
 
 
 import logging
-import math
 
 import voluptuous as vol
-from typing import Any
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import area_registry
 
 from .ws_common import admin_if_enhanced_security, shallow, ROOMS_MAX
+from .engine_forward import forward
 from .const import (
-    refusal,
-    NOT_LOADED_MESSAGE,
     DOMAIN,
     VERSION,
     DATA_SETTINGS,
-    DATA_MODEL,
     DATA_FABRIC,
     DATA_OBJECTS,
     DATA_MOVEMENT,
@@ -62,7 +63,7 @@ from .const import (
 )
 from .build_info import ASSET_ID, BUILD_ID, BUILD_VERSION
 from .model_store import ROOM_SURFACES
-from .presence_rules import ROOM_SPACES, outdoor_kind
+from .presence_rules import ROOM_SPACES
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -678,12 +679,7 @@ async def ws_model_get(hass: HomeAssistant, connection, msg) -> None:
 @admin_if_enhanced_security
 async def ws_model_update(hass: HomeAssistant, connection, msg) -> None:
     """Update room_meta (color, floor assignment). Floors are read-only from HA floor registry."""
-    mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-    if not mdl:
-        connection.send_error(msg["id"], "no_model_store", NOT_LOADED_MESSAGE)
-        return
-    updated = await mdl.async_update(room_meta=msg.get("room_meta"))
-    connection.send_result(msg["id"], updated)
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -707,48 +703,7 @@ async def ws_room_height_set(hass: HomeAssistant, connection, msg) -> None:
     a double-height living room, a hall under a mezzanine, on a floor that
     keeps its normal height. Kept 1.5 m to 30 m (ROOM_HEIGHT_MAX_M); null clears it.
     Drawing only: positioning reads the floors' heights, never this."""
-    mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-    if not mdl:
-        connection.send_error(msg["id"], "no_model_store", NOT_LOADED_MESSAGE)
-        return
-    if not any(k in msg for k in ("height_m", "floor_raise_m", "surface", "space")):
-        connection.send_error(msg["id"], "invalid", "Nothing to change: give a height, a floor raise, a surface or a space.")
-        return
-    if msg.get("space") is not None:
-        # A room on an Outside floor is outside ground: no kind to choose.
-        geo = (mdl.room_geometry_m() or {}).get(msg["room"]) or {}
-        floor = geo.get("floor_id") or (mdl.room_meta().get(msg["room"]) or {}).get("floor_id")
-        if outdoor_kind(msg["room"], floor) == "ground":
-            connection.send_error(msg["id"], "invalid", **refusal("{room} is on an outdoor floor: it is outside ground.", room=msg["room"]))
-            return
-    out: dict[str, Any] = {"ok": True, "room": msg["room"]}
-    for key in ("height_m", "floor_raise_m"):
-        v = msg.get(key)
-        if v is not None and not math.isfinite(v):
-            connection.send_error(msg["id"], "invalid", ("The height must be a number of metres, or empty." if key == "height_m"
-                                  else "The floor raise must be a number of metres, or empty."))
-            return
-    if "height_m" in msg:
-        ok, out["height_m"] = await mdl.async_set_room_height(msg["room"], msg["height_m"])
-        if not ok:
-            connection.send_error(msg["id"], "not_found", **refusal("{room} is not a room on the map.", room=msg["room"]))
-            return
-    if "floor_raise_m" in msg:
-        ok, out["floor_raise_m"] = await mdl.async_set_room_raise(msg["room"], msg["floor_raise_m"])
-        if not ok:
-            connection.send_error(msg["id"], "not_found", **refusal("{room} is not a room on the map.", room=msg["room"]))
-            return
-    if "surface" in msg:
-        ok, out["surface"] = await mdl.async_set_room_surface(msg["room"], msg["surface"])
-        if not ok:
-            connection.send_error(msg["id"], "not_found", **refusal("{room} is not a room on the map.", room=msg["room"]))
-            return
-    if "space" in msg:
-        ok, out["space"] = await mdl.async_set_room_space(msg["room"], msg["space"])
-        if not ok:
-            connection.send_error(msg["id"], "not_found", **refusal("{room} is not a room on the map.", room=msg["room"]))
-            return
-    connection.send_result(msg["id"], out)
+    await forward(hass, connection, msg)
 
 
 # ── Settings Helpers ───────────────────────────────────────────────────────────
@@ -856,11 +811,7 @@ async def ws_lost_and_found_get(hass: HomeAssistant, connection, msg) -> None:
 @admin_if_enhanced_security
 async def ws_lost_and_found_forget(hass: HomeAssistant, connection, msg) -> None:
     """Explicitly clear one object's lost-and-found record."""
-    from .const import DATA_LOST_AND_FOUND
-    lf = hass.data.get(DOMAIN, {}).get(DATA_LOST_AND_FOUND)
-    if lf:
-        await lf.forget(msg["key"])
-    connection.send_result(msg["id"], {"ok": True})
+    await forward(hass, connection, msg)
 
 
 # Traceback playback
@@ -1032,13 +983,7 @@ async def ws_flood_reset(hass: HomeAssistant, connection, msg) -> None:
 @admin_if_enhanced_security
 async def ws_suspend_databases(hass: HomeAssistant, connection, msg) -> None:
     """Suspend all learned databases — raw radio + spatial centroid only."""
-    coord = hass.data.get(DOMAIN, {}).get("presence_coordinator")
-    minutes = msg.get("minutes", 60)
-    if coord:
-        coord.suspend_databases(minutes)
-        connection.send_result(msg["id"], {"ok": True, "minutes": minutes, "suspended": True})
-    else:
-        connection.send_result(msg["id"], {"ok": False, "error": "Coordinator not ready"})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/unsuspend_databases"})
@@ -1046,12 +991,7 @@ async def ws_suspend_databases(hass: HomeAssistant, connection, msg) -> None:
 @admin_if_enhanced_security
 async def ws_unsuspend_databases(hass: HomeAssistant, connection, msg) -> None:
     """End database suspension early — resume full pipeline."""
-    coord = hass.data.get(DOMAIN, {}).get("presence_coordinator")
-    if coord:
-        coord.unsuspend_databases()
-        connection.send_result(msg["id"], {"ok": True, "suspended": False})
-    else:
-        connection.send_result(msg["id"], {"ok": False, "error": "Coordinator not ready"})
+    await forward(hass, connection, msg)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

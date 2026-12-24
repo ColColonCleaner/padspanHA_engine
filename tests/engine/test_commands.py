@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from padspan_engine import codec, commands
-from padspan_engine.const import DATA_LOST_AND_FOUND, DOMAIN
+from padspan_engine.const import DATA_LOST_AND_FOUND, DOMAIN, refusal
 from padspan_engine.context import Engine
 from padspan_engine.contract import CONTRACT_VERSION, frames, messages
 from padspan_engine.contract.frames import Frame, Kind
@@ -65,6 +65,17 @@ async def test_a_reply_holds_the_result_or_the_refusal_or_the_fault_and_the_engi
         ok=False, error="the engine has no command padspan_ha/no_such_command", code="unknown_command")
     # A refusal keeps the legacy code and the legacy sentence.
     assert await commands.run(engine, "padspan_ha/example_refuses", {}) == messages.Reply(ok=False, error="No such session.", code="not_found")
+
+    # A refusal with a value keeps the sentence's template and its values, as the legacy handler gave them to Home
+    # Assistant's send_error, so a client says the sentence in its own language.
+    async def refuses_a_room(_engine, _data):
+        raise commands.CommandError("not_found", **refusal("{room} is not a room on the map.", room="Loft"))
+
+    monkeypatch.setitem(commands.COMMANDS, "padspan_ha/example_refuses_a_room", refuses_a_room)
+    named = await commands.run(engine, "padspan_ha/example_refuses_a_room", {})
+    assert named == messages.Reply(ok=False, error="Loft is not a room on the map.", code="not_found",
+                                   translation_key="{room} is not a room on the map.", translation_placeholders={"room": "Loft"})
+    assert messages.from_dict(messages.Reply, codec.loads(codec.dumps(messages.to_dict(named)))) == named
     broken = await commands.run(engine, "padspan_ha/example_breaks", {})
     assert (broken.ok, broken.code, broken.error) == (False, "failed", "RuntimeError: a made-up fault")
     assert "The command padspan_ha/example_breaks failed" in caplog.text
@@ -135,8 +146,9 @@ def test_a_command_frame_runs_as_a_task_and_its_reply_carries_the_request_number
 
     process, early, found, records, code = asyncio.run(run())
     assert code == EXIT_OK
-    assert early == (11, {"ok": False, "result": None, "error": "the engine has not made its stores yet", "code": "not_ready"})
+    no_values = {"translation_key": "", "translation_placeholders": {}}
+    assert early == (11, {"ok": False, "result": None, "error": "the engine has not made its stores yet", "code": "not_ready", **no_values})
     by_number = dict(found)
-    assert by_number[12] == {"ok": True, "result": {"ok": True}, "error": "", "code": ""} and records == {}
+    assert by_number[12] == {"ok": True, "result": {"ok": True}, "error": "", "code": "", **no_values} and records == {}
     assert by_number[13]["code"] == "unknown_command"
     assert process.counts["commands"] == 1

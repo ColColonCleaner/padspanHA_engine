@@ -39,6 +39,34 @@ def test_rooms_drawn_over_each_other_are_counted_by_pairs():
     assert C.rooms_overlapping(inside) == 1, "a room drawn wholly inside another"
 
 
+def test_mapping_is_told_which_rooms_overlap_by_the_reports_own_rule():
+    """2026-11-18: the report counted rooms drawn over each other and nobody was told which. Mapping's Edit and Layout
+    now name them (padspan_ha/rooms_overlap): the same check, the pairs by name, the report still a count.
+
+    The case came from the legacy file tests/test_setup_checks.py. The legacy case called the websocket handler, and
+    this one runs the engine's command."""
+    import asyncio
+
+    from padspan_engine import commands
+    garage = {"Laundry": _rect("main", 7.89, -9.20, 9.80, -6.08), "Garage": _rect("main", 3.3, -16.48, 11.15, -9.03),
+              "Hall": _rect("main", 0, 0, 4, 3), "Den": _rect("main", 4, 0, 8, 3), "Nook": _rect("main", 1, 1, 2, 2),
+              "Up": _rect("up", 1, 1, 3, 2)}
+    assert C.overlapping_pairs(garage) == [("Garage", "Laundry"), ("Hall", "Nook")], "each pair once, its names in order"
+    assert C.rooms_overlapping(garage) == 2 == len(C.overlapping_pairs(garage))
+    assert C.overlapping_pairs({}) == [] and C.overlapping_pairs(None) == []
+    # The command: the outlines sent (drafts included), one floor's, in metres; nothing read or written.
+    rooms = {"Kitchen": [[0, 0], [4, 0], [4, 3], [0, 3]], "Pantry": [[3.5, 1], [5, 1], [5, 2], [3.5, 2]],
+             "Porch": [[4, 3], [6, 3], [6, 5], [4, 5]], "Bad": [[0, 0], ["x", 1]]}
+    engine = SimpleNamespace(data={})
+    reply = asyncio.run(commands.run(engine, "padspan_ha/rooms_overlap", {"rooms": rooms}))
+    assert (reply.ok, reply.result) == (True, {"pairs": [["Kitchen", "Pantry"]]})
+    assert engine.data == {}
+    # The bridge's schema requires the outlines, so a command with none is a fault of the bridge.
+    for data in ({}, {"rooms": [["Kitchen", []]]}):
+        refused = asyncio.run(commands.run(engine, "padspan_ha/rooms_overlap", data))
+        assert (refused.ok, refused.code) == (False, commands.INVALID), data
+
+
 def test_the_count_stays_cheap_on_a_house_of_hundreds_of_rooms(monkeypatch):
     # It runs inside the report, on Home Assistant's event loop (the stable
     # review, 2026-10-29: every pair compared point by point could block it

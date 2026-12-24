@@ -44,11 +44,23 @@ COMMANDS: dict[str, Handler] = {}
 
 
 class CommandError(Exception):
-    """A command that the engine refuses, with the code and the sentence that the legacy handler sent."""
+    """A command that the engine refuses, with the code and the sentence that the legacy handler sent.
 
-    def __init__(self, code: str, message: str) -> None:
+    A refusal with a value in its sentence takes the fields of `const.refusal`, as the legacy handler gave them to
+    Home Assistant's `send_error`:
+
+        raise CommandError("not_found", **refusal("{room} is not a room on the map.", room=name))
+
+    The reply then holds the template and the values beside the English sentence (contract/messages.py, Reply)."""
+
+    def __init__(self, code: str, message: str, *, translation_key: str = "", translation_domain: str = "",
+                 translation_placeholders: dict[str, Any] | None = None) -> None:
         super().__init__(message)
         self.code = code
+        self.translation_key = translation_key
+        # The domain is the integration's own in each refusal, and the bridge adds it. The argument stands here so
+        # that a handler can pass the whole result of `const.refusal`.
+        self.translation_placeholders = dict(translation_placeholders or {})
 
 
 def command(name: str) -> Callable[[Handler], Handler]:
@@ -83,7 +95,8 @@ async def run(engine: Engine, name: str, data: dict[str, Any]) -> messages.Reply
     try:
         result = await handler(engine, dict(data))
     except CommandError as err:
-        return messages.Reply(ok=False, error=str(err), code=err.code)
+        return messages.Reply(ok=False, error=str(err), code=err.code, translation_key=err.translation_key,
+                              translation_placeholders=err.translation_placeholders)
     except Exception as err:  # noqa: BLE001 - one command that fails must not stop the engine
         _LOGGER.exception("The command %s failed", name)
         return messages.Reply(ok=False, error=f"{type(err).__name__}: {err}", code=FAILED)
@@ -103,13 +116,17 @@ async def lost_and_found_forget(engine: Engine, data: dict[str, Any]) -> dict[st
 # Each module of handlers registers its commands at its import. The import stands at the end of this module, because
 # each such module imports `command`, `CommandError` and `field_of` from here, and those names exist only from here on.
 from . import (  # noqa: E402, F401
+    setup_checks,
+    snapshot_builder,
     ws_adaptive,
     ws_calibration,
     ws_capture,
     ws_devices,
     ws_diagnostics,
     ws_guests,
+    ws_model,
     ws_objects,
     ws_radios,
+    ws_solver,
     ws_tx_strength,
 )

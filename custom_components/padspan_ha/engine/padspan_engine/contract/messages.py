@@ -100,12 +100,19 @@ class Command:
 
 @dataclass(frozen=True, slots=True)
 class Reply:
-    """The answer to one command. `error` is empty when `ok` is true."""
+    """The answer to one command. `error` is empty when `ok` is true.
+
+    A refusal with a value in its sentence also holds `translation_key`, the sentence's template, and
+    `translation_placeholders`, the values. They are the fields of the same names of Home Assistant's error message,
+    and the bridge sends them on with the integration's domain, so a client says the sentence in its own language.
+    `error` holds the English sentence with the values filled in."""
 
     ok: bool
     result: Any = None
     error: str = ""
     code: str = ""
+    translation_key: str = ""
+    translation_placeholders: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)

@@ -137,6 +137,13 @@
     },
     "code": {
      "type": "string"
+    },
+    "translation_key": {
+     "type": "string"
+    },
+    "translation_placeholders": {
+     "type": "object",
+     "additionalProperties": {}
     }
    },
    "required": [

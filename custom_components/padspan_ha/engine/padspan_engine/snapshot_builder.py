@@ -13,8 +13,9 @@ in the list. `_live_snapshot` gives the last build from a short cache, and it
 is the source of the solver's input (live_snapshot.py).
 
 Each definition is as the legacy file `snapshot_builder.py` had it, apart from
-the lines that touched Home Assistant. The legacy file keeps the three
-websocket handlers that send a snapshot to a screen.
+the lines that touched Home Assistant. The legacy file keeps the websocket
+handler of the read `live_snapshot`, which the topic `devices` replaces. This
+file holds the bodies of the two commands `adverts_held` and `objects_held`.
 """
 from __future__ import annotations
 
@@ -45,6 +46,7 @@ from .util import ha_device_config_entries, ha_devices
 from .ws_common import RadioDeviceIndex, radio_display, _ALL_ADDR_CAP, _DATA_SNAPSHOT_CACHE, _DATA_SNAPSHOT_CACHE_LOCK, _DEFAULT_IBEACON_UUIDS, _SNAPSHOT_CACHE_TTL_S, _XREF_ADDR_SAMPLE, _capped_mac_history, _is_rpa_addr, _object_history_ttl_s
 from .quiet_errors import note as _quiet_error
 from . import clock as dt_util
+from .commands import command
 from .context import Engine
 from .ha_views import EntityState as State, area_registry, device_registry, entity_registry
 from .storage.stored import Store
@@ -4626,6 +4628,28 @@ def _prune_lost_and_found_strangers(engine: Engine, lf: Any, objects: list) -> N
     except Exception as err:
         _quiet_error("snapshot:lost_found_prune")
         _LOGGER.debug("Lost & Found stranger prune: %s", err)
+
+
+# ── The two commands that give what a big crowd's live update leaves out ─────
+# Each one is the body of the legacy websocket handler of the same command (commands.py).
+
+@command("padspan_ha/adverts_held")
+async def adverts_held(engine: Engine, data: dict[str, Any]) -> dict[str, Any]:
+    """The adverts a big crowd's live update leaves out (held_adverts), for a
+    screen that lists adverts, when it opens (panel.js _mergeHeldAds)."""
+    await _live_snapshot(engine)
+    return await _held_adverts_answer(engine, True)
+
+
+@command("padspan_ha/objects_held")
+async def objects_held(engine: Engine, data: dict[str, Any]) -> dict[str, Any]:
+    """The strangers a big crowd's live update leaves out (held_objects), for
+    the screens that list them, when opened (views/held_objects.js). With the
+    seconds since their build (built_s_ago), for the panel to age them; the
+    panel lists each key once, the live update's first."""
+    await _live_snapshot(engine)
+    answer = await held_objects(engine, True)
+    return {**answer, "built_s_ago": max(0.0, time.time() - (answer.get("now") or time.time()))}
 
 
 async def screen_copy(engine: Engine) -> dict:
