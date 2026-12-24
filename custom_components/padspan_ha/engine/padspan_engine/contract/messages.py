@@ -144,6 +144,10 @@ class Delta:
 
     `upserts` holds each new or changed entity by its id, and a changed entity carries only its changed fields.
     `removals` holds the id of each entity that left.
+
+    A field that left an entity comes with the value null, because a delta cannot say in another way that a field
+    is gone. So a client takes a field with the value null as a field that is not there, and a snapshot holds no
+    null field.
     """
 
     seq: int
