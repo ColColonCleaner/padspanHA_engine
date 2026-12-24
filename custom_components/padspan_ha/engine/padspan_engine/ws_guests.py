@@ -9,8 +9,10 @@
   _forget: refused while settings.guest_tags_enabled is off.
 
 Each handler is the body of the legacy websocket handler of the same command (commands.py). The legacy file keeps
-what the bridge needs: each command's schema and access rule, and the two reads that the topic `guests` replaces
-(`guests_get` and `guests_here`).
+what the bridge needs: each command's schema and access rule.
+
+- guests_get / guests_here: the bodies of the two legacy reads that the topic `guests` replaces (topics.py). The
+  legacy handlers call them until Phase 3 removes the reads.
 """
 from __future__ import annotations
 
@@ -20,8 +22,10 @@ from typing import Any
 from .commands import CommandError, command, field_of
 from .const import DATA_DEVICE_REGISTRY, DOMAIN
 from .context import Engine
-from .guest_tags import async_get_store, enabled, fire, session_out, store_if_loaded, valid_quiet
+from .guest_tags import (async_get_store, enabled, fire, retention_days, session_out, store_if_loaded, tag_state,
+                         valid_quiet)
 from .quiet_errors import note as _quiet_error
+from .ws_common import enhanced_security_on
 
 OFF_CODE = "guest_tags_off"
 OFF_MESSAGE = "Guest tags are off. Turn them on in Settings → Tracking → Guest tags."
@@ -52,6 +56,62 @@ def _kind_of(o: dict) -> str:
         return "findmy"
     k = str(o.get("kind") or "ble")
     return k if k in _TAG_KINDS else "ble"
+
+
+async def guests_get(engine: Engine) -> dict[str, Any]:
+    """The guest tags, the stays (running and kept), and the labelled devices
+    that could become a guest tag."""
+    on = enabled(engine)
+    out: dict[str, Any] = {"enabled": on, "retention_days": retention_days(engine), "tags": [], "sessions": [],
+                           "candidates": []}
+    if not on:
+        return out
+    st = await async_get_store(engine)
+    now = time.time()
+    objs = await _objects(engine)
+    by_key = {str(o.get("key") or ""): o for o in objs}
+    from .presence_rules import away_timeout_s, is_away  # noqa: PLC0415
+    _away = away_timeout_s(engine)
+    present = {k for k, o in by_key.items() if not is_away(o, _away)}
+    for pid, tag in st.tags().items():
+        is_here, room, _keys = tag_state(tag, by_key, present)
+        act = st.active_for(pid)
+        out["tags"].append({**tag, "present": is_here, "room": room, "session": act.get("id") if act else None,
+                            "guest": act.get("name") if act else None})
+    for s in sorted(st.sessions().values(), key=lambda s: -(s.get("start") or 0)):
+        out["sessions"].append(session_out(s, st.tags().get(s.get("pid")), now))
+    marked = {k for t in st.tags().values() for k in (t.get("keys") or [])}
+    seen_labels = set()
+    for o in objs:
+        lbl = str(o.get("user_label") or "").strip()
+        k = str(o.get("key") or "")
+        if not lbl or k in marked or lbl.lower() in seen_labels or o.get("kind") == "entity":
+            continue
+        seen_labels.add(lbl.lower())
+        out["candidates"].append({"key": k, "label": lbl, "kind": _kind_of(o), "room": o.get("room"),
+                                  "age_s": o.get("age_s")})
+    return out
+
+
+def guests_here(engine: Engine, administrator: bool) -> dict[str, Any]:
+    """The visitors in the house now, for the Atlas's corner list: {enabled, here: [{name, room}]}, each stay running
+    now whose tag is here (its live present), by name, with
+    the room it was last placed in (null: here, room not known yet). Guests off: enabled false, nobody. Reads only
+    what the stays hold (guest_tags.async_poll keeps their live), so a screen may ask every few seconds; never creates
+    the store. With Enhanced security on, names go only to an administrator (guests_get is gated for them); anyone
+    else gets nobody, never a refusal, so a screen polling it shows no "admin only" message. `administrator` says
+    whether the reader is one: the bridge knows the user, and a stream carries the role."""
+    out: dict[str, Any] = {"enabled": enabled(engine), "here": []}
+    st = store_if_loaded(engine) if out["enabled"] else None
+    if st is None or (enhanced_security_on(engine) and administrator is not True):
+        return out
+    for s in st.active():
+        live = s.get("live") or {}
+        if live.get("present"):
+            room = live.get("room")
+            out["here"].append({"name": str(s.get("name") or ""), "room": room if isinstance(room, str) and room else None})
+    out["here"].sort(key=lambda v: v["name"].lower())
+    return out
 
 
 async def _on_or_refuse(engine: Engine) -> Any:

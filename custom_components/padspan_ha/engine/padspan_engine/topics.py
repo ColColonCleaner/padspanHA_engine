@@ -162,6 +162,49 @@ def _release_devices(engine: Engine) -> None:
     held.pop(_DEVICES_ENTITIES, None)
 
 
+GUESTS = "guests"
+_GUESTS_WHOLE = "_guests_whole"
+_GUESTS_ENTITIES = "_guests_entities"
+ADMINISTRATOR = "administrator"
+
+
+def _guests(engine: Engine, role: str, _params: dict[str, Any]) -> Entities:
+    """The guest tags, the stays, and the visitors who are in the house now: one entity `guests`, with the fields of
+    the two legacy reads `guests_get` and `guests_here`. An administrator gets each field. A member gets each field
+    while the setting Enhanced security is off, and `enabled` alone while it is on, as the legacy reads gave a
+    member. The state is what the engine's process made last (`PREPARE`), and the function gives the same object
+    until the next one, or until the setting changes what a member gets."""
+    from .ws_common import enhanced_security_on  # noqa: PLC0415
+
+    held = engine.data.get(DOMAIN, {})
+    whole = held.get(_GUESTS_WHOLE)
+    if not isinstance(whole, dict):
+        return {}
+    full = role == ADMINISTRATOR or not enhanced_security_on(engine)
+    made = held.get(_GUESTS_ENTITIES)
+    if made is None or made[0] is not whole:
+        made = held[_GUESTS_ENTITIES] = (whole, {})
+    if full not in made[1]:
+        made[1][full] = {GUESTS: whole if full else {"enabled": whole.get("enabled")}}
+    return made[1][full]
+
+
+async def _prepare_guests(engine: Engine) -> None:
+    """The whole state, as an administrator gets it: the legacy read `guests_get`, which reads the live snapshot,
+    and the visitors of the legacy read `guests_here`."""
+    from .ws_guests import guests_get, guests_here  # noqa: PLC0415
+
+    whole = await guests_get(engine)
+    whole["here"] = guests_here(engine, True)["here"]
+    engine.data.setdefault(DOMAIN, {})[_GUESTS_WHOLE] = whole
+
+
+def _release_guests(engine: Engine) -> None:
+    held = engine.data.get(DOMAIN, {})
+    held.pop(_GUESTS_WHOLE, None)
+    held.pop(_GUESTS_ENTITIES, None)
+
+
 MODEL = "model"
 
 
@@ -177,6 +220,7 @@ def _model(engine: Engine, _role: str, _params: dict[str, Any]) -> Entities:
 TOPICS: dict[str, Callable[[Engine, str, dict[str, Any]], Entities]] = {
     "capture": _capture,
     DEVICES: _devices,
+    GUESTS: _guests,
     "lost_and_found": _lost_and_found,
     "maps": _maps,
     MODEL: _model,
@@ -185,13 +229,16 @@ TOPICS: dict[str, Callable[[Engine, str, dict[str, Any]], Entities]] = {
 # Each topic that only an administrator may read, by the topic table. The bridge checks the rule before it sends a
 # subscribe, and the engine checks it again, because a frame is no proof of the role.
 ADMINISTRATOR_ONLY = ("capture",)
-NOT_YET = ("status", "calibration", "house3d", "settings", "guests", "occupancy", "setup")
+# Each topic whose content differs by the stream's role, by the topic table: each role may read it, and a member's
+# stream holds the fields that the legacy reads gave a member.
+BY_ROLE = (GUESTS,)
+NOT_YET = ("status", "calibration", "house3d", "settings", "occupancy", "setup")
 # A topic whose state the engine makes, and does not only read from a store. `PREPARE` makes the state: the process
 # awaits it before the first stream's snapshot, and after each poll of the solver while a stream of the topic is
 # open. `RELEASE` drops the state when the topic's last stream closes, so the engine makes nothing for a topic that
 # no client reads. The state function of such a topic gives the same object until the next `PREPARE`.
-PREPARE: dict[str, Callable[[Engine], Any]] = {DEVICES: _prepare_devices}
-RELEASE: dict[str, Callable[[Engine], None]] = {DEVICES: _release_devices}
+PREPARE: dict[str, Callable[[Engine], Any]] = {DEVICES: _prepare_devices, GUESTS: _prepare_guests}
+RELEASE: dict[str, Callable[[Engine], None]] = {DEVICES: _release_devices, GUESTS: _release_guests}
 
 
 def state(engine: Engine, topic: str, role: str, params: dict[str, Any] | None = None) -> Entities:

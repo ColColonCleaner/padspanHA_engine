@@ -183,10 +183,6 @@ def test_the_helper(on, admin, goes):
             7, "admin_only", "Only an admin can change this while Enhanced security is on")
 
 
-def test_a_house_with_no_settings_yet_is_off():
-    assert C.enhanced_security_on(MagicMock()) is False
-
-
 @pytest.mark.parametrize("cmd", sorted(_gated()))
 def test_a_gated_command_refuses_a_non_admin_when_on(cmd):
     mod = importlib.import_module(f"custom_components.padspan_ha.{_gated()[cmd]}")

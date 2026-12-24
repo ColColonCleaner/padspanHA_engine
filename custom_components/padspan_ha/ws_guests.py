@@ -13,23 +13,20 @@
   _forget: admin only, refused while settings.guest_tags_enabled is off.
 
 The engine's file of the same name (engine/padspan_engine/ws_guests.py) holds the body of each of those six commands.
-Each of their handlers here keeps its schema and its access rule, and forwards the command to the engine. The two
-reads, which the topic `guests` replaces, stay here.
+Each of their handlers here keeps its schema and its access rule, and forwards the command to the engine. The bodies
+of the two reads are in the engine's file too, because the topic `guests` gives their result. The two read handlers
+here call those functions until Phase 3 removes the reads, and `guests_here` gives its function the user's role.
 """
 from __future__ import annotations
-
-import time
-from typing import Any
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 
-from .engine.padspan_engine.ws_guests import _kind_of, _objects
+from .engine.padspan_engine.ws_guests import guests_get, guests_here
 from .engine_forward import forward
-from .guest_tags import (RETENTION_CHOICES, async_get_store, enabled, retention_days, session_out, store_if_loaded,
-                         tag_state)
-from .ws_common import admin_if_enhanced_security, enhanced_security_on, finite_float, name_text, ROOMS_MAX
+from .guest_tags import RETENTION_CHOICES
+from .ws_common import admin_if_enhanced_security, finite_float, name_text, ROOMS_MAX
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/guests_get"})
@@ -38,37 +35,7 @@ from .ws_common import admin_if_enhanced_security, enhanced_security_on, finite_
 async def ws_guests_get(hass: HomeAssistant, connection, msg) -> None:
     """The guest tags, the stays (running and kept), and the labelled devices
     that could become a guest tag."""
-    on = enabled(hass)
-    out: dict[str, Any] = {"enabled": on, "retention_days": retention_days(hass), "tags": [], "sessions": [],
-                           "candidates": []}
-    if not on:
-        connection.send_result(msg["id"], out)
-        return
-    st = await async_get_store(hass)
-    now = time.time()
-    objs = await _objects(hass)
-    by_key = {str(o.get("key") or ""): o for o in objs}
-    from .presence_rules import away_timeout_s, is_away  # noqa: PLC0415
-    _away = away_timeout_s(hass)
-    present = {k for k, o in by_key.items() if not is_away(o, _away)}
-    for pid, tag in st.tags().items():
-        is_here, room, _keys = tag_state(tag, by_key, present)
-        act = st.active_for(pid)
-        out["tags"].append({**tag, "present": is_here, "room": room, "session": act.get("id") if act else None,
-                            "guest": act.get("name") if act else None})
-    for s in sorted(st.sessions().values(), key=lambda s: -(s.get("start") or 0)):
-        out["sessions"].append(session_out(s, st.tags().get(s.get("pid")), now))
-    marked = {k for t in st.tags().values() for k in (t.get("keys") or [])}
-    seen_labels = set()
-    for o in objs:
-        lbl = str(o.get("user_label") or "").strip()
-        k = str(o.get("key") or "")
-        if not lbl or k in marked or lbl.lower() in seen_labels or o.get("kind") == "entity":
-            continue
-        seen_labels.add(lbl.lower())
-        out["candidates"].append({"key": k, "label": lbl, "kind": _kind_of(o), "room": o.get("room"),
-                                  "age_s": o.get("age_s")})
-    connection.send_result(msg["id"], out)
+    connection.send_result(msg["id"], await guests_get(hass))
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/guest_tag_mark", vol.Required("key"): str})
@@ -140,19 +107,8 @@ async def ws_guests_here(hass: HomeAssistant, connection, msg) -> None:
     what the stays hold (guest_tags.async_poll keeps their live), so a screen may ask every few seconds; never creates
     the store. With Enhanced security on, names go only to an administrator (guests_get is gated for them); anyone
     else gets nobody, never a refusal, so a screen polling it shows no "admin only" message."""
-    out: dict[str, Any] = {"enabled": enabled(hass), "here": []}
-    st = store_if_loaded(hass) if out["enabled"] else None
     user = getattr(connection, "user", None)
-    if st is None or (enhanced_security_on(hass) and getattr(user, "is_admin", False) is not True):
-        connection.send_result(msg["id"], out)
-        return
-    for s in st.active():
-        live = s.get("live") or {}
-        if live.get("present"):
-            room = live.get("room")
-            out["here"].append({"name": str(s.get("name") or ""), "room": room if isinstance(room, str) and room else None})
-    out["here"].sort(key=lambda v: v["name"].lower())
-    connection.send_result(msg["id"], out)
+    connection.send_result(msg["id"], guests_here(hass, getattr(user, "is_admin", False) is True))
 
 
 WS_COMMANDS = (ws_guests_get, ws_guests_here, ws_guest_tag_mark, ws_guest_tag_unmark, ws_guest_session_start,

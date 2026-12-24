@@ -112,6 +112,13 @@ _DATA_SNAPSHOT_CACHE = "snapshot_cache"
 _DATA_SNAPSHOT_CACHE_LOCK = "snapshot_cache_lock"
 
 
+def enhanced_security_on(engine: Engine) -> bool:
+    """Whether the Enhanced security switch is on (True only, never a guess)."""
+    st = engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+    data = getattr(st, "data", None)
+    return isinstance(data, dict) and data.get("enhanced_security") is True
+
+
 def _invalidate_snapshot_cache(engine: Engine) -> None:
     """Drop the cached live snapshot so the next fetch rebuilds.
 

@@ -90,10 +90,12 @@ def test_each_topic_of_the_table_is_served_or_is_named_as_not_yet_served() -> No
     of_the_engine = sorted(name for name, row in table.items() if row["side"] == "engine")
     assert sorted((*topics.TOPICS, *topics.NOT_YET)) == of_the_engine
     assert not set(topics.TOPICS) & set(topics.NOT_YET)
-    # The table's access rule of each served topic is the engine's: one content for each role, or an administrator
-    # alone.
+    # The table's access rule of each served topic is the engine's: one content for each role, an administrator
+    # alone, or a content for each role.
+    assert not set(topics.ADMINISTRATOR_ONLY) & set(topics.BY_ROLE)
     for name in topics.TOPICS:
-        expected = "administrator only" if name in topics.ADMINISTRATOR_ONLY else "each role"
+        expected = ("administrator only" if name in topics.ADMINISTRATOR_ONLY
+                    else "a stream for each role" if name in topics.BY_ROLE else "each role")
         assert table[name]["access"] == expected, name
 
 

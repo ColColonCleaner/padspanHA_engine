@@ -86,6 +86,7 @@ from .engine.padspan_engine.ws_common import (  # noqa: F401
     _XREF_ADDR_SAMPLE,
     _capped_mac_history,
     _device_label,
+    enhanced_security_on,
     _invalidate_snapshot_cache,
     _is_rpa_addr,
     _is_shelly,
@@ -306,13 +307,6 @@ def _get_settings(hass: HomeAssistant, connection=None) -> dict:
 # each command behaves exactly as it did before the switch existed.
 ENHANCED_SECURITY_CODE = "admin_only"
 ENHANCED_SECURITY_MESSAGE = "Only an admin can change this while Enhanced security is on"
-
-
-def enhanced_security_on(hass: HomeAssistant) -> bool:
-    """Whether the Enhanced security switch is on (True only, never a guess)."""
-    st = hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
-    data = getattr(st, "data", None)
-    return isinstance(data, dict) and data.get("enhanced_security") is True
 
 
 def require_admin_if_enhanced(hass: HomeAssistant, connection, msg) -> bool:
