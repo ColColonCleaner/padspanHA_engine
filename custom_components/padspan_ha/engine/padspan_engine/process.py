@@ -139,6 +139,7 @@ class EngineProcess:
                 "counts": dict(self.counts), "storage": self.storage, "views": self._views(),
                 "started": self.started.as_dict() if self.started is not None else None,
                 "polls": self._polls_told(),
+                "model_synced": start.model_synced(self.engine) if self.engine is not None else None,
                 "home": dict(self.engine.home) if self.engine is not None else None,
                 "modules": sorted({name.split(".")[0] for name in sys.modules})}
 
@@ -181,8 +182,15 @@ class EngineProcess:
         ingest = self.started.ingest if self.started is not None else None
         if self.engine is not None and inputs.apply(self.engine, message.kind, message.data, ingest):
             self.counts["inputs"] += 1
+            if message.kind in ("devices", "areas") and self.started is not None:
+                self._sync_model()
         else:
             self.counts["not_handled_yet"] += 1
+
+    def _sync_model(self) -> None:
+        """The model store's sync from Home Assistant's devices and areas, once after a start (start.py). It runs as a
+        task, because it saves the model."""
+        self.engine.async_create_background_task(start.sync_model_from_views(self.engine), "padspan-engine-model-sync")
 
     def _batch(self, frame: Frame) -> None:
         """The advertisements of one ingest window, for the Bluetooth feed (ingest.py). Before the engine's start
@@ -212,6 +220,8 @@ class EngineProcess:
             self.started = start.Started(failed={"start": f"{type(err).__name__}: {err}"})
         for name, reason in self.started.failed.items():
             log(f"{name} did not start: {reason}")
+        # The views can hold the bridge's inputs already, when they came before INIT.
+        self._sync_model()
         if self.started.solver is not None and self._poll_task is None:
             self._poll_task = asyncio.get_running_loop().create_task(self._poll_loop(), name="padspan-engine-polls")
 

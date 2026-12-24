@@ -14,11 +14,12 @@ the solver, whose tick the process runs.
 A store that does not load costs no other store its load, as in the legacy
 setup: its error goes to the log and into `Started.failed`.
 
-One legacy step waits for the bridge. In its sync mode `auto`, the legacy model
-store read Home Assistant's devices and areas at its setup, and it took each
-Bluetooth proxy with an area as a scanner. The engine's views of them are empty
-until the bridge's first inputs arrive, so a sync here would find no device.
-The sync must run when those inputs arrive, and it does not run here.
+One legacy step runs later than in the legacy setup. In its sync mode `auto`,
+the legacy model store read Home Assistant's devices and areas at its setup,
+and it took each Bluetooth proxy with an area as a scanner. The engine's views
+of them are empty until the bridge's first inputs arrive, so a sync here would
+find no device. `sync_model_from_views` runs that sync once, when the views
+hold a device and an area.
 """
 from __future__ import annotations
 
@@ -46,6 +47,7 @@ from .settings_store import SettingsStore
 _LOGGER = logging.getLogger(__name__)
 FEED = "bluetooth_live"
 SOLVER = "presence_coordinator"
+MODEL_SYNCED = "_model_synced_from_views"       # the object table's mark that the model's sync ran since this start
 
 
 @dataclass
@@ -149,6 +151,34 @@ STORES: tuple[tuple[str, Callable[[Engine], Awaitable[Any]]], ...] = (
     (DATA_CALIBRATION, _calibration),
     (DATA_DEVICE_REGISTRY, _device_registry),
 )
+
+
+async def sync_model_from_views(engine: Engine) -> bool:
+    """The legacy model store's sync at its setup. In the store's mode `auto`, each Bluetooth proxy of Home
+    Assistant's device registry that has an area becomes a scanner of the house model, with that area as its room.
+
+    The legacy setup ran it once, at its start. The engine's views of the devices and the areas are empty until the
+    bridge's first inputs arrive, so the process calls this after each input of those two kinds, and it runs once:
+    at the first call that finds a model in the mode `auto`, a device and an area. True when it ran.
+    """
+    held = engine.data.get(DOMAIN, {})
+    model = held.get(DATA_MODEL)
+    if model is None or held.get(MODEL_SYNCED) or model.sync_mode() != "auto":
+        return False
+    if not engine.devices.devices or not engine.areas.async_list_areas():
+        return False
+    held[MODEL_SYNCED] = True
+    try:
+        await model.async_sync_from_ha()
+    except Exception as err:  # noqa: BLE001 - as the legacy setup: the model stays as it loaded
+        _quiet_error("setup:init_model")
+        _LOGGER.debug("Fabric HA sync on startup skipped: %s", err)
+    return True
+
+
+def model_synced(engine: Engine) -> bool:
+    """Whether the model's sync from Home Assistant ran since this start."""
+    return bool(engine.data.get(DOMAIN, {}).get(MODEL_SYNCED))
 
 
 async def start(engine: Engine) -> Started:

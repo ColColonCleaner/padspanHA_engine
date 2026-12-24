@@ -374,6 +374,28 @@ def test_after_init_the_solver_polls_in_the_engine_process_and_stops_with_it(sta
     assert child.exit_code() == process.EXIT_OK
 
 
+def test_the_models_sync_runs_in_the_process_once_the_bridge_sent_the_devices_and_the_areas(start, tmp_path) -> None:
+    child = start()
+    (tmp_path / "config" / ".storage").mkdir(parents=True)
+    init = messages.Init(config_dir=str(tmp_path / "config"), data_dir=str(tmp_path / "data"), contract_version=CONTRACT_VERSION)
+    child.send(Kind.INIT, codec.dumps(messages.to_dict(init)))
+    child.send(Kind.INPUT, codec.dumps({"kind": "devices", "data": {"devices": [
+        {"id": "d1", "name": "kitchen-proxy", "area_id": "kitchen", "identifiers": [["esphome", "kitchen-proxy"]]}]}}))
+    child.command(process.INFO_COMMAND, request=1)
+    assert child.reply(1).result["model_synced"] is False          # devices, and no area yet
+    child.send(Kind.INPUT, codec.dumps({"kind": "areas", "data": {"areas": [{"id": "kitchen", "name": "Kitchen"}]}}))
+    synced = False
+    for request in range(2, 40):
+        child.command(process.INFO_COMMAND, request=request)
+        synced = child.reply(request).result["model_synced"]
+        if synced:
+            break
+        time.sleep(0.1)
+    assert synced is True, child.stderr()
+    child.send(Kind.SHUTDOWN)
+    assert child.exit_code() == process.EXIT_OK
+
+
 def test_bytes_that_break_the_wire_format_stop_the_engine_with_exit_code_2(start) -> None:
     child = start()
     child.next(Kind.HELLO)

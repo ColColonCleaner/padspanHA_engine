@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from padspan_engine import bluetooth_live, live_snapshot, snapshot_builder, start
+from padspan_engine import bluetooth_live, ha_views, live_snapshot, snapshot_builder, start
 from padspan_engine.adaptive_store import AdaptiveStore
 from padspan_engine.calibration_store import CalibrationStore
 from padspan_engine.const import (
@@ -94,6 +94,44 @@ async def test_the_registry_of_device_identities_takes_each_label_of_the_object_
     registry = engine.data[DOMAIN][DATA_DEVICE_REGISTRY]
     assert isinstance(registry, DeviceRegistry)
     assert registry.get_label_by_key("02:00:00:5A:5A:21") == "Example keys" and registry.device_count() == 1
+
+
+DEVICES = {"devices": [
+    {"id": "d1", "name": "kitchen-proxy", "area_id": "kitchen", "identifiers": [["esphome", "kitchen-proxy"]]},
+    {"id": "d2", "name": "Example lamp", "area_id": "kitchen", "identifiers": [["example_lights", "1"]]},     # no Bluetooth proxy
+    {"id": "d3", "name": "hall-proxy", "identifiers": [["esphome", "hall-proxy"]]},                            # no area
+]}
+AREAS = {"areas": [{"id": "kitchen", "name": "Kitchen", "floor_id": "ground"}], "floors": [{"floor_id": "ground", "name": "Ground", "level": 0}]}
+
+
+async def test_the_models_sync_from_home_assistant_runs_once_when_the_views_hold_a_device_and_an_area(engine) -> None:
+    """The legacy setup ran this sync at its start, when Home Assistant's registries were whole. The engine's views
+    are empty until the bridge's first inputs arrive."""
+    await start.start(engine)
+    model = engine.data[DOMAIN][DATA_MODEL]
+    assert model.sync_mode() == "auto" and not model.data.get("scanners")
+    assert await start.sync_model_from_views(engine) is False             # the views are empty
+    assert ha_views.apply_input(engine, "devices", DEVICES)
+    assert await start.sync_model_from_views(engine) is False             # devices, and no area yet
+    assert ha_views.apply_input(engine, "areas", AREAS)
+    assert await start.sync_model_from_views(engine) is True
+    # The one Bluetooth proxy with an area is a scanner of the model, with that area as its room.
+    assert model.data["scanners"] == {"kitchen-proxy": {"room": "Kitchen", "floor_id": "ground", "source_type": "ha_sync"}}
+    # It runs once after a start, as in the legacy setup.
+    assert await start.sync_model_from_views(engine) is False
+    # The model saved the scanner, so a second model store loads it.
+    again = ModelStore(engine)
+    await again.async_setup()
+    assert again.data["scanners"] == model.data["scanners"]
+
+
+async def test_a_model_in_the_mode_manual_takes_no_scanner_from_home_assistant(engine) -> None:
+    await start.start(engine)
+    model = engine.data[DOMAIN][DATA_MODEL]
+    await model.async_set_sync_mode("manual")
+    ha_views.apply_input(engine, "devices", DEVICES)
+    ha_views.apply_input(engine, "areas", AREAS)
+    assert await start.sync_model_from_views(engine) is False and not model.data.get("scanners")
 
 
 async def test_a_batch_reaches_the_feed_through_the_starts_ingest(engine) -> None:
