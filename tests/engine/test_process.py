@@ -23,6 +23,7 @@ import pytest
 from padspan_engine import codec, process
 from padspan_engine.contract import CONTRACT_VERSION, frames, messages
 from padspan_engine.contract.frames import Frame, Kind
+from padspan_engine.storage import db, snapshots
 
 LAUNCHER = Path(__file__).resolve().parents[2] / "custom_components" / "padspan_ha" / "engine" / "run_padspan_engine.py"
 WAIT_S = 20
@@ -253,6 +254,31 @@ def test_a_database_file_that_is_no_database_stops_the_engine_with_exit_code_4(s
     child = start(data_dir=data_dir)
     assert child.exit_code() == process.EXIT_DATABASE
     assert "does not open" in child.stderr()
+
+
+def test_a_bad_database_with_a_snapshot_comes_back_and_the_engine_says_so(start, tmp_path) -> None:
+    data_dir = tmp_path / "data"
+    path = data_dir / db.DATABASE_NAME
+    db.open_database(path).close()
+    good = snapshots.write(path, data_dir / snapshots.FOLDER, "auto")
+    path.write_bytes(b"this is no database file, and it is longer than a page header" * 40)
+    child = start(data_dir=data_dir)
+    child.next(Kind.HELLO)
+    child.command(process.INFO_COMMAND, request=1)
+    result = child.reply(1).result
+    recovery = result["recovery"]
+    assert recovery["restored_from"] == good.name and recovery["skipped"] == [] and "not a database" in recovery["fault"]
+    assert (data_dir / recovery["bad_file"]).read_bytes().startswith(b"this is no database file")
+    assert result["storage"] is None, "no init came, so the engine imported nothing"
+    child.send(Kind.SHUTDOWN)
+    assert child.exit_code() == process.EXIT_OK
+    assert f"came back from the snapshot {good.name}" in child.stderr()
+    # The database that came back passes the check.
+    restored = sqlite3.connect(path)
+    try:
+        assert restored.execute("PRAGMA quick_check").fetchall() == [("ok",)]
+    finally:
+        restored.close()
 
 
 def test_an_unknown_command_gets_a_reply_that_says_so(start) -> None:

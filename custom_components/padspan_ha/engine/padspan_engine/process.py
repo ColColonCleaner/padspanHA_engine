@@ -85,7 +85,10 @@ class EngineProcess:
 
     def __init__(self, read: Callable[[], bytes], sink: BinaryIO, heartbeat_s: float = 1.0,
                  database: sqlite3.Connection | None = None, data_dir: Path | None = None,
-                 snapshot_s: float = snapshots.INTERVAL_S) -> None:
+                 snapshot_s: float = snapshots.INTERVAL_S, recovery: dict[str, Any] | None = None) -> None:
+        # What the check of the database did at this start, when the database came back from a snapshot
+        # (storage/startup.py). The bridge reads it from the info command, for its repair issue.
+        self.recovery = recovery
         self._read_piece = read
         self._sink = sink
         self._heartbeat_s = heartbeat_s
@@ -146,6 +149,7 @@ class EngineProcess:
                 "started": self.started.as_dict() if self.started is not None else None,
                 "polls": self._polls_told(),
                 "snapshots": self._snapshots().told() if self._snapshots() is not None else None,
+                "recovery": self.recovery,
                 "model_synced": start.model_synced(self.engine) if self.engine is not None else None,
                 "home": dict(self.engine.home) if self.engine is not None else None,
                 "modules": sorted({name.split(".")[0] for name in sys.modules})}
@@ -462,8 +466,12 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_LOCKED
     database = None
     try:
-        database = startup.open_database(args.data_dir)
-        code = asyncio.run(EngineProcess(stdin_reader(), sink, args.heartbeat_s, database, args.data_dir).run())
+        database, recovery = startup.open_checked(args.data_dir)
+        if recovery is not None:
+            log(f"the database failed the check at the start ({recovery.fault}). It came back from the snapshot "
+                f"{recovery.restored_from}, and the bad file is kept as {recovery.bad_file}")
+        code = asyncio.run(EngineProcess(stdin_reader(), sink, args.heartbeat_s, database, args.data_dir,
+                                         recovery=recovery.as_dict() if recovery is not None else None).run())
         stored.flush_all()
         return code
     except sqlite3.Error as err:
