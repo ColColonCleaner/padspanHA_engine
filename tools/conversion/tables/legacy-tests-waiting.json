@@ -19,15 +19,7 @@
   },
   "tests/test_release_when_green.py::test_tag_checks_names_every_workflow_a_tag_push_starts": {
    "why": "scripts/release.py waits for three workflows on a tag: Tests, Hassfest Validation and HACS Validation. The test finds two workflows that a tag push starts, and Hassfest Validation is not one of them.",
-   "until": "A read of .github/workflows/hassfest.yml says which side is right, and the release script and the workflows agree."
-  },
-  "tests/test_requirements_declared.py::test_every_imported_package_is_declared": {
-   "why": "The test takes four imports as packages that requirements_test.txt lacks: the engine package padspan_engine, two sibling modules of tests/engine/reference/tools/write_sets.py, and orjson, which the engine's codec imports.",
-   "until": "The test knows the engine package and the sibling modules as local, and requirements_test.txt holds orjson with its pin."
-  },
-  "tests/test_requirements_declared.py::test_the_lists_hold_nothing_stale": {
-   "why": "The test's list HA_ONLY holds habluetooth, and no file imports it now.",
-   "until": "A read of where the legacy code imported habluetooth says whether the bridge will import it. Then the list holds it or does not."
+   "until": "Phase 3 gives the workflow .github/workflows/hassfest.yml its push trigger back. The conversion's first commit made it start by hand only, and the release script still waits for it on a tag."
   }
  }
 }

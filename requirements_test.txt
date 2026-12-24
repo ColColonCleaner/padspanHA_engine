@@ -33,6 +33,10 @@ ruff==0.17.8
 # The fingerprint match and its accuracy check (calibration_store.fp_distances, T0389). Home Assistant ships
 # numpy (its package constraints pin it), and manifest.json declares it for the integration.
 numpy==2.5.4
+# The engine's payload codec (padspan_engine/codec.py) uses orjson where it is present, as it is in every Home
+# Assistant, and the standard library's json where it is not. Home Assistant core pins this version. With it, the
+# engine's tests run the library that Home Assistant runs, and tests/engine/test_codec.py runs each case with both.
+orjson==3.13.0
 # tools/robot_shape_check.py reads Home Assistant over its websocket with it;
 # tests/test_robot_shape_check.py runs it against a local websockets server.
 websockets==17.4

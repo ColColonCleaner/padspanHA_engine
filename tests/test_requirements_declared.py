@@ -31,7 +31,6 @@ _SCANNED = (_ROOT / "custom_components" / "padspan_ha",) + ((_ROOT / "tests",) i
 # Imported only inside code the suite never runs; Home Assistant always has them.
 HA_ONLY = {
     "aiohttp": "map_image_view, vacuum_import and ws_devices import it inside a request handler; HA's web server is aiohttp",
-    "habluetooth": "bluetooth_live imports it inside a try, on a live Bluetooth stack only; HA's bluetooth integration ships it",
 }
 
 # Import name → the package name pip installs it under, where they differ.
@@ -48,9 +47,10 @@ def _declared() -> set[str]:
 
 
 def _own_modules() -> set[str]:
-    """This repository's own scripts and tools, which tests import by name."""
+    """This repository's own scripts and tools, which tests import by name. The tools that write the engine's
+    reference sets sit under tests/engine/reference/tools and import each other by name."""
     names = set()
-    for d in ("scripts", "tools"):
+    for d in ("scripts", "tools", "tests/engine/reference/tools"):
         for p in (_ROOT / d).rglob("*.py"):
             names.add(p.stem)
         for p in (_ROOT / d).rglob("__init__.py"):
@@ -81,7 +81,9 @@ def _imports() -> dict[str, set[str]]:
 
 def test_every_imported_package_is_declared() -> None:
     declared, own = _declared(), _own_modules()
-    local = {"custom_components", "tests", "homeassistant", "__future__", "conftest"}
+    # `padspan_engine` is the engine package of this repository, which its launcher and its tests import by that
+    # name, with the folder that holds it on the path.
+    local = {"custom_components", "tests", "homeassistant", "__future__", "conftest", "padspan_engine"}
     missing = {}
     for top, where in sorted(_imports().items()):
         if top in sys.stdlib_module_names or top in local or top in own or top in HA_ONLY:
