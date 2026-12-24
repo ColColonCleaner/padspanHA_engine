@@ -29,7 +29,10 @@ from pathlib import Path
 
 import pytest
 
-from .test_floor_elevations import _make_store
+from tests.product_source import engine_on_path
+
+engine_on_path()
+from tests.engine.test_floor_elevations import _make_store  # noqa: E402
 
 _ROOT = Path(__file__).resolve().parents[1]
 _VIEWS = _ROOT / "custom_components" / "padspan_ha" / "www" / "padspan-ha" / "views"

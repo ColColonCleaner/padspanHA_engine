@@ -39,6 +39,9 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import product_files  # noqa: E402  (sibling module)
+
 ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / "custom_components" / "padspan_ha"
 WWW = PKG / "www" / "padspan-ha"
@@ -229,8 +232,9 @@ CRITIC_FIELDS = ("title", "message", "action")
 def server_sentences() -> dict[str, Path]:
     """English sentence -> the backend file that sends it: every send_error
     message, and each critic's title / message / action, that is one whole
-    sentence in the source. Words a person reads (two or more of them)."""
-    trees = {p: ast.parse(p.read_text(encoding="utf-8")) for p in sorted(PKG.glob("*.py"))}
+    sentence in the source. Words a person reads (two or more of them). Each Python file of the product is read:
+    the integration's and the engine package's (scripts/product_files.py)."""
+    trees = {p: ast.parse(p.read_text(encoding="utf-8")) for p in product_files.python_files()}
     local, anywhere = _consts(trees)
     out: dict[str, Path] = {}
     for p, tree in trees.items():

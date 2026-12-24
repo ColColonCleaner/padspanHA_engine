@@ -10,7 +10,8 @@ random: neighbouring polls share most of their radio conditions, and a
 random split scores a copy of the answer (k-NN 0.0 m median on a row split,
 9.4 m with whole positions held out, in the published shop-floor study).
 
-Methods, all PadSpan's own code (loaded from custom_components/padspan_ha):
+Methods, all PadSpan's own code (loaded from the engine package,
+custom_components/padspan_ha/engine/padspan_engine):
 
   knn      CalibrationStore.knn_locate over the held-in polls, picked the same
            way heldout.evaluate picks them (heldout._Fingerprints).

@@ -7,8 +7,10 @@
     python scripts/build_manual_reference.py           rewrite the generated blocks in docs/manual/
     python scripts/build_manual_reference.py --check   change nothing; exit 1 if a block is out of date
 
-There are no other arguments. It reads the integration's source (never imports
-it, so it runs without Home Assistant) and writes only between the markers
+There are no other arguments. It reads the integration's source and the engine
+package's (never imports them, so it runs without Home Assistant; a module that
+is split between the two is read from both of its files, scripts/product_files.py)
+and writes only between the markers
 
     <!-- generated:NAME (scripts/build_manual_reference.py) -->
     ...
@@ -21,10 +23,12 @@ What comes from the code, read each time:
     attribute its extra_state_attributes can return, and which of them Home
     Assistant's database leaves out (_unrecorded_attributes);
   * services: services.yaml, checked against the names the code registers;
-  * events: every hass.bus.async_fire in the integration, with the keys of its data;
+  * events: every bus.async_fire in the integration and the engine package (hass.bus,
+    or the engine's engine.bus, which the bridge fires on), with the keys of its data;
   * Assist: the intent's name, its slots and every answer it can give;
   * MQTT: the topics and the state payload's keys;
-  * settings: every key in settings_store.DEFAULT_SETTINGS and the
+  * settings: every key in settings_store.DEFAULT_SETTINGS (the engine's) and
+    settings_store.BRIDGE_DEFAULT_SETTINGS (the bridge's) and the
     padspan_ha/settings_set schema, its default, and the range or choices
     ws_settings.py keeps it to;
   * the menu (chapter 12): every screen in panel.js MENU, whether it is in the
@@ -49,6 +53,9 @@ from pathlib import Path
 
 import yaml
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import product_files  # noqa: E402  (sibling module)
+
 ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / "custom_components" / "padspan_ha"
 WWW = PKG / "www" / "padspan-ha"
@@ -69,7 +76,11 @@ class ReferenceError_(Exception):
 
 @lru_cache(maxsize=None)
 def _tree(name: str) -> ast.Module:
-    return ast.parse((PKG / name).read_text(encoding="utf-8"))
+    """The module `name` as one tree: the body of each file that holds it now, the engine's file first."""
+    body: list[ast.stmt] = []
+    for path in product_files.module_files(name):
+        body += ast.parse(path.read_text(encoding="utf-8")).body
+    return ast.Module(body=body, type_ignores=[])
 
 
 def _class(module: str, name: str) -> ast.ClassDef:
@@ -632,11 +643,12 @@ EVENTS: dict[str, dict] = {
 
 
 def events_in_code() -> dict[str, dict]:
-    """{event: {"keys": [...], "spread": bool, "files": [...]}} for every bus.async_fire."""
+    """{event: {"keys": [...], "spread": bool, "files": [...]}} for every bus.async_fire: Home Assistant's
+    (hass.bus) and the engine's (engine.bus, context.Bus, whose events the bridge fires on Home Assistant's bus)."""
     out: dict[str, dict] = {}
-    for path in sorted(PKG.glob("*.py")):
-        tree = _tree(path.name)
-        consts = _module_constants(path.name)
+    for module in product_files.modules():
+        tree = _tree(module)
+        consts = _module_constants(module)
         for node in ast.walk(tree):
             if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "async_fire"
                     and ast.unparse(node.func.value).endswith("bus")):
@@ -644,10 +656,10 @@ def events_in_code() -> dict[str, dict]:
             first = node.args[0]
             name = first.value if isinstance(first, ast.Constant) else consts.get(getattr(first, "id", ""))
             if not isinstance(name, str):
-                raise ReferenceError_(f"{path.name}:{node.lineno}: an event whose name is not a constant")
+                raise ReferenceError_(f"{module}:{node.lineno}: an event whose name is not a constant")
             ev = out.setdefault(name, {"keys": [], "spread": False, "files": []})
-            if path.name not in ev["files"]:
-                ev["files"].append(path.name)
+            if module not in ev["files"]:
+                ev["files"].append(module)
             if len(node.args) > 1 and isinstance(node.args[1], ast.Dict):
                 for k in node.args[1].keys:
                     if k is None:
@@ -932,7 +944,7 @@ def _first_sentence(doc: str | None) -> str:
 def ws_commands_in_code() -> list[dict]:
     """Each websocket command: a handler that carries @websocket_command and that the package
     refers to by name somewhere (a registration call, or a tuple of commands a loop registers)."""
-    trees = {p.name: ast.parse(p.read_text(encoding="utf-8")) for p in sorted(PKG.glob("*.py"))}
+    trees = {module: _tree(module) for module in product_files.modules()}
     referred: set[str] = set()
     for tree in trees.values():
         for node in ast.walk(tree):
@@ -1112,11 +1124,23 @@ def write() -> list[str]:
 
 # ── settings (chapter 20): what the code says ───────────────────────────────
 
+# The legacy DEFAULT_SETTINGS, split by owner (tools/conversion/tables/settings.json): the engine's settings_store.py
+# holds DEFAULT_SETTINGS, and the integration's holds BRIDGE_DEFAULT_SETTINGS.
+DEFAULTS_BY_OWNER = ("DEFAULT_SETTINGS", "BRIDGE_DEFAULT_SETTINGS")
+
+
 def default_settings() -> dict[str, object]:
+    """Each default setting, of each owner."""
+    found: dict[str, dict[str, object]] = {}
     for node in ast.walk(_tree("settings_store.py")):
-        if isinstance(node, ast.AnnAssign) and getattr(node.target, "id", "") == "DEFAULT_SETTINGS":
-            return ast.literal_eval(node.value)
-    raise ReferenceError_("settings_store.py has no DEFAULT_SETTINGS")
+        if isinstance(node, ast.AnnAssign) and getattr(node.target, "id", "") in DEFAULTS_BY_OWNER:
+            found[node.target.id] = ast.literal_eval(node.value)
+    out: dict[str, object] = {}
+    for name in DEFAULTS_BY_OWNER:
+        if name not in found:
+            raise ReferenceError_(f"settings_store.py has no {name}")
+        out.update(found[name])
+    return out
 
 
 def _settings_set() -> ast.AsyncFunctionDef:
@@ -1142,7 +1166,7 @@ def _names_in_reach() -> dict[str, object]:
     out = dict(_module_constants("ws_settings.py"))
     for node in ast.walk(_tree("ws_settings.py")):
         if isinstance(node, ast.ImportFrom) and node.level == 1 and node.module:
-            other = _module_constants(node.module + ".py") if (PKG / (node.module + ".py")).exists() else {}
+            other = _module_constants(node.module + ".py") if (node.module + ".py") in product_files.modules() else {}
             for a in node.names:
                 if a.name in other:
                     out.setdefault(a.asname or a.name, other[a.name])
@@ -1251,7 +1275,7 @@ def setting_ranges() -> dict[str, str]:
     fn = _settings_set()
     names = _names_in_reach()
     for node in ast.walk(fn):        # names imported inside the function
-        if isinstance(node, ast.ImportFrom) and node.level == 1 and node.module and (PKG / (node.module + ".py")).exists():
+        if isinstance(node, ast.ImportFrom) and node.level == 1 and node.module and (node.module + ".py") in product_files.modules():
             other = _module_constants(node.module + ".py")
             for a in node.names:
                 if a.name in other:
@@ -1320,7 +1344,7 @@ def setting_default(key: str) -> tuple[bool, object]:
         m = re.search(pat.format(k=re.escape(key)), _all_js())
         if m:
             return True, json.loads(m.group(1))
-    for path in sorted(PKG.glob("*.py")):
+    for path in (p for files in product_files.modules().values() for p in files):   # by the legacy module's name
         m = re.search(r'\.get\("' + re.escape(key) + r'",\s*(True|False|-?[0-9.]+|"[^"]*")\)', path.read_text(encoding="utf-8"))
         if m:
             return True, ast.literal_eval(m.group(1))

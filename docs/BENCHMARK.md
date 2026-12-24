@@ -86,13 +86,13 @@ in a second CSV (`id,room,x,y,floor,z`) given by `--scanners`.
 ## Running it
 
 ```
-pip install voluptuous          # the one non-stdlib import PadSpan's modules need
+pip install numpy               # the one non-stdlib import PadSpan's modules need
 python tools/benchmark/benchmark.py walk.json [more.json ...] [--group-by ...] [--json results.json]
 ```
 
 Home Assistant does not need to be installed: PadSpan's modules are loaded
-straight from `custom_components/padspan_ha` with a stand-in for the
-`homeassistant` names they import and do not use here.
+straight from the engine package, `custom_components/padspan_ha/engine/padspan_engine`,
+which imports no `homeassistant` module.
 
 What is scored, all with PadSpan's own code:
 

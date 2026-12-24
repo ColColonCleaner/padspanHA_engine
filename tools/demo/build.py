@@ -16,9 +16,10 @@ The demo's own modules are loaded with a stamp of their contents (?v=...):
 Cloudflare and browsers keep .js for 4 hours, and a new page must never run
 an old fake_hass.js, controls.js or fixture.js.
 
-demo_settings.json is the integration's own DEFAULT_SETTINGS
-(settings_store.py) and its version, read from the source without importing
-Home Assistant. Serve <out> with any static file server, e.g.
+demo_settings.json is the integration's own default settings (DEFAULT_SETTINGS
+in the engine package's settings_store.py and BRIDGE_DEFAULT_SETTINGS in the
+integration's settings_store.py) and its version, read from the source without
+importing Home Assistant. Serve <out> with any static file server, e.g.
 python -m http.server 8790 -d tools/demo/dist --bind 127.0.0.1
 """
 
@@ -38,16 +39,28 @@ INTEGRATION = ROOT / "custom_components" / "padspan_ha"
 WWW = INTEGRATION / "www" / "padspan-ha"
 DEMO_FILES = ("index.html", "fake_hass.js", "fixture.js", "controls.js", "preview.jpg")  # preview.jpg: the link-preview picture
 REWRITE = (".js", ".mjs", ".css", ".html")
+# The legacy DEFAULT_SETTINGS, split by owner (tools/conversion/tables/settings.json): the engine package's
+# settings_store.py holds the engine's keys, and the integration's settings_store.py the bridge's.
+DEFAULTS_BY_OWNER = ((INTEGRATION / "engine" / "padspan_engine" / "settings_store.py", "DEFAULT_SETTINGS"),
+                     (INTEGRATION / "settings_store.py", "BRIDGE_DEFAULT_SETTINGS"))
+
+
+def _literal(path: Path, name: str) -> dict:
+    """The module-level dict `name` in the file at `path`, read as a literal."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    for node in tree.body:
+        target = getattr(node, "target", None) or (node.targets[0] if isinstance(node, ast.Assign) else None)
+        if getattr(target, "id", None) == name:
+            return ast.literal_eval(node.value)
+    raise SystemExit(f"{name} not found in {path.parent.name}/{path.name}")
 
 
 def default_settings() -> dict:
-    """settings_store.DEFAULT_SETTINGS, read as a literal."""
-    tree = ast.parse((INTEGRATION / "settings_store.py").read_text(encoding="utf-8"))
-    for node in tree.body:
-        target = getattr(node, "target", None) or (node.targets[0] if isinstance(node, ast.Assign) else None)
-        if getattr(target, "id", None) == "DEFAULT_SETTINGS":
-            return ast.literal_eval(node.value)
-    raise SystemExit("DEFAULT_SETTINGS not found in settings_store.py")
+    """Each default setting, of each owner (DEFAULTS_BY_OWNER)."""
+    out: dict = {}
+    for path, name in DEFAULTS_BY_OWNER:
+        out.update(_literal(path, name))
+    return out
 
 
 def version_info() -> dict:

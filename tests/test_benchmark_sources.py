@@ -21,7 +21,10 @@ import from_capture  # noqa: E402
 import score_sensor  # noqa: E402
 import zenodo_4783076  # noqa: E402
 
-from tests.test_capture_replay import _AREA, _DWELL, _record  # noqa: E402
+from tests.product_source import engine_on_path  # noqa: E402
+
+engine_on_path()
+from tests.engine.test_capture_replay import _AREA, _DWELL, _record  # noqa: E402
 
 
 async def test_a_padspan_capture_becomes_a_walk_log(tmp_path):

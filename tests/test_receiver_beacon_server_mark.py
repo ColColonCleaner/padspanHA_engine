@@ -19,9 +19,11 @@ from pathlib import Path
 
 import pytest
 
+from tests.product_source import module_file
+
 _ROOT = Path(__file__).resolve().parents[1]
 _CAL = _ROOT / "custom_components" / "padspan_ha" / "www" / "padspan-ha" / "views" / "calibration.js"
-_RB_PATH = _ROOT / "custom_components" / "padspan_ha" / "receiver_beacons.py"
+_RB_PATH = module_file("receiver_beacons.py")
 _spec = importlib.util.spec_from_file_location("receiver_beacons_mark", _RB_PATH)
 RB = importlib.util.module_from_spec(_spec)
 sys.modules["receiver_beacons_mark"] = RB

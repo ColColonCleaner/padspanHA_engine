@@ -21,6 +21,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.product_source import module_text
 from tests.views_mjs import copy_views
 
 _WWW = Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "www" / "padspan-ha"
@@ -1577,8 +1578,6 @@ def test_the_floor_badge_stays_on_the_canvas(tmp_path):
 
 # ── The shape vocabulary, front to back ─────────────────────────────────────
 
-_WS_PY = Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "const.py"
-
 
 def _chooser_kinds() -> set:
     src = (_VIEWS / "light_codes.js").read_text(encoding="utf-8")
@@ -1589,7 +1588,7 @@ def _chooser_kinds() -> set:
 
 
 def _backend_kinds() -> set:
-    src = _WS_PY.read_text(encoding="utf-8")
+    src = module_text("const.py")
     block = src[src.index("LIGHT_SHAPE_KINDS = frozenset({"):]
     block = block[:block.index("})") + 2]
     return set(re.findall(r'"(\w+)"', block))

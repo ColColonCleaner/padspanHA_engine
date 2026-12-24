@@ -17,6 +17,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.product_source import module_text
+
 _ROOT = Path(__file__).resolve().parents[1]
 _CC = _ROOT / "custom_components" / "padspan_ha"
 _WWW = _CC / "www" / "padspan-ha"
@@ -61,8 +63,8 @@ def test_settings_holds_the_switch_and_the_height() -> None:
 
 
 def test_the_backend_keeps_the_switch_on_by_default_and_the_height_in_range() -> None:
-    store = _js(_CC / "settings_store.py")
+    store = module_text("settings_store.py")
     assert '"atlas_3d_sun_follow": True,' in store and '"atlas_3d_sun_angle": 90,' in store
-    ws = _js(_CC / "ws_settings.py")
+    ws = module_text("ws_settings.py")
     assert 'vol.Optional("atlas_3d_sun_follow"): bool,' in ws and 'vol.Optional("atlas_3d_sun_angle"): vol.Coerce(float),' in ws
     assert 'payload["atlas_3d_sun_angle"] = max(0.0, min(90.0, float(msg["atlas_3d_sun_angle"])))' in ws

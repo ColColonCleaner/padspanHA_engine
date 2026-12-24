@@ -14,6 +14,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from tests.product_source import module_text
+
 _ROOT = Path(__file__).resolve().parents[1]
 _CC = _ROOT / "custom_components" / "padspan_ha"
 _WWW = _CC / "www" / "padspan-ha"
@@ -24,7 +26,7 @@ def _text(p: Path) -> str:
 
 
 def test_a_split_child_carries_its_parent_and_its_parents_name() -> None:
-    sb = _text(_CC / "snapshot_builder.py")
+    sb = module_text("snapshot_builder.py")
     assert 'obj_ib["split_from"] = g["_split_from"]' in sb
     # The parent's saved label names the child, and the address after it keeps each child unique.
     assert '_pe = _obj_store_c.get(g["_split_from"])' in sb

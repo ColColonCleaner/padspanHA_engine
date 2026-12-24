@@ -24,6 +24,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.product_source import module_text
+
 _ROOT = Path(__file__).resolve().parents[1]
 _PKG = _ROOT / "custom_components" / "padspan_ha"
 _VIEWS = _PKG / "www" / "padspan-ha" / "views"
@@ -310,10 +312,10 @@ class TestBeaconTuneIsWired:
 
 class TestPinFieldsReachThePanel:
     def test_every_anchor_field_the_coordinator_sets_is_merged(self):
-        coord = (_PKG / "presence_coordinator.py").read_text(encoding="utf-8")
+        coord = module_text("presence_coordinator.py")
         set_fields = set(re.findall(r'obj\["(anchor_[a-z_]+)"\]\s*=', coord)) | {"_pinned"}
         assert {"anchor_true_x_m", "anchor_true_y_m", "anchor_drift_m"} <= set_fields
-        sb = (_PKG / "snapshot_builder.py").read_text(encoding="utf-8")
+        sb = module_text("snapshot_builder.py")
         merge = sb[sb.index("_MERGE_KEYS = ("):]
         merge = merge[:merge.index(")") + 1]
         missing = {f for f in set_fields if f'"{f}"' not in merge}

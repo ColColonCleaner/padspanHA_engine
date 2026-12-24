@@ -6,9 +6,10 @@ from __future__ import annotations
 
 import importlib.util
 import sys
-from pathlib import Path
 
-_PATH = Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "receiver_beacons.py"
+from tests.product_source import module_file
+
+_PATH = module_file("receiver_beacons.py")
 _spec = importlib.util.spec_from_file_location("receiver_beacons", _PATH)
 RB = importlib.util.module_from_spec(_spec)
 sys.modules["receiver_beacons"] = RB
