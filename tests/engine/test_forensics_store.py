@@ -1,16 +1,16 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""Unit tests for custom_components.padspan_ha.forensics_store."""
+"""Unit tests for padspan_engine.forensics_store."""
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
-from custom_components.padspan_ha.const import DATA_SETTINGS, DOMAIN
-from custom_components.padspan_ha.forensics_store import (
+from padspan_engine import licence
+from padspan_engine.const import DATA_SETTINGS, DOMAIN
+from padspan_engine.forensics_store import (
     DEFAULT_RETENTION_DAYS,
     FRESH_S,
     GAP_S,
@@ -31,7 +31,7 @@ from custom_components.padspan_ha.forensics_store import (
 def _make_store() -> ForensicsStore:
     """Create a ForensicsStore backed by mocks."""
     store = ForensicsStore.__new__(ForensicsStore)
-    store.hass = MagicMock()
+    store.engine = MagicMock()
     store.store = AsyncMock()
     store.store.async_load = AsyncMock(return_value=None)
     store.store.async_save = AsyncMock()
@@ -272,14 +272,24 @@ async def test_load_accepts_valid_and_rejects_garbage() -> None:
 # ---------------------------------------------------------------------------
 
 
-_PRO_KEY = {"forensics_license_key": "PSPAN-TEST-0000-0000-0000", "license_tier": "pro",
-            "forensics_license_expires": "2099-12-31 00:00:00"}
+# The engine holds no licence key. The bridge works out what a key allows with its own licence rules (the key's
+# tier, its end and its grace) and sends the answer in the input `features`. Each case takes the answer that the
+# bridge's rules give for the legacy case's key: a Pro key, also one in its grace, allows each add-on.
+_PRO_ANSWER = {"tier": "pro", "addons": list(licence.ADDONS)}
+_BRIGHT_ANSWER = {"tier": "bright", "addons": []}
+_LAPSED_ANSWER = {"tier": "free", "addons": []}
+
+
+def _answered(answer: dict, **settings) -> SimpleNamespace:
+    engine = _hass_with_settings(**settings)
+    licence.take_input(engine, answer)
+    return engine
 
 
 def test_recording_enabled_gate() -> None:
-    assert _recording_enabled(_hass_with_settings(forensics_enabled=True, data_mode="live", **_PRO_KEY))
-    assert not _recording_enabled(_hass_with_settings(forensics_enabled=False, data_mode="live", **_PRO_KEY))
-    assert not _recording_enabled(_hass_with_settings(forensics_enabled=True, data_mode="sample", **_PRO_KEY))
+    assert _recording_enabled(_answered(_PRO_ANSWER, forensics_enabled=True, data_mode="live"))
+    assert not _recording_enabled(_answered(_PRO_ANSWER, forensics_enabled=False, data_mode="live"))
+    assert not _recording_enabled(_answered(_PRO_ANSWER, forensics_enabled=True, data_mode="sample"))
     assert not _recording_enabled(SimpleNamespace(data={}))
 
 
@@ -289,11 +299,9 @@ def test_recording_stops_without_an_active_pro_licence() -> None:
     gate). Until 2026-10-28 a trial that had ended kept recording."""
     on = {"forensics_enabled": True, "data_mode": "live"}
     assert not _recording_enabled(_hass_with_settings(**on)), "no key"
-    assert not _recording_enabled(_hass_with_settings(**on, **{**_PRO_KEY, "license_tier": "bright"})), "Bright key"
-    gone = (datetime.now(timezone.utc) - timedelta(days=30)).strftime("%Y-%m-%d %H:%M:%S")
-    assert not _recording_enabled(_hass_with_settings(**on, **{**_PRO_KEY, "forensics_license_expires": gone})), "lapsed"
-    grace = (datetime.now(timezone.utc) - timedelta(days=3)).strftime("%Y-%m-%d %H:%M:%S")
-    assert _recording_enabled(_hass_with_settings(**on, **{**_PRO_KEY, "forensics_license_expires": grace})), "in grace"
+    assert not _recording_enabled(_answered(_BRIGHT_ANSWER, **on)), "Bright key"
+    assert not _recording_enabled(_answered(_LAPSED_ANSWER, **on)), "lapsed"
+    assert _recording_enabled(_answered(_PRO_ANSWER, **on)), "in grace"
 
 
 def test_retention_days_whitelist() -> None:

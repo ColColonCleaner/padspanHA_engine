@@ -294,14 +294,6 @@ def _hass(settings: dict) -> SimpleNamespace:
     return SimpleNamespace(data={DOMAIN: {DATA_SETTINGS: SimpleNamespace(data=dict(settings))}})
 
 
-@pytest.mark.parametrize("key, records", [
-    ({}, False), (_addon_key("forensics"), True), (_addon_key("insights"), True), (_PRO_KEY, True), (_BRIGHT_KEY, False),
-])
-def test_forensics_records_with_the_forensics_add_on(key: dict, records: bool) -> None:
-    from custom_components.padspan_ha.forensics_store import _recording_enabled
-    assert _recording_enabled(_hass({**key, "forensics_enabled": True, "data_mode": "live"})) is records
-
-
 def test_the_settings_payload_says_which_add_ons() -> None:
     """The panel reads every gate off settings.addons_licensed (licence.addons_allowed), never a key."""
     assert licence.addons_allowed(_addon_key("looks", "audio"), True) == ["audio", "looks"]

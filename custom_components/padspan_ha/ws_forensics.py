@@ -48,7 +48,7 @@ async def ws_forensics_query(hass: HomeAssistant, connection, msg) -> None:
     signed-in non-admin HA account could otherwise read it.
     """
     from .const import DATA_FORENSICS
-    from .forensics_store import retention_days
+    from .engine.padspan_engine.forensics_store import retention_days
 
     from_ts = float(msg["from_ts"])
     to_ts = float(msg["to_ts"])

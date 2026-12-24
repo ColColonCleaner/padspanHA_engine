@@ -1166,7 +1166,8 @@ def _names_in_reach() -> dict[str, object]:
     out = dict(_module_constants("ws_settings.py"))
     for node in ast.walk(_tree("ws_settings.py")):
         if isinstance(node, ast.ImportFrom) and node.level == 1 and node.module:
-            other = _module_constants(node.module + ".py") if (node.module + ".py") in product_files.modules() else {}
+            key = product_files.imported_module(node.module)
+            other = _module_constants(key) if key else {}
             for a in node.names:
                 if a.name in other:
                     out.setdefault(a.asname or a.name, other[a.name])
@@ -1275,8 +1276,8 @@ def setting_ranges() -> dict[str, str]:
     fn = _settings_set()
     names = _names_in_reach()
     for node in ast.walk(fn):        # names imported inside the function
-        if isinstance(node, ast.ImportFrom) and node.level == 1 and node.module and (node.module + ".py") in product_files.modules():
-            other = _module_constants(node.module + ".py")
+        if isinstance(node, ast.ImportFrom) and node.level == 1 and node.module and product_files.imported_module(node.module):
+            other = _module_constants(product_files.imported_module(node.module))
             for a in node.names:
                 if a.name in other:
                     names[a.asname or a.name] = other[a.name]

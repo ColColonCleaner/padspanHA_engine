@@ -34,13 +34,14 @@ from .bluetooth_live import async_setup_bluetooth_live, get_bluetooth_live
 from .calibration_store import CalibrationStore
 from .capture_store import CaptureStore
 from .const import (
-    DATA_ADAPTIVE, DATA_CALIBRATION, DATA_CAPTURE, DATA_COORDINATOR, DATA_DEVICE_REGISTRY, DATA_FABRIC, DATA_LOST_AND_FOUND, DATA_MAPS,
-    DATA_MODEL, DATA_MOVEMENT, DATA_OBJECTS, DATA_SETTINGS, DATA_TRACEBACK, DOMAIN,
+    DATA_ADAPTIVE, DATA_CALIBRATION, DATA_CAPTURE, DATA_COORDINATOR, DATA_DEVICE_REGISTRY, DATA_FABRIC, DATA_FORENSICS, DATA_LOST_AND_FOUND,
+    DATA_MAPS, DATA_MODEL, DATA_MOVEMENT, DATA_OBJECTS, DATA_SETTINGS, DATA_TRACEBACK, DOMAIN,
 )
 from .context import Engine
 from .coordinator import BRIDGE_SETTINGS, PadSpanCoordinator
 from .device_registry import DeviceRegistry
 from .fabric_store import FabricStore
+from .forensics_store import ForensicsStore
 from .ingest import Ingest
 from .lost_and_found_store import LostAndFoundStore
 from .maps_store import MapsStore
@@ -124,6 +125,13 @@ async def _movement(engine: Engine) -> MovementStore:
 
 async def _lost_and_found(engine: Engine) -> LostAndFoundStore:
     store = LostAndFoundStore(engine)
+    await store.async_load()
+    return store
+
+
+async def _forensics(engine: Engine) -> ForensicsStore:
+    # The presence sessions load and nothing is written. The process runs the sampler after the start.
+    store = ForensicsStore(engine)
     await store.async_load()
     return store
 
@@ -230,9 +238,10 @@ async def _coordinator(engine: Engine) -> PadSpanCoordinator:
 
 # Each store with its key in the engine's object table, in the legacy order: the settings, the floor plans and the
 # model first, because the calibration store reads the settings and the model, and the registry of device identities after the device labels, because
-# it takes each label that it does not hold yet. The legacy setup made the capture recorder after its first stores, and
-# the Traceback history after the calibration store, in its deferred stores. The holder of the config entry's values is
-# the last one: the legacy setup of the config entry made it after each store, and it reads the settings and the model.
+# it takes each label that it does not hold yet. The legacy setup made the capture recorder after its first stores, the
+# Forensics sessions after the lost-and-found store, and the Traceback history after the calibration store, in its
+# deferred stores. The holder of the config entry's values is the last one: the legacy setup of the config entry made it
+# after each store, and it reads the settings and the model.
 STORES: tuple[tuple[str, Callable[[Engine], Awaitable[Any]]], ...] = (
     (DATA_SETTINGS, _settings),
     (DATA_MAPS, _maps),
@@ -240,6 +249,7 @@ STORES: tuple[tuple[str, Callable[[Engine], Awaitable[Any]]], ...] = (
     (DATA_OBJECTS, _objects),
     (DATA_MOVEMENT, _movement),
     (DATA_LOST_AND_FOUND, _lost_and_found),
+    (DATA_FORENSICS, _forensics),
     (DATA_ADAPTIVE, _adaptive),
     (DATA_CALIBRATION, _calibration),
     (DATA_TRACEBACK, _traceback),
@@ -307,10 +317,19 @@ async def run_upgrade_repairs(engine: Engine) -> dict[str, Any] | None:
 async def stop(engine: Engine) -> None:
     """What the legacy unload did for the parts that the engine holds. The process calls it once, at the engine's stop.
 
-    The Traceback frames that wait in memory go into the database, as the legacy stop and unload flushed them to
-    the segment files. A capture session that records is closed with the reason `unload`, so its manifest row is
-    closed and its last lines are in its file. Without this, the next load closes the row as interrupted.
+    The Forensics sessions that are not saved yet go into the database at once, with no wait for the save interval,
+    as the legacy stop and unload saved them. The Traceback frames that wait in memory go into the database, as the
+    legacy stop and unload flushed them to the segment files. A capture session that records is closed with the reason
+    `unload`, so its manifest row is closed and its last lines are in its file. Without this, the next load closes the
+    row as interrupted.
     """
+    try:
+        fs_store = engine.data.get(DOMAIN, {}).get(DATA_FORENSICS)
+        if fs_store is not None:
+            await fs_store.async_save_if_due(force=True)
+    except Exception as err:  # noqa: BLE001 - the engine stops
+        _quiet_error("setup:stop_forensics")
+        _LOGGER.debug("Forensics save at stop failed: %s", err)
     try:
         tb_store = engine.data.get(DOMAIN, {}).get(DATA_TRACEBACK)
         if tb_store is not None:

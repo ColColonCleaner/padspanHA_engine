@@ -1872,7 +1872,7 @@ async def ws_settings_set(hass: HomeAssistant, connection, msg) -> None:
                 _want = False      # same gate as everywhere else: expiry included
             payload["forensics_enabled"] = _want
         if "forensics_retention_days" in msg:
-            from .forensics_store import RETENTION_CHOICES, DEFAULT_RETENTION_DAYS
+            from .engine.padspan_engine.forensics_store import RETENTION_CHOICES, DEFAULT_RETENTION_DAYS
             _fd = int(msg["forensics_retention_days"])
             payload["forensics_retention_days"] = _fd if _fd in RETENTION_CHOICES else DEFAULT_RETENTION_DAYS
         if "rssi_capture_retention_days" in msg:

@@ -45,6 +45,18 @@ def modules() -> dict[str, tuple[Path, ...]]:
     return {key: tuple(sorted(files, key=lambda p: p.parent != ENGINE)) for key, files in sorted(out.items())}
 
 
+ENGINE_IMPORT = "engine.padspan_engine."      # a relative import of the integration's folder that names the engine package
+
+
+def imported_module(module: str) -> str | None:
+    """The key in `modules()` of the module that a relative import of the integration's folder names, or None when
+    no file of the product holds it. A bridge file imports a module that moved whole from the engine package
+    (`from .engine.padspan_engine.forensics_store import ...`), and that names the same module as its bare name."""
+    name = module[len(ENGINE_IMPORT):] if module.startswith(ENGINE_IMPORT) else module
+    key = name + ".py"
+    return key if key in modules() else None
+
+
 def module_files(name: str) -> tuple[Path, ...]:
     """Each file that holds the module `name` ("settings_store.py") now: the engine's file, then the integration's."""
     try:

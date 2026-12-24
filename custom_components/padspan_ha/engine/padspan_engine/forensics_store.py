@@ -31,6 +31,10 @@ Storage shape (.storage/padspan_ha.forensics):
       }
     }
 Timestamps are epoch seconds (time.time()), matching MovementStore.
+
+In the engine the store is its rows in the engine's database
+(storage/stored.py, storage/entity_tables.py), under the legacy name
+padspan_ha.forensics. The importer writes them from the legacy file.
 """
 
 import logging
@@ -38,12 +42,10 @@ import time
 from datetime import timedelta
 from typing import Any
 
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.storage import Store
-
 from .const import DATA_FORENSICS, DATA_SETTINGS, DOMAIN, FORENSICS_STORE_KEY
+from .context import Engine
 from .quiet_errors import note as _quiet_error
-from .safe_store import async_load_readable
+from .storage.stored import Store, async_load_readable
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -66,8 +68,6 @@ MAX_SOURCES_PER_SESSION = 8
 RETENTION_CHOICES = (7, 14, 30, 60, 90)
 DEFAULT_RETENTION_DAYS = 14
 
-_DATA_UNSUBS = "_forensics_unsubs"
-
 # Session tuple indices (stored as JSON lists)
 _S_START, _S_END, _S_RSSI, _S_SOURCES = 0, 1, 2, 3
 
@@ -75,9 +75,9 @@ _S_START, _S_END, _S_RSSI, _S_SOURCES = 0, 1, 2, 3
 class ForensicsStore:
     """Persistent store of BLE presence sessions, keyed by address."""
 
-    def __init__(self, hass: HomeAssistant) -> None:
-        self.hass = hass
-        self.store = Store(hass, 1, FORENSICS_STORE_KEY)
+    def __init__(self, engine: Engine) -> None:
+        self.engine = engine
+        self.store = Store(engine.database, FORENSICS_STORE_KEY)
         self.addrs: dict[str, dict[str, Any]] = {}
         self._dirty = False
         self._last_save_ts = 0.0
@@ -271,9 +271,10 @@ class ForensicsStore:
 
 
 # ── Background sampler (update_check.py pattern) ─────────────────────────────
+# The engine's process runs _tick every SAMPLE_INTERVAL as a task of its loop (process.py, _forensics_loop).
 
 
-def _recording_enabled(hass: HomeAssistant) -> bool:
+def _recording_enabled(engine: Engine) -> bool:
     """Record only while Forensics is on, in live mode, and the licence has it:
     PadSpan Pro, or the Presence insights add-on, which holds Forensics (licence.addon_allowed, ADDON_PART_OF).
 
@@ -283,16 +284,16 @@ def _recording_enabled(hass: HomeAssistant) -> bool:
     access to your own history. Until 2026-10-28 nothing checked, so a trial
     that ended kept recording.
     """
-    st = hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+    st = engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
     data = st.data if st else {}
     if not (bool(data.get("forensics_enabled")) and data.get("data_mode") == "live"):
         return False
     from .licence import hass_addon_allowed  # noqa: PLC0415
-    return hass_addon_allowed(hass, "forensics")
+    return hass_addon_allowed(engine, "forensics")
 
 
-def retention_days(hass: HomeAssistant) -> int:
-    st = hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+def retention_days(engine: Engine) -> int:
+    st = engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
     days = (st.data if st else {}).get("forensics_retention_days")
     try:
         days = int(days)
@@ -301,24 +302,24 @@ def retention_days(hass: HomeAssistant) -> int:
     return days if days in RETENTION_CHOICES else DEFAULT_RETENTION_DAYS
 
 
-async def _tick(hass: HomeAssistant) -> None:
+async def _tick(engine: Engine) -> None:
     """One 60s sample.  Cheap no-op unless forensics is enabled + live mode.
 
     Retention pruning runs even while recording is DISABLED — the advertised
     7–90 day retention is a privacy promise about existing data, not just a
     property of active recording.  Disabled + empty store stays a no-op.
     """
-    store: ForensicsStore | None = hass.data.get(DOMAIN, {}).get(DATA_FORENSICS)
+    store: ForensicsStore | None = engine.data.get(DOMAIN, {}).get(DATA_FORENSICS)
     if store is None:
         return
     try:
         if store.addrs:
-            store.prune(retention_days(hass))
-        if not _recording_enabled(hass):
+            store.prune(retention_days(engine))
+        if not _recording_enabled(engine):
             await store.async_save_if_due()  # persist prune results while disabled
             return
         from .bluetooth_live import get_bluetooth_live  # noqa: PLC0415
-        bl = get_bluetooth_live(hass)
+        bl = get_bluetooth_live(engine)
         if bl is None:
             return
         snap = bl.get_snapshot(max_ads=5000, max_age_s=FRESH_S)
@@ -327,31 +328,3 @@ async def _tick(hass: HomeAssistant) -> None:
     except Exception as err:
         _quiet_error("forensics_store:tick")
         _LOGGER.debug("Forensics tick failed: %s", err)
-
-
-def async_setup_forensics(hass: HomeAssistant) -> None:
-    """Schedule the 60s sampler (idempotent across reloads).
-
-    The timer always runs; the per-tick gate in _tick makes disabled mode a
-    no-op, so toggling forensics_enabled needs no reload and no start/stop
-    hook in ws_settings_set.
-    """
-    from homeassistant.helpers.event import async_track_time_interval  # noqa: PLC0415
-
-    dom = hass.data.setdefault(DOMAIN, {})
-    if dom.get(_DATA_UNSUBS):
-        return  # already scheduled
-
-    async def _run(_now: Any = None) -> None:
-        await _tick(hass)
-
-    dom[_DATA_UNSUBS] = [async_track_time_interval(hass, _run, SAMPLE_INTERVAL)]
-
-
-def async_stop_forensics(hass: HomeAssistant) -> None:
-    for unsub in hass.data.get(DOMAIN, {}).pop(_DATA_UNSUBS, []) or []:
-        try:
-            unsub()
-        except Exception:
-            _quiet_error("forensics_store:stop_forensics")
-            pass

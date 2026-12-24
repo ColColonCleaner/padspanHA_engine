@@ -273,7 +273,6 @@ flood_latch:panel_latches
 flood_latch:schedule_end
 flood_latch:sensor_gone
 flood_latch:stop_flood_latch
-forensics_store:stop_forensics
 forensics_store:tick
 guest_tags:bump
 guest_tags:fire
@@ -445,6 +444,7 @@ presence_rules:home_context_zones
 presence_rules:is_carried_persons
 presence_rules:known_rooms
 pro_invite:send_decline
+process:stop_forensics
 process:stop_polls
 process:stop_snapshots
 process:stop_windows
@@ -576,6 +576,7 @@ setup:init_model
 setup:redraw_plan_pins
 setup:strip_ignored
 setup:room_walk_default
+setup:stop_forensics
 setup:stop_traceback
 setup:unload_area_rename
 setup:unload_bluetooth

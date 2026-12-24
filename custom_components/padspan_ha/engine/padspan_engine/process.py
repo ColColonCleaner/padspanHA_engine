@@ -12,6 +12,7 @@ stdout. The process:
 - makes its stores, its Bluetooth feed and its solver after that import (start.py), and hands each BATCH to the
   feed's ingest;
 - runs the solver's poll at the solver's interval, as a task of its loop;
+- runs the Forensics sampler at its interval, as a task of its loop (forensics_store.py);
 - serves each stream of a topic: a snapshot at a SUBSCRIBE, and one delta for each window with a change. For a
   topic whose state the engine makes, such as `devices`, it makes that state for the topic's first stream and after
   each poll while a stream of the topic is open (topics.py);
@@ -41,7 +42,7 @@ import time
 from pathlib import Path
 from typing import Any, BinaryIO, Callable
 
-from . import codec, commands, inputs, start, streams, topics
+from . import codec, commands, forensics_store, inputs, start, streams, topics
 from .context import Engine
 from .contract import CONTRACT_VERSION, frames, messages
 from .contract.frames import Frame, Kind
@@ -90,7 +91,7 @@ class EngineProcess:
     def __init__(self, read: Callable[[], bytes], sink: BinaryIO, heartbeat_s: float = 1.0,
                  database: sqlite3.Connection | None = None, data_dir: Path | None = None,
                  snapshot_s: float = snapshots.INTERVAL_S, recovery: dict[str, Any] | None = None,
-                 window_scale: float = 1.0) -> None:
+                 window_scale: float = 1.0, forensics_s: float = forensics_store.SAMPLE_INTERVAL.total_seconds()) -> None:
         # Each open stream by its number, and the task that ends each window of a client class (streams.py). A test
         # makes the windows shorter with `window_scale`.
         self.streams: dict[int, streams.Stream] = {}
@@ -110,6 +111,9 @@ class EngineProcess:
         # The database's snapshots: the time between two looks of the timer, and its task (storage/snapshots.py).
         self._snapshot_s = snapshot_s
         self._snapshot_task: asyncio.Task | None = None
+        # The Forensics sampler: the time between two samples, and its task (forensics_store.py).
+        self._forensics_s = forensics_s
+        self._forensics_task: asyncio.Task | None = None
         self._database = database
         self._data_dir = data_dir
         self.storage: dict[str, Any] | None = None
@@ -271,6 +275,29 @@ class EngineProcess:
             imported = bool((self.storage or {}).get("imported"))
             self._snapshot_task = asyncio.get_running_loop().create_task(self._snapshot_loop(held, imported),
                                                                          name="padspan-engine-snapshots")
+        if self.engine.data.get(start.DOMAIN, {}).get(start.DATA_FORENSICS) is not None and self._forensics_task is None:
+            self._forensics_task = asyncio.get_running_loop().create_task(self._forensics_loop(), name="padspan-engine-forensics")
+
+    async def _forensics_loop(self) -> None:
+        """The Forensics sampler: one sample at each interval. The timer always runs, and the gate of each sample
+        (forensics_store._tick) makes a sample a no-op while Forensics is off, so a change of the setting
+        `forensics_enabled` needs no restart. A sample catches its own errors."""
+        while True:
+            await asyncio.sleep(self._forensics_s)
+            await forensics_store._tick(self.engine)
+
+    async def _stop_forensics(self) -> None:
+        """At the engine's stop: the sampler ends. The engine's stop then saves the sessions that are not saved yet
+        (start.stop)."""
+        task, self._forensics_task = self._forensics_task, None
+        if task is not None:
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+            except Exception:  # noqa: BLE001 - the engine stops, and the count says that the sampler ended with a fault
+                _quiet_error("process:stop_forensics")
 
     def _snapshots(self) -> snapshots.Snapshots | None:
         """The engine's snapshots, which its start made, or None for an engine with no database file."""
@@ -612,6 +639,7 @@ class EngineProcess:
         finally:
             await self._stop_polls()
             await self._stop_snapshots()
+            await self._stop_forensics()
             await self._stop_windows()
             if self.engine is not None and self.started is not None:
                 await start.stop(self.engine)

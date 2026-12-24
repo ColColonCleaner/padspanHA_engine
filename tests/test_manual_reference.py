@@ -112,6 +112,8 @@ def test_defaults_and_ranges_come_from_the_code() -> None:
     assert B.default_settings()["kalman_q"] == 3.0 and ranges["kalman_q"] == "0.01 to 10"
     assert ranges["away_timeout_m"] == "1 to 1440" and B.setting_default("away_timeout_m") == (True, 5)
     assert ranges["object_history_days"] == "`1`, `2`, `7`, `14`"
+    # Read through an import of the engine package: ws_settings.py takes the choices from the engine's forensics_store.py.
+    assert ranges["forensics_retention_days"] == "`7`, `14`, `30`, `60`, `90`"
 
 
 @pytest.mark.parametrize("what", ["missing", "gone", "label"])

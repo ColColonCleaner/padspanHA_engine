@@ -4056,7 +4056,7 @@ def build_payload(hass: HomeAssistant, *, consume: bool = False) -> dict[str, An
     # Only from a house with Forensics on.
     try:
         if settings.get("forensics_enabled") is True and settings.get("data_mode") == "live":
-            from .forensics_store import _recording_enabled  # noqa: PLC0415
+            from .engine.padspan_engine.forensics_store import _recording_enabled  # noqa: PLC0415
             health["forensics_paused_licence"] = not _recording_enabled(hass)
     except Exception:
         _quiet_error("telemetry:payload_forensics_paused")
