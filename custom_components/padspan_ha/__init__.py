@@ -489,17 +489,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             _quiet_error("setup:redraw_plan_pins")
             _LOGGER.debug("Plan pins not redrawn at start: %s", err)
 
-        # Each ignored device loses every place it holds (ignored_strip.py, T0389) once after the engine's start: the
-        # engine's process runs that strip (the engine package's start.strip_ignored).
-
-        # Live Aboard's heights join the placement records (house3d_heights.py):
-        # a no-op once done, and nothing at all while Live Aboard is off.
-        try:
-            from .house3d_heights import async_move_heights
-
-            await async_move_heights(hass)
-        except Exception as err:
-            _LOGGER.warning("Live Aboard heights move failed (non-fatal): %s", err)
+        # Each ignored device loses every place it holds (ignored_strip.py, T0389), and Live Aboard's heights join the
+        # placement records (house3d_heights.py), once after the engine's start: the engine's process runs both
+        # steps (the engine package's start.after_start).
 
 
         # Phase 4: backfill padspan_id on existing alert configs

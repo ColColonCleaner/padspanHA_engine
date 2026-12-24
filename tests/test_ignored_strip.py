@@ -23,7 +23,9 @@ from tests.product_source import module_text
 def test_settings_set_and_the_start_run_it() -> None:
     ws = module_text("ws_settings.py")
     assert 'await async_strip_ignored(hass, payload["excluded_objects"])' in ws
-    # The legacy setup ran the strip after its stores. The engine's process runs it once after the engine's start.
+    # The legacy setup ran the strip after its stores. The engine's process runs it once after the engine's start,
+    # as the first step of the start's work that asks the bridge for a backup.
     assert "return await async_strip_ignored(engine, _ex)" in module_text("start.py")
-    assert "create_task(start.strip_ignored(self.engine)" in module_text("process.py")
+    assert '"strip_ignored": await strip_ignored(engine)' in module_text("start.py")
+    assert "create_task(start.after_start(self.engine)" in module_text("process.py")
     assert "async_strip_ignored" not in module_text("__init__.py")

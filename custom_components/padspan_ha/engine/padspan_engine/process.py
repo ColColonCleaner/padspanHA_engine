@@ -114,8 +114,8 @@ class EngineProcess:
         # The Forensics sampler: the time between two samples, and its task (forensics_store.py).
         self._forensics_s = forensics_s
         self._forensics_task: asyncio.Task | None = None
-        # The strip of the ignored devices' places, once after the engine's start (start.strip_ignored).
-        self._strip_task: asyncio.Task | None = None
+        # The steps that ask the bridge for a backup, once after the engine's start (start.after_start).
+        self._after_start_task: asyncio.Task | None = None
         self._database = database
         self._data_dir = data_dir
         self.storage: dict[str, Any] | None = None
@@ -279,23 +279,24 @@ class EngineProcess:
                                                                          name="padspan-engine-snapshots")
         if self.engine.data.get(start.DOMAIN, {}).get(start.DATA_FORENSICS) is not None and self._forensics_task is None:
             self._forensics_task = asyncio.get_running_loop().create_task(self._forensics_loop(), name="padspan-engine-forensics")
-        # Each ignored device loses its places once after the start (start.strip_ignored). It is a task, because the
-        # removal of calibration points waits for the bridge's backup, and that answer comes through the frame loop.
-        if self._strip_task is None:
-            self._strip_task = asyncio.get_running_loop().create_task(start.strip_ignored(self.engine), name="padspan-engine-strip-ignored")
+        # The steps of the legacy setup that ask the bridge for a backup run once after the start (start.after_start):
+        # each ignored device loses its places, and Live Aboard's heights join the placement records. They are a
+        # task, because a step waits for the bridge's backup, and that answer comes through the frame loop.
+        if self._after_start_task is None:
+            self._after_start_task = asyncio.get_running_loop().create_task(start.after_start(self.engine), name="padspan-engine-after-start")
 
-    async def _stop_strip(self) -> None:
-        """At the engine's stop: a strip of the ignored devices that still waits for the bridge's backup ends. The
-        calibration points then stay, and the next start runs the strip again."""
-        task, self._strip_task = self._strip_task, None
+    async def _stop_after_start(self) -> None:
+        """At the engine's stop: a step after the start that still waits for the bridge's backup ends. What it would
+        remove or copy then stays, and the next start runs the step again."""
+        task, self._after_start_task = self._after_start_task, None
         if task is not None and not task.done():
             task.cancel()
             try:
                 await task
             except asyncio.CancelledError:
                 pass
-            except Exception:  # noqa: BLE001 - the engine stops, and the count says that the strip ended with a fault
-                _quiet_error("process:stop_strip")
+            except Exception:  # noqa: BLE001 - the engine stops, and the count says that a step ended with a fault
+                _quiet_error("process:stop_after_start")
 
     async def _forensics_loop(self) -> None:
         """The Forensics sampler: one sample at each interval. The timer always runs, and the gate of each sample
@@ -659,7 +660,7 @@ class EngineProcess:
             await self._stop_polls()
             await self._stop_snapshots()
             await self._stop_forensics()
-            await self._stop_strip()
+            await self._stop_after_start()
             await self._stop_windows()
             if self.engine is not None and self.started is not None:
                 await start.stop(self.engine)

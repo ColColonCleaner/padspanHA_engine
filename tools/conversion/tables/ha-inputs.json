@@ -323,7 +323,7 @@
    }
   },
   "custom_components/padspan_ha/house3d_heights.py": {
-   "side": "split",
+   "side": "engine",
    "groups": {
     "data": 1,
     "types": 1

@@ -446,8 +446,8 @@ presence_rules:known_rooms
 pro_invite:send_decline
 process:stop_forensics
 process:stop_polls
+process:stop_after_start
 process:stop_snapshots
-process:stop_strip
 process:stop_windows
 report_context:install_store
 resolver:count

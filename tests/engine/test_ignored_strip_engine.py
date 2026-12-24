@@ -183,7 +183,7 @@ def test_the_process_runs_the_strip_once_after_the_engines_start(database, tmp_p
             if seen:
                 break
             await asyncio.sleep(0.02)
-        assert process.started is not None and process._strip_task is not None
+        assert process.started is not None and process._after_start_task is not None
         # A second INIT starts nothing again.
         pieces.put(frames.encode(Frame(Kind.INIT, 0, 0, codec.dumps(messages.to_dict(init)))))
         await asyncio.sleep(0.2)
@@ -193,4 +193,4 @@ def test_the_process_runs_the_strip_once_after_the_engines_start(database, tmp_p
 
     process = asyncio.run(main())
     assert seen == [process.engine], "the strip ran once, with the process's engine"
-    assert process._strip_task is None
+    assert process._after_start_task is None

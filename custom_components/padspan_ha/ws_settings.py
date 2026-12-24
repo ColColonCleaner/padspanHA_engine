@@ -2020,7 +2020,7 @@ async def ws_settings_set(hass: HomeAssistant, connection, msg) -> None:
         # ── Live Aboard turned on → its heights join the placement records
         # (house3d_heights.py: a no-op when there is nothing left to move).
         if msg.get("atlas_3d_enabled") is True:
-            from .house3d_heights import async_move_heights  # noqa: PLC0415
+            from .engine.padspan_engine.house3d_heights import async_move_heights  # noqa: PLC0415
             hass.async_create_task(async_move_heights(hass))
 
         # ── PadSpan for administrators only, switched → both panels are handed to Home Assistant again with it, so

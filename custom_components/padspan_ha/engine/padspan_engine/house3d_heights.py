@@ -38,6 +38,11 @@ Only while Live Aboard is on at Pro, like the rest of it: off (or below Pro,
 as if off), nothing is read and nothing is written; Live Aboard reads a
 height still only in the file whenever it is turned on again. A file that
 cannot be read, or a newer PadSpan's, is left alone.
+
+The module is in the engine, because the fabric and Live Aboard's file are the engine's. "At Pro" is the engine's
+licence gate, which reads the bridge's answer. The safety backup is the engine's request to the bridge, whose
+answer comes through the frame loop. So the engine's process runs the copy once after its start, as a task of its
+loop, after the strip of the ignored devices (start.after_start, process.py).
 """
 
 from __future__ import annotations
@@ -46,11 +51,10 @@ import logging
 import math
 from typing import Any
 
-from homeassistant.core import HomeAssistant
-
 from .const import DATA_FABRIC, DATA_MODEL, DOMAIN, FABRIC_STORE_KEY
+from .context import Engine
 from .fabric_store import device_height
-from .engine.padspan_engine.house3d_store import ReadFailed, async_file_exists, async_get_store, enabled, writable
+from .house3d_store import ReadFailed, async_file_exists, async_get_store, enabled, writable
 from .quiet_errors import note as _quiet_error
 
 _LOGGER = logging.getLogger(__name__)
@@ -91,22 +95,22 @@ def plan(house: dict, records: dict, heights: dict, gone: Any = ()) -> dict[str,
     return copy_in
 
 
-async def async_move_heights(hass: HomeAssistant) -> dict[str, int]:
+async def async_move_heights(engine: Engine) -> dict[str, int]:
     """Copy the 3D file's heights onto the placement records (see above).
     Returns {"copied": n}: 0 when there was nothing to do or it could not."""
     done = {"copied": 0}
-    from .ws_common import _tier_at_least  # noqa: PLC0415
-    if not enabled(hass) or not _tier_at_least(hass, "pro"):
+    from .licence import hass_tier_at_least  # noqa: PLC0415
+    if not enabled(engine) or not hass_tier_at_least(engine, "pro"):
         return done
-    if not await async_file_exists(hass):
+    if not await async_file_exists(engine):
         return done                            # never written: no heights in it
-    dom = hass.data.get(DOMAIN, {})
+    dom = engine.data.get(DOMAIN, {})
     mdl = dom.get(DATA_MODEL)
     fab = getattr(mdl, "fabric", None) or dom.get(DATA_FABRIC)
     if fab is None:
         return done
     try:
-        store = await async_get_store(hass)
+        store = await async_get_store(engine)
     except ReadFailed:
         _LOGGER.warning("Live Aboard heights: Live Aboard's file could not be read; its heights are "
                         "copied onto the placement records on a later start")
@@ -118,8 +122,8 @@ async def async_move_heights(hass: HomeAssistant) -> dict[str, int]:
         return done
     if not fab.data.get(BACKUP_MARK):
         # The first copy: the fabric as it was, in a safety backup first.
-        from .ws_backup import _auto_backup  # noqa: PLC0415
-        backup_id = await _auto_backup(hass, BACKUP_NOTE, [FABRIC_STORE_KEY])
+        from .backups import _auto_backup  # noqa: PLC0415
+        backup_id = await _auto_backup(engine, BACKUP_NOTE, [FABRIC_STORE_KEY])
         if not backup_id:
             _LOGGER.error("Live Aboard heights: the safety backup could not be taken, so nothing was copied; "
                           "a later start tries again")

@@ -330,6 +330,27 @@ async def strip_ignored(engine: Engine) -> dict[str, int] | None:
         return None
 
 
+async def move_heights(engine: Engine) -> dict[str, int] | None:
+    """Live Aboard's heights join the placement records (house3d_heights.py): a no-op once done, and nothing at all
+    while Live Aboard is off. The legacy setup ran this after the strip of the ignored devices. The first copy asks
+    the bridge for a backup, so the process runs this after the start too. Gives the count, or None after a failure."""
+    try:
+        from .house3d_heights import async_move_heights  # noqa: PLC0415
+
+        return await async_move_heights(engine)
+    except Exception as err:  # noqa: BLE001 - a failure costs the start nothing: a later start tries again
+        _LOGGER.warning("Live Aboard heights move failed (non-fatal): %s", err)
+        return None
+
+
+async def after_start(engine: Engine) -> dict[str, Any]:
+    """The steps of the legacy setup that ask the bridge for a backup, in the legacy order: the strip of the ignored
+    devices, then the copy of Live Aboard's heights. The backup's answer comes through the frame loop, which does not
+    turn while the start runs, so the engine's process runs these once after the start, as one task of its loop.
+    Each step catches its own failure."""
+    return {"strip_ignored": await strip_ignored(engine), "move_heights": await move_heights(engine)}
+
+
 async def stop(engine: Engine) -> None:
     """What the legacy unload did for the parts that the engine holds. The process calls it once, at the engine's stop.
 

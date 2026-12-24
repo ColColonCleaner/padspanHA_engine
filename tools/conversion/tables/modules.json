@@ -297,7 +297,7 @@
    "closure": "bound",
    "file": "custom_components/padspan_ha/house3d_heights.py",
    "needs": "its Home Assistant imports go, or its pure part moves alone",
-   "side": "split"
+   "side": "engine"
   },
   "house3d_library": {
    "closure": "bound",
