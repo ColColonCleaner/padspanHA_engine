@@ -39,8 +39,9 @@ def test_editions_owns_the_purchase_constants() -> None:
 
 
 def test_the_server_refusal_says_where_to_go() -> None:
-    """The backend is the real gate; its message is what a scripted client sees."""
-    s = _read(_CC / "ws_fabric.py")
+    """The backend is the real gate; its message is what a scripted client sees. The engine's ws_fabric.py holds
+    the three gates and their message."""
+    s = _read(_CC / "engine" / "padspan_engine" / "ws_fabric.py")
     assert "_PRO_REQUIRED_MSG" in s, "the shared refusal constant is gone"
     msg = re.search(r"_PRO_REQUIRED_MSG = \((.*?)\)", s, re.S)
     assert msg, "could not read _PRO_REQUIRED_MSG"
