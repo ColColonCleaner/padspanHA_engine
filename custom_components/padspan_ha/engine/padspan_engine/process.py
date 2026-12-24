@@ -446,6 +446,10 @@ class EngineProcess:
             try:
                 stream = streams.Stream(request.topic, request.client_class, request.role, self.epoch, request.params)
                 stream.begin(topics.state(self.engine, stream.topic, stream.role, stream.params))
+            except PermissionError:
+                self.counts["bad_payloads"] += 1
+                log(f"a SUBSCRIBE frame for the topic {request.topic} with the role {request.role}, which may not read it")
+                return self._resync(number, messages.RESYNC_NOT_ALLOWED)
             except (ValueError, codec.CodecError) as err:
                 log(f"a SUBSCRIBE frame for the topic {request.topic} that the engine cannot serve: {err}")
                 return self._resync(number, messages.RESYNC_BAD_REQUEST)

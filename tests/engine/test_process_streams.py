@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from padspan_engine import codec, topics
-from padspan_engine.const import DATA_LOST_AND_FOUND, DATA_MAPS, DATA_MOVEMENT, DOMAIN
+from padspan_engine.const import DATA_CAPTURE, DATA_LOST_AND_FOUND, DATA_MAPS, DATA_MOVEMENT, DOMAIN
 from padspan_engine.contract import CONTRACT_VERSION, frames, messages
 from padspan_engine.contract.frames import Frame, Kind
 from padspan_engine.process import EXIT_OK, EngineProcess
@@ -90,8 +90,48 @@ def test_each_topic_of_the_table_is_served_or_is_named_as_not_yet_served() -> No
     of_the_engine = sorted(name for name, row in table.items() if row["side"] == "engine")
     assert sorted((*topics.TOPICS, *topics.NOT_YET)) == of_the_engine
     assert not set(topics.TOPICS) & set(topics.NOT_YET)
-    # A topic that the engine serves with one content has one rule for each role in the table.
-    assert all(table[name]["access"] == "each role" for name in topics.TOPICS)
+    # The table's access rule of each served topic is the engine's: one content for each role, or an administrator
+    # alone.
+    for name in topics.TOPICS:
+        expected = "administrator only" if name in topics.ADMINISTRATOR_ONLY else "each role"
+        assert table[name]["access"] == expected, name
+
+
+def test_the_topic_capture_is_for_an_administrator_and_holds_the_status_and_each_session(database, tmp_path) -> None:
+    table = json.loads(TABLE.read_text(encoding="utf-8"))["topics"]["capture"]
+
+    async def steps(loop: Loop) -> None:
+        await loop.init()
+        engine = loop.process.engine
+        capture = engine.data[DOMAIN][DATA_CAPTURE]
+        # A frame is no proof of the role: the engine refuses a member, as the bridge does before it.
+        with pytest.raises(PermissionError):
+            topics.state(engine, "capture", "member")
+        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="capture", role="member"), stream=1)
+        refused = await loop.until(lambda: loop.sent(1))
+        assert [(kind, payload["reason"]) for kind, _s, _q, payload in refused] == [("RESYNC", "not_allowed")] and loop.process.streams == {}
+
+        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="capture", role="administrator"), stream=2)
+        first = (await loop.until(lambda: loop.sent(2)))[0]
+        status = first[3]["entities"]["status"]
+        assert first[0] == "SNAPSHOT" and list(first[3]["entities"]) == ["status"]
+        assert (status["recording"], status["enabled"], status["session_id"]) == (False, False, "")
+        # The entity `status` and the sessions hold the fields that the topic table gives the stream.
+        assert set(status) | {"sessions"} == set(table["streams"]["administrator"])
+
+        session = capture.start_session({"t": "hdr", "sv": 1, "ver": "test", "dm": "sample", "poll_s": 5.0, "vw": 2, "vt": 2},
+                                        minutes=5, sources=["example_receiver"], source_to_area={"example_receiver": "Office"},
+                                        source_to_floor={"example_receiver": "main"})
+        recording = (await loop.until(lambda: len(loop.sent(2)) == 2 and loop.sent(2)))[1]
+        changed = recording[3]["upserts"]["status"]
+        assert recording[0] == "DELTA" and (changed["recording"], changed["session_id"]) == (True, session)
+        assert "enabled" not in changed, "a field that did not change is in the delta"
+        await capture.async_stop("manual")
+        await loop.until(lambda: any(f"session:{session}" in payload.get("upserts", {}) for _k, _s, _q, payload in loop.sent(2)))
+        stopped = loop.sent(2)[-1][3]["upserts"]
+        assert stopped["status"]["recording"] is False and stopped[f"session:{session}"]["stop_reason"] == "manual"
+
+    _run(tmp_path, database, steps)
 
 
 def test_a_subscribe_gets_the_snapshot_and_each_window_with_a_change_gets_one_delta(database, tmp_path) -> None:

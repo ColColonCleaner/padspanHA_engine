@@ -163,7 +163,8 @@ class Resync:
 
     `reason` is one of RESYNC_REASONS. After `behind` and `epoch`, a new subscribe gives a snapshot. After
     `not_ready`, the engine has not made its stores yet, and the bridge subscribes again after the engine's start.
-    After `unknown_topic` and `bad_request`, a new subscribe gives the same answer, so the bridge sends none.
+    After `unknown_topic`, `bad_request` and `not_allowed`, a new subscribe gives the same answer, so the bridge
+    sends none. `not_allowed` says that the stream's role may not read the topic.
     """
 
     reason: str = ""
@@ -172,14 +173,15 @@ class Resync:
 
 
 # Why the engine sends a resync: the ring does not reach back to the client's seq, the client's epoch is another
-# engine start's, the engine has not made its stores yet, the engine serves no such topic, or the subscribe frame
-# does not fit the stream that holds its number.
+# engine start's, the engine has not made its stores yet, the engine serves no such topic, the subscribe frame does
+# not fit the stream that holds its number, or the stream's role may not read the topic.
 RESYNC_BEHIND = "behind"
 RESYNC_EPOCH = "epoch"
 RESYNC_NOT_READY = "not_ready"
 RESYNC_UNKNOWN_TOPIC = "unknown_topic"
 RESYNC_BAD_REQUEST = "bad_request"
-RESYNC_REASONS = (RESYNC_BEHIND, RESYNC_EPOCH, RESYNC_NOT_READY, RESYNC_UNKNOWN_TOPIC, RESYNC_BAD_REQUEST)
+RESYNC_NOT_ALLOWED = "not_allowed"
+RESYNC_REASONS = (RESYNC_BEHIND, RESYNC_EPOCH, RESYNC_NOT_READY, RESYNC_UNKNOWN_TOPIC, RESYNC_BAD_REQUEST, RESYNC_NOT_ALLOWED)
 
 @dataclass(frozen=True, slots=True)
 class Batch:

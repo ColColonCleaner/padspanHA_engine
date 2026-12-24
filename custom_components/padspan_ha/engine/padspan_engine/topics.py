@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from .const import DATA_LOST_AND_FOUND, DATA_MAPS, DATA_MOVEMENT, DOMAIN
+from .const import DATA_CAPTURE, DATA_LOST_AND_FOUND, DATA_MAPS, DATA_MOVEMENT, DATA_SETTINGS, DOMAIN
 from .context import Engine
 
 Entities = dict[str, dict[str, Any]]
@@ -66,14 +66,43 @@ def _movement(engine: Engine, _role: str, params: dict[str, Any]) -> Entities:
     return found
 
 
+STATUS = "status"
+SESSION = "session:"
+
+
+def _capture(engine: Engine, _role: str, _params: dict[str, Any]) -> Entities:
+    """The signal capture's state and its sessions. The entity `status` holds what the legacy read `capture_status`
+    gave: the recorder's live state, and `enabled`, the setting that allows a capture. Each session of the legacy
+    read `capture_list` is an entity under `session:<its id>`. A client orders the sessions by their start, `t0`."""
+    held = engine.data.get(DOMAIN, {})
+    store, settings = held.get(DATA_CAPTURE), held.get(DATA_SETTINGS)
+    status = store.status() if store is not None else {
+        "recording": False, "session_id": "", "frames": 0, "objects": 0, "bytes": 0, "sources": 0, "gt_room": "",
+        "truncated": 0, "started_ts": 0, "ends_ts": 0}
+    status["enabled"] = (getattr(settings, "data", None) or {}).get("rssi_capture_enabled") is True
+    found: Entities = {STATUS: status}
+    for session in (store.list_sessions() if store is not None else []):
+        if session.get("id"):
+            found[f"{SESSION}{session['id']}"] = session
+    return found
+
+
 TOPICS: dict[str, Callable[[Engine, str, dict[str, Any]], Entities]] = {
+    "capture": _capture,
     "lost_and_found": _lost_and_found,
     "maps": _maps,
     "movement": _movement,
 }
-NOT_YET = ("status", "devices", "model", "calibration", "house3d", "settings", "guests", "capture", "occupancy", "setup")
+# Each topic that only an administrator may read, by the topic table. The bridge checks the rule before it sends a
+# subscribe, and the engine checks it again, because a frame is no proof of the role.
+ADMINISTRATOR_ONLY = ("capture",)
+NOT_YET = ("status", "devices", "model", "calibration", "house3d", "settings", "guests", "occupancy", "setup")
 
 
 def state(engine: Engine, topic: str, role: str, params: dict[str, Any] | None = None) -> Entities:
-    """The whole state of a topic for one role. KeyError for a topic that no function serves."""
-    return TOPICS[topic](engine, role, dict(params or {}))
+    """The whole state of a topic for one role. KeyError for a topic that no function serves, and PermissionError
+    for a role that may not read the topic."""
+    source = TOPICS[topic]
+    if topic in ADMINISTRATOR_ONLY and role != "administrator":
+        raise PermissionError(f"the topic {topic} is for an administrator")
+    return source(engine, role, dict(params or {}))
