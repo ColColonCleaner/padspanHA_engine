@@ -66,6 +66,21 @@ def _movement(engine: Engine, _role: str, params: dict[str, Any]) -> Entities:
     return found
 
 
+ENTRY = "entry"
+
+
+def _status(engine: Engine, _role: str, _params: dict[str, Any]) -> Entities:
+    """What the header and Health show of the integration's state: one entity `entry`, with the fields of the holder
+    under the key `coordinator` (coordinator.py). The legacy read `status` gave the same object as the one item of
+    `entries`. The fields are the config entry's scan interval and cloud values, which the bridge sends, the saved
+    room list, and the time of the last start or of the last change of that list. With no holder, before the
+    engine's start, the topic is empty, as the legacy read gave no entry."""
+    from .const import DATA_COORDINATOR  # noqa: PLC0415
+
+    coord = engine.data.get(DOMAIN, {}).get(DATA_COORDINATOR)
+    return {ENTRY: coord.as_dict()} if coord is not None and hasattr(coord, "as_dict") else {}
+
+
 STATUS = "status"
 SESSION = "session:"
 
@@ -303,6 +318,7 @@ TOPICS: dict[str, Callable[[Engine, str, dict[str, Any]], Entities]] = {
     MODEL: _model,
     "movement": _movement,
     SETUP: _setup,
+    "status": _status,
 }
 # Each topic that only an administrator may read, by the topic table. The bridge checks the rule before it sends a
 # subscribe, and the engine checks it again, because a frame is no proof of the role.
@@ -310,7 +326,7 @@ ADMINISTRATOR_ONLY = ("capture",)
 # Each topic whose content differs by the stream's role, by the topic table: each role may read it, and a member's
 # stream holds the fields that the legacy reads gave a member.
 BY_ROLE = (GUESTS, SETUP)
-NOT_YET = ("status", "house3d", "settings", "occupancy")
+NOT_YET = ("house3d", "settings", "occupancy")
 # A topic whose state the engine makes, and does not only read from a store. `PREPARE` makes the state: the process
 # awaits it before the first stream's snapshot, and after each poll of the solver while a stream of the topic is
 # open. `RELEASE` drops the state when the topic's last stream closes, so the engine makes nothing for a topic that

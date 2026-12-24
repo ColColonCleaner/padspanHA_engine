@@ -49,10 +49,12 @@ def _moved() -> list[str]:
     return sorted([*pure, *MOVED_WITH_ITS_IMPORTER])
 
 
-def test_the_tables_name_33_pure_engine_modules_and_one_more_moved_with_its_importer() -> None:
+def test_the_tables_name_34_pure_engine_modules_and_one_more_moved_with_its_importer() -> None:
     # 31 moved in Phase 1. Two worker scripts are pure too, and each moved with the module that starts it: rf_worker.py
-    # with the calibration store, and fabric_worker.py with fabric_refresh.py.
-    assert len(_moved()) == 34 and {"rf_worker", "fabric_worker"} <= set(_moved())
+    # with the calibration store, and fabric_worker.py with fabric_refresh.py. coordinator.py, the holder of the config
+    # entry's values and of the saved room list, moved in Phase 2 with the topic `status`: the module table had given
+    # it to the bridge.
+    assert len(_moved()) == 35 and {"rf_worker", "fabric_worker", "coordinator"} <= set(_moved())
     sides = json.loads((TABLES / "modules.json").read_text(encoding="utf-8"))["modules"]
     for name, importer in MOVED_WITH_ITS_IMPORTER.items():
         assert sides[name]["side"] == "engine" and sides[name]["closure"] == "hass_object"

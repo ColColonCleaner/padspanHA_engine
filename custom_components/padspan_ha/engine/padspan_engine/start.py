@@ -34,10 +34,11 @@ from .bluetooth_live import async_setup_bluetooth_live, get_bluetooth_live
 from .calibration_store import CalibrationStore
 from .capture_store import CaptureStore
 from .const import (
-    DATA_ADAPTIVE, DATA_CALIBRATION, DATA_CAPTURE, DATA_DEVICE_REGISTRY, DATA_FABRIC, DATA_LOST_AND_FOUND, DATA_MAPS, DATA_MODEL, DATA_MOVEMENT,
-    DATA_OBJECTS, DATA_SETTINGS, DATA_TRACEBACK, DOMAIN,
+    DATA_ADAPTIVE, DATA_CALIBRATION, DATA_CAPTURE, DATA_COORDINATOR, DATA_DEVICE_REGISTRY, DATA_FABRIC, DATA_LOST_AND_FOUND, DATA_MAPS,
+    DATA_MODEL, DATA_MOVEMENT, DATA_OBJECTS, DATA_SETTINGS, DATA_TRACEBACK, DOMAIN,
 )
 from .context import Engine
+from .coordinator import BRIDGE_SETTINGS, PadSpanCoordinator
 from .device_registry import DeviceRegistry
 from .fabric_store import FabricStore
 from .ingest import Ingest
@@ -188,10 +189,50 @@ async def _capture(engine: Engine) -> CaptureStore:
     return store
 
 
+async def _coordinator(engine: Engine) -> PadSpanCoordinator:
+    """The holder of the config entry's values and of the saved room list, as the legacy setup of the config entry
+    made it. The config entry's values come from the bridge's input `bridge_settings`: the holder takes the last such
+    message that came before this start, and each later one as it comes."""
+    held = engine.data.get(DOMAIN, {})
+    coord = PadSpanCoordinator()
+    coord.take_config(held.get(BRIDGE_SETTINGS) or {})
+    coord.ensure_defaults()
+
+    # Restore the persisted room_tag_map.  It is saved into SettingsStore by the
+    # set_room_tag_map service; without this load the coordinator starts empty on
+    # every restart/reload, which blanks the Diagnostics check and the room→object
+    # map the UI falls back to.
+    try:
+        _settings = held.get(DATA_SETTINGS)
+        if _settings and not coord.room_tag_map:
+            _saved_rtm = _settings.get("room_tag_map") or {}
+            if isinstance(_saved_rtm, dict) and _saved_rtm:
+                coord.room_tag_map = {
+                    str(room): [str(k) for k in keys]
+                    for room, keys in _saved_rtm.items()
+                    if isinstance(keys, (list, tuple))
+                }
+                _LOGGER.info("Restored persisted room_tag_map (%d rooms)", len(coord.room_tag_map))
+    except Exception as err:
+        _LOGGER.exception("Failed to restore persisted room_tag_map: %s", err)
+
+    # Ensure room metadata exists for all rooms
+    try:
+        mdl = held.get(DATA_MODEL)
+        if mdl:
+            await mdl.async_ensure_rooms(list(coord.room_tag_map.keys()))
+    except Exception as err:
+        _LOGGER.exception("ModelStore room ensure failed: %s", err)
+
+    coord.mark_success()
+    return coord
+
+
 # Each store with its key in the engine's object table, in the legacy order: the settings, the floor plans and the
 # model first, because the calibration store reads the settings and the model, and the registry of device identities after the device labels, because
 # it takes each label that it does not hold yet. The legacy setup made the capture recorder after its first stores, and
-# the Traceback history after the calibration store, in its deferred stores.
+# the Traceback history after the calibration store, in its deferred stores. The holder of the config entry's values is
+# the last one: the legacy setup of the config entry made it after each store, and it reads the settings and the model.
 STORES: tuple[tuple[str, Callable[[Engine], Awaitable[Any]]], ...] = (
     (DATA_SETTINGS, _settings),
     (DATA_MAPS, _maps),
@@ -204,6 +245,7 @@ STORES: tuple[tuple[str, Callable[[Engine], Awaitable[Any]]], ...] = (
     (DATA_TRACEBACK, _traceback),
     (DATA_DEVICE_REGISTRY, _device_registry),
     (DATA_CAPTURE, _capture),
+    (DATA_COORDINATOR, _coordinator),
 )
 
 

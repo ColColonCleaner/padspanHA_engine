@@ -282,6 +282,15 @@ INPUT_KINDS = ("home", "areas", "phone_keys", "entity_states", "bridge_settings"
 # first message the engine sends no alert, and it moves no alert with a device (the request alert_move).
 ALERT_RULES_KEYS = ("rules",)
 ALERT_RULE_KEYS = ("key", "on_room_change", "on_arrive", "on_depart", "watch_rooms", "padspan_id", "has_target")
+# The keys of the input of the kind `bridge_settings`: the three values of PadSpan's config entry that the legacy
+# setup copied into the holder under the key `coordinator`, and that the topic `status` shows. The config entry is
+# Home Assistant's, so only the bridge can read it. The bridge sends the kind after INIT and after each change of
+# the config entry. The config entry also holds a key for the cloud hub. That key is a credential, so the bridge
+# keeps it, and no message of the contract carries it.
+#   scan_interval   the scan interval in seconds, from the entry's options or its data
+#   enable_cloud    whether the entry has the cloud hub on
+#   hub_url         the address of the cloud hub, or empty text
+BRIDGE_SETTINGS_KEYS = ("scan_interval", "enable_cloud", "hub_url")
 # The keys of the input of the kind `home`: Home Assistant's own settings, as the Init message holds them at the
 # engine's start. The bridge sends the kind when one of them changes.
 HOME_KEYS = ("time_zone", "unit_system", "language", "latitude", "longitude")

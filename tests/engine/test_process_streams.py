@@ -196,8 +196,8 @@ def test_a_subscribe_that_the_engine_cannot_serve_gets_a_resync_with_its_reason(
     async def steps(loop: Loop) -> None:
         await loop.init()
         loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="no such topic"), stream=1)
-        assert "status" in topics.NOT_YET
-        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="status"), stream=2)              # a topic that is not served yet
+        assert "house3d" in topics.NOT_YET
+        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="house3d"), stream=2)             # a topic that is not served yet
         loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="maps", client_class="phone"), stream=3)
         loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="maps", role="guest"), stream=4)
         loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="maps"), stream=0)                # the number of no stream

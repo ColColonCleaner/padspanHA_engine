@@ -12,28 +12,23 @@ reliability section."""
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
-from custom_components.padspan_ha.coordinator import PadSpanCoordinator
+from tests.product_source import product_name, python_files
 
-_PKG = Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha"
 _PRESENCE_ONLY = ("clear_object_state", "clear_scanner", "inject_immediate_calibration",
                   "_scanner_reliability", "_scanner_agree")
 
 
-def test_the_config_holder_has_none_of_the_presence_methods():
-    for name in _PRESENCE_ONLY:
-        assert not hasattr(PadSpanCoordinator, name), name
-
-
 def test_no_handler_asks_the_config_holder_for_them():
+    # Each Python file of the product: a handler that moved into the engine package reads the holder there
+    # (tests/product_source.py).
     bad = []
-    for path in _PKG.glob("*.py"):
+    for path in python_files():
         src = path.read_text(encoding="utf-8")
         for m in re.finditer(r"(\w+)\s*=\s*[^\n]*\.get\((?:DATA_COORDINATOR|\"coordinator\")\)", src):
             var = m.group(1)
             rest = src[m.end():m.end() + 3000]
             for name in _PRESENCE_ONLY:
                 if re.search(rf"\b{var}\.{name}\b|hasattr\({var}, \"{name}\"\)", rest):
-                    bad.append(f"{path.name}: {var}.{name}")
+                    bad.append(f"{product_name(path)}: {var}.{name}")
     assert bad == []

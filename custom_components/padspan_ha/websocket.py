@@ -53,6 +53,7 @@ from homeassistant.helpers import area_registry
 
 from .ws_common import admin_if_enhanced_security, shallow, ROOMS_MAX
 from .engine_forward import forward
+from .engine.padspan_engine.coordinator import status_get
 from .const import (
     DOMAIN,
     VERSION,
@@ -646,11 +647,7 @@ def async_register_websockets(hass: HomeAssistant) -> None:
 @websocket_api.async_response
 async def ws_status(hass: HomeAssistant, connection, msg) -> None:
     """Return the coordinator's current state dict for the Manage → Health tab."""
-    coord = hass.data.get(DOMAIN, {}).get("coordinator")
-    entries = []
-    if coord:
-        entries.append(coord.as_dict())
-    connection.send_result(msg["id"], {"entries": entries})
+    connection.send_result(msg["id"], status_get(hass))
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/version"})

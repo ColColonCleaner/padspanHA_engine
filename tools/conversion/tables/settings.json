@@ -2083,7 +2083,7 @@
    "readers": {
     "__init__.py": "bridge",
     "area_rename.py": "split",
-    "coordinator.py": "bridge",
+    "coordinator.py": "engine",
     "diagnostics.py": "bridge",
     "shared_beacons.py": "engine",
     "snapshot_builder.py": "split",

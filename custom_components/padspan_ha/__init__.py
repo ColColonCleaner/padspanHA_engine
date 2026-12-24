@@ -59,7 +59,7 @@ from .const import (
 )
 from .adaptive_store import AdaptiveStore
 from .device_registry import DeviceRegistry
-from .coordinator import PadSpanCoordinator
+from .engine.padspan_engine.coordinator import PadSpanCoordinator
 from .fabric_store import FabricStore
 from .maps_store import MapsStore
 from .model_store import ModelStore

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from padspan_engine import bluetooth_live, clock, inputs, ripple_kinds
+from padspan_engine import bluetooth_live, clock, coordinator, inputs, ripple_kinds
 from padspan_engine.const import DOMAIN
 from padspan_engine.context import Engine
 from padspan_engine.contract import messages
@@ -45,6 +45,7 @@ def test_each_taken_kind_reaches_its_module_and_no_other_kind_is_taken(engine, m
         "config_entries": {"entries": [{"entry_id": "entry-app", "domain": "mobile_app", "title": "Example Phone",
                                         "data": {"model": "Example Model"}}]},
         "alert_rules": {"rules": [{"key": "0A:00:00:5A:5A:21", "on_room_change": True, "has_target": True}]},
+        "bridge_settings": {"scan_interval": 45, "enable_cloud": True, "hub_url": "https://hub.example"},
     }
     monkeypatch.setattr(clock, "DEFAULT_TIME_ZONE", clock.UTC)       # the clock's zone is as it was after this test
     assert sorted(data) == sorted(inputs.TAKEN)
@@ -60,6 +61,8 @@ def test_each_taken_kind_reaches_its_module_and_no_other_kind_is_taken(engine, m
     assert engine.data[DOMAIN]["phone_keys"]["keys"][0]["name"] == "Example Phone"
     assert [e.data for e in engine.config_entries.async_entries("mobile_app")] == [{"model": "Example Model"}]
     assert engine.data[DOMAIN]["alerts"].get_config("0A:00:00:5A:5A:21")["on_room_change"] is True
+    # No holder exists before the engine's start, so the config entry's values wait for it in the object table.
+    assert engine.data[DOMAIN][coordinator.BRIDGE_SETTINGS] == data["bridge_settings"]
     for kind in inputs.NOT_YET:
         assert not inputs.apply(engine, kind, {}, ingest)
     assert not inputs.apply(engine, "no such kind", {}, ingest)

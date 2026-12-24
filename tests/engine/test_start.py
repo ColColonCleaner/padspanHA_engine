@@ -29,7 +29,7 @@ from padspan_engine.storage import db, snapshots, stored
 from padspan_engine.traceback_store import TracebackStore
 
 PARTS = ["settings", "maps", "model", "objects", "movement", "lost_and_found", "adaptive", "calibration", "traceback", "device_registry", "capture",
-         "bluetooth_live", "presence_coordinator"]
+         "coordinator", "bluetooth_live", "presence_coordinator"]
 
 
 @pytest.fixture

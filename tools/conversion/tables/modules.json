@@ -152,7 +152,7 @@
   "coordinator": {
    "closure": "pure",
    "file": "custom_components/padspan_ha/coordinator.py",
-   "side": "bridge"
+   "side": "engine"
   },
   "device_detail": {
    "closure": "bound",
