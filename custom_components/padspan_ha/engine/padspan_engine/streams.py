@@ -112,8 +112,11 @@ class Stream:
         self.params = dict(params or {})
         self.epoch = epoch
         self.seq = 0
-        self.state: Entities = {}                   # what each client holds after the last event
-        self._offered: Entities | None = None       # the source's newest state, which no delta holds yet
+        # What each client holds after the last event, and the source's newest state, which no delta holds yet. Each
+        # entity is held as its encoded bytes: a store changes its own lists and objects in place, and a state that
+        # held the store's objects would change with them, so no delta would carry the change.
+        self._held: dict[str, bytes] = {}
+        self._offered: dict[str, bytes] | None = None
         self._ring: deque[tuple[float, int, bytes]] = deque()
         self._ring_bytes = 0
 
@@ -121,9 +124,18 @@ class Stream:
     def window_s(self) -> float:
         return WINDOW_S[self.client_class]
 
+    @property
+    def state(self) -> Entities:
+        """What each client holds after the last event."""
+        return {key: codec.loads(entity) for key, entity in self._held.items()}
+
+    def begin(self, entities: Any) -> None:
+        """The state of a new stream, before its first client. No delta carries it: the first event is a snapshot."""
+        self._held = {key: codec.dumps(entity) for key, entity in _clean(entities).items()}
+
     def offer(self, entities: Any) -> None:
-        """The topic's source has a new whole state. The next window's delta takes it."""
-        self._offered = _clean(entities)
+        """The topic's source has a new whole state. The next window's delta takes it as it is at this moment."""
+        self._offered = {key: codec.dumps(entity) for key, entity in _clean(entities).items()}
 
     def snapshot(self) -> Event:
         """The whole state as each client holds it now, with the current `seq`. It is a client's first event, and
@@ -138,11 +150,16 @@ class Stream:
         offered, self._offered = self._offered, None
         if offered is None:
             return None
-        upserts, removals = difference(self.state, offered)
+        # An entity with the same bytes did not change. Each other one is decoded and compared field by field.
+        old = {key: codec.loads(entity) for key, entity in self._held.items() if offered.get(key) != entity}
+        new = {key: codec.loads(entity) for key, entity in offered.items() if self._held.get(key) != entity}
+        upserts, removals = difference(old, new)
+        removals = sorted(key for key in removals if key not in offered)
         if not upserts and not removals:
+            self._held = offered                    # the same content, as the source orders its keys now
             return None
         self.seq += 1
-        self.state = offered
+        self._held = offered
         message = messages.Delta(seq=self.seq, epoch=self.epoch, upserts=upserts, removals=removals)
         payload = codec.dumps(messages.to_dict(message))
         self._ring.append((now, self.seq, payload))

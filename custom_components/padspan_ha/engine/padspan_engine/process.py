@@ -38,7 +38,7 @@ import time
 from pathlib import Path
 from typing import Any, BinaryIO, Callable
 
-from . import codec, inputs, start
+from . import codec, inputs, start, streams, topics
 from .context import Engine
 from .contract import CONTRACT_VERSION, frames, messages
 from .contract.frames import Frame, Kind
@@ -85,7 +85,13 @@ class EngineProcess:
 
     def __init__(self, read: Callable[[], bytes], sink: BinaryIO, heartbeat_s: float = 1.0,
                  database: sqlite3.Connection | None = None, data_dir: Path | None = None,
-                 snapshot_s: float = snapshots.INTERVAL_S, recovery: dict[str, Any] | None = None) -> None:
+                 snapshot_s: float = snapshots.INTERVAL_S, recovery: dict[str, Any] | None = None,
+                 window_scale: float = 1.0) -> None:
+        # Each open stream by its number, and the task that ends each window of a client class (streams.py). A test
+        # makes the windows shorter with `window_scale`.
+        self.streams: dict[int, streams.Stream] = {}
+        self._window_tasks: dict[str, asyncio.Task] = {}
+        self._window_scale = window_scale
         # What the check of the database did at this start, when the database came back from a snapshot
         # (storage/startup.py). The bridge reads it from the info command, for its repair issue.
         self.recovery = recovery
@@ -106,7 +112,7 @@ class EngineProcess:
         # The engine's stores and its feed, made once after INIT (start.py).
         self.started: start.Started | None = None
         self.counts = {"unknown_kinds": 0, "not_handled_yet": 0, "bad_payloads": 0, "inputs": 0, "events": 0, "requests": 0,
-                       "batches": 0}
+                       "batches": 0, "stream_faults": 0}
         # The solver's tick: how many polls ran, how many failed, and how long the last one took.
         self.polls: dict[str, Any] = {"done": 0, "failed": 0, "last_s": None}
         self._poll_task: asyncio.Task | None = None
@@ -150,6 +156,7 @@ class EngineProcess:
                 "polls": self._polls_told(),
                 "snapshots": self._snapshots().told() if self._snapshots() is not None else None,
                 "recovery": self.recovery,
+                "streams": self._streams_told(),
                 "model_synced": start.model_synced(self.engine) if self.engine is not None else None,
                 "home": dict(self.engine.home) if self.engine is not None else None,
                 "modules": sorted({name.split(".")[0] for name in sys.modules})}
@@ -394,11 +401,107 @@ class EngineProcess:
         if frame.kind == Kind.BATCH:
             self._batch(frame)
             return True
-        if frame.kind in (Kind.SUBSCRIBE, Kind.UNSUBSCRIBE):
-            self.counts["not_handled_yet"] += 1
+        if frame.kind == Kind.SUBSCRIBE:
+            return self._subscribe(frame)
+        if frame.kind == Kind.UNSUBSCRIBE:
+            self.streams.pop(frame.stream, None)
             return True
         self.counts["unknown_kinds"] += 1
         return True
+
+    def _send_event(self, number: int, event: streams.Event) -> bool:
+        """One event of a stream as a frame, with the payload's bytes as the stream made them."""
+        kind = {"snapshot": Kind.SNAPSHOT, "delta": Kind.DELTA, "resync": Kind.RESYNC}[event.kind]
+        try:
+            self._sink.write(frames.encode(Frame(kind, number, event.seq, event.payload)))
+            self._sink.flush()
+        except (OSError, ValueError):
+            return False
+        return True
+
+    def _resync(self, number: int, reason: str) -> bool:
+        return self._send(Kind.RESYNC, messages.Resync(reason=reason, epoch=self.epoch), stream=number)
+
+    def _subscribe(self, frame: Frame) -> bool:
+        """A SUBSCRIBE frame names a stream by the frame's stream number. For a number that holds no stream, the
+        engine makes the stream from the topic's state and sends its snapshot. For a number that holds one, a client
+        that comes back gets each delta that it missed, and any other client gets the snapshot. Each case that the
+        engine cannot serve gets a resync with its reason. False when the parent no longer reads."""
+        try:
+            request = messages.from_dict(messages.Subscribe, codec.loads(frame.payload))
+        except (codec.CodecError, messages.ContractError) as err:
+            self.counts["bad_payloads"] += 1
+            log(f"a SUBSCRIBE frame that is no Subscribe message: {err}")
+            return self._resync(frame.stream, messages.RESYNC_BAD_REQUEST)
+        number = frame.stream
+        if number == 0:                         # the number 0 is the frames with no stream
+            self.counts["bad_payloads"] += 1
+            return self._resync(number, messages.RESYNC_BAD_REQUEST)
+        if self.engine is None or self.started is None:
+            return self._resync(number, messages.RESYNC_NOT_READY)
+        stream = self.streams.get(number)
+        if stream is None:
+            if request.topic not in topics.TOPICS:
+                return self._resync(number, messages.RESYNC_UNKNOWN_TOPIC)
+            try:
+                stream = streams.Stream(request.topic, request.client_class, request.role, self.epoch, request.params)
+                stream.begin(topics.state(self.engine, stream.topic, stream.role, stream.params))
+            except (ValueError, codec.CodecError) as err:
+                log(f"a SUBSCRIBE frame for the topic {request.topic} that the engine cannot serve: {err}")
+                return self._resync(number, messages.RESYNC_BAD_REQUEST)
+            self.streams[number] = stream
+            self._run_window(stream.client_class)
+            return self._send_event(number, stream.snapshot())
+        if (request.topic, request.client_class, request.role, dict(request.params)) != (stream.topic, stream.client_class,
+                                                                                         stream.role, stream.params):
+            self.counts["bad_payloads"] += 1
+            return self._resync(number, messages.RESYNC_BAD_REQUEST)
+        if not request.epoch and not request.since_seq:
+            return self._send_event(number, stream.snapshot())
+        missed = stream.since(request.since_seq, request.epoch, time.monotonic())
+        if missed is None:
+            return self._resync(number, messages.RESYNC_EPOCH if request.epoch != self.epoch else messages.RESYNC_BEHIND)
+        return all(self._send_event(number, event) for event in missed)
+
+    def _run_window(self, client_class: str) -> None:
+        """Starts the task that ends each window of one client class, when none runs."""
+        task = self._window_tasks.get(client_class)
+        if task is None or task.done():
+            self._window_tasks[client_class] = asyncio.get_running_loop().create_task(
+                self._window_loop(client_class), name=f"padspan-engine-window-{client_class}")
+
+    async def _window_loop(self, client_class: str) -> None:
+        """At the end of each window of one client class, each stream of that class takes its topic's state and
+        sends one delta when the state changed. The task ends when the parent no longer reads."""
+        while True:
+            await asyncio.sleep(streams.WINDOW_S[client_class] * self._window_scale)
+            for number, stream in list(self.streams.items()):
+                if stream.client_class != client_class:
+                    continue
+                try:
+                    stream.offer(topics.state(self.engine, stream.topic, stream.role, stream.params))
+                    event = stream.flush(time.monotonic())
+                except Exception as err:  # noqa: BLE001 - one topic that fails costs no other stream its delta
+                    self.counts["stream_faults"] += 1
+                    if self.counts["stream_faults"] <= 5:
+                        log(f"the stream {number} of the topic {stream.topic} gave no delta: {type(err).__name__}: {err}")
+                    continue
+                if event is not None and not self._send_event(number, event):
+                    return
+
+    async def _stop_windows(self) -> None:
+        tasks, self._window_tasks = list(self._window_tasks.values()), {}
+        for task in tasks:
+            task.cancel()
+        for task in tasks:
+            try:
+                await task
+            except (asyncio.CancelledError, Exception):  # noqa: BLE001 - the engine stops
+                pass
+
+    def _streams_told(self) -> dict[str, Any]:
+        return {str(number): {"topic": stream.topic, "client_class": stream.client_class, "role": stream.role, "seq": stream.seq}
+                for number, stream in sorted(self.streams.items())}
 
     async def run(self) -> int:
         """Runs until SHUTDOWN, the end of stdin or a frame that breaks the wire format. The solver's tick stops with
@@ -408,6 +511,7 @@ class EngineProcess:
         finally:
             await self._stop_polls()
             await self._stop_snapshots()
+            await self._stop_windows()
             if self.engine is not None and self.started is not None:
                 await start.stop(self.engine)
 

@@ -97,6 +97,28 @@ def test_a_window_with_ten_changes_costs_one_delta_and_a_window_with_no_change_c
     assert stream.flush(5.0) is None and stream.seq == 1
 
 
+def test_a_change_that_the_source_makes_in_place_goes_out_in_the_next_delta() -> None:
+    """A store changes its own lists and objects in place. The stream must not hold the store's objects as what the
+    clients have: the change would then be in both at once, and no delta would carry it."""
+    source = {"m1": {"name": "Example plan", "receivers": [{"id": "rx_hall"}], "stack": {"z_level": 0}}}
+    stream = Stream("maps", "desktop", "member", EPOCH)
+    stream.offer(source)
+    stream.flush(1.0)
+    source["m1"]["receivers"].append({"id": "rx_loft"})         # a list of the entity, changed in place
+    source["m1"]["stack"]["z_level"] = 1                        # an object of the entity, changed in place
+    source["m1"]["name"] = "Example plan 2"
+    stream.offer(source)
+    delta = stream.flush(2.0)
+    assert delta is not None, "the stream took the source's own objects as the clients' state"
+    assert codec.loads(delta.payload)["upserts"] == {"m1": {
+        "name": "Example plan 2", "receivers": [{"id": "rx_hall"}, {"id": "rx_loft"}], "stack": {"z_level": 1}}}
+    # A change between the offer and the window's end does not reach the clients before the next offer.
+    stream.offer(source)
+    source["m1"]["name"] = "Example plan 3"
+    assert stream.flush(3.0) is None
+    assert codec.loads(stream.snapshot().payload)["entities"]["m1"]["name"] == "Example plan 2"
+
+
 def test_a_client_that_takes_each_event_holds_the_sources_state_and_a_late_client_holds_the_same() -> None:
     """300 made-up states, each a random change of the one before: entities come and go, and fields change, come
     and go. The first client takes the snapshot and each delta. A second client subscribes in the middle."""
