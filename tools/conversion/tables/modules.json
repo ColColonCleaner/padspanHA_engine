@@ -93,7 +93,7 @@
   "build_info": {
    "closure": "pure",
    "file": "custom_components/padspan_ha/build_info.py",
-   "side": "split"
+   "side": "bridge"
   },
   "button": {
    "closure": "bound",
