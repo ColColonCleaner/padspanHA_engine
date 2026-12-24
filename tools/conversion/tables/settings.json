@@ -758,7 +758,7 @@
    "owner": "engine",
    "readers": {
     "__init__.py": "bridge",
-    "ignored_strip.py": "split",
+    "ignored_strip.py": "engine",
     "ingest_policy.py": "engine"
    }
   },

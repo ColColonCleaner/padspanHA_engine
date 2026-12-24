@@ -489,16 +489,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             _quiet_error("setup:redraw_plan_pins")
             _LOGGER.debug("Plan pins not redrawn at start: %s", err)
 
-        # Each ignored device loses every place it holds (ignored_strip.py, T0389), also one ignored
-        # before this rule. A start with nothing left to remove changes nothing.
-        try:
-            from .ignored_strip import async_strip_ignored
-
-            _ex = (getattr(hass.data.get(DOMAIN, {}).get(DATA_SETTINGS), "data", None) or {}).get("excluded_objects") or []
-            await async_strip_ignored(hass, _ex)
-        except Exception as err:
-            _quiet_error("setup:strip_ignored")
-            _LOGGER.debug("Ignored devices not stripped at start: %s", err)
+        # Each ignored device loses every place it holds (ignored_strip.py, T0389) once after the engine's start: the
+        # engine's process runs that strip (the engine package's start.strip_ignored).
 
         # Live Aboard's heights join the placement records (house3d_heights.py):
         # a no-op once done, and nothing at all while Live Aboard is off.

@@ -17,6 +17,11 @@ The list holds keys in both forms, `ble:D0:AF:5A:5A:5A:15` and `D0:AF:5A:5A:5A:1
 can hold the other form, so a key matches with no regard to case and with or without the `ble:` prefix.
 settings_set runs this for the whole list after each change to it, and the start runs it once, so a
 device that was ignored before this rule loses its places too. A second run finds nothing to remove.
+
+The module is in the engine, because each place that it clears is the engine's: the model, the plans and the
+calibration points. The backup of the calibration points is the engine's request to the bridge (backups.py). The
+engine's process runs the strip once after its start, as a task of its loop, because the request needs the frame
+loop for its answer (start.strip_ignored, process.py).
 """
 
 from __future__ import annotations
@@ -49,7 +54,7 @@ def point_ids_for(points: list[dict[str, Any]], norms: set[str]) -> set[str]:
     return out
 
 
-async def async_strip_ignored(hass: Any, keys: Any) -> dict[str, int]:
+async def async_strip_ignored(engine: Any, keys: Any) -> dict[str, int]:
     """Remove every place that the ignored keys hold. {"pins", "plan_beacons", "points"}: how many went."""
     from .const import CALIBRATION_STORE_KEY, DATA_CALIBRATION, DATA_MAPS, DATA_MODEL, DOMAIN  # noqa: PLC0415
 
@@ -57,7 +62,7 @@ async def async_strip_ignored(hass: Any, keys: Any) -> dict[str, int]:
     norms = norm_keys(keys)
     if not norms:
         return out
-    data = hass.data.get(DOMAIN, {})
+    data = engine.data.get(DOMAIN, {})
 
     mdl = data.get(DATA_MODEL)
     if mdl is not None:
@@ -73,8 +78,8 @@ async def async_strip_ignored(hass: Any, keys: Any) -> dict[str, int]:
     if cal is not None:
         ids = point_ids_for(cal.data.get("points", []), norms)
         if ids:
-            from .ws_backup import _auto_backup  # noqa: PLC0415
-            if await _auto_backup(hass, "Before an ignored device's calibration points were removed", [CALIBRATION_STORE_KEY]):
+            from .backups import _auto_backup  # noqa: PLC0415
+            if await _auto_backup(engine, "Before an ignored device's calibration points were removed", [CALIBRATION_STORE_KEY]):
                 out["points"] = await cal.async_delete_points(ids)
             else:
                 _LOGGER.warning("No backup of padspan_ha.calibration: %d points of ignored devices stay", len(ids))

@@ -5,8 +5,8 @@
   "client": 135,
   "engine": 10,
   "engine and bridge": 87,
-  "engine and bridge and client": 209,
-  "engine and client": 169,
+  "engine and bridge and client": 207,
+  "engine and client": 171,
   "tools": 2
  },
  "rows": {
@@ -1986,7 +1986,6 @@
   "P0182": {
    "sides": [
     "engine",
-    "bridge",
     "client"
    ],
    "views": [
@@ -6343,7 +6342,6 @@
   "P0585": {
    "sides": [
     "engine",
-    "bridge",
     "client"
    ],
    "views": [

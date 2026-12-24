@@ -2036,7 +2036,7 @@ async def ws_settings_set(hass: HomeAssistant, connection, msg) -> None:
         # beacons on each plan, their calibration points (ignored_strip.py, T0389).
         if "excluded_objects" in payload:
             try:
-                from .ignored_strip import async_strip_ignored  # noqa: PLC0415
+                from .engine.padspan_engine.ignored_strip import async_strip_ignored  # noqa: PLC0415
                 await async_strip_ignored(hass, payload["excluded_objects"])
             except Exception:
                 _quiet_error("ws_settings:strip_ignored")

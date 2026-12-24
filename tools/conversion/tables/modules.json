@@ -333,7 +333,7 @@
    "closure": "bound",
    "file": "custom_components/padspan_ha/ignored_strip.py",
    "needs": "its Home Assistant imports go, or its pure part moves alone",
-   "side": "split"
+   "side": "engine"
   },
   "ingest_policy": {
    "closure": "pure",

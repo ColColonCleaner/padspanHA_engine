@@ -314,6 +314,22 @@ async def run_upgrade_repairs(engine: Engine) -> dict[str, Any] | None:
     return await migrations.async_run_photo_divorce(engine, model, maps, fabric, calibration, snapshot_before_a_change)
 
 
+async def strip_ignored(engine: Engine) -> dict[str, int] | None:
+    """Each ignored device loses every place it holds (ignored_strip.py, T0389), also one ignored before this rule. A
+    start with nothing left to remove changes nothing. The legacy setup ran this after its stores. The removal of
+    calibration points asks the bridge for a backup first, and that answer comes through the frame loop, so the
+    process runs this as a task after the start, never inside it. Gives the counts, or None after a failure."""
+    try:
+        from .ignored_strip import async_strip_ignored  # noqa: PLC0415
+
+        _ex = (getattr(engine.data.get(DOMAIN, {}).get(DATA_SETTINGS), "data", None) or {}).get("excluded_objects") or []
+        return await async_strip_ignored(engine, _ex)
+    except Exception as err:  # noqa: BLE001 - a failure costs the start nothing: the strip runs again at the next start
+        _quiet_error("setup:strip_ignored")
+        _LOGGER.debug("Ignored devices not stripped at start: %s", err)
+        return None
+
+
 async def stop(engine: Engine) -> None:
     """What the legacy unload did for the parts that the engine holds. The process calls it once, at the engine's stop.
 
