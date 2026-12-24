@@ -6,6 +6,9 @@
 The owner, 2026-12-16: "Make sure we support per-type and per-device strength calibration at 1m with this update."
 ESPresense firmware v5.0.1 main/BleFingerprint.cpp get1mRssi: the device's own value, then an iBeacon's own, then its
 type's, then the TX Power Level, then the house's.
+
+The cases of the commands and of a pinned device's value are in tests/engine/test_ws_tx_strength.py. This file keeps
+the case of the live solver and the case of the panel's parts.
 """
 
 from __future__ import annotations
@@ -41,47 +44,6 @@ def test_a_loud_and_a_quiet_tag_with_their_own_strengths_are_placed_alike():
     assert math.dist(loud, quiet) > 2.0
     assert math.dist(loud_own, quiet_own) < 0.1 * math.dist(loud, quiet), (loud_own, quiet_own)
     assert math.dist(loud_own, (9.0, 2.5)) < math.dist(loud, (9.0, 2.5))
-
-
-def _hass_with_cal():
-    from types import SimpleNamespace  # noqa: PLC0415
-    from unittest.mock import AsyncMock, MagicMock  # noqa: PLC0415
-
-    from custom_components.padspan_ha.const import DATA_CALIBRATION, DOMAIN  # noqa: PLC0415
-    cal = SimpleNamespace(data={"points": []}, store=SimpleNamespace(async_save=AsyncMock()))
-    hass = MagicMock()
-    hass.data = {DOMAIN: {DATA_CALIBRATION: cal}}
-    return hass, cal
-
-
-async def test_the_commands_set_and_clear_a_devices_value_and_a_types_amount():
-    from unittest.mock import MagicMock  # noqa: PLC0415
-
-    from custom_components.padspan_ha import ws_tx_strength as ws  # noqa: PLC0415
-    hass, cal = _hass_with_cal()
-    conn = MagicMock()
-    await ws.ws_tx_strength_device_set(hass, conn, {"id": 1, "key": "ble:AA", "rssi_1m": -63.04})
-    await ws.ws_tx_strength_type_set(hass, conn, {"id": 2, "device_type": "nut", "amount_db": -2})
-    assert cal.data["tx_1m"] == {"devices": {"ble:AA": -63.0}, "types": {"nut": -2.0}}
-    out = conn.send_result.call_args.args[1]
-    assert out["types"]["nut"] == -2.0 and out["types"]["tile"] == 2.0 and out["types_set"] == ["nut"]
-    await ws.ws_tx_strength_device_set(hass, conn, {"id": 3, "key": "ble:AA", "rssi_1m": None})
-    await ws.ws_tx_strength_type_set(hass, conn, {"id": 4, "device_type": "nut", "amount_db": None})
-    assert cal.data["tx_1m"] == {"devices": {}, "types": {}}
-    assert cal.store.async_save.await_count == 4
-
-
-def test_a_pinned_devices_value_is_worked_out_from_the_receivers_on_its_floor():
-    from types import SimpleNamespace  # noqa: PLC0415
-
-    from custom_components.padspan_ha import ws_tx_strength as ws  # noqa: PLC0415
-    rx = {"a": (0.0, 0.0, "main"), "b": (6.0, 0.0, "main"), "c": (0.0, 6.0, "main"), "up": (1.0, 1.0, "upper")}
-    coord = SimpleNamespace(_scanner_positions=rx, _scanner_abs_z={s: 1.0 for s in rx}, _floor_bases={"main": 0.0},
-                            _pl_fits={})
-    pin = {"x_m": 2.0, "y_m": 2.0, "floor_id": "main"}
-    reads = {s: -65.0 - 25.0 * math.log10(math.hypot(2.0 - p[0], 2.0 - p[1])) for s, p in rx.items() if p[2] == "main"}
-    reads["up"] = -40.0                                         # another floor's receiver says nothing here
-    assert ws.pin_value(coord, pin, reads, HOUSE, 2.5) == -65.0
 
 
 def test_the_panels_parts_set_clear_and_take_a_pins_value_only_on_set():
