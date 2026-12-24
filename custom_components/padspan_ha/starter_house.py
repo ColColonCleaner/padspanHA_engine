@@ -38,6 +38,9 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 
 from .const import DATA_FABRIC, DATA_MAPS, DATA_MODEL, DEFAULT_FLOOR_ID, DOMAIN
+# The engine's part of this module (the engine package's starter_house.py): the floors of the house, which the house
+# model's topic reads too. The name stays importable from here.
+from .engine.padspan_engine.starter_house import house_floors  # noqa: F401
 from .presence_rules import is_outdoor_floor
 from .quiet_errors import note as _quiet_error
 
@@ -139,23 +142,6 @@ def plan(floors: list[dict], areas: list[dict], devices: dict[str, int], taken: 
         out_floors.append({"floor_id": fid, "name": str(f.get("name") or fid), "across_m": across, "down_m": down,
                            "rooms": [{"name": r, "devices": count[r], "side_m": sides[r], "points_m": boxes[r]} for r in boxes]})
     return {"floors": out_floors, "skipped": skipped, "no_floor": {"to": to if no_floor else None, "rooms": no_floor}, "choices": choices}
-
-
-def house_floors(hass: HomeAssistant) -> list[dict[str, Any]]:
-    """The house's floors in order, as the panel has them (padspan_ha/model_get): Home Assistant's floor registry by
-    level, else PadSpan's own list, else the main floor. [{id, name, level}]."""
-    floors: list[dict[str, Any]] = []
-    try:
-        from homeassistant.helpers import floor_registry as fr_helper  # noqa: PLC0415
-        fr = fr_helper.async_get(hass)
-        floors = [{"id": f.floor_id, "name": f.name, "level": getattr(f, "level", None)}
-                  for f in sorted(fr.async_list_floors(), key=lambda x: (getattr(x, "level", 0) or 0, x.name))]
-    except Exception:  # noqa: BLE001
-        _quiet_error("websocket:model_get_floors")
-    if not floors:
-        mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-        floors = mdl.floors() if mdl else [{"id": DEFAULT_FLOOR_ID, "name": "Main Floor"}]
-    return floors
 
 
 def _devices_per_area(hass: HomeAssistant) -> dict[str, int]:
