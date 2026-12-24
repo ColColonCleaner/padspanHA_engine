@@ -1,25 +1,30 @@
 {
- "about": "Each legacy test that fails for another reason than an import of Home Assistant or of the legacy integration, with why it waits and what ends the wait. tools/conversion/legacy_tests.py checks it.",
+ "about": "Each legacy test that fails for another reason than an import of Home Assistant or of the legacy integration, with why it waits, what ends the wait, and a part of the exception's text that the failure holds while the reason is true. tools/conversion/legacy_tests.py checks it.",
  "tests": {
   "tests/test_bright_import.py": {
    "why": "It imports `keep_task` from tests/conftest.py. The helper was one of the stand-ins for Home Assistant, which left that file at the conversion's start.",
-   "until": "The phase of the module that the file tests ports the test."
+   "until": "The phase of the module that the file tests ports the test.",
+   "expects": "cannot import name 'keep_task' from 'tests.conftest'"
   },
   "tests/test_flood_latch.py": {
    "why": "It imports `keep_task` from tests/conftest.py. The helper was one of the stand-ins for Home Assistant, which left that file at the conversion's start.",
-   "until": "The phase of the module that the file tests ports the test."
+   "until": "The phase of the module that the file tests ports the test.",
+   "expects": "cannot import name 'keep_task' from 'tests.conftest'"
   },
   "tests/test_telemetry.py": {
    "why": "It imports `keep_task` from tests/conftest.py. The helper was one of the stand-ins for Home Assistant, which left that file at the conversion's start.",
-   "until": "The phase of the module that the file tests ports the test."
+   "until": "The phase of the module that the file tests ports the test.",
+   "expects": "cannot import name 'keep_task' from 'tests.conftest'"
   },
   "tests/test_recorder_health_check.py": {
    "why": "It imports `FakeRecorderInstance` from tests/conftest.py. The class was one of the stand-ins for Home Assistant, which left that file at the conversion's start.",
-   "until": "The phase of the module that the file tests ports the test."
+   "until": "The phase of the module that the file tests ports the test.",
+   "expects": "cannot import name 'FakeRecorderInstance' from 'tests.conftest'"
   },
   "tests/test_release_when_green.py::test_tag_checks_names_every_workflow_a_tag_push_starts": {
    "why": "scripts/release.py waits for three workflows on a tag: Tests, Hassfest Validation and HACS Validation. The test finds two workflows that a tag push starts, and Hassfest Validation is not one of them.",
-   "until": "Phase 3 gives the workflow .github/workflows/hassfest.yml its push trigger back. The conversion's first commit made it start by hand only, and the release script still waits for it on a tag."
+   "until": "Phase 3 gives the workflow .github/workflows/hassfest.yml its push trigger back. The conversion's first commit made it start by hand only, and the release script still waits for it on a tag.",
+   "expects": "a workflow that runs on a tag push must be in release.py's TAG_CHECKS"
   }
  }
 }

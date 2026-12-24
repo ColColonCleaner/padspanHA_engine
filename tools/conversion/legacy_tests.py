@@ -13,8 +13,10 @@ test file, and it sorts each failure into one of three classes:
 
     imports    the failure is an import of Home Assistant or of the legacy integration. The test waits for the
                phase of its module, and it needs no entry anywhere.
-    listed     `tools/conversion/tables/legacy-tests-waiting.json` holds the test with the reason and with what ends
-               the wait.
+    listed     `tools/conversion/tables/legacy-tests-waiting.json` holds the test with the reason (`why`), with what
+               ends the wait (`until`), and with a part of the exception's text that the failure holds while the
+               reason is true (`expects`). A listed test that fails with another text fails the check: the wait
+               ended and something else is wrong, and the entry must not hide that.
     unlisted   any other failure. The check fails.
 
 An entry of the table that covers no failure any more is stale, and the check
@@ -97,13 +99,18 @@ def covers(key: str, test_id: str) -> bool:
 
 def judge(failures: dict[str, str], waiting: dict[str, dict], ran: list[str]) -> dict[str, list[str]]:
     """Sorts each failure into its class, and names each table key of a file of the run that covers no failure."""
-    sorted_out: dict[str, list[str]] = {"imports": [], "listed": [], "unlisted": [], "stale": [], "no_reason": []}
+    sorted_out: dict[str, list[str]] = {"imports": [], "listed": [], "unlisted": [], "stale": [], "no_reason": [], "other_reason": []}
     used: set[str] = set()
     for test_id, text in sorted(failures.items()):
         keys = [key for key in waiting if covers(key, test_id)]
         if keys:
             used.update(keys)
             sorted_out["listed"].append(test_id)
+            # An entry waits for one reason. A failure with another text is another fault, or the wait ended and
+            # the test now fails for something else.
+            if not any(str((waiting[key] or {}).get("expects") or "") in text for key in keys
+                       if isinstance(waiting[key], dict) and waiting[key].get("expects")):
+                sorted_out["other_reason"].append(test_id)
         elif is_import_wait(text):
             sorted_out["imports"].append(test_id)
         else:
@@ -113,7 +120,7 @@ def judge(failures: dict[str, str], waiting: dict[str, dict], ran: list[str]) ->
             continue
         if key not in used:
             sorted_out["stale"].append(key)
-        if not (isinstance(entry, dict) and str(entry.get("why") or "").strip() and str(entry.get("until") or "").strip()):
+        if not (isinstance(entry, dict) and all(str(entry.get(name) or "").strip() for name in ("why", "until", "expects"))):
             sorted_out["no_reason"].append(key)
     return sorted_out
 
@@ -164,7 +171,9 @@ def main(argv: list[str], root: Path = ROOT) -> int:
     faults = [f"a failure that is no import wait and that the table does not hold: {test_id}: {first_reason(recorder.failures[test_id])}"
               for test_id in result["unlisted"]]
     faults += [f"the table holds an entry that covers no failure any more: {key}" for key in result["stale"]]
-    faults += [f"the table's entry has no `why` or no `until`: {key}" for key in result["no_reason"]]
+    faults += [f"the table's entry has no `why`, no `until` or no `expects`: {key}" for key in result["no_reason"]]
+    faults += [f"a listed test fails with another text than its entry expects: {test_id}: {first_reason(recorder.failures[test_id])}"
+               for test_id in result["other_reason"]]
     for fault in faults:
         print("FAULT: " + fault)
     print(f"{'FAIL' if faults else 'PASS'}: {len(files)} legacy test files, {recorder.passed} tests passed, {recorder.skipped} skipped, "
