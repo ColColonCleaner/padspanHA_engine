@@ -131,6 +131,13 @@ def load_tables() -> None:
             _loaded = True
 
 
+async def async_load_tables(engine: Any) -> None:
+    """Load the tables off the loop, on the engine's worker. Costs nothing after the first time. The snapshot build
+    calls it at each build."""
+    if not _loaded:
+        await engine.async_add_executor_job(load_tables)
+
+
 def company(company_id: int) -> Optional[str]:
     """Who Bluetooth SIG gave this company number to."""
     return _companies.get(company_id)

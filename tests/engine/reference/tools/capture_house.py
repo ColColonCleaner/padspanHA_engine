@@ -11,6 +11,7 @@ once, before the first build runs.
 
 What it reads becomes the file `inputs.json` of the reference set:
 
+    clock                 the two readings of the harness's simulated clock at its second 0
     settings              the settings store's data
     home                  what the harness's stand-in for `hass.config` holds
     areas, devices,       Home Assistant's side, each list in the order of the harness's stand-in, with the keys of
@@ -75,7 +76,9 @@ class HouseCapture:
         states = [{"entity_id": state.entity_id, "state": state.state, "attributes": plain(dict(state.attributes)),
                    "name": getattr(state, "name", None)} for state in hass.states.async_all()]
         resolver = await builder._get_ble_resolver(hass)
+        clock = builder.time            # the harness's simulated clock, in the place of the `time` module
         return {
+            "clock": {"monotonic_at_0": type(clock).MONO0, "wall_at_0": type(clock).EPOCH0},
             "settings": plain(dict(held[const.DATA_SETTINGS].data)),
             "home": {key: getattr(hass.config, key, None) for key in HOME_KEYS},
             "areas": [{"id": area.id, "name": area.name, "floor_id": area.floor_id}

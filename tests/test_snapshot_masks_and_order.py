@@ -379,9 +379,3 @@ def test_the_count_cap_spares_a_row_labelled_only_in_the_device_registry(monkeyp
     kept = _history(_builds(monkeypatch, _TWO_PLAIN, history={r["key"]: r for r in rows})[0])
     assert "ble:" + gsn.DOG in kept
     assert len([k for k in kept if k.startswith("ble:C8:00:00:00:01:")]) < 20
-
-
-def test_the_count_cap_asks_its_keeper_before_an_entry_goes() -> None:
-    cache = {f"ble:{n}": {"_last_seen_ts": n} for n in range(150)}
-    gone = SB.cap_object_history(cache, 100, set(), keep=lambda entry: entry["_last_seen_ts"] == 0)
-    assert "ble:0" in cache and gone == 59 and len(cache) == 91

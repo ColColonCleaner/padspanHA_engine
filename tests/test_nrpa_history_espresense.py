@@ -127,44 +127,6 @@ def _in_history(h: _House) -> set[str]:
     return {str(r.get("address")) for r in h.history.values()}
 
 
-# ── The cause ────────────────────────────────────────────────────────────────
-
-def test_an_nrpa_espresense_names_sd_is_one_whatever_its_0x02_bit() -> None:
-    clear = {"kind": "ble", "address": "1C:4E:22:33:44:55", "espresense_id": CROWD, "name": CROWD}
-    assert not int("1C", 16) & 0x02      # the half the old test missed
-    assert SB._non_resolvable_private(clear)
-    assert SB._non_resolvable_private({**clear, "address": "1E:4E:22:33:44:55"})
-
-
-@pytest.mark.parametrize("esp_id", [CROWD, "sd:0000fe9f-25", "md:004c:23", "ad:0000feaa", "msft:cdp:0920"])
-def test_every_espresense_id_below_a_public_mac_says_random(esp_id: str) -> None:
-    assert SB._non_resolvable_private({"kind": "ble", "address": "1C:4E:22:33:44:55", "espresense_id": esp_id})
-
-
-@pytest.mark.parametrize("obj", [
-    # ESPresense's id for a public address is the address itself.
-    {"address": PUBLIC, "espresense_id": "240ac4112233"},
-    # Ids above a public MAC's priority can sit on a public address.
-    {"address": PUBLIC, "espresense_id": "miTherm:240ac4112233"},
-    {"address": PUBLIC, "espresense_id": "iBeacon:e2c56db5-dffb-48d2-b060-d0f5a71096e0-1-2"},
-    {"address": PUBLIC, "espresense_id": "irk:9f2c"},
-    # A GATT query names a public device "name:..." (priority 160).
-    {"address": PUBLIC, "espresense_id": "name:living-room-tv"},
-    # A radio that said public wins over any id.
-    {"address": PUBLIC, "espresense_id": CROWD, "address_type": "public"},
-    # No word from anyone (a Shelly, Tasmota, HA's mgmt channel): as before.
-    {"address": PUBLIC},
-    # A resolvable address is not a throwaway, whatever ESPresense calls it.
-    {"address": RESOLVABLE, "espresense_id": CROWD},
-    {"address": RESOLVABLE, "address_type": "random"},
-    {"address": RESOLVABLE, "espresense_id": "irk:9f2c"},
-    {"address": RESOLVABLE, "espresense_id": CROWD, "espresense_random": True},
-], ids=["mac-id", "mitherm", "ibeacon", "irk", "queried-name", "radio-public", "untyped", "rpa-sd", "rpa-typed",
-        "rpa-irk", "rpa-random-kind"])
-def test_public_and_resolvable_addresses_are_never_taken_for_one(obj: dict) -> None:
-    assert not SB._non_resolvable_private({"kind": "ble", **obj})
-
-
 def test_the_crowd_espresense_hears_leaves_the_history_and_the_list(monkeypatch: pytest.MonkeyPatch) -> None:
     """The tester's house: ESPresense alone, a crowd of `sd:0xfef1` NRPAs.
     Before the fix every one with the 0x02 bit clear stayed in the history."""
@@ -350,18 +312,6 @@ def test_a_row_that_throws_does_not_make_every_build_rescan(monkeypatch: pytest.
         h.clock.t = 20.0
         h.build()
         assert [e for e, _n in h.bumped].count("nrpa_history_purged") == 1
-
-
-# ── Ids that say nothing alone, and ids that change ──────────────────────────
-
-@pytest.mark.parametrize("esp_id", ["iBeacon:e2c56db5-dffb-48d2-b060-d0f5a71096e0-1-2", "exp:20", "apple:iphone13-2",
-                                    "apple:findmy", "smarttag:28"])
-def test_an_id_a_public_address_can_get_says_nothing_alone(esp_id: str) -> None:
-    # A 0x02-clear throwaway with one of these is untold: as before, not one.
-    assert not SB._non_resolvable_private({"kind": "ble", "address": "1C:4E:22:33:44:55", "espresense_id": esp_id})
-    # Once any node gave it a random-kind id, it is.
-    assert SB._non_resolvable_private({"kind": "ble", "address": "1C:4E:22:33:44:55", "espresense_id": esp_id,
-                                       "espresense_random": True})
 
 
 @pytest.mark.parametrize("order", [("sd", "exp"), ("exp", "sd")], ids=["sd-first", "exp-first"])

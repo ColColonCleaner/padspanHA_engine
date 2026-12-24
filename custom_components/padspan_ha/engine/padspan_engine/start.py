@@ -25,6 +25,7 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable
 
+from . import live_snapshot, snapshot_builder
 from .adaptive_store import AdaptiveStore
 from .bluetooth_live import async_setup_bluetooth_live, get_bluetooth_live
 from .calibration_store import CalibrationStore
@@ -169,6 +170,8 @@ async def start(engine: Engine) -> Started:
         except Exception as err:  # noqa: BLE001 - the feed must still start
             _LOGGER.error("PadSpan's forest did not start its training: %s: %s", type(err).__name__, err)
             started.failed["forest"] = f"{type(err).__name__}: {err}"
+    # The solver takes its input from the snapshot build, through its short cache (live_snapshot.py).
+    held.setdefault(live_snapshot.DATA_SOURCE, snapshot_builder._live_snapshot)
     try:
         started.ingest = Ingest(get_bluetooth_live(engine) or await async_setup_bluetooth_live(engine))
         started.ready.append(FEED)

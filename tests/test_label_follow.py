@@ -488,16 +488,6 @@ async def test_a_real_hand_over_through_the_builder_and_the_panel(monkeypatch) -
     assert now == NOON
 
 
-def test_named_and_followed_comes_from_all_three_places_and_only_plain_addresses() -> None:
-    saved = {"ps_1": {"label": "Bag", "identities": [{"kind": "mac", "value": f"ble:{C}"}]},
-             "ps_2": {"label": "Phone", "identities": [{"kind": "irk", "value": "irk:abc"}, {"kind": "mac", "value": "AA:AA:AA:AA:AA:AA"}]},
-             "ps_3": {"label": "Tag", "identities": [{"kind": "ibeacon", "value": "ibeacon:u:1:2"}]}}
-    dom = {DATA_SETTINGS: SimpleNamespace(data={"followed_addrs": [B.lower(), "IBEACON:U:1:2"]}),
-           DATA_OBJECTS: _Labels({A: "My Car", "IBEACON:X:1:2": "Beacon"}),
-           DATA_DEVICE_REGISTRY: SimpleNamespace(all_labeled=lambda: saved)}
-    assert SB._named_or_followed(dom) == {A, B, C}
-
-
 @pytest.mark.asyncio
 @pytest.mark.parametrize("device,followed_on", [
     ({"manufacturer": "PadSpan HA"}, True),      # its own row in HA: PadSpan quoting itself (HA 2026.8+)

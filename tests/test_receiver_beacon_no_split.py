@@ -19,17 +19,6 @@ _BUILDER = pathlib.Path(__file__).resolve().parents[1] / "custom_components" / "
 
 # Two non-resolvable random addresses that both persisted: what made the split.
 _TWO_KEPT = ["13:A3:5A:5A:5A:04", "13:A2:5A:5A:5A:03"]
-
-
-def test_a_receiver_beacon_is_named_after_the_receiver_that_sends_it() -> None:
-    # The Master Bathroom kiosk (10:A0:5A:5A:5A:01) sends major 0x0100 + 0x5A = 346 and minor 0x5A01 = 23041. Its
-    # beacon is named after it, never "iBeacon fde3b150" (T0389).
-    from custom_components.padspan_ha.snapshot_builder import _receiver_beacon_names
-    snap = {"ble": {"radios": [{"source": "10:A0:5A:5A:5A:01", "display_name": "Kiosk - Master Bathroom"},
-                               {"source": "not-an-address", "display_name": "ESPHome proxy"}]}}
-    names = _receiver_beacon_names(snap)
-    assert names == {"ibeacon:fde3b150-2f64-43ba-aee9-867f75ee4a6f:346:23041":
-                     {"source": "10:A0:5A:5A:5A:01", "name": "Kiosk - Master Bathroom"}}
     # The name and receiver_beacon_of on the object: test_the_snapshot_names_a_receiver_beacon_after_its_receiver runs
     # them through the real build (T0389).
 

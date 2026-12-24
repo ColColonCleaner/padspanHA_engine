@@ -97,8 +97,8 @@ def test_a_legacy_module_is_in_one_place_only_and_each_engine_module_names_no_ha
         tree = ast.parse((PACKAGE / f"{name}.py").read_text(encoding="utf-8"))
         names = {node.arg for node in ast.walk(tree) if isinstance(node, ast.arg)} | {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
         assert "hass" not in names, f"{name}.py names a hass object"
-    assert in_both == ["espresense_mqtt", "onboarding", "perf_sampler", "presence_coordinator", "private_ble_resolver", "settings_store", "subzones",
-                       "util", "vacuum_run", "ws_common"], "the list of the split modules with a file on each side changed: read each new one"
+    assert in_both == ["espresense_mqtt", "onboarding", "perf_sampler", "presence_coordinator", "private_ble_resolver", "settings_store",
+                       "snapshot_builder", "subzones", "util", "vacuum_run", "ws_common"], "the list of the split modules with a file on each side changed: read each new one"
 
 
 def test_each_import_of_an_engine_module_names_a_file_of_the_engine_package() -> None:
@@ -159,6 +159,47 @@ def test_each_name_that_an_engine_module_imports_from_another_is_in_that_modules
                 if alias.name != "*" and alias.name not in names and not submodule:
                     not_there.append(f"{path.relative_to(PACKAGE).as_posix()}, line {node.lineno}: {alias.name} of {node.module}")
     assert not_there == [], "an engine module imports a name that the engine's file of that module does not hold"
+
+
+def test_each_attribute_that_an_engine_module_reads_of_another_engine_module_is_in_that_modules_file() -> None:
+    """The case above sees `from .module import name`. A module that is imported whole is read as `alias.name`, and
+    such a read of a name that the module lacks fails only when its line runs. The snapshot build called
+    `device_tables.async_load_tables` inside a try, the function had left the module, and no test saw it: the name
+    tables would never have loaded in the engine's process.
+    """
+    def _bound(path: Path) -> set[str]:
+        table = symtable.symtable(path.read_text(encoding="utf-8"), str(path), "exec")
+        return {s.get_name() for s in table.get_symbols() if s.is_assigned() or s.is_imported() or s.is_namespace()}
+
+    bound: dict[Path, set[str]] = {}
+    not_there: list[str] = []
+    for path in sorted(PACKAGE.rglob("*.py")):
+        base = list(path.relative_to(PACKAGE).parts[:-1])
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        # Each whole module of the package that the file imports, by the name that the file gives it. A name that
+        # the file also assigns is left out: such a name can be another object at the read.
+        modules: dict[str, Path] = {}
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.ImportFrom) or node.level == 0:
+                continue
+            up = base[:len(base) - (node.level - 1)] if node.level > 1 else base
+            for alias in node.names:
+                source = PACKAGE.joinpath(*up, *(node.module.split(".") if node.module else []), alias.name).with_suffix(".py")
+                if source.is_file():
+                    modules[alias.asname or alias.name] = source
+        assigned = {target.id for node in ast.walk(tree) if isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign, ast.For, ast.With, ast.NamedExpr))
+                    for target in ast.walk(node) if isinstance(target, ast.Name) and isinstance(target.ctx, ast.Store)}
+        assigned |= {arg.arg for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))
+                     for arg in [*node.args.args, *node.args.kwonlyargs, *node.args.posonlyargs]}
+        for node in ast.walk(tree):
+            if not (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and isinstance(node.ctx, ast.Load)):
+                continue
+            source = modules.get(node.value.id)
+            if source is None or node.value.id in assigned or node.attr.startswith("__"):
+                continue
+            if node.attr not in bound.setdefault(source, _bound(source)):
+                not_there.append(f"{path.relative_to(PACKAGE).as_posix()}, line {node.lineno}: {node.value.id}.{node.attr} of {source.name}")
+    assert not_there == [], "an engine module reads a name of another engine module that its file does not hold"
 
 
 def test_no_moved_module_takes_a_hass_object() -> None:

@@ -119,8 +119,9 @@ def test_the_snapshot_harness_gives_a_set_with_its_six_builds_and_its_house(refe
     assert info["equals_the_stored_output_of_the_legacy_suite"] == "to every digit"
     assert set(json.loads(records[0])) == {"at_s", "snapshot", "kept_for_the_next_build"}
     house = json.loads((folder / "inputs.json").read_text(encoding="utf-8"))
-    assert set(house) == {"settings", "home", "areas", "devices", "entities", "states", "config_entries", "labels", "device_registry",
-                          "calibration", "model", "object_history_file", "coordinator_data", "phone_keys"}
+    assert set(house) == {"clock", "settings", "home", "areas", "devices", "entities", "states", "config_entries", "labels",
+                          "device_registry", "calibration", "model", "object_history_file", "coordinator_data", "phone_keys"}
+    assert set(house["clock"]) == {"monotonic_at_0", "wall_at_0"}
     # Home Assistant's side has the keys of the contract's input messages, and a pair of a device is a list.
     assert all(set(area) == set(messages.AREA_KEYS) for area in house["areas"])
     assert all(set(entity) == set(messages.ENTITY_KEYS) for entity in house["entities"])

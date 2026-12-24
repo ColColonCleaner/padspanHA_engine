@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from padspan_engine import bluetooth_live, start
+from padspan_engine import bluetooth_live, live_snapshot, snapshot_builder, start
 from padspan_engine.adaptive_store import AdaptiveStore
 from padspan_engine.calibration_store import CalibrationStore
 from padspan_engine.const import (
@@ -48,6 +48,8 @@ async def test_the_start_makes_each_store_and_the_feed_under_its_legacy_key(engi
     # The calibration store reads the model, and the feed's ingest feeds the engine's one feed.
     assert held[DATA_CALIBRATION]._model is held[DATA_MODEL]
     assert started.ingest.live is bluetooth_live.get_bluetooth_live(engine)
+    # The solver's input is the snapshot build.
+    assert held[live_snapshot.DATA_SOURCE] is snapshot_builder._live_snapshot
     assert started.as_dict() == {"ready": PARTS, "failed": {}, "ingest": {"records": 0, "unknown_paths": 0, "content_missing": 0}}
 
 

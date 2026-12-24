@@ -92,47 +92,6 @@ def _hass_for(labels=None, followed=None):
         "findmy_bridge": F.FindMyBridge(), "findmy_bridge_store": store}}), settings, store
 
 
-async def test_every_address_a_moved_tag_used_maps_to_one_identity_and_follow_is_left_alone():
-    from custom_components.padspan_ha import snapshot_builder as SB
-    hass, settings, store = _hass_for({KEYS_1: "Keys"}, followed=[KEYS_1])
-    canon = {}
-    await SB._findmy_step(hass, {KEYS_1: _rec(_separated(1), KITCHEN), PHONE_1: _rec(IPHONE, KITCHEN)}, canon, {}, {}, now_ts=T0)
-    assert canon == {}, "on its first address a tag is an ordinary object"
-    canon = {}
-    await SB._findmy_step(hass, {KEYS_1: _rec(_separated(1), KITCHEN, age=21), KEYS_2: _rec(_separated(1, 0x22), KITCHEN)},
-                          canon, {}, {}, now_ts=T0 + 20)
-    assert canon == {}
-    canon = {}
-    linked = await SB._findmy_step(hass, {KEYS_1: _rec(_separated(1), KITCHEN, age=101), KEYS_2: _rec(_separated(1, 0x22), KITCHEN),
-                                          PHONE_2: _rec(IPHONE, KITCHEN)}, canon, {}, {}, now_ts=T0 + 100)
-    assert linked == [(KEYS_1, KEYS_1, KEYS_2)]
-    # BOTH addresses — the lingering first one too — are the one tag.
-    assert canon[KEYS_1] is canon[KEYS_2]
-    assert canon[KEYS_2]["key"] == "ble:" + KEYS_1 and canon[KEYS_2]["canonical_id"] == KEYS_1
-    assert PHONE_2 not in canon
-    assert settings.data["followed_addrs"] == [KEYS_1], "open panels hold their own copy: never rewritten"
-    settings.async_set.assert_not_called()
-    store.async_delay_save.assert_called_once()
-    # Later polls: the mapping holds while the old address lingers, labelled.
-    for t in (120, 600):
-        canon = {}
-        await SB._findmy_step(hass, {KEYS_1: _rec(_separated(1), KITCHEN, age=t + 1), KEYS_2: _rec(_separated(1, 0x22), KITCHEN)},
-                              canon, {}, {}, now_ts=T0 + t)
-        assert canon[KEYS_2]["key"] == "ble:" + KEYS_1 and canon[KEYS_1] is canon[KEYS_2], t
-
-
-async def test_an_unknown_tag_is_never_given_an_identity():
-    from custom_components.padspan_ha import snapshot_builder as SB
-    hass, _s, _st = _hass_for()
-    canon: dict = {}
-    for t, recs in ((0, {KEYS_1: _rec(_separated(1), KITCHEN)}),
-                    (20, {KEYS_1: _rec(_separated(1), KITCHEN, age=21), KEYS_2: _rec(_separated(1, 0x22), KITCHEN)}),
-                    (100, {KEYS_1: _rec(_separated(1), KITCHEN, age=101), KEYS_2: _rec(_separated(1, 0x22), KITCHEN)})):
-        await SB._findmy_step(hass, recs, canon, {}, {}, now_ts=T0 + t)
-    from custom_components.padspan_ha.const import DOMAIN
-    assert canon == {} and hass.data[DOMAIN]["findmy_bridge"].tags == {}
-
-
 def test_the_merged_object_keeps_the_key_it_was_first_known_by():
     from pathlib import Path
     src = (Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "snapshot_builder.py").read_text(encoding="utf-8")

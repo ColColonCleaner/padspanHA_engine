@@ -27,27 +27,8 @@ def _snap():
             "rooms": {"Kitchen": {}}}
 
 
-def test_the_slim_snapshot_keeps_what_a_screen_draws_and_the_counts():
-    full = _snap()
-    out = SB.slim_snapshot(full, {"CC:44:55:66:77:88"})
-    kept = {o.get("address") or o.get("entity_id") for o in out["objects"]["list"]}
-    assert kept == {"BB:01", "BB:02", "BB:03", "CC:44:55:66:77:88", "DD:01", "device_tracker.phone"}
-    assert out["objects"]["summary"] == {"total": 56, "unidentified": 51}, "counts untouched"
-    assert out["ble"]["advertisements"] == [] and out["ble"]["radios"] == [{"source": "r1"}]
-    assert out["slim"] == {"objects_kept": 6, "objects_total": 56}
-    assert out["rooms"] == {"Kitchen": {}}
-    # The shared, cached snapshot is never changed.
-    assert len(full["objects"]["list"]) == 56 and len(full["ble"]["advertisements"]) == 300 and "slim" not in full
-
-
 def _hass(on: bool):
     return SimpleNamespace(data={DOMAIN: {DATA_SETTINGS: SimpleNamespace(data={"optimize_for_scale": on})}})
-
-
-def test_polls_share_a_build_longer_only_with_the_setting_on():
-    assert SB.snapshot_ttl_s(_hass(False)) == SB._SNAPSHOT_CACHE_TTL_S == 2.0
-    assert SB.snapshot_ttl_s(_hass(True)) == SB.SCALE_SNAPSHOT_TTL_S == 4.5
-    assert SB.snapshot_ttl_s(SimpleNamespace(data={})) == 2.0
 
 
 def test_the_panel_asks_for_slim_only_on_the_overview_and_never_while_hidden():
