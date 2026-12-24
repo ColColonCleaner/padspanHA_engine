@@ -103,6 +103,8 @@ class EngineProcess:
         # The solver's tick: how many polls ran, how many failed, and how long the last one took.
         self.polls: dict[str, Any] = {"done": 0, "failed": 0, "last_s": None}
         self._poll_task: asyncio.Task | None = None
+        # Set by the first batch that reaches the feed. The solver's first poll waits for it.
+        self._first_batch = asyncio.Event()
 
     def _read(self, loop: asyncio.AbstractEventLoop, inbox: asyncio.Queue) -> None:
         """Runs in its own thread: each piece of stdin goes to the loop's inbox, and None marks its end."""
@@ -207,6 +209,7 @@ class EngineProcess:
             return
         ingest.apply(batch)
         self.counts["batches"] += 1
+        self._first_batch.set()
 
     async def _start_engine(self) -> None:
         """After the first INIT: the engine's stores and its feed. The frames that arrive meanwhile wait in the inbox,
@@ -228,8 +231,14 @@ class EngineProcess:
     async def _poll_loop(self) -> None:
         """The solver's tick. A poll starts one interval after the poll before it ended, as Home Assistant's base
         class started the legacy poll. The interval is the solver's own: it takes the setting
-        `presence_poll_interval_s` at each poll. An event that a poll fires wakes the frame loop, which sends it."""
+        `presence_poll_interval_s` at each poll. An event that a poll fires wakes the frame loop, which sends it.
+
+        The first poll waits for the bridge's first batch. The legacy poll's first run read what Home Assistant's
+        Bluetooth held at that moment. The engine's feed holds nothing until the bridge sends it, and a poll of an
+        empty house takes each device as gone: a guest's stay then records that the guest left, at each start.
+        """
         solver = self.started.solver
+        await self._first_batch.wait()
         while True:
             began = time.monotonic()
             try:
@@ -249,7 +258,7 @@ class EngineProcess:
         solver = self.started.solver if self.started is not None else None
         data = getattr(solver, "data", None)
         devices = len([key for key in data if not str(key).startswith("__")]) if isinstance(data, dict) else None
-        return {**self.polls, "devices": devices}
+        return {**self.polls, "devices": devices, "waits_for_batch": not self._first_batch.is_set()}
 
     async def _stop_polls(self) -> None:
         """At the engine's stop: the tick ends, and the solver gives its worker thread back."""

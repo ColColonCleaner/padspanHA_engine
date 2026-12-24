@@ -10,13 +10,13 @@ from __future__ import annotations
 
 import pytest
 
-from padspan_engine import bluetooth_live, ha_views, live_snapshot, snapshot_builder, start
+from padspan_engine import bluetooth_live, ha_views, live_snapshot, migrations, snapshot_builder, start
 from padspan_engine.adaptive_store import AdaptiveStore
 from padspan_engine.calibration_store import CalibrationStore
 from padspan_engine.capture_store import CaptureStore
 from padspan_engine.const import (
-    CAPTURE_STORE_KEY, DATA_ADAPTIVE, DATA_CALIBRATION, DATA_CAPTURE, DATA_DEVICE_REGISTRY, DATA_FABRIC, DATA_MODEL, DATA_OBJECTS,
-    DATA_SETTINGS, DOMAIN,
+    CAPTURE_STORE_KEY, DATA_ADAPTIVE, DATA_CALIBRATION, DATA_CAPTURE, DATA_DEVICE_REGISTRY, DATA_FABRIC, DATA_MAPS, DATA_MODEL,
+    DATA_OBJECTS, DATA_SETTINGS, DOMAIN, MAPS_STORE_KEY,
 )
 from padspan_engine.context import Engine
 from padspan_engine.device_registry import DeviceRegistry
@@ -25,7 +25,7 @@ from padspan_engine.fabric_store import FabricStore
 from padspan_engine.model_store import ModelStore
 from padspan_engine.object_store import ObjectStore
 from padspan_engine.settings_store import SettingsStore
-from padspan_engine.storage import db, stored
+from padspan_engine.storage import db, snapshots, stored
 
 PARTS = ["settings", "maps", "model", "objects", "movement", "lost_and_found", "adaptive", "calibration", "device_registry", "capture",
          "bluetooth_live", "presence_coordinator"]
@@ -73,6 +73,65 @@ async def test_the_engines_stop_closes_a_capture_session_that_records_as_the_leg
     await again.async_load()
     (row,) = again.list_sessions()
     assert (row["id"], row["open"], row["stop_reason"]) == (session, False, "unload")
+
+
+async def test_the_start_runs_the_upgrade_repairs_and_a_start_with_no_change_saves_no_store_again(engine, tmp_path) -> None:
+    started = await start.start(engine)
+    assert "upgrade_repairs" not in started.failed and isinstance(started.repairs, dict)
+    # A new house has no measured plan, so the steps that need the house's scale wait, and no conversion runs.
+    assert started.repairs["gauge_m_per_unit"] is None and started.repairs["conversion"] is None
+    fabric = engine.data[DOMAIN][DATA_FABRIC]
+    markers = set(fabric.data[migrations.MARKER])
+    assert {migrations.BARRIER_IDS, migrations.UNREADABLE_PLACEMENTS} <= markers
+    assert not {migrations.DERIVED_PLACEMENT, migrations.PHOTO_DIVORCE} & markers
+    made = engine.data[DOMAIN][start.DATA_SNAPSHOTS]
+    assert made.folder == tmp_path / "data" / snapshots.FOLDER and snapshots.list_snapshots(made.folder) == []
+
+    def stamps() -> list:
+        return engine.database.execute("SELECT name, updated_at FROM json_rows ORDER BY name").fetchall()
+
+    before = stamps()
+    engine.data.pop(DOMAIN)
+    again = await start.start(engine)
+    assert isinstance(again.repairs, dict) and stamps() == before, "a start with no change saved a store"
+
+
+async def test_the_one_way_conversion_of_the_placements_runs_after_a_snapshot_of_the_database(engine) -> None:
+    """The step deletes what it reads. The legacy build gave it an automatic backup, and the engine gives it a
+    snapshot of its database. With no snapshot, the step does not run."""
+    await start.start(engine)
+    held = engine.data[DOMAIN]
+    # A plan of 10m by 10m that a person measured, with one light on it, and the house's scale from that plan.
+    held[DATA_MODEL].data["world_gauge"] = {"m_per_unit": 10.0, "source_map_id": "m1"}
+    held[DATA_MODEL].data["map_transforms"] = {"m1": {
+        "origin_x_m": 0.0, "origin_y_m": 0.0, "scale_x_m": 10.0, "scale_y_m": 10.0, "rotation_rad": 0.0, "shear_rad": 0.0,
+        "floor_id": "main", "reference_measurements": [{"note": "example"}]}}
+    await held[DATA_MODEL].store.async_save(held[DATA_MODEL].data)
+    held[DATA_MAPS].data = {"maps": [{"id": "m1", "name": "Example plan", "floor_id": "main",
+                                      "lights": [{"entity_id": "light.example_lamp", "x": 0.5, "y": 0.25, "shape": "bar"}]}]}
+    await held[DATA_MAPS].store.async_save(held[DATA_MAPS].data)
+
+    # With no snapshots object, as an engine with a database in memory has, the conversion waits.
+    made = held.pop(start.DATA_SNAPSHOTS)
+    waiting = await start.run_upgrade_repairs(engine)
+    assert waiting["conversion"] is None and migrations.DERIVED_PLACEMENT not in held[DATA_FABRIC].data[migrations.MARKER]
+    assert snapshots.list_snapshots(made.folder) == []
+
+    held[start.DATA_SNAPSHOTS] = made
+    done = await start.run_upgrade_repairs(engine)
+    (snapshot,) = snapshots.list_snapshots(made.folder)
+    assert snapshot.reason == "upgrade" and done["conversion_backup_id"] == snapshot.name
+    assert (done["conversion"]["converted"], done["conversion"]["record_won"]) == (1, 1)
+    assert migrations.DERIVED_PLACEMENT in held[DATA_FABRIC].data[migrations.MARKER]
+    # The snapshot holds the database as it was before the conversion: the light is still on the plan's record.
+    copy = engine.data_dir / "before.db"
+    snapshots.restore_to(snapshot.path, copy)
+    before = db.open_database(copy)
+    try:
+        saved = await stored.Store(before, MAPS_STORE_KEY).async_load()
+        assert saved["maps"][0]["lights"][0]["entity_id"] == "light.example_lamp"
+    finally:
+        before.close()
 
 
 async def test_the_two_rules_of_the_settings_that_wait_for_the_calibration_points_run_at_the_start(engine) -> None:

@@ -25,9 +25,10 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from . import live_snapshot, snapshot_builder
+from . import live_snapshot, migrations, snapshot_builder
 from .adaptive_store import AdaptiveStore
 from .bluetooth_live import async_setup_bluetooth_live, get_bluetooth_live
 from .calibration_store import CalibrationStore
@@ -48,11 +49,14 @@ from .object_store import ObjectStore
 from .presence_coordinator import PresenceCoordinator
 from .quiet_errors import note as _quiet_error
 from .settings_store import SettingsStore
+from .storage import db
+from .storage.snapshots import FOLDER as SNAPSHOT_FOLDER, Snapshots
 
 _LOGGER = logging.getLogger(__name__)
 FEED = "bluetooth_live"
 SOLVER = "presence_coordinator"
 MODEL_SYNCED = "_model_synced_from_views"       # the object table's mark that the model's sync ran since this start
+DATA_SNAPSHOTS = "_snapshots"                   # the object table's key of the database's snapshots
 
 
 @dataclass
@@ -63,6 +67,8 @@ class Started:
     solver: PresenceCoordinator | None = None
     ready: list[str] = field(default_factory=list)
     failed: dict[str, str] = field(default_factory=dict)
+    # What the upgrade repairs did at this start (migrations.py), or None when they did not run.
+    repairs: dict[str, Any] | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {"ready": list(self.ready), "failed": dict(self.failed),
@@ -213,6 +219,38 @@ async def sync_model_from_views(engine: Engine) -> bool:
     return True
 
 
+async def snapshot_before_a_change(engine: Engine, note: str, store_keys: list) -> str | None:
+    """The snapshot that a change which the engine cannot undo asks for first: the name of a new snapshot of the
+    whole database, or None when no snapshot was written.
+
+    The legacy build gave such a change its automatic backup of the named stores (`ws_backup._auto_backup`), and the
+    change refuses to run with no backup. PadSpan's own backups are the bridge's, and they hold bridge stores too. The
+    stores that the engine's own changes name are all in its database, so its snapshot holds each of them.
+    """
+    held = engine.data.get(DOMAIN, {}).get(DATA_SNAPSHOTS)
+    if held is None:
+        return None
+    snapshot = await held.take(engine, "upgrade")
+    if snapshot is None:
+        _LOGGER.warning("No snapshot before '%s': %s", note, held.failed)
+        return None
+    _LOGGER.info("Snapshot %s before '%s' (%s)", snapshot.name, note, ", ".join(str(key) for key in store_keys))
+    return snapshot.name
+
+
+async def run_upgrade_repairs(engine: Engine) -> dict[str, Any] | None:
+    """The one-shot repairs of an upgraded install (migrations.py), as the legacy setup ran them at each start. Each
+    step marks itself as done. The step that converts the stored placements deletes what it reads, so it runs only
+    after a snapshot of the database. Gives the repairs' counts, or None when the model or the fabric did not load."""
+    held = engine.data.get(DOMAIN, {})
+    model, maps, fabric, calibration = held.get(DATA_MODEL), held.get(DATA_MAPS), held.get(DATA_FABRIC), held.get(DATA_CALIBRATION)
+    if calibration and model and not calibration._model:
+        calibration.set_model_store(model)
+    if not (model and fabric):
+        return None
+    return await migrations.async_run_photo_divorce(engine, model, maps, fabric, calibration, snapshot_before_a_change)
+
+
 async def stop(engine: Engine) -> None:
     """What the legacy unload did for the parts that the engine holds. The process calls it once, at the engine's stop.
 
@@ -257,6 +295,17 @@ async def start(engine: Engine) -> Started:
         except Exception as err:  # noqa: BLE001 - the feed must still start
             _LOGGER.error("PadSpan's forest did not start its training: %s: %s", type(err).__name__, err)
             started.failed["forest"] = f"{type(err).__name__}: {err}"
+    # The database's snapshots (storage/snapshots.py). A database in memory, as a replay has, has no file to copy.
+    if DATA_SNAPSHOTS not in held and (Path(engine.data_dir) / db.DATABASE_NAME).is_file():
+        held[DATA_SNAPSHOTS] = Snapshots(engine.database, Path(engine.data_dir) / db.DATABASE_NAME, Path(engine.data_dir) / SNAPSHOT_FOLDER)
+    # The upgrade repairs, once the stores that they read are there. The legacy setup ran them in the background after
+    # its stores. The engine runs them before its first poll, so no poll reads a house that is half repaired. A
+    # failure costs the start nothing, as in the legacy setup: the repairs run again at the next start.
+    try:
+        started.repairs = await run_upgrade_repairs(engine)
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.warning("Photo divorce migration failed (non-fatal): %s", err)
+        started.failed["upgrade_repairs"] = f"{type(err).__name__}: {err}"
     # The legacy setup loaded the alert store here. The engine makes no rule set of the Follow alerts at its start: the
     # bridge's first input of the kind `alert_rules` puts it into the object table (alert_rules.py). Until then no
     # alert goes, and the carry of a shared beacon id waits, as it waited while the legacy store loaded.

@@ -22,6 +22,7 @@ its own and no image is consulted again.
 
 from __future__ import annotations
 
+import json
 import logging
 import math
 import os
@@ -163,6 +164,8 @@ async def async_run_photo_divorce(
     _had_gauge = fabric_truth.metre_gauge(mdl) is not None if mdl else False
     gauge = await mdl.async_ensure_world_gauge(_maps_now) if mdl else None
 
+    # The fabric's document as it is before the steps, for the save at the end.
+    _fabric_before = json.dumps(fab.data, sort_keys=True, default=str)
     done = set(fab.data.get(MARKER) or [])
     # Each step carries its own marker. A box that upgraded through an earlier
     # release has PHOTO_DIVORCE already set, and a step added afterwards must
@@ -520,7 +523,10 @@ async def async_run_photo_divorce(
     # map some time after it installs the release.
     done |= ran
     fab.data[MARKER] = sorted(done)
-    await fab.store.async_save(fab.data)
+    # A start with no change writes nothing, because a save stamps the store's row with the time. The legacy build
+    # wrote the fabric file at each start, also when no step ran and the markers were the same.
+    if json.dumps(fab.data, sort_keys=True, default=str) != _fabric_before:
+        await fab.store.async_save(fab.data)
     _LOGGER.info(
         "Photo divorce migration: %d map placement(s) repaired (%s), %d already correct, "
         "%d position(s) re-derived one last time, %d calibration point(s) anchored, "

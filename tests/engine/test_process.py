@@ -349,11 +349,17 @@ def test_after_init_the_solver_polls_in_the_engine_process_and_stops_with_it(sta
     runs a poll. No bridge answers here, so the test reads the tick's counts from the info command."""
     child = start()
     child.command(process.INFO_COMMAND, request=1)
-    assert child.reply(1).result["polls"] == {"done": 0, "failed": 0, "last_s": None, "devices": None}
+    assert child.reply(1).result["polls"] == {"done": 0, "failed": 0, "last_s": None, "devices": None, "waits_for_batch": True}
     (tmp_path / "config" / ".storage").mkdir(parents=True)
     init = messages.Init(config_dir=str(tmp_path / "config"), data_dir=str(tmp_path / "data"), contract_version=CONTRACT_VERSION)
     child.send(Kind.INIT, codec.dumps(messages.to_dict(init)))
     child.send(Kind.INPUT, codec.dumps({"kind": "receivers", "data": {"receivers": [], "callbacks": True, "per_address": False}}))
+    # The solver's first poll waits for the bridge's first batch: a poll of an empty house takes each device as gone.
+    time.sleep(1.5)
+    child.command(process.INFO_COMMAND, request=100)
+    waiting = child.reply(100).result
+    assert waiting["polls"]["done"] == 0 and waiting["polls"]["waits_for_batch"] is True
+    assert "presence_coordinator" in waiting["started"]["ready"]
     child.send(Kind.BATCH, codec.dumps({"now": 100.0, "wall": 1_790_000_000.0, "records": [
         [messages.PATH_CALLBACK, "02:00:00:5A:5A:01", "02:00:00:5A:5A:F1", -60, 99.5,
          {"name": "", "manufacturer_data": {"65535": "0102"}, "service_data": {}, "service_uuids": [], "connectable": False}]]}))
@@ -362,7 +368,7 @@ def test_after_init_the_solver_polls_in_the_engine_process_and_stops_with_it(sta
         child.command(process.INFO_COMMAND, request=request)
         result = child.reply(request).result
         polls = result["polls"]
-        # The first poll can run before the batch's frame. The poll after it holds the device that the batch named.
+        # The first poll runs after the batch's frame, so it holds the device that the batch named.
         if polls["done"] >= 1 and polls["devices"] == 1:
             break
         time.sleep(0.25)
