@@ -19,7 +19,7 @@ coordinator's poll is its only clock: no timer, no always-on mode, nothing
 written until an operator starts a session.  Off by default
 (`rssi_capture_enabled`), capped at 60 minutes and 25 MB per session.
 
-Sessions live in .storage/padspan_ha.capture_sessions/<session_id>.jsonl,
+Sessions live in <the engine's data folder>/captures/<session_id>.jsonl,
 one JSON record per line, appended in place — never rewritten.  The blob
 Store holds only the manifest index, so a 25 MB session never sits in RAM
 and a torn tail from a crash costs exactly one frame (see async_read_lines).
@@ -56,17 +56,19 @@ import time
 from pathlib import Path
 from typing import Any
 
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.storage import Store
-
 from .const import CAPTURE_STORE_KEY, VERSION
+from .context import Engine
 from .quiet_errors import note as _quiet_error
-from .safe_store import async_load_readable
+from .storage.folders import CAPTURE_TARGET
+from .storage.stored import Store, async_load_readable
 
 _LOGGER = logging.getLogger(__name__)
 
 SCHEMA_VERSION = 1              # bumped when a line shape changes; fixtures assert on it
-SESSION_DIR = "padspan_ha.capture_sessions"
+# The folder of the session files in the engine's data folder. At its first start the engine copies each session file
+# of the legacy folder `.storage/padspan_ha.capture_sessions` into it (storage/folders.py), so both take the name from
+# one place.
+SESSION_DIR = CAPTURE_TARGET
 
 # ── Within one session ────────────────────────────────────────────────────────
 DEFAULT_SESSION_S = 300         # 5 min — long enough to walk a floor
@@ -95,7 +97,7 @@ _CAL_POINTS_MAX = 5000
 
 
 def build_header(
-    hass: HomeAssistant,
+    engine: Engine,
     coord: Any,
     *,
     label: str = "",
@@ -122,7 +124,7 @@ def build_header(
         DOMAIN,
     )
 
-    domain = hass.data.get(DOMAIN, {}) or {}
+    domain = engine.data.get(DOMAIN, {}) or {}
     settings = dict(((domain.get(DATA_SETTINGS) or None) and domain[DATA_SETTINGS].data) or {})
 
     hdr: dict[str, Any] = {
@@ -235,9 +237,9 @@ def _jsonable(v: Any) -> Any:
 class CaptureStore:
     """Session-scoped recorder.  See the module docstring for the file format."""
 
-    def __init__(self, hass: HomeAssistant) -> None:
-        self.hass = hass
-        self.store = Store(hass, 1, CAPTURE_STORE_KEY)   # manifest ONLY, never frames
+    def __init__(self, engine: Engine) -> None:
+        self.engine = engine
+        self.store = Store(engine.database, CAPTURE_STORE_KEY)   # manifest ONLY, never frames
         self.data: dict[str, Any] = {"sessions": []}
         self._pending: list[str] = []          # serialized lines awaiting a flush
         self._pending_bytes: int = 0
@@ -263,7 +265,7 @@ class CaptureStore:
         self._vt: int = 0
         self._poll_s: float = 0.0
         self._stop_reason: str = ""
-        self._seg_dir = Path(hass.config.path(".storage", SESSION_DIR))
+        self._seg_dir = Path(engine.data_dir) / SESSION_DIR
 
     # ── lifecycle ─────────────────────────────────────────────────────────────
 
@@ -362,7 +364,7 @@ class CaptureStore:
         sess["open"] = False
         sess["t1"] = round(ts, 2)
         sess["stop_reason"] = reason
-        sess["bytes"] = await self.hass.async_add_executor_job(
+        sess["bytes"] = await self.engine.async_add_executor_job(
             self._stat_sync, self._path(sess["id"]))
         self._session = None
         self._stop_reason = ""
@@ -370,7 +372,7 @@ class CaptureStore:
         self.data.setdefault("sessions", []).append(sess)
         self._prune()
         await self.store.async_save(self.data)
-        await self.hass.async_add_executor_job(self._delete_files_sync, self._orphans())
+        await self.engine.async_add_executor_job(self._delete_files_sync, self._orphans())
         _LOGGER.debug("Capture session %s stopped (%s, %d frames, %d bytes)",
                       sess["id"], reason, sess["frames"], sess["bytes"])
         return dict(sess)
@@ -718,7 +720,7 @@ class CaptureStore:
         self._last_flush_ts = float(now if now is not None else time.time())
         if not pending or self._session is None:
             return
-        await self.hass.async_add_executor_job(
+        await self.engine.async_add_executor_job(
             self._append_lines_sync, self._path(self._session["id"]), pending)
 
     def _path(self, session_id: str) -> Path:
@@ -778,7 +780,7 @@ class CaptureStore:
                                limit: int = 2000) -> dict[str, Any] | None:
         if not self._meta(session_id):
             return None
-        page = await self.hass.async_add_executor_job(
+        page = await self.engine.async_add_executor_job(
             self._read_lines_sync, self._path(session_id), int(offset), int(limit))
         page["meta"] = self._meta(session_id)
         return page
@@ -788,7 +790,7 @@ class CaptureStore:
         if not meta or (self._session or {}).get("id") == session_id:
             return False
         self.data["sessions"] = [s for s in self.data["sessions"] if s.get("id") != session_id]
-        await self.hass.async_add_executor_job(self._delete_files_sync, [session_id])
+        await self.engine.async_add_executor_job(self._delete_files_sync, [session_id])
         await self.store.async_save(self.data)
         return True
 
@@ -803,7 +805,7 @@ class CaptureStore:
             await self.async_stop("cleared")
             ids = [str(s.get("id")) for s in self.data.get("sessions") or []]
         self.data = {"sessions": []}
-        await self.hass.async_add_executor_job(self._delete_files_sync, ids)
+        await self.engine.async_add_executor_job(self._delete_files_sync, ids)
         await self.store.async_save(self.data)
         return len(ids)
 
@@ -853,7 +855,7 @@ class CaptureStore:
     def retention_days(self) -> int:
         try:
             from .const import DATA_SETTINGS, DOMAIN
-            st = self.hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+            st = self.engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
             days = int((getattr(st, "data", None) or {}).get(
                 "rssi_capture_retention_days", DEFAULT_RETENTION_DAYS))
         except Exception:

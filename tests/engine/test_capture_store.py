@@ -12,17 +12,20 @@ outgrows its ceiling.
 from __future__ import annotations
 
 import json
+import sqlite3
 import time
 from typing import Any
 
-from custom_components.padspan_ha import capture_store as cap_mod
-from custom_components.padspan_ha.capture_store import (
+import pytest
+
+from padspan_engine import capture_store as cap_mod
+from padspan_engine.capture_store import (
     MAX_OBJECTS_PER_FRAME,
     MAX_SOURCES_PER_OBJECT,
     CaptureStore,
 )
-
-from tests.conftest import MockHass, MockStore
+from padspan_engine.context import Engine
+from padspan_engine.storage import db
 
 # Retention is measured against the wall clock: a session stamped further back
 # than the retention window is evicted the instant it is written. Every
@@ -45,10 +48,22 @@ class FakeCoord:
         self._espresense_dist: dict[str, dict[str, float]] = {}
 
 
+# Each database that _make_store opens, closed after its test.
+_OPENED: list[sqlite3.Connection] = []
+
+
+@pytest.fixture(autouse=True)
+def _close_databases():
+    yield
+    while _OPENED:
+        _OPENED.pop().close()
+
+
 def _make_store(tmp_path) -> CaptureStore:
-    cap = CaptureStore(MockHass(tmp_path))
-    cap.store = MockStore()
-    return cap
+    """A store on the engine's database, with its session files in the engine's data folder under tmp_path."""
+    connection = db.open_database(tmp_path / "data" / db.DATABASE_NAME)
+    _OPENED.append(connection)
+    return CaptureStore(Engine(database=connection, data_dir=tmp_path / "data"))
 
 
 def _hdr(**kw: Any) -> dict[str, Any]:
@@ -446,7 +461,7 @@ async def test_the_session_is_never_held_in_memory(tmp_path) -> None:
 async def test_a_session_interrupted_by_a_restart_is_closed_on_load(tmp_path) -> None:
     """Nothing else ever closes it, so it would read as live forever."""
     cap = _make_store(tmp_path)
-    cap.store._data = {"sessions": [{"id": "20260101-000000", "t0": T0, "open": True}]}
+    await cap.store.async_save({"sessions": [{"id": "20260101-000000", "t0": T0, "open": True}]})
     await cap.async_load()
     row = cap.data["sessions"][0]
     assert row["open"] is False

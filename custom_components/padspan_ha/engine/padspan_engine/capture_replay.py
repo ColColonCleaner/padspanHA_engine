@@ -126,17 +126,17 @@ def build_coordinator(header: dict[str, Any]):
     _smooth_room re-reads Q, R, ref_power and the rest from the live settings
     store on every call, so replaying under today's settings instead of the
     recorded ones silently compares two different pipelines. A MagicMock
-    hass is enough — nothing here calls into HA itself, only pure attributes
+    engine is enough — nothing here calls into HA itself, only pure attributes
     _smooth_room reads directly off the coordinator.
     """
     from .presence_coordinator import PresenceCoordinator
 
-    hass = MagicMock()
+    engine = MagicMock()
     settings = MagicMock()
     settings.data = dict(header.get("set") or {})
-    hass.data = {DOMAIN: {DATA_SETTINGS: settings}}
+    engine.data = {DOMAIN: {DATA_SETTINGS: settings}}
 
-    coord = PresenceCoordinator(hass)
+    coord = PresenceCoordinator(engine)
     coord._pending_room_changes = []
     coord._scanner_positions = {
         s: (p["x_m"], p["y_m"], p.get("floor_id", ""))

@@ -13,8 +13,10 @@ import pytest
 from padspan_engine import bluetooth_live, ha_views, live_snapshot, snapshot_builder, start
 from padspan_engine.adaptive_store import AdaptiveStore
 from padspan_engine.calibration_store import CalibrationStore
+from padspan_engine.capture_store import CaptureStore
 from padspan_engine.const import (
-    DATA_ADAPTIVE, DATA_CALIBRATION, DATA_DEVICE_REGISTRY, DATA_FABRIC, DATA_MODEL, DATA_OBJECTS, DATA_SETTINGS, DOMAIN,
+    CAPTURE_STORE_KEY, DATA_ADAPTIVE, DATA_CALIBRATION, DATA_CAPTURE, DATA_DEVICE_REGISTRY, DATA_FABRIC, DATA_MODEL, DATA_OBJECTS,
+    DATA_SETTINGS, DOMAIN,
 )
 from padspan_engine.context import Engine
 from padspan_engine.device_registry import DeviceRegistry
@@ -25,8 +27,8 @@ from padspan_engine.object_store import ObjectStore
 from padspan_engine.settings_store import SettingsStore
 from padspan_engine.storage import db, stored
 
-PARTS = ["settings", "model", "objects", "movement", "lost_and_found", "adaptive", "calibration", "device_registry", "bluetooth_live",
-         "presence_coordinator"]
+PARTS = ["settings", "model", "objects", "movement", "lost_and_found", "adaptive", "calibration", "device_registry", "capture",
+         "bluetooth_live", "presence_coordinator"]
 
 
 @pytest.fixture
@@ -52,6 +54,25 @@ async def test_the_start_makes_each_store_and_the_feed_under_its_legacy_key(engi
     # The solver's input is the snapshot build.
     assert held[live_snapshot.DATA_SOURCE] is snapshot_builder._live_snapshot
     assert started.as_dict() == {"ready": PARTS, "failed": {}, "ingest": {"records": 0, "unknown_paths": 0, "content_missing": 0}}
+
+
+async def test_the_engines_stop_closes_a_capture_session_that_records_as_the_legacy_unload_did(engine) -> None:
+    await start.start(engine)
+    capture = engine.data[DOMAIN][DATA_CAPTURE]
+    assert isinstance(capture, CaptureStore) and not capture.recording
+    await start.stop(engine)                                    # with no session, the stop writes nothing
+    assert await stored.Store(engine.database, CAPTURE_STORE_KEY).async_load() is None
+    session = capture.start_session({"t": "hdr", "sv": 1, "ver": "test", "dm": "sample", "poll_s": 5.0, "vw": 2, "vt": 2},
+                                    minutes=5, sources=["example_receiver"], source_to_area={"example_receiver": "Office"},
+                                    source_to_floor={"example_receiver": "main"})
+    assert capture.recording
+    await start.stop(engine)
+    assert not capture.recording
+    # A new store reads the closed row from the database: the next start has no open session to close as interrupted.
+    again = CaptureStore(engine)
+    await again.async_load()
+    (row,) = again.list_sessions()
+    assert (row["id"], row["open"], row["stop_reason"]) == (session, False, "unload")
 
 
 async def test_the_two_rules_of_the_settings_that_wait_for_the_calibration_points_run_at_the_start(engine) -> None:

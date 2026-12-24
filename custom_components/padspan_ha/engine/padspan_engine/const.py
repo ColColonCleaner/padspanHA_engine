@@ -117,7 +117,7 @@ VENDOR_CACHE_STORE_KEY = "padspan_ha.vendor_cache"          # the retired online
 PUBLIC_ADDRESSES_STORE_KEY = "padspan_ha.public_addresses"   # bluetooth_live.py — addresses a radio confirmed as public (the built-in maker list counts as fact for these only)
 TRACEBACK_STORE_KEY = "padspan_ha.traceback"
 FORENSICS_STORE_KEY = "padspan_ha.forensics"
-# Manifest only — session frames live in .storage/padspan_ha.capture_sessions/
+# Manifest only — session frames live in <the engine's data folder>/captures/ (capture_store.py)
 CAPTURE_STORE_KEY = "padspan_ha.capture"
 WLED_LOOKS_STORE_KEY = "padspan_ha.wled_looks"   # wled_exact.py — keyed by the MAC HA verified
 HOUSE3D_STORE_KEY = "padspan_ha.house3d"         # house3d_store.py — Live Aboard's own file; never written while atlas_3d_enabled is off

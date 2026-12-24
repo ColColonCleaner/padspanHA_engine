@@ -341,11 +341,13 @@ class EngineProcess:
 
     async def run(self) -> int:
         """Runs until SHUTDOWN, the end of stdin or a frame that breaks the wire format. The solver's tick stops with
-        it."""
+        it, and then each part that the start made gets its stop (start.stop)."""
         try:
             return await self._run_frames()
         finally:
             await self._stop_polls()
+            if self.engine is not None and self.started is not None:
+                await start.stop(self.engine)
 
     async def _run_frames(self) -> int:
         inbox: asyncio.Queue[bytes | None] = asyncio.Queue()

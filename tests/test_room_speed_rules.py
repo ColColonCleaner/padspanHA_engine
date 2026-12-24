@@ -148,22 +148,3 @@ async def _load(stored: dict) -> dict:
     ss.store = _Store(stored)
     ss.data = dict(DEFAULT_SETTINGS)
     return await ss.async_load()
-
-
-# ── A replay keeps the recording's time ──────────────────────────────────────
-
-def test_a_replay_runs_on_the_recorded_clock(monkeypatch) -> None:
-    from custom_components.padspan_ha import capture_replay
-
-    seen: list = []
-    real = PresenceCoordinator._smooth_room
-
-    def spy(self, *a, **k):
-        seen.append(a[8] if len(a) > 8 else k.get("now"))
-        return real(self, *a, **k)
-
-    monkeypatch.setattr(PresenceCoordinator, "_smooth_room", spy)
-    frames = [{"ts": 100.0 + 5 * i, "o": [{"k": "x", "a": "X", "v": {"sa": -60}, "w": {}}]}
-              for i in range(3)]
-    capture_replay.replay({"set": {}, "s2a": S2A}, frames)
-    assert seen == [105.0, 110.0]

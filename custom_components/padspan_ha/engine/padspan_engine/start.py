@@ -31,8 +31,9 @@ from . import live_snapshot, snapshot_builder
 from .adaptive_store import AdaptiveStore
 from .bluetooth_live import async_setup_bluetooth_live, get_bluetooth_live
 from .calibration_store import CalibrationStore
+from .capture_store import CaptureStore
 from .const import (
-    DATA_ADAPTIVE, DATA_CALIBRATION, DATA_DEVICE_REGISTRY, DATA_FABRIC, DATA_LOST_AND_FOUND, DATA_MODEL, DATA_MOVEMENT, DATA_OBJECTS,
+    DATA_ADAPTIVE, DATA_CALIBRATION, DATA_CAPTURE, DATA_DEVICE_REGISTRY, DATA_FABRIC, DATA_LOST_AND_FOUND, DATA_MODEL, DATA_MOVEMENT, DATA_OBJECTS,
     DATA_SETTINGS, DOMAIN,
 )
 from .context import Engine
@@ -155,9 +156,17 @@ async def _device_registry(engine: Engine) -> DeviceRegistry:
     return registry
 
 
+async def _capture(engine: Engine) -> CaptureStore:
+    # The recorder's manifest loads, and a session that a stop of the engine cut off is closed in it. No session
+    # records until a person starts one.
+    store = CaptureStore(engine)
+    await store.async_load()
+    return store
+
+
 # Each store with its key in the engine's object table, in the legacy order: the settings and the model first,
 # because the calibration store reads both, and the registry of device identities after the device labels, because
-# it takes each label that it does not hold yet.
+# it takes each label that it does not hold yet. The legacy setup made the capture recorder after its first stores.
 STORES: tuple[tuple[str, Callable[[Engine], Awaitable[Any]]], ...] = (
     (DATA_SETTINGS, _settings),
     (DATA_MODEL, _model),
@@ -167,6 +176,7 @@ STORES: tuple[tuple[str, Callable[[Engine], Awaitable[Any]]], ...] = (
     (DATA_ADAPTIVE, _adaptive),
     (DATA_CALIBRATION, _calibration),
     (DATA_DEVICE_REGISTRY, _device_registry),
+    (DATA_CAPTURE, _capture),
 )
 
 
@@ -191,6 +201,22 @@ async def sync_model_from_views(engine: Engine) -> bool:
         _quiet_error("setup:init_model")
         _LOGGER.debug("Fabric HA sync on startup skipped: %s", err)
     return True
+
+
+async def stop(engine: Engine) -> None:
+    """What the legacy unload did for the parts that the engine holds. The process calls it once, at the engine's stop.
+
+    A capture session that records is closed with the reason `unload`, so its manifest row is closed and its last
+    lines are in its file. Without this, the next load closes the row as interrupted.
+    """
+    try:
+        capture = engine.data.get(DOMAIN, {}).get(DATA_CAPTURE)
+        if capture is not None and capture.recording:
+            await capture.async_stop(reason="unload")
+            _LOGGER.debug("Capture session closed on unload")
+    except Exception as err:  # noqa: BLE001 - the engine stops
+        _quiet_error("setup:unload_capture")
+        _LOGGER.debug("Capture teardown error: %s", err)
 
 
 def model_synced(engine: Engine) -> bool:

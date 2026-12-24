@@ -33,16 +33,16 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from custom_components.padspan_ha.capture_replay import (
+from padspan_engine.capture_replay import (
     load_capture,
     replay,
     score_replay,
 )
-from custom_components.padspan_ha.capture_store import SCHEMA_VERSION, CaptureStore
-from custom_components.padspan_ha.const import DATA_SETTINGS, DOMAIN
-from custom_components.padspan_ha.presence_coordinator import PresenceCoordinator
-
-from tests.conftest import MockHass, MockStore
+from padspan_engine.capture_store import SCHEMA_VERSION, CaptureStore
+from padspan_engine.const import DATA_SETTINGS, DOMAIN
+from padspan_engine.presence_coordinator import PresenceCoordinator
+from padspan_engine.context import Engine
+from padspan_engine.storage import db
 
 # See test_capture_store: retention is measured against the wall clock.
 import time
@@ -107,8 +107,9 @@ async def _record(tmp_path: Path, *, ground_truth: bool = False,
     coord = PresenceCoordinator(hass)
     coord._pending_room_changes = []
 
-    cap = CaptureStore(MockHass(tmp_path))
-    cap.store = MockStore()
+    # The store on the engine's database, with its session file in the engine's data folder under tmp_path.
+    connection = db.open_database(tmp_path / "data" / db.DATABASE_NAME)
+    cap = CaptureStore(Engine(database=connection, data_dir=tmp_path / "data"))
     await cap.async_load()
     sid = cap.start_session(_header(), minutes=60, sources=list(_SRCS),
                             source_to_area=dict(_AREA), source_to_floor=dict(_FLOOR),
@@ -138,6 +139,7 @@ async def _record(tmp_path: Path, *, ground_truth: bool = False,
                          poll_s=5.0, vote_window=2, vote_threshold=2,
                          pinned=pinned or {}, coord=coord, now=ts)
     await cap.async_stop("manual", now=T0 + 5 * (2 * _DWELL + 1))
+    connection.close()
     return cap._path(sid)
 
 
@@ -310,8 +312,8 @@ async def test_a_real_capture_scores_metre_error_against_a_position_mark(tmp_pat
 def test_a_room_centre_keeps_its_floor_in_the_header_and_the_replay() -> None:
     """_smooth_room reads a room centre as (x, y, floor) when it weighs a move to a room far away. The header kept
     only x and y, so a replay of a real house stopped at the first such move (Projects T0389 A198)."""
-    from custom_components.padspan_ha.capture_replay import build_coordinator
-    from custom_components.padspan_ha.capture_store import build_header
+    from padspan_engine.capture_replay import build_coordinator
+    from padspan_engine.capture_store import build_header
 
     from types import SimpleNamespace
 
