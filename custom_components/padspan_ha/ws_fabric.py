@@ -10,7 +10,6 @@ Split out of websocket.py; registration stays there.
 from __future__ import annotations
 
 import logging
-import math
 import voluptuous as vol
 from typing import Any
 from homeassistant.components import websocket_api
@@ -25,7 +24,6 @@ from .const import (
     DATA_FABRIC,
     DATA_OBJECTS,
     DEFAULT_FLOOR_ID,
-    CALIBRATION_STORE_KEY,
     DATA_CALIBRATION,
     DATA_ADAPTIVE,
     DATA_ALERTS,
@@ -35,65 +33,38 @@ from .const import (
     FABRIC_STORE_KEY,
 )
 from .fabric_truth import cluster_count as _cluster_count, geom_bbox_m as _geom_bbox_m
-from .licence import hass_addon_allowed, placement_tier
-from .model_store import KEEP_HEIGHT
 from .snapshot_builder import _live_snapshot
-from .ws_common import (admin_if_enhanced_security, _invalidate_snapshot_cache, _tier_at_least, finite_float,
-                        id_text, metres, name_text, shallow, POSITION_MAX_M)
+from .ws_common import (admin_if_enhanced_security, _invalidate_snapshot_cache, finite_float,
+                        id_text, metres, name_text, shallow)
 from .ws_backup import _auto_backup
 from .telemetry import OPEN_EDGE_ACTIONS, bump as _bump
 from .quiet_errors import note as _quiet_error
+from .engine_forward import forward
+# The engine's part of this module (the engine package's ws_fabric.py). Each name stays importable from here,
+# for this file's own code and for the bridge's other files.
+from .engine.padspan_engine.ws_fabric import (  # noqa: F401
+    _HEIGHTS_MAX,
+    _HEIGHT_MSG,
+    _PRO_REQUIRED_MSG,
+    _RECEIVER_LOCKED,
+    _height_ok,
+    _heights_of,
+    _receiver_locked,
+    _redraw_plan_pins,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
-# A refusal that names a product the user cannot find is a dead end. Both
-# light-placement gates say the same thing, once, and it points at the two
-# places that can resolve it: the licence card, and the page that sells a key.
-# PadSpan Pro alone: Bright Pro is no longer sold (the owner, 2026-12-05).
-_PRO_REQUIRED_MSG = (
-    "Light placement needs PadSpan Pro. "
-    "Enter a key in Settings \u2192 Features \u2192 PadSpan licence, "
-    "or get one at https://padspan.traks.ca/#pro"
-)
 
 # A device's height above its floor (Live Aboard), on its placement record:
 # metres, or null to clear it. Kept 0 to MAX_HEIGHT_M, to the centimetre, as
 # a scanner's is (fabric_store.device_height); NaN or infinity is refused.
 _HEIGHT = vol.Any(None, vol.Coerce(float))
-_HEIGHT_MSG = "z_m must be a height in metres, or null to go back to the default"
-_HEIGHTS_MAX = 2000
 # Walls one save may set (a real home has a few dozen), and an angle in
 # radians: a few turns either way is any plan's turn or lean.
 BARRIERS_MAX = 1000
 ANGLE_MAX_RAD = 100.0
 _ANGLE = vol.All(vol.Coerce(float), finite_float, vol.Range(min=-ANGLE_MAX_RAD, max=ANGLE_MAX_RAD))
-
-
-def _height_ok(v: Any) -> bool:
-    return v is None or (isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
-                         and abs(v) <= POSITION_MAX_M)
-
-
-def _heights_of(msg: dict, id_key: str) -> dict[str, Any] | str:
-    """{id: z_m or None} from {<id_key>, z_m} or from {heights}; else why not."""
-    one, many = id_key in msg, "heights" in msg
-    if one == many:
-        return f"give either {id_key} with z_m, or heights"
-    if one:
-        key = (msg.get(id_key) or "").strip()
-        if not key or "z_m" not in msg:
-            return f"{id_key} and z_m (a height, or null) are both needed"
-        out = {key: msg["z_m"]}
-    else:
-        if "z_m" in msg:
-            return "with heights, each height goes in it: no z_m beside it"
-        out = {str(k).strip(): v for k, v in (msg.get("heights") or {}).items()}
-        if not out or "" in out or len(out) > _HEIGHTS_MAX:
-            return f"heights holds 1 to {_HEIGHTS_MAX} ids, each with a height or null"
-    if not all(_height_ok(v) for v in out.values()):
-        return _HEIGHT_MSG
-    return out
-
 
 
 @websocket_api.websocket_command(
@@ -106,16 +77,7 @@ def _heights_of(msg: dict, id_key: str) -> dict[str, Any] | str:
 @admin_if_enhanced_security
 async def ws_fabric_scanner_remove(hass: HomeAssistant, connection, msg) -> None:
     """Remove a scanner from the positioning fabric."""
-    mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-    if not mdl:
-        connection.send_error(msg["id"], "no_model", NOT_LOADED_MESSAGE)
-        return
-    source = (msg.get("source") or "").strip()
-    if not source:
-        connection.send_error(msg["id"], "invalid", "Pick a receiver first.")
-        return
-    await mdl.async_remove_scanner(source)
-    connection.send_result(msg["id"], {"ok": True})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -146,51 +108,7 @@ async def ws_fabric_light_position_set(hass: HomeAssistant, connection, msg) -> 
     maps_update, which the UI stopped writing when lights moved to metres —
     so the licence guarded a path nothing used while the live one was open.
     """
-    if not _tier_at_least(hass, placement_tier()):
-        connection.send_error(msg["id"], "pro_required", _PRO_REQUIRED_MSG)
-        return
-    mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-    if not mdl:
-        connection.send_error(msg["id"], "no_model", NOT_LOADED_MESSAGE)
-        return
-    eid = (msg.get("entity_id") or "").strip()
-    # Fans, motion sensors, temperature sensors and (gap #8, best-in-class
-    # roadmap) locks are placed on the lights map exactly like a light —
-    # same store, same metres, same drag. The binary_sensor/sensor gates are
-    # by domain only; the frontend admits motion-class and temperature-class
-    # sensors alone, and a stray placement of another class is harmless (an
-    # unlit marker). lock.* needs no such gate — every lock entity is
-    # relevant, there is no sub-class to exclude.
-    if not (eid.startswith("light.") or eid.startswith("fan.") or eid.startswith("binary_sensor.")
-            or eid.startswith("sensor.") or eid.startswith("lock.")):
-        connection.send_error(msg["id"], "invalid", "Pick a light, fan, motion sensor, temperature, humidity or air-quality sensor, or lock.")
-        return
-    if not _height_ok(msg.get("z_m")):
-        connection.send_error(msg["id"], "invalid", _HEIGHT_MSG)
-        return
-    # Its looks (colour, fixture shape, size, rotation, margin, label) are the
-    # lighting tier's. Below it, where placement alone has moved down the
-    # ladder (licence.placement_tier), a placement moves the device and keeps
-    # whatever looks its record already has: none are set, none are lost.
-    old = mdl.light_positions_m().get(eid) or {}
-    looks = msg if _tier_at_least(hass, "bright") else old
-    # Its size and angle (and a perimeter light's margin) come with its fixture shape: Advanced smart lighting's too
-    # (the owner, 2026-11-26: "Yes, with the shapes").
-    sized = msg if looks is msg or hass_addon_allowed(hass, "lighting") else old
-    await mdl.async_set_light_position_m(
-        eid, float(msg["x_m"]), float(msg["y_m"]),
-        (msg.get("floor_id") or "").strip() or DEFAULT_FLOOR_ID,
-        color=(looks.get("color") or "").strip(),
-        shape=(looks.get("shape") or "").strip(),
-        rotation=float(sized.get("rotation") or 0.0),
-        width_cm=sized.get("width_cm"),
-        height_cm=sized.get("height_cm"),
-        margin_cm=sized.get("margin_cm"),
-        label=(looks.get("label") or "").strip(),
-        z_m=msg["z_m"] if "z_m" in msg else KEEP_HEIGHT,
-    )
-    _bump(hass, "light_placed")
-    connection.send_result(msg["id"], {"ok": True, "entity_id": eid})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -211,27 +129,7 @@ async def ws_fabric_light_height_set(hass: HomeAssistant, connection, msg) -> No
     default for its kind). The same gate as placing a light, and the same
     fabric write path, so the history sees it like a placement. All or
     nothing: a device with no placement record refuses the lot."""
-    if not _tier_at_least(hass, placement_tier()):
-        connection.send_error(msg["id"], "pro_required", _PRO_REQUIRED_MSG)
-        return
-    heights = _heights_of(msg, "entity_id")
-    if isinstance(heights, str):
-        connection.send_error(msg["id"], "invalid", heights)
-        return
-    mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-    if not mdl:
-        connection.send_error(msg["id"], "no_model", NOT_LOADED_MESSAGE)
-        return
-    missing = await mdl.async_set_light_heights(heights)
-    if missing:
-        more = f" (and {len(missing) - 1} more)" if len(missing) > 1 else ""
-        connection.send_error(msg["id"], "not_found",
-                              f"{missing[0]}{more} is not placed on the map, so there is no place "
-                              "to keep its height. Nothing was changed.")
-        return
-    stored = mdl.light_positions_m()
-    connection.send_result(msg["id"], {"ok": True, "heights": {
-        eid: (stored.get(eid) or {}).get("z_m") for eid in heights}})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -244,31 +142,7 @@ async def ws_fabric_light_height_set(hass: HomeAssistant, connection, msg) -> No
 @admin_if_enhanced_security
 async def ws_fabric_light_remove(hass: HomeAssistant, connection, msg) -> None:
     """Un-place a light (it returns to automatic room clustering). Bright-tier editing."""
-    if not _tier_at_least(hass, placement_tier()):
-        connection.send_error(msg["id"], "pro_required", _PRO_REQUIRED_MSG)
-        return
-    mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-    if not mdl:
-        connection.send_error(msg["id"], "no_model", NOT_LOADED_MESSAGE)
-        return
-    eid = (msg.get("entity_id") or "").strip()
-    if not eid:
-        connection.send_error(msg["id"], "invalid", "Pick a Home Assistant entity first.")
-        return
-    await mdl.async_remove_light_position_m(eid)
-    _bump(hass, "light_removed")
-    connection.send_result(msg["id"], {"ok": True, "entity_id": eid})
-
-
-_RECEIVER_LOCKED = "This beacon is a receiver's own, pinned at its receiver. Move the receiver instead. Nothing was changed."
-
-
-def _receiver_locked(mdl, keys) -> str | None:
-    """The first of these keys whose stored pin PadSpan keeps at a receiver (receiver_beacons.is_receiver_pin), or
-    None. Such a pin follows its receiver alone (model_store.async_sync_receiver_beacon_pins), so no edit reaches it."""
-    from .receiver_beacons import is_receiver_pin  # noqa: PLC0415
-    stored = mdl.beacon_positions_m() or {}
-    return next((str(k) for k in keys if is_receiver_pin(stored.get(str(k)))), None)
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -289,31 +163,7 @@ def _receiver_locked(mdl, keys) -> str | None:
 @admin_if_enhanced_security
 async def ws_fabric_beacon_position_set(hass: HomeAssistant, connection, msg) -> None:
     """Pin a beacon in real-world metres. No photo involved."""
-    mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-    if not mdl:
-        connection.send_error(msg["id"], "no_model", NOT_LOADED_MESSAGE)
-        return
-    key = (msg.get("key") or "").strip()
-    if not key:
-        connection.send_error(msg["id"], "invalid", "Pick a beacon first.")
-        return
-    if not _height_ok(msg.get("z_m")):
-        connection.send_error(msg["id"], "invalid", _HEIGHT_MSG)
-        return
-    from .receiver_beacons import RECEIVER_PIN_KIND  # noqa: PLC0415
-    if _receiver_locked(mdl, [key]) or (msg.get("kind") or "").strip() == RECEIVER_PIN_KIND:
-        connection.send_error(msg["id"], "locked", _RECEIVER_LOCKED)
-        return
-    fl = (msg.get("floor_id") or "").strip() or DEFAULT_FLOOR_ID
-    x_m, y_m = float(msg["x_m"]), float(msg["y_m"])
-    room = (msg.get("room") or "").strip() or mdl.beacon_room_from_geometry(x_m, y_m, fl)
-    await mdl.async_set_beacon_position_m(
-        key, x_m, y_m, fl,
-        room=room, kind=(msg.get("kind") or "").strip(),
-        label=(msg.get("label") or "").strip(),
-        z_m=msg["z_m"] if "z_m" in msg else KEEP_HEIGHT,
-    )
-    connection.send_result(msg["id"], {"ok": True, "key": key, "room": room})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -329,25 +179,7 @@ async def ws_fabric_beacon_position_set(hass: HomeAssistant, connection, msg) ->
 async def ws_fabric_beacon_height_set(hass: HomeAssistant, connection, msg) -> None:
     """fabric_light_height_set for a fixed beacon (by its key), on the same
     gate as pinning one: only its height; x, y and room stay."""
-    heights = _heights_of(msg, "key")
-    if isinstance(heights, str):
-        connection.send_error(msg["id"], "invalid", heights)
-        return
-    mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-    if not mdl:
-        connection.send_error(msg["id"], "no_model", NOT_LOADED_MESSAGE)
-        return
-    if _receiver_locked(mdl, heights):
-        connection.send_error(msg["id"], "locked", _RECEIVER_LOCKED)
-        return
-    missing = await mdl.async_set_beacon_heights(heights)
-    if missing:
-        connection.send_error(msg["id"], "not_found",
-                              f"Beacon {missing[0]} is not pinned on the map. Nothing was changed.")
-        return
-    stored = mdl.beacon_positions_m()
-    connection.send_result(msg["id"], {"ok": True, "heights": {
-        k: (stored.get(k) or {}).get("z_m") for k in heights}})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -371,33 +203,7 @@ async def ws_fabric_beacon_remove(hass: HomeAssistant, connection, msg) -> None:
     they stayed for good (tests/test_unpin_auto_points.py has the house that showed it). No backup, none removed: the
     pin still goes.
     """
-    mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-    if not mdl:
-        connection.send_error(msg["id"], "no_model", NOT_LOADED_MESSAGE)
-        return
-    key = (msg.get("key") or "").strip()
-    if not key:
-        connection.send_error(msg["id"], "invalid", "Pick a beacon first.")
-        return
-    if _receiver_locked(mdl, [key]):
-        connection.send_error(msg["id"], "locked", _RECEIVER_LOCKED)
-        return
-    was_pinned = key in (mdl.beacon_positions_m() or {})
-    await mdl.async_remove_beacon_position_m(key)
-    removed = 0
-    cal = hass.data.get(DOMAIN, {}).get(DATA_CALIBRATION)
-    try:
-        # Its points under its own key, and any from when it was one object with others (shared_beacons.moved_keys).
-        from .shared_beacons import async_shared_beacons, moved_keys  # noqa: PLC0415
-        await async_shared_beacons(hass)
-        its = {key, *(old for old, new in moved_keys(hass).items() if new == key)}
-        if was_pinned and cal is not None and its & set(cal.unpinned_auto(mdl.beacon_positions_m() or {})) \
-                and await _auto_backup(hass, "Before an unpinned beacon's automatic points were removed", [CALIBRATION_STORE_KEY]):
-            removed = await cal.async_remove_auto(its)
-            _bump(hass, "unpin_auto_removed")
-    except Exception:  # noqa: BLE001 - the pin is gone; its points stay, and Calibration's Model tab offers them
-        _quiet_error("ws_fabric:unpin_auto")
-    connection.send_result(msg["id"], {"ok": True, "auto_removed": removed})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -411,37 +217,7 @@ async def ws_fabric_beacon_remove(hass: HomeAssistant, connection, msg) -> None:
 @admin_if_enhanced_security
 async def ws_fabric_room_add(hass: HomeAssistant, connection, msg) -> None:
     """Add a PadSpan-native room (no HA area needed)."""
-    mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-    if not mdl:
-        connection.send_error(msg["id"], "no_model", NOT_LOADED_MESSAGE)
-        return
-    room = (msg.get("room") or "").strip()
-    if not room:
-        connection.send_error(msg["id"], "invalid", "Pick a room first.")
-        return
-    floor_id = (msg.get("floor_id") or "").strip() or DEFAULT_FLOOR_ID
-    # Three separate writes, not one: async_ensure_rooms only guarantees the
-    # room EXISTS in room_meta (it defaults floor_id to DEFAULT_FLOOR_ID and
-    # is shared with callers that never want to move an existing room), so a
-    # caller asking for a specific floor has to move it explicitly afterward
-    # — and only if the room already has a room_meta entry to move (it always
-    # will, straight out of async_ensure_rooms, but the guard costs nothing).
-    # The adjacency entry is seeded separately because a brand-new room with
-    # no neighbours yet still needs a `[]` list to exist, or later adjacency
-    # reads/writes that assume every known room has an entry would KeyError.
-    await mdl.async_ensure_rooms([room])
-    # Update floor_id if provided
-    rm = mdl.data.get("room_meta", {})
-    if room in rm:
-        rm[room]["floor_id"] = floor_id
-        await mdl.store.async_save(mdl.data)
-    # Also init adjacency entry if not present
-    adj = mdl.data.setdefault("room_adjacency", {})
-    if room not in adj:
-        adj[room] = []
-        await mdl.store.async_save(mdl.data)
-    _bump(hass, "room_committed")
-    connection.send_result(msg["id"], {"ok": True, "room": room, "floor_id": floor_id})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -462,22 +238,7 @@ async def ws_fabric_room_remove(hass: HomeAssistant, connection, msg) -> None:
     choose. The store owns the write now, in one call, so there is no longer a
     place for a fourth copy to be forgotten.
     """
-    mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-    if not mdl:
-        connection.send_error(msg["id"], "no_model", NOT_LOADED_MESSAGE)
-        return
-    room = (msg.get("room") or "").strip()
-    if not room:
-        connection.send_error(msg["id"], "invalid", "Pick a room first.")
-        return
-    res = await mdl.async_remove_room(room)
-    if not res.get("ok"):
-        connection.send_error(msg["id"], "invalid", res.get("error") or "remove failed")
-        return
-    _invalidate_snapshot_cache(hass)
-    _LOGGER.info("Fabric: removed room %s (geometry=%s, %d scanners detached)",
-                 room, res.get("geometry_removed"), res.get("scanners_detached", 0))
-    connection.send_result(msg["id"], {**res, "removed": room})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -490,29 +251,7 @@ async def ws_fabric_room_remove(hass: HomeAssistant, connection, msg) -> None:
 @admin_if_enhanced_security
 async def ws_fabric_sync_mode_set(hass: HomeAssistant, connection, msg) -> None:
     """Switch fabric sync mode: 'auto' (sync from HA) or 'manual' (standalone)."""
-    mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-    if not mdl:
-        connection.send_error(msg["id"], "no_model", NOT_LOADED_MESSAGE)
-        return
-    mode = (msg.get("mode") or "").strip().lower()
-    if mode not in ("auto", "manual"):
-        connection.send_error(msg["id"], "invalid", "The mode is “auto” or “manual”.")
-        return
-    await mdl.async_set_sync_mode(mode)
-    # If switching to auto, trigger immediate HA sync
-    if mode == "auto":
-        try:
-            await mdl.async_sync_from_ha()
-        except Exception:
-            _quiet_error("ws_fabric:sync_mode_set")
-            # The mode switch itself already succeeded and was already
-            # persisted above — this is only the "don't make the user wait
-            # for the next scheduled sync" convenience. A failure here (HA
-            # areas/registry transiently unavailable, say) must not fail the
-            # whole command and revert a mode the user just chose; the next
-            # scheduled sync picks it up regardless.
-            pass
-    connection.send_result(msg["id"], {"ok": True, "mode": mode})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -532,44 +271,7 @@ async def ws_fabric_sync_mode_set(hass: HomeAssistant, connection, msg) -> None:
 @admin_if_enhanced_security
 async def ws_fabric_scanner_position_set(hass: HomeAssistant, connection, msg) -> None:
     """Set a scanner's real-world position in metres."""
-    mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-    if not mdl:
-        connection.send_error(msg["id"], "no_model", NOT_LOADED_MESSAGE)
-        return
-    source = (msg.get("source") or "").strip()
-    if not source:
-        connection.send_error(msg["id"], "invalid", "Pick a receiver first.")
-        return
-    await mdl.async_set_scanner_position_m(
-        source, float(msg["x_m"]), float(msg["y_m"]),
-        float(msg.get("z_m", 2.4)),
-        (msg.get("floor_id") or "").strip() or DEFAULT_FLOOR_ID,
-    )
-    await _redraw_plan_pins(hass, mdl)
-    connection.send_result(msg["id"], {"ok": True, "source": source})
-
-
-async def _redraw_plan_pins(hass: HomeAssistant, mdl: Any) -> None:
-    """Redraw each placed plan's pins from the metres, after a receiver's metres change (T0389).
-
-    A plan keeps its own pins in padspan_ha.maps: Calibration → Tune starts its draft from them, and Put it on the
-    map, the setup counts and the AI plan tools read them. model_store.async_rederive_map_fracs redrew them only when
-    a plan's placement changed, so a move in Mapping → Layout left them behind, and a later Tune save could write
-    the old place back. Display only, as that function is: nothing here writes the metres or a room outline.
-    """
-    ms = hass.data.get(DOMAIN, {}).get(DATA_MAPS)
-    if ms is None or mdl is None:
-        return
-    try:
-        changed = 0
-        for m in ms.data.get("maps", []):
-            if isinstance(m, dict) and m.get("id") and mdl.map_transform(m["id"]):
-                changed += await mdl.async_rederive_map_fracs(m["id"], m)
-        if changed:
-            await ms.store.async_save(ms.data)
-    except Exception as err:
-        _quiet_error("ws_fabric:redraw_plan_pins")
-        _LOGGER.debug("Plan pins not redrawn from metres: %s", err)
+    await forward(hass, connection, msg)
 
 
 def plan_rooms_m(maps_list: list[dict], mdl: Any) -> tuple[dict[str, dict], dict[str, str], dict[str, dict[str, dict]]]:

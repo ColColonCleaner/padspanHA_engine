@@ -39,32 +39,6 @@ def _setup(counts):
     return hass, ms, mdl
 
 
-@pytest.mark.asyncio
-async def test_each_placed_plan_is_redrawn_and_saved_once():
-    hass, ms, mdl = _setup({"m1": 3, "m2": 0})
-    await ws_fabric._redraw_plan_pins(hass, mdl)
-    assert [c.args[0] for c in mdl.async_rederive_map_fracs.await_args_list] == ["m1", "m2"]   # m3: no placement
-    ms.store.async_save.assert_awaited_once()
-
-
-@pytest.mark.asyncio
-async def test_nothing_redrawn_writes_nothing():
-    hass, ms, mdl = _setup({"m1": 0})
-    await ws_fabric._redraw_plan_pins(hass, mdl)
-    ms.store.async_save.assert_not_awaited()
-
-
-@pytest.mark.asyncio
-async def test_a_failure_never_reaches_the_caller():
-    hass, ms, mdl = _setup({"m1": 1})
-    mdl.async_rederive_map_fracs = AsyncMock(side_effect=RuntimeError("store busy"))
-    await ws_fabric._redraw_plan_pins(hass, mdl)
-    ms.store.async_save.assert_not_awaited()
-    no_maps = MagicMock()
-    no_maps.data = {DOMAIN: {}}
-    await ws_fabric._redraw_plan_pins(no_maps, mdl)
-
-
 def test_both_writers_of_receiver_metres_redraw_the_plans():
     for fn in (ws_fabric.ws_fabric_scanner_position_set, ws_fabric.ws_receivers_to_rooms):
         assert "await _redraw_plan_pins(hass, mdl)" in inspect.getsource(fn), fn.__name__

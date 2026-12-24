@@ -3,22 +3,20 @@
 A light's position used to live inside a map: {map_id, x, y} in that photo's
 fraction space. Re-placing the photo moved the light, and a floor with no
 floor plan could not have placed lights at all.
+
+The seven cases that run the commands fabric_light_position_set and fabric_light_remove are in
+tests/engine/test_ws_fabric_lights.py. The helpers `_fab`, `_mdl` and `_hass` stay here for the legacy files that
+import them.
 """
 
 from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock
 
-import pytest
-
 from custom_components.padspan_ha.const import DATA_MODEL, DOMAIN
 from custom_components.padspan_ha.fabric_store import FabricStore
 from custom_components.padspan_ha.migrations import _convert_lights
 from custom_components.padspan_ha.model_store import ModelStore
-from custom_components.padspan_ha.websocket import (
-    ws_fabric_light_position_set,
-    ws_fabric_light_remove,
-)
 
 
 def _fab() -> FabricStore:
@@ -52,75 +50,6 @@ def _hass(mdl, *, pro: bool = True):
     return h
 
 
-@pytest.mark.asyncio
-async def test_a_light_is_placed_in_metres_with_no_map_involved() -> None:
-    mdl, fab = _mdl(), _fab()
-    mdl.fabric = fab
-    await ws_fabric_light_position_set(_hass(mdl), MagicMock(), {
-        "id": 1, "entity_id": "light.kitchen", "x_m": 4.5, "y_m": -2.25,
-        "floor_id": "main", "color": "#ff0000", "shape": "bar", "width_cm": 90,
-        "margin_cm": 33,
-    })
-    entry = mdl.light_positions_m()["light.kitchen"]
-    assert (entry["x_m"], entry["y_m"]) == (4.5, -2.25)
-    assert entry["floor_id"] == "main"
-    assert entry["color"] == "#ff0000" and entry["shape"] == "bar"
-    assert entry["margin_cm"] == 33.0   # end-to-end: WS schema -> handler -> stored entry
-    assert "map_id" not in entry and "x" not in entry
-
-
-@pytest.mark.asyncio
-async def test_a_fresh_drop_keeps_the_default_size_and_inset() -> None:
-    """The map sends width/height 0 for the default marker and no margin for
-    the scale-aware inset; stored, they came back as a 1 cm fixture (drawn at
-    half size) and a 0 cm inset (right on the wall line)."""
-    mdl, fab = _mdl(), _fab()
-    mdl.fabric = fab
-    await ws_fabric_light_position_set(_hass(mdl), MagicMock(), {
-        "id": 1, "entity_id": "light.kitchen", "x_m": 1.0, "y_m": 2.0,
-        "floor_id": "main", "color": "#fbbf24", "rotation": 0, "width_cm": 0, "height_cm": 0,
-    })
-    entry = mdl.light_positions_m()["light.kitchen"]
-    assert "width_cm" not in entry and "height_cm" not in entry and "margin_cm" not in entry
-    await ws_fabric_light_position_set(_hass(mdl), MagicMock(), {
-        "id": 2, "entity_id": "light.kitchen", "x_m": 1.0, "y_m": 2.0, "margin_cm": 0,
-    })
-    assert mdl.light_positions_m()["light.kitchen"]["margin_cm"] == 0.0   # a chosen 0 stays
-
-
-@pytest.mark.asyncio
-async def test_only_light_entities_are_accepted() -> None:
-    mdl, fab = _mdl(), _fab()
-    mdl.fabric = fab
-    conn = MagicMock()
-    await ws_fabric_light_position_set(_hass(mdl), conn, {
-        "id": 1, "entity_id": "switch.kettle", "x_m": 1.0, "y_m": 1.0})
-    conn.send_error.assert_called_once()
-    assert mdl.light_positions_m() == {}
-
-
-@pytest.mark.asyncio
-async def test_removing_a_light_returns_it_to_auto_clustering() -> None:
-    mdl, fab = _mdl(), _fab()
-    mdl.fabric = fab
-    fab.data["light_positions_m"] = {
-        "light.kitchen": {"x_m": 1.0, "y_m": 2.0, "floor_id": "main"}}
-    await ws_fabric_light_remove(_hass(mdl), MagicMock(),
-                                 {"id": 1, "entity_id": "light.kitchen"})
-    assert mdl.light_positions_m() == {}
-
-
-@pytest.mark.asyncio
-async def test_a_floor_with_no_photo_can_still_hold_lights() -> None:
-    """The whole point: no map, no transform, still placeable."""
-    mdl, fab = _mdl(), _fab()          # zero map_transforms
-    mdl.fabric = fab
-    await ws_fabric_light_position_set(_hass(mdl), MagicMock(), {
-        "id": 1, "entity_id": "light.shed", "x_m": 30.0, "y_m": 51.0,
-        "floor_id": "__outside__"})
-    assert mdl.light_positions_m()["light.shed"]["y_m"] == 51.0
-
-
 def test_the_panel_copies_every_key_the_model_payload_sends() -> None:
     """Superseded by tests/test_model_get_floor_payload.py::
     test_the_panel_keeps_every_key_model_get_sends.
@@ -136,25 +65,6 @@ def test_the_panel_copies_every_key_the_model_payload_sends() -> None:
     from tests.test_model_get_floor_payload import test_the_panel_keeps_every_key_model_get_sends
 
     test_the_panel_keeps_every_key_model_get_sends()
-
-
-@pytest.mark.asyncio
-async def test_light_placement_is_pro_editing_on_the_metre_path() -> None:
-    """The gate used to sit on the per-photo light list in maps_update, which
-    the UI stopped writing when lights moved to metres — so the licence
-    guarded a path nothing used while the live one was open."""
-    mdl, fab = _mdl(), _fab()
-    mdl.fabric = fab
-    conn = MagicMock()
-    await ws_fabric_light_position_set(_hass(mdl, pro=False), conn, {
-        "id": 1, "entity_id": "light.kitchen", "x_m": 1.0, "y_m": 2.0, "floor_id": "main",
-    })
-    conn.send_error.assert_called_once()
-    assert conn.send_error.call_args[0][1] == "pro_required"
-    assert mdl.light_positions_m() == {}
-    conn2 = MagicMock()
-    await ws_fabric_light_remove(_hass(mdl, pro=False), conn2, {"id": 2, "entity_id": "light.kitchen"})
-    assert conn2.send_error.call_args[0][1] == "pro_required"
 
 
 def test_the_backend_shape_vocabulary_is_the_renderers() -> None:
@@ -192,22 +102,3 @@ def test_the_backend_type_override_vocabulary_is_the_choosers() -> None:
     assert front, "could not read LIGHT_TYPE_OVERRIDES from light_codes.js"
     assert front - {"auto"} == set(LIGHT_TYPE_OVERRIDE_KINDS), (sorted(front), sorted(LIGHT_TYPE_OVERRIDE_KINDS))
     assert "auto" in front
-
-
-@pytest.mark.asyncio
-async def test_fans_and_motion_sensors_are_placeable_like_a_light() -> None:
-    """Placement was gated to light.* — fans, motion sensors and now
-    temperature sensors ("only if placed like all others" — the owner) join the
-    map "just like a light", through the same command into the same store.
-    Anything else is still refused."""
-    mdl, fab = _mdl(), _fab()
-    mdl.fabric = fab
-    for eid in ("fan.ceiling", "binary_sensor.hall_motion", "sensor.hall_temperature"):
-        await ws_fabric_light_position_set(_hass(mdl), MagicMock(), {
-            "id": 1, "entity_id": eid, "x_m": 1.5, "y_m": 2.5, "floor_id": "main"})
-        assert mdl.light_positions_m()[eid]["x_m"] == 1.5, eid
-    conn = MagicMock()
-    await ws_fabric_light_position_set(_hass(mdl), conn, {
-        "id": 2, "entity_id": "switch.kettle", "x_m": 1.0, "y_m": 1.0})
-    conn.send_error.assert_called_once()
-    assert "switch.kettle" not in mdl.light_positions_m()

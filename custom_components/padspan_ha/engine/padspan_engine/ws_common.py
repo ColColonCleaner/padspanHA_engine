@@ -483,3 +483,6 @@ class RadioDeviceIndex:
             return found
 
         return RadioMatch(None, "none", [])
+
+
+POSITION_MAX_M = 10_000.0   # metres from the house's origin

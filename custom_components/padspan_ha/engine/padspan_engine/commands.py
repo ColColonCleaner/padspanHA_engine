@@ -46,6 +46,7 @@ from . import (  # noqa: F401
     ws_capture,
     ws_devices,
     ws_diagnostics,
+    ws_fabric,
     ws_floorplan_import,
     ws_forensics,
     ws_guests,

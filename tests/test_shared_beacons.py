@@ -20,6 +20,9 @@ Two cases of the pinned beacon's own points are in tests/engine/test_ws_calibrat
 `test_the_one_objects_points_are_still_a_pinned_beacons`, which reads the helper `_unpinned` of the command
 `calibration_unpinned_auto_remove`, and `test_those_points_are_safe_before_the_first_build_and_right_after_a_restore`,
 which runs that command.
+
+The case `test_unpinning_it_takes_those_points_too` runs the command `fabric_beacon_remove`, and it is in
+tests/engine/test_ws_fabric_beacons.py.
 """
 
 from __future__ import annotations
@@ -821,17 +824,6 @@ def test_the_cap_counts_the_one_objects_points_with_its_beacons(house) -> None:
     kept = cal.data["points"]
     assert len(kept) == 50 and all(p in kept for p in new)
     assert min(p["collected_at"] for p in kept) == "2026-12-01T00:02:00+00:00"
-
-
-def test_unpinning_it_takes_those_points_too(house, monkeypatch) -> None:
-    from unittest.mock import AsyncMock
-
-    from custom_components.padspan_ha import ws_fabric as WF
-    h, cal, heir = _pinned_house(house, _auto_points(PACK_ID, 5) + _auto_points("ble:gone", 3))
-    cal.data["points"] += _auto_points(heir, 2, start=55)
-    monkeypatch.setattr(WF, "_auto_backup", AsyncMock(return_value="bk_1"))
-    assert _ws(h, WF.ws_fabric_beacon_remove, key=heir)["auto_removed"] == 7
-    assert {p["device_id"] for p in cal.data["points"]} == {"ble:gone"}
 
 
 def test_two_first_readers_share_one_record(house) -> None:

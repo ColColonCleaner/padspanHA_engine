@@ -13,6 +13,9 @@ house that never had it to choose, and the one-tap "place this room's
 devices" spreads lights inside a room and wall-mounted devices round it.
 
 The frontend half runs the real modules under node; skipped without node.
+
+The four cases that run the commands fabric_light_position_set, fabric_light_height_set and fabric_light_remove are
+in tests/engine/test_ws_fabric_lights.py.
 """
 
 from __future__ import annotations
@@ -29,13 +32,7 @@ import pytest
 from custom_components.padspan_ha import licence
 from custom_components.padspan_ha import websocket as ws
 from custom_components.padspan_ha.const import DATA_SETTINGS, DOMAIN, FREE_BASICS_FROM_TS
-from custom_components.padspan_ha.websocket import (
-    ws_fabric_light_height_set,
-    ws_fabric_light_position_set,
-    ws_fabric_light_remove,
-)
 from tests.test_conversion import _load
-from tests.test_fabric_lights import _fab, _hass, _mdl
 from tests.test_lights_free_gate import _stage
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -57,27 +54,8 @@ def _settings_hass(**settings) -> MagicMock:
     return h
 
 
-async def _place(mdl, *, pro: bool, **msg):
-    conn = MagicMock()
-    await ws_fabric_light_position_set(_hass(mdl, pro=pro), conn, {"id": 1, "floor_id": "main", **msg})
-    return conn
-
-
 def test_off_the_settings_payload_does_not_name_the_switch() -> None:
     assert "free_basics" not in ws._get_settings(_settings_hass())
-
-
-async def test_off_a_free_install_still_cannot_place_or_unplace() -> None:
-    mdl, fab = _mdl(), _fab()
-    mdl.fabric = fab
-    conn = await _place(mdl, pro=False, entity_id="light.kitchen", x_m=1.0, y_m=2.0)
-    assert conn.send_error.call_args[0][1] == "pro_required"
-    assert mdl.light_positions_m() == {}
-    for handler, msg in ((ws_fabric_light_remove, {"entity_id": "light.kitchen"}),
-                         (ws_fabric_light_height_set, {"entity_id": "light.kitchen", "z_m": 2.0})):
-        c = MagicMock()
-        await handler(_hass(mdl, pro=False), c, {"id": 2, **msg})
-        assert c.send_error.call_args[0][1] == "pro_required"
 
 
 async def test_off_live_aboard_stays_as_stored_and_no_marker_is_written() -> None:
@@ -88,47 +66,6 @@ async def test_off_live_aboard_stays_as_stored_and_no_marker_is_written() -> Non
 
 def test_on_the_settings_payload_says_so(free_basics) -> None:
     assert ws._get_settings(_settings_hass())["free_basics"] is True
-
-
-async def test_on_a_free_install_places_and_keeps_the_stored_looks(free_basics) -> None:
-    mdl, fab = _mdl(), _fab()
-    mdl.fabric = fab
-    # A record from a lapsed key: shaped, sized and turned.
-    await _place(mdl, pro=True, entity_id="light.strip", x_m=1.0, y_m=1.0, color="#ff0000",
-                 shape="bar", width_cm=240, height_cm=5, rotation=30, label="Valance")
-    before = dict(mdl.light_positions_m()["light.strip"])
-    conn = await _place(mdl, pro=False, entity_id="light.strip", x_m=3.0, y_m=2.5,
-                        shape="circle", rotation=90, width_cm=10, color="#00ff00", label="Other")
-    conn.send_error.assert_not_called()
-    after = mdl.light_positions_m()["light.strip"]
-    assert (after["x_m"], after["y_m"]) == (3.0, 2.5)
-    for k in ("color", "shape", "width_cm", "height_cm", "rotation", "label"):
-        assert after.get(k) == before.get(k), k
-    # A device never placed gets a place and the default looks, whatever was sent.
-    await _place(mdl, pro=False, entity_id="binary_sensor.hall_motion", x_m=0.5, y_m=0.5, shape="bar", width_cm=90)
-    await _place(mdl, pro=True, entity_id="binary_sensor.plain", x_m=0.5, y_m=0.5)
-    assert mdl.light_positions_m()["binary_sensor.hall_motion"] == mdl.light_positions_m()["binary_sensor.plain"]
-
-
-async def test_on_a_free_install_can_unplace_and_set_a_height(free_basics) -> None:
-    mdl, fab = _mdl(), _fab()
-    mdl.fabric = fab
-    await _place(mdl, pro=False, entity_id="light.kitchen", x_m=1.0, y_m=2.0)
-    c = MagicMock()
-    await ws_fabric_light_height_set(_hass(mdl, pro=False), c, {"id": 2, "entity_id": "light.kitchen", "z_m": 2.4})
-    c.send_error.assert_not_called()
-    c = MagicMock()
-    await ws_fabric_light_remove(_hass(mdl, pro=False), c, {"id": 3, "entity_id": "light.kitchen"})
-    c.send_error.assert_not_called()
-    assert mdl.light_positions_m() == {}
-
-
-async def test_on_a_paid_install_still_sets_the_looks(free_basics) -> None:
-    mdl, fab = _mdl(), _fab()
-    mdl.fabric = fab
-    await _place(mdl, pro=True, entity_id="light.kitchen", x_m=1.0, y_m=2.0, shape="bar", width_cm=90)
-    entry = mdl.light_positions_m()["light.kitchen"]
-    assert entry["shape"] == "bar" and entry["width_cm"] == 90.0
 
 
 async def test_on_live_aboard_comes_on_once_where_it_was_never_a_choice(free_basics) -> None:

@@ -69,6 +69,7 @@ from .quiet_errors import note as _quiet_error
 # for this file's own code and for the bridge's other files.
 from .engine.padspan_engine.ws_common import (  # noqa: F401
     NAME_FROM,
+    POSITION_MAX_M,
     RadioDeviceIndex,
     RadioMatch,
     _ALL_ADDR_CAP,
@@ -86,7 +87,6 @@ from .engine.padspan_engine.ws_common import (  # noqa: F401
     _XREF_ADDR_SAMPLE,
     _capped_mac_history,
     _device_label,
-    enhanced_security_on,
     _invalidate_snapshot_cache,
     _is_rpa_addr,
     _is_shelly,
@@ -95,6 +95,7 @@ from .engine.padspan_engine.ws_common import (  # noqa: F401
     _point_in_polygon,
     _room_from_bounds,
     _shelly_bluetooth_mac,
+    enhanced_security_on,
     radio_display,
     radio_display_name,
     radio_names_by_source,
@@ -585,7 +586,6 @@ def finite_float(value: Any) -> float:
 # snapshot and backup would carry.
 NAME_MAX = 200          # a name, a label, a room, an id, an address, a key
 NOTE_MAX = 2000         # a note
-POSITION_MAX_M = 10_000.0   # metres from the house's origin
 DEPTH_MAX = 10          # levels of a dict or list taken whole
 ROOMS_MAX = 500         # rooms in one message
 PINS_MAX = 1000         # pins (receivers, beacons, lights) on one plan

@@ -7,6 +7,9 @@ key they were sent. Each limit is far past a real home (its longest label is
 81 characters, its ids 74, its furthest position 59 m, its longest setting
 list 14 entries, its deepest record 5 levels) and refused at the schema, so
 Home Assistant answers in words and the handler never runs.
+
+The case of a light's and a beacon's height above its floor is a check of the handler, not of the schema, and it is
+in tests/engine/test_ws_fabric_heights.py.
 """
 
 from __future__ import annotations
@@ -114,14 +117,6 @@ def test_a_turn_or_lean_is_a_few_turns_at_most():
     for name in ("rotation_rad", "shear_rad"):
         assert not _refused(ws_fabric.ws_fabric_map_reanchor, name, -3.14)
         assert _refused(ws_fabric.ws_fabric_map_reanchor, name, 1e308)
-
-
-def test_a_height_above_its_floor_is_within_10_km_for_lights_and_beacons():
-    for fn in (ws_fabric.ws_fabric_light_position_set, ws_fabric.ws_fabric_beacon_position_set):
-        import inspect
-        assert "_height_ok(msg.get(\"z_m\"))" in inspect.getsource(fn)
-    assert ws_fabric._height_ok(2.4) and ws_fabric._height_ok(None)
-    assert not ws_fabric._height_ok(1e308) and not ws_fabric._height_ok(-1e308)
 
 
 def test_the_last_health_reminder_is_a_time_in_seconds():
