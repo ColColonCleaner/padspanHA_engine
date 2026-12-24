@@ -187,8 +187,8 @@ def _guests(engine: Engine, role: str, _params: dict[str, Any]) -> Entities:
     """The guest tags, the stays, and the visitors who are in the house now: one entity `guests`, with the fields of
     the two legacy reads `guests_get` and `guests_here`. An administrator gets each field. A member gets each field
     while the setting Enhanced security is off, and `enabled` alone while it is on, as the legacy reads gave a
-    member. The state is what the engine's process made last (`PREPARE`), and the function gives the same object
-    until the next one, or until the setting changes what a member gets."""
+    member. The state is what the engine's process made last (`PREPARE`), at most once in 10s (`PREPARE_EVERY_S`),
+    and the function gives the same object until the next one, or until the setting changes what a member gets."""
     from .ws_common import enhanced_security_on  # noqa: PLC0415
 
     held = engine.data.get(DOMAIN, {})
@@ -366,7 +366,14 @@ RELEASE: dict[str, Callable[[Engine], None]] = {
 # A topic whose legacy read a screen repeated at its own interval, with that interval in seconds. After a poll of the
 # solver, such a topic gets a new state only when that many seconds passed since the engine last made it. The first
 # stream of the topic always gets a new state. A topic that is not in the table gets a new state after each poll.
-PREPARE_EVERY_S: dict[str, float] = {OCCUPANCY: 30.0}
+# The legacy Guests view read again when its copy was older than 10s, and the legacy Atlas read the visitors every
+# 15s. The read of the guests makes a live snapshot when the engine holds no new one. The topic `setup` is not in the
+# table: its state takes less than 1ms on a house of 30 receivers, and the legacy Setup read the phones at each visit.
+PREPARE_EVERY_S: dict[str, float] = {GUESTS: 10.0, OCCUPANCY: 30.0}
+# A topic of PREPARE_EVERY_S that a command can change. After a command that the engine ran with no refusal, such a
+# topic gets a new state at the next poll, within its interval too: the legacy Guests view read again at once after
+# each of its commands. The legacy Overview read the occupancy estimate every 30s and at no other time.
+PREPARE_AFTER_A_COMMAND: tuple[str, ...] = (GUESTS,)
 
 
 def state(engine: Engine, topic: str, role: str, params: dict[str, Any] | None = None) -> Entities:

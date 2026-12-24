@@ -103,7 +103,8 @@ class EngineProcess:
         self._preparing: dict[int, asyncio.Task] = {}
         self._took: dict[int, Any] = {}
         # The time (time.monotonic) at which the engine last made the state of each topic of topics.PREPARE. A topic of
-        # topics.PREPARE_EVERY_S gets a new state after a poll only when its interval passed since that time.
+        # topics.PREPARE_EVERY_S gets a new state after a poll only when its interval passed since that time. A command
+        # that ran takes the time of each topic of topics.PREPARE_AFTER_A_COMMAND away.
         self._made_at: dict[str, float] = {}
         # What the check of the database did at this start, when the database came back from a snapshot
         # (storage/startup.py). The bridge reads it from the info command, for its repair issue.
@@ -217,6 +218,10 @@ class EngineProcess:
 
     async def _run_command(self, number: int, command: messages.Command) -> None:
         reply = await commands.run(self.engine, command.type, command.data)
+        if reply.ok:
+            # The command can have changed what such a topic shows, so the next poll makes its state again.
+            for topic in topics.PREPARE_AFTER_A_COMMAND:
+                self._made_at.pop(topic, None)
         self._send(Kind.REPLY, reply, stream=number)
         self._send_events()                     # an event that the command fired goes out with its reply
 
@@ -597,7 +602,8 @@ class EngineProcess:
     async def _prepare_open_topics(self) -> None:
         """After a poll of the solver: each topic whose state the engine makes, and that has an open stream, gets
         its new state. A topic with no stream gets none, as the legacy read ran only for a screen that asked. A topic
-        of topics.PREPARE_EVERY_S gets none until its interval passed since the engine last made its state."""
+        of topics.PREPARE_EVERY_S gets none until its interval passed since the engine last made its state, or until a
+        command took that time away (_run_command)."""
         for topic in sorted({stream.topic for stream in self.streams.values()} & set(topics.PREPARE)):
             every = topics.PREPARE_EVERY_S.get(topic)
             if every is not None and topic in self._made_at and time.monotonic() - self._made_at[topic] < every:
