@@ -9,6 +9,8 @@ Nothing took them out, so every estimate went on believing a spot those things h
 removes its automatic points after a backup, and the ones left by beacons unpinned before are removed by one press on
 Calibration's Model tab. PadSpan never guesses which beacon is where it was pinned, and nothing changes in a house by
 itself (the owner, 2026-12-12: "Don't screw up peoples houses!").
+
+The three cases of the command `calibration_unpinned_auto_remove` are in tests/engine/test_ws_calibration.py.
 """
 
 from __future__ import annotations
@@ -18,7 +20,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from custom_components.padspan_ha import ws_calibration, ws_fabric
+from custom_components.padspan_ha import ws_fabric
 from custom_components.padspan_ha.calibration_store import CalibrationStore
 from custom_components.padspan_ha.const import DATA_CALIBRATION, DATA_MODEL, DOMAIN
 
@@ -59,11 +61,6 @@ def house(monkeypatch):
         return "bk_1" if house_ok["backup"] else None
     house_ok = {"backup": True}
     monkeypatch.setattr(ws_fabric, "_auto_backup", _backup)
-    monkeypatch.setattr(ws_calibration, "_auto_backup", _backup)
-
-    async def _store(h):
-        return cal
-    monkeypatch.setattr(ws_calibration, "_get_cal_store", _store)
     return SimpleNamespace(hass=hass, cal=cal, pins=pins, mine=mine, backups=backups, ok=house_ok)
 
 
@@ -93,52 +90,6 @@ async def test_no_backup_no_point_removed_and_the_pin_still_goes(house):
     house.ok["backup"] = False
     got = await _ws(ws_fabric.ws_fabric_beacon_remove, house, key="keys")
     assert got.result == {"ok": True, "auto_removed": 0} and "keys" not in house.pins and len(house.cal.data["points"]) == 15
-
-
-async def test_the_leftovers_of_beacons_unpinned_before_go_by_one_press(house):
-    seen = (await _ws(ws_calibration.ws_calibration_get, house)).result
-    assert seen["unpinned_auto"] == {"beacons": 1, "points": 3} and len(seen["points"]) == 15      # shown, nothing removed
-    house.ok["backup"] = False
-    refused = await _ws(ws_calibration.ws_calibration_unpinned_auto_remove, house)
-    assert refused.error[0] == "backup_failed" and len(house.cal.data["points"]) == 15
-    house.ok["backup"] = True
-    done = (await _ws(ws_calibration.ws_calibration_unpinned_auto_remove, house)).result
-    assert done == {"ok": True, "removed": 3, "unpinned_auto": {"beacons": 0, "points": 0}}
-    # The pinned beacons' points stay, whatever they are called, and so do the owner's and the robot's.
-    assert _labels(house) == ["[auto] Keys"] * 5 + ["[auto] [TV] Samsung"] * 4
-    assert [p for p in house.cal.data["points"] if not p["label"].startswith("[auto]")] == house.mine
-    again = (await _ws(ws_calibration.ws_calibration_unpinned_auto_remove, house)).result
-    assert again["removed"] == 0 and len(house.backups) == 2                                         # nothing to do: no backup made
-
-
-async def test_pins_that_cannot_be_read_remove_nothing(house):
-    """An unreadable pin list is not an empty one: nothing is offered and the press is refused, or every pinned
-    beacon's points would go."""
-    def _broken():
-        raise RuntimeError("pins unreadable")
-    house.hass.data[DOMAIN][DATA_MODEL].beacon_positions_m = _broken
-    seen = (await _ws(ws_calibration.ws_calibration_get, house)).result
-    assert seen["unpinned_auto"] == {"beacons": 0, "points": 0}
-    refused = await _ws(ws_calibration.ws_calibration_unpinned_auto_remove, house)
-    assert refused.error[0] == "no_model" and len(house.cal.data["points"]) == 15 and not house.backups
-
-
-async def test_a_receivers_own_beacon_is_pinned_at_its_receiver_not_left_over(house):
-    """With Receiver beacons on, each placed receiver's own beacon is a stored pin at the receiver, and the poll takes
-    its automatic points (model_store.async_sync_receiver_beacon_pins). Before it was stored, the Model tab read its
-    points as left by an unpinned beacon, and its one press removed them (T0389, the owner's house: 9 kiosks, 234
-    points). They count as pinned while the pin is stored, and as left over once the sync removes it."""
-    from custom_components.padspan_ha.receiver_beacons import receiver_beacon_key
-    rb = receiver_beacon_key("10:A0:5A:5A:5A:01")
-    house.cal.data["points"] += [_pt(40 + i, "[auto] Kiosk - Master Bathroom", rb) for i in range(4)]
-    house.pins[rb] = {"x_m": 3.0, "y_m": 4.0, "floor_id": "main", "kind": "receiver_beacon", "receiver": "10:A0:5A:5A:5A:01"}
-    seen = (await _ws(ws_calibration.ws_calibration_get, house)).result
-    assert seen["unpinned_auto"] == {"beacons": 1, "points": 3}, "only the bag's points: the kiosk's beacon is pinned"
-    done = (await _ws(ws_calibration.ws_calibration_unpinned_auto_remove, house)).result
-    assert done["removed"] == 3 and sum(p["device_id"] == rb for p in house.cal.data["points"]) == 4
-    house.pins.pop(rb)
-    seen = (await _ws(ws_calibration.ws_calibration_get, house)).result
-    assert seen["unpinned_auto"] == {"beacons": 1, "points": 4}, "no pin stored now: they are left over"
 
 
 async def test_a_receivers_pin_is_locked_against_each_edit(house):

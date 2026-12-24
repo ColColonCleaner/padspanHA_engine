@@ -364,7 +364,10 @@ def test_nothing_that_stores_or_alerts_reads_a_link() -> None:
     for name in ("presence_coordinator.py", "calibration_store.py", "capture_store.py", "adaptive_store.py",
                  "device_registry.py", "object_store.py", "alert_store.py", "movement_store.py", "traceback_store.py",
                  "ws_follow.py", "sensor.py", "device_tracker.py", "ws_calibration.py", "ws_capture.py"):
-        src = (pkg / name).read_text(encoding="utf-8")
+        # Each file that holds the module now: a moved or split module has a file in the engine package
+        # (tests/product_source.py).
+        from tests.product_source import module_text  # noqa: PLC0415
+        src = module_text(name)
         assert "label_link" not in src and "label_follow" not in src, name
 
 

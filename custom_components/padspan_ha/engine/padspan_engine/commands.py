@@ -104,6 +104,7 @@ async def lost_and_found_forget(engine: Engine, data: dict[str, Any]) -> dict[st
 # each such module imports `command`, `CommandError` and `field_of` from here, and those names exist only from here on.
 from . import (  # noqa: E402, F401
     ws_adaptive,
+    ws_calibration,
     ws_capture,
     ws_devices,
     ws_diagnostics,

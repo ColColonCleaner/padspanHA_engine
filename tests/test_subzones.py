@@ -136,9 +136,11 @@ def test_no_entities_and_positions_unchanged_without_subzones(monkeypatch, on):
 
 
 def test_positioning_never_reads_subzones():
+    from tests.product_source import module_text  # noqa: PLC0415
+    # Each file that holds the module now: a moved or split module has a file in the engine package (tests/product_source.py).
     for f in ("presence_coordinator.py", "snapshot_builder.py", "calibration_store.py", "ws_calibration.py",
               "presence_rules.py", "fabric_store.py", "model_store.py"):
-        assert "subzone" not in (ROOT / f).read_text(encoding="utf-8").lower(), f
+        assert "subzone" not in module_text(f).lower(), f
 
 
 # ── WebSocket ─────────────────────────────────────────────────────────────────

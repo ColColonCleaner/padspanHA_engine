@@ -11,11 +11,12 @@
      failed the whole phone search.
   4. WARNING:device_registry: the identity guard refusing a key another
      device owns is the guard working; debug, counted.
+
+The case of item 2, which called the handler of `calibration_save_point`, is in tests/engine/test_ws_calibration.py.
 """
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import sys
 from types import ModuleType, SimpleNamespace
@@ -69,35 +70,6 @@ async def test_a_config_entry_reload_re_registers_the_panel(monkeypatch) -> None
     assert "padspan-ha" in hass.data["frontend_panels"]
     assert hass.data[DOMAIN][DATA_PANEL_REGISTERED] is True
     assert unknown == [], f"removed panels Home Assistant did not have: {unknown}"
-
-
-def test_a_refused_calibration_point_is_not_a_warning(monkeypatch, caplog) -> None:
-    from custom_components.padspan_ha import ws_calibration as W
-    from custom_components.padspan_ha.calibration_store import NoScaleError
-
-    bumped: list[str] = []
-    monkeypatch.setattr(W, "_bump", lambda _h, ev: bumped.append(ev))
-
-    def _run(err):
-        cal = SimpleNamespace(async_add_point=AsyncMock(side_effect=err))
-        monkeypatch.setattr(W, "_get_cal_store", AsyncMock(return_value=cal))
-        conn = MagicMock()
-        fn = getattr(W.ws_calibration_save_point, "__wrapped__", W.ws_calibration_save_point)
-        while hasattr(fn, "__wrapped__"):
-            fn = fn.__wrapped__
-        res = fn(MagicMock(), conn, {"id": 1, "point": {}})
-        if asyncio.iscoroutine(res):
-            asyncio.run(res)
-        return conn
-
-    caplog.set_level(logging.DEBUG, logger="custom_components.padspan_ha")
-    conn = _run(NoScaleError("no metre scale"))
-    conn.send_error.assert_called_once()
-    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
-    caplog.clear()
-    _run(RuntimeError("disk full"))
-    assert [r for r in caplog.records if r.levelno >= logging.WARNING], "a real failure must still warn"
-    assert bumped == ["calibration_save_refused_no_scale", "calibration_save_failed_other"]
 
 
 def test_the_new_counters_are_on_the_closed_list() -> None:

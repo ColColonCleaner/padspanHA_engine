@@ -4,7 +4,8 @@
 """What the 2026-11-02 review of device detail found. See tests/js/device_detail_fixes.mjs
 for the browser's half.
 
-The case of the command `device_how_known` is in tests/engine/test_ws_objects.py."""
+The case of the command `device_how_known` is in tests/engine/test_ws_objects.py. The case of the command
+`calibration_beacon_profiles` is in tests/engine/test_ws_calibration.py."""
 
 from __future__ import annotations
 
@@ -12,8 +13,6 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -21,7 +20,6 @@ from custom_components.padspan_ha import ble_enrichment as BE
 from custom_components.padspan_ha import device_detail as DD
 from custom_components.padspan_ha import snapshot_builder as SB
 from custom_components.padspan_ha import telemetry as TM
-from custom_components.padspan_ha import ws_calibration
 from tests.test_device_detail import _ad, _hex, _obj, house  # noqa: F401  (house is a fixture)
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -68,25 +66,6 @@ def test_history_loses_the_old_maker_when_it_loads() -> None:
                        "manufacturer_data": {"76": FINDMY[2]}}}
     SB._reenrich_history(cache)
     assert cache["ble:x"]["company_name"] is None and "maker_source" not in cache["ble:x"]
-
-
-@pytest.mark.parametrize("payload,dtype", [(FINDMY[2], "Find My"), (HOMEKIT, "HomeKit")])
-async def test_calibration_s_model_group_stays_what_it_was(payload, dtype) -> None:
-    """compute_beacon_profiles groups by company and type. Taking Apple off the screen
-    mustn't move a calibrated beacon to another group."""
-    o = BE.enrich_object({"kind": "ble", "address": A, "manufacturer_data": {"76": payload}})
-    assert o["company_name"] is None and o["device_type"] == dtype
-    cal = SimpleNamespace(compute_beacon_profiles=lambda snapshot_objects: {"objs": snapshot_objects})
-    out = {}
-    conn = SimpleNamespace(send_result=lambda _i, r: out.update(r), send_error=lambda *a: out.update(err=a))
-    fn = ws_calibration.ws_calibration_beacon_profiles
-    fn = getattr(fn, "__wrapped__", fn)
-    with patch.object(ws_calibration, "_get_cal_store", AsyncMock(return_value=cal)), \
-            patch.object(ws_calibration, "_live_snapshot", AsyncMock(return_value={"objects": {"list": [o]}})):
-        res = fn(SimpleNamespace(data={}), conn, {"id": 1})
-        if res is not None:
-            await res
-    assert out["objs"][0]["company_name"] == "Apple" and o["company_name"] is None, "the live object isn't touched"
 
 
 # ── Words ───────────────────────────────────────────────────────────────

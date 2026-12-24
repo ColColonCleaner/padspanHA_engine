@@ -25,6 +25,7 @@ from custom_components.padspan_ha import telemetry as TM
 from custom_components.padspan_ha.const import DATA_OBJECT_HISTORY, DATA_SETTINGS, DOMAIN
 from custom_components.padspan_ha.ws_common import RadioDeviceIndex, radio_display
 from tests.test_findmy_snapshot import _make_house
+from tests.product_source import module_text
 
 _ROOT = Path(__file__).resolve().parents[1]
 _NODE = shutil.which("node")
@@ -160,10 +161,10 @@ async def test_a_name_heard_once_stays_while_name_goes_back(house):
 # ── Calibration and identity stay as they are ─────────────────────────────────
 
 def test_calibration_and_positioning_read_none_of_it():
-    base = _ROOT / "custom_components" / "padspan_ha"
+    # Each file that holds the module now: a moved or split module has a file in the engine package (tests/product_source.py).
     for f in ("calibration_store.py", "ws_calibration.py", "presence_coordinator.py", "presence_rules.py",
               "device_registry.py", "merge_guard.py"):
-        src = (base / f).read_text(encoding="utf-8")
+        src = module_text(f)
         assert not re.search(r"best_name|what_it_is|how_known|address_kind|name_source|broadcast_name", src), f
 
 

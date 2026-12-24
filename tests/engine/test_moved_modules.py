@@ -101,7 +101,7 @@ def test_a_legacy_module_is_in_one_place_only_and_each_engine_module_names_no_ha
         names = {node.arg for node in ast.walk(tree) if isinstance(node, ast.arg)} | {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
         assert "hass" not in names, f"{name}.py names a hass object"
     assert in_both == ["espresense_mqtt", "onboarding", "perf_sampler", "presence_coordinator", "private_ble_resolver", "settings_store",
-                       "setup_checks", "snapshot_builder", "starter_house", "subzones", "util", "vacuum_run", "ws_adaptive", "ws_capture", "ws_common",
+                       "setup_checks", "snapshot_builder", "starter_house", "subzones", "util", "vacuum_run", "ws_adaptive", "ws_calibration", "ws_capture", "ws_common",
                        "ws_devices", "ws_diagnostics", "ws_guests", "ws_objects", "ws_tx_strength"], "the list of the split modules with a file on each side changed: read each new one"
 
 

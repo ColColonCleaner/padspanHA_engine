@@ -16,7 +16,8 @@ calibration points until it is trained. The retrain button still trains and
 answers, whatever the setting.
 
 The case of what the screen copy says of the forest (snapshot_builder.screen_copy) is in
-tests/engine/test_rf_background.py.
+tests/engine/test_rf_background.py. The cases of the retrain button and of Compute, the commands
+`calibration_retrain_rf` and `calibration_compute_model`, are in tests/engine/test_ws_calibration.py.
 """
 
 from __future__ import annotations
@@ -29,9 +30,6 @@ import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import pytest
-
-from custom_components.padspan_ha import ws_calibration as WC
 from custom_components.padspan_ha import ws_settings as WS
 from custom_components.padspan_ha.calibration_store import CalibrationStore, train_in_executor
 from custom_components.padspan_ha.const import DATA_CALIBRATION, DATA_SETTINGS, DOMAIN
@@ -153,49 +151,6 @@ async def test_excluding_a_scanner_with_rf_retrains_without_it() -> None:
 
 
 # ── Asked for: the retrain button and Compute ────────────────────────────────
-
-@pytest.mark.parametrize("algorithm", ["knn", "rf"])
-async def test_the_retrain_command_trains_and_answers_under_either_setting(algorithm) -> None:
-    house = _House(algorithm)
-    store = _store(house, 6)
-    conn = MagicMock()
-    with patch.object(WC, "_get_cal_store", AsyncMock(return_value=store)):
-        await WC.ws_calibration_retrain_rf(house, conn, {"id": 1})
-    res = conn.send_result.call_args.args[1]
-    assert res["ok"] and res["rf_trained"] is True and res["point_count"] == 6
-    assert len(house.trainings) == 1 and not store.rf_stale
-
-
-async def test_accuracy_is_the_active_algorithms_and_never_an_old_forests() -> None:
-    house = _House("rf")
-    house.hold = asyncio.Event()
-    store = _store(house, 8)
-    store.rf_train_if_used()
-    await asyncio.sleep(0.01)
-    # Still training: no forest accuracy is reported as today's.
-    assert store.compute_model()["loo_accuracy"] is None
-    house.hold.set()
-    await house.settle()
-    loo = store.compute_model()["loo_accuracy"]
-    assert loo and loo["algorithm"] == "rf"
-    # A point added: the forest learnt the old points. Compute waits for it.
-    house.hold = asyncio.Event()
-    await store.async_add_point(_point(8))
-    await asyncio.sleep(0.01)
-    assert store.compute_model()["loo_accuracy"] is None
-    conn = MagicMock()
-    with patch.object(WC, "_get_cal_store", AsyncMock(return_value=store)):
-        asked = asyncio.ensure_future(WC.ws_calibration_compute_model(house, conn, {"id": 1}))
-        await asyncio.sleep(0.01)
-        assert not asked.done()
-        house.hold.set()
-        await asyncio.wait_for(asked, 5.0)
-    model = conn.send_result.call_args.args[1]["model"]
-    assert model["loo_accuracy"]["algorithm"] == "rf" and model["loo_accuracy"]["point_count"] >= 1
-    # k-NN: its own accuracy, whatever the forest is doing.
-    house.settings.data["positioning_algorithm"] = "knn"
-    assert store.compute_model()["loo_accuracy"]["algorithm"] == "knn"
-
 
 # ── What the panel is told ───────────────────────────────────────────────────
 

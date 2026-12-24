@@ -3,12 +3,14 @@
 The walk only ever adds points the user confirmed, marked source="room_walk";
 replacing a walk touches only that room's room_walk points; every other
 calibration point stays exactly as it was. Off, nothing changes anywhere.
+
+The cases of the commands `calibration_room_walk_preview` and `calibration_room_walk_save` are in
+tests/engine/test_ws_calibration.py.
 """
 
 from __future__ import annotations
 
 import asyncio
-import copy
 import random
 import shutil
 import subprocess
@@ -20,9 +22,7 @@ import pytest
 
 from custom_components.padspan_ha import room_walk as RW
 from custom_components.padspan_ha import telemetry as T
-from custom_components.padspan_ha import ws_calibration as WC
-from custom_components.padspan_ha.calibration_store import CalibrationStore
-from custom_components.padspan_ha.const import DATA_CALIBRATION, DATA_MODEL, DATA_SETTINGS, DOMAIN
+from custom_components.padspan_ha.const import DATA_CALIBRATION, DATA_SETTINGS, DOMAIN
 from custom_components.padspan_ha.settings_store import DEFAULT_SETTINGS
 
 _WWW = Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "www" / "padspan-ha"
@@ -47,29 +47,12 @@ class _Model:
         return {"ground": 0.0}
 
 
-def _store(points):
-    s = CalibrationStore.__new__(CalibrationStore)
-    s.hass = SimpleNamespace(data={})
-    s.store = AsyncMock()
-    s.data = {"points": copy.deepcopy(points), "model": {"k": 1}}
-    s._model = _Model()
-    s._async_train_rf = AsyncMock()
-    return s
-
-
 def _pt(pid, room, readings, **extra):
     return {"id": pid, "map_id": "m", "x_frac": 0.2, "y_frac": 0.3, "x_m": 2.0, "y_m": 3.0,
             "floor_id": "ground", "room": room, "label": "", "device_id": "phone",
             "scanner_readings": [{"source": s, "name": s, "rssi_samples": [v] * 5, "mean_rssi": v,
                                   "std_rssi": 0.0, "sample_count": 5} for s, v in readings.items()],
             **extra}
-
-
-EXISTING = [
-    _pt("cp_kitchen", "Kitchen", {"a": -50.0, "b": -80.0}),
-    _pt("cp_auto", "Office", {"a": -85.0, "b": -55.0}, label="[auto] tag"),
-    _pt("cp_walk_office", "Office", {"a": -84.0, "b": -56.0}, source="room_walk", walk_id="rw_old"),
-]
 
 
 def _polls(base, n=90, seed=1):
@@ -113,75 +96,7 @@ def _walked():
             for i in range(6)]
 
 
-# ── The websocket commands ──────────────────────────────────────────────────
-
-def _house(on, points=EXISTING):
-    st = SimpleNamespace(data={**DEFAULT_SETTINGS, "calibration_room_walk": on})
-    cal = _store(points)
-    coord = SimpleNamespace(_heldout={"knn": {"rooms_right_pc": 70, "spots": 30}}, heldout_cached=MagicMock(),
-                            heldout_rerun=MagicMock(return_value=3), async_heldout=AsyncMock())
-    cal.hass = SimpleNamespace(data={DOMAIN: {DATA_SETTINGS: st}})
-    return SimpleNamespace(data={DOMAIN: {DATA_SETTINGS: st, DATA_CALIBRATION: cal, DATA_MODEL: _Model(),
-                                          "presence_coordinator": coord}}), cal
-
-
-def _conn():
-    return MagicMock(user=SimpleNamespace(is_admin=True))
-
-
-def _save_msg(**kw):
-    return {"id": 1, "room": "Lounge", "map_id": "m", "device_id": "phone", "duration_s": 90,
-            "polls": _polls({"a": -60.0}), "replace": False, **kw}
-
-
-def test_off_the_commands_do_nothing():
-    for handler, msg in ((WC.ws_calibration_room_walk_preview, {"id": 1, "room": "Lounge", "polls": []}),
-                         (WC.ws_calibration_room_walk_save, _save_msg())):
-        hass, cal = _house(False)
-        conn = _conn()
-        _run(handler(hass, conn, msg))
-        assert conn.send_error.call_args.args[1] == "off"
-        assert cal.data["points"] == EXISTING
-        cal.store.async_save.assert_not_called()
-
-
-def test_save_puts_the_walk_at_the_fabric_rooms_middle_and_never_waits_on_a_retest():
-    hass, cal = _house(True)
-    conn = _conn()
-    _run(WC.ws_calibration_room_walk_save(hass, conn, _save_msg()))
-    r = conn.send_result.call_args.args[1]
-    assert r["ok"] and r["added"] == RW.WALK_SLICES and r["heldout_before"]["knn"]["rooms_right_pc"] == 70
-    assert r["heldout_seq"] == 3
-    assert cal.data["points"][:3] == EXISTING
-    assert cal.data["room_walk"] == {"before": {"knn": {"rooms_right_pc": 70}}, "walk_id": r["walk_id"]}
-    new = cal.data["points"][3:]
-    assert all((p["x_m"], p["y_m"], p["floor_id"], p["map_id"]) == (2.0, 1.0, "ground", "m") for p in new)
-    assert new[0]["x_frac"] == 0.2 and new[0]["y_frac"] == 0.1
-    coord = hass.data[DOMAIN]["presence_coordinator"]
-    coord.heldout_rerun.assert_called_once_with()         # the re-test starts in the background
-    coord.async_heldout.assert_not_called()             # and is never waited for
-
-
-def test_a_room_with_no_fabric_shape_is_refused():
-    hass, cal = _house(True)
-    conn = _conn()
-    _run(WC.ws_calibration_room_walk_save(hass, conn, _save_msg(room="Attic")))
-    assert conn.send_error.call_args.args[1] == "no_room" and cal.data["points"] == EXISTING
-
-
-def test_save_without_confirm_on_a_walked_room_asks_first():
-    hass, cal = _house(True)
-    conn = _conn()
-    _run(WC.ws_calibration_room_walk_save(hass, conn, _save_msg(room="Office")))
-    assert conn.send_error.call_args.args[1] == "exists" and cal.data["points"] == EXISTING
-
-
-def test_a_short_walk_is_not_saved():
-    hass, cal = _house(True)
-    conn = _conn()
-    _run(WC.ws_calibration_room_walk_save(hass, conn, _save_msg(polls=_polls({"a": -60.0}, n=3))))
-    assert conn.send_error.call_args.args[1] == "too_short" and cal.data["points"] == EXISTING
-
+# ── The opt-in report ───────────────────────────────────────────────────────
 
 def test_the_report_vocabulary_is_closed():
     T.assert_shareable({"env": {"room_walk": {"walks": "2_3", "change": "down"}}})

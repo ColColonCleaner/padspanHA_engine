@@ -7,7 +7,8 @@ each asked for it on Home Assistant's event loop, which waits for nothing
 else meanwhile; the Health page asks every 30 s while it is open.
 
 The cases of the propagation grade and of the system critics, two commands that run in the engine, are in
-tests/engine/test_ws_diagnostics.py.
+tests/engine/test_ws_diagnostics.py. The case of the calibration page's model, the command
+`calibration_compute_model`, is in tests/engine/test_ws_calibration.py.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from typing import Any
 import pytest
 
 from custom_components.padspan_ha import calibration_store as cs
-from custom_components.padspan_ha import ws_calibration, ws_fabric
+from custom_components.padspan_ha import ws_fabric
 from custom_components.padspan_ha.const import DATA_CALIBRATION, DATA_SETTINGS, DOMAIN
 from tests.test_calibration_store import _loo_as_it_was, _make_store, _random_points
 
@@ -51,13 +52,6 @@ def _ask(handler: Any, hass: Any) -> dict:
 def test_each_health_check_compares_the_points_in_the_executor(handler: Any) -> None:
     hass, store, jobs = _house(_random_points(30, 21))
     _ask(handler, hass)
-    assert "_loo_knn" in jobs
-
-
-def test_the_calibration_page_model_compares_them_in_the_executor() -> None:
-    hass, store, jobs = _house(_random_points(30, 22))
-    store.store.async_save = lambda *_a: asyncio.sleep(0)
-    _ask(ws_calibration.ws_calibration_compute_model, hass)
     assert "_loo_knn" in jobs
 
 

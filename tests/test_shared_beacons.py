@@ -15,6 +15,11 @@ tests/engine/test_ws_objects.py: `test_a_name_on_the_address_and_on_the_key_is_o
 `test_a_beacon_on_a_private_looking_address_joins_the_pack_once_it_has_kept_it`. The case
 `test_on_a_new_machine_the_marks_stay_with_the_beacon_that_has_them` names a beacon too, and it stays here: it makes
 and restores a backup through `ws_backup.py`, which the engine package does not hold.
+
+Two cases of the pinned beacon's own points are in tests/engine/test_ws_calibration.py:
+`test_the_one_objects_points_are_still_a_pinned_beacons`, which reads the helper `_unpinned` of the command
+`calibration_unpinned_auto_remove`, and `test_those_points_are_safe_before_the_first_build_and_right_after_a_restore`,
+which runs that command.
 """
 
 from __future__ import annotations
@@ -807,21 +812,6 @@ def _pinned_house(house, points: list[dict]) -> tuple[House, object, str]:
     return h, cal, heir
 
 
-def test_the_one_objects_points_are_still_a_pinned_beacons(house) -> None:
-    """The pin went to its beacon and the points kept the id they were taken
-    under: 50 "from a beacon that is no longer pinned", with a button to
-    delete them."""
-    from custom_components.padspan_ha import location_truth_store as LTS
-    from custom_components.padspan_ha import ws_calibration as WC
-    points = _auto_points(PACK_ID, 50) + _auto_points("ble:gone", 3)
-    before = copy.deepcopy(points)
-    h, cal, heir = _pinned_house(house, points)
-    assert cal.unpinned_auto(h.hass.data[DOMAIN][DATA_MODEL].beacon_positions_m()) == {"ble:gone": 3}
-    assert WC._unpinned(cal, h.hass) == {"beacons": 1, "points": 3}
-    assert cal.data["points"] == before
-    assert PACK_ID in LTS.pinned_keys(h.hass, h.pins) and heir in LTS.pinned_keys(h.hass, h.pins)
-
-
 def test_the_cap_counts_the_one_objects_points_with_its_beacons(house) -> None:
     """Fifty a beacon, the oldest going: it started again from none."""
     h, cal, heir = _pinned_house(house, _auto_points(PACK_ID, 50))
@@ -842,27 +832,6 @@ def test_unpinning_it_takes_those_points_too(house, monkeypatch) -> None:
     monkeypatch.setattr(WF, "_auto_backup", AsyncMock(return_value="bk_1"))
     assert _ws(h, WF.ws_fabric_beacon_remove, key=heir)["auto_removed"] == 7
     assert {p["device_id"] for p in cal.data["points"]} == {"ble:gone"}
-
-
-def test_those_points_are_safe_before_the_first_build_and_right_after_a_restore(house, monkeypatch) -> None:
-    """Calibration opened as Home Assistant starts, before any build has read
-    which beacon has the pin; and in the seconds between a restore, which puts
-    the pin back on the id, and the next build."""
-    from custom_components.padspan_ha import ws_calibration as WC
-    from custom_components.padspan_ha.const import DATA_CALIBRATION
-    h, cal, heir = _pinned_house(house, _auto_points(PACK_ID, 50))
-    h.start()
-    h.hass.data[DOMAIN][DATA_CALIBRATION], cal.hass = cal, h.hass
-    monkeypatch.setattr(WC, "_heldout", lambda _h: None)
-    monkeypatch.setattr(WC.fabric_refresh, "summary", lambda _h: None)
-    cal.list_points = lambda: cal.data["points"]
-    assert "shared_beacons" not in h.hass.data[DOMAIN]
-    assert _ws(h, WC.ws_calibration_get)["unpinned_auto"] == {"beacons": 0, "points": 0}
-    assert _ws(h, WC.ws_calibration_unpinned_auto_remove)["removed"] == 0
-    h.run(PROVEN_BY + 5, PROVEN_BY + 10)
-    cal.data["points"] += _auto_points(heir, 3, start=55)
-    h.pins[PACK_ID] = h.pins.pop(heir)          # the fabric as a backup had it
-    assert WC._unpinned(cal, h.hass) == {"beacons": 0, "points": 0}
 
 
 def test_two_first_readers_share_one_record(house) -> None:

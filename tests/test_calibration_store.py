@@ -1,11 +1,14 @@
-"""Unit tests for pure helper/math functions in calibration_store.py."""
+"""Unit tests for pure helper/math functions in calibration_store.py.
+
+The cases of the commands of ws_calibration.py that this file held are in tests/engine/test_ws_calibration.py: the
+clear of a map's points, the swap and the relearn of a receiver, the refusal of a point with no metre scale, and a
+clear on purpose that moves the report's marker.
+"""
 
 from __future__ import annotations
 
 import math
 from unittest.mock import AsyncMock, MagicMock
-
-import pytest
 
 from custom_components.padspan_ha.calibration_store import (
     CalibrationStore,
@@ -79,66 +82,6 @@ def _make_point(
     out["x_m"] = x_m if x_m is not None else round(x_frac * 10.0, 3)
     out["y_m"] = y_m if y_m is not None else round(y_frac * 10.0, 3)
     return out
-
-
-# ---------------------------------------------------------------------------
-# Tests: async_clear_map dirty-check (detached points must persist)
-# ---------------------------------------------------------------------------
-
-
-class TestClearMap:
-    """Tests for CalibrationStore.async_clear_map()."""
-
-    async def test_detached_points_are_persisted(self) -> None:
-        """When every point on the map has metres (detach, not delete), the
-        map_id='' mutation must still be saved and coverage invalidated."""
-        pt = _make_point(map_id="mapA", readings={"s1": -50.0})
-        pt["x_m"] = 3.0
-        pt["y_m"] = 4.0
-        store = _make_store(points=[pt])
-        store.data["model"] = {"coverage_by_map": {"mapA": {"grid": []}}}
-
-        removed = await store.async_clear_map("mapA")
-
-        assert removed == 0  # detached, not deleted
-        assert store.data["points"][0]["map_id"] == ""
-        store.store.async_save.assert_awaited_once()
-        assert "mapA" not in store.data["model"]["coverage_by_map"]
-
-    async def test_untouched_map_does_not_save(self) -> None:
-        """Clearing a map with no points must not persist or retrain."""
-        pt = _make_point(map_id="mapA", readings={"s1": -50.0})
-        store = _make_store(points=[pt])
-
-        removed = await store.async_clear_map("mapZ")
-
-        assert removed == 0
-        store.store.async_save.assert_not_awaited()
-
-    async def test_clear_button_deletes_metre_points(self) -> None:
-        """Settings' per-map Clear asks to delete the points; detaching kept
-        them in k-NN while hiding them from the map, and reported 0."""
-        pt = _make_point(map_id="mapA", readings={"s1": -50.0})
-        pt["x_m"] = 3.0
-        other = _make_point(map_id="mapB", readings={"s1": -60.0})
-        other["x_m"] = 1.0
-        store = _make_store(points=[pt, other])
-
-        removed = await store.async_clear_map("mapA", delete=True)
-
-        assert removed == 1
-        assert [p["map_id"] for p in store.data["points"]] == ["mapB"]
-
-    async def test_ws_clear_map_deletes(self) -> None:
-        from unittest.mock import AsyncMock, MagicMock, patch
-        from custom_components.padspan_ha import ws_calibration
-        cal = MagicMock()
-        cal.async_clear_map = AsyncMock(return_value=2)
-        conn = MagicMock()
-        with patch.object(ws_calibration, "_get_cal_store", AsyncMock(return_value=cal)):
-            await ws_calibration.ws_calibration_clear_map(
-                MagicMock(), conn, {"id": 1, "map_id": "mapA"})
-        cal.async_clear_map.assert_awaited_once_with("mapA", delete=True)
 
 
 def _random_points(n: int, seed: int) -> list[dict]:
@@ -316,83 +259,8 @@ class _FabricModel:
 # ---------------------------------------------------------------------------
 
 
-class TestSwapAndRelearn:
-    """The forest's scanner columns are fixed when it is trained; both tools
-    changed the readings without retraining it. Now the forest is marked out
-    of date, and trains again (in the background, never waited for) when the
-    positioning setting uses it (test_rf_background.py)."""
-
-    @staticmethod
-    async def _call(handler, store, msg, algorithm="knn"):
-        from types import SimpleNamespace
-        from unittest.mock import AsyncMock, MagicMock, patch
-        from custom_components.padspan_ha import ws_calibration
-        from custom_components.padspan_ha.const import DATA_SETTINGS, DOMAIN
-        conn = MagicMock()
-        store.hass.data = {DOMAIN: {DATA_SETTINGS: SimpleNamespace(data={"positioning_algorithm": algorithm})}}
-        store.hass.async_create_background_task = MagicMock(side_effect=lambda coro, *a, **kw: coro.close())
-        store._async_train_rf = AsyncMock()
-        store.compute_model = MagicMock(side_effect=lambda **kw: setattr(store, "_stale_at_compute", store.rf_stale))
-        with patch.object(ws_calibration, "_get_cal_store", AsyncMock(return_value=store)):
-            await getattr(ws_calibration, handler)(MagicMock(), conn, msg)
-        return conn
-
-    @pytest.mark.parametrize("algorithm", ["knn", "rf"])
-    async def test_swap_marks_the_forest_and_keeps_new_scanners_own_reading(self, algorithm) -> None:
-        both = _make_point(readings={"old": -60.0, "new": -70.0})
-        only_old = _make_point(x_frac=0.2, readings={"old": -65.0})
-        store = _make_store(points=[both, only_old])
-        conn = await self._call("ws_calibration_swap_radio", store,
-                                {"id": 1, "old_source": "old", "new_source": "new"}, algorithm)
-        store._async_train_rf.assert_not_awaited()      # never waited for
-        assert store.rf_stale
-        assert store.hass.async_create_background_task.call_count == (algorithm == "rf")
-        assert [r["source"] for r in both["scanner_readings"]] == ["new"]
-        assert both["scanner_readings"][0]["mean_rssi"] == -70.0
-        assert [r["source"] for r in only_old["scanner_readings"]] == ["new"]
-        res = conn.send_result.call_args.args[1]
-        assert res["updated_readings"] == 1 and res["dropped_readings"] == 1
-
-    @pytest.mark.parametrize("algorithm", ["knn", "rf"])
-    async def test_relearn_marks_the_forest_before_the_model_is_computed(self, algorithm) -> None:
-        store = _make_store(points=[_make_point(readings={"s1": -60.0})])
-        await self._call("ws_calibration_relearn_radio", store,
-                         {"id": 1, "source": "s1", "gain_db": 3}, algorithm)
-        store._async_train_rf.assert_not_awaited()
-        assert store._stale_at_compute is True          # its accuracy is not reported as today's
-        assert store.hass.async_create_background_task.call_count == (algorithm == "rf")
-
-
-
 # ═══ 0.38.177: the refusal has a reason the report can count, and the tab
 # says a floor needs measuring before anyone stands still for a capture ════
-
-async def test_the_no_scale_refusal_is_its_own_error_and_counted_as_such(monkeypatch):
-    from custom_components.padspan_ha import ws_calibration as W
-    from custom_components.padspan_ha.calibration_store import NoScaleError
-    assert issubclass(NoScaleError, ValueError)        # old callers catching ValueError still do
-    counted = []
-    monkeypatch.setattr(W, "_bump", lambda _h, name, n=1: counted.append(name))
-    for exc, word in ((NoScaleError("This map has no metre scale yet"), "calibration_save_refused_no_scale"),
-                      (RuntimeError("disk full"), "calibration_save_failed_other")):
-        cal = MagicMock()
-        cal.async_add_point = AsyncMock(side_effect=exc)
-        monkeypatch.setattr(W, "_get_cal_store", AsyncMock(return_value=cal))
-        conn = MagicMock()
-        await _call_save(W, conn)
-        conn.send_error.assert_called_once()
-        assert counted[-1] == word
-
-
-async def _call_save(W, conn):
-    import inspect
-    fn = W.ws_calibration_save_point
-    while hasattr(fn, "__wrapped__"):
-        fn = fn.__wrapped__
-    res = fn(MagicMock(), conn, {"id": 1, "point": {}})
-    if inspect.isawaitable(res):
-        await res
-
 
 def test_the_calibration_tab_checks_the_floor_is_measured_before_a_capture():
     """The guide only moves past Setup with a measured floor; Pin & Listen and
@@ -428,32 +296,3 @@ def test_the_calibration_tab_checks_the_floor_is_measured_before_a_capture():
 
 
 
-async def test_a_clear_on_purpose_is_counted_and_moves_the_reports_marker(monkeypatch):
-    """So the next report does not read cleared points as lost."""
-    import inspect
-    from types import SimpleNamespace
-    from custom_components.padspan_ha import ws_calibration as W
-    from custom_components.padspan_ha.const import DATA_SETTINGS, DOMAIN
-    counted = []
-    monkeypatch.setattr(W, "_bump", lambda _h, name, n=1: counted.append(name))
-    sets = {}
-
-    async def _set(**kw):
-        sets.update(kw)
-    hass = MagicMock()
-    hass.data = {DOMAIN: {DATA_SETTINGS: SimpleNamespace(data={}, async_set=_set)}}
-    for cmd, word, msg in (("ws_calibration_clear", "calibration_cleared_all", {"id": 1}),
-                           ("ws_calibration_clear_map", "calibration_cleared_map", {"id": 2, "map_id": "m1"})):
-        cal = MagicMock()
-        cal.data = {"points": [{"id": "keep"}] if cmd.endswith("_map") else []}
-        cal.async_clear_all = AsyncMock(return_value=38)
-        cal.async_clear_map = AsyncMock(return_value=3)
-        monkeypatch.setattr(W, "_get_cal_store", AsyncMock(return_value=cal))
-        fn = getattr(W, cmd)
-        while hasattr(fn, "__wrapped__"):
-            fn = fn.__wrapped__
-        res = fn(hass, MagicMock(), msg)
-        if inspect.isawaitable(res):
-            await res
-        assert counted[-1] == word
-        assert sets["calibration_points_seen"] == len(cal.data["points"])
