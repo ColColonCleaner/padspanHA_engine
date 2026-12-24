@@ -6,9 +6,10 @@
     .storage/padspan_ha.traceback_segments/YYYYMMDD.jsonl   the Traceback history, one frame for each line
     .storage/padspan_ha.capture_sessions/<file>             the capture sessions, one file for each session
 
-The Traceback frames become rows of the table `traceback_frames`, with
-retention by time. The capture sessions stay files: the importer copies each
-one into the engine's data folder. Each file follows the rule of the table
+The Traceback frames become rows of the table `traceback_frames`. The
+engine's Traceback store reads and writes that table, and it keeps a day for a
+week by the legacy rule (traceback_store.py). The capture sessions stay files:
+the importer copies each one into the engine's data folder. Each file follows the rule of the table
 `imports`, as a store does, and no original changes.
 """
 from __future__ import annotations
@@ -24,7 +25,6 @@ from .importer import CHANGED, FAILED, IMPORTED, UNCHANGED, Outcome
 TRACEBACK_FOLDER = "padspan_ha.traceback_segments"
 CAPTURE_FOLDER = "padspan_ha.capture_sessions"
 CAPTURE_TARGET = "captures"
-TRACEBACK_KEEP_S = 7 * 86400
 
 
 def _known_hash(conn: sqlite3.Connection, name: str) -> str | None:
@@ -64,18 +64,24 @@ def import_traceback_segments(conn: sqlite3.Connection, storage_dir: Path) -> li
         except UnicodeDecodeError:
             outcomes.append(Outcome(name, FAILED, "the file is no UTF-8 text"))
             continue
-        skipped = 0
+        frames = [(ts, line) for ts, line in ((_frame_time(line), line) for line in lines) if ts is not None]
+        notes = [f"{len(lines) - len(frames)} lines that are no frame"] if len(frames) < len(lines) else []
         with conn:
-            place = 0
-            for line in lines:
-                ts = _frame_time(line)
-                if ts is None:
-                    skipped += 1
-                    continue
-                conn.execute("INSERT INTO traceback_frames (segment, ord, ts, doc) VALUES (?, ?, ?, ?)", (path.stem, place, ts, line))
-                place += 1
+            held = conn.execute("SELECT ts, doc FROM traceback_frames WHERE segment = ? ORDER BY ord", (path.stem,)).fetchall()
+            if held:
+                # The engine's Traceback store wrote rows of this day before the importer met the day's file. The
+                # file's frames join the day by their time, as a restore's frames do in the store: a row that the
+                # day holds wins, and the day's rows are written again in time order from the place 0.
+                merged = {ts: doc for ts, doc in held if ts is not None}
+                for ts, line in frames:
+                    merged.setdefault(ts, line)
+                frames = [(ts, merged[ts]) for ts in sorted(merged)]
+                conn.execute("DELETE FROM traceback_frames WHERE segment = ?", (path.stem,))
+                notes.append(f"joined {len(held)} rows that the day held, by time")
+            conn.executemany("INSERT INTO traceback_frames (segment, ord, ts, doc) VALUES (?, ?, ?, ?)",
+                             [(path.stem, place, ts, line) for place, (ts, line) in enumerate(frames)])
             _record(conn, name, raw, digest, IMPORTED)
-        outcomes.append(Outcome(name, IMPORTED, f"{skipped} lines that are no frame" if skipped else ""))
+        outcomes.append(Outcome(name, IMPORTED, "; ".join(notes)))
     return outcomes
 
 
@@ -83,12 +89,6 @@ def export_traceback_segment(conn: sqlite3.Connection, segment: str) -> list[dic
     """The frames of one day's segment, in their order."""
     rows = conn.execute("SELECT doc FROM traceback_frames WHERE segment = ? ORDER BY ord", (segment,)).fetchall()
     return [json.loads(doc) for (doc,) in rows]
-
-
-def prune_traceback(conn: sqlite3.Connection, now: float, keep_s: float = TRACEBACK_KEEP_S) -> int:
-    """Removes each frame that is older than the retention time, and gives the count."""
-    with conn:
-        return conn.execute("DELETE FROM traceback_frames WHERE ts < ?", (now - keep_s,)).rowcount
 
 
 def copy_capture_sessions(conn: sqlite3.Connection, storage_dir: Path, data_dir: Path) -> list[Outcome]:

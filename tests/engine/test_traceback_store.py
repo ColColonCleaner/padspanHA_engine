@@ -9,6 +9,11 @@ read runs in a worker thread on its own read-only connection. The cases after th
 store object on the same file, the retention by days, a read of more rows than one page, a read while frames wait,
 the rows that the import of the legacy segment files wrote, a database in memory, and the engine's start and stop.
 
+One legacy case has no form here: `test_legacy_store_migrates_once`, the move of the older single store
+`padspan_ha.traceback` into the segment files at a start. The plan file's decision D8 carries no older repair into
+the rebuild (CONVERSION_PLAN.md, section 11): the importer takes the segment files, which the last legacy build
+writes, and a home on an older version starts that build once.
+
 Every frame here is made up.
 """
 

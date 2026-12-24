@@ -48,6 +48,7 @@ from . import (  # noqa: F401
     ws_objects,
     ws_radios,
     ws_solver,
+    ws_traceback,
     ws_tx_strength,
 )
 from .command_registry import COMMANDS, INVALID, PREFIX, CommandError, Handler, command, field_of  # noqa: F401

@@ -82,14 +82,24 @@ def test_a_file_that_is_no_text_fails_and_records_nothing(conn, storage) -> None
     assert conn.execute("SELECT COUNT(*) FROM imports").fetchone() == (0,)
 
 
-def test_the_retention_removes_each_frame_older_than_seven_days(conn, storage) -> None:
-    now = 1_000_000.0
-    old, kept = now - folders.TRACEBACK_KEEP_S - 1, now - folders.TRACEBACK_KEEP_S + 1
-    _segment(storage, "20260101", [_frame(old), _frame(kept), _frame(now)])
-    folders.import_traceback_segments(conn, storage)
-    assert folders.prune_traceback(conn, now) == 1
-    assert [f["ts"] for f in folders.export_traceback_segment(conn, "20260101")] == [kept, now]
-    assert folders.prune_traceback(conn, now) == 0
+def test_a_segment_of_a_day_that_the_engine_already_wrote_joins_that_days_rows_by_time(conn, storage) -> None:
+    """The engine's Traceback store writes a day's rows from the place 0 (traceback_store.py). A legacy file of that
+    day that the importer meets for the first time afterwards, such as after a return to the legacy build for some
+    hours, must not fail at the table's key. Its frames join the day by their time, a row that the day holds wins,
+    and the day stays in time order."""
+    held = [_frame(110.0, room="Den"), _frame(130.0, room="Den")]
+    with conn:
+        conn.executemany("INSERT INTO traceback_frames (segment, ord, ts, doc) VALUES (?, ?, ?, ?)",
+                         [("20260101", place, f["ts"], json.dumps(f, separators=(",", ":"))) for place, f in enumerate(held)])
+    _segment(storage, "20260101", [_frame(100.0), _frame(130.0, room="Kitchen"), _frame(160.5)], extra="{not json\n")
+    (outcome,) = folders.import_traceback_segments(conn, storage)
+    assert outcome.action == importer.IMPORTED
+    assert outcome.reason == "1 lines that are no frame; joined 2 rows that the day held, by time"
+    rows = conn.execute("SELECT ord, ts FROM traceback_frames WHERE segment = '20260101' ORDER BY ord").fetchall()
+    assert rows == [(0, 100.0), (1, 110.0), (2, 130.0), (3, 160.5)]
+    assert [f["o"][0]["r"] for f in folders.export_traceback_segment(conn, "20260101")] == ["Hall", "Den", "Den", "Hall"]
+    # The file counts as imported, so a second run takes it no more.
+    assert [o.action for o in folders.import_traceback_segments(conn, storage)] == [importer.UNCHANGED]
 
 
 def test_each_capture_session_is_copied_once_and_the_original_stays(conn, storage, tmp_path) -> None:

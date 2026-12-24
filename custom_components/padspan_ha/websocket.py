@@ -38,7 +38,8 @@ still works for tests and callers.
 
 The engine package holds the body of each command of the engine's side that this file's handlers name:
 `model_update` and `room_height_set` in its ws_model.py, `suspend_databases` and `unsuspend_databases` in its
-ws_solver.py, and `lost_and_found_forget` in its commands.py. Each of their handlers here keeps its schema and its
+ws_solver.py, `traceback_get`, `traceback_objects` and `insights_get` in its ws_traceback.py, and
+`lost_and_found_forget` in its commands.py. Each of their handlers here keeps its schema and its
 access rule, and forwards the command to the engine.
 """
 
@@ -829,39 +830,14 @@ async def ws_lost_and_found_forget(hass: HomeAssistant, connection, msg) -> None
 @websocket_api.async_response
 async def ws_traceback_get(hass: HomeAssistant, connection, msg) -> None:
     """Return traceback position frames for playback."""
-    from .const import DATA_TRACEBACK
-    tb = hass.data.get(DOMAIN, {}).get(DATA_TRACEBACK)
-    if not tb:
-        connection.send_result(msg["id"], {"frames": [], "range": {"start": 0, "end": 0, "count": 0}})
-        return
-    frames, matched = await tb.async_get_frames(
-        start_ts=msg.get("start_ts"),
-        end_ts=msg.get("end_ts"),
-        obj_key=msg.get("obj_key"),
-        max_frames=msg.get("max_frames", 4000),
-        with_count=True,
-    )
-    connection.send_result(msg["id"], {
-        "frames": frames,
-        # Frames the window held before evenly thinning to max_frames.
-        "matched": matched,
-        "range": await tb.async_get_time_range(),
-    })
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/traceback_objects"})
 @websocket_api.async_response
 async def ws_traceback_objects(hass: HomeAssistant, connection, msg) -> None:
     """Return all object keys seen in traceback history."""
-    from .const import DATA_TRACEBACK
-    tb = hass.data.get(DOMAIN, {}).get(DATA_TRACEBACK)
-    if not tb:
-        connection.send_result(msg["id"], {"objects": [], "range": {"start": 0, "end": 0, "count": 0}})
-        return
-    connection.send_result(msg["id"], {
-        "objects": await tb.async_get_object_keys(),
-        "range": await tb.async_get_time_range(),
-    })
+    await forward(hass, connection, msg)
 
 
 # Room-dwell analytics — Insights tab (gap #4, best-in-class roadmap)
@@ -879,20 +855,7 @@ async def ws_insights_get(hass: HomeAssistant, connection, msg) -> None:
     (traceback_store.py's MAX_AGE_S), so asking for more would silently
     return the same data, not a longer history.
     """
-    import time as _time
-    from .const import DATA_TRACEBACK
-    tb = hass.data.get(DOMAIN, {}).get(DATA_TRACEBACK)
-    if not tb:
-        connection.send_result(msg["id"], {"objects": {}, "days": [], "dwell": {}, "entries": {}, "occupancy": {}})
-        return
-    days = msg.get("days", 7)
-    end_ts = _time.time()
-    start_ts = end_ts - days * 86400
-    # Every frame, unthinned (thinning would corrupt per-day time-in-room),
-    # streamed from Traceback's files in the executor.
-    tz_name = getattr(hass.config, "time_zone", None) or "UTC"
-    stats = await tb.async_dwell(start_ts, end_ts, tz_name)
-    connection.send_result(msg["id"], stats)
+    await forward(hass, connection, msg)
 
 
 # Vacation Mode's own switching — Traceback's Full house activity marks it
