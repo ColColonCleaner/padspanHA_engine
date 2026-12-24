@@ -56,6 +56,11 @@ class Loop:
                 found.append((Kind(frame.kind).name, frame.stream, frame.seq, codec.loads(frame.payload)))
         return found
 
+    def replies(self, stream: int) -> list[dict]:
+        """Each reply so far to the command frame of one stream number, as its decoded payload."""
+        return [codec.loads(frame.payload) for frame in frames.Decoder().feed(self.sink.getvalue())
+                if frame.kind == Kind.REPLY and frame.stream == stream]
+
     async def until(self, what):
         for _ in range(int(WAIT_S / 0.02)):
             found = what()

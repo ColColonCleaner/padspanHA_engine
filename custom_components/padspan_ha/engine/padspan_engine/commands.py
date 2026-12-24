@@ -71,6 +71,17 @@ _LOGGER = logging.getLogger(__name__)
 UNKNOWN = "unknown_command"
 FAILED = "failed"
 NOT_READY = "not_ready"
+# Each served command that changes nothing: a command with the class `read` in the commands tables
+# (tools/conversion/tables/commands.json and commands-added.json). After each other command that ran, the process
+# makes the state of each open prepared topic again (process.py). A test holds this list to the tables.
+READS: frozenset[str] = frozenset(PREFIX + name for name in (
+    "adaptive_fingerprints_get", "adaptive_status_get", "adverts_held", "auto_diagnostics",
+    "calibration_beacon_profiles", "calibration_health_check", "calibration_points", "calibration_room_walk_preview",
+    "capture_get", "capture_replay", "device_how_known", "device_registry_list", "fabric_truth_candidates",
+    "forensics_query", "forensics_stats", "house3d_import_preview", "house3d_models", "insights_get",
+    "location_health", "object_label_list", "object_names", "objects_held", "plan_carry_list", "positioning_diag",
+    "propagation_health", "quiet_errors", "radio_audit", "rooms_overlap", "subzones_list", "system_critics",
+    "traceback_get", "traceback_objects", "tx_strength_from_pin", "tx_strength_get"))
 
 
 async def run(engine: Engine, name: str, data: dict[str, Any]) -> messages.Reply:

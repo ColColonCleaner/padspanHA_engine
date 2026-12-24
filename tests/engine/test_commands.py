@@ -47,6 +47,15 @@ def test_each_command_that_the_engine_serves_is_a_command_of_the_engines_side_in
         assert row.get("fate") != "topic", f"{name} is a read that a topic replaces"
 
 
+def test_each_served_command_that_a_table_calls_a_read_is_in_the_list_of_reads_and_no_other_is() -> None:
+    """After a command that is no read, the process makes the state of each open prepared topic again (process.py).
+    So a read that the list lacks costs a pass for nothing, and an act in the list leaves a screen with old data."""
+    rows = {row["type"]: row for table in (TABLE, ADDED) for row in json.loads(table.read_text(encoding="utf-8"))["commands"]}
+    reads = {name for name in commands.COMMANDS if rows[name]["class"] == "read"}
+    assert commands.READS == reads, (sorted(reads - commands.READS), sorted(commands.READS - reads))
+    assert all(rows[name]["class"] == "act" for name in set(commands.COMMANDS) - reads)
+
+
 def test_each_command_that_the_conversion_adds_says_what_the_bridge_needs_for_its_handler() -> None:
     """A new command has no legacy handler with a schema and an access rule. Its row holds both for Phase 3, with
     the reason for the command, and the engine serves it. A command that only the bridge sends has no access rule,

@@ -103,9 +103,14 @@ class EngineProcess:
         self._preparing: dict[int, asyncio.Task] = {}
         self._took: dict[int, Any] = {}
         # The time (time.monotonic) at which the engine last made the state of each topic of topics.PREPARE. A topic of
-        # topics.PREPARE_EVERY_S gets a new state after a poll only when its interval passed since that time. A command
-        # that ran takes the time of each topic of topics.PREPARE_AFTER_A_COMMAND away.
+        # topics.PREPARE_EVERY_S gets a new state after a poll only when its interval passed since that time.
         self._made_at: dict[str, float] = {}
+        # The pass after a poll and the pass after a command take turns, so one prepare of a topic ends before the
+        # next one starts. `_command_ran` says that a command ended since the last pass after a command began, and
+        # `_after_a_command` says that such a pass runs.
+        self._prepare_turn = asyncio.Lock()
+        self._command_ran = False
+        self._after_a_command = False
         # What the check of the database did at this start, when the database came back from a snapshot
         # (storage/startup.py). The bridge reads it from the info command, for its repair issue.
         self.recovery = recovery
@@ -218,12 +223,25 @@ class EngineProcess:
 
     async def _run_command(self, number: int, command: messages.Command) -> None:
         reply = await commands.run(self.engine, command.type, command.data)
-        if reply.ok:
-            # The command can have changed what such a topic shows, so the next poll makes its state again.
-            for topic in topics.PREPARE_AFTER_A_COMMAND:
-                self._made_at.pop(topic, None)
         self._send(Kind.REPLY, reply, stream=number)
         self._send_events()                     # an event that the command fired goes out with its reply
+        if reply.ok and command.type not in commands.READS:
+            await self._prepare_after_a_command()
+
+    async def _prepare_after_a_command(self) -> None:
+        """After a command that changed something: each open topic whose state the engine makes gets its new state
+        at once, as the legacy panel read again at once after a command of its own. One pass runs at a time. A
+        command that ends while a pass runs gets one more pass, which it shares with each other such command."""
+        self._command_ran = True
+        if self._after_a_command:
+            return
+        self._after_a_command = True
+        try:
+            while self._command_ran:
+                self._command_ran = False
+                await self._prepare_open_topics(after_a_command=True)
+        finally:
+            self._after_a_command = False
 
     def _input(self, frame: Frame) -> None:
         """One fact of Home Assistant from the bridge, for the engine module that holds it (inputs.py). A kind that
@@ -599,24 +617,29 @@ class EngineProcess:
             topics.RELEASE[stream.topic](self.engine)
             self._made_at.pop(stream.topic, None)
 
-    async def _prepare_open_topics(self) -> None:
-        """After a poll of the solver: each topic whose state the engine makes, and that has an open stream, gets
-        its new state. A topic with no stream gets none, as the legacy read ran only for a screen that asked. A topic
-        of topics.PREPARE_EVERY_S gets none until its interval passed since the engine last made its state, or until a
-        command took that time away (_run_command)."""
-        for topic in sorted({stream.topic for stream in self.streams.values()} & set(topics.PREPARE)):
-            every = topics.PREPARE_EVERY_S.get(topic)
-            if every is not None and topic in self._made_at and time.monotonic() - self._made_at[topic] < every:
-                continue
-            try:
-                await topics.PREPARE[topic](self.engine)
-                self._made_at[topic] = time.monotonic()
-            except asyncio.CancelledError:
-                raise
-            except Exception as err:  # noqa: BLE001 - the tick goes on, and the streams keep the last state
-                self.counts["stream_faults"] += 1
-                if self.counts["stream_faults"] <= 5:
-                    log(f"the engine could not make the state of the topic {topic}: {type(err).__name__}: {err}")
+    async def _prepare_open_topics(self, after_a_command: bool = False) -> None:
+        """After a poll of the solver, or after a command that changed something: each topic whose state the engine
+        makes, and that has an open stream, gets its new state. A topic with no stream gets none, as the legacy read
+        ran only for a screen that asked. After a poll, a topic of topics.PREPARE_EVERY_S gets none until its interval
+        passed since the engine last made its state. After a command, such a topic gets a new state only when
+        topics.PREPARE_AFTER_A_COMMAND names it, and its interval then starts again."""
+        async with self._prepare_turn:
+            for topic in sorted({stream.topic for stream in self.streams.values()} & set(topics.PREPARE)):
+                every = topics.PREPARE_EVERY_S.get(topic)
+                if every is not None and after_a_command and topic not in topics.PREPARE_AFTER_A_COMMAND:
+                    continue
+                if (every is not None and not after_a_command and topic in self._made_at
+                        and time.monotonic() - self._made_at[topic] < every):
+                    continue
+                try:
+                    await topics.PREPARE[topic](self.engine)
+                    self._made_at[topic] = time.monotonic()
+                except asyncio.CancelledError:
+                    raise
+                except Exception as err:  # noqa: BLE001 - the tick goes on, and the streams keep the last state
+                    self.counts["stream_faults"] += 1
+                    if self.counts["stream_faults"] <= 5:
+                        log(f"the engine could not make the state of the topic {topic}: {type(err).__name__}: {err}")
 
     def _run_window(self, client_class: str) -> None:
         """Starts the task that ends each window of one client class, when none runs."""

@@ -9,7 +9,7 @@ a member. The cases run a real frame loop with the stores that the engine's star
 
 The legacy Guests view read again when its copy was older than 10s, and at once after each of its commands. The
 legacy Atlas read the visitors every 15s. So the engine makes the topic's state at most once in 10s while a stream
-is open (topics.PREPARE_EVERY_S), and a command that the engine ran makes the state due at the next poll
+is open (topics.PREPARE_EVERY_S), and a command that changed something makes the state again at once
 (topics.PREPARE_AFTER_A_COMMAND). The cases move the time of the last make back, so no case waits for the interval.
 """
 from __future__ import annotations
@@ -19,10 +19,12 @@ import time
 
 import pytest
 
-from padspan_engine import codec, commands, topics, ws_guests
+import asyncio
+
+from padspan_engine import commands, topics, ws_guests
 from padspan_engine import guest_tags as G
 from padspan_engine.const import DATA_SETTINGS, DOMAIN
-from padspan_engine.contract import frames, messages
+from padspan_engine.contract import messages
 from padspan_engine.contract.frames import Kind
 from padspan_engine.storage import db, stored
 from padspan_engine.ws_guests import guests_get, guests_here
@@ -70,12 +72,6 @@ def _counting(monkeypatch) -> list:
         return await real(engine)
     monkeypatch.setattr(ws_guests, "guests_get", counted)
     return made
-
-
-def _replies(loop: Loop, stream: int) -> list[dict]:
-    """Each reply so far to the command frame of one stream number."""
-    return [codec.loads(frame.payload) for frame in frames.Decoder().feed(loop.sink.getvalue())
-            if frame.kind == Kind.REPLY and frame.stream == stream]
 
 
 def test_an_administrator_gets_each_field_and_a_member_gets_enabled_alone_with_the_security_on(database, tmp_path) -> None:
@@ -180,9 +176,9 @@ def test_the_engine_makes_the_state_at_most_once_in_10s(database, tmp_path, monk
     _run(tmp_path, database, steps)
 
 
-def test_a_command_that_ran_makes_the_state_due_at_the_next_poll_and_a_refused_command_does_not(database, tmp_path, monkeypatch) -> None:
-    """A command that the engine ran with no refusal takes the time of the last make away, so the next poll makes the
-    state within the interval too. A refused command changed nothing, so the interval holds."""
+def test_an_act_makes_the_state_again_at_once_within_the_interval_and_a_refused_command_does_not(database, tmp_path, monkeypatch) -> None:
+    """A command that changed something makes the state again at once, with no poll, within the interval too. The
+    interval then starts again. A refused command changed nothing, so the interval holds."""
     made = _counting(monkeypatch)
 
     async def steps(loop: Loop) -> None:
@@ -193,19 +189,17 @@ def test_a_command_that_ran_makes_the_state_due_at_the_next_poll_and_a_refused_c
         assert len(made) == 1 and topics.PREPARE_AFTER_A_COMMAND == ("guests",)
 
         loop.put(Kind.COMMAND, messages.Command(type="padspan_ha/guest_session_end", data={"session": "no-such-stay"}), stream=7)
-        refused = (await loop.until(lambda: _replies(loop, 7)))[0]
-        assert refused["ok"] is False and "guests" in process._made_at
+        assert (await loop.until(lambda: loop.replies(7)))[0]["ok"] is False
+        await asyncio.sleep(0.2)
         await process._prepare_open_topics()
         assert len(made) == 1 and len(loop.sent(1)) == 1
 
         loop.put(Kind.COMMAND, messages.Command(type="padspan_ha/guest_session_end", data={"session": stay["id"]}), stream=8)
-        ended = (await loop.until(lambda: _replies(loop, 8)))[0]
-        assert ended["ok"] is True and "guests" not in process._made_at
-        await process._prepare_open_topics()
-        assert len(made) == 2 and "guests" in process._made_at
+        assert (await loop.until(lambda: loop.replies(8)))[0]["ok"] is True
         delta = (await loop.until(lambda: len(loop.sent(1)) == 2 and loop.sent(1)))[1]
         assert delta[0] == "DELTA" and delta[3]["upserts"]["guests"]["here"] == []
-        # The next poll is within the interval again, and no command ran.
+        assert len(made) == 2 and process.polls["done"] == 0
+        # The next poll is within the interval again.
         await process._prepare_open_topics()
         assert len(made) == 2
 

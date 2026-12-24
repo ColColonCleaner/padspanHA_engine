@@ -354,8 +354,8 @@ ADMINISTRATOR_ONLY = ("capture",)
 BY_ROLE = (GUESTS, SETUP)
 NOT_YET = ("house3d", "settings")
 # A topic whose state the engine makes, and does not only read from a store. `PREPARE` makes the state: the process
-# awaits it before the first stream's snapshot, and after each poll of the solver while a stream of the topic is
-# open. `RELEASE` drops the state when the topic's last stream closes, so the engine makes nothing for a topic that
+# awaits it before the first stream's snapshot, and then after each poll of the solver and after each command that
+# is no read (commands.READS), while a stream of the topic is open. `RELEASE` drops the state when the topic's last stream closes, so the engine makes nothing for a topic that
 # no client reads. The state function of such a topic gives the same object until the next `PREPARE`.
 PREPARE: dict[str, Callable[[Engine], Any]] = {
     CALIBRATION: _prepare_calibration, DEVICES: _prepare_devices, GUESTS: _prepare_guests, OCCUPANCY: _prepare_occupancy,
@@ -370,9 +370,10 @@ RELEASE: dict[str, Callable[[Engine], None]] = {
 # 15s. The read of the guests makes a live snapshot when the engine holds no new one. The topic `setup` is not in the
 # table: its state takes less than 1ms on a house of 30 receivers, and the legacy Setup read the phones at each visit.
 PREPARE_EVERY_S: dict[str, float] = {GUESTS: 10.0, OCCUPANCY: 30.0}
-# A topic of PREPARE_EVERY_S that a command can change. After a command that the engine ran with no refusal, such a
-# topic gets a new state at the next poll, within its interval too: the legacy Guests view read again at once after
-# each of its commands. The legacy Overview read the occupancy estimate every 30s and at no other time.
+# After a command that changed something, the process makes the state of each open topic of PREPARE again at once,
+# as the legacy panel read again at once after a command of its own. A topic of PREPARE_EVERY_S gets that state only
+# when this table names it. The legacy Guests view read again after each of its commands. The legacy Overview read
+# the occupancy estimate every 30s and at no other time.
 PREPARE_AFTER_A_COMMAND: tuple[str, ...] = (GUESTS,)
 
 
