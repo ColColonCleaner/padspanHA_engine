@@ -24,11 +24,9 @@ import logging
 import time
 from typing import Any, Callable
 
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.storage import Store
-
 from .const import LOST_AND_FOUND_STORE_KEY
-from .safe_store import async_load_readable
+from .context import Engine
+from .storage.stored import Store, async_load_readable
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -38,9 +36,9 @@ _SAME_DEPARTURE_S = 120.0
 
 
 class LostAndFoundStore:
-    def __init__(self, hass: HomeAssistant) -> None:
-        self.hass = hass
-        self.store = Store(hass, 1, LOST_AND_FOUND_STORE_KEY)
+    def __init__(self, engine: Engine) -> None:
+        self.engine = engine
+        self.store = Store(engine.database, LOST_AND_FOUND_STORE_KEY)
         self.records: dict[str, dict[str, Any]] = {}
 
     async def async_load(self) -> dict[str, dict[str, Any]]:
@@ -127,10 +125,10 @@ class LostAndFoundStore:
         await self.store.async_save(self.records)
         # The opt-in report (#150): a restore merged, and the records here it
         # did not roll back.
-        from .telemetry import bump  # noqa: PLC0415
-        bump(self.hass, "lost_and_found_restore_merged")
+        from .report import bump  # noqa: PLC0415
+        bump(self.engine, "lost_and_found_restore_merged")
         if kept:
-            bump(self.hass, "lost_and_found_restore_kept_current", kept)
+            bump(self.engine, "lost_and_found_restore_kept_current", kept)
 
     def get_all(self) -> dict[str, dict[str, Any]]:
         return self.records

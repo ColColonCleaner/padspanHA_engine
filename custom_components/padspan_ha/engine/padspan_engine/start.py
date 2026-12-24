@@ -32,13 +32,16 @@ from .adaptive_store import AdaptiveStore
 from .bluetooth_live import async_setup_bluetooth_live, get_bluetooth_live
 from .calibration_store import CalibrationStore
 from .const import (
-    DATA_ADAPTIVE, DATA_CALIBRATION, DATA_DEVICE_REGISTRY, DATA_FABRIC, DATA_MODEL, DATA_OBJECTS, DATA_SETTINGS, DOMAIN,
+    DATA_ADAPTIVE, DATA_CALIBRATION, DATA_DEVICE_REGISTRY, DATA_FABRIC, DATA_LOST_AND_FOUND, DATA_MODEL, DATA_MOVEMENT, DATA_OBJECTS,
+    DATA_SETTINGS, DOMAIN,
 )
 from .context import Engine
 from .device_registry import DeviceRegistry
 from .fabric_store import FabricStore
 from .ingest import Ingest
+from .lost_and_found_store import LostAndFoundStore
 from .model_store import ModelStore
+from .movement_store import MovementStore
 from .object_store import ObjectStore
 from .presence_coordinator import PresenceCoordinator
 from .quiet_errors import note as _quiet_error
@@ -95,6 +98,18 @@ async def _objects(engine: Engine) -> ObjectStore:
     return store
 
 
+async def _movement(engine: Engine) -> MovementStore:
+    store = MovementStore(engine)
+    await store.async_load()
+    return store
+
+
+async def _lost_and_found(engine: Engine) -> LostAndFoundStore:
+    store = LostAndFoundStore(engine)
+    await store.async_load()
+    return store
+
+
 async def _adaptive(engine: Engine) -> AdaptiveStore:
     store = AdaptiveStore(engine)
     await store.async_load()
@@ -147,6 +162,8 @@ STORES: tuple[tuple[str, Callable[[Engine], Awaitable[Any]]], ...] = (
     (DATA_SETTINGS, _settings),
     (DATA_MODEL, _model),
     (DATA_OBJECTS, _objects),
+    (DATA_MOVEMENT, _movement),
+    (DATA_LOST_AND_FOUND, _lost_and_found),
     (DATA_ADAPTIVE, _adaptive),
     (DATA_CALIBRATION, _calibration),
     (DATA_DEVICE_REGISTRY, _device_registry),

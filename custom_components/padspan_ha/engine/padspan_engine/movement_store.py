@@ -24,11 +24,9 @@ import logging
 import time
 from typing import Any
 
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.storage import Store
-
 from .const import MOVEMENT_STORE_KEY
-from .safe_store import async_load_readable
+from .context import Engine
+from .storage.stored import Store, async_load_readable
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -38,9 +36,9 @@ MAX_AGE_S = 86400 * 7    # prune entries older than 7 days, for the same reason
 
 
 class MovementStore:
-    def __init__(self, hass: HomeAssistant) -> None:
-        self.hass = hass
-        self.store = Store(hass, 1, MOVEMENT_STORE_KEY)
+    def __init__(self, engine: Engine) -> None:
+        self.engine = engine
+        self.store = Store(engine.database, MOVEMENT_STORE_KEY)
         self.entries: list[dict[str, Any]] = []
 
     async def async_load(self) -> list[dict[str, Any]]:

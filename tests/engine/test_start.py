@@ -25,7 +25,8 @@ from padspan_engine.object_store import ObjectStore
 from padspan_engine.settings_store import SettingsStore
 from padspan_engine.storage import db, stored
 
-PARTS = ["settings", "model", "objects", "adaptive", "calibration", "device_registry", "bluetooth_live", "presence_coordinator"]
+PARTS = ["settings", "model", "objects", "movement", "lost_and_found", "adaptive", "calibration", "device_registry", "bluetooth_live",
+         "presence_coordinator"]
 
 
 @pytest.fixture
