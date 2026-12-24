@@ -8,7 +8,6 @@
   {"module": "signal_locator", "imports": "robot_fleet", "why": "_async_refresh reads each robot's link and its dock. robot_fleet.py moves with the robot modules"},
   {"module": "signal_locator", "imports": "robot_beacon", "why": "_async_refresh asks whether a robot cleans now. robot_beacon.py moves with the robot modules"},
   {"module": "fabric_refresh", "imports": "robot_beacon_store", "why": "_readings takes the records of the Beacon improvement program for the remake. The store moves with the robot modules"},
-  {"module": "fabric_refresh", "imports": "vacuum_findings", "why": "_readings takes the robot's readings beside each calibration point from it. vacuum_findings.py moves with the robot modules"},
   {"module": "fabric_refresh", "imports": "vacuum_import", "why": "_count reads the robot's live state for the opt-in report's words. vacuum_import.py moves with the robot modules"},
   {"module": "fabric_refresh", "imports": "robot_tighten", "why": "async_make tells the robot's room corrections that the guesses changed. robot_tighten.py splits in one of the next steps"}
  ]

@@ -1273,7 +1273,7 @@ def _found_state(vs: vi.VacuumStore) -> dict:
 async def _found_now(hass: HomeAssistant, vs: vi.VacuumStore) -> dict:
     """find_mistakes' answer, and (while found_on) "found": the findings neither Ignored, answered nor put off,
     and "done": the ones answered or applied, newest first, each with its Undo when it changed the map."""
-    from . import vacuum_findings as vf  # noqa: PLC0415
+    from .engine.padspan_engine import vacuum_findings as vf  # noqa: PLC0415
     from . import robot_beacon_store as BS  # noqa: PLC0415
     dom = hass.data.get(DOMAIN, {})
     cal, mdl, fab = dom.get(DATA_CALIBRATION), dom.get(DATA_MODEL), dom.get(DATA_FABRIC)
@@ -1377,7 +1377,7 @@ async def ws_vacuum_found_act(hass: HomeAssistant, connection, msg) -> None:
     if _refused(hass, connection, msg):
         return
     from . import cleanup as cu  # noqa: PLC0415
-    from . import vacuum_findings as vf  # noqa: PLC0415
+    from .engine.padspan_engine import vacuum_findings as vf  # noqa: PLC0415
     from .const import FABRIC_STORE_KEY  # noqa: PLC0415
     from .ws_backup import _auto_backup  # noqa: PLC0415
     dom = hass.data.get(DOMAIN, {})

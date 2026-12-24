@@ -78,7 +78,7 @@ def state(vs) -> dict:
 
 async def _inputs(hass, vs) -> dict:
     from . import robot_beacon_store as BS  # noqa: PLC0415
-    from . import vacuum_findings as vf  # noqa: PLC0415
+    from .engine.padspan_engine import vacuum_findings as vf  # noqa: PLC0415
     from . import vacuum_use as vu  # noqa: PLC0415
     from .robot_beacon import clean_owners  # noqa: PLC0415
     dom = hass.data.get(DOMAIN, {})
@@ -113,8 +113,8 @@ def _key(inp: dict, st: dict) -> str:
 
 
 def _work(inp: dict, dismissed: dict, radios_ok: dict, site: Any, kind: str, excluded: frozenset) -> dict:
-    from . import radio_check as rc  # noqa: PLC0415
-    from . import vacuum_findings as vf  # noqa: PLC0415
+    from .engine.padspan_engine import radio_check as rc  # noqa: PLC0415
+    from .engine.padspan_engine import vacuum_findings as vf  # noqa: PLC0415
     radios = rc.check(inp["points"], inp["positions"], inp["rooms"], inp["runs"], inp["program"], site, kind=kind,
                       excluded=excluded, cleans=inp["cleans"])
     named = radios["radios"]

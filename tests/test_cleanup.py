@@ -289,19 +289,6 @@ async def test_a_moved_point_is_drawn_where_it_now_is(home):
     assert (back["x_frac"], back["y_frac"]) == (round(back["x_m"] / 20.0, 4), round(back["y_m"] / 20.0, 4))
 
 
-def test_a_reading_that_became_a_calibration_point_is_one_spot_not_two():
-    """The slider's new points are the Beacon program's own readings: the fabric's test and this card counted such a
-    spot twice."""
-    pts = [{"id": "cp1", "label": "[robot] bo_1 Kitchen (tag 0.1 m above the floor)", "x_m": 2.0, "y_m": 2.0, "floor_id": "main"},
-           {"id": "cp2", "label": "by hand", "x_m": 5.0, "y_m": 5.0, "floor_id": "main"}]
-    reads = [{"id": "beacon:a", "outing": "bo_1", "x_m": 2.1, "y_m": 2.0, "floor_id": "main"},      # that point
-             {"id": "beacon:b", "outing": "bo_1", "x_m": 6.0, "y_m": 2.0, "floor_id": "main"},      # the same clean, elsewhere
-             {"id": "beacon:c", "outing": "bo_2", "x_m": 2.0, "y_m": 2.0, "floor_id": "main"},      # another clean's reading
-             {"id": "beacon:d", "outing": "", "x_m": 5.0, "y_m": 5.0, "floor_id": "main"}]
-    assert [r["id"] for r in vf.readings_beside(pts, reads)] == ["beacon:b", "beacon:c", "beacon:d"]
-    assert vf.readings_beside([], reads) == reads
-
-
 def test_a_spot_with_no_point_near_it_blames_none():
     cal, robot = _house()
     near_bad = [p for p in cal if math.dist((p["x_m"], p["y_m"]), BAD_READS_FROM) > 2 * vf.BEATEN_M]

@@ -15,10 +15,10 @@ import math
 import random
 from datetime import datetime, timedelta, timezone
 
-from custom_components.padspan_ha import fabric_judge as fj
-from custom_components.padspan_ha import radio_check as rc
-from custom_components.padspan_ha import vacuum_findings as vf
-from custom_components.padspan_ha.heldout import SpatialSite
+from padspan_engine import fabric_judge as fj
+from padspan_engine import radio_check as rc
+from padspan_engine import vacuum_findings as vf
+from padspan_engine.heldout import SpatialSite
 
 RX = {"a": (0.5, 0.5), "b": (9.5, 0.5), "c": (0.5, 7.5), "d": (9.5, 7.5), "e": (5.0, 4.0)}
 LEVEL = {"robot": -45.0, "owner": -38.0}
@@ -180,7 +180,7 @@ def test_one_very_strong_in_the_made_up_house():
 
 def test_walls_nobody_drew_and_fading_never_make_one_test_strong():
     """The margin's reason: four houses with walls missing from the map, 5 dB of fading, every receiver placed right."""
-    from custom_components.padspan_ha.presence_coordinator import _barrier_attenuation as through
+    from padspan_engine.presence_coordinator import _barrier_attenuation as through
     doubts = 0
     for seed in range(4):
         rng = random.Random(seed)

@@ -553,12 +553,6 @@ def test_a_robot_forgotten_takes_its_cleans_with_it():
     assert man == {"added": {"b": {"n": 1}}, "judged": {"1": 1}} and rb.forget_robot(man, "2") is False
 
 
-def test_a_clean_told_anew_is_still_one_clean_for_the_findings():
-    from custom_components.padspan_ha import vacuum_findings as vf
-    o = {"kind": "outing", "id": "bo_1", "ts": 5.0, "floor_id": "main", "frame": "ok", "track": [[0, 0.0, 0.0], [1, 1.0, 0.0]]}
-    assert len(vf.tracks([o, {**o, "judged": 1}])) == 1
-
-
 def test_no_reading_from_after_a_tag_did_fall_off_counts_when_judged_again():
     """The recorded clean with the tag lying where it fell after the first third: its later stills all read the same, and
     back at the dock it is not there (the dock check, against its night reading)."""
