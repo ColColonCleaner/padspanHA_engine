@@ -10,8 +10,8 @@ full per-object pipeline every poll, Core CPU 3.6% -> 13.9%. Alongside: an
 ID cache that thrashed past ~1,000 devices and gave each stranger a new ID
 every build, which Lost & Found read as a new departure and kept forever.
 
-The cases of the start-up prune of Lost and Found (snapshot_builder._prune_lost_and_found_strangers) are in
-tests/engine/test_memory_caps.py.
+The cases of Lost and Found, of its record and of its start-up prune
+(snapshot_builder._prune_lost_and_found_strangers), are in tests/engine/test_memory_caps.py.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -31,7 +31,6 @@ from custom_components.padspan_ha.bluetooth_live import BluetoothLive, _Adv
 from custom_components.padspan_ha.const import DATA_SETTINGS, DOMAIN
 from custom_components.padspan_ha.device_registry import _EPHEMERAL_MAX, DeviceRegistry
 from custom_components.padspan_ha.findmy import _payload_bytes, parse_findmy
-from custom_components.padspan_ha.lost_and_found_store import LostAndFoundStore
 from custom_components.padspan_ha.presence_coordinator import (
     _BACKGROUND_AGE_S,
     is_background_object,
@@ -148,30 +147,6 @@ class TestThePollSkipsBackgroundObjects:
         assert len([k for k in out if k.startswith("ble:")]) == 2000
         assert coord.last_object_counts == {"smoothed": 20, "background": 1980}
         assert len(coord._known_objs) == 20
-
-
-def _lf() -> LostAndFoundStore:
-    store = LostAndFoundStore.__new__(LostAndFoundStore)
-    store.hass = MagicMock()
-    store.store = AsyncMock()
-    store.store.async_delay_save = MagicMock()
-    store.records = {}
-    return store
-
-
-class TestLostAndFoundKeepsOnlySomeonesObjects:
-    @pytest.mark.asyncio
-    async def test_a_stranger_is_not_recorded(self):
-        lf = _lf()
-        await lf.record("ble:" + _mac(1), "Garage", identified=False)
-        assert lf.records == {}
-        lf.store.async_delay_save.assert_not_called()
-
-    @pytest.mark.asyncio
-    async def test_someones_object_still_is(self):
-        lf = _lf()
-        await lf.record("ble:" + _mac(1), "Garage", label="Keys", identified=True)
-        assert lf.records["ble:" + _mac(1)]["room"] == "Garage"
 
 
 class TestLowMemoryMode:

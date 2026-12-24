@@ -44,6 +44,17 @@ def _lf() -> LostAndFoundStore:
 # ── Lost and Found keeps only someone's objects (the start-up prune) ─────────
 
 class TestLostAndFoundKeepsOnlySomeonesObjects:
+    async def test_a_stranger_is_not_recorded(self):
+        lf = _lf()
+        await lf.record("ble:" + _mac(1), "Garage", identified=False)
+        assert lf.records == {}
+        lf.store.async_delay_save.assert_not_called()
+
+    async def test_someones_object_still_is(self):
+        lf = _lf()
+        await lf.record("ble:" + _mac(1), "Garage", label="Keys", identified=True)
+        assert lf.records["ble:" + _mac(1)]["room"] == "Garage"
+
     def test_the_strangers_older_versions_kept_are_cleared_once(self):
         lf = _lf()
         keys = {n: "ble:" + _mac(n) for n in range(1, 7)}
