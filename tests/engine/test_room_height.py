@@ -98,3 +98,13 @@ def test_a_raise_survives_a_room_meta_save_that_leaves_it_out() -> None:
     assert MS.room_raise(0.75) == 0.75 and MS.room_raise(True) is None and MS.room_raise(float("nan")) is None
     e = MS._room_meta_entry("u", "#abcdef", None, 0.75)
     assert e == {"floor_id": "u", "color": "#abcdef", "floor_raise_m": 0.75}
+
+
+# ═══ the house model's read hands it over (ws_model.model_get) ══════════════
+
+def test_model_get_sends_room_meta_whole() -> None:
+    import inspect
+
+    from padspan_engine import ws_model
+    src = inspect.getsource(ws_model.model_get)
+    assert "room_meta = mdl.room_meta() if mdl else {}" in src and '"room_meta": room_meta' in src

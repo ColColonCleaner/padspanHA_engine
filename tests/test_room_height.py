@@ -17,6 +17,8 @@ here:
 - a load keeps it, model_get hands it over (room_meta), a backup and its
   restore keep it;
 - positioning never reads it: the floors' elevations are what they were.
+
+The rule that the house model's read hands over room_meta (ws_model.model_get) is in tests/engine/test_room_height.py.
 """
 
 from __future__ import annotations
@@ -125,14 +127,6 @@ def test_a_room_not_on_the_map_and_a_nan_are_refused() -> None:
     assert _call(h, {"room": "Nowhere", "height_m": 3.0}) == {"error": "not_found"}
     assert _call(h, {"room": "Kitchen", "height_m": "nan"}) == {"error": "invalid"}
     assert mdl.data == before and not mdl.store.async_save.await_count
-
-
-def test_model_get_sends_room_meta_whole() -> None:
-    import inspect
-
-    from custom_components.padspan_ha import websocket as ws
-    src = inspect.getsource(ws.ws_model_get)
-    assert "room_meta = mdl.room_meta() if mdl else {}" in src and '"room_meta": room_meta' in src
 
 
 def test_a_backup_and_its_restore_keep_it(monkeypatch) -> None:

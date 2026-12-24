@@ -14,56 +14,26 @@ For floors the fields are:
 
 The elevation fields come from the ModelStore and must overlay the HA floor
 registry, which supplies id/name/level.
+
+The rules on the source of the house model's read and of house_floors, whose body is the engine's
+(ws_model.model_get, starter_house.house_floors), are in tests/engine/test_ws_model.py. This file keeps the two rules
+that read the integration's own files: the setup's stamp of the start time, and the panel's copy of the model. Each
+one reads its file as text, so it runs with no Home Assistant.
 """
 
 from __future__ import annotations
 
-import inspect
+import ast
 import re
 
-from custom_components.padspan_ha import websocket as ws
-
-_REQUIRED = ("level", "floor_to_floor_m", "base_elevation_m")
+from tests import product_source
 
 
-def _model_get_source() -> str:
-    return inspect.getsource(ws.ws_model_get)
-
-
-def test_registry_floors_carry_their_level():
-    """The floor dict built from the HA registry must include level. Since 2026-11-24 model_get reads its floors
-    through starter_house.house_floors (the starter house reads the same list), so the literal is there."""
-    from custom_components.padspan_ha import starter_house as sh
-    assert "house_floors(hass)" in _model_get_source(), "ws_model_get no longer reads its floors through house_floors"
-    src = inspect.getsource(sh.house_floors)
-    m = re.search(r'\{"id": f\.floor_id[^}]*\}', src)
-    assert m, "the floor-registry dict literal in house_floors moved or changed shape"
-    assert '"level"' in m.group(0), (
-        "model_get drops the registry floor level; any view that sorts floors "
-        "by level then falls back to alphabetical and shows the stack out of order"
-    )
-
-
-def test_stored_elevation_fields_are_overlaid():
-    """Every stored floor field the UI edits must be copied onto the payload."""
-    src = _model_get_source()
-    m = re.search(r"for _k in \(([^)]*)\):", src)
-    assert m, "the ModelStore overlay loop in ws_model_get moved or changed shape"
-    overlaid = set(re.findall(r'"([a-z_]+)"', m.group(1)))
-    missing = [k for k in _REQUIRED if k not in overlaid]
-    assert not missing, (
-        f"model_get does not overlay stored floor fields {missing} — the "
-        "Floor Heights inputs render blank and a saved value never round-trips"
-    )
-
-
-def test_payload_declares_floor_elevations():
-    """The derived bases the table displays as 'in use' must be sent."""
-    src = _model_get_source()
-    assert '"floor_elevations"' in src, (
-        "model_get no longer sends derived floor_elevations; the Floor Heights "
-        "table cannot show which elevation each floor actually resolves to"
-    )
+def _function_source(path, name: str) -> tuple[ast.AST, str]:
+    """The node and the source text of one top-level function of a file."""
+    text = path.read_text(encoding="utf-8")
+    node = next(n for n in ast.parse(text).body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == name)
+    return node, ast.get_source_segment(text, node) or ""
 
 
 def test_payload_declares_when_ha_started() -> None:
@@ -72,11 +42,9 @@ def test_payload_declares_when_ha_started() -> None:
     the boot moment, so the renderer needs to know WHEN that was:
     async_setup stamps it once per process and model_get ships it as
     ha_started_at; the renderer treats a last_changed at or before it as no
-    motion event."""
-    import custom_components.padspan_ha as pkg
-    src = _model_get_source()
-    assert '"ha_started_at"' in src, "model_get no longer sends ha_started_at"
-    setup_src = inspect.getsource(pkg.async_setup)
+    motion event. The bridge's part: async_setup stamps it. The rule that
+    model_get ships it is in tests/engine/test_ws_model.py."""
+    _node, setup_src = _function_source(product_source.INTEGRATION / "__init__.py", "async_setup")
     assert '.setdefault("started_at"' in setup_src and "utcnow()" in setup_src, (
         "async_setup no longer stamps the boot time the Lights map's restart gate reads"
     )
@@ -93,21 +61,22 @@ def test_the_panel_keeps_every_key_model_get_sends() -> None:
     silently, so it is now a spread of the whole response over defaults.
 
     This asserts on the SHAPE, not on a key list: any key the backend's
-    `send_result` payload names must reach `state.model` without the panel
+    payload names must reach `state.model` without the panel
     having to know it exists. It parses both sides.
+
+    The payload is the dict that the engine's model_get returns (engine/padspan_engine/ws_model.py), which the
+    integration's handler sends as it is.
     """
-    from pathlib import Path
-
-    src = _model_get_source()
-    # Keys the backend actually emits: the top-level entries of the dict
-    # handed to send_result. Match `"key": ` at the payload's indentation.
-    m = re.search(r'connection\.send_result\(\s*msg\["id"\],\s*\{(.*?)\n\s*\}\s*,?\s*\)', src, re.S)
-    assert m, "could not find model_get's send_result payload"
-    backend_keys = set(re.findall(r'^\s{8}"([a-z_]+)"\s*:', m.group(1), re.M))
+    # Keys the backend actually emits: the top-level entries of the dict that model_get returns.
+    node, _src = _function_source(product_source.ENGINE_PACKAGE / "ws_model.py", "model_get")
+    returned = [n.value for n in ast.walk(node) if isinstance(n, ast.Return) and isinstance(n.value, ast.Dict)]
+    assert len(returned) == 1, "could not find model_get's payload"
+    backend_keys = {k.value for k in returned[0].keys if isinstance(k, ast.Constant) and isinstance(k.value, str)}
     assert len(backend_keys) >= 8, backend_keys
+    _handler, handler_src = _function_source(product_source.INTEGRATION / "websocket.py", "ws_model_get")
+    assert 'connection.send_result(msg["id"], model_get(hass))' in handler_src, "the handler no longer sends model_get's dict as it is"
 
-    panel = (Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha"
-             / "www" / "padspan-ha" / "panel.js").read_text(encoding="utf-8")
+    panel = (product_source.INTEGRATION / "www" / "padspan-ha" / "panel.js").read_text(encoding="utf-8")
     g = panel[panel.index("async _getModel(){"):]
     g = g[:g.index("this.state._modelLoaded = true;")]
 

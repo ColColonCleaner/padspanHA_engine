@@ -59,3 +59,10 @@ def test_the_fabric_never_keeps_a_stray_value_as_a_height() -> None:
     assert not any("z_m" in r for r in lp.values()) and lp["light.a"]["x_m"] == 1.0
     assert fab.light_heights_m() == {"light.b": 2.56}, "light.a: not a height, so nothing decided"
     assert "z_m" not in fab.beacon_positions_m()["ble:1"] and fab.beacon_heights_m() == {"ble:1": None}
+
+
+def test_model_get_hands_over_the_heights_out_of_date() -> None:
+    import inspect
+
+    from padspan_engine import ws_model
+    assert '"light_heights_gone": mdl.light_heights_gone() if mdl else [],' in inspect.getsource(ws_model.model_get)

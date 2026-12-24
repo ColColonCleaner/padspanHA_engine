@@ -21,6 +21,9 @@ records take the same. Held here:
   in a stored record never kept;
 - backups and restores keep it;
 - presence and positioning read exactly what they read before.
+
+The rule that the house model's read hands over the heights out of date (ws_model.model_get) is in
+tests/engine/test_fabric_heights.py.
 """
 
 from __future__ import annotations
@@ -529,10 +532,3 @@ def test_nothing_is_listed_for_a_house_that_never_clears_a_height() -> None:
     _run(mdl.fabric.async_spatial_update(file_heights_set=["light.island_pendant"]))
     assert "light_heights_gone" not in mdl.fabric.data and mdl.light_heights_gone() == []
     assert mdl.fabric.store.async_save.await_count == 2, "the place and the removal; taking nothing off writes nothing"
-
-
-def test_model_get_hands_over_the_heights_out_of_date() -> None:
-    import inspect
-
-    from custom_components.padspan_ha import websocket as ws
-    assert '"light_heights_gone": mdl.light_heights_gone() if mdl else [],' in inspect.getsource(ws.ws_model_get)
