@@ -62,11 +62,11 @@ def data() -> dict[str, Any]:
     return _cache
 
 
-async def async_data(hass) -> dict[str, Any]:
+async def async_data(engine) -> dict[str, Any]:
     """data(), the first read in the executor (no file read in the loop)."""
     global _cache  # noqa: PLW0603
     if _cache is None:
-        _cache = await hass.async_add_executor_job(_read)
+        _cache = await engine.async_add_executor_job(_read)
     return _cache
 
 

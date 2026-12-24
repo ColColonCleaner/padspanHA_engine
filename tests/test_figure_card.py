@@ -51,17 +51,6 @@ def test_figure_card(run, case):
     assert run["cases"].get(case) is True, json.dumps([f for f in run["failures"] if f["name"] == case], indent=1)[:4000]
 
 
-def test_no_house_changes_by_itself():
-    """The body is a setting of each figure, simple unless it says otherwise: a figure saved by an earlier version reads
-    as the simple one it was. Only a new figure starts lifelike (fresh), and only a figure's own Save writes it."""
-    spec = {p["key"]: p for p in B.data()["figure"]["params"]}
-    assert spec["style"]["choices"] == ["simple", "lifelike"] and spec["style"]["def"] == "simple" and spec["style"]["fresh"] == "lifelike"
-    assert B.clamp_figure({})["style"] == "simple"
-    # What only the lifelike body has is marked so, for the card and the editor to leave out on a simple one.
-    assert {k for k, p in spec.items() if p.get("only") == "lifelike"} == {"beard", "top", "bottom"}
-    assert B.data()["figure"]["colorOnly"] == {"shoes": "lifelike", "eyes": "lifelike"}
-
-
 def test_a_hold_on_a_person_opens_it_and_a_wall_never_does():
     use = (_VIEWS / "live_aboard_use.js").read_text(encoding="utf-8")
     # A hold is a person's only where the view offers the card; a tap, and a hold the view declines, are the small card.

@@ -124,8 +124,9 @@ def test_the_builders_data_equals_the_builders_module(js):
     """live_aboard_builders.json is the module's own FURNITURE_KINDS,
     FURNITURE and FIGURE. When a builder changes, rewrite it with:
     node tests/js/live_aboard_builders_data.mjs custom_components/padspan_ha/www/padspan-ha --write"""
-    shipped = json.loads((_ROOT / "custom_components" / "padspan_ha" / "live_aboard_builders.json")
-                         .read_text(encoding="utf-8"))
+    # The data file lies beside house3d_builders.py, in the engine package.
+    shipped = json.loads((_ROOT / "custom_components" / "padspan_ha" / "engine" / "padspan_engine"
+                          / "live_aboard_builders.json").read_text(encoding="utf-8"))
     assert shipped == js["data"], "live_aboard_builders.json is out of date: rewrite it (see this test's docstring)"
 
 

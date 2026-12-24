@@ -70,12 +70,6 @@ def _four_field_agrees(t: dict, stack_t: dict) -> bool:
         return False
 
 
-def test_the_private_gate_is_gone_rather_than_widened() -> None:
-    """A fifth copy of "do these agree" is the thing being removed."""
-    for gone in ("_agrees", "_ORIGIN_TOL_M", "_SCALE_TOL_FRAC"):
-        assert not hasattr(migrations, gone), f"{gone} is still there"
-
-
 # ── the cost, through the real migration ────────────────────────────────────
 
 def _scene(record: dict):

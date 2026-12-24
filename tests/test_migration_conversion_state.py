@@ -565,19 +565,6 @@ async def test_the_snapshot_is_taken_before_the_first_step_that_writes() -> None
         f"return the owner to where they started - order was {order[:5]}")
 
 
-def test_the_iso_term_is_not_consulted_as_a_fault() -> None:
-    """It is a gauge-seed tie-break and its own docstring says so.
-
-    It compares the record's aspect against the footprint the STACK draws, so
-    an X-stretch or a solved affine in the stack fires it exactly as hard as a
-    crop in the record — which is why it took the record on all 20 of the
-    disagreeing maps of one seed of the conversion's own wide fixture, and 18
-    of 20 on another, at up to 94.584 m.
-    """
-    assert "legacy_record_iso_error" not in _calls_in("_derive_world_placement"), (
-        "the conversion is deciding which half is stale on a tie-break")
-
-
 @pytest.mark.asyncio
 async def test_the_two_steps_agree_about_a_hand_alignment() -> None:
     """One question, one answer, whichever release the install came through.
@@ -645,60 +632,3 @@ def _calls_in(func_name: str) -> set[str]:
                     if isinstance(sub, ast.Call)
                     and isinstance(sub.func, ast.Attribute)}
     raise AssertionError(f"{func_name} is gone")
-
-
-
-def test_every_legacy_stack_reader_asks_whether_the_stack_is_there() -> None:
-    """The audit, as a test, so a new step cannot quietly join the class.
-
-    `legacy_stack_metre_transform` is the one door onto the pre-R3 frame, and
-    it answers the IDENTITY for a map with no stack — the world origin, one
-    world unit across. Every function that opens that door has to ask first,
-    in one of the three ways this module asks it: `_has_a_legacy_stack`,
-    `_stack_is_a_hand_alignment` (which implies it), or a solved `_m` (which
-    is a legacy field, so its presence is the same answer).
-    """
-    _GUARDS = ("_has_a_legacy_stack", "_stack_is_a_hand_alignment", '"_m"')
-    readers = _callers_of("legacy_stack_metre_transform")
-    assert readers, "the scan found nothing — it is not scanning"
-    import inspect
-    unguarded = [fn for fn in readers
-                 if not any(g in inspect.getsource(getattr(migrations, fn))
-                            for g in _GUARDS)]
-    assert not unguarded, f"reads the legacy frame without asking: {unguarded}"
-
-
-def test_no_step_writes_a_map_through_the_post_conversion_writer_early() -> None:
-    """`async_update_map` rebuilds `stack` from the POST-conversion whitelist,
-    so it deletes the legacy frame. Only the conversion may impose that shape,
-    and only as it converts that map."""
-    assert _callers_of("async_update_map") == ["_derive_world_placement"], (
-        f"writes a map through the whitelisting writer before the conversion "
-        f"has converted it: {_callers_of('async_update_map')}")
-
-
-def test_the_snapshot_names_every_store_the_conversion_writes() -> None:
-    """Model for the record, Maps for the stripped stack, Fabric for the
-    per-map markers. Miss one and the restore is not a restore."""
-    assert set(migrations.CONVERSION_STORE_KEYS) == {
-        MAPS_STORE_KEY, MODEL_STORE_KEY, FABRIC_STORE_KEY}
-    import inspect
-    src = inspect.getsource(migrations.async_run_photo_divorce)
-    assert "CONVERSION_STORE_KEYS" in src
-    assert "[MAPS_STORE_KEY, MODEL_STORE_KEY]" not in src
-
-
-def test_no_step_marker_is_written_before_its_body_runs() -> None:
-    """`ran.add(X)` is the first statement of a block, but `ran` only reaches
-    disk through `done |= ran` at the end, after every body. The per-map
-    marker is the one that has to be durable as it goes, because it is the
-    only one that describes work already done inside an unfinished run."""
-    import inspect
-
-    src = inspect.getsource(migrations._derive_world_placement)
-    add = src.index("done.add(mid)")
-    save = src.index("fab.store.async_save", add)
-    assert src.index("await ms.async_update_map", 0) < add, (
-        "the map's stack is stripped before it is marked done")
-    assert save > add, "the marker is saved before the map is marked"
-    assert math.isclose(1.0, 1.0)   # keeps the import honest

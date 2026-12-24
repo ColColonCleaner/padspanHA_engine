@@ -8,8 +8,9 @@
 // source: this reads views/live_aboard_furniture.js itself.
 //
 //   data     {kinds: FURNITURE_KINDS, furniture: FURNITURE, figure: FIGURE},
-//            as JSON keeps them; custom_components/padspan_ha/
-//            live_aboard_builders.json must equal it (--write rewrites it)
+//            as JSON keeps them; custom_components/padspan_ha/engine/
+//            padspan_engine/live_aboard_builders.json, beside the engine's
+//            house3d_builders.py, must equal it (--write rewrites it)
 //   probes   recipes at and past every edge (each setting below, above and
 //            inside its range, text for numbers, bad choices, bad colours,
 //            sizes out of range, unknown kinds and keys) with what the
@@ -29,7 +30,7 @@ const F = await import(pathToFileURL(join(WWW, "views", "live_aboard_furniture.j
 
 const data = JSON.parse(JSON.stringify({ kinds: F.FURNITURE_KINDS, furniture: F.FURNITURE, figure: F.FIGURE }));
 if (process.argv.includes("--write")) {
-  const out = resolve(WWW, "..", "..", "live_aboard_builders.json");
+  const out = resolve(WWW, "..", "..", "engine", "padspan_engine", "live_aboard_builders.json");
   writeFileSync(out, JSON.stringify(data, null, 1) + "\n", "utf8");
 }
 

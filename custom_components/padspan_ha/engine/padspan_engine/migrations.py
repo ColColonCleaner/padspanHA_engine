@@ -125,12 +125,13 @@ def _identify_barriers(fab: Any) -> int:
 
 
 async def async_run_photo_divorce(
-    hass: Any, mdl: Any, ms: Any, fab: Any, cal: Any = None, backup: Any = None,
+    engine: Any, mdl: Any, ms: Any, fab: Any, cal: Any = None, backup: Any = None,
 ) -> dict[str, Any]:
     """Repair photo-derived coordinates once, then cut the cord.
 
-    `backup(hass, note, store_keys) -> backup_id | None` is the ordinary
-    auto-backup (`ws_backup._auto_backup`), injected so this module stays
+    `backup(engine, note, store_keys) -> backup_id | None` is the ordinary
+    auto-backup (in the legacy integration `ws_backup._auto_backup`, which
+    took Home Assistant's object), injected so this module stays
     importable without the websocket layer — the same shape `bright_import`
     takes it in. NO SNAPSHOT, NO CONVERSION: the conversion deletes its own
     input, so it is the first thing in this file that cannot be run again to
@@ -235,7 +236,7 @@ async def async_run_photo_divorce(
     _will_convert = bool(anchor and DERIVED_PLACEMENT in todo and ms is not None)
     if _will_convert and backup is not None:
         try:
-            _bk = await backup(hass, "Automatic — before world placement conversion",
+            _bk = await backup(engine, "Automatic — before world placement conversion",
                                CONVERSION_STORE_KEYS)
         except Exception as err:
             _LOGGER.warning("Snapshot before the placement conversion failed: %s", err)

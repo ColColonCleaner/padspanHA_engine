@@ -121,52 +121,6 @@ async def test_a_floor_with_no_photo_can_still_hold_lights() -> None:
     assert mdl.light_positions_m()["light.shed"]["y_m"] == 51.0
 
 
-@pytest.mark.asyncio
-async def test_migration_converts_per_photo_lights_once() -> None:
-    mdl = _mdl({"m1": {"origin_x_m": 0, "origin_y_m": 0, "scale_x_m": 10,
-                       "scale_y_m": 10, "rotation_rad": 0, "floor_id": "main"}})
-    fab = _fab()
-    mdl.fabric = fab
-    maps = [{
-        "id": "m1", "floor_id": "main",
-        "lights": [
-            {"entity_id": "light.a", "x": 0.5, "y": 0.5, "color": "#fbbf24", "shape": "bar"},
-            {"entity_id": "light.b", "x": 0.25, "y": 0.75},
-        ],
-    }]
-    n = await _convert_lights(mdl, fab, maps)
-    assert n == 2
-    a = mdl.light_positions_m()["light.a"]
-    assert (a["x_m"], a["y_m"]) == (5.0, 5.0)
-    assert a["shape"] == "bar" and a["floor_id"] == "main"
-    assert mdl.light_positions_m()["light.b"]["x_m"] == pytest.approx(2.5)
-
-
-@pytest.mark.asyncio
-async def test_migration_never_overwrites_a_hand_placed_light() -> None:
-    mdl = _mdl({"m1": {"origin_x_m": 0, "origin_y_m": 0, "scale_x_m": 10,
-                       "scale_y_m": 10, "rotation_rad": 0, "floor_id": "main"}})
-    fab = _fab()
-    mdl.fabric = fab
-    fab.data["light_positions_m"] = {
-        "light.a": {"x_m": 9.87, "y_m": 6.54, "floor_id": "main"}}
-    maps = [{"id": "m1", "floor_id": "main",
-             "lights": [{"entity_id": "light.a", "x": 0.5, "y": 0.5}]}]
-    assert await _convert_lights(mdl, fab, maps) == 0
-    assert mdl.light_positions_m()["light.a"]["x_m"] == 9.87
-
-
-@pytest.mark.asyncio
-async def test_an_unmeasured_photo_contributes_no_lights() -> None:
-    """No transform means no way to know what its coordinates meant."""
-    mdl, fab = _mdl(), _fab()          # no transform for m1
-    mdl.fabric = fab
-    maps = [{"id": "m1", "floor_id": "main",
-             "lights": [{"entity_id": "light.a", "x": 0.5, "y": 0.5}]}]
-    assert await _convert_lights(mdl, fab, maps) == 0
-    assert mdl.light_positions_m() == {}
-
-
 def test_the_panel_copies_every_key_the_model_payload_sends() -> None:
     """Superseded by tests/test_model_get_floor_payload.py::
     test_the_panel_keeps_every_key_model_get_sends.

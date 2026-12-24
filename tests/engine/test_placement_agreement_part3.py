@@ -25,19 +25,13 @@ metric itself, at the site that still asks it.
 """
 
 from __future__ import annotations
-
-import inspect
 import math
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from custom_components.padspan_ha import fabric_truth
-from custom_components.padspan_ha.const import (
-    DATA_FABRIC, DATA_MAPS, DATA_MODEL, DOMAIN,
-)
-from custom_components.padspan_ha.model_store import ModelStore
-from tests.conftest import seed_world_gauge
+from padspan_engine import fabric_truth
+from padspan_engine.model_store import ModelStore
 
 
 # A 20 m x 15 m map at the origin, square and unturned.
@@ -117,7 +111,7 @@ def test_the_migration_repairs_what_four_fields_called_aligned(_name, record, me
     """
     import asyncio
 
-    from custom_components.padspan_ha import migrations
+    from padspan_engine import migrations
 
     stack = {"is_master": True, "x_offset": 0.0, "y_offset": 0.0, "scale": 1.0,
              "scale_x_adj": 1.0, "rotation": 0.0, "ref_ar": 0.75}
@@ -125,7 +119,7 @@ def test_the_migration_repairs_what_four_fields_called_aligned(_name, record, me
          "image": {"width": 800, "height": 600}, "stack": stack}
 
     mdl = ModelStore.__new__(ModelStore)
-    mdl.hass = MagicMock(); mdl.store = AsyncMock()
+    mdl.engine = MagicMock(); mdl.store = AsyncMock()
     mdl.data = {"map_transforms": {"m1": dict(record)},
                 "world_gauge": {"m_per_unit": 20.0, "source_map_id": "m1"}}
 

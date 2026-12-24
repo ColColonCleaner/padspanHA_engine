@@ -66,7 +66,8 @@ def _js_strings(path: Path):
 def test_the_backend_says_robovac() -> None:
     bad = [f"{p.name}:{line}: {s}" for p in sorted(_PKG.glob("*.py")) for line, s in _py_strings(p)
            if _says(s) and not s.startswith(_NOT_READ) and s not in _NOT_READ_WHOLE]
-    bad += [p.name for p in (_PKG / "strings.json", _PKG / "services.yaml", _PKG / "live_aboard_builders.json",
+    bad += [p.name for p in (_PKG / "strings.json", _PKG / "services.yaml",
+                             _PKG / "engine" / "padspan_engine" / "live_aboard_builders.json",
                              *sorted((_PKG / "translations").glob("*.json")))
             if p.is_file() and re.search(r"\bRobots?\b|robot vacuum", p.read_text(encoding="utf-8"))]
     assert not bad, "\n".join(bad)
