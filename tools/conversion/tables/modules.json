@@ -30,7 +30,8 @@
   "ai_wizard": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/ai_wizard.py",
-   "side": "bridge"
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
   },
   "alert_link": {
    "closure": "bound",

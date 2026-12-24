@@ -1,11 +1,11 @@
 {
  "counts": {
   "bridge": 36,
-  "bridge and client": 87,
+  "bridge and client": 85,
   "client": 135,
   "engine": 11,
   "engine and bridge": 86,
-  "engine and bridge and client": 207,
+  "engine and bridge and client": 209,
   "engine and client": 171,
   "tools": 2
  },
@@ -5483,6 +5483,7 @@
   },
   "P0509": {
    "sides": [
+    "engine",
     "bridge",
     "client"
    ],
@@ -5972,6 +5973,7 @@
   },
   "P0551": {
    "sides": [
+    "engine",
     "bridge",
     "client"
    ],

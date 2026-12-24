@@ -59,7 +59,7 @@
    "fields": 0,
    "module": "ai_wizard.py",
    "side": "bridge",
-   "side_basis": "module table",
+   "side_basis": "subject of the file",
    "type": "padspan_ha/ai_wizard_check_claude",
    "why": "The check asks the AI, which counts as a use of AI credit"
   },
@@ -70,7 +70,7 @@
    "fields": 3,
    "module": "ai_wizard.py",
    "side": "bridge",
-   "side_basis": "module table",
+   "side_basis": "subject of the file",
    "type": "padspan_ha/ai_wizard_info"
   },
   {
@@ -79,7 +79,7 @@
    "fields": 9,
    "module": "ai_wizard.py",
    "side": "bridge",
-   "side_basis": "module table",
+   "side_basis": "subject of the file",
    "type": "padspan_ha/ai_wizard_mark"
   },
   {
@@ -88,7 +88,7 @@
    "fields": 2,
    "module": "ai_wizard.py",
    "side": "bridge",
-   "side_basis": "module table",
+   "side_basis": "subject of the file",
    "type": "padspan_ha/area_add"
   },
   {

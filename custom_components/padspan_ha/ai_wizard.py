@@ -30,8 +30,19 @@ from homeassistant.core import HomeAssistant
 
 from .const import DATA_CALIBRATION, DATA_FABRIC, DATA_MAPS, DATA_MODEL, DATA_PLAN_AI, DATA_SETTINGS, DOMAIN
 from .presence_rules import is_outdoor_floor
-from .telemetry import AI_WIZARD_STEPS, AI_WIZARD_SURFACES, INSTALL_AGE_WORDS, install_age_word
+from .telemetry import AI_WIZARD_SURFACES, INSTALL_AGE_WORDS, install_age_word
 from .quiet_errors import note as _quiet_error
+# The engine's part of this module (the engine package's ai_wizard.py). Each name stays importable from here,
+# for this file's own code and for the bridge's other files.
+from .engine.padspan_engine.ai_wizard import (  # noqa: F401
+    SETUP_STEPS_WATCHED,
+    SNOOZE_DAYS,
+    WIZARD_STEPS,
+    _DAY,
+    async_mark,
+    clean_wizard,
+    mark,
+)
 
 OFFER_AFTER_DAYS = 7    # a plan this many days old with no rooms is stuck (the field's median stuck house: 18 days)
 SCALE_BUILT = True      # piece 3: the helper sets a plan's scale by one measurement, so no_scale is never the answer (kept in REASONS for older reports)
@@ -39,10 +50,6 @@ SURFACES: tuple[str, ...] = ("push", "pull")   # push: the Overview card (respec
 REASONS: tuple[str, ...] = ("not_admin", "not_live", "wall_screen", "edition", "has_rooms", "no_plan",
                             "age_unknown", "plan_too_new", "not_struggled", "dismissed", "undone", "snoozed",
                             "tool_used", "no_pro_path", "no_scale", "offer")
-# The pull surfaces' trigger (owner, 2026-11-12): no day count; Setup and the Mapping wizard offer the helper once the
-# person has opened the Scale or Rooms step and left it unfinished (settings.ai_map_wizard.struggled, set by mark()),
-# or has used the helper already. The push surfaces keep OFFER_AFTER_DAYS.
-SETUP_STEPS_WATCHED: tuple[str, ...] = ("scale", "rooms")
 # A helper's read the person hasn't finished: it can be picked up again (the step before Save, or a read still running).
 _UNFINISHED = frozenset({"scale_read", "scale_check", "scale_guided", "floor_pick", "rooms_read", "rooms_check"})
 
@@ -188,11 +195,9 @@ def trial_offerable(has_key: bool, tier: str, had: bool = False) -> bool:
 # step); until then, the first step not done. Sent only by a house with a plan
 # that isn't set up, or that used the helper: a set-up house's report is as it was.
 STUCK_WORDS: tuple[str, ...] = ("plan_no_rooms", "rooms_no_receivers", "receivers_no_calibration", "none")
-WIZARD_STEPS: tuple[str, ...] = AI_WIZARD_STEPS       # one list: the report's words (telemetry.AI_WIZARD_EVENTS)
 WIZARD_STATES: tuple[str, ...] = ("never", "offered", "opened", *(f"left_{s}" for s in WIZARD_STEPS),
                                   "finished", "dismissed", "snoozed", "undone")
 DONE_AGE_WORDS: tuple[str, ...] = ("lt7d", "7_30d", "gt30d")
-_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 def stuck_word(s: dict) -> str:
@@ -229,46 +234,6 @@ def done_age_word(finished_day: Any, today: date) -> str | None:
     return None if d < 0 else "lt7d" if d < 7 else "7_30d" if d <= 30 else "gt30d"
 
 
-def clean_wizard(raw: dict) -> dict[str, Any]:
-    """settings.ai_map_wizard as stored: the keys design A.3 names, nothing else."""
-    out: dict[str, Any] = {}
-    for k in ("dismissed", "undone", "offered", "struggled"):
-        if raw.get(k) is True:
-            out[k] = True
-    ok = raw.get("scale_ok")                       # plans whose scale the person said is right (mark "scale_ok")
-    if isinstance(ok, list):
-        ok = [str(m)[:64] for m in ok if isinstance(m, str) and m][-20:]
-        if ok:
-            out["scale_ok"] = ok
-    resc = raw.get("rescale")                      # plan -> its rooms session, while "Check the scale" waits for the new measurement
-    if isinstance(resc, dict):
-        resc = {str(k)[:64]: str(v)[:64] for k, v in list(resc.items())[-10:] if isinstance(k, str) and isinstance(v, str) and k and v}
-        if resc:
-            out["rescale"] = resc
-    rp = raw.get("receivers_placed")              # "Put my receivers in their rooms": its LAST press that placed any (source -> [x_m, y_m, z_m, floor_id]), for its Undo; 1000: no house has that many receivers
-    if isinstance(rp, dict):
-        rp = {str(k)[:80]: [float(v[0]), float(v[1]), float(v[2]), str(v[3])[:64]] for k, v in list(rp.items())[:1000]
-              if isinstance(k, str) and isinstance(v, list) and len(v) == 4 and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v[:3])}
-        if rp:
-            out["receivers_placed"] = rp
-    seen = raw.get("seen")                         # Setup step -> the page load that first showed it (mark "step_seen")
-    if isinstance(seen, dict):
-        seen = {k: str(v)[:64] for k, v in seen.items() if k in SETUP_STEPS_WATCHED and isinstance(v, str)}
-        if seen:
-            out["seen"] = seen
-    for k in ("snooze_until", "snoozes"):
-        v = raw.get(k)
-        # A count or a time, finite and below 2**53: a number past 64 bits kept
-        # in the settings would stop them ever being saved again.
-        if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 < v < 2 ** 53:
-            out[k] = int(v) if k == "snoozes" else float(v)
-    if isinstance(raw.get("finished_day"), str) and _DAY.fullmatch(raw["finished_day"]):
-        out["finished_day"] = raw["finished_day"]
-    st = raw.get("started")
-    if isinstance(st, dict):
-        out["started"] = {"at": st["at"] if st.get("at") in WIZARD_STEPS else "intro",
-                          **{k: str(st[k])[:64] for k in ("map_id", "floor_id", "scale_session", "rooms_session") if isinstance(st.get(k), str)}}
-    return out
 
 
 # ── the facts, read from what the stores already hold ────────────────────────
@@ -384,65 +349,12 @@ MAPPING_WORDS: dict[str, tuple[str, ...]] = {
     "wizard_state": WIZARD_STATES, "wizard_done_age": DONE_AGE_WORDS}
 
 
-# ── piece 2: Not now, Don't ask again, where it was left (design A.3) ────────
-SNOOZE_DAYS: tuple[int, int] = (7, 30)          # the first Not now, then every one after
 MARKS: tuple[str, ...] = ("offered", "opened", "step", "snoozed", "dismissed", "came_back", "finished", "undone",
                           "step_seen", "step_left", "scale_ok", "rescale", "rescale_done", "receivers_placed")
 
 
-def mark(w: dict, what: str, now: float, today: date, step: str | None = None, **ids: Any) -> dict[str, Any]:
-    """settings.ai_map_wizard after one thing the person did. Pure. step_seen (Setup's Scale or Rooms step shown, with
-    the page load's id): seen again on another page load, the person left it unfinished and came back (struggled);
-    step_left (Setup shown again after opening that step from it, in the same page load): struggled."""
-    w = clean_wizard(w)
-    if what == "step_seen" and step in SETUP_STEPS_WATCHED:
-        seen, page = dict(w.get("seen") or {}), str(ids.get("page") or "")[:64]
-        if step in seen and seen[step] != page:
-            w["struggled"] = True
-        seen.setdefault(step, page)
-        w["seen"] = seen
-    elif what == "step_left" and step in SETUP_STEPS_WATCHED:
-        w["struggled"] = True
-    elif what == "scale_ok" and isinstance(ids.get("map_id"), str) and ids["map_id"]:
-        w["scale_ok"] = [m for m in w.get("scale_ok") or [] if m != ids["map_id"]] + [ids["map_id"]]
-    elif what == "rescale" and ids.get("map_id") and ids.get("rooms_session"):
-        w["rescale"] = {**{k: v for k, v in (w.get("rescale") or {}).items() if k != ids["map_id"]}, ids["map_id"]: ids["rooms_session"]}
-    elif what == "rescale_done" and ids.get("map_id"):
-        w["rescale"] = {k: v for k, v in (w.get("rescale") or {}).items() if k != ids["map_id"]}
-    elif what == "receivers_placed":
-        w["receivers_placed"] = dict(ids.get("placed") or {})
-    elif what in ("offered", "opened"):
-        w["offered"] = True
-        if what == "opened" and "started" not in w:
-            w["started"] = {"at": "intro"}
-    elif what == "step":
-        old = w.get("started") or {}
-        if ids.get("map_id") and old.get("map_id") and ids["map_id"] != old["map_id"]:
-            old = {}                                   # another plan: the last plan's readings aren't its own
-        w["started"] = {**old, "at": step if step in WIZARD_STEPS else "intro",
-                        **{k: v for k, v in ids.items() if isinstance(v, str) and v}}
-    elif what == "snoozed":
-        n = int(w.get("snoozes") or 0) + 1
-        w.update(snoozes=n, snooze_until=now + SNOOZE_DAYS[min(n, 2) - 1] * 86400)
-    elif what == "dismissed":
-        w["dismissed"] = True
-    elif what == "finished":
-        w["finished_day"] = today.isoformat()
-        w.pop("undone", None)
-    elif what == "undone":
-        w["undone"] = True
-    return clean_wizard(w)
 
 
-async def async_mark(hass: HomeAssistant, what: str, **kw: Any) -> dict[str, Any]:
-    """mark() written to the settings store; the stored value."""
-    st = hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
-    if st is None:
-        return {}
-    now = time.time()
-    w = mark(st.data.get("ai_map_wizard") or {}, what, now, date.fromtimestamp(now), **kw)
-    await st.async_set(ai_map_wizard=w)
-    return w
 
 
 # ── piece 2: names for the rooms Claude found (design D) ─────────────────────

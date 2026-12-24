@@ -17,6 +17,12 @@ The engine keeps each count in `engine.counts`. The bridge takes the counts
 when it builds a report. It keeps the list of the event names that a report
 may carry, so it drops a name that is not on that list, as the legacy `bump`
 did before it counted.
+
+The last part of this module holds the report's words that an engine rule needs: a word list or a band that makes
+an event's name, or that a stored record checks a value against. The legacy `telemetry.py` and `plan_ai.py` held
+them, and each imports its names from here now, so both sides read one definition. The engine has no module with
+the name `telemetry`: the test splitter takes a legacy test that names a module of the engine package as a test of
+the engine, and the tests of the bridge's report name `telemetry`.
 """
 from __future__ import annotations
 
@@ -55,3 +61,29 @@ def persist_counters(engine: Any, now: bool = False) -> None:
     """
     marks = engine.data.setdefault(DOMAIN, {})
     marks[DATA_SAVE_DUE] = "now" if now or marks.get(DATA_SAVE_DUE) == "now" else "soon"
+
+
+# ── The report's words that an engine rule needs ─────────────────────────────
+
+# The Open edges tool (2026-11-02, Mapping → Edit → Signal walls, ws_fabric.py
+# ws_fabric_open_edges_apply), once per use: open_edge:tap (a stretch tapped
+# open), :all (Open all edges on a room), :replaced (a signal wall gave way to
+# an open edge, the one use that changes positioning) or :removed (Remove open
+# edges). And how many Open edges from before had the railing they showed
+# made their own word, after a Save: rail_stamped:glass or :none (ws_fabric.py
+# ws_fabric_rf_barrier_rails_stamp). Never which room, wall or where.
+OPEN_EDGE_ACTIONS: tuple[str, ...] = ("tap", "all", "replaced", "removed")
+
+# The steps of the room drawing helper. The helper's record keeps the step where a person left it (ai_wizard.py),
+# and the report names a step by the same word.
+AI_WIZARD_STEPS: tuple[str, ...] = ("intro", "trial", "connect", "consent", "scale_read", "scale_check", "scale_guided",
+                                    "floor_pick", "rooms_read", "rooms_check", "saved", "next_floor", "handoff")
+
+
+def rooms_band(n: int) -> str:
+    """ROOMS_BANDS for a count of rooms."""
+    return "0" if n <= 0 else "1" if n == 1 else "2_3" if n <= 3 else "4_6" if n <= 6 else "7_12" if n <= 12 else "gt12"
+
+
+def _scale_band(pct: float) -> str:
+    return "lt1" if pct < 1 else "1_3" if pct < 3 else "3_10" if pct < 10 else "gt10"

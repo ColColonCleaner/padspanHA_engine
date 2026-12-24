@@ -330,6 +330,9 @@ from . import tips as _tips
 from .licence import ADDONS as _ADDONS, NOT_A_REFUSAL as _NOT_A_REFUSAL, REFUSALS as _REFUSALS
 from . import quiet_errors as _quiet_errors
 from .quiet_errors import note as _quiet_error
+# The report's words that an engine rule needs too (the engine package's report.py). Each name stays importable from
+# here, for this file's own code and for the bridge's other files.
+from .engine.padspan_engine.report import AI_WIZARD_STEPS, OPEN_EDGE_ACTIONS, rooms_band  # noqa: F401
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -1209,7 +1212,7 @@ STAIR_EVENTS: frozenset[str] = frozenset(
 # edges). And how many Open edges from before had the railing they showed
 # made their own word, after a Save: rail_stamped:glass or :none (ws_fabric.py
 # ws_fabric_rf_barrier_rails_stamp). Never which room, wall or where.
-OPEN_EDGE_ACTIONS: tuple[str, ...] = ("tap", "all", "replaced", "removed")
+# OPEN_EDGE_ACTIONS is in the engine package's report.py.
 OPEN_EDGE_EVENTS: frozenset[str] = frozenset(
     {f"open_edge:{k}" for k in OPEN_EDGE_ACTIONS} | {"rail_stamped:glass", "rail_stamped:none"})
 # Add data via plans (plan_ai.py, experimental, 2026-11), counts only: how a
@@ -1385,8 +1388,7 @@ PLANS_TOOL_EVENTS: frozenset[str] = frozenset(
 # the floor's Home Assistant areas no room took. Counts only: never a name,
 # a plan, a room, a floor or an amount.
 AI_WIZARD_SURFACES: tuple[str, ...] = ("overview", "getting_started", "setup", "maps_wizard", "plans_tool")
-AI_WIZARD_STEPS: tuple[str, ...] = ("intro", "trial", "connect", "consent", "scale_read", "scale_check", "scale_guided",
-                                    "floor_pick", "rooms_read", "rooms_check", "saved", "next_floor", "handoff")
+# AI_WIZARD_STEPS is in the engine package's report.py.
 AI_WIZARD_OUTCOMES: tuple[str, ...] = ("finished", "dismissed", "snoozed", "came_back", "undone", "area_created", "area_failed",
                                        "with_rooms", "after_undo", "edits_back", "zoomed",
                                        "struggled_later", "struggled_left",   # the pull surfaces' trigger first met (2026-11-12)
@@ -1436,10 +1438,7 @@ AI_WIZARD_EVENTS: frozenset[str] = frozenset(
     | {f"plan_build_scale_{w}:{k}" for w in ("fix", "stretch") for k in PLAN_BUILD_PCT})
 
 
-def rooms_band(n: int) -> str:
-    """ROOMS_BANDS for a count of rooms."""
-    return "0" if n <= 0 else "1" if n == 1 else "2_3" if n <= 3 else "4_6" if n <= 6 else "7_12" if n <= 12 else "gt12"
-
+# rooms_band, the band of ROOMS_BANDS for a count of rooms, is in the engine package's report.py.
 
 # The Overview's accuracy tips (setup_checks.py, 0.38.193): each one shown,
 # opened (gone to its fix) or hidden, and the whole card hidden. Whether the

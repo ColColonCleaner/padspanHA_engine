@@ -13,6 +13,7 @@
  ],
  "overrides": {
   "fabric_origin_lon": {"owner": "engine", "why": "It is one half of the map's origin. Its pair fabric_origin_lat has an engine reader, and the two stay together"},
+  "first_seen_ts": {"owner": "bridge", "why": "Its one reader is the bridge's part of ai_wizard.py, which asks how old the install is before it offers the helper, and the bridge's settings store writes it. The engine's part of ai_wizard.py holds the rules of the helper's record alone and does not read the key"},
   "report_locked_key": {"owner": "bridge", "why": "It holds the hash of the licence key that keeps the usage report on (settings_store.py, report_locked_until). The licence belongs to the bridge"}
  }
 }

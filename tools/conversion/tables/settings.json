@@ -87,12 +87,12 @@
    }
   },
   {
-   "basis": "a command file reads it",
+   "basis": "an engine reader",
    "key": "ai_map_wizard",
    "kind": "choice",
    "owner": "engine",
    "readers": {
-    "ai_wizard.py": "bridge",
+    "ai_wizard.py": "split",
     "ws_fabric.py": "command",
     "ws_plan_ai.py": "command"
    }
@@ -597,7 +597,7 @@
    "owner": "engine",
    "readers": {
     "__init__.py": "bridge",
-    "ai_wizard.py": "bridge",
+    "ai_wizard.py": "split",
     "capture_store.py": "split",
     "forensics_store.py": "engine",
     "onboarding.py": "split",
@@ -812,12 +812,12 @@
    }
   },
   {
-   "basis": "bridge readers only",
+   "basis": "override: Its one reader is the bridge's part of ai_wizard.py, which asks how old the install is before it offers the helper, and the bridge's settings store writes it. The engine's part of ai_wizard.py holds the rules of the helper's record alone and does not read the key",
    "key": "first_seen_ts",
    "kind": "state",
    "owner": "bridge",
    "readers": {
-    "ai_wizard.py": "bridge"
+    "ai_wizard.py": "split"
    }
   },
   {
@@ -901,7 +901,7 @@
    "kind": "state",
    "owner": "bridge",
    "readers": {
-    "ai_wizard.py": "bridge",
+    "ai_wizard.py": "split",
     "bright_import.py": "split",
     "licence.py": "split",
     "pro_invite.py": "bridge",

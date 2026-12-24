@@ -1,6 +1,7 @@
 {
  "about": "What the command table cannot read from the source alone. `module_sides` gives the side of the commands of a file of command handlers or of a split module, by the subject of the file (CONVERSION_PLAN.md, section 4). `overrides` gives one command its class, its side or its fate where the rule in tools/conversion/command_table.py is wrong, and each one says why.",
  "module_sides": {
+  "ai_wizard.py": "bridge",
   "house3d_models.py": "engine",
   "plan_carry.py": "engine",
   "scan_correct.py": "engine",

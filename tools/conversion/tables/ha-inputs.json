@@ -1,15 +1,15 @@
 {
  "totals": {
-  "acts": 45,
+  "acts": 46,
   "bluetooth": 4,
   "config": 29,
-  "data": 298,
+  "data": 303,
   "other": 3,
-  "registries": 25,
+  "registries": 27,
   "runtime": 89,
   "states": 48,
   "storage": 26,
-  "types": 50
+  "types": 51
  },
  "modules": {
   "custom_components/padspan_ha/adaptive_store.py": {
@@ -27,6 +27,27 @@
     ]
    },
    "hass": {}
+  },
+  "custom_components/padspan_ha/ai_wizard.py": {
+   "side": "split",
+   "groups": {
+    "acts": 1,
+    "data": 5,
+    "registries": 2,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.components.websocket_api": [],
+    "homeassistant.core": [
+     "HomeAssistant"
+    ],
+    "homeassistant.helpers.area_registry": [],
+    "homeassistant.helpers.floor_registry": []
+   },
+   "hass": {
+    "hass.data.get": 4,
+    "hass.data.setdefault": 1
+   }
   },
   "custom_components/padspan_ha/area_rename.py": {
    "side": "split",

@@ -2014,8 +2014,8 @@ def _band_m(m: float) -> str:
     return "lt0_3" if m < 0.3 else "0_3_1" if m < 1 else "1_3" if m < 3 else "gt3"
 
 
-def _scale_band(pct: float) -> str:
-    return "lt1" if pct < 1 else "1_3" if pct < 3 else "3_10" if pct < 10 else "gt10"
+# The band of a scale change, which the engine's write of a plan's placement counts too (the engine package's report.py).
+from .engine.padspan_engine.report import _scale_band  # noqa: E402, F401
 
 
 def _bump_once(hass: HomeAssistant, event: str) -> None:
