@@ -86,6 +86,7 @@ from .engine.padspan_engine.ws_common import (  # noqa: F401
     _XREF_ADDR_SAMPLE,
     _capped_mac_history,
     _device_label,
+    _invalidate_snapshot_cache,
     _is_rpa_addr,
     _is_shelly,
     _norm_mac,
@@ -424,16 +425,6 @@ def _tier_at_least(hass: HomeAssistant, want: str) -> bool:
 
 
 
-
-
-def _invalidate_snapshot_cache(hass: HomeAssistant) -> None:
-    """Drop the cached live snapshot so the next fetch rebuilds.
-
-    Called by mutating handlers whose effect the panel re-reads immediately
-    (labels, radio areas, settings) — without this, a rename could appear to
-    do nothing until the cache TTL expires.
-    """
-    hass.data.get(DOMAIN, {}).pop(_DATA_SNAPSHOT_CACHE, None)
 
 
 _ALL_STORE_KEYS = [

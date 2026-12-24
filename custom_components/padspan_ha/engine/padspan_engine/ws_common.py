@@ -112,6 +112,16 @@ _DATA_SNAPSHOT_CACHE = "snapshot_cache"
 _DATA_SNAPSHOT_CACHE_LOCK = "snapshot_cache_lock"
 
 
+def _invalidate_snapshot_cache(engine: Engine) -> None:
+    """Drop the cached live snapshot so the next fetch rebuilds.
+
+    Called by mutating handlers whose effect the panel re-reads immediately
+    (labels, radio areas, settings) — without this, a rename could appear to
+    do nothing until the cache TTL expires.
+    """
+    engine.data.get(DOMAIN, {}).pop(_DATA_SNAPSHOT_CACHE, None)
+
+
 def _room_from_bounds(room_bounds: dict, x: float, y: float) -> str:
     """Determine which room a point (x,y) falls in using room boundary shapes.
 
