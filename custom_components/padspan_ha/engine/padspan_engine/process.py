@@ -38,7 +38,7 @@ import time
 from pathlib import Path
 from typing import Any, BinaryIO, Callable
 
-from . import codec, inputs, start, streams, topics
+from . import codec, commands, inputs, start, streams, topics
 from .context import Engine
 from .contract import CONTRACT_VERSION, frames, messages
 from .contract.frames import Frame, Kind
@@ -112,7 +112,7 @@ class EngineProcess:
         # The engine's stores and its feed, made once after INIT (start.py).
         self.started: start.Started | None = None
         self.counts = {"unknown_kinds": 0, "not_handled_yet": 0, "bad_payloads": 0, "inputs": 0, "events": 0, "requests": 0,
-                       "batches": 0, "stream_faults": 0}
+                       "batches": 0, "stream_faults": 0, "commands": 0}
         # The solver's tick: how many polls ran, how many failed, and how long the last one took.
         self.polls: dict[str, Any] = {"done": 0, "failed": 0, "last_s": None}
         self._poll_task: asyncio.Task | None = None
@@ -185,8 +185,22 @@ class EngineProcess:
             return self._send(Kind.REPLY, messages.Reply(ok=False, error=str(err), code="bad_payload"), stream=frame.stream)
         if command.type == INFO_COMMAND:
             return self._send(Kind.REPLY, messages.Reply(ok=True, result=self.info()), stream=frame.stream)
-        reply = messages.Reply(ok=False, error=f"the engine has no command {command.type}", code="unknown_command")
-        return self._send(Kind.REPLY, reply, stream=frame.stream)
+        if command.type not in commands.COMMANDS:
+            reply = messages.Reply(ok=False, error=f"the engine has no command {command.type}", code=commands.UNKNOWN)
+            return self._send(Kind.REPLY, reply, stream=frame.stream)
+        if self.engine is None or self.started is None:
+            reply = messages.Reply(ok=False, error="the engine has not made its stores yet", code=commands.NOT_READY)
+            return self._send(Kind.REPLY, reply, stream=frame.stream)
+        # A command runs as a task, so a command that takes time holds no other frame. Its reply carries the
+        # command frame's stream number, which is the bridge's number for the request.
+        self.counts["commands"] += 1
+        self.engine.async_create_background_task(self._run_command(frame.stream, command), f"padspan-engine-command-{frame.stream}")
+        return True
+
+    async def _run_command(self, number: int, command: messages.Command) -> None:
+        reply = await commands.run(self.engine, command.type, command.data)
+        self._send(Kind.REPLY, reply, stream=number)
+        self._send_events()                     # an event that the command fired goes out with its reply
 
     def _input(self, frame: Frame) -> None:
         """One fact of Home Assistant from the bridge, for the engine module that holds it (inputs.py). A kind that
