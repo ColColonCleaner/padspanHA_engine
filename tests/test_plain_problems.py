@@ -34,7 +34,7 @@ from custom_components.padspan_ha.const import (
     DATA_ADAPTIVE, DATA_CALIBRATION, DATA_FABRIC, DATA_MAPS, DATA_MODEL, DATA_SETTINGS, DOMAIN,
 )
 from custom_components.padspan_ha.ws_diagnostics import ws_system_critics
-from tests.conftest import maps_store_with
+from tests.engine.store_fakes import maps_store_with
 
 ROOT = Path(__file__).resolve().parents[1]
 

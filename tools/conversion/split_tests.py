@@ -54,6 +54,7 @@ DOTTED = re.compile(r"custom_components\.padspan_ha(?:\.([a-z_0-9]+))?")
 PACKAGE_NAME = re.compile(r"custom_components\.padspan_ha\b")
 LEGACY_TOPS = ("homeassistant", "custom_components", "conftest")
 ALLOWED_TEST_HELPERS = {"tests.legacy_worktree"}
+ENGINE_TEST_HELPERS = "tests.engine."
 PATH_PARTS = ("custom_components", "padspan_ha", "www")
 KEPT_TABLE = "tools/conversion/tables/tests-kept.json"
 
@@ -121,7 +122,8 @@ def import_kind(node: ast.Import | ast.ImportFrom, moved: set[str]) -> tuple[str
         if module.startswith(PKG + "."):
             return ("moved" if module.count(".") == 2 and module.split(".")[2] in moved else "legacy"), list(node.names)
         top = module.split(".")[0]
-        if top in LEGACY_TOPS or (top == "tests" and module not in ALLOWED_TEST_HELPERS):
+        # A helper module of the engine's tests is the engine's, so a test that imports it can move.
+        if top in LEGACY_TOPS or (top == "tests" and module not in ALLOWED_TEST_HELPERS and not module.startswith(ENGINE_TEST_HELPERS)):
             return "legacy", []
         return "neutral", []
     tops = [a.name for a in node.names]

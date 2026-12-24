@@ -288,6 +288,35 @@ def test_the_module_with_names_that_the_engine_holds():
 '''
 
 
+HELPERS = '''"""Tests with a helper of each suite."""
+from tests.engine.store_fakes import maps_store_with
+from tests.conftest import MockHass
+from tests.views_mjs import copy_views
+
+from custom_components.padspan_ha import geom
+
+
+def test_with_a_helper_of_the_engines_tests():
+    assert geom.area(maps_store_with([])) == 0
+
+
+def test_with_a_stand_in_of_the_legacy_suite():
+    assert geom.area(MockHass()) == 0
+
+
+def test_with_a_helper_of_the_legacy_tests():
+    assert geom.area(copy_views()) == 0
+'''
+
+
+def test_a_helper_module_of_the_engines_tests_lets_a_test_move_and_a_legacy_helper_keeps_it() -> None:
+    result = tool.split(HELPERS, "test_helpers.py", MOVED, held={"geom": {"area"}, "const": set()})
+    assert result.moving == ["test_with_a_helper_of_the_engines_tests"]
+    assert "from tests.engine.store_fakes import maps_store_with" in result.engine_text
+    assert "MockHass" not in result.engine_text and "copy_views" not in result.engine_text
+    assert {name for name, _why in result.staying} == {"test_with_a_stand_in_of_the_legacy_suite", "test_with_a_helper_of_the_legacy_tests"}
+
+
 def test_an_import_inside_a_test_counts_as_one_at_the_files_top() -> None:
     """A test function often imports the module in its own body. With a module that has a file on each side, such a
     test stays when it names what the bridge keeps. The splitter moved four tests of the bridge's settings before it

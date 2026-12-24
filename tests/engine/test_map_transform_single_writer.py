@@ -45,8 +45,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from custom_components.padspan_ha.model_store import ModelStore
-from tests.conftest import seed_world_gauge
+from padspan_engine.model_store import ModelStore
+from tests.engine.store_fakes import seed_world_gauge
 
 
 _MEASURED = {
@@ -60,7 +60,7 @@ _MEASURED = {
 
 def _store(transforms: dict | None = None) -> ModelStore:
     s = ModelStore.__new__(ModelStore)
-    s.hass = MagicMock()
+    s.engine = MagicMock()
     s.store = AsyncMock()
     s.store.async_save = AsyncMock()
     s.data = {"map_transforms": copy.deepcopy(transforms or {"m1": _MEASURED})}
@@ -123,7 +123,7 @@ def _unsigned_lean() -> float:
     manufactured by its own anchor, so the magnitude is a property of the
     fixture and would go stale as a constant the moment either changed.
     """
-    from custom_components.padspan_ha import fabric_truth
+    from padspan_engine import fabric_truth
 
     m = _skewed_map()
     st = fabric_truth.legacy_stack_metre_transform(
@@ -139,8 +139,8 @@ async def _migrate(s):
     "what can move a map?" is only a question with one answer while every new
     answer is added to the list.
     """
-    from custom_components.padspan_ha import fabric_truth
-    from custom_components.padspan_ha.migrations import _backfill_shear_sign
+    from padspan_engine import fabric_truth
+    from padspan_engine.migrations import _backfill_shear_sign
 
     m = _skewed_map()
     anchor = fabric_truth.measure_world_gauge([m], s)
@@ -305,13 +305,3 @@ async def test_the_reanchor_failure_rollback_goes_through_the_one_writer() -> No
     assert s.data["map_transforms"]["m1"].get("_via_the_one_writer"), (
         "the exception rollback assigns map_transforms itself"
     )
-
-
-# ── maps[].stack ─────────────────────────────────────────────────────────────
-#
-# There is no second placement to keep a second writer honest with. The stack
-# holds z_level, ceiling_height_m, ref_map_id and tie_ins now, and
-# `ws_fabric_map_stack_rebuild` — the one path that used to assign `m["stack"]`
-# directly and skip `async_update_map`'s sanitiser — is deleted with the
-# disagreement it repaired. That the sanitiser cannot be bypassed is checked
-# where it belongs, in test_maps_store.py.

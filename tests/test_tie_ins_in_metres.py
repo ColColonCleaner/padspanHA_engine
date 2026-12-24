@@ -34,7 +34,7 @@ import pytest
 
 from custom_components.padspan_ha import fabric_truth, migrations
 from custom_components.padspan_ha.model_store import ModelStore
-from tests.conftest import maps_store_with
+from tests.engine.store_fakes import maps_store_with
 
 _IDENT = {"is_master": True, "x_offset": 0.0, "y_offset": 0.0, "scale": 1.0,
           "scale_x_adj": 1.0, "rotation": 0.0, "ref_ar": 0.75}
@@ -67,96 +67,6 @@ def _scene(tie_ins):
                         "scale_x_adj": 1.0, "rotation": 12.0, "ref_ar": 0.75,
                         "tie_ins": tie_ins, "z_level": 0, "ceiling_height_m": 2.4})]
     return maps, _mdl({"m0": dict(_MEASURED)}), maps_store_with(maps)
-
-
-@pytest.mark.asyncio
-async def test_a_tie_in_converts_to_the_placement_it_described() -> None:
-    """The four fields it stored, as metres, through the same gauge."""
-    ti = {"ref_map_id": "m0", "x_offset": 0.25, "y_offset": 0.1, "scale": 1.4,
-          "rotation": -33.0, "date": "2026-01-02"}
-    maps, mdl, ms = _scene([ti])
-    gauge = fabric_truth.metre_gauge(mdl)
-
-    # What those four fields meant, computed the way the conversion does.
-    synth = {**maps[1]["stack"], "x_offset": 0.25, "y_offset": 0.1,
-             "scale": 1.4, "rotation": -33.0}
-    want = fabric_truth.legacy_stack_metre_transform({**maps[1], "stack": synth}, gauge)
-
-    out = await migrations._tie_ins_to_metres(mdl, ms, maps, gauge)
-    assert out == {"tie_ins_converted": 1, "tie_ins_dropped": 0}
-
-    got = ms.data["maps"][1]["stack"]["tie_ins"][0]
-    assert got["ref_map_id"] == "m0" and got["date"] == "2026-01-02"
-    for k in ("origin_x_m", "origin_y_m", "scale_x_m", "scale_y_m",
-              "rotation_rad", "shear_rad"):
-        assert got[k] == pytest.approx(want[k], abs=1e-9), k
-    # The dead-frame fields go with the frame.
-    assert not (set(got) & {"x_offset", "y_offset", "scale", "rotation"})
-
-
-@pytest.mark.asyncio
-async def test_a_tie_in_and_the_align_it_was_taken_from_convert_alike() -> None:
-    """The point of using the same arithmetic: a tie-in recorded at the map's
-    CURRENT alignment must not become a conflict the moment it is converted."""
-    stk = {"x_offset": 0.3, "y_offset": -0.2, "scale": 1.1, "rotation": 12.0}
-    maps, mdl, ms = _scene([{"ref_map_id": "m0", "date": "2026-01-02", **stk}])
-    gauge = fabric_truth.metre_gauge(mdl)
-    align = fabric_truth.legacy_stack_metre_transform(maps[1], gauge)
-
-    await migrations._tie_ins_to_metres(mdl, ms, maps, gauge)
-    tie = ms.data["maps"][1]["stack"]["tie_ins"][0]
-    gap = fabric_truth.placement_disagreement_m(align, tie)
-    assert gap < 1e-6, f"the tie-in moved {gap:.6f} m relative to the alignment it recorded"
-
-
-@pytest.mark.asyncio
-async def test_an_already_converted_tie_in_is_left_alone() -> None:
-    """It runs before the conversion and the conversion deletes its input, so
-    a second pass has no legacy frame to read. Idempotent by recognising its
-    own output rather than by a marker, because a map can gain a tie-in after
-    the step is marked done."""
-    metric = {"ref_map_id": "m0", "date": "2026-01-02", "origin_x_m": 5.0,
-              "origin_y_m": -3.0, "scale_x_m": 22.0, "scale_y_m": 16.5,
-              "rotation_rad": 0.21, "shear_rad": 0.0}
-    maps, mdl, ms = _scene([dict(metric)])
-    gauge = fabric_truth.metre_gauge(mdl)
-    out = await migrations._tie_ins_to_metres(mdl, ms, maps, gauge)
-    assert out == {"tie_ins_converted": 0, "tie_ins_dropped": 0}
-    assert ms.data["maps"][1]["stack"]["tie_ins"] == [metric]
-
-
-@pytest.mark.asyncio
-async def test_the_step_runs_before_the_conversion_deletes_the_frame() -> None:
-    """Order, checked through the real migration rather than by reading it.
-
-    Step 12 converts tie-ins; step 13 converts the stacks and deletes them.
-    The other way round, every tie-in on the box would convert through an
-    empty stack — a map at the world origin at unit size — and every one of
-    them would come out saying the map is somewhere it has never been.
-    """
-    ti = {"ref_map_id": "m0", "x_offset": 0.25, "y_offset": 0.1, "scale": 1.4,
-          "rotation": -33.0, "date": "2026-01-02"}
-    maps, mdl, ms = _scene([ti])
-    gauge = fabric_truth.metre_gauge(mdl)
-    synth = {**maps[1]["stack"], "x_offset": 0.25, "y_offset": 0.1,
-             "scale": 1.4, "rotation": -33.0}
-    want = fabric_truth.legacy_stack_metre_transform({**maps[1], "stack": synth}, gauge)
-
-    fab = MagicMock()
-    fab.data = {}
-    fab.store = AsyncMock()
-
-    async def _backup(hass, note, keys):
-        return "bk_1"
-
-    await migrations.async_run_photo_divorce(MagicMock(), mdl, ms, fab, None, _backup)
-
-    stk = ms.data["maps"][1]["stack"]
-    assert not (set(stk) & {"x_offset", "y_offset", "scale", "rotation", "_m"}), (
-        "the conversion did not run")
-    got = stk["tie_ins"][0]
-    assert fabric_truth.placement_disagreement_m(want, got) < 1e-6, (
-        "the tie-in was converted through a stack that had already been deleted")
 
 
 @pytest.mark.asyncio

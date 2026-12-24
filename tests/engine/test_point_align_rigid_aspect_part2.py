@@ -28,15 +28,13 @@ is then whatever this placement implies against a stored origin of (0, 0).
 """
 
 from __future__ import annotations
-
-import math
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from custom_components.padspan_ha import fabric_truth
-from custom_components.padspan_ha.model_store import ModelStore
-from tests.conftest import seed_world_gauge
+from padspan_engine import fabric_truth
+from padspan_engine.model_store import ModelStore
+from tests.engine.store_fakes import seed_world_gauge
 
 
 # Upstairs is 930x850, so this is the ratio the solver was handed — and the
@@ -104,31 +102,13 @@ def _basement_map() -> dict:
 
 def _store(maps: list | None = None) -> ModelStore:
     store = ModelStore.__new__(ModelStore)
-    store.hass = MagicMock()
+    store.engine = MagicMock()
     store.store = AsyncMock()
     store.data = {"map_transforms": {"basement": dict(_BASEMENT_T),
                                      "main": dict(_MAIN_T)}}
     seed_world_gauge(store, maps if maps is not None else
                      [_basement_map(), _main_map()])
     return store
-
-
-def _iso_error(m: dict, t: dict) -> float:
-    """How far the map's two metres-per-world-unit figures disagree."""
-    world_w, world_h = fabric_truth.legacy_world_footprint(m)
-    m_per_x, m_per_y = t["scale_x_m"] / world_w, t["scale_y_m"] / world_h
-    return abs(m_per_y - m_per_x) / m_per_x
-
-
-def _placement_error(m: dict, t: dict, anchor: dict) -> tuple[float, float]:
-    """(scale_error_frac, origin_delta_m) — the two halves map_geometry_faults
-    compares, readable whether or not the map is over tolerance."""
-    st = fabric_truth.legacy_stack_metre_transform(m, anchor)
-    scale_err = max(abs(t["scale_x_m"] - st["scale_x_m"]) / t["scale_x_m"],
-                    abs(t["scale_y_m"] - st["scale_y_m"]) / t["scale_y_m"])
-    origin_delta = math.hypot(t["origin_x_m"] - st["origin_x_m"],
-                              t["origin_y_m"] - st["origin_y_m"])
-    return scale_err, origin_delta
 
 
 @pytest.mark.asyncio
@@ -146,8 +126,8 @@ async def test_the_conversion_takes_his_measured_record_over_the_bad_solve() -> 
     nothing left to repair: the map is drawn from the record now, so it is
     drawn at the size he measured.
     """
-    from custom_components.padspan_ha import migrations
-    from tests.conftest import maps_store_with, migration_backup
+    from padspan_engine import migrations
+    from tests.engine.store_fakes import maps_store_with, migration_backup
 
     maps = [_basement_map(), _main_map()]
     store = _store()
@@ -171,5 +151,3 @@ async def test_the_conversion_takes_his_measured_record_over_the_bad_solve() -> 
     # And the world copy is gone, so nothing can disagree with it again.
     assert set(ms.data["maps"][1]["stack"]) <= {
         "z_level", "ceiling_height_m", "ref_map_id", "tie_ins"}
-
-

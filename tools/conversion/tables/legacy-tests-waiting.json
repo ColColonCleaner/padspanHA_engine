@@ -17,18 +17,6 @@
    "why": "It imports `FakeRecorderInstance` from tests/conftest.py. The class was one of the stand-ins for Home Assistant, which left that file at the conversion's start.",
    "until": "The phase of the module that the file tests ports the test."
   },
-  "tests/test_migration_agreement_predicate.py": {
-   "why": "It imports `migration_backup` from tests/conftest.py, the snapshot callback of the upgrade repairs' legacy tests. The helper left that file at the conversion's start.",
-   "until": "The maps store is in the engine, and the helpers of the upgrade repairs' tests have an engine form."
-  },
-  "tests/test_world_gauge.py": {
-   "why": "It imports `migration_backup` from tests/conftest.py, the snapshot callback of the upgrade repairs' legacy tests. The helper left that file at the conversion's start.",
-   "until": "The maps store is in the engine, and the helpers of the upgrade repairs' tests have an engine form."
-  },
-  "tests/test_migration_photo_divorce.py": {
-   "why": "It imports `maps_store_with` from tests/conftest.py, which builds the legacy maps store. The helper left that file at the conversion's start.",
-   "until": "The maps store is in the engine, and the helpers of the upgrade repairs' tests have an engine form."
-  },
   "tests/test_benchmark_sources.py": {
    "why": "It imports helpers from tests/test_capture_replay.py, which moved to tests/engine with the capture replay. The benchmark tool that it tests loads its modules from the integration's folder.",
    "until": "The benchmark tool loads its modules from the engine package, and the test imports its helpers from tests/engine."

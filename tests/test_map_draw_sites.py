@@ -56,7 +56,7 @@ import pytest
 
 from custom_components.padspan_ha import fabric_truth
 from custom_components.padspan_ha.model_store import ModelStore
-from tests.conftest import seed_world_gauge
+from tests.engine.store_fakes import seed_world_gauge
 
 _ROOT = Path(__file__).resolve().parents[1]
 _VIEWS = _ROOT / "custom_components" / "padspan_ha" / "www" / "padspan-ha" / "views"

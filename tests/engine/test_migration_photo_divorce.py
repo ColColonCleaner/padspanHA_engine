@@ -13,20 +13,20 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from tests.conftest import maps_store_with, migration_backup
+from tests.engine.store_fakes import maps_store_with, migration_backup
 
-from custom_components.padspan_ha.fabric_store import FabricStore
-from custom_components.padspan_ha.migrations import (
+from padspan_engine.fabric_store import FabricStore
+from padspan_engine.migrations import (
     MARKER,
     PHOTO_DIVORCE,
     async_run_photo_divorce,
 )
-from custom_components.padspan_ha.model_store import ModelStore
+from padspan_engine.model_store import ModelStore
 
 
 def _fab(data: dict | None = None) -> FabricStore:
     f = FabricStore.__new__(FabricStore)
-    f.hass = MagicMock()
+    f.engine = MagicMock()
     f.store = AsyncMock()
     f.store.async_save = AsyncMock()
     f.data = data or {"floors": {}, "history": [], "scanner_positions_m": {},
@@ -36,7 +36,7 @@ def _fab(data: dict | None = None) -> FabricStore:
 
 def _mdl(transforms: dict) -> ModelStore:
     m = ModelStore.__new__(ModelStore)
-    m.hass = MagicMock()
+    m.engine = MagicMock()
     m.store = AsyncMock()
     m.store.async_save = AsyncMock()
     m.data = {"map_transforms": transforms}
@@ -176,7 +176,7 @@ async def test_a_step_whose_store_is_missing_is_not_marked_done() -> None:
     load lost the two calibration steps permanently, at the one startup where
     it could least afford to.
     """
-    from custom_components.padspan_ha.migrations import AUTOCAL_HYGIENE, CAL_POINT_FLOORS
+    from padspan_engine.migrations import AUTOCAL_HYGIENE, CAL_POINT_FLOORS
 
     mdl, fab, ms = _scenario()
     await async_run_photo_divorce(MagicMock(), mdl, ms, fab, None, migration_backup)
@@ -306,7 +306,7 @@ async def test_a_step_added_after_an_upgrade_still_runs() -> None:
     photo-divorce marker. A step added afterwards — lights — would be skipped
     forever, silently, on exactly the installs that need it most.
     """
-    from custom_components.padspan_ha.migrations import (
+    from padspan_engine.migrations import (
         AUTOCAL_HYGIENE, BARRIER_IDS, CAL_POINT_FLOORS, DERIVED_PLACEMENT,
         LIGHTS_TO_METRES, ORPHAN_PLACEMENTS, SHEAR_SIGN, TIE_INS_TO_METRES,
         UNMEASURED_PLACEMENTS, UNREADABLE_PLACEMENTS, WORLD_GAUGE)

@@ -44,7 +44,7 @@ from custom_components.padspan_ha.migrations import (
     MARKER, PHOTO_DIVORCE, UNREADABLE_PLACEMENTS, async_run_photo_divorce,
 )
 from custom_components.padspan_ha.model_store import ModelStore
-from tests.conftest import maps_store_with, seed_world_gauge, migration_backup
+from tests.engine.store_fakes import maps_store_with, seed_world_gauge, migration_backup
 
 _GOOD = {"origin_x_m": 0.0, "origin_y_m": 0.0, "scale_x_m": 20.0,
          "scale_y_m": 15.0, "rotation_rad": 0.0, "shear_rad": 0.0}
@@ -85,46 +85,6 @@ def _map(mid: str, name: str, *, is_master: bool) -> dict:
             "image": {"width": 1600, "height": 1200},
             "stack": {"is_master": is_master, "scale": 1.0, "scale_x_adj": 1.0,
                       "ref_ar": 0.75, "rotation": 0, "x_offset": 0, "y_offset": 0}}
-
-
-@pytest.mark.parametrize("_name,t", _CORRUPT, ids=_IDS)
-def test_the_diagnostic_names_it_instead_of_dropping_it(_name, t) -> None:
-    """`if sx <= 0 or sy <= 0: continue` was the whole of the old handling."""
-    maps = [_map("master", "Ground", is_master=True), _map("sub", "Annex", is_master=False)]
-    mdl = _store({"master": {**_GOOD, "reference_measurements": [{"m": 1}]},
-                  "sub": dict(t)})
-    faults = {f["map_id"]: f for f in fabric_truth.map_geometry_faults(maps, mdl)}
-    assert "sub" in faults, "the record that cannot be read is the one not reported"
-    assert faults["sub"]["terms"] == ["unreadable"]
-    assert "master" not in faults, "the healthy map must not be swept up"
-
-
-def test_it_is_named_even_when_the_install_has_no_metre_anchor() -> None:
-    """The A5 case in full: the only measured map is the broken one.
-
-    `measure_world_gauge` skips an unreadable record, so there is no world
-    frame, so the fault list was empty — the breakage silenced the report of
-    itself. Readability is a question about the record and needs no frame.
-    """
-    maps = [_map("only", "Ground", is_master=True)]
-    mdl = _store({"only": {**_GOOD, "scale_x_m": None,
-                           "reference_measurements": [{"m": 1}]}})
-    assert fabric_truth.measure_world_gauge(maps, mdl) is None
-    faults = fabric_truth.map_geometry_faults(maps, mdl)
-    assert [f["map_id"] for f in faults] == ["only"]
-    assert faults[0]["terms"] == ["unreadable"]
-
-
-def test_a_map_with_no_scale_is_not_reported_as_broken() -> None:
-    """The honest unmeasured state stays quiet, or every install shouts."""
-    maps = [_map("master", "Ground", is_master=True), _map("sub", "Annex", is_master=False)]
-    mdl = _store({"master": {**_GOOD, "reference_measurements": [{"m": 1}]},
-                  "sub": {"origin_x_m": 0.0, "origin_y_m": 0.0, "floor_id": "main"}})
-    # It is reported as UNPLACED, not as damage. Before R3 such a map still
-    # drew, through its stack, so silence was the honest answer; it cannot be
-    # drawn at all now, and "not placed" is a different sentence from "this
-    # record is broken" because the repairs are different.
-    assert [(f["map_id"], f["terms"]) for f in fabric_truth.map_geometry_faults(maps, mdl)]         == [("sub", ["unplaced"])]
 
 
 # ── what says so ─────────────────────────────────────────────────────────────

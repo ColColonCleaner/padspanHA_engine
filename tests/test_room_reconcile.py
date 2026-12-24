@@ -43,7 +43,7 @@ from custom_components.padspan_ha.const import (
 )
 from custom_components.padspan_ha.fabric_store import FabricStore
 from custom_components.padspan_ha.model_store import ModelStore
-from tests.conftest import maps_store_with, seed_world_gauge
+from tests.engine.store_fakes import maps_store_with, seed_world_gauge
 
 # One floor, one map, rotation-free numbers a reader can check by hand.
 _OLD_T = {"origin_x_m": 0.0, "origin_y_m": 0.0, "scale_x_m": 10.0,
@@ -137,53 +137,6 @@ async def test_ws_correct_room_will_not_stamp_from_an_unreadable_placement() -> 
     assert conn.send_result.called
     rec = fab.data["floors"]["main"]["rooms"]["kitchen"]
     assert rec["source_map_id"] is None and rec["source_transform"] is None
-
-
-# ── eligibility ──────────────────────────────────────────────────────────────
-
-@pytest.mark.asyncio
-async def test_reconcilable_lists_only_the_provably_stale() -> None:
-    maps = [_map()]
-    maps[0]["room_bounds"]["study"] = {"type": "poly", "points": copy.deepcopy(_KITCHEN_FRACS)}
-    mdl = _mdl({"main_floor": dict(_NEW_T)}, maps)
-    fab = _fab()
-    old_snap = fabric_truth.placement_snapshot(_OLD_T)
-    new_snap = fabric_truth.placement_snapshot(_NEW_T)
-    geo = {"type": "poly", "points_m": [[1, 0.8], [5, 0.8], [5, 4], [1, 4]]}
-    # stamped under the OLD placement → stale → eligible
-    await fab.async_correct_room("main", "kitchen", geo, source_map_id="main_floor", source_transform=old_snap)
-    # stamped under the CURRENT placement → agrees → nothing to do
-    await fab.async_correct_room("main", "study", geo, source_map_id="main_floor", source_transform=new_snap)
-    # no stamp → hand-authored → out of reach, however wrong it looks
-    await fab.async_correct_room("main", "den", geo)
-
-    out = fabric_truth.reconcilable_rooms(fab.rooms_flat(), maps, mdl)
-    assert [r["room"] for r in out] == ["kitchen"]
-    assert out[0]["map_id"] == "main_floor" and out[0]["floor_id"] == "main"
-
-
-@pytest.mark.asyncio
-async def test_no_trace_or_no_map_or_broken_placement_means_not_eligible() -> None:
-    """Each precondition is a refusal on its own: a deleted map, a missing
-    room_bounds trace, and an unreadable current placement all take the room
-    off the list — a reconcile that cannot recompute honestly must not
-    offer to."""
-    maps = [_map()]
-    mdl = _mdl({"main_floor": dict(_NEW_T)}, maps)
-    fab = _fab()
-    old_snap = fabric_truth.placement_snapshot(_OLD_T)
-    geo = {"type": "poly", "points_m": [[1, 0.8], [5, 0.8], [5, 4], [1, 4]]}
-    await fab.async_correct_room("main", "kitchen", geo, source_map_id="main_floor", source_transform=old_snap)
-
-    # trace gone
-    no_trace = copy.deepcopy(maps); no_trace[0]["room_bounds"] = {}
-    assert fabric_truth.reconcilable_rooms(fab.rooms_flat(), no_trace, mdl) == []
-    # map gone
-    assert fabric_truth.reconcilable_rooms(fab.rooms_flat(), [], mdl) == []
-    # current placement unreadable
-    broken = _mdl({"main_floor": {"scale_x_m": None, "scale_y_m": 8.0,
-                                  "origin_x_m": 0.0, "origin_y_m": 0.0}}, maps)
-    assert fabric_truth.reconcilable_rooms(fab.rooms_flat(), maps, broken) == []
 
 
 # ── the action ───────────────────────────────────────────────────────────────
@@ -333,22 +286,6 @@ async def test_ws_correct_room_stamps_the_picture_identity() -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_changed_picture_takes_the_room_off_the_reconcile() -> None:
-    """Stamp says picture A, map now shows picture B, and the recompute does
-    not converge on what is stored — the trace may not have followed the
-    image op, so the reconcile refuses rather than baking a maybe."""
-    maps = [_map_with_image(sha="bbb222")]
-    mdl = _mdl({"main_floor": dict(_NEW_T)}, maps)
-    fab = _fab()
-    await fab.async_correct_room("main", "kitchen",
-                                 {"type": "poly", "points_m": [[1, 0.8], [5, 0.8], [5, 4], [1, 4]]},
-                                 source_map_id="main_floor",
-                                 source_transform=fabric_truth.placement_snapshot(_OLD_T),
-                                 source_image={"sha256": "aaa111", "w": 1600, "h": 853})
-    assert fabric_truth.reconcilable_rooms(fab.rooms_flat(), maps, mdl) == []
-
-
-@pytest.mark.asyncio
 async def test_a_completed_image_op_reconciles_as_a_harmless_restamp() -> None:
     """The self-heal loop. A trim that took the trace along rebases the
     placement AND renormalizes the bounds — so the recompute converges on
@@ -375,33 +312,3 @@ async def test_a_completed_image_op_reconciles_as_a_harmless_restamp() -> None:
     assert rec["points_m"] == geo["points_m"], "nothing moved"
     assert rec["source_transform"] == fabric_truth.placement_snapshot(_NEW_T)
     assert rec["source_image"]["sha256"] == "bbb222", "the stamp now names the current picture"
-
-
-@pytest.mark.asyncio
-async def test_a_pre_image_gate_stamp_is_honoured_as_before() -> None:
-    """0.38.9 stamps carry no source_image. They keep the behavior they
-    shipped with — eligible on placement divergence alone."""
-    maps = [_map_with_image(sha="bbb222")]
-    mdl = _mdl({"main_floor": dict(_NEW_T)}, maps)
-    fab = _fab()
-    await fab.async_correct_room("main", "kitchen",
-                                 {"type": "poly", "points_m": [[1, 0.8], [5, 0.8], [5, 4], [1, 4]]},
-                                 source_map_id="main_floor",
-                                 source_transform=fabric_truth.placement_snapshot(_OLD_T))
-    assert [r["room"] for r in fabric_truth.reconcilable_rooms(fab.rooms_flat(), maps, mdl)] == ["kitchen"]
-
-
-@pytest.mark.asyncio
-async def test_a_matching_picture_keeps_the_room_eligible() -> None:
-    """The forward-primary case: the stamp's picture IS the map's current
-    picture, only the placement moved — a re-measure. The gate must wave
-    this through; it exists to catch image ops, not to freeze reconciles."""
-    maps = [_map_with_image(sha="aaa111")]
-    mdl = _mdl({"main_floor": dict(_NEW_T)}, maps)
-    fab = _fab()
-    await fab.async_correct_room("main", "kitchen",
-                                 {"type": "poly", "points_m": [[1, 0.8], [5, 0.8], [5, 4], [1, 4]]},
-                                 source_map_id="main_floor",
-                                 source_transform=fabric_truth.placement_snapshot(_OLD_T),
-                                 source_image={"sha256": "aaa111", "w": 1600, "h": 853})
-    assert [r["room"] for r in fabric_truth.reconcilable_rooms(fab.rooms_flat(), maps, mdl)] == ["kitchen"]

@@ -33,12 +33,11 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from tests.conftest import migration_backup, maps_store_with
+from tests.engine.store_fakes import migration_backup, maps_store_with
 
-from custom_components.padspan_ha import fabric_truth
-from custom_components.padspan_ha import migrations
-from custom_components.padspan_ha.migrations import MARKER, async_run_photo_divorce
-from custom_components.padspan_ha.model_store import ModelStore
+from padspan_engine import fabric_truth
+from padspan_engine.migrations import MARKER, async_run_photo_divorce
+from padspan_engine.model_store import ModelStore
 
 _SQUARE = {"origin_x_m": 0.0, "origin_y_m": 0.0, "scale_x_m": 20.0,
            "scale_y_m": 15.0, "rotation_rad": 0.0, "shear_rad": 0.0}
@@ -51,23 +50,6 @@ _INVISIBLE = {
     "mirror": ({"shear_rad": math.pi}, 30.00),
     "five degree lean": ({"shear_rad": math.radians(5)}, 1.31),
 }
-
-
-def _four_field_agrees(t: dict, stack_t: dict) -> bool:
-    """`migrations._agrees`, verbatim as it stood before this round."""
-    _origin_tol_m = 0.2
-    _scale_tol_frac = 0.02
-    try:
-        return (
-            abs(float(t.get("origin_x_m", 0)) - stack_t["origin_x_m"]) <= _origin_tol_m
-            and abs(float(t.get("origin_y_m", 0)) - stack_t["origin_y_m"]) <= _origin_tol_m
-            and abs(float(t.get("scale_x_m", 0)) - stack_t["scale_x_m"])
-            <= max(_origin_tol_m, _scale_tol_frac * stack_t["scale_x_m"])
-            and abs(float(t.get("scale_y_m", 0)) - stack_t["scale_y_m"])
-            <= max(_origin_tol_m, _scale_tol_frac * stack_t["scale_y_m"])
-        )
-    except (TypeError, ValueError, KeyError):
-        return False
 
 
 # ── the cost, through the real migration ────────────────────────────────────
@@ -84,7 +66,7 @@ def _scene(record: dict):
 
     maps = [_mk("master", "Ground", True), _mk("sub", "Annex", False)]
     mdl = ModelStore.__new__(ModelStore)
-    mdl.hass = MagicMock()
+    mdl.engine = MagicMock()
     mdl.store = AsyncMock()
     mdl.store.async_save = AsyncMock()
     mdl.fabric = None
@@ -95,9 +77,9 @@ def _scene(record: dict):
     }}
     ms = maps_store_with(maps)
 
-    from custom_components.padspan_ha.fabric_store import FabricStore
+    from padspan_engine.fabric_store import FabricStore
     fab = FabricStore.__new__(FabricStore)
-    fab.hass = MagicMock()
+    fab.engine = MagicMock()
     fab.store = AsyncMock()
     fab.store.async_save = AsyncMock()
     fab.data = {"floors": {}, "history": [], "scanner_positions_m": {},

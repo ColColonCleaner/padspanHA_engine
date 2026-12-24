@@ -39,7 +39,7 @@ from custom_components.padspan_ha import fabric_truth
 from custom_components.padspan_ha.const import DATA_MODEL, DOMAIN
 from custom_components.padspan_ha.model_store import ModelStore
 from custom_components.padspan_ha.ws_fabric import ws_fabric_map_transform_set
-from tests.conftest import seed_world_gauge
+from tests.engine.store_fakes import seed_world_gauge
 
 
 _MEASURED = {"origin_x_m": 0.0, "origin_y_m": 0.0, "scale_x_m": 20.0,
@@ -98,29 +98,6 @@ async def test_an_unusable_scale_does_not_reach_the_record(bad) -> None:
     # …and the conversions still answer, in both directions.
     assert mdl.map_frac_to_metres(1.0, 1.0, "m1") == (20.0, 15.0)
     assert mdl.metres_to_map_frac(20.0, 15.0, "m1") == pytest.approx((1.0, 1.0))
-
-
-@pytest.mark.parametrize("bad,raises", [(None, True), (0.0, False)],
-                         ids=["null", "zero"])
-def test_the_control_what_the_reader_does_with_one(bad, raises) -> None:
-    """Why it has to be caught at the writer: the reader cannot.
-
-    `float(None)` raises, so a null scale takes out every conversion on that
-    map — and a zero does not raise at all, which is worse: it answers the
-    origin for every point across a 20 m map and refuses every one of them
-    back, so positions collapse onto one spot instead of erroring.
-    """
-    mdl = _store({**_MEASURED, "scale_x_m": bad})
-    if raises:
-        with pytest.raises(TypeError):
-            mdl.map_frac_to_metres(1.0, 0.5, "m1")
-        with pytest.raises(TypeError):
-            mdl.metres_to_map_frac(10.0, 7.5, "m1")
-    else:
-        assert mdl.map_frac_to_metres(1.0, 0.5, "m1") == (0.0, 7.5), (
-            "a zero scale used to answer the origin for every x on the map"
-        )
-        assert mdl.metres_to_map_frac(10.0, 7.5, "m1") is None
 
 
 @pytest.mark.asyncio
@@ -190,20 +167,6 @@ async def test_a_payload_that_says_nothing_does_not_un_measure_the_map() -> None
     assert anchor is not None and anchor["source_map_id"] == "m1", (
         "the house lost its metre anchor to a write that never mentioned it"
     )
-
-
-@pytest.mark.asyncio
-async def test_the_control_the_house_has_no_metre_scale_without_it() -> None:
-    """What the drop costs, stated in the thing that stops working.
-
-    No measured map anywhere means no metre anchor, and with no anchor the
-    stack cannot be converted to metres at all — `rooms_from_stack` has no
-    scale, Repair Positioning reports `anchor_missing`, and Rebuild Stack
-    refuses with `no_metre_anchor`. One websocket call.
-    """
-    mdl = _store({k: v for k, v in _MEASURED.items()
-                  if k != "reference_measurements"})
-    assert fabric_truth.measure_world_gauge([_MAP], mdl) is None
 
 
 @pytest.mark.asyncio

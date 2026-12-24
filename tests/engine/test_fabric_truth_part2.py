@@ -15,10 +15,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from custom_components.padspan_ha import fabric_truth as ft
-from custom_components.padspan_ha.fabric_store import FabricStore
-from custom_components.padspan_ha.model_store import ModelStore
-from tests.conftest import seed_world_gauge
+from padspan_engine import fabric_truth as ft
+from padspan_engine.model_store import ModelStore
+from tests.engine.store_fakes import seed_world_gauge
 
 AR = 1600 / 1131  # 1.41468... — the shared reference aspect ratio
 M_PER_W = 10.0364
@@ -26,7 +25,7 @@ M_PER_W = 10.0364
 
 def _model(transforms: dict) -> ModelStore:
     mdl = ModelStore.__new__(ModelStore)
-    mdl.hass = MagicMock()
+    mdl.engine = MagicMock()
     mdl.store = AsyncMock()
     mdl.data = {"map_transforms": transforms}
     seed_world_gauge(mdl, [_master(), _sibling()])
@@ -164,15 +163,3 @@ def test_rotated_stack_has_rotation_no_shear() -> None:
     assert t["rotation_rad"] == pytest.approx(0.5236, abs=1e-3)
     assert t["shear_rad"] < 1e-4, (
         "a rotation is being reported as shear: %r" % (t,))
-
-
-# ── commit_floor with source="stack" ────────────────────────────────────────
-
-
-def _fabric() -> FabricStore:
-    fab = FabricStore.__new__(FabricStore)
-    fab.hass = MagicMock()
-    fab.store = AsyncMock()
-    fab.store.async_save = AsyncMock()
-    fab.data = {"floors": {}, "history": []}
-    return fab

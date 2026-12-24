@@ -30,7 +30,7 @@ from custom_components.padspan_ha.const import (
     DATA_FABRIC, DATA_MAPS, DATA_MODEL, DATA_SETTINGS, DOMAIN,
 )
 from custom_components.padspan_ha.model_store import ModelStore
-from tests.conftest import maps_store_with, seed_world_gauge
+from tests.engine.store_fakes import maps_store_with, seed_world_gauge
 
 _T = {"origin_x_m": 0.0, "origin_y_m": 0.0, "scale_x_m": 20.0,
       "scale_y_m": 16.0, "rotation_rad": 0.0, "shear_rad": 0.0,
@@ -73,44 +73,6 @@ _BOUNDS = {
     "garage": _poly([[0.6, 0.2], [0.9, 0.2], [0.9, 0.7], [0.6, 0.7]]),
     "hall": _poly([[0.45, 0.1], [0.55, 0.1], [0.55, 0.6], [0.45, 0.6]]),
 }
-
-
-def test_a_group_shift_is_named() -> None:
-    """Every shared room smaller by the same 0.55 — the rjbutler signature."""
-    m = _map(copy.deepcopy(_BOUNDS))
-    mdl = _mdl([m])
-    fabric = _fabric_from(_BOUNDS, mdl, m, scale=1 / 0.55)  # fabric larger ⇒ candidate/fabric ≈ 0.55
-
-    out = fabric_truth.room_divergence_faults(fabric, [m], mdl)
-    assert len(out) == 1
-    assert out[0]["map_id"] == "m1" and out[0]["terms"] == ["group_offset"]
-    assert out[0]["ratio_x"] == pytest.approx(0.55, abs=0.01)
-    assert sorted(out[0]["rooms"]) == ["garage", "hall", "kitchen"]
-
-
-def test_agreement_is_quiet() -> None:
-    m = _map(copy.deepcopy(_BOUNDS))
-    mdl = _mdl([m])
-    fabric = _fabric_from(_BOUNDS, mdl, m)
-    assert fabric_truth.room_divergence_faults(fabric, [m], mdl) == []
-
-
-def test_a_hand_edit_is_not_a_group() -> None:
-    """One room moved a lot, the others agreeing — that is editing, and the
-    spread check keeps it out of this detector's mouth."""
-    m = _map(copy.deepcopy(_BOUNDS))
-    mdl = _mdl([m])
-    fabric = _fabric_from(_BOUNDS, mdl, m)
-    fabric["garage"]["points_m"] = [[p[0] * 0.5, p[1]] for p in fabric["garage"]["points_m"]]
-    assert fabric_truth.room_divergence_faults(fabric, [m], mdl) == []
-
-
-def test_one_shared_room_cannot_establish_a_group() -> None:
-    one = {"kitchen": copy.deepcopy(_BOUNDS["kitchen"])}
-    m = _map(one)
-    mdl = _mdl([m])
-    fabric = _fabric_from(one, mdl, m, scale=1 / 0.55)
-    assert fabric_truth.room_divergence_faults(fabric, [m], mdl) == []
 
 
 @pytest.mark.asyncio
