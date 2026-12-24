@@ -5,6 +5,11 @@
 """Websocket handlers for the device registry.
 
 Split out of websocket.py; registration stays there.
+
+The engine's file of the same name (engine/padspan_engine/ws_devices.py) holds the body of each command of the
+engine's side: the six commands of the device registry. Each of those handlers here keeps its schema and its access
+rule, and forwards the command to the engine. The command `espresense_companion_import` is a command of the bridge's
+side, and it stays here whole.
 """
 
 from __future__ import annotations
@@ -20,10 +25,9 @@ from .const import (
     DATA_SETTINGS,
     DATA_MODEL,
     DATA_FABRIC,
-    DATA_OBJECTS,
     DEFAULT_FLOOR_ID,
-    DATA_DEVICE_REGISTRY,
 )
+from .engine_forward import forward
 from .ws_common import admin_if_enhanced_security, _point_in_polygon, id_text, name_text
 from .quiet_errors import note as _quiet_error
 from .util import AddressRefused, address_url, async_check_address
@@ -35,17 +39,7 @@ _LOGGER = logging.getLogger(__name__)
 @websocket_api.async_response
 async def ws_device_registry_list(hass: HomeAssistant, connection, msg) -> None:
     """Return all devices in the Device Registry."""
-    from .const import DATA_DEVICE_REGISTRY
-    dev_reg = hass.data.get(DOMAIN, {}).get(DATA_DEVICE_REGISTRY)
-    if not dev_reg:
-        connection.send_error(msg["id"], "no_device_registry", NOT_LOADED_MESSAGE)
-        return
-    devices = dev_reg.all_devices()
-    connection.send_result(msg["id"], {
-        "devices": devices,
-        "count": len(devices),
-        "labeled": len(dev_reg.all_labeled()),
-    })
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/device_registry_migrate"})
@@ -53,23 +47,7 @@ async def ws_device_registry_list(hass: HomeAssistant, connection, msg) -> None:
 @admin_if_enhanced_security
 async def ws_device_registry_migrate(hass: HomeAssistant, connection, msg) -> None:
     """Trigger migration from ObjectStore to DeviceRegistry."""
-    from .const import DATA_DEVICE_REGISTRY
-    dev_reg = hass.data.get(DOMAIN, {}).get(DATA_DEVICE_REGISTRY)
-    obj_store = hass.data.get(DOMAIN, {}).get(DATA_OBJECTS)
-    if not dev_reg:
-        connection.send_error(msg["id"], "no_device_registry", NOT_LOADED_MESSAGE)
-        return
-    if not obj_store:
-        connection.send_error(msg["id"], "no_object_store", NOT_LOADED_MESSAGE)
-        return
-    stats = await dev_reg.async_migrate_from_object_store(obj_store)
-    connection.send_result(msg["id"], {
-        "ok": True,
-        "migrated": stats["migrated"],
-        "merged": stats["merged"],
-        "skipped": stats["skipped"],
-        "total_devices": dev_reg.device_count(),
-    })
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command({
@@ -81,26 +59,7 @@ async def ws_device_registry_migrate(hass: HomeAssistant, connection, msg) -> No
 @admin_if_enhanced_security
 async def ws_device_registry_merge(hass: HomeAssistant, connection, msg) -> None:
     """Merge two devices in the Device Registry. absorb_id is removed."""
-    from .const import DATA_DEVICE_REGISTRY
-    dev_reg = hass.data.get(DOMAIN, {}).get(DATA_DEVICE_REGISTRY)
-    if not dev_reg:
-        connection.send_error(msg["id"], "no_device_registry", NOT_LOADED_MESSAGE)
-        return
-    keep_id = str(msg["keep_id"]).strip()
-    absorb_id = str(msg["absorb_id"]).strip()
-    if not keep_id or not absorb_id:
-        connection.send_error(msg["id"], "invalid_ids", "Pick both devices to merge.")
-        return
-    ok = await dev_reg.async_merge(keep_id, absorb_id)
-    if not ok:
-        connection.send_error(msg["id"], "merge_failed", "One or both devices not found")
-        return
-    connection.send_result(msg["id"], {
-        "ok": True,
-        "kept": keep_id,
-        "absorbed": absorb_id,
-        "device": dev_reg.get(keep_id),
-    })
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command({
@@ -112,29 +71,7 @@ async def ws_device_registry_merge(hass: HomeAssistant, connection, msg) -> None
 @admin_if_enhanced_security
 async def ws_device_registry_label_set(hass: HomeAssistant, connection, msg) -> None:
     """Set label on a device by padspan_id."""
-    from .const import DATA_DEVICE_REGISTRY
-    dev_reg = hass.data.get(DOMAIN, {}).get(DATA_DEVICE_REGISTRY)
-    if not dev_reg:
-        connection.send_error(msg["id"], "no_device_registry", NOT_LOADED_MESSAGE)
-        return
-    pid = str(msg["padspan_id"]).strip()
-    label = str(msg["label"]).strip()[:48]
-    await dev_reg.async_set_label(pid, label)
-    # Also sync to ObjectStore for backwards compat
-    obj_store = hass.data.get(DOMAIN, {}).get(DATA_OBJECTS)
-    if obj_store:
-        dev = dev_reg.get(pid)
-        if dev:
-            for ident in (dev.get("identities") or []):
-                val = ident.get("value", "")
-                if val:
-                    await obj_store.async_set(val, label)
-    connection.send_result(msg["id"], {
-        "ok": True,
-        "padspan_id": pid,
-        "label": label,
-        "device": dev_reg.get(pid),
-    })
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command({
@@ -147,20 +84,7 @@ async def ws_device_registry_label_set(hass: HomeAssistant, connection, msg) -> 
 @admin_if_enhanced_security
 async def ws_device_registry_add_identity(hass: HomeAssistant, connection, msg) -> None:
     """Link an additional volatile key to an existing device."""
-    from .const import DATA_DEVICE_REGISTRY
-    dev_reg = hass.data.get(DOMAIN, {}).get(DATA_DEVICE_REGISTRY)
-    if not dev_reg:
-        connection.send_error(msg["id"], "no_device_registry", NOT_LOADED_MESSAGE)
-        return
-    pid = str(msg["padspan_id"]).strip()
-    kind = str(msg["kind"]).strip()
-    value = str(msg["value"]).strip()
-    await dev_reg.async_add_identity(pid, kind, value)
-    connection.send_result(msg["id"], {
-        "ok": True,
-        "padspan_id": pid,
-        "device": dev_reg.get(pid),
-    })
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command({
@@ -171,17 +95,7 @@ async def ws_device_registry_add_identity(hass: HomeAssistant, connection, msg) 
 @admin_if_enhanced_security
 async def ws_device_registry_delete(hass: HomeAssistant, connection, msg) -> None:
     """Delete a device from the Device Registry."""
-    from .const import DATA_DEVICE_REGISTRY
-    dev_reg = hass.data.get(DOMAIN, {}).get(DATA_DEVICE_REGISTRY)
-    if not dev_reg:
-        connection.send_error(msg["id"], "no_device_registry", NOT_LOADED_MESSAGE)
-        return
-    pid = str(msg["padspan_id"]).strip()
-    if not dev_reg.get(pid):
-        connection.send_error(msg["id"], "not_found", "That device isn't known to PadSpan any more.")
-        return
-    await dev_reg.async_delete(pid)
-    connection.send_result(msg["id"], {"ok": True, "padspan_id": pid})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/espresense_companion_import"})
