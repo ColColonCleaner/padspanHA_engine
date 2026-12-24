@@ -40,8 +40,7 @@
   "alert_store": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/alert_store.py",
-   "needs": "its Home Assistant imports go, or its pure part moves alone",
-   "side": "engine"
+   "side": "bridge"
   },
   "api": {
    "closure": "pure",

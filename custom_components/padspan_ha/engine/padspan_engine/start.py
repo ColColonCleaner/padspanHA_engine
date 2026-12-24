@@ -221,6 +221,9 @@ async def start(engine: Engine) -> Started:
         except Exception as err:  # noqa: BLE001 - the feed must still start
             _LOGGER.error("PadSpan's forest did not start its training: %s: %s", type(err).__name__, err)
             started.failed["forest"] = f"{type(err).__name__}: {err}"
+    # The legacy setup loaded the alert store here. The engine makes no rule set of the Follow alerts at its start: the
+    # bridge's first input of the kind `alert_rules` puts it into the object table (alert_rules.py). Until then no
+    # alert goes, and the carry of a shared beacon id waits, as it waited while the legacy store loaded.
     # The solver takes its input from the snapshot build, through its short cache (live_snapshot.py).
     held.setdefault(live_snapshot.DATA_SOURCE, snapshot_builder._live_snapshot)
     try:

@@ -5019,8 +5019,9 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 # none, _send_follow_notify takes email as optional, and the
                 # arrive/depart alerts never required one — a phone-only
                 # room-change alert was silently never sent.
-                email = (cfg.get("email") or "").strip()
-                if not email and not cfg.get("notify_service"):
+                # The bridge keeps the address and the target. The rule says whether the alert has one of them
+                # (alert_rules.py), where the legacy line read both.
+                if not cfg.get("has_target"):
                     continue
                 if not cfg.get("on_room_change"):
                     continue
@@ -5066,10 +5067,8 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if sent:
                     self._room_alert_reported[key] = new_room
                     self._room_alert_held.pop(key, None)
-                    _LOGGER.info(
-                        "Follow alert sent for %s: %s → %s (to %s via %s)",
-                        label, old_room, new_room, email, cfg.get("notify_service") or "auto",
-                    )
+                    # The legacy line also named the address and the target, which the engine does not hold.
+                    _LOGGER.info("Follow alert sent for %s: %s → %s", label, old_room, new_room)
                 else:
                     _LOGGER.warning("Follow alert: all send attempts failed for %s", label)
             except Exception as err:
@@ -5141,19 +5140,19 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except Exception:  # noqa: BLE001
             _quiet_error("presence:follow_notify_guest")
             pass
-        email = (cfg.get("email") or "").strip()
-        preferred = cfg.get("notify_service") or ""
         try:
             # The send is an act on Home Assistant, so the bridge makes it, with the link to the device's Follow
-            # page (the request follow_alert). A result that is not ok carries the legacy exception's code and
-            # its message.
+            # page (the request follow_alert). The bridge finds the alert's address and its notify target by the
+            # rule's key, in its own settings: the engine holds neither. A result that is not ok carries the legacy
+            # exception's code and its message.
             _answer = await self.engine.bridge.ask("follow_alert", {
-                "notify_service": preferred, "email": email, "title": title, "message": message, "key": key})
+                "rule": str(cfg.get("key") or key), "title": title, "message": message, "key": key})
             if not _answer.ok:
                 raise FollowNotifyNotSent(str(_answer.result or "send_failed"), _answer.error)
             sent = True
         except FollowNotifyNotSent as err:
-            _LOGGER.warning("Follow alert not sent via %s: %s", preferred or "auto-detect", err)
+            # The legacy line named the target. The bridge's answer names it where it matters.
+            _LOGGER.warning("Follow alert not sent: %s", err)
             sent = False
         if sent:
             self._alert_last_sent[f"{key}:{cooldown_suffix}"] = now

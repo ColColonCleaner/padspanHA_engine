@@ -10,6 +10,7 @@
                                               engine's clock (clock.py)
     phone_keys                                the phone keys that Home Assistant holds, for the resolver of private
                                               addresses (private_ble_resolver.py)
+    alert_rules                               the rule of each Follow alert, with no address (alert_rules.py)
 
 NOT_YET names each kind of the contract that no engine module takes yet. A test
 holds the two lists to the contract's INPUT_KINDS, so a new kind cannot stay
@@ -19,11 +20,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from . import clock, ha_views, private_ble_resolver, ripple_kinds
+from . import alert_rules, clock, ha_views, private_ble_resolver, ripple_kinds
 from .contract import messages
 
 NOT_YET = ("bridge_settings", "features")
-TAKEN = (*messages.VIEW_LISTS, "receivers", "ripple", "home", "phone_keys")
+TAKEN = (*messages.VIEW_LISTS, "receivers", "ripple", "home", "phone_keys", "alert_rules")
 
 
 def take_home(engine: Any, data: dict[str, Any]) -> None:
@@ -55,5 +56,8 @@ def apply(engine: Any, kind: str, data: dict[str, Any], ingest: Any = None) -> b
         return True
     if kind == "phone_keys":
         private_ble_resolver.take_input(engine, data)
+        return True
+    if kind == "alert_rules":
+        alert_rules.take_input(engine, data)
         return True
     return False

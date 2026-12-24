@@ -240,7 +240,19 @@ class Input:
 
 INPUT_KINDS = ("home", "areas", "phone_keys", "entity_states", "bridge_settings", "features", "receivers", "devices", "entities",
                "config_entries",
-               "ripple")
+               "ripple", "alert_rules")
+# The key of the input of the kind `alert_rules`: `rules`, one for each Follow alert that a person set, with the keys
+# of ALERT_RULE_KEYS. The bridge keeps the alert settings, because they hold an e-mail address and a notify target.
+# The engine's solver decides when an alert goes, so it gets the rule and no address:
+#   key              the key under which the alert is saved: an address or a device key
+#   on_room_change, on_arrive, on_depart   which moves send the alert
+#   watch_rooms      the rooms whose entry sends a room alert, or an empty list for each room
+#   padspan_id       the device's stable id, or null
+#   has_target       whether the alert has an e-mail address or a notify target
+# The bridge sends the kind at its start, also when no alert is set, and after each change to an alert. Until the
+# first message the engine sends no alert, and it moves no alert with a device (the request alert_move).
+ALERT_RULES_KEYS = ("rules",)
+ALERT_RULE_KEYS = ("key", "on_room_change", "on_arrive", "on_depart", "watch_rooms", "padspan_id", "has_target")
 # The keys of the input of the kind `home`: Home Assistant's own settings, as the Init message holds them at the
 # engine's start. The bridge sends the kind when one of them changes.
 HOME_KEYS = ("time_zone", "unit_system", "language", "latitude", "longitude")
@@ -358,14 +370,18 @@ class Result:
 # The acts that the engine asks of the bridge, with the data of each one and what the result holds.
 #   guest_notify   a guest stay's notice: `session` (the stay's id), `target` (the stay's notify target, or empty for
 #                  a notification in Home Assistant), `title` and `message`. The result is true when it went.
-#   follow_alert   a Follow alert: `notify_service` (the chosen target, or empty), `email`, `title`, `message` and
-#                  `key`, the device's key, for the link to its Follow page. A result that is not ok holds the
-#                  reason's code in `result` (not_found, send_failed, no_notify or not_allowed) and its text in
-#                  `error`.
+#   follow_alert   a Follow alert: `rule` (the key of the alert's rule, by which the bridge finds the address and the
+#                  notify target in its own settings), `title`, `message` and `key`, the device's key, for the link
+#                  to its Follow page. A result that is not ok holds the reason's code in `result` (not_found,
+#                  send_failed, no_notify or not_allowed) and its text in `error`.
 #   rule_switch    a rule of the solver switches one entity: `entity_id`, `on` and `source`. The bridge switches a
 #                  power team's member as its team, and the result is the entity id that it switched. The bridge
 #                  refuses an entity that is no light, switch, scene or script, as the engine does before it asks.
-BRIDGE_REQUESTS = ("guest_notify", "follow_alert", "rule_switch")
+#   alert_move     a device's alert goes with the device to another key, when the engine tells two beacons of one
+#                  id apart: `old`, `new` and `own`, the new key's own address. The bridge moves the alert in its
+#                  settings by the legacy rule, and the result is true when it moved one. It then sends the input
+#                  `alert_rules` again.
+BRIDGE_REQUESTS = ("guest_notify", "follow_alert", "rule_switch", "alert_move")
 # How long the engine waits for a Result. After it, the act counts as not done.
 REQUEST_TIMEOUT_S = 10.0
 

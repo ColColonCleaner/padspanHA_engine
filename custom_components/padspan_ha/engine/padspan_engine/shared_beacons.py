@@ -322,11 +322,17 @@ async def _move_alert(engine: Engine, old: str, new: str) -> bool:
     was = next((k for k in (old, old.upper()) if alerts.get_config(k)), None)
     if was is None:
         return False
-    mine = alerts.get_config(new) or alerts.get_config(own_address(new))
-    if mine is None:
-        mine = dict(alerts.get_config(was))
-        await alerts.async_save_config(new, mine)
-    if mine != alerts.get_config(was):
+    # The bridge keeps the alert settings, with their addresses, so it moves the alert (the request alert_move). Its
+    # rule is the legacy rule of this function: the new key takes the old key's alert when neither it nor its own
+    # address has one, and the old key's alert goes when the two are then equal. An answer that is not ok raises, so
+    # the move is tried again later, as a save that failed.
+    answer = await engine.bridge.ask("alert_move", {"old": was, "new": new, "own": own_address(new)})
+    if not answer.ok:
+        raise RuntimeError(f"the bridge did not move the alert of {was}: {answer.error}")
+    if not answer.result:
         return False                                        # it has an alert of its own
-    await alerts.async_delete_config(was)
+    # The bridge sends the rules again after a move. Until that message, the engine's rules say the same.
+    if alerts.get_config(new) is None and alerts.get_config(own_address(new)) is None:
+        alerts.data[new] = {**alerts.get_config(was), "key": new}
+    alerts.data.pop(was, None)
     return True

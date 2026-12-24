@@ -79,12 +79,14 @@ def test_a_switch_that_the_bridge_refuses_is_logged_and_the_next_rule_still_runs
 
 def test_a_follow_alert_is_a_request_to_the_bridge_and_its_answer_decides_the_cooldown(engine, caplog) -> None:
     coord = PresenceCoordinator(engine)
-    config = {"notify_service": "notify.example_phone"}
+    # The rule of an alert that is saved under the device's address. The bridge holds the address and the target.
+    config = {"key": "02:00:00:5A:5A:41", "on_arrive": True, "has_target": True}
     _answers(engine, {"follow_alert": messages.Result(ok=True, result=True)})
     sent = asyncio.run(coord._send_follow_notify(KEYS, config, "PadSpan: Example keys arrived", "Example keys arrived (Hall)", 1000.0, "arrive"))
     assert sent is True and coord._alert_last_sent == {f"{KEYS}:arrive": 1000.0}
+    # The request names the rule's key, by which the bridge finds where to send, and no address.
     assert [(r.type, r.data) for r in engine.bridge.asked] == [("follow_alert", {
-        "notify_service": "notify.example_phone", "email": "", "title": "PadSpan: Example keys arrived",
+        "rule": "02:00:00:5A:5A:41", "title": "PadSpan: Example keys arrived",
         "message": "Example keys arrived (Hall)", "key": KEYS})]
 
     # The bridge could not send it: the legacy log line with the reason, no cooldown, and the answer is not sent.
@@ -92,7 +94,7 @@ def test_a_follow_alert_is_a_request_to_the_bridge_and_its_answer_decides_the_co
     with caplog.at_level(logging.WARNING):
         sent = asyncio.run(coord._send_follow_notify(KEYS, config, "PadSpan: Example keys left", "Example keys left", 2000.0, "depart"))
     assert sent is False and f"{KEYS}:depart" not in coord._alert_last_sent
-    assert "Follow alert not sent via notify.example_phone: the target is not in Home Assistant" in caplog.text
+    assert "Follow alert not sent: the target is not in Home Assistant" in caplog.text
 
 
 def test_the_polls_input_comes_from_the_engines_registered_source(engine) -> None:

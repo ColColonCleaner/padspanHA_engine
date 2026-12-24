@@ -3,13 +3,13 @@
   "acts": 45,
   "bluetooth": 4,
   "config": 29,
-  "data": 299,
+  "data": 298,
   "other": 3,
   "registries": 25,
   "runtime": 89,
   "states": 48,
-  "storage": 27,
-  "types": 51
+  "storage": 26,
+  "types": 50
  },
  "modules": {
   "custom_components/padspan_ha/adaptive_store.py": {
@@ -27,25 +27,6 @@
     ]
    },
    "hass": {}
-  },
-  "custom_components/padspan_ha/alert_store.py": {
-   "side": "engine",
-   "groups": {
-    "data": 1,
-    "storage": 1,
-    "types": 1
-   },
-   "imports": {
-    "homeassistant.core": [
-     "HomeAssistant"
-    ],
-    "homeassistant.helpers.storage": [
-     "Store"
-    ]
-   },
-   "hass": {
-    "hass.data.get": 1
-   }
   },
   "custom_components/padspan_ha/area_rename.py": {
    "side": "split",

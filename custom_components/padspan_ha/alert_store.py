@@ -66,6 +66,25 @@ class AlertStore:
     def all(self) -> dict[str, Any]:
         return dict(self.data)
 
+    async def async_move_config(self, old: str, new: str, own: str) -> bool:
+        """The bridge's answer to the engine's request `alert_move`: a device's alert goes with the device to another
+        key. `own` is the new key's own address. The rule is the legacy rule of shared_beacons._move_alert, which
+        wrote this store itself: the new key takes the old key's alert when neither it nor its own address has one,
+        and the old key's alert goes when the two are then equal. True when it moved one."""
+        from .engine.padspan_engine.alert_rules import moved  # noqa: PLC0415
+        after = moved(self.data, old, new, own)
+        if after is None:
+            return False
+        self.data = after
+        await self.store.async_save(self.data)
+        return True
+
+    def rules(self) -> list[dict[str, Any]]:
+        """Each alert's rule for the engine, as the input message `alert_rules` carries it: which moves send the
+        alert, and whether it has an address or a target. The address and the target stay here."""
+        from .engine.padspan_engine.alert_rules import rules_of  # noqa: PLC0415
+        return rules_of(self.data)
+
 
 def follow_alert_targets(hass: HomeAssistant, limit: int = 5) -> list[tuple[str, str]]:
     """The phones and mail Follow alerts are set to send to: each distinct
