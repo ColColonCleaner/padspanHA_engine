@@ -15,16 +15,17 @@ ones that really fire can be found. This file holds:
 - where the counts go: an administrator's Diagnostics (with the error text)
   and the opt-in usage report (site names and numbers only).
 
-The case of the command `quiet_errors`, which runs in the engine, is in tests/engine/test_ws_diagnostics.py.
+The case of the command `quiet_errors`, which runs in the engine, is in tests/engine/test_ws_diagnostics.py. The cases
+of the helper are in tests/engine/test_quiet_errors.py. The rules that read the source (the fixed site names, the list
+SITES, the hot path and the ratchet) are in tests/engine/test_quiet_error_sites.py, where they read each file of the
+product. This file keeps where the counts go, which the bridge's report and the bridge's handlers hold.
 """
 
 from __future__ import annotations
 
 import ast
 import json
-import re
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -34,161 +35,15 @@ from tests.test_telemetry import _hass
 
 _ROOT = Path(__file__).resolve().parents[1]
 _CC = Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha"
-_SITE_RE = re.compile(r"[a-z][a-z0-9_]*:[a-z0-9_]+")
-_LOUD = {"warning", "warn", "error", "exception", "critical"}
-
-# Catch-all handlers that discard their error and do not count it. This number
-# only goes down: count the error (or narrow the `except`) in any new handler.
-UNMARKED_TODAY = 0
-
-
-# ── the helper ───────────────────────────────────────────────────────────────
-
-@pytest.fixture
-def clock(monkeypatch):
-    """The helper's clock, moved by hand: clock.t += seconds."""
-    class _Clock:
-        t = 1_800_000_000.0
-    monkeypatch.setattr(Q, "time", SimpleNamespace(time=lambda: _Clock.t))
-    return _Clock
-
-
-def test_the_helper_imports_nothing_from_padspan_or_home_assistant():
-    tree = ast.parse((_CC / "quiet_errors.py").read_text(encoding="utf-8"))
-    for n in ast.walk(tree):
-        if isinstance(n, ast.ImportFrom):
-            assert n.level == 0 and not (n.module or "").startswith("homeassistant"), ast.unparse(n)
-        if isinstance(n, ast.Import):
-            assert not any(a.name.startswith("homeassistant") for a in n.names), ast.unparse(n)
 
 
 # ── the source ───────────────────────────────────────────────────────────────
-
-def _modules():
-    for f in sorted(_CC.glob("*.py")):
-        if f.name != "quiet_errors.py":
-            yield f, ast.parse(f.read_text(encoding="utf-8"))
-
-
-def _site_of(node: ast.AST) -> ast.expr | None:
-    """The site argument of a counting line, or None for any other node."""
-    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "_quiet_error":
-        return node.args[0] if node.args else ast.Constant(value=None)
-    if (isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Subscript)
-            and isinstance(node.target.value, ast.Name) and node.target.value.id == "_QUIET_COUNTS"):
-        return node.target.slice
-    return None
-
-
-def _sites_in_source() -> list[tuple[str, int, ast.expr]]:
-    return [(f.name, n.lineno, s) for f, tree in _modules() for n in ast.walk(tree)
-            if (s := _site_of(n)) is not None]
-
-
-def test_every_site_is_a_fixed_name_written_in_the_source():
-    found = _sites_in_source()
-    assert len(found) > 50, "the scan found too few counting lines to mean anything"
-    for fname, line, s in found:
-        where = f"{fname}:{line}"
-        assert isinstance(s, ast.Constant) and isinstance(s.value, str), \
-            f"{where}: the site must be a plain string, never built from data"
-        assert _SITE_RE.fullmatch(s.value) and len(s.value) <= 40, \
-            f"{where}: {s.value!r} is not module:word (lower case, at most 40 characters)"
-
-
-def test_the_listed_sites_are_exactly_the_ones_in_the_source():
-    names = [s.value for _f, _l, s in _sites_in_source()]
-    twice = sorted({n for n in names if names.count(n) > 1})
-    assert not twice, f"each handler has its own site name; used more than once: {twice}"
-    assert sorted(set(names) - Q.SITES) == [], "add these to SITES in quiet_errors.py"
-    assert sorted(Q.SITES - set(names)) == [], "no handler uses these any more: take them out of SITES"
-    assert len(Q.SITES) < Q.MAX_SITES and Q.OVERFLOW not in Q.SITES and Q.REPORT_MORE not in Q.SITES
-
 
 def test_every_site_name_may_go_in_the_report():
     """The report refuses identifier shapes in keys too (an entity id, a MAC)."""
     names = sorted(Q.SITES)
     for i in range(0, len(names), Q.REPORT_SITES):
         T.assert_shareable({"health": {"quiet_errors": {n: 1 for n in names[i:i + Q.REPORT_SITES]}}})
-
-
-# ── the hot path ─────────────────────────────────────────────────────────────
-
-_HOT = {
-    "presence_coordinator.py": ("_async_poll", "_smooth_room"),
-    "bluetooth_live.py": ("_on_adv", "_service_info_to_record"),
-}
-
-
-def test_the_hot_path_counts_with_a_dict_increment_and_nothing_else():
-    for fname, funcs in _HOT.items():
-        tree = ast.parse((_CC / fname).read_text(encoding="utf-8"))
-        seen = set()
-        for fn in ast.walk(tree):
-            if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) and fn.name in funcs:
-                seen.add(fn.name)
-                lines = [n for n in ast.walk(fn) if _site_of(n) is not None]
-                assert lines, f"{fname} {fn.name}: no counting line found"
-                for n in lines:
-                    assert isinstance(n, ast.AugAssign) and isinstance(n.op, ast.Add) \
-                        and isinstance(n.value, ast.Constant) and n.value.value == 1, \
-                        f"{fname}:{n.lineno}: in {fn.name} the count is `_QUIET_COUNTS[site] += 1` and nothing else"
-        assert seen == set(funcs), f"{fname}: not found: {sorted(set(funcs) - seen)}"
-    from custom_components.padspan_ha import bluetooth_live, presence_coordinator
-    assert bluetooth_live._QUIET_COUNTS is Q.COUNTS and presence_coordinator._QUIET_COUNTS is Q.COUNTS
-    Q.COUNTS["presence:poll_interval"] += 1          # a name never counted before must not raise
-    assert Q.COUNTS["presence:poll_interval"] == 1
-
-
-# ── the ratchet ──────────────────────────────────────────────────────────────
-
-def _catches_everything(h: ast.ExceptHandler) -> bool:
-    if h.type is None:
-        return True
-    types = h.type.elts if isinstance(h.type, ast.Tuple) else [h.type]
-    return any(isinstance(t, ast.Name) and t.id in ("Exception", "BaseException") for t in types)
-
-
-def _discards_its_error(h: ast.ExceptHandler) -> bool:
-    """It does not raise, does not log at warning or above, and does not hand
-    the error on (a debug or info line is not handing it on: nobody sees it)."""
-    nodes = [n for s in h.body for n in ast.walk(s)]
-    if any(isinstance(n, ast.Raise) for n in nodes):
-        return False
-    logs = [n for n in nodes if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)]
-    if any(n.func.attr in _LOUD for n in logs):
-        return False
-    if h.name is None:
-        return True
-    unseen = {id(x) for n in logs if n.func.attr in ("debug", "info") for x in ast.walk(n)}
-    return not any(isinstance(n, ast.Name) and n.id == h.name and id(n) not in unseen for n in nodes)
-
-
-def _quiet_handlers() -> list[tuple[str, int, bool]]:
-    """(file, line, counted) for every catch-all handler that discards its error."""
-    out = []
-    for f, tree in _modules():
-        for n in ast.walk(tree):
-            if isinstance(n, ast.ExceptHandler) and _catches_everything(n) and _discards_its_error(n):
-                # Its own line, not one inside a handler nested in it.
-                counted = any(_site_of(s.value if isinstance(s, ast.Expr) else s) is not None for s in n.body)
-                out.append((f.name, n.lineno, counted))
-    return out
-
-
-def test_no_new_catch_all_discards_its_error_uncounted():
-    handlers = _quiet_handlers()
-    assert len(handlers) > 300, "the scan found too few handlers to mean anything"
-    unmarked = [f"{f}:{line}" for f, line, counted in handlers if not counted]
-    assert len(unmarked) <= UNMARKED_TODAY, (
-        f"{len(unmarked)} catch-all handlers discard their error without counting it "
-        f"(the most allowed is {UNMARKED_TODAY}): {unmarked[:20]}. "
-        "Either catch only the errors you expect (`except ValueError:`), or keep the catch-all and count it: "
-        "add `_quiet_error(\"module:word\")` as the handler's first line "
-        "(`from .quiet_errors import note as _quiet_error`) and add the name to SITES in quiet_errors.py."
-    )
-    assert len(unmarked) == UNMARKED_TODAY, \
-        f"well done: only {len(unmarked)} are left uncounted. Lower UNMARKED_TODAY to {len(unmarked)} in this file."
 
 
 # ── where the counts go ──────────────────────────────────────────────────────

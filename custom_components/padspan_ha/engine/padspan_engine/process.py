@@ -43,6 +43,7 @@ from .context import Engine
 from .contract import CONTRACT_VERSION, frames, messages
 from .contract.frames import Frame, Kind
 from .lock import EngineLock
+from .quiet_errors import note as _quiet_error
 from .storage import snapshots, startup, stored
 
 EXIT_OK = 0
@@ -298,8 +299,10 @@ class EngineProcess:
             task.cancel()
             try:
                 await task
-            except (asyncio.CancelledError, Exception):  # noqa: BLE001 - the engine stops
+            except asyncio.CancelledError:
                 pass
+            except Exception:  # noqa: BLE001 - the engine stops, and the count says that the timer ended with a fault
+                _quiet_error("process:stop_snapshots")
 
     async def _poll_loop(self) -> None:
         """The solver's tick. A poll starts one interval after the poll before it ended, as Home Assistant's base
@@ -340,8 +343,10 @@ class EngineProcess:
             task.cancel()
             try:
                 await task
-            except (asyncio.CancelledError, Exception):  # noqa: BLE001 - the engine stops
+            except asyncio.CancelledError:
                 pass
+            except Exception:  # noqa: BLE001 - the engine stops, and the count says that the tick ended with a fault
+                _quiet_error("process:stop_polls")
         solver = self.started.solver if self.started is not None else None
         if solver is not None:
             try:
@@ -514,8 +519,10 @@ class EngineProcess:
         for task in tasks:
             try:
                 await task
-            except (asyncio.CancelledError, Exception):  # noqa: BLE001 - the engine stops
+            except asyncio.CancelledError:
                 pass
+            except Exception:  # noqa: BLE001 - the engine stops, and the count says that a window ended with a fault
+                _quiet_error("process:stop_windows")
 
     def _streams_told(self) -> dict[str, Any]:
         return {str(number): {"topic": stream.topic, "client_class": stream.client_class, "role": stream.role, "seq": stream.seq}

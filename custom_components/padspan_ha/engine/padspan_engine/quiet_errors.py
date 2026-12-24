@@ -201,6 +201,7 @@ ble:adv_record_service_data
 ble:coerce_source
 ble:esphome_version_entries
 ble:esphome_version_manager
+ble:listener
 ble:load_public
 ble:on_adv
 ble:on_adv_sample
@@ -443,6 +444,9 @@ presence_rules:home_context_zones
 presence_rules:is_carried_persons
 presence_rules:known_rooms
 pro_invite:send_decline
+process:stop_polls
+process:stop_snapshots
+process:stop_windows
 report_context:install_store
 resolver:count
 resolver:is_rpa
