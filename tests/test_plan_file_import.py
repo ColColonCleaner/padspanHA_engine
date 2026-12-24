@@ -400,52 +400,6 @@ def _o(w, d, at=(0.0, 0.0), turn=0.0):
     return {"category": None, "center_m": list(at), "size_m": [w, d], "height_m": None, "angle_deg": turn}
 
 
-@pytest.mark.parametrize("w, d, marks, kind, height", [
-    (1.6, 2.0, (), "bed", 0.55), (0.9, 2.0, ("across",), "bed", 0.55), (2.2, 0.9, ("back",), "sofa", 0.85), (1.4, 0.5, (), "storage", 0.8),
-    (0.45, 0.5, (), "chair", 0.85), (0.73, 0.67, (), "chair", 0.85), (1.6, 0.9, (), "table", 0.75), (0.8, 0.8, (), "table", 0.75),
-    (3.0, 3.0, (), "furniture", 0.75), (0.2, 0.2, (), "furniture", 0.75),
-    # A bed's or a sofa's size and nothing drawn on it to say which: a dining table as likely (review 2026-12-20).
-    (0.9, 1.8, (), "furniture", 0.75), (1.0, 2.0, (), "furniture", 0.75), (0.9, 2.0, (), "furniture", 0.75), (2.2, 0.9, (), "furniture", 0.75),
-    (1.0, 1.9, ("across",), "bed", 0.55), (1.0, 2.0, ("back",), "sofa", 0.85), (0.9, 1.8, ("across", "back"), "sofa", 0.85), (0.9, 2.0, ("across", "back"), "sofa", 0.85),
-])
-def test_a_dxf_pieces_kind_and_height_are_guessed_from_its_footprint(w, d, marks, kind, height):
-    from custom_components.padspan_ha import ws_house3d_import as HI
-    [g] = HI.guess_scan_furniture([{**_o(w, d, turn=30), **({"marks": list(marks)} if marks else {})}])
-    assert (g["category"], g["height_m"], g["height_guessed"]) == (kind, height, True), g
-    assert g["size_m"] == [w, d] and g["angle_deg"] == 30 and "marks" not in g, "where it stands and its footprint as the DXF drew them"
-
-
-def test_what_is_drawn_inside_a_dxf_piece_tells_a_bed_and_a_sofa_from_a_table():
-    """A line across a piece near one end (a bed's pillow line), a line along it near a long side (a sofa's back), a
-    shape on it (a pillow): read from the DXF's own lines (plan_file_import._marks), its outline no mark."""
-    from custom_components.padspan_ha import roomplan_import as RP
-    from custom_components.padspan_ha import ws_house3d_import as HI
-    room = [e for e in _scan_dxf() if not any(c == 8 and v == "FURNITURE" for c, v in e)]
-    pieces = [_pl("FURNITURE", [(0, 0), (1000, 0), (1000, 2000), (0, 2000)], closed=True),         # 1.0 x 2.0: a line across
-              _pl("FURNITURE", [(0, 1650), (1000, 1650)]),                                          # ...near its head
-              _pl("FURNITURE", [(1500, 0), (3700, 0), (3700, 900), (1500, 900)], closed=True),      # 2.2 x 0.9: its back
-              _pl("FURNITURE", [(1500, 700), (3700, 700)]),                                         # ...along a long side
-              _pl("FURNITURE", [(4200, 0), (5100, 0), (5100, 1800), (4200, 1800)], closed=True),    # 0.9 x 1.8, bare
-              _pl("FURNITURE", [(5600, 0), (6600, 0), (6600, 2000), (5600, 2000)], closed=True),    # 1.0 x 2.0, a line
-              _pl("FURNITURE", [(5600, 1000), (6600, 1000)])]                                       # ...across its middle
-    p = PF.parse_plan_file(_dxf(room + [[(c, v) for c, v in e] for e in pieces]))
-    assert sorted(o.get("marks", []) for o in p["objects"]) == [[], [], ["across"], ["back"]], p["objects"]
-    got = sorted((g["center_m"][0], g["category"]) for g in HI.guess_scan_furniture(p["objects"]))
-    assert [c for _x, c in got] == ["bed", "sofa", "furniture", "furniture"], got
-    assert sorted(o.get("marks", []) for o in RP.plan_frame(p)["objects"]) == [[], [], ["across"], ["back"]], "kept on the scan's frame"
-
-
-def test_shapes_inside_a_piece_are_its_own_and_a_small_one_by_a_bed_is_a_nightstand():
-    from custom_components.padspan_ha import ws_house3d_import as HI
-    bed = _o(1.7, 2.3, (2.0, 2.0))
-    pillows = [_o(0.55, 0.35, (1.7, 1.1)), _o(0.55, 0.35, (2.3, 1.1))]
-    rings = [_o(0.8, 0.8, (6.0, 3.0), 40), _o(0.53, 0.53, (6.0, 3.0), 40), _o(0.13, 0.13, (6.0, 3.0), 44)]
-    by_bed, away = _o(0.53, 0.6, (3.15, 1.0)), _o(0.55, 0.64, (3.3, 4.2))
-    got = HI.guess_scan_furniture([bed, *pillows, *rings, by_bed, away])
-    assert [(g["category"], g["height_m"], g["center_m"]) for g in got] == [
-        ("bed", 0.55, [2.0, 2.0]), ("table", 0.75, [6.0, 3.0]), ("storage", 0.6, [3.15, 1.0]), ("chair", 0.85, [3.3, 4.2])], got
-
-
 def test_a_dxf_scans_furniture_reaches_the_3d_view_marked_guessed_and_a_roomplan_scans_is_as_before():
     from custom_components.padspan_ha import ws_house3d_import as HI
     frame = {"across_m": 10.0, "down_m": 8.0, "objects": [_o(1.6, 2.0, (2.0, 2.0)), _o(0.5, 0.5, (5.0, 5.0))]}

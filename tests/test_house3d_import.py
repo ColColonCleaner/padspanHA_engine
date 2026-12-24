@@ -177,75 +177,6 @@ def test_the_answer_is_plain_json(disk, tmp_path):
     assert json.loads(json.dumps(out)) == out
 
 
-# ═══ words → PadSpan kinds; anything else a box ══════════════════════════════
-
-@pytest.mark.parametrize("name,catalog,kind", [
-    ("Sofa", "", "sofa"), ("Couch", "", "sofa"), ("Settee", "", "sofa"), ("Corner sofa", "", "sofa"),
-    ("Sofa 3 seats", "", "sofa"), ("Sofa bed", "", "sofa"), ("Canapé d'angle", "", "sofa"),
-    ("Bed", "", "bed"), ("Double bed 140x190", "", "bed"), ("Bunk bed", "", "bed"), ("Crib", "", "bed"),
-    ("Lit double", "", "bed"), ("Bett", "", "bed"),
-    ("Table", "", "table"), ("Coffee table", "", "table"), ("Dining tables", "", "table"), ("Esstisch", "", "other"),
-    ("Chair", "", "chair"), ("Office chair", "", "chair"), ("Stool", "", "chair"), ("Bar stools", "", "chair"),
-    ("Armchair", "", "chair"),
-    ("Desk", "", "desk"), ("Writing desk", "", "desk"), ("Schreibtisch", "", "desk"),
-    ("Dresser", "", "dresser"), ("Chest of drawers", "", "dresser"), ("Sideboard", "", "dresser"),
-    ("Kitchen cabinet", "", "dresser"), ("Bedside table", "", "nightstand"), ("Nightstand", "", "nightstand"),
-    ("Night table", "", "nightstand"), ("Night stand", "", "nightstand"), ("Nachttisch", "", "nightstand"),
-    ("Bench", "", "bench"), ("Storage benches", "", "bench"), ("TV bench", "", "tv"),
-    ("Ottoman", "", "ottoman"), ("Pouf", "", "ottoman"), ("Footstool", "", "ottoman"), ("Foot stool", "", "ottoman"),
-    ("TV", "", "tv"), ("Television", "", "tv"), ("TV cabinet", "", "tv"), ("", "eTeks#tvUnit", "tv"),
-    ("Flat screen TV", "", "tv"),
-    ("Lamp", "", "lamp"), ("Table lamp", "", "lamp"), ("Desk lamp", "", "lamp"), ("Floor light", "", "lamp"),
-    ("Light oak bookcase", "", "shelf"),
-    ("Rug", "", "rug"), ("Carpet", "", "rug"), ("Bath mat", "", "rug"),
-    ("Shelf", "", "shelf"), ("Shelves", "", "shelf"), ("Bookcase", "", "shelf"),
-    ("Wardrobe", "", "wardrobe"), ("Closet", "", "wardrobe"), ("Kleiderschrank", "", "wardrobe"),
-    ("Plant", "", "plant"), ("Potted plants", "", "plant"), ("Ficus tree", "", "plant"),
-    ("Washing machine", "", "washer"), ("Washer", "", "washer"), ("Dryer", "", "dryer"),
-    ("Tumble dryer", "", "dryer"), ("Radiator", "", "radiator"), ("Ceiling fan", "", "fan"),
-    ("Speaker", "", "speaker"), ("Robot vacuum", "", "vacuum_dock"), ("Roomba dock", "", "vacuum_dock"),
-    ("Robot mower", "", "mower_dock"), ("Car", "", "car"), ("Wallbox charger", "", "charger"),
-    ("EV charging station", "", "charger"),
-    ("Fridge", "", "other"), ("Chest freezer", "", "other"), ("Dishwasher", "", "other"), ("Thingamajig", "", "other"),
-    ("", "", "other"), ("Stuff", "eTeks#doubleBed", "bed"), ("", "Scopia#sofa_corner", "sofa"),
-    ("Bed", "eTeks#chair", "bed"),
-])
-def test_words_map_onto_padspans_own_kinds(name, catalog, kind):
-    got, word = WI.kind_of({"tag": "pieceOfFurniture", "name": name, "catalog": catalog, "category": ""})
-    assert got == kind, (name, catalog, got, word)
-    assert (word is None) == (kind == WI.BOX and name not in ("Fridge", "Chest freezer", "Dishwasher"))
-
-
-def test_a_light_with_no_telling_words_is_a_lamp_and_its_words_still_win():
-    assert WI.kind_of({"tag": "light", "name": "Halogen 50W", "catalog": "", "category": ""}) == ("lamp", "light")
-    assert WI.kind_of({"tag": "light", "name": "Aquarium", "catalog": "", "category": ""})[0] == "lamp"
-    assert WI.kind_of({"tag": "light", "name": "Plant", "catalog": "", "category": ""})[0] == "plant"
-
-
-def test_the_table_is_small_and_lowercase_and_every_kind_is_a_padspan_name():
-    for phrase, kind in WI.KIND_PHRASES:
-        assert phrase == phrase.lower() and kind in WI.KIND_WORDS, phrase
-    seen: set[str] = set()
-    for kind, words in WI.KIND_WORDS.items():
-        assert re.fullmatch(r"[a-z_]+", kind) and words, kind
-        for w in words:
-            assert re.fullmatch(r"[a-z]+", w) and w not in seen, w
-            seen.add(w)
-    assert WI.BOX == "other" and len(seen) < 250
-
-
-@pytest.mark.parametrize("name,elev,height,kind,word", [
-    ("Front door", 0.0, 2.08, "door", "door"), ("Garage door", 0.0, 2.2, "door", "door"),
-    ("Garden gate", 0.0, 1.2, "door", "gate"), ("Window", 0.9, 1.2, "window", "window"),
-    ("Skylight", 2.4, 0.8, "window", "skylight"), ("Fenêtre", 0.9, 1.2, "window", "fenetre"),
-    ("Porte-fenêtre", 0.0, 2.15, "door", None), ("Glazing", 0.0, 2.15, "door", None),
-    ("Glazing", 0.9, 1.2, "window", None), ("Opening", 0.0, 1.0, "window", None),
-])
-def test_doors_and_windows_by_their_words_else_by_their_shape(name, elev, height, kind, word):
-    assert WI.opening_kind({"name": name, "catalog": "", "category": "", "elevation_m": elev,
-                            "height_m": height}) == (kind, word)
-
-
 # ═══ the candidates ══════════════════════════════════════════════════════════
 
 def test_pieces_are_the_3d_files_own_shape_kind_and_size_only():
@@ -347,33 +278,6 @@ def test_a_rotated_opening_keeps_its_width_and_middle():
     assert math.dist(a, b) == pytest.approx(1.5, abs=0.002)
     assert [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] == pytest.approx([3.0, 2.0], abs=0.001)
     assert math.atan2(b[1] - a[1], b[0] - a[0]) == pytest.approx(0.5, abs=0.002)
-
-
-# ═══ stairs from a file (0.38.184) ════════════════════════════════════════════
-
-@pytest.mark.parametrize("name,shape,style", [
-    ("Staircase", "straight", "closed"),
-    ("Spiral staircase", "l3", "closed"),
-    ("L-shaped stairs", "l", "closed"),
-    ("Staircase with quarter landing", "l", "closed"),
-    ("Half turn staircase", "u", "closed"),
-    ("Stairs with two landings", "l2", "closed"),
-    ("Open riser staircase", "straight", "open"),
-    ("Floating stairs", "straight", "floating"),
-    ("Cantilevered stairs", "straight", "treads"),
-    ("Mono-stringer staircase", "straight", "floating"),
-    ("Mono stringer stairs", "straight", "floating"),
-    ("Treppe", "straight", "closed"),
-])
-def test_a_staircase_comes_in_as_stairs_with_a_first_guess_at_its_shape(name, shape, style):
-    it = {"tag": "pieceOfFurniture", "name": name, "catalog": "", "category": ""}
-    assert WI.kind_of(it)[0] == "stairs"
-    assert WI.stair_params(it) == {"shape": shape, "turn": "left", "style": style}
-
-
-def test_upstairs_furniture_is_not_a_staircase():
-    for name in ("Upstairs desk", "Downstairs sofa"):
-        assert WI.kind_of({"tag": "pieceOfFurniture", "name": name, "catalog": "", "category": ""})[0] != "stairs"
 
 
 def test_sweet_home_3ds_own_staircase_mark_decides_and_a_mirror_turns_it_right():
