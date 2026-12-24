@@ -1007,6 +1007,7 @@ ws_settings:set_followed_removed
 ws_settings:set_positioning_algorithm
 ws_settings:set_tasmota
 ws_settings:set_toggle_entities
+ws_subzones:entities_remove
 ws_vacuum:fit
 ws_vacuum:footprint
 ws_vacuum:import_preview

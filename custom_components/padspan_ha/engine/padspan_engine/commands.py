@@ -49,6 +49,7 @@ from . import (  # noqa: F401
     ws_objects,
     ws_radios,
     ws_solver,
+    ws_subzones,
     ws_traceback,
     ws_tx_strength,
 )

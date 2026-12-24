@@ -66,9 +66,10 @@ ALLOWED: dict[tuple[str, str, str], tuple[str, str | None, str]] = {
     ("ws_settings.py", "ws_settings_set", "registry.async_update_entity"):
         (OWN, "_entry.platform != DOMAIN",
          "entity on/off settings: enables/disables only entities whose platform is padspan_ha"),
-    ("ws_subzones.py", "ws_subzone_remove", "registry.async_remove"):
-        (OWN, "async_get_entity_id(platform, DOMAIN",
-         "removing a sub-zone removes the sub-zone's own padspan_ha entities"),
+    # Removing a sub-zone removes the sub-zone's own padspan_ha entities. The engine's command subzone_remove names
+    # the sub-zone, and the bridge removes the two entities for the engine's request `subzone_entities_remove`.
+    # Phase 3 writes that handler, and its `registry.async_remove` gets its entry here then, as OWN, with the guard
+    # that finds each entity by PadSpan's own unique id: `async_get_entity_id(platform, DOMAIN`.
     # ── Services: change a light/switch state or send a message, nothing else
     ("emergency_test.py", "_switch", "services.async_call"):
         (OWN, "domain not in _SWITCHABLE", "Emergency test: turn_on/off of lights/switches the user picked"),

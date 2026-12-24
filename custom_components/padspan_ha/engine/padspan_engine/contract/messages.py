@@ -445,7 +445,13 @@ class Result:
 #                  for no area. The engine names the device and the area from its views, and the bridge writes the
 #                  device registry. The result is true. A result that is not ok holds the registry's reason in
 #                  `error`, and the command that asked refuses with it.
-BRIDGE_REQUESTS = ("guest_notify", "follow_alert", "rule_switch", "alert_move", "auto_backup", "device_area_set")
+#   subzone_entities_remove  the two entities of a sub-zone that the engine removed leave Home Assistant's entity
+#                  registry: `zone_id`, the sub-zone's id. The bridge makes a sub-zone's entities and knows their
+#                  unique ids, so it finds each one by its id and removes it. An entity that is not in the registry
+#                  is no fault. The result is true. A result that is not ok leaves the entities in Home Assistant,
+#                  and the command that asked still gives its result, because the sub-zone is gone from the store.
+BRIDGE_REQUESTS = ("guest_notify", "follow_alert", "rule_switch", "alert_move", "auto_backup", "device_area_set",
+                   "subzone_entities_remove")
 # How long the engine waits for a Result. After it, the act counts as not done.
 REQUEST_TIMEOUT_S = 10.0
 # How long the engine waits for the Result of `auto_backup`: the bridge reads stores and writes a file for it.

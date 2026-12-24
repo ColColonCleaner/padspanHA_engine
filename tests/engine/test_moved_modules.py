@@ -112,7 +112,7 @@ def test_a_legacy_module_is_in_one_place_only_and_each_engine_module_names_no_ha
     assert set(ONE_GATE_ON_EACH_SIDE) <= set(in_both), "the table of the gates names a module that is not on each side"
     assert in_both == ["espresense_mqtt", "house3d_library", "licence", "onboarding", "perf_sampler", "presence_coordinator", "private_ble_resolver", "settings_store",
                        "setup_checks", "snapshot_builder", "starter_house", "subzones", "util", "vacuum_run", "ws_adaptive", "ws_calibration", "ws_capture", "ws_common",
-                       "ws_devices", "ws_diagnostics", "ws_floorplan_import", "ws_guests", "ws_objects", "ws_radios", "ws_tx_strength"], "the list of the split modules with a file on each side changed: read each new one"
+                       "ws_devices", "ws_diagnostics", "ws_floorplan_import", "ws_guests", "ws_objects", "ws_radios", "ws_subzones", "ws_tx_strength"], "the list of the split modules with a file on each side changed: read each new one"
 
 
 def test_each_import_of_an_engine_module_names_a_file_of_the_engine_package() -> None:
