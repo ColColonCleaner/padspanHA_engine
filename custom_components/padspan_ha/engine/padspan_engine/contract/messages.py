@@ -163,7 +163,8 @@ class Resync:
 
     `reason` is one of RESYNC_REASONS. After `behind` and `epoch`, a new subscribe gives a snapshot. After
     `not_ready`, the engine has not made its stores yet, and the bridge subscribes again after the engine's start.
-    After `unknown_topic`, `bad_request` and `not_allowed`, a new subscribe gives the same answer, so the bridge
+    The engine gives the same reason for a topic whose state it could not make at that moment, and the bridge
+    subscribes again later. After `unknown_topic`, `bad_request` and `not_allowed`, a new subscribe gives the same answer, so the bridge
     sends none. `not_allowed` says that the stream's role may not read the topic.
     """
 

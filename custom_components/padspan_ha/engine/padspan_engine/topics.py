@@ -87,8 +87,84 @@ def _capture(engine: Engine, _role: str, _params: dict[str, Any]) -> Entities:
     return found
 
 
+DEVICES = "devices"
+DEVICE = "device:"
+OBJECTS = "objects"
+SNAPSHOT = "snapshot"
+ORDER = "order"
+_DEVICES_ENTITIES = "_devices_entities"
+
+
+def devices_entities(snap: dict[str, Any]) -> Entities:
+    """The screen's copy of the live snapshot (snapshot_builder.screen_copy) as entities. The legacy read
+    `live_snapshot` gave the whole object as `snapshot`, and a client makes that object again with `snapshot_of`.
+
+    - `device:<key>`: one device of `objects.list`, with each field that the legacy object had. A second device
+      with the same key gets the id `device:<key>#2`.
+    - `objects`: each other field of the `objects` part, such as the summary and the receivers' own beacons, and
+      `order`, the device entities' ids in the order of the legacy list.
+    - `snapshot`: each other top-level field, such as the radios, the map of each room's tags and the calibration
+      status.
+    """
+    found: Entities = {}
+    objects = snap.get(OBJECTS) if isinstance(snap.get(OBJECTS), dict) else {}
+    order: list[str] = []
+    for device in objects.get("list") or []:
+        if not isinstance(device, dict):
+            continue
+        key, number = f"{DEVICE}{device.get('key')}", 1
+        while key in found:
+            number += 1
+            key = f"{DEVICE}{device.get('key')}#{number}"
+        found[key] = device
+        order.append(key)
+    found[OBJECTS] = {**{name: value for name, value in objects.items() if name != "list"}, ORDER: order}
+    found[SNAPSHOT] = {name: value for name, value in snap.items() if name != OBJECTS}
+    return found
+
+
+def snapshot_of(entities: Entities) -> dict[str, Any]:
+    """The legacy `snapshot` object from the entities of the topic `devices`: what a client shows. A field with the
+    value null in the legacy object is not in an entity, so it is not in the result (streams.py)."""
+    objects = dict(entities.get(OBJECTS) or {})
+    order = objects.pop(ORDER, [])
+    return {**(entities.get(SNAPSHOT) or {}), OBJECTS: {**objects, "list": [entities[key] for key in order if key in entities]}}
+
+
+def _devices(engine: Engine, _role: str, _params: dict[str, Any]) -> Entities:
+    """Each device that the engine follows, with its room, its place and its signal, and the other parts of the
+    legacy read `live_snapshot`. The state is the engine's last screen copy, which the engine's process makes after
+    each poll of the solver while a stream of this topic is open. The function gives the same object until the next
+    copy, so the process knows with no comparison that a window has no change."""
+    from .snapshot_builder import SCREEN_COPY  # noqa: PLC0415 - the build's module is large, and a topic that no client reads needs none of it
+
+    held = engine.data.get(DOMAIN, {})
+    snap = held.get(SCREEN_COPY)
+    if not isinstance(snap, dict):
+        return {}
+    made = held.get(_DEVICES_ENTITIES)
+    if made is None or made[0] is not snap:
+        made = held[_DEVICES_ENTITIES] = (snap, devices_entities(snap))
+    return made[1]
+
+
+async def _prepare_devices(engine: Engine) -> None:
+    from .snapshot_builder import refresh_screen_copy  # noqa: PLC0415
+
+    await refresh_screen_copy(engine)
+
+
+def _release_devices(engine: Engine) -> None:
+    from .snapshot_builder import SCREEN_COPY  # noqa: PLC0415
+
+    held = engine.data.get(DOMAIN, {})
+    held.pop(SCREEN_COPY, None)
+    held.pop(_DEVICES_ENTITIES, None)
+
+
 TOPICS: dict[str, Callable[[Engine, str, dict[str, Any]], Entities]] = {
     "capture": _capture,
+    DEVICES: _devices,
     "lost_and_found": _lost_and_found,
     "maps": _maps,
     "movement": _movement,
@@ -96,7 +172,13 @@ TOPICS: dict[str, Callable[[Engine, str, dict[str, Any]], Entities]] = {
 # Each topic that only an administrator may read, by the topic table. The bridge checks the rule before it sends a
 # subscribe, and the engine checks it again, because a frame is no proof of the role.
 ADMINISTRATOR_ONLY = ("capture",)
-NOT_YET = ("status", "devices", "model", "calibration", "house3d", "settings", "guests", "occupancy", "setup")
+NOT_YET = ("status", "model", "calibration", "house3d", "settings", "guests", "occupancy", "setup")
+# A topic whose state the engine makes, and does not only read from a store. `PREPARE` makes the state: the process
+# awaits it before the first stream's snapshot, and after each poll of the solver while a stream of the topic is
+# open. `RELEASE` drops the state when the topic's last stream closes, so the engine makes nothing for a topic that
+# no client reads. The state function of such a topic gives the same object until the next `PREPARE`.
+PREPARE: dict[str, Callable[[Engine], Any]] = {DEVICES: _prepare_devices}
+RELEASE: dict[str, Callable[[Engine], None]] = {DEVICES: _release_devices}
 
 
 def state(engine: Engine, topic: str, role: str, params: dict[str, Any] | None = None) -> Entities:

@@ -4911,3 +4911,15 @@ async def screen_copy(engine: Engine) -> dict:
     except Exception:  # noqa: BLE001 — the full list goes instead
         _quiet_error("snapshot:ws_receiver_beacons")
     return snap
+
+
+# The last screen's copy, for each reader until the next one (the topic `devices`, topics.py).
+SCREEN_COPY = "screen_copy"
+
+
+async def refresh_screen_copy(engine: Engine) -> dict:
+    """Makes the screen's copy and keeps it as the engine's last one. Each call makes a new object, so a reader that
+    holds the last object knows by identity that nothing changed."""
+    snap = await screen_copy(engine)
+    engine.data.setdefault(DOMAIN, {})[SCREEN_COPY] = snap
+    return snap
