@@ -450,8 +450,13 @@ class Result:
 #                  unique ids, so it finds each one by its id and removes it. An entity that is not in the registry
 #                  is no fault. The result is true. A result that is not ok leaves the entities in Home Assistant,
 #                  and the command that asked still gives its result, because the sub-zone is gone from the store.
+#   alert_rooms_rename  a room has a new name, because its area in Home Assistant has one: `old` and `new`, the two
+#                  names. The bridge renames the room in each Follow alert's watched rooms, in its alert settings, by
+#                  the rule of area_rename.rename_in_alerts, and saves them. The result is the count of the alerts
+#                  that changed. It then sends the input `alert_rules` again. A result that is not ok stops the
+#                  rename at that store, as a save that failed stops it.
 BRIDGE_REQUESTS = ("guest_notify", "follow_alert", "rule_switch", "alert_move", "auto_backup", "device_area_set",
-                   "subzone_entities_remove")
+                   "subzone_entities_remove", "alert_rooms_rename")
 # How long the engine waits for a Result. After it, the act counts as not done.
 REQUEST_TIMEOUT_S = 10.0
 # How long the engine waits for the Result of `auto_backup`: the bridge reads stores and writes a file for it.

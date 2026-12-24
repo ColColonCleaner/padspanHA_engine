@@ -54,7 +54,8 @@ def test_each_command_that_the_conversion_adds_says_what_the_bridge_needs_for_it
     rows = json.loads(ADDED.read_text(encoding="utf-8"))["commands"]
     assert [(row["type"], row["sender"]) for row in rows] == [
         ("padspan_ha/calibration_points", "client"), ("padspan_ha/house3d_person_removed", "bridge"),
-        ("padspan_ha/house3d_person_renamed", "bridge")], "a new row: read it, and add it to this list"
+        ("padspan_ha/house3d_person_renamed", "bridge"), ("padspan_ha/area_renamed", "bridge")], \
+        "a new row: read it, and add it to this list"
     for row in rows:
         assert row["type"].startswith(commands.PREFIX) and row["type"] in commands.COMMANDS, row["type"]
         assert (row["side"], row["fate"]) == ("engine", "command") and row["class"] in ("read", "act"), row["type"]

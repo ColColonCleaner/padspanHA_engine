@@ -55,6 +55,24 @@
     "carries": "true when the setting atlas_3d_carries was written: what the person carried moved to the new id, or left because the new id has picks of its own"
    },
    "why": "The legacy listener of house3d_people.py moved a renamed person's figure in the 3D file, and what the person carried in the setting atlas_3d_carries, itself. Both are the engine's data, and the event is Home Assistant's. By the rule that data has one owner, the bridge keeps the listener and sends the renamed person to the engine through this command"
+  },
+  {
+   "type": "padspan_ha/area_renamed",
+   "sender": "bridge",
+   "when": "Home Assistant's event area_registry_updated with the action update, for an area whose name differs from the name that the bridge kept for its area id.",
+   "side": "engine",
+   "class": "act",
+   "fate": "command",
+   "module": "area_rename.py",
+   "fields": {
+    "old": {"kind": "text", "required": true, "holds": "the area's name before the change, which is the room's name in PadSpan's stores"},
+    "new": {"kind": "text", "required": true, "holds": "the area's name after the change"}
+   },
+   "result": {
+    "done": "false when the room keeps its old name: the new name is a room of PadSpan already, or the backup before the rename was not made",
+    "changed": "the count of the places that changed, by store. It is empty when PadSpan held nothing under the old name"
+   },
+   "why": "The legacy listener of area_rename.py renamed the room in each store itself when a person renamed its area in Home Assistant. Each of those stores but the Follow alerts' settings is the engine's, and the event is Home Assistant's. By the rule that data has one owner, the bridge keeps the listener and the names by area id, and sends each rename to the engine through this command"
   }
  ]
 }

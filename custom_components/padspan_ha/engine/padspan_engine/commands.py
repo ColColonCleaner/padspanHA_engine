@@ -36,6 +36,7 @@ from typing import Any
 # Each module of handlers registers its commands at its import. No such module imports this one: each takes
 # `command`, `CommandError` and `field_of` from command_registry.py, so the order of the imports decides nothing.
 from . import (  # noqa: F401
+    area_rename,
     house3d_people,
     setup_checks,
     snapshot_builder,
