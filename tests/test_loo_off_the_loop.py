@@ -5,6 +5,9 @@ points. Layout checks (fabric_health), the propagation grade
 (propagation_health), the system critics and the calibration page's model
 each asked for it on Home Assistant's event loop, which waits for nothing
 else meanwhile; the Health page asks every 30 s while it is open.
+
+The cases of the propagation grade and of the system critics, two commands that run in the engine, are in
+tests/engine/test_ws_diagnostics.py.
 """
 
 from __future__ import annotations
@@ -16,7 +19,7 @@ from typing import Any
 import pytest
 
 from custom_components.padspan_ha import calibration_store as cs
-from custom_components.padspan_ha import ws_calibration, ws_diagnostics, ws_fabric
+from custom_components.padspan_ha import ws_calibration, ws_fabric
 from custom_components.padspan_ha.const import DATA_CALIBRATION, DATA_SETTINGS, DOMAIN
 from tests.test_calibration_store import _loo_as_it_was, _make_store, _random_points
 
@@ -44,8 +47,7 @@ def _ask(handler: Any, hass: Any) -> dict:
     return out
 
 
-@pytest.mark.parametrize("handler", [ws_fabric.ws_fabric_health, ws_diagnostics.ws_propagation_health,
-                                     ws_diagnostics.ws_system_critics])
+@pytest.mark.parametrize("handler", [ws_fabric.ws_fabric_health])
 def test_each_health_check_compares_the_points_in_the_executor(handler: Any) -> None:
     hass, store, jobs = _house(_random_points(30, 21))
     _ask(handler, hass)

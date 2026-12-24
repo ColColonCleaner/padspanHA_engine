@@ -8,15 +8,14 @@ So the receiver that hears such a beacon loudest always sits in another room, an
 counted as a disagreement. Health then said that three correctly placed kiosks often point to the wrong room,
 the one that heard three other kiosks' beacons loudest at 3% agreement. Health names each receiver by its
 display name, the name it goes by everywhere in the panel, not by the scanner's own name with its address.
+
+The case of Health's names for a receiver, in the command `system_critics`, which runs in the engine, is in
+tests/engine/test_ws_diagnostics.py.
 """
 
 from __future__ import annotations
 
 import random
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
-
-import pytest
 
 from custom_components.padspan_ha import presence_coordinator as pc
 from custom_components.padspan_ha.receiver_beacons import receiver_beacon_key
@@ -46,28 +45,3 @@ def test_a_receiver_beacon_marks_no_receiver_down() -> None:
 def test_any_other_object_still_marks_the_receiver_down() -> None:
     coord = _walk("01")
     assert coord._scanner_reliability["k1"] < 0.8
-
-
-@pytest.mark.asyncio
-async def test_health_names_a_receiver_by_its_display_name() -> None:
-    """The scanner's own name holds its address. The critic and its row take the display name, and a
-    receiver with no display name falls back to its scanner name."""
-    from custom_components.padspan_ha.const import DOMAIN
-    from custom_components.padspan_ha.ws_diagnostics import ws_system_critics
-
-    radios = [{"source": "aa:bb", "display_name": "Kiosk - Office", "name": "AA:BB:CC:DD:EE:01"},
-              {"source": "cc:dd", "name": "Hall Proxy"}]
-    coord = SimpleNamespace(_scanner_reliability={"aa:bb": 0.5, "cc:dd": 0.65},
-                            _scanner_agree={"aa:bb": [0] * 12, "cc:dd": [1, 0] * 6})
-    hass = MagicMock()
-    hass.data = {DOMAIN: {"presence_coordinator": coord}}
-    conn = MagicMock()
-    with patch("custom_components.padspan_ha.snapshot_builder._live_snapshot",
-               AsyncMock(return_value={"ble": {"radios": radios}})):
-        await ws_system_critics(hass, conn, {"id": 1})
-    out = conn.send_result.call_args[0][1]
-    named = {c["go"]["source"]: c for c in out["critics"] if c["category"] == "scanner"}
-    assert named["aa:bb"]["severity"] == "critical"
-    assert "“Kiosk - Office”" in named["aa:bb"]["title"]
-    assert "AA:BB" not in named["aa:bb"]["title"]
-    assert "“Hall Proxy”" in named["cc:dd"]["title"] and named["cc:dd"]["severity"] == "warning"

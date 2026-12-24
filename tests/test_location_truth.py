@@ -10,6 +10,9 @@
 - The days: scored again while a reading can still be proven or taken back, kept a year, their rooms a month.
 - Adaptive learning counts only where PadSpan is right; a room with no checks is exactly as before.
 - The Overview's one thing to do is never a receiver.
+
+The case of the source of `geometry_critics`, which moved into the engine's ws_diagnostics.py, is in
+tests/engine/test_ws_diagnostics.py.
 """
 
 from __future__ import annotations
@@ -303,12 +306,6 @@ def test_one_finding_the_plan_first_then_the_points_then_the_room_and_never_a_re
     assert ask()["kind"] == "room" and ask()["room"] == "Den"
     days.clear()
     assert ask() is None
-
-
-def test_the_geometry_critics_name_no_receiver():
-    import inspect
-    src = inspect.getsource(ws_diagnostics.geometry_critics)
-    assert '"to": "receivers"' not in src and src.count("critics.append") == 5
 
 
 async def test_all_is_well_says_nothing_to_do(house):

@@ -190,6 +190,7 @@ from pathlib import Path  # noqa: E402
 
 from custom_components.padspan_ha import heldout as H  # noqa: E402
 from custom_components.padspan_ha import telemetry as T  # noqa: E402
+from tests.product_source import module_text  # noqa: E402
 
 _WWW = Path(H.__file__).resolve().parent / "www" / "padspan-ha"
 NEW_KEYS = ("positioning_pick_better", "positioning_unsure", "positioning_sensor_fusion")
@@ -256,9 +257,9 @@ def test_the_tabs_never_wait_for_a_held_out_run():
         assert c.heldout_cached()["age_s"] == 630            # stale: the old one now,
         assert c.hass.async_create_task.call_count == 2      # a new one behind it
         c.hass.async_create_task.call_args.args[0].close()
-    pkg = Path(H.__file__).parent
+    # The handler that reads the held-out score can sit in the engine's file of the same name (tests/product_source.py).
     for name in ("ws_calibration.py", "ws_diagnostics.py"):
-        src = (pkg / name).read_text(encoding="utf-8")
+        src = module_text(name)
         assert "heldout_cached()" in src and "await coord.async_heldout" not in src \
             and "await _pc.async_heldout" not in src
 

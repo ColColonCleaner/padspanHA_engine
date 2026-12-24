@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.product_source import module_text
+
 _ROOT = Path(__file__).resolve().parents[1]
 _PKG = _ROOT / "custom_components" / "padspan_ha"
 _WWW = _PKG / "www" / "padspan-ha"
@@ -33,7 +35,8 @@ def test_no_pointers_to_tabs_that_moved() -> None:
     assert "hint: _ss.STEP_ABOUT[s.step]" in panel
     assert "Maps tab" not in _read(_WWW / "views" / "calibration.js")
     assert "Maps \\u2192 Edit" not in _read(_PKG / "ws_fabric.py")
-    diag = _read(_PKG / "ws_diagnostics.py")
+    # The diagnostics' words: the engine's file holds the critics, the integration's file the bridge's handlers.
+    diag = module_text("ws_diagnostics.py")
     assert "(Maps tab)" not in diag and "Calibration \\u2192 Tune workflow" not in diag
     assert "with your phone in \\U0001f9ed Guided calibration." in diag   # the next step's own words (2026-11-21)
     settings = _read(_WWW / "views" / "settings.js")

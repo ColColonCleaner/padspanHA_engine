@@ -15,14 +15,15 @@ and the rooms — traced back when it was not — stayed at 10.7m x 8.8m against
 a floor actually measured at roughly 18.3m x 9.8m. Nothing in the fault list
 that already existed could ever have said so, because nothing compared rooms
 against the map's own measurement. This is that comparison.
+
+The cases of Health's critic, in the command `system_critics`, which runs in the engine, are in
+tests/engine/test_ws_diagnostics.py.
 """
 
 from __future__ import annotations
 
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
-
-import pytest
 
 from custom_components.padspan_ha import fabric_truth
 from custom_components.padspan_ha.const import (
@@ -78,40 +79,6 @@ def _hass_with(transforms: dict, maps: list[dict], geometry: dict):
     hass.data = {DOMAIN: {DATA_MODEL: mdl, DATA_MAPS: ms, DATA_FABRIC: fab,
                           DATA_SETTINGS: SimpleNamespace(data={"telemetry_enabled": True})}}
     return hass, mdl, ms
-
-
-@pytest.mark.asyncio
-async def test_the_health_critic_reports_the_mismatch() -> None:
-    from custom_components.padspan_ha.ws_diagnostics import ws_system_critics
-
-    maps = [_map("main_floor", "Main Floor")]
-    hass, _, _ = _hass_with({"main_floor": _transform(_MAP_W, _MAP_H)}, maps,
-                            {"kitchen": _room(_ROOM_W, _ROOM_H)})
-    conn = MagicMock()
-    await ws_system_critics(hass, conn, {"id": 1})
-
-    fp = [c for c in conn.send_result.call_args[0][1]["critics"]
-          if c["category"] == "room_footprint"]
-    assert len(fp) == 1, fp
-    assert fp[0]["severity"] == "warning"
-    assert "Main Floor" in fp[0]["title"]
-    assert "redraw" in fp[0]["action"].lower()
-
-
-@pytest.mark.asyncio
-async def test_oversized_is_reported_critical() -> None:
-    from custom_components.padspan_ha.ws_diagnostics import ws_system_critics
-
-    maps = [_map("main_floor", "Main Floor")]
-    hass, _, _ = _hass_with({"main_floor": _transform(6.0, 5.0)}, maps,
-                            {"kitchen": _room(10.0, 8.0)})
-    conn = MagicMock()
-    await ws_system_critics(hass, conn, {"id": 1})
-
-    fp = [c for c in conn.send_result.call_args[0][1]["critics"]
-          if c["category"] == "room_footprint"]
-    assert len(fp) == 1
-    assert fp[0]["severity"] == "critical"
 
 
 def test_the_usage_report_counts_it() -> None:

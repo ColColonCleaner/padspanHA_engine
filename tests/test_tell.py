@@ -54,6 +54,7 @@ from custom_components.padspan_ha import ws_companion, ws_occupancy
 from custom_components.padspan_ha import ws_settings as WS
 from custom_components.padspan_ha.const import DATA_SETTINGS, DOMAIN
 from custom_components.padspan_ha.settings_store import DEFAULT_SETTINGS
+from tests.product_source import module_text
 
 _ROOT = Path(__file__).resolve().parents[1]
 _CC = _ROOT / "custom_components" / "padspan_ha"
@@ -1219,8 +1220,9 @@ def test_switching_it_off_deletes_what_waits(house) -> None:
 def test_it_is_in_no_backup_of_padspans_no_setting_and_no_diagnostics(house) -> None:
     assert TL.STORE_KEY == "padspan_ha.tell"
     assert TL.STORE_KEY not in C._ALL_STORE_KEYS and TL.STORE_KEY not in C._DATA_KEY_MAP
+    # Each file that holds the module now: a split module has a file in the engine package too (tests/product_source.py).
     for name in ("ws_backup.py", "ws_common.py", "diagnostics.py", "ws_diagnostics.py", "telemetry.py", "addon_report.py"):
-        src = (_CC / name).read_text(encoding="utf-8")
+        src = module_text(name)
         assert "padspan_ha.tell" not in src and "_tell_store" not in src and "DATA_TELL" not in src, name
     assert not [k for k in DEFAULT_SETTINGS if k.startswith("tell_") and k not in ("tell_enabled", "tell_tts_entity", "tell_quiet")]
     # Home Assistant's "Download diagnostics", with a message waiting.

@@ -14,23 +14,22 @@ ones that really fire can be found. This file holds:
 - the ratchet: no new catch-all that discards its error without counting it;
 - where the counts go: an administrator's Diagnostics (with the error text)
   and the opt-in usage report (site names and numbers only).
+
+The case of the command `quiet_errors`, which runs in the engine, is in tests/engine/test_ws_diagnostics.py.
 """
 
 from __future__ import annotations
 
 import ast
-import asyncio
 import json
 import re
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import MagicMock
 
 import pytest
 
 from custom_components.padspan_ha import quiet_errors as Q
 from custom_components.padspan_ha import telemetry as T
-from custom_components.padspan_ha import ws_diagnostics as WD
 from tests.test_telemetry import _hass
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -193,20 +192,6 @@ def test_no_new_catch_all_discards_its_error_uncounted():
 
 
 # ── where the counts go ──────────────────────────────────────────────────────
-
-def test_diagnostics_gives_an_administrator_each_site_with_its_last_error(clock):
-    try:
-        raise ValueError("Kitchen has no floor")
-    except Exception:
-        Q.note("snapshot:areas")
-    Q.COUNTS["presence:poll_interval"] += 3
-    conn = MagicMock()
-    asyncio.run(WD.ws_quiet_errors(MagicMock(), conn, {"id": 4, "type": "padspan_ha/quiet_errors"}))
-    conn.send_result.assert_called_once_with(4, {"sites": [
-        {"site": "presence:poll_interval", "count": 3, "type": "", "text": "", "at": None},
-        {"site": "snapshot:areas", "count": 1, "type": "ValueError", "text": "Kitchen has no floor", "at": clock.t},
-    ]})
-
 
 def test_the_error_text_is_for_administrators_and_the_command_is_registered():
     tree = ast.parse((_CC / "ws_diagnostics.py").read_text(encoding="utf-8"))

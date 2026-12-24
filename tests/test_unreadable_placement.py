@@ -26,6 +26,9 @@ A record with neither scale says nothing, which is what an unmeasured map
 looks like and what the writer now leaves behind when a payload's scale is
 unusable. A record that names part of a placement it cannot deliver is
 corrupt, and corrupt is loud.
+
+The case of Health's critic, in the command `system_critics`, which runs in the engine, is in
+tests/engine/test_ws_diagnostics.py.
 """
 
 from __future__ import annotations
@@ -99,29 +102,6 @@ def _hass_with(transforms: dict, maps: list[dict]):
     hass.data = {DOMAIN: {DATA_MODEL: mdl, DATA_MAPS: ms, DATA_FABRIC: fab,
                           DATA_SETTINGS: SimpleNamespace(data={"telemetry_enabled": True})}}
     return hass, mdl, ms
-
-
-@pytest.mark.asyncio
-async def test_the_health_critic_says_the_placement_cannot_be_read() -> None:
-    """A fault with no numeric term in it renders a sentence with nothing in
-    the middle unless something names it — the B2 defect on a second fault
-    kind. Its own critic, because its cause and its repair are its own."""
-    from custom_components.padspan_ha.ws_diagnostics import ws_system_critics
-
-    maps = [_map("master", "Ground", is_master=True), _map("sub", "Annex", is_master=False)]
-    hass, _, _ = _hass_with({"master": {**_GOOD, "reference_measurements": [{"m": 1}]},
-                             "sub": {**_GOOD, "scale_x_m": None}}, maps)
-    conn = MagicMock()
-    await ws_system_critics(hass, conn, {"id": 1})
-    geo = [c for c in conn.send_result.call_args[0][1]["critics"]
-           if c["category"] == "map_geometry"]
-    assert len(geo) == 1, geo
-    # Said plainly to the owner, the record's own words kept for the expert
-    # (2026-11-21): either way, never a sentence with nothing in the middle.
-    assert "can't read where" in geo[0]["title"] and "damaged" in geo[0]["message"]
-    assert "not a placement" in geo[0]["detail"]
-    for k in ("message", "detail"):
-        assert "— ." not in geo[0][k], geo[0][k]
 
 
 def test_the_usage_report_counts_it() -> None:

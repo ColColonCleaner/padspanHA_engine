@@ -15,6 +15,9 @@ own eyes against a screenshot.
 The detector deliberately does NOT say which side is stale — it cannot
 know. It exists to make a person compare the two layouts over the photo,
 where the answer takes seconds.
+
+The case of Health's critic, in the command `system_critics`, which runs in the engine, is in
+tests/engine/test_ws_diagnostics.py.
 """
 
 from __future__ import annotations
@@ -22,8 +25,6 @@ from __future__ import annotations
 import copy
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
-
-import pytest
 
 from custom_components.padspan_ha import fabric_truth
 from custom_components.padspan_ha.const import (
@@ -73,32 +74,6 @@ _BOUNDS = {
     "garage": _poly([[0.6, 0.2], [0.9, 0.2], [0.9, 0.7], [0.6, 0.7]]),
     "hall": _poly([[0.45, 0.1], [0.55, 0.1], [0.55, 0.6], [0.45, 0.6]]),
 }
-
-
-@pytest.mark.asyncio
-async def test_the_health_critic_says_so() -> None:
-    from custom_components.padspan_ha.fabric_store import FabricStore
-    from custom_components.padspan_ha.ws_diagnostics import ws_system_critics
-
-    m = _map(copy.deepcopy(_BOUNDS))
-    mdl = _mdl([m])
-    fab = FabricStore.__new__(FabricStore)
-    fab.hass = MagicMock(); fab.store = AsyncMock()
-    fab.data = {"floors": {"main": {"committed": False, "committed_at": None,
-                                    "rooms": _fabric_from(_BOUNDS, mdl, m, scale=1 / 0.55)}},
-                "history": []}
-    mdl.fabric = fab
-    hass = MagicMock()
-    hass.data = {DOMAIN: {DATA_MODEL: mdl, DATA_MAPS: maps_store_with([m]), DATA_FABRIC: fab,
-                          DATA_SETTINGS: SimpleNamespace(data={})}}
-    conn = MagicMock()
-    await ws_system_critics(hass, conn, {"id": 1})
-    dv = [c for c in conn.send_result.call_args[0][1]["critics"]
-          if c["category"] == "room_divergence"]
-    assert len(dv) == 1
-    assert dv[0]["severity"] == "warning"
-    assert "Main Floor" in dv[0]["title"]
-    assert "Map placements" in dv[0]["action"]
 
 
 def test_the_usage_report_counts_it() -> None:
