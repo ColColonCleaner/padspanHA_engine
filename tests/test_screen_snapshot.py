@@ -7,6 +7,9 @@ On the owner's house about four screens poll every 5s, and each build blocks Hom
 0.4s. At the shared build's 2.0s limit, screens out of step each started a build of their own. A screen now takes a
 build up to 4.5s old, so it still gets one newer than its last, and the presence poll, which keeps the 2.0s limit and
 builds every few seconds, makes the builds that the screens read.
+
+The case that the screen copy asks for the screen's snapshot is in tests/engine/test_screen_snapshot.py. The case here
+keeps only the bridge's part: the connection gets a result.
 """
 
 from __future__ import annotations
@@ -37,15 +40,14 @@ def _builds(monkeypatch) -> list:
 
 
 async def test_the_panel_asks_for_the_screen_s_snapshot() -> None:
+    """The bridge's part: the connection gets the screen copy (snapshot_builder.screen_copy)."""
     hass = _hass(None)
-    asked = []
 
-    async def _screen(h):
-        asked.append(h)
+    async def _copy(_h):
         return {"objects": {"list": []}, "ble": {"advertisements": []}}
 
     conn = MagicMock()
-    with patch.object(SB, "_screen_snapshot", _screen), \
+    with patch.object(SB, "screen_copy", _copy), \
             patch("custom_components.padspan_ha.perf_sampler.note_snapshot_request", lambda h: None):
         await SB.ws_live_snapshot(hass, conn, {"id": 1})
-    assert asked == [hass] and conn.send_result.called
+    assert conn.send_result.called

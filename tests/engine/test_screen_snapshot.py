@@ -35,6 +35,19 @@ def _builds(monkeypatch) -> list:
     return made
 
 
+async def test_the_panel_asks_for_the_screen_s_snapshot(monkeypatch) -> None:
+    engine = _hass(None)
+    asked = []
+
+    async def _screen(h):
+        asked.append(h)
+        return {"objects": {"list": []}, "ble": {"advertisements": []}}
+
+    monkeypatch.setattr(SB, "_screen_snapshot", _screen)
+    await SB.screen_copy(engine)
+    assert asked == [engine]
+
+
 async def test_a_screen_takes_a_shared_build_under_4_5s_old(monkeypatch) -> None:
     made = _builds(monkeypatch)
     assert SB.SCREEN_SNAPSHOT_AGE_S == 4.5

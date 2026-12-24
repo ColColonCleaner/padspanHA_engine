@@ -8,16 +8,12 @@ gap, in the snapshot only (the vote, smoothing, gate and re-entry reset are
 unchanged). room_reason_attribute adds a "why this room" attribute to each
 area sensor. With both at their defaults the snapshot and the entity must be
 exactly what they were.
+
+The cases of the snapshot side (snapshot_builder.screen_copy) are in tests/engine/test_room_hold_and_reason.py.
 """
 
 from __future__ import annotations
 
-import asyncio
-import copy
-from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
-
-from custom_components.padspan_ha import snapshot_builder as sb
 from custom_components.padspan_ha.const import DATA_SETTINGS, DOMAIN
 from custom_components.padspan_ha.sensor import PadSpanAreaSensor
 from custom_components.padspan_ha.settings_store import DEFAULT_SETTINGS
@@ -74,55 +70,6 @@ def test_room_reason_reports_votes_and_gate():
     assert r["votes_won"] == 2 and r["votes_needed"] == 3 and r["vote_window"] == 5
     assert r["gate_active"] is True
     assert r["positioning"] == "computed:3_scanners"
-
-
-# ── the snapshot side ─────────────────────────────────────────────────────────
-
-def _run_snapshot(settings: dict, objects: list[dict], pc) -> dict:
-    st = SimpleNamespace(data=dict(settings))
-    hass = MagicMock()
-    hass.data = {DOMAIN: {DATA_SETTINGS: st, "presence_coordinator": pc}}
-    conn = MagicMock()
-    snap = {"objects": {"list": copy.deepcopy(objects)}, "ble": {"advertisements": [], "radios": []}}
-
-    async def _snap(_hass):
-        return snap
-
-    with patch.object(sb, "_live_snapshot", _snap), \
-         patch("custom_components.padspan_ha.perf_sampler.note_snapshot_request", lambda h: None):
-        asyncio.run(sb.ws_live_snapshot(hass, conn, {"id": 1}))
-    return conn.send_result.call_args[0][1]["snapshot"]
-
-
-def _pc_with_gap():
-    coord = _gap_coordinator()
-    coord.data = {}
-    return coord
-
-
-_OBJS = [{"key": K, "address": ADDR, "kind": "ble", "room": "", "age_s": 5.0}]
-
-
-def test_snapshot_unchanged_with_the_hold_off():
-    pc = _pc_with_gap()
-    off = _run_snapshot({}, _OBJS, pc)
-    zero = _run_snapshot({"hold_last_room_s": 0}, _OBJS, pc)
-    assert off["objects"] == zero["objects"]
-    o = off["objects"]["list"][0]
-    assert o["room"] == "" and "room_held" not in o
-
-
-def test_snapshot_holds_the_room_when_on():
-    pc = _pc_with_gap()
-    o = _run_snapshot({"hold_last_room_s": 120}, _OBJS, pc)["objects"]["list"][0]
-    assert o["room"] == "Kitchen" and o["room_held"] is True
-
-
-def test_snapshot_never_holds_an_away_device():
-    pc = _pc_with_gap()
-    objs = [dict(_OBJS[0], age_s=99999.0)]
-    o = _run_snapshot({"hold_last_room_s": 600}, objs, pc)["objects"]["list"][0]
-    assert o["room"] == "" and "room_held" not in o
 
 
 # ── the entity side ───────────────────────────────────────────────────────────

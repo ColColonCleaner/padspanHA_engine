@@ -21,11 +21,14 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
+from padspan_engine import snapshot_builder as SB
 from padspan_engine.calibration_store import CalibrationStore, train_in_executor
 from padspan_engine.const import DATA_CALIBRATION, DATA_SETTINGS, DOMAIN
 from padspan_engine.random_forest import RandomForestLocator
+from padspan_engine.ws_common import _DATA_SNAPSHOT_CACHE
 
 _SCANNERS = {"sc_a": (0.0, 0.0), "sc_b": (8.0, 0.0), "sc_c": (4.0, 6.0)}
 
@@ -288,3 +291,23 @@ async def test_switching_to_rf_or_the_retrain_button_is_not_held_by_the_gap() ->
     assert len(house.trainings) == 2
     await store._async_train_rf()                          # the retrain button
     assert len(house.trainings) == 3
+
+
+# ── What the panel is told ───────────────────────────────────────────────────
+
+async def _snapshot_calibration(house: _House) -> dict:
+    """screen_copy on an empty build in the cache, in the house of the calibration store."""
+    house.data[DOMAIN][_DATA_SNAPSHOT_CACHE] = (
+        time.monotonic(), {"objects": {"list": []}, "ble": {"advertisements": [], "radios": []}})
+    return await SB.screen_copy(house)
+
+
+async def test_the_snapshot_says_what_the_forest_is_doing() -> None:
+    for algorithm, want in (("knn", "not_used"), ("rf", "ready")):
+        house = _House(algorithm)
+        store = _store(house, 6)
+        store.rf_train_if_used()
+        await house.settle()
+        cs = (await _snapshot_calibration(house))["calibration_status"]
+        assert cs["rf_state"] == want, algorithm
+        assert cs["rf_trained"] is (algorithm == "rf")

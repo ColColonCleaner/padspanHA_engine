@@ -7,6 +7,9 @@ of the best-in-class roadmap, docs/BEST_IN_CLASS_ROADMAP.md).
 The one property that matters: this store NEVER evicts a record on its own
 (no age prune, no count cap) — that is the whole reason it exists instead
 of reusing movement_store.py's MovementStore, which has both.
+
+The cases of the start-up prune and of the record that the screen copy makes are in
+tests/engine/test_lost_and_found_store.py.
 """
 from __future__ import annotations
 
@@ -66,70 +69,3 @@ async def test_the_report_counts_each_restore_merge_and_the_records_it_kept():
     assert counters == {"lost_and_found_restore_merged": 1, "lost_and_found_restore_kept_current": 1}
     await store.async_merge({"ble:BAG": {"room": "Hall", "ts": 100.0}})
     assert counters == {"lost_and_found_restore_merged": 2, "lost_and_found_restore_kept_current": 1}
-
-
-async def test_a_record_for_someones_device_survives_the_startup_prune(tmp_path):
-    """The once-per-start prune judged records by whether the device was still
-    heard, so an HA-linked tag away for two days lost its record at restart.
-    Records are marked when made; only unmarked (pre-0.38.106 stranger)
-    records are judged."""
-    import time as _t
-    from unittest.mock import MagicMock
-    from tests.conftest import MockHass
-    from custom_components.padspan_ha.lost_and_found_store import LostAndFoundStore
-    lf = LostAndFoundStore(MockHass(tmp_path))
-    lf.store = MagicMock()
-    await lf.record("ble:AA:BB:CC:DD:EE:02", "Garage", label="Suitcase tag", seen_at=_t.time() - 2 * 86400)
-    lf.records["ble:AA:BB:CC:DD:EE:09"] = {"room": "Street", "ts": 1.0}     # an old stranger
-    from custom_components.padspan_ha.snapshot_builder import _prune_lost_and_found_strangers
-    from custom_components.padspan_ha.const import DOMAIN, DATA_DEVICE_REGISTRY, DATA_OBJECTS, DATA_SETTINGS
-    from types import SimpleNamespace
-    dev_reg = MagicMock(); dev_reg.get_label_by_key.return_value = None
-    dev_reg.get.return_value = None; dev_reg.resolve.return_value = None
-    obj_store = MagicMock(); obj_store.get_label.return_value = None
-    hass = SimpleNamespace(data={DOMAIN: {DATA_DEVICE_REGISTRY: dev_reg, DATA_OBJECTS: obj_store,
-                                          DATA_SETTINGS: SimpleNamespace(data={"followed_addrs": []})}})
-    _prune_lost_and_found_strangers(hass, lf, [])
-    assert list(lf.records) == ["ble:AA:BB:CC:DD:EE:02"]
-
-
-def test_a_followed_unlabelled_device_is_recorded():
-    """The Follow button needs no label; the snapshot passed identified=
-    obj_is_identified(obj) alone, so a followed device was never recorded."""
-    # Run (snapshot_builder.ws_live_snapshot, as test_room_hold_and_reason._run_snapshot runs it), where this test
-    # read one line of the snapshot builder as text before (T0389).
-    recorded: dict = {}
-
-    class _LF:
-        async def record(self, key, room, **kw):
-            recorded[key] = (room, kw.get("identified"))
-    lf = _LF()
-    gone = {"kind": "ble", "age_s": 3600.0, "room": "Garage"}
-    objects = [{**gone, "key": "ble:AA:BB:CC:DD:EE:01", "address": "aa:bb:cc:dd:ee:01"},   # followed, no label
-               {**gone, "key": "ble:AA:BB:CC:DD:EE:02", "address": "AA:BB:CC:DD:EE:02"}]   # nobody's
-    settings = {"followed_addrs": ["AA:BB:CC:DD:EE:01"], "away_timeout_m": 5}
-    snap = _run_with_lost_and_found(settings, objects, lf)
-    assert recorded == {"ble:AA:BB:CC:DD:EE:01": ("Garage", True), "ble:AA:BB:CC:DD:EE:02": ("Garage", False)}, recorded
-    assert all(o["room"] == "" and o["last_room"] == "Garage" for o in snap["objects"]["list"])
-
-
-def _run_with_lost_and_found(settings, objects, lf):
-    """test_room_hold_and_reason._run_snapshot, with a Lost & Found store in the house."""
-    import asyncio
-    import copy
-    from types import SimpleNamespace
-    from unittest.mock import MagicMock, patch
-    from custom_components.padspan_ha import snapshot_builder as sb
-    from custom_components.padspan_ha.const import DATA_LOST_AND_FOUND, DATA_SETTINGS, DOMAIN
-    hass = MagicMock()
-    hass.data = {DOMAIN: {DATA_SETTINGS: SimpleNamespace(data=dict(settings)), "presence_coordinator": None,
-                          DATA_LOST_AND_FOUND: lf}}
-    conn = MagicMock()
-    snap = {"objects": {"list": copy.deepcopy(objects)}, "ble": {"advertisements": [], "radios": []}}
-
-    async def _snap(_hass):
-        return snap
-    with patch.object(sb, "_live_snapshot", _snap), \
-         patch("custom_components.padspan_ha.perf_sampler.note_snapshot_request", lambda h: None):
-        asyncio.run(sb.ws_live_snapshot(hass, conn, {"id": 1}))
-    return conn.send_result.call_args[0][1]["snapshot"]

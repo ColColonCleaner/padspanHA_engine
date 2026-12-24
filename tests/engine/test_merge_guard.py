@@ -15,9 +15,11 @@ And through a real build: stored calibration comes out byte for byte the same.
 """
 
 from __future__ import annotations
+import time
 from types import SimpleNamespace
 
 import pytest
+from padspan_engine import snapshot_builder as SB
 from padspan_engine.const import (
     DATA_CALIBRATION,
     DATA_DEVICE_REGISTRY,
@@ -28,6 +30,13 @@ from padspan_engine.const import (
     DOMAIN,
 )
 from padspan_engine.merge_guard import MergeGuard
+from padspan_engine.ws_common import _DATA_SNAPSHOT_CACHE
+
+# The engine form of the legacy fixture `build`, its house and its advert are in test_merge_guard_part2.py, with the
+# engine's database that a build needs (its autouse fixture `_engine_database`). A fixture is found by its name in
+# this module, so each is imported under its own name.
+from tests.engine.test_merge_guard_part2 import _ad, _engine_database, build  # noqa: F401
+from tests.engine.test_merge_guard_part2 import _hass as _build_house
 
 # All with bit 0x02 set, the test D3 and D4 still use today.
 A, B, C = "DA:00:00:00:00:01", "DA:00:00:00:00:02", "DA:00:00:00:00:03"
@@ -143,3 +152,13 @@ def test_until_the_stores_have_loaded_nothing_is_merged(missing) -> None:
     hass = _hass()
     del hass.data[DOMAIN][missing]
     assert MergeGuard(hass)({"key": f"ble:{A}", "address": A}) is True
+
+
+# ── Through a real build: the screen copy (snapshot_builder.screen_copy) ────
+
+async def test_the_panel_gets_the_adverts_decoded(build) -> None:  # noqa: F811 — the fixture imported above
+    hass = _build_house(labels={f"ble:{A}": "Keys"})
+    snap, _objs = await build(hass, [_ad(A, name=A)], screen=False)
+    hass.data[DOMAIN][_DATA_SNAPSHOT_CACHE] = (time.monotonic(), snap)
+    sent = await SB.screen_copy(hass)
+    assert sent["ble"]["advertisements"][0]["_xref"]["user_label"] == "Keys"

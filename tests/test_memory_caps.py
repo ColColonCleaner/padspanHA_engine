@@ -9,6 +9,9 @@ unidentified, 214 heard in the last 10 s — and every one went through the
 full per-object pipeline every poll, Core CPU 3.6% -> 13.9%. Alongside: an
 ID cache that thrashed past ~1,000 devices and gave each stranger a new ID
 every build, which Lost & Found read as a new departure and kept forever.
+
+The cases of the start-up prune of Lost and Found (snapshot_builder._prune_lost_and_found_strangers) are in
+tests/engine/test_memory_caps.py.
 """
 
 from __future__ import annotations
@@ -34,10 +37,7 @@ from custom_components.padspan_ha.presence_coordinator import (
     is_background_object,
 )
 from custom_components.padspan_ha.settings_store import DEFAULT_SETTINGS
-from custom_components.padspan_ha.snapshot_builder import (
-    _prune_lost_and_found_strangers,
-    cap_object_history,
-)
+from custom_components.padspan_ha.snapshot_builder import cap_object_history
 from tests.test_poll_level import ble_object, make_coordinator, run_poll, snapshot
 
 OLD = _BACKGROUND_AGE_S + 240.0
@@ -172,39 +172,6 @@ class TestLostAndFoundKeepsOnlySomeonesObjects:
         lf = _lf()
         await lf.record("ble:" + _mac(1), "Garage", label="Keys", identified=True)
         assert lf.records["ble:" + _mac(1)]["room"] == "Garage"
-
-    def test_the_strangers_older_versions_kept_are_cleared_once(self):
-        lf = _lf()
-        keys = {n: "ble:" + _mac(n) for n in range(1, 7)}
-        lf.records = {k: {"room": "Hall", "ts": 1.0, "padspan_id": f"ps_{n:012x}"} for n, k in keys.items()}
-        lf.records["ibeacon:u:1:2"] = {"room": "Hall", "ts": 1.0}
-        lf.records["irk:abc"] = {"room": "Hall", "ts": 1.0}
-        obj_store = MagicMock()
-        obj_store.get_label.side_effect = lambda mac: "Keys" if mac == _mac(1) else None
-        dev_reg = MagicMock()
-        dev_reg.get_label_by_key.side_effect = lambda k: "Bag" if k == keys[2] else None
-        dev_reg.get.side_effect = lambda pid: {"label": None} if pid == f"ps_{3:012x}" else None
-        dev_reg.resolve.return_value = None
-        hass = _hass({"followed_addrs": [_mac(4)]})
-        hass.data[DOMAIN]["object_store"] = obj_store
-        from custom_components.padspan_ha.const import DATA_DEVICE_REGISTRY, DATA_OBJECTS
-        hass.data[DOMAIN][DATA_OBJECTS] = obj_store
-        hass.data[DOMAIN][DATA_DEVICE_REGISTRY] = dev_reg
-        live = [ble_object(keys[5], _mac(5), identified=True)]
-        _prune_lost_and_found_strangers(hass, lf, live)
-        # 1 labelled, 2 registry label, 3 registered, 4 followed, 5 identified
-        # in the list now; 6 nobody's. Non-MAC keys are never touched.
-        assert set(lf.records) == {keys[n] for n in range(1, 6)} | {"ibeacon:u:1:2", "irk:abc"}
-        _prune_lost_and_found_strangers(hass, lf, [])       # once per start
-        lf.records[keys[6]] = {"room": "Hall", "ts": 1.0}
-        _prune_lost_and_found_strangers(hass, lf, [])
-        assert keys[6] in lf.records
-
-    def test_waits_for_the_label_stores(self):
-        lf = _lf()
-        lf.records = {"ble:" + _mac(1): {"room": "Hall", "ts": 1.0}}
-        _prune_lost_and_found_strangers(_hass(), lf, [])
-        assert lf.records
 
 
 class TestLowMemoryMode:

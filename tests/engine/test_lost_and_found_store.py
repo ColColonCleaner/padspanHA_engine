@@ -10,11 +10,19 @@ of reusing movement_store.py's MovementStore, which has both.
 """
 from __future__ import annotations
 
+import copy
+import time
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from padspan_engine import snapshot_builder as SB
+from padspan_engine.const import DATA_DEVICE_REGISTRY, DATA_LOST_AND_FOUND, DATA_OBJECTS, DATA_SETTINGS, DOMAIN
+from padspan_engine.context import Engine
 from padspan_engine.lost_and_found_store import LostAndFoundStore
+from padspan_engine.storage import db, stored
+from padspan_engine.ws_common import _DATA_SNAPSHOT_CACHE
 
 
 def _make_store() -> LostAndFoundStore:
@@ -176,3 +184,64 @@ async def test_a_restored_record_with_a_bad_time_is_skipped_not_the_whole_merge(
                              "ble:WALLET": {"room": "Bedroom", "ts": 100.0}})
     assert {k: v["room"] for k, v in store.get_all().items()} == {"ble:TAG": "Garage", "ble:WALLET": "Bedroom"}
     store.store.async_save.assert_awaited_once()
+
+
+# ── The screen copy's prune and record (snapshot_builder.screen_copy) ────────
+
+@pytest.fixture
+def database(tmp_path):
+    connection = db.open_database(tmp_path / "data" / db.DATABASE_NAME)
+    yield connection
+    stored.Store.waiting.clear()
+    connection.close()
+
+
+async def test_a_record_for_someones_device_survives_the_startup_prune(database, tmp_path):
+    """The once-per-start prune judged records by whether the device was still
+    heard, so an HA-linked tag away for two days lost its record at restart.
+    Records are marked when made; only unmarked (pre-0.38.106 stranger)
+    records are judged."""
+    lf = LostAndFoundStore(Engine(database=database, data_dir=tmp_path / "data"))
+    await lf.record("ble:02:00:00:5A:5A:02", "Garage", label="Suitcase tag", seen_at=time.time() - 2 * 86400)
+    lf.records["ble:02:00:00:5A:5A:09"] = {"room": "Street", "ts": 1.0}     # an old stranger
+    dev_reg = MagicMock()
+    dev_reg.get_label_by_key.return_value = None
+    dev_reg.get.return_value = None
+    dev_reg.resolve.return_value = None
+    obj_store = MagicMock()
+    obj_store.get_label.return_value = None
+    engine = SimpleNamespace(data={DOMAIN: {DATA_DEVICE_REGISTRY: dev_reg, DATA_OBJECTS: obj_store,
+                                            DATA_SETTINGS: SimpleNamespace(data={"followed_addrs": []})}})
+    SB._prune_lost_and_found_strangers(engine, lf, [])
+    assert list(lf.records) == ["ble:02:00:00:5A:5A:02"]
+
+
+class _RecordingLostAndFound:
+    """A Lost and Found store that keeps each record call's room and its `identified` argument."""
+
+    def __init__(self) -> None:
+        self.recorded: dict[str, tuple[str, bool | None]] = {}
+
+    async def record(self, key, room, **kw):
+        self.recorded[key] = (room, kw.get("identified"))
+
+
+async def _screen_copy_with_lost_and_found(settings: dict, objects: list[dict], lf) -> dict:
+    """screen_copy on a build of `objects` in the cache, with the settings and a Lost and Found store, and no solver."""
+    build = {"objects": {"list": copy.deepcopy(objects)}, "ble": {"advertisements": [], "radios": []}}
+    engine = SimpleNamespace(data={DOMAIN: {DATA_SETTINGS: SimpleNamespace(data=dict(settings)), "presence_coordinator": None,
+                                            DATA_LOST_AND_FOUND: lf, _DATA_SNAPSHOT_CACHE: (time.monotonic(), build)}})
+    return await SB.screen_copy(engine)
+
+
+async def test_a_followed_unlabelled_device_is_recorded():
+    """The Follow button needs no label; the snapshot passed identified=
+    obj_is_identified(obj) alone, so a followed device was never recorded."""
+    lf = _RecordingLostAndFound()
+    gone = {"kind": "ble", "age_s": 3600.0, "room": "Garage"}
+    objects = [{**gone, "key": "ble:02:00:00:5A:5A:01", "address": "02:00:00:5a:5a:01"},   # followed, no label
+               {**gone, "key": "ble:02:00:00:5A:5A:02", "address": "02:00:00:5A:5A:02"}]   # nobody's
+    settings = {"followed_addrs": ["02:00:00:5A:5A:01"], "away_timeout_m": 5}
+    snap = await _screen_copy_with_lost_and_found(settings, objects, lf)
+    assert lf.recorded == {"ble:02:00:00:5A:5A:01": ("Garage", True), "ble:02:00:00:5A:5A:02": ("Garage", False)}, lf.recorded
+    assert all(o["room"] == "" and o["last_room"] == "Garage" for o in snap["objects"]["list"])

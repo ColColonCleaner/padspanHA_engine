@@ -12,6 +12,8 @@ The device identifiers: an entity already on a device stays on it, under an id
 that device holds, so no new id joins it and no empty duplicate is made.
 
 And through a real build: stored calibration comes out byte for byte the same.
+
+The case that the screen copy decodes the adverts (snapshot_builder.screen_copy) is in tests/engine/test_merge_guard.py.
 """
 
 from __future__ import annotations
@@ -19,7 +21,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -145,21 +146,6 @@ async def test_the_merge_test_itself_hasnt_changed(build) -> None:
     assert set(objs) == {f"ble:{a}", f"ble:{b}"}
     src = (Path(SB.__file__)).read_text(encoding="utf-8")
     assert src.count("is_random = bool(first_octet & 0x02)") == 5
-
-
-async def test_the_panel_gets_the_adverts_decoded(build) -> None:
-    hass = _hass(labels={f"ble:{A}": "Keys"})
-    snap, _objs = await build(hass, [_ad(A, name=A)], screen=False)
-    conn = MagicMock()
-
-    async def _snap(_h):
-        return snap
-
-    with patch.object(SB, "_live_snapshot", _snap), \
-            patch("custom_components.padspan_ha.perf_sampler.note_snapshot_request", lambda h: None):
-        await SB.ws_live_snapshot(hass, conn, {"id": 1})
-    sent = conn.send_result.call_args[0][1]["snapshot"]
-    assert sent["ble"]["advertisements"][0]["_xref"]["user_label"] == "Keys"
 
 
 def test_no_store_that_holds_calibration_or_identity_was_changed_by_this_work() -> None:

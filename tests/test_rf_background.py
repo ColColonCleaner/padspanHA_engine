@@ -14,6 +14,9 @@ forest is only marked out of date; with "rf" it trains in the background, one
 at a time with at most one more queued, and the coordinator matches
 calibration points until it is trained. The retrain button still trains and
 answers, whatever the setting.
+
+The case of what the screen copy says of the forest (snapshot_builder.screen_copy) is in
+tests/engine/test_rf_background.py.
 """
 
 from __future__ import annotations
@@ -28,7 +31,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from custom_components.padspan_ha import snapshot_builder as SB
 from custom_components.padspan_ha import ws_calibration as WC
 from custom_components.padspan_ha import ws_settings as WS
 from custom_components.padspan_ha.calibration_store import CalibrationStore, train_in_executor
@@ -232,32 +234,3 @@ async def test_the_health_check_with_rf_training_ready_and_too_few_points() -> N
     await few.settle()
     check = await _fabric_rf_check(few)
     assert (check["ok"], check["value"]) == (False, "not trained")
-
-
-def _snapshot_calibration(house: _House) -> dict:
-    hass = MagicMock()
-    hass.data = house.data
-    conn = MagicMock()
-    snap = {"objects": {"list": []}, "ble": {"advertisements": [], "radios": []}}
-
-    async def _snap(_hass):
-        return snap
-
-    async def _run():
-        with patch.object(SB, "_live_snapshot", _snap), \
-             patch("custom_components.padspan_ha.perf_sampler.note_snapshot_request", lambda h: None):
-            await SB.ws_live_snapshot(hass, conn, {"id": 1})
-    return _run, conn
-
-
-async def test_the_snapshot_says_what_the_forest_is_doing() -> None:
-    for algorithm, want in (("knn", "not_used"), ("rf", "ready")):
-        house = _House(algorithm)
-        store = _store(house, 6)
-        store.rf_train_if_used()
-        await house.settle()
-        run, conn = _snapshot_calibration(house)
-        await run()
-        cs = conn.send_result.call_args.args[1]["snapshot"]["calibration_status"]
-        assert cs["rf_state"] == want, algorithm
-        assert cs["rf_trained"] is (algorithm == "rf")
