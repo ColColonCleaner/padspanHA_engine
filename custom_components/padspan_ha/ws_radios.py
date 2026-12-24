@@ -5,33 +5,30 @@
 """Websocket handlers for scanner (radio) management.
 
 Split out of websocket.py; registration stays there.
+
+The engine's file of the same name (engine/padspan_engine/ws_radios.py) holds the body of `scanner_offset_set`,
+`radio_lost_set`, `radio_disabled_set` and `radio_reset`. Each of their handlers here keeps its schema and its access
+rule, and forwards the command to the engine. `radio_area_set` stays here: it writes an area into Home Assistant's
+device registry. `radio_audit` stays here too: it reads a device's hardware version and the ESPHome config entries,
+which the engine's views of Home Assistant do not hold.
 """
 
 from __future__ import annotations
 
-import logging
 import voluptuous as vol
 from typing import Any
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry, device_registry
-from homeassistant.util import dt as dt_util
 from .const import (
     refusal,
-    NOT_LOADED_MESSAGE,
     DOMAIN,
-    DATA_SETTINGS,
-    DATA_MAPS,
     DATA_MODEL,
-    DATA_ADAPTIVE,
 )
-from .bluetooth_live import get_bluetooth_live
-from .ws_calibration import _get_cal_store
+from .engine_forward import forward
 from .ws_common import admin_if_enhanced_security, _invalidate_snapshot_cache, RadioDeviceIndex, finite_float, id_text
 from .util import ha_device_config_entries
 from .quiet_errors import note as _quiet_error
-
-_LOGGER = logging.getLogger(__name__)
 
 
 @websocket_api.websocket_command({
@@ -43,20 +40,7 @@ _LOGGER = logging.getLogger(__name__)
 @admin_if_enhanced_security
 async def ws_scanner_offset_set(hass: HomeAssistant, connection, msg) -> None:
     """Set (or clear) the RSSI calibration offset for a single Bluetooth scanner."""
-    source = str(msg.get("source", "")).strip()
-    if not source:
-        connection.send_error(msg["id"], "invalid_source", "Pick a receiver first.")
-        return
-    offset = max(-50.0, min(50.0, float(msg.get("offset_db", 0.0))))
-    st = hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
-    if st:
-        offsets: dict[str, float] = dict(st.data.get("scanner_offsets") or {})
-        if offset == 0.0:
-            offsets.pop(source, None)   # zero = no offset, clean up
-        else:
-            offsets[source] = round(offset, 1)
-        await st.async_set(scanner_offsets=offsets)
-    connection.send_result(msg["id"], {"source": source, "offset_db": offset})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -140,22 +124,7 @@ async def ws_radio_area_set(hass: HomeAssistant, connection, msg) -> None:
 @admin_if_enhanced_security
 async def ws_radio_lost_set(hass: HomeAssistant, connection, msg) -> None:
     """Mark or unmark a BLE radio as 'lost' (excluded from location math)."""
-    source = str(msg.get("source") or "").strip()
-    lost = bool(msg.get("lost", True))
-    if not source:
-        connection.send_error(msg["id"], "invalid_source", "Pick a receiver first.")
-        return
-    st = hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
-    if not st:
-        connection.send_error(msg["id"], "no_settings", NOT_LOADED_MESSAGE)
-        return
-    lost_radios = dict(st.data.get("lost_radios", {}))
-    if lost:
-        lost_radios[source] = {"marked_at": dt_util.utcnow().isoformat()}
-    else:
-        lost_radios.pop(source, None)
-    await st.async_set(lost_radios=lost_radios)
-    connection.send_result(msg["id"], {"ok": True, "source": source, "lost": lost})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -169,22 +138,7 @@ async def ws_radio_lost_set(hass: HomeAssistant, connection, msg) -> None:
 @admin_if_enhanced_security
 async def ws_radio_disabled_set(hass: HomeAssistant, connection, msg) -> None:
     """Mark or unmark a BLE radio as 'disabled' (intentionally excluded from location math)."""
-    source = str(msg.get("source") or "").strip()
-    disabled = bool(msg.get("disabled", True))
-    if not source:
-        connection.send_error(msg["id"], "invalid_source", "Pick a receiver first.")
-        return
-    st = hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
-    if not st:
-        connection.send_error(msg["id"], "no_settings", NOT_LOADED_MESSAGE)
-        return
-    disabled_radios = dict(st.data.get("disabled_radios", {}))
-    if disabled:
-        disabled_radios[source] = {"marked_at": dt_util.utcnow().isoformat()}
-    else:
-        disabled_radios.pop(source, None)
-    await st.async_set(disabled_radios=disabled_radios)
-    connection.send_result(msg["id"], {"ok": True, "source": source, "disabled": disabled})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -206,72 +160,7 @@ async def ws_radio_reset(hass: HomeAssistant, connection, msg) -> None:
       5. Presence coordinator: clears Kalman/EMA smoothing state
       6. Bluetooth live: clears advertisement cache entries from this scanner
     """
-    source = str(msg.get("source") or "").strip()
-    if not source:
-        connection.send_error(msg["id"], "invalid_source", "Pick a receiver first.")
-        return
-
-    summary: dict = {}
-
-    # 1. Settings — pop from scanner_offsets, lost_radios, disabled_radios
-    st = hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
-    if st:
-        offsets = dict(st.data.get("scanner_offsets") or {})
-        lost = dict(st.data.get("lost_radios") or {})
-        disabled = dict(st.data.get("disabled_radios") or {})
-        had_offset = source in offsets
-        had_lost = source in lost
-        had_disabled = source in disabled
-        offsets.pop(source, None)
-        lost.pop(source, None)
-        disabled.pop(source, None)
-        await st.async_set(
-            scanner_offsets=offsets,
-            lost_radios=lost,
-            disabled_radios=disabled,
-        )
-        summary["settings"] = {
-            "offset_cleared": had_offset,
-            "lost_cleared": had_lost,
-            "disabled_cleared": had_disabled,
-        }
-
-    # 2. Maps — remove receiver placements
-    ms = hass.data.get(DOMAIN, {}).get(DATA_MAPS)
-    if ms:
-        receivers_removed = await ms.async_remove_receiver_by_source(source)
-        summary["maps"] = {"receivers_removed": receivers_removed}
-
-    # 3. Calibration — remove scanner readings + prune empty points
-    try:
-        cal = await _get_cal_store(hass)
-        cal_result = await cal.async_remove_scanner(source)
-        summary["calibration"] = cal_result
-    except Exception as err:
-        _LOGGER.warning("Radio reset: calibration cleanup failed: %s", err)
-
-    # 4. Adaptive — remove room fingerprints
-    ad = hass.data.get(DOMAIN, {}).get(DATA_ADAPTIVE)
-    if ad:
-        ad_removed = await ad.async_remove_scanner(source)
-        summary["adaptive"] = {"room_pairs_removed": ad_removed}
-
-    # 5. Presence coordinator — clear Kalman smoothing state
-    # The presence coordinator: the config holder ('coordinator') has no
-    # clear_scanner, so a Radio Reset never cleared the scanner's smoothing.
-    coord = hass.data.get(DOMAIN, {}).get("presence_coordinator")
-    if coord and hasattr(coord, "clear_scanner"):
-        pc_cleared = coord.clear_scanner(source)
-        summary["presence"] = {"devices_cleared": pc_cleared}
-
-    # 6. Bluetooth live — clear advertisement cache
-    bl = get_bluetooth_live(hass)
-    if bl:
-        bl_cleared = bl.clear_scanner(source)
-        summary["bluetooth"] = {"addresses_cleared": bl_cleared}
-
-    _LOGGER.info("Radio reset complete for source=%s: %s", source, summary)
-    connection.send_result(msg["id"], {"ok": True, "source": source, "summary": summary})
+    await forward(hass, connection, msg)
 
 
 def live_radios(hass: HomeAssistant) -> list[dict[str, Any]]:

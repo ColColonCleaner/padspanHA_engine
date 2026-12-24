@@ -110,5 +110,6 @@ from . import (  # noqa: E402, F401
     ws_diagnostics,
     ws_guests,
     ws_objects,
+    ws_radios,
     ws_tx_strength,
 )
