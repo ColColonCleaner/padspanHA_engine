@@ -16,3 +16,14 @@ async def forward(hass: Any, connection: Any, msg: dict[str, Any]) -> None:
     body. Phase 3 writes the body of this function.
     """
     raise NotImplementedError("The forward of a command to PadSpan's engine is not written yet.")
+
+
+async def send(hass: Any, name: str, data: dict[str, Any]) -> Any:
+    """Sends a command of the bridge's own to PadSpan's engine, and gives the engine's reply.
+
+    A bridge feature sends data that the engine owns this way, such as a person whom Home Assistant's entity registry
+    reports as deleted (house3d_people.py). No client sent the command, so no connection gets the reply. A command
+    that only the bridge sends has no websocket handler, and tools/conversion/tables/commands-added.json names each
+    one. Phase 3 writes the body of this function.
+    """
+    raise NotImplementedError("The send of a bridge command to PadSpan's engine is not written yet.")

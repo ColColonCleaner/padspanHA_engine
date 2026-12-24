@@ -1,8 +1,9 @@
 {
- "about": "Each websocket command that the conversion adds: a command that the legacy build does not have, written by hand. commands.json holds each legacy command, from the legacy handlers. A command is here when a rule of CONVERSION_PLAN.md needs one that the legacy build lacks, and each row says why. The engine's handler of a row exists from Phase 2 on (tests/engine/test_commands.py holds each served command to one of the two tables). Phase 3 writes the bridge's handler from the row: the schema from `fields`, the access rule from `admin`, and the forward to the engine. `admin` takes the words of commands.json: `never`, `always` or `with Enhanced security`.",
+ "about": "Each command that the conversion adds: a command that the legacy build does not have, written by hand. commands.json holds each legacy command, from the legacy handlers. A command is here when a rule of CONVERSION_PLAN.md needs one that the legacy build lacks, and each row says why. The engine's handler of a row exists from Phase 2 on (tests/engine/test_commands.py holds each served command to one of the two tables). `sender` says who sends the command. For `client`, a screen sends it through a websocket handler, and Phase 3 writes that handler from the row: the schema from `fields`, the access rule from `admin`, and the forward to the engine. `admin` takes the words of commands.json: `never`, `always` or `with Enhanced security`. For `bridge`, only the bridge sends the command, with `send` of engine_forward.py, when the thing that `when` names happens in Home Assistant. Such a command gets no websocket handler, so no client can send it, and its row has no `admin`.",
  "commands": [
   {
    "type": "padspan_ha/calibration_points",
+   "sender": "client",
    "side": "engine",
    "class": "read",
    "fate": "command",
@@ -19,6 +20,41 @@
     "revision": "the calibration store's number that goes up at each change of the points. The topic calibration holds it as points_revision"
    },
    "why": "The legacy read calibration_get gave each calibration point in one reply, and the topic calibration replaces that read. Section 6 gives bulk data to a paged command, never to a topic, so the points come through this command. Its access rule is the legacy read's: each user"
+  },
+  {
+   "type": "padspan_ha/house3d_person_removed",
+   "sender": "bridge",
+   "when": "Home Assistant's event entity_registry_updated with the action remove, for an entity id that starts with person.",
+   "side": "engine",
+   "class": "act",
+   "fate": "command",
+   "module": "house3d_people.py",
+   "fields": {
+    "entity_id": {"kind": "text", "required": true, "holds": "the entity id of the person whom Home Assistant removed"}
+   },
+   "result": {
+    "figure": "true when the person's figure left the 3D file",
+    "carries": "true when what the person carried left the setting atlas_3d_carries"
+   },
+   "why": "The legacy listener of house3d_people.py wrote the 3D file and the setting atlas_3d_carries itself when Home Assistant removed a person. Both are the engine's data, and the event is Home Assistant's. By the rule that data has one owner, the bridge keeps the listener and sends the removed person to the engine through this command"
+  },
+  {
+   "type": "padspan_ha/house3d_person_renamed",
+   "sender": "bridge",
+   "when": "Home Assistant's event entity_registry_updated with the action update, an entity id and another old entity id, both of which start with person.",
+   "side": "engine",
+   "class": "act",
+   "fate": "command",
+   "module": "house3d_people.py",
+   "fields": {
+    "old_entity_id": {"kind": "text", "required": true, "holds": "the person's entity id before the change"},
+    "entity_id": {"kind": "text", "required": true, "holds": "the person's entity id after the change"}
+   },
+   "result": {
+    "figure": "true when the person's figure moved to the new id in the 3D file",
+    "carries": "true when the setting atlas_3d_carries was written: what the person carried moved to the new id, or left because the new id has picks of its own"
+   },
+   "why": "The legacy listener of house3d_people.py moved a renamed person's figure in the 3D file, and what the person carried in the setting atlas_3d_carries, itself. Both are the engine's data, and the event is Home Assistant's. By the rule that data has one owner, the bridge keeps the listener and sends the renamed person to the engine through this command"
   }
  ]
 }

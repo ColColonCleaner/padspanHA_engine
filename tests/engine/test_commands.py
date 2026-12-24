@@ -49,13 +49,19 @@ def test_each_command_that_the_engine_serves_is_a_command_of_the_engines_side_in
 
 def test_each_command_that_the_conversion_adds_says_what_the_bridge_needs_for_its_handler() -> None:
     """A new command has no legacy handler with a schema and an access rule. Its row holds both for Phase 3, with
-    the reason for the command, and the engine serves it."""
+    the reason for the command, and the engine serves it. A command that only the bridge sends has no access rule,
+    because it has no websocket handler: its row says what makes the bridge send it."""
     rows = json.loads(ADDED.read_text(encoding="utf-8"))["commands"]
-    assert [row["type"] for row in rows] == ["padspan_ha/calibration_points"], "a new row: read it, and add it to this list"
+    assert [(row["type"], row["sender"]) for row in rows] == [
+        ("padspan_ha/calibration_points", "client"), ("padspan_ha/house3d_person_removed", "bridge"),
+        ("padspan_ha/house3d_person_renamed", "bridge")], "a new row: read it, and add it to this list"
     for row in rows:
         assert row["type"].startswith(commands.PREFIX) and row["type"] in commands.COMMANDS, row["type"]
         assert (row["side"], row["fate"]) == ("engine", "command") and row["class"] in ("read", "act"), row["type"]
-        assert row["admin"] in ("never", "always", "with Enhanced security"), row["type"]
+        if row["sender"] == "client":
+            assert row["admin"] in ("never", "always", "with Enhanced security") and "when" not in row, row["type"]
+        else:
+            assert "admin" not in row and len(row["when"].split()) >= 5 and row["class"] == "act", row["type"]
         assert len(row["why"].split()) >= 10 and row["result"] and row["module"].endswith(".py"), row["type"]
         for name, field in row["fields"].items():
             assert field["kind"] in ("integer", "number", "text", "boolean", "object", "list"), (row["type"], name)
