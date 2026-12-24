@@ -10,6 +10,9 @@ touch anything stored. Each rule has its test here, the forced wrong link last.
 
 The two cases of a person's answers over the websocket (the commands `label_link_answer`, `label_link_undo` and
 `label_link_hint_off`) are in tests/engine/test_ws_objects.py.
+
+The four cases that read the screen's copy of a build (snapshot_builder.screen_copy) are in
+tests/engine/test_label_follow.py.
 """
 
 from __future__ import annotations
@@ -343,59 +346,10 @@ def _house(monkeypatch, *, links=None, labels=None, followed=(), points=(), pins
         live["ads"] = ads
         return await SB._build_live_snapshot(hass)
 
-    async def panel(built):
-        conn = MagicMock()
-
-        async def _snap(_h):
-            return built
-
-        with patch.object(SB, "_live_snapshot", _snap), \
-                patch("custom_components.padspan_ha.perf_sampler.note_snapshot_request", lambda h: None):
-            await SB.ws_live_snapshot(hass, conn, {"id": 1})
-        return conn.send_result.call_args[0][1]["snapshot"]
-
-    return SimpleNamespace(hass=hass, build=build, panel=panel, clock=clock)
+    return SimpleNamespace(hass=hass, build=build, clock=clock)
 
 
-def _stored(hass) -> str:
-    """Everything that holds calibration or identity, to the byte."""
-    dom = hass.data[DOMAIN]
-    return json.dumps({"cal": dom[DATA_CALIBRATION].data, "labels": dom[DATA_OBJECTS].labels,
-                       "reg": dom[DATA_DEVICE_REGISTRY].devices, "settings": dom[DATA_SETTINGS].data,
-                       "history": dom[DATA_OBJECT_HISTORY]}, sort_keys=True, default=str)
-
-
-POINTS = [{"id": "p1", "device_id": f"ble:{A}", "map_id": "m", "x_frac": 0.25, "y_frac": 0.5, "source": "auto",
-           "scanner_readings": [{"source": "kit", "mean_rssi": -50.5, "std_rssi": 1.5}]}]
 BOTH = lambda now: _ads(A, PLACE, "My Car", 900.0, now) + _ads(B, ELSEWHERE, "My Car", 1.0, now)  # noqa: E731
-
-
-@pytest.mark.asyncio
-async def test_a_forced_wrong_link_changes_nothing_the_stores_or_the_presence_poll_see(monkeypatch) -> None:
-    """B is another device entirely, in another part of the house. Run the same
-    polls with the wrong link and without: what _live_snapshot hands the presence
-    poll, and everything stored, must be the same to the byte."""
-    def run_points():
-        return [dict(p) for p in POINTS]
-
-    plain = _house(monkeypatch, points=run_points())
-    wrong = _house(monkeypatch, points=run_points(), links=_linked())
-    for at in (0.0, 10.0, 20.0):
-        built_plain = await plain.build(at, BOTH(NOON + at))
-        built_wrong = await wrong.build(at, BOTH(NOON + at))
-        for built in (built_plain, built_wrong):
-            built.pop("generated_at", None)
-        assert json.dumps(built_wrong["objects"], sort_keys=True, default=str) == \
-            json.dumps(built_plain["objects"], sort_keys=True, default=str)
-    assert _stored(wrong.hass) == _stored(plain.hass)
-
-    # The panel's copy does change, and the build it came from doesn't.
-    before = json.dumps(built_wrong["objects"], sort_keys=True, default=str)
-    shown = await wrong.panel(built_wrong)
-    rows = {o["key"]: o for o in shown["objects"]["list"]}
-    assert rows[f"ble:{A}"]["label_link"]["address"] == B and f"ble:{B}" not in rows
-    assert json.dumps(built_wrong["objects"], sort_keys=True, default=str) == before
-    assert _stored(wrong.hass) == _stored(plain.hass)
 
 
 @pytest.mark.asyncio
@@ -451,30 +405,6 @@ def test_the_panels_calibration_never_reads_a_link() -> None:
     fields = src.split("_LIVE_FIELDS = (")[1].split(")")[0]
     for identity in ('"address"', '"all_addresses"', '"key"', '"canonical_id"', '"padspan_id"', '"user_label"', '"identified"'):
         assert identity not in fields
-
-
-@pytest.mark.asyncio
-async def test_a_real_hand_over_through_the_builder_and_the_panel(monkeypatch) -> None:
-    """Named A stops, B starts in the same place: the screen has one row by evening,
-    the history still holds A with its label, and nothing else was told."""
-    house = _house(monkeypatch)
-    now = NOON
-    for at in (0.0, 10.0, 20.0, 30.0):
-        await house.build(at, _ads(A, PLACE, "My Car", 1.0, NOON + at))
-    built = None
-    for at in range(40, 400, 10):
-        built = await house.build(float(at), _ads(A, PLACE, "My Car", at - 30 + 1.0, NOON + at)
-                                  + _ads(B, PLACE, "My Car", 1.0, NOON + at))
-    links = house.hass.data[DOMAIN][SB._LABEL_LINKS]
-    assert links.current(A) == B
-    assert {o["key"] for o in built["objects"]["list"]} >= {f"ble:{A}", f"ble:{B}"}
-    shown = await house.panel(built)
-    rows = {o["key"]: o for o in shown["objects"]["list"]}
-    assert f"ble:{B}" not in rows
-    assert rows[f"ble:{A}"]["user_label"] == "My Car" and rows[f"ble:{A}"]["age_s"] < 10
-    assert rows[f"ble:{A}"]["address"] == A
-    assert house.hass.data[DOMAIN][SB._LABEL_LINKS_STORE].saved["links"][A]["path"][0]["a"] == B
-    assert now == NOON
 
 
 @pytest.mark.asyncio
@@ -540,25 +470,6 @@ def _silent_since(root: str, hours: float) -> dict:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("root", SHAPES)
-@pytest.mark.parametrize("hours", [25.0, 72.0])
-async def test_a_moved_name_stays_on_screen_long_after_the_first_address_stops(monkeypatch, root, hours) -> None:
-    """Labels are stored under the plain address and a row looks itself up as ble:...,
-    so a row aged out after a day, and with no row the notes went too for two shapes."""
-    state = {"links": {root: {"path": [{"a": B, "by": "evidence", "ts": NOON - hours * 3600.0 + 60.0}]}},
-             "refused": {root: [C]}, "moves": {root: 1}, "quiet": {root: NOON + 3600.0}}
-    links = LF.LabelLinks(json.loads(json.dumps(state)))
-    house = _house(monkeypatch, links=links, labels={root: "My Car"})
-    house.hass.data[DOMAIN][DATA_OBJECT_HISTORY] = _silent_since(root, hours)
-    for at in (0.0, 10.0):
-        built = await house.build(at, _ads(B, PLACE, "My Car", 1.0, NOON + at))
-    rows = {o["key"]: o for o in (await house.panel(built))["objects"]["list"]}
-    assert f"ble:{B}" not in rows, "the new address is folded into the name's row"
-    assert rows[f"ble:{root}"]["user_label"] == "My Car" and rows[f"ble:{root}"]["label_link"]["address"] == B
-    assert links.current(root) == B and links.refused[root] == [C] and links.quiet[root] == NOON + 3600.0
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("root", SHAPES)
 async def test_a_no_is_kept_with_the_named_row_whatever_the_address_looks_like(monkeypatch, root) -> None:
     """A named device's row is kept however long it is silent (its label is
     found under the plain address), with or without a link to show; the No
@@ -589,16 +500,6 @@ async def test_no_row_no_question_so_the_report_doesnt_count_one_nobody_saw(monk
     await house.build(20.0, _ads(B, PLACE, "My Car", 1.0, NOON + 20.0))
     await house.build(30.0, _ads(B, PLACE, "My Car", 1.0, NOON + 30.0))
     assert A not in links.asks and "label_link_asked" not in bumped and A not in links.quiet
-
-
-@pytest.mark.asyncio
-async def test_an_open_question_keeps_the_row_it_shows_on(monkeypatch) -> None:
-    links = LF.LabelLinks({"asks": {A: {"a": B, "why": "gap", "ts": NOON - 600.0}}})
-    house = _house(monkeypatch, links=links)
-    house.hass.data[DOMAIN][DATA_OBJECT_HISTORY] = _silent_since(A, 25.0)
-    built = await house.build(0.0, _ads(B, PLACE, "My Car", 1.0, NOON))
-    rows = {o["key"]: o for o in (await house.panel(built))["objects"]["list"]}
-    assert rows[f"ble:{A}"]["label_asking"]["address"] == B and rows[f"ble:{B}"]["label_ask"]["label"] == "My Car"
 
 
 @pytest.mark.asyncio

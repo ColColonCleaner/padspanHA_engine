@@ -13,10 +13,30 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
+import time
+from types import SimpleNamespace
 
 import pytest
 
+from padspan_engine import ha_views
 from padspan_engine import label_follow as LF
+from padspan_engine import snapshot_builder as SB
+from padspan_engine.const import (
+    DATA_CALIBRATION,
+    DATA_DEVICE_REGISTRY,
+    DATA_MODEL,
+    DATA_OBJECT_HISTORY,
+    DATA_OBJECTS,
+    DATA_SETTINGS,
+    DOMAIN,
+)
+from padspan_engine.private_ble_resolver import PrivateBLEResolver
+from padspan_engine.storage import db, stored
+from padspan_engine.ws_common import _DATA_SNAPSHOT_CACHE
+
+# The engine form of the legacy stand-ins for the label store and the device registry, which the split put into the
+# second part of this file.
+from tests.engine.test_label_follow_part2 import _Labels, _Registry
 
 A, B, C = "4A:00:00:00:00:01", "5B:00:00:00:00:02", "6C:00:00:00:00:03"
 PLACE = {"kit": -50.0, "off": -70.0, "hall": -82.0}
@@ -895,3 +915,187 @@ def test_the_report_carries_counts_and_nothing_identifying() -> None:
     for event in air.events:
         assert event in _EVENTS
     assert not any(":" in e for e in _EVENTS)
+
+
+# ── Through the builder and the screen copy (snapshot_builder.screen_copy) ──
+# The legacy cases read the panel's copy from the command `padspan_ha/live_snapshot`. The engine's screen copy is that
+# copy. Their own addresses keep the first octet of A, B and C, which decides an address's shape, with a made-up tail.
+
+NAMED, NEW, OTHER = "4A:00:00:5A:5A:01", "5B:00:00:5A:5A:02", "6C:00:00:5A:5A:03"
+SHAPES = ["4A:00:00:5A:5A:01", "0A:00:00:5A:5A:01", "CA:00:00:5A:5A:01"]
+
+
+def _named_linked(by="evidence") -> LF.LabelLinks:
+    return LF.LabelLinks({"links": {NAMED: {"path": [{"a": NEW, "by": by, "ts": NOON}]}}})
+
+
+class _Store:
+    def __init__(self):
+        self.saved = None
+
+    async def async_load(self):
+        return self.saved
+
+    async def async_save(self, data):
+        self.saved = data
+
+    def async_delay_save(self, func, delay):
+        self.saved = func()
+
+
+def _ads(addr, place, name, age, now):
+    return [{"address": addr, "name": name, "source": s, "rssi": r, "age_s": age, "last_seen": _iso(now - age),
+             "manufacturer_data": {}, "service_data": {}, "service_uuids": [], "connectable": None}
+            for s, r in place.items()]
+
+
+@pytest.fixture
+def database(tmp_path):
+    """The engine's database, for a store that a build makes itself."""
+    connection = db.open_database(tmp_path / "data" / db.DATABASE_NAME)
+    yield connection
+    stored.Store.waiting.clear()
+    connection.close()
+
+
+def _house(monkeypatch, database, *, links=None, labels=None, followed=(), points=(), pins=()):
+    """The legacy helper's house, with the engine's empty views of Home Assistant's registries and the engine's
+    database. `panel` is the screen copy of a build, which stands in the cache where the engine's build puts it."""
+    settings = {"followed_addrs": list(followed), "mac_rotation_bridging": False}
+    clock = {"t": NOON}
+    hass = SimpleNamespace(data={}, states=SimpleNamespace(async_all=lambda *a: [], get=lambda e: None),
+                           config_entries=SimpleNamespace(async_entries=lambda *a: []),
+                           areas=ha_views.Areas(), floors=ha_views.Floors(), devices=ha_views.Devices(),
+                           entities=ha_views.Entities(), database=database)
+    hass.data[DOMAIN] = {
+        DATA_SETTINGS: SimpleNamespace(data=settings, get=lambda k, d=None: settings.get(k, d)),
+        DATA_OBJECTS: _Labels({NAMED: "My Car"} if labels is None else labels),
+        DATA_DEVICE_REGISTRY: _Registry(),
+        DATA_CALIBRATION: SimpleNamespace(data={"points": [dict(p) for p in points], "model": {}}),
+        DATA_MODEL: SimpleNamespace(beacon_positions_m=lambda: dict(pins)),
+        DATA_OBJECT_HISTORY: {},
+        "_obj_hist_store": _Store(),
+        SB._LABEL_LINKS: links if links is not None else LF.LabelLinks(),
+        SB._LABEL_LINKS_STORE: _Store(),
+    }
+    live = {"ads": []}
+    bl = SimpleNamespace(get_snapshot=lambda max_ads=5000, max_age_s=14400: {
+        "radios": [{"source": s, "name": s} for s in PLACE],
+        "advertisements": sorted([dict(a) for a in live["ads"]], key=lambda a: a["age_s"]),
+        "diag": {"ok": True, "errors": []}})
+    resolver = PrivateBLEResolver(hass)
+
+    async def _res(_h):
+        return resolver
+
+    async def build(at, ads):
+        # Set for each build: two houses in one test share the module.
+        monkeypatch.setattr(SB, "get_bluetooth_live", lambda _h: bl)
+        monkeypatch.setattr(SB, "_get_ble_resolver", _res)
+        monkeypatch.setattr(SB.time, "time", lambda: clock["t"])
+        clock["t"] = NOON + at
+        live["ads"] = ads
+        return await SB._build_live_snapshot(hass)
+
+    async def panel(built):
+        hass.data[DOMAIN][_DATA_SNAPSHOT_CACHE] = (time.monotonic(), built)
+        return await SB.screen_copy(hass)
+
+    return SimpleNamespace(hass=hass, build=build, panel=panel, clock=clock)
+
+
+def _stored(hass) -> str:
+    """Everything that holds calibration or identity, to the byte."""
+    dom = hass.data[DOMAIN]
+    return json.dumps({"cal": dom[DATA_CALIBRATION].data, "labels": dom[DATA_OBJECTS].labels,
+                       "reg": dom[DATA_DEVICE_REGISTRY].devices, "settings": dom[DATA_SETTINGS].data,
+                       "history": dom[DATA_OBJECT_HISTORY]}, sort_keys=True, default=str)
+
+
+POINTS = [{"id": "p1", "device_id": f"ble:{NAMED}", "map_id": "m", "x_frac": 0.25, "y_frac": 0.5, "source": "auto",
+           "scanner_readings": [{"source": "kit", "mean_rssi": -50.5, "std_rssi": 1.5}]}]
+BOTH = lambda now: _ads(NAMED, PLACE, "My Car", 900.0, now) + _ads(NEW, ELSEWHERE, "My Car", 1.0, now)  # noqa: E731
+
+
+def _silent_since(root: str, hours: float) -> dict:
+    """The first address's history row, as a day's silence finds it."""
+    return {f"ble:{root}": {"key": f"ble:{root}", "address": root, "kind": "ble", "user_label": "My Car",
+                            "identified": True, "address_type": "random", "name": "My Car",
+                            "_last_seen_ts": NOON - hours * 3600.0, "_cache_age_s": 0.0, "sources": {}}}
+
+
+async def test_a_forced_wrong_link_changes_nothing_the_stores_or_the_presence_poll_see(monkeypatch, database) -> None:
+    """NEW is another device entirely, in another part of the house. Run the same
+    polls with the wrong link and without: what _live_snapshot hands the presence
+    poll, and everything stored, must be the same to the byte."""
+    def run_points():
+        return [dict(p) for p in POINTS]
+
+    plain = _house(monkeypatch, database, points=run_points())
+    wrong = _house(monkeypatch, database, points=run_points(), links=_named_linked())
+    for at in (0.0, 10.0, 20.0):
+        built_plain = await plain.build(at, BOTH(NOON + at))
+        built_wrong = await wrong.build(at, BOTH(NOON + at))
+        for built in (built_plain, built_wrong):
+            built.pop("generated_at", None)
+        assert json.dumps(built_wrong["objects"], sort_keys=True, default=str) == \
+            json.dumps(built_plain["objects"], sort_keys=True, default=str)
+    assert _stored(wrong.hass) == _stored(plain.hass)
+
+    # The panel's copy does change, and the build it came from doesn't.
+    before = json.dumps(built_wrong["objects"], sort_keys=True, default=str)
+    shown = await wrong.panel(built_wrong)
+    rows = {o["key"]: o for o in shown["objects"]["list"]}
+    assert rows[f"ble:{NAMED}"]["label_link"]["address"] == NEW and f"ble:{NEW}" not in rows
+    assert json.dumps(built_wrong["objects"], sort_keys=True, default=str) == before
+    assert _stored(wrong.hass) == _stored(plain.hass)
+
+
+async def test_a_real_hand_over_through_the_builder_and_the_panel(monkeypatch, database) -> None:
+    """Named NAMED stops, NEW starts in the same place: the screen has one row by evening,
+    the history still holds NAMED with its label, and nothing else was told."""
+    house = _house(monkeypatch, database)
+    now = NOON
+    for at in (0.0, 10.0, 20.0, 30.0):
+        await house.build(at, _ads(NAMED, PLACE, "My Car", 1.0, NOON + at))
+    built = None
+    for at in range(40, 400, 10):
+        built = await house.build(float(at), _ads(NAMED, PLACE, "My Car", at - 30 + 1.0, NOON + at)
+                                  + _ads(NEW, PLACE, "My Car", 1.0, NOON + at))
+    links = house.hass.data[DOMAIN][SB._LABEL_LINKS]
+    assert links.current(NAMED) == NEW
+    assert {o["key"] for o in built["objects"]["list"]} >= {f"ble:{NAMED}", f"ble:{NEW}"}
+    shown = await house.panel(built)
+    rows = {o["key"]: o for o in shown["objects"]["list"]}
+    assert f"ble:{NEW}" not in rows
+    assert rows[f"ble:{NAMED}"]["user_label"] == "My Car" and rows[f"ble:{NAMED}"]["age_s"] < 10
+    assert rows[f"ble:{NAMED}"]["address"] == NAMED
+    assert house.hass.data[DOMAIN][SB._LABEL_LINKS_STORE].saved["links"][NAMED]["path"][0]["a"] == NEW
+    assert now == NOON
+
+
+@pytest.mark.parametrize("root", SHAPES)
+@pytest.mark.parametrize("hours", [25.0, 72.0])
+async def test_a_moved_name_stays_on_screen_long_after_the_first_address_stops(monkeypatch, database, root, hours) -> None:
+    """Labels are stored under the plain address and a row looks itself up as ble:...,
+    so a row aged out after a day, and with no row the notes went too for two shapes."""
+    state = {"links": {root: {"path": [{"a": NEW, "by": "evidence", "ts": NOON - hours * 3600.0 + 60.0}]}},
+             "refused": {root: [OTHER]}, "moves": {root: 1}, "quiet": {root: NOON + 3600.0}}
+    links = LF.LabelLinks(json.loads(json.dumps(state)))
+    house = _house(monkeypatch, database, links=links, labels={root: "My Car"})
+    house.hass.data[DOMAIN][DATA_OBJECT_HISTORY] = _silent_since(root, hours)
+    for at in (0.0, 10.0):
+        built = await house.build(at, _ads(NEW, PLACE, "My Car", 1.0, NOON + at))
+    rows = {o["key"]: o for o in (await house.panel(built))["objects"]["list"]}
+    assert f"ble:{NEW}" not in rows, "the new address is folded into the name's row"
+    assert rows[f"ble:{root}"]["user_label"] == "My Car" and rows[f"ble:{root}"]["label_link"]["address"] == NEW
+    assert links.current(root) == NEW and links.refused[root] == [OTHER] and links.quiet[root] == NOON + 3600.0
+
+
+async def test_an_open_question_keeps_the_row_it_shows_on(monkeypatch, database) -> None:
+    links = LF.LabelLinks({"asks": {NAMED: {"a": NEW, "why": "gap", "ts": NOON - 600.0}}})
+    house = _house(monkeypatch, database, links=links)
+    house.hass.data[DOMAIN][DATA_OBJECT_HISTORY] = _silent_since(NAMED, 25.0)
+    built = await house.build(0.0, _ads(NEW, PLACE, "My Car", 1.0, NOON))
+    rows = {o["key"]: o for o in (await house.panel(built))["objects"]["list"]}
+    assert rows[f"ble:{NAMED}"]["label_asking"]["address"] == NEW and rows[f"ble:{NEW}"]["label_ask"]["label"] == "My Car"
