@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from .const import DATA_LOST_AND_FOUND, DATA_MAPS, DOMAIN
+from .const import DATA_LOST_AND_FOUND, DATA_MAPS, DATA_MOVEMENT, DOMAIN
 from .context import Engine
 
 Entities = dict[str, dict[str, Any]]
@@ -41,12 +41,37 @@ def _maps(engine: Engine, _role: str, _params: dict[str, Any]) -> Entities:
     return {str(entry["id"]): entry for entry in store.list_maps() if isinstance(entry, dict) and entry.get("id")}
 
 
+# How many room changes the topic `movement` holds. The legacy Follow page asked for the last 60 of its device.
+MOVEMENT_LIMIT = 60
+
+
+def _movement(engine: Engine, _role: str, params: dict[str, Any]) -> Entities:
+    """The last room changes of one device, which the parameter `device` names, as the legacy read
+    `movement_history_get` gave them in `entries` for that device. A room change has no id of its own, so its
+    entity's id is its time. Two changes of one device at one time get the ids `<time>` and `<time>#2`. With no
+    device, the topic is empty: a list of each device's changes is a page that a client asks for by a command."""
+    store = engine.data.get(DOMAIN, {}).get(DATA_MOVEMENT)
+    device = str(params.get("device") or "")
+    if store is None or not device:
+        return {}
+    found: Entities = {}
+    for entry in store.get_history(device=device, limit=MOVEMENT_LIMIT):
+        if not isinstance(entry, dict):
+            continue
+        key, number = str(entry.get("ts")), 1
+        while key in found:
+            number += 1
+            key = f"{entry.get('ts')}#{number}"
+        found[key] = entry
+    return found
+
+
 TOPICS: dict[str, Callable[[Engine, str, dict[str, Any]], Entities]] = {
     "lost_and_found": _lost_and_found,
     "maps": _maps,
+    "movement": _movement,
 }
-NOT_YET = ("status", "devices", "model", "calibration", "house3d", "settings", "guests", "capture", "occupancy", "setup",
-           "movement")
+NOT_YET = ("status", "devices", "model", "calibration", "house3d", "settings", "guests", "capture", "occupancy", "setup")
 
 
 def state(engine: Engine, topic: str, role: str, params: dict[str, Any] | None = None) -> Entities:

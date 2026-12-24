@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from padspan_engine import codec, topics
-from padspan_engine.const import DATA_LOST_AND_FOUND, DATA_MAPS, DOMAIN
+from padspan_engine.const import DATA_LOST_AND_FOUND, DATA_MAPS, DATA_MOVEMENT, DOMAIN
 from padspan_engine.contract import CONTRACT_VERSION, frames, messages
 from padspan_engine.contract.frames import Frame, Kind
 from padspan_engine.process import EXIT_OK, EngineProcess
@@ -170,6 +170,39 @@ def test_a_subscribe_that_the_engine_cannot_serve_gets_a_resync_with_its_reason(
             ("RESYNC", 6, "behind")]
         assert set(reason for _k, _s, reason in [(k, s, p.get("reason")) for k, s, _q, p in sent] if reason) <= set(messages.RESYNC_REASONS)
         assert sorted(loop.process.streams) == [6]
+
+    _run(tmp_path, database, steps)
+
+
+def test_the_topic_movement_is_one_stream_for_each_device_with_that_devices_last_60_room_changes(database, tmp_path) -> None:
+    other = "ble:02:00:00:5A:5A:42"
+
+    async def steps(loop: Loop) -> None:
+        await loop.init()
+        engine = loop.process.engine
+        movement = engine.data[DOMAIN][DATA_MOVEMENT]
+        # 70 changes of one device and 2 of another, with made-up times. Two changes of the first share one time.
+        movement.entries = [{"device": KEYS, "label": "Example keys", "from": "Hall", "to": "Den", "ts": 1000.0 + min(n, 68)}
+                            for n in range(70)]
+        movement.entries += [{"device": other, "label": "Example tag", "from": "Den", "to": "Hall", "ts": 5000.0 + n} for n in range(2)]
+        found = topics.state(engine, "movement", "member", {"device": KEYS})
+        assert len(found) == topics.MOVEMENT_LIMIT == 60
+        assert list(found)[0] == "1010.0" and list(found)[-2:] == ["1068.0", "1068.0#2"]
+        assert all(entry["device"] == KEYS for entry in found.values())
+        assert topics.state(engine, "movement", "member", {}) == {} and topics.state(engine, "movement", "member", {"device": "none"}) == {}
+        # The parameter is part of the stream: each device has its own stream and its own seq.
+        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="movement", params={"device": KEYS}), stream=1)
+        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="movement", params={"device": other}), stream=2)
+        first = await loop.until(lambda: len(loop.sent()) == 2 and loop.sent())
+        assert [(kind, stream, len(payload["entities"])) for kind, stream, _seq, payload in first] == [("SNAPSHOT", 1, 60), ("SNAPSHOT", 2, 2)]
+        movement.entries.append({"device": other, "label": "Example tag", "from": "Hall", "to": "Loft", "ts": 6000.0})
+        await loop.until(lambda: len(loop.sent()) == 3)
+        kind, stream, seq, payload = loop.sent()[2]
+        assert (kind, stream, seq, list(payload["upserts"])) == ("DELTA", 2, 1, ["6000.0"]) and payload["upserts"]["6000.0"]["to"] == "Loft"
+        # A subscribe on the first stream's number with another device does not fit that stream.
+        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="movement", params={"device": other}), stream=1)
+        await loop.until(lambda: len(loop.sent()) == 4)
+        assert (loop.sent()[3][0], loop.sent()[3][3]["reason"]) == ("RESYNC", "bad_request")
 
     _run(tmp_path, database, steps)
 
