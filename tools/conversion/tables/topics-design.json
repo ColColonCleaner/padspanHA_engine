@@ -32,7 +32,10 @@
   "calibration": {
    "holds": "The calibration model's figures, the held-out result and the radio model. The calibration points themselves come through a paged command",
    "reads": ["calibration_get"],
-   "note": "The panel keeps it as state, reads it again after each change, and repeats it every 5s after a walk until the held-out result covers the walk. Section 6 gives bulk data such as the points to a paged command, so `points`, `auto_points` and `unpinned_auto` leave the stream when Phase 2 writes that command"
+   "by_command": {
+    "calibration_get": {"fields": ["points"], "why": "Each calibration point with its readings is bulk data, and section 6 gives bulk data to a paged command. The client reads the points with the new command calibration_points (commands-added.json)"}
+   },
+   "note": "The panel keeps it as state, reads it again after each change, and repeats it every 5s after a walk until the held-out result covers the walk. The stream holds `points_revision` in place of the points: the calibration store's number that goes up at each change of the points, so a client knows when to read the pages again. `auto_points` and `unpinned_auto` are two small counts that the Model tab's offers read, so they stay in the stream"
   },
   "house3d": {
    "holds": "The 3D house of Live Aboard: its pieces, its counts, and whether this version can write it",

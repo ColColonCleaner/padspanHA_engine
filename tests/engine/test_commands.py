@@ -22,6 +22,7 @@ from padspan_engine.storage import db, stored
 
 WAIT_S = 20.0
 TABLE = Path(__file__).resolve().parents[2] / "tools" / "conversion" / "tables" / "commands.json"
+ADDED = TABLE.with_name("commands-added.json")
 KEYS = "ble:02:00:00:5A:5A:41"
 FORGET = "padspan_ha/lost_and_found_forget"
 
@@ -36,11 +37,30 @@ def database(tmp_path):
 
 def test_each_command_that_the_engine_serves_is_a_command_of_the_engines_side_in_the_table() -> None:
     table = {row["type"]: row for row in json.loads(TABLE.read_text(encoding="utf-8"))["commands"]}
+    added = {row["type"]: row for row in json.loads(ADDED.read_text(encoding="utf-8"))["commands"]}
+    assert not set(table) & set(added), "a command of the legacy build is no command that the conversion adds"
     assert commands.COMMANDS, "the engine serves no command"
     for name in commands.COMMANDS:
-        assert name in table, f"{name} is no legacy command"
-        assert table[name]["side"] == "engine", f"the table gives {name} to the bridge"
-        assert table[name].get("fate") != "topic", f"{name} is a read that a topic replaces"
+        row = table.get(name) or added.get(name)
+        assert row is not None, f"{name} is no legacy command, and the table of the added commands does not name it"
+        assert row["side"] == "engine", f"the table gives {name} to the bridge"
+        assert row.get("fate") != "topic", f"{name} is a read that a topic replaces"
+
+
+def test_each_command_that_the_conversion_adds_says_what_the_bridge_needs_for_its_handler() -> None:
+    """A new command has no legacy handler with a schema and an access rule. Its row holds both for Phase 3, with
+    the reason for the command, and the engine serves it."""
+    rows = json.loads(ADDED.read_text(encoding="utf-8"))["commands"]
+    assert [row["type"] for row in rows] == ["padspan_ha/calibration_points"], "a new row: read it, and add it to this list"
+    for row in rows:
+        assert row["type"].startswith(commands.PREFIX) and row["type"] in commands.COMMANDS, row["type"]
+        assert (row["side"], row["fate"]) == ("engine", "command") and row["class"] in ("read", "act"), row["type"]
+        assert row["admin"] in ("never", "always", "with Enhanced security"), row["type"]
+        assert len(row["why"].split()) >= 10 and row["result"] and row["module"].endswith(".py"), row["type"]
+        for name, field in row["fields"].items():
+            assert field["kind"] in ("integer", "number", "text", "boolean", "object", "list"), (row["type"], name)
+            assert isinstance(field["required"], bool) and field["holds"], (row["type"], name)
+            assert field["required"] or "default" in field, f"{row['type']}: the field {name} is not required and has no default"
 
 
 def test_a_name_gets_one_handler_and_a_name_keeps_the_legacy_prefix() -> None:

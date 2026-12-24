@@ -247,6 +247,40 @@ def _release_setup(engine: Engine) -> None:
     held.pop(_SETUP_ENTITIES, None)
 
 
+CALIBRATION = "calibration"
+_CALIBRATION_STATE = "_calibration_state"
+# The field of the legacy read that no stream holds: each calibration point with its readings is bulk data, and a
+# client reads the points in pages with the command `calibration_points`.
+CALIBRATION_BY_COMMAND = ("points",)
+POINTS_REVISION = "points_revision"
+
+
+def _calibration(engine: Engine, _role: str, _params: dict[str, Any]) -> Entities:
+    """The calibration model's figures, the held-out result, the radio model, and the counts of the automatic
+    points: one entity `calibration`, with the fields of the legacy read `calibration_get` but `points`. In place of
+    the points it holds `points_revision`, the calibration store's number that goes up at each change of the points:
+    a client asks the paged command `calibration_points` again when the number changes. The state is what the
+    engine's process made last (`PREPARE`), and the function gives the same object until the next one."""
+    made = engine.data.get(DOMAIN, {}).get(_CALIBRATION_STATE)
+    return made if isinstance(made, dict) else {}
+
+
+async def _prepare_calibration(engine: Engine) -> None:
+    """The legacy read `calibration_get`. It loads the calibration store where the engine did not load it yet, it
+    brings the record of the shared Beacons up to date, and its held-out result starts a run in the background when
+    the result is stale. So it is no read of a store, and the process runs it."""
+    from .ws_calibration import _get_cal_store, calibration_get  # noqa: PLC0415
+
+    read = await calibration_get(engine)
+    fields = {name: value for name, value in read.items() if name not in CALIBRATION_BY_COMMAND}
+    fields[POINTS_REVISION] = (await _get_cal_store(engine)).points_revision
+    engine.data.setdefault(DOMAIN, {})[_CALIBRATION_STATE] = {CALIBRATION: fields}
+
+
+def _release_calibration(engine: Engine) -> None:
+    engine.data.get(DOMAIN, {}).pop(_CALIBRATION_STATE, None)
+
+
 MODEL = "model"
 
 
@@ -260,6 +294,7 @@ def _model(engine: Engine, _role: str, _params: dict[str, Any]) -> Entities:
 
 
 TOPICS: dict[str, Callable[[Engine, str, dict[str, Any]], Entities]] = {
+    CALIBRATION: _calibration,
     "capture": _capture,
     DEVICES: _devices,
     GUESTS: _guests,
@@ -275,13 +310,15 @@ ADMINISTRATOR_ONLY = ("capture",)
 # Each topic whose content differs by the stream's role, by the topic table: each role may read it, and a member's
 # stream holds the fields that the legacy reads gave a member.
 BY_ROLE = (GUESTS, SETUP)
-NOT_YET = ("status", "calibration", "house3d", "settings", "occupancy")
+NOT_YET = ("status", "house3d", "settings", "occupancy")
 # A topic whose state the engine makes, and does not only read from a store. `PREPARE` makes the state: the process
 # awaits it before the first stream's snapshot, and after each poll of the solver while a stream of the topic is
 # open. `RELEASE` drops the state when the topic's last stream closes, so the engine makes nothing for a topic that
 # no client reads. The state function of such a topic gives the same object until the next `PREPARE`.
-PREPARE: dict[str, Callable[[Engine], Any]] = {DEVICES: _prepare_devices, GUESTS: _prepare_guests, SETUP: _prepare_setup}
-RELEASE: dict[str, Callable[[Engine], None]] = {DEVICES: _release_devices, GUESTS: _release_guests, SETUP: _release_setup}
+PREPARE: dict[str, Callable[[Engine], Any]] = {
+    CALIBRATION: _prepare_calibration, DEVICES: _prepare_devices, GUESTS: _prepare_guests, SETUP: _prepare_setup}
+RELEASE: dict[str, Callable[[Engine], None]] = {
+    CALIBRATION: _release_calibration, DEVICES: _release_devices, GUESTS: _release_guests, SETUP: _release_setup}
 
 
 def state(engine: Engine, topic: str, role: str, params: dict[str, Any] | None = None) -> Entities:

@@ -752,3 +752,64 @@ def test_those_points_are_safe_before_the_first_build_and_right_after_a_restore(
     cal.data["points"] += _auto_points(heir, 3, start=55)
     pins[WO.PACK_ID] = pins.pop(heir)          # the fabric as a backup had it
     assert W._unpinned(cal, h.engine) == {"beacons": 0, "points": 0}
+
+
+# ── the read that the topic `calibration` gives, and the paged command for the points ──
+# Each case is new. `calibration_points` is a command that the conversion adds (commands-added.json): the legacy read
+# gave each point in one reply, and the plan file gives bulk data to a paged command.
+
+POINTS = "padspan_ha/calibration_points"
+
+
+async def test_the_read_gives_the_six_legacy_fields_from_the_store_and_the_solver(database, tmp_path):
+    model = {"points": 3, "version": 7}
+    heldout = {"n": 12, "median_m": 1.4}
+    solver = SimpleNamespace(heldout_cached=lambda: heldout)
+    engine, _cal = await _engine(database, tmp_path, points=_POINTS, model=model, extra={"presence_coordinator": solver})
+    got = await W.calibration_get(engine)
+    assert sorted(got) == ["auto_points", "heldout", "model", "points", "radio", "unpinned_auto"]
+    assert [p["id"] for p in got["points"]] == ["a", "b", "c"] and got["model"] == model and got["heldout"] is heldout
+    assert got["radio"] is None, "no radio model was made yet"
+    assert got["unpinned_auto"] == {"beacons": 0, "points": 0} == got["auto_points"]
+    # A solver that cannot give the result, and a result that fails, each give none: the tab never waits or fails.
+    engine.data[DOMAIN]["presence_coordinator"] = SimpleNamespace()
+    assert (await W.calibration_get(engine))["heldout"] is None
+
+    def _fails():
+        raise RuntimeError("no held-out run")
+    engine.data[DOMAIN]["presence_coordinator"] = SimpleNamespace(heldout_cached=_fails)
+    assert (await W.calibration_get(engine))["heldout"] is None
+
+
+async def test_the_points_come_in_pages_with_the_place_of_the_next_one_and_the_revision(database, tmp_path):
+    points = [_point(f"p{i}", "m1") for i in range(5)]
+    engine, cal = await _engine(database, tmp_path, points=points)
+    pages, after = [], 0
+    while after is not None:
+        got = _result(await commands.run(engine, POINTS, {"after": after, "limit": 2}))
+        pages.append(([p["id"] for p in got["points"]], got["total"], got["next"], got["revision"]))
+        after = got["next"]
+    revision = cal.points_revision
+    assert pages == [(["p0", "p1"], 5, 2, revision), (["p2", "p3"], 5, 4, revision), (["p4"], 5, None, revision)]
+    # No field: the first 200 points. A place past the end, and a place below 0.
+    assert [p["id"] for p in _result(await commands.run(engine, POINTS, {}))["points"]] == ["p0", "p1", "p2", "p3", "p4"]
+    assert _result(await commands.run(engine, POINTS, {"after": 9})) == {"points": [], "total": 5, "next": None, "revision": revision}
+    assert _result(await commands.run(engine, POINTS, {"after": -3, "limit": 1}))["points"][0]["id"] == "p0"
+    # A change of the points gives each later page another revision, so a client that is between two pages starts again.
+    cal.data["points"].append(_point("p5", "m1"))
+    cal.rf_points_changed()
+    later = _result(await commands.run(engine, POINTS, {"after": 4, "limit": 2}))
+    assert ([p["id"] for p in later["points"]], later["total"], later["next"]) == (["p4", "p5"], 6, None)
+    assert later["revision"] == revision + 1
+
+
+async def test_a_page_holds_500_points_at_most_and_a_field_of_a_wrong_kind_is_refused(database, tmp_path):
+    points = [{"id": f"p{i}"} for i in range(W.POINTS_PAGE_MAX + 20)]
+    engine, _cal = await _engine(database, tmp_path, points=points)
+    got = _result(await commands.run(engine, POINTS, {"limit": 100_000}))
+    assert (len(got["points"]), got["next"], got["total"]) == (W.POINTS_PAGE_MAX, W.POINTS_PAGE_MAX, len(points))
+    assert len(_result(await commands.run(engine, POINTS, {}))["points"]) == W.POINTS_PAGE == 200
+    assert len(_result(await commands.run(engine, POINTS, {"limit": 0}))["points"]) == 1, "a page holds one point at least"
+    # The bridge's schema gives both fields as whole numbers, so another kind is a fault of the bridge.
+    for data in ({"after": "2"}, {"limit": 2.5}, {"after": True}, {"limit": None}):
+        assert _refused(await commands.run(engine, POINTS, data))[0] == commands.INVALID, data

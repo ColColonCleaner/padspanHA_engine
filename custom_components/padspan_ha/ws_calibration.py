@@ -7,27 +7,24 @@
 Split out of websocket.py; registration stays there.
 
 The engine's file of the same name (engine/padspan_engine/ws_calibration.py) holds the body of each command of this
-file but `calibration_get`. Each of their handlers here keeps its schema and its access rule, and forwards the command
-to the engine. The read `calibration_get`, which a topic replaces, stays here.
+file. Each of their handlers here keeps its schema and its access rule, and forwards the command to the engine. The
+handler of the read `calibration_get`, which the topic `calibration` replaces, stays here until Phase 3 removes the
+read: it sends the result of the engine's function of that name.
 """
 
 from __future__ import annotations
 
 import voluptuous as vol
-from typing import Any
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 from .ws_common import admin_if_enhanced_security
-from .const import DOMAIN
-from . import fabric_refresh
 from .engine.padspan_engine.ws_calibration import (  # noqa: F401  (_note_points_seen: ws_maps.py imports it from here)
     _get_cal_store,
     _note_points_seen,
     _unpinned,
+    calibration_get,
 )
 from .engine_forward import forward
-from .quiet_errors import note as _quiet_error
-from .shared_beacons import async_shared_beacons
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/calibration_health_check"})
@@ -49,27 +46,7 @@ async def ws_calibration_health_check(hass: HomeAssistant, connection, msg) -> N
 @websocket_api.async_response
 async def ws_calibration_get(hass: HomeAssistant, connection, msg) -> None:
     """Return all calibration points and the cached model stats."""
-    cal = await _get_cal_store(hass)
-    await async_shared_beacons(hass)       # whose points are whose: unpinned_auto reads it
-    connection.send_result(msg["id"], {
-        "points": cal.list_points(),
-        "model": cal.data.get("model") or {},
-        # Beside the score above, never instead of it: the same estimators
-        # tested on spots they have not seen (heldout.py). Read-only.
-        "heldout": _heldout(hass),
-        # The radio model positions use, and what the house's own test said (fabric_refresh.py).
-        "radio": fabric_refresh.summary(hass),
-        # Automatic points of beacons that are no longer pinned (CalibrationStore.unpinned_auto): the Model tab offers
-        # to remove them.
-        "unpinned_auto": _unpinned(cal, hass),
-        # Every point PadSpan took by itself from a pinned beacon: Calibration tells their owner once what they are.
-        "auto_points": _auto_points(cal),
-    })
-
-
-def _auto_points(cal) -> dict[str, int]:
-    got = cal.unpinned_auto(None)          # no pins named: every beacon's
-    return {"beacons": len(got), "points": sum(got.values())}
+    connection.send_result(msg["id"], await calibration_get(hass))
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/calibration_unpinned_auto_remove"})
@@ -79,19 +56,6 @@ async def ws_calibration_unpinned_auto_remove(hass: HomeAssistant, connection, m
     """Remove the automatic points of every beacon that is no longer pinned, after a calibration backup (none: nothing
     is removed). Never a point collected by hand, never the robot's, never a pinned beacon's."""
     await forward(hass, connection, msg)
-
-
-def _heldout(hass: HomeAssistant) -> dict[str, Any] | None:
-    """The cached result; a stale one is recomputed in the background, so
-    opening the tab never waits on the held-out run."""
-    coord = hass.data.get(DOMAIN, {}).get("presence_coordinator")
-    if coord is None or not hasattr(coord, "heldout_cached"):
-        return None
-    try:
-        return coord.heldout_cached()
-    except Exception:
-        _quiet_error("ws_calibration:heldout")
-        return None
 
 
 @websocket_api.websocket_command(

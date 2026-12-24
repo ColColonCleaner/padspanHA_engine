@@ -1,0 +1,24 @@
+{
+ "about": "Each websocket command that the conversion adds: a command that the legacy build does not have, written by hand. commands.json holds each legacy command, from the legacy handlers. A command is here when a rule of CONVERSION_PLAN.md needs one that the legacy build lacks, and each row says why. The engine's handler of a row exists from Phase 2 on (tests/engine/test_commands.py holds each served command to one of the two tables). Phase 3 writes the bridge's handler from the row: the schema from `fields`, the access rule from `admin`, and the forward to the engine. `admin` takes the words of commands.json: `never`, `always` or `with Enhanced security`.",
+ "commands": [
+  {
+   "type": "padspan_ha/calibration_points",
+   "side": "engine",
+   "class": "read",
+   "fate": "command",
+   "admin": "never",
+   "module": "ws_calibration.py",
+   "fields": {
+    "after": {"kind": "integer", "required": false, "default": 0, "min": 0, "holds": "the place of the first point of the page"},
+    "limit": {"kind": "integer", "required": false, "default": 200, "min": 1, "max": 500, "holds": "the largest count of points in the page"}
+   },
+   "result": {
+    "points": "the page: each calibration point with its readings, in the store's order",
+    "total": "the count of the calibration points",
+    "next": "the place of the next page, or null after the last point",
+    "revision": "the calibration store's number that goes up at each change of the points. The topic calibration holds it as points_revision"
+   },
+   "why": "The legacy read calibration_get gave each calibration point in one reply, and the topic calibration replaces that read. Section 6 gives bulk data to a paged command, never to a topic, so the points come through this command. Its access rule is the legacy read's: each user"
+  }
+ ]
+}

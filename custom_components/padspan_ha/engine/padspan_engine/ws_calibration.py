@@ -14,10 +14,14 @@ legacy module `ws_calibration.py`.
 - calibration_compute_model / calibration_retrain_rf: the model and the Random Forest, computed again.
 - calibration_swap_radio / calibration_relearn_radio: a receiver's readings, given to another receiver or shifted.
 - calibration_beacon_profiles: the signal profiles of each beacon, grouped by model.
+- calibration_points: one page of the calibration points. The command is new (tools/conversion/tables/
+  commands-added.json): the points are bulk data, which no topic holds.
 
-Each handler is the body of the legacy websocket handler of the same command (commands.py). The legacy file keeps
-what the bridge needs: each command's schema and access rule, and the read that a topic replaces
-(`calibration_get`). It imports `_get_cal_store`, `_unpinned` and `_note_points_seen` from here.
+Each other handler is the body of the legacy websocket handler of the same command (command_registry.py). The
+legacy file keeps what the bridge needs: each command's schema and access rule, and the handler of the read that
+the topic `calibration` replaces. `calibration_get` here is that read's body, and the legacy handler calls it
+until Phase 3 removes the read. The legacy file imports `_get_cal_store`, `_unpinned` and `_note_points_seen` from
+here.
 """
 
 from __future__ import annotations
@@ -25,10 +29,11 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from . import fabric_refresh
 from .backups import _auto_backup
 from .ble_enrichment import with_model_maker as _with_model_maker
 from .calibration_store import CalibrationStore
-from .command_registry import CommandError, command, field_of
+from .command_registry import INVALID, CommandError, command, field_of
 from .const import CALIBRATION_STORE_KEY, DATA_CALIBRATION, DATA_MAPS, DATA_MODEL, DATA_SETTINGS, DOMAIN, NOT_LOADED_MESSAGE
 from .context import Engine
 from .quiet_errors import note as _quiet_error
@@ -218,6 +223,73 @@ def _pins(engine: Engine) -> dict[str, dict] | None:
     except Exception:
         _quiet_error("ws_calibration:pins")
         return None
+
+
+def _auto_points(cal) -> dict[str, int]:
+    got = cal.unpinned_auto(None)          # no pins named: every beacon's
+    return {"beacons": len(got), "points": sum(got.values())}
+
+
+def _heldout(engine: Engine) -> dict[str, Any] | None:
+    """The cached result; a stale one is recomputed in the background, so
+    opening the tab never waits on the held-out run."""
+    coord = engine.data.get(DOMAIN, {}).get("presence_coordinator")
+    if coord is None or not hasattr(coord, "heldout_cached"):
+        return None
+    try:
+        return coord.heldout_cached()
+    except Exception:
+        _quiet_error("ws_calibration:heldout")
+        return None
+
+
+async def calibration_get(engine: Engine) -> dict[str, Any]:
+    """Return all calibration points and the cached model stats."""
+    cal = await _get_cal_store(engine)
+    await async_shared_beacons(engine)       # whose points are whose: unpinned_auto reads it
+    return {
+        "points": cal.list_points(),
+        "model": cal.data.get("model") or {},
+        # Beside the score above, never instead of it: the same estimators
+        # tested on spots they have not seen (heldout.py). Read-only.
+        "heldout": _heldout(engine),
+        # The radio model positions use, and what the house's own test said (fabric_refresh.py).
+        "radio": fabric_refresh.summary(engine),
+        # Automatic points of beacons that are no longer pinned (CalibrationStore.unpinned_auto): the Model tab offers
+        # to remove them.
+        "unpinned_auto": _unpinned(cal, engine),
+        # Every point PadSpan took by itself from a pinned beacon: Calibration tells their owner once what they are.
+        "auto_points": _auto_points(cal),
+    }
+
+
+# The largest page of the calibration points, and the page with no `limit`.
+POINTS_PAGE_MAX = 500
+POINTS_PAGE = 200
+
+
+@command("padspan_ha/calibration_points")
+async def calibration_points(engine: Engine, data: dict[str, Any]) -> dict[str, Any]:
+    """One page of the calibration points, in the store's order. The points are bulk data, so the topic `calibration`
+    does not hold them (topics.py), and a client reads them here: `after` is the place to start from, 0 with none,
+    and `limit` the size of the page, POINTS_PAGE with none and POINTS_PAGE_MAX at most.
+
+    The result holds `points`, the page; `total`, the count of the points; `next`, the place of the next page, or
+    null after the last point; and `revision`, the store's number that goes up at each change of the points. The
+    topic holds the same number as `points_revision`. A client that gets another revision in a later page starts
+    again from the place 0.
+
+    The command is new: the legacy read `calibration_get` gave each point in one reply."""
+    after, limit = data.get("after", 0), data.get("limit", POINTS_PAGE)
+    for name, value in (("after", after), ("limit", limit)):
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise CommandError(INVALID, f"the command needs the field {name}")
+    cal = await _get_cal_store(engine)
+    points = cal.list_points()
+    start, size = max(0, after), max(1, min(limit, POINTS_PAGE_MAX))
+    page = points[start:start + size]
+    end = start + len(page)
+    return {"points": page, "total": len(points), "next": end if end < len(points) else None, "revision": cal.points_revision}
 
 
 def _unpinned(cal, engine: Engine) -> dict[str, int]:

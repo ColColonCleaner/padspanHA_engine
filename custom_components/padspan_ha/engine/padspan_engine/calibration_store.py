@@ -393,6 +393,13 @@ class CalibrationStore:
     def list_points(self) -> list[dict[str, Any]]:
         return list(self.data.get("points", []))
 
+    @property
+    def points_revision(self) -> int:
+        """A number that goes up at each change of the points, and of the scanners left out: the count that tells
+        the Random Forest that it is out of date. It starts at 0 at each start of the engine. A client that reads
+        the points in pages compares it between two pages (ws_calibration.calibration_points)."""
+        return self._rf_changes
+
     def get_point(self, point_id: str) -> dict[str, Any] | None:
         for p in self.data.get("points", []):
             if p.get("id") == point_id:

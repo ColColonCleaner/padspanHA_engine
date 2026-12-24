@@ -168,18 +168,6 @@ def test_the_summaries_never_count_the_old_default_as_a_choice():
     assert "beacon_auto_calibrate" in php
 
 
-# ── told once ────────────────────────────────────────────────────────────────
-
-async def test_calibration_says_how_many_there_are(monkeypatch):
-    from custom_components.padspan_ha import ws_calibration as wc
-    from custom_components.padspan_ha.calibration_store import CalibrationStore
-    cal = CalibrationStore.__new__(CalibrationStore)
-    cal.data = {"points": [MINE, ROBOVAC, AUTO, dict(AUTO, id="a2"), dict(AUTO, id="a3", device_id="tag")]}
-    assert wc._auto_points(cal) == {"beacons": 2, "points": 3}
-    cal.data = {"points": [MINE]}
-    assert wc._auto_points(cal) == {"beacons": 0, "points": 0}
-
-
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
 def test_the_card_tells_its_owner_once_and_changes_nothing_by_itself():
     r = subprocess.run([shutil.which("node"), str(Path(__file__).parent / "js" / "auto_points_card.mjs"), str(_CC / "www" / "padspan-ha")],
