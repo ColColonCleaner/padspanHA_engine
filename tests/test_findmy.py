@@ -11,6 +11,8 @@ only looked at resolvable private addresses (first byte 0x40-0x7F), and a
 Find My address is a static random one (0xC0-0xFF), so it was never bridged
 at all — while the bridge's fingerprint (company | services | connectable)
 was identical for every Apple device, iPhones and AirPods included.
+
+The two cases of the command `findmy_unlink` are in tests/engine/test_ws_objects.py.
 """
 
 from __future__ import annotations
@@ -143,24 +145,6 @@ def test_the_bluetooth_tab_knows_a_moved_tag_by_its_live_address():
                    "unlinkOnLive": True, "unlinkOnNamed": False}, out
 
 
-async def test_the_unlink_command_answers_for_the_objects_key():
-    from types import SimpleNamespace
-    from unittest.mock import MagicMock
-    from custom_components.padspan_ha import ws_objects as WO
-    from custom_components.padspan_ha.const import DOMAIN
-    b = F.FindMyBridge()
-    _change(b, KEYS_1, KEYS_2, _separated(1), _separated(1, 0x22), KITCHEN, known={KEYS_1: KEYS_1})
-    store = SimpleNamespace(async_delay_save=MagicMock())
-    hass = SimpleNamespace(data={DOMAIN: {"findmy_bridge": b, "findmy_bridge_store": store}})
-    sent = {}
-    conn = SimpleNamespace(send_result=lambda i, r: sent.update(result=r), send_error=lambda i, c, m: sent.update(error=c))
-    await WO.ws_findmy_unlink(hass, conn, {"id": 1, "key": "ble:" + KEYS_1.lower()})
-    assert sent["result"] == {"unlinked": KEYS_2, "back_to": KEYS_1}
-    store.async_delay_save.assert_called_once()
-    await WO.ws_findmy_unlink(hass, conn, {"id": 2, "key": "ble:" + KEYS_1})
-    assert sent["error"] == "not_linked"
-
-
 # ── review round 12 ──────────────────────────────────────────────────────────
 
 
@@ -276,26 +260,3 @@ async def test_a_day_key_return_is_counted_apart_from_wrong_links_undone():
             await step(t, {back_on: _rec(payload, KITCHEN), N2: _rec(_nearby(1), KITCHEN, age=t - 1100)})
         assert hass.data[DOMAIN]["findmy_bridge"].tags[D]["addr"] == back_on
         assert hass.data[DOMAIN][T._DATA_COUNTERS] == want, back_on
-
-
-async def test_not_this_tag_is_counted_only_when_it_undid_a_link():
-    from types import SimpleNamespace
-    from unittest.mock import MagicMock
-    from custom_components.padspan_ha import telemetry as T
-    from custom_components.padspan_ha import ws_objects as WO
-    from custom_components.padspan_ha.const import DATA_SETTINGS, DOMAIN
-    b = F.FindMyBridge()
-    _change(b, KEYS_1, KEYS_2, _separated(1), _separated(1, 0x22), KITCHEN, known={KEYS_1: KEYS_1})
-    hass = SimpleNamespace(data={DOMAIN: {"findmy_bridge": b,
-                                          "findmy_bridge_store": SimpleNamespace(async_delay_save=MagicMock()),
-                                          DATA_SETTINGS: SimpleNamespace(data={"telemetry_enabled": True})}})
-    sent = {}
-    conn = SimpleNamespace(send_result=lambda i, r: sent.update(result=r), send_error=lambda i, c, m: sent.update(error=c))
-    await WO.ws_findmy_unlink(hass, conn, {"id": 1, "key": "ble:" + KEYS_1, "address": KEYS_1})
-    assert sent.get("error") == "not_current" and T._DATA_COUNTERS not in hass.data[DOMAIN]
-    await WO.ws_findmy_unlink(hass, conn, {"id": 2, "key": "ble:" + KEYS_1, "address": KEYS_2})
-    assert sent["result"] == {"unlinked": KEYS_2, "back_to": KEYS_1}
-    await WO.ws_findmy_unlink(hass, conn, {"id": 3, "key": "ble:" + KEYS_1})
-    assert sent["error"] == "not_linked"
-    assert hass.data[DOMAIN][T._DATA_COUNTERS] == {"findmy_not_this_tag": 1}
-

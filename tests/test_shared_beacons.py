@@ -8,6 +8,13 @@ A pack of cheap beacons nobody set up sends one factory id. Merged by that id
 they were one object that jumped between them and lent its readings to the
 named ones. Everything here goes through the REAL snapshot builder, poll by
 poll, with the object history, the labels and the saved files it keeps.
+
+Three cases that name a beacon through the commands `object_label_set` and `object_label_delete` are in
+tests/engine/test_ws_objects.py: `test_a_name_on_the_address_and_on_the_key_is_one_name`,
+`test_naming_one_beacon_never_names_the_pack` and
+`test_a_beacon_on_a_private_looking_address_joins_the_pack_once_it_has_kept_it`. The case
+`test_on_a_new_machine_the_marks_stay_with_the_beacon_that_has_them` names a beacon too, and it stays here: it makes
+and restores a backup through `ws_backup.py`, which the engine package does not hold.
 """
 
 from __future__ import annotations
@@ -24,7 +31,7 @@ from custom_components.padspan_ha import guest_tags
 from custom_components.padspan_ha import snapshot_builder as SB
 from custom_components.padspan_ha.alert_store import AlertStore
 from custom_components.padspan_ha.const import (
-    ALERTS_STORE_KEY, DATA_ALERTS, DATA_DEVICE_REGISTRY, DATA_FABRIC, DATA_MODEL, DATA_OBJECT_HISTORY, DATA_OBJECTS,
+    ALERTS_STORE_KEY, DATA_ALERTS, DATA_DEVICE_REGISTRY, DATA_FABRIC, DATA_MODEL, DATA_OBJECTS,
     DATA_SETTINGS, DOMAIN, FABRIC_STORE_KEY, OBJECT_HISTORY_STORE_KEY, OBJECT_STORE_KEY, SETTINGS_STORE_KEY,
 )
 from custom_components.padspan_ha.device_registry import DEVICE_REGISTRY_STORE_KEY, DeviceRegistry
@@ -562,40 +569,6 @@ def _label(h: House, monkeypatch, address: str, label: str | None) -> None:
     conn.send_result.assert_called_once()
 
 
-@pytest.mark.parametrize("by_address", [True, False], ids=["in Bluetooth, by address", "elsewhere, by its key"])
-def test_a_name_on_the_address_and_on_the_key_is_one_name(house, monkeypatch, by_address) -> None:
-    """Renamed or cleared under one of them, the other one's old name came back."""
-    h = house(labels={A: "Toolbox", f"{PACK_ID}:{A}": "Toolbox", B: "Wash bag"})
-    h.registry["ps_00000000000a"] = {"padspan_id": "ps_00000000000a", "label": "Toolbox",
-                                     "identities": [{"kind": "mac", "value": A}]}
-    h.start()
-    _pack(h.air, (A, B), said="public")
-    key = f"{PACK_ID}:{A}"
-    assert h.run(0, 10)[key]["user_label"] == "Toolbox"
-    _label(h, monkeypatch, A if by_address else key, "Big box")
-    assert h.run(15, 20)[key]["user_label"] == "Big box"
-    _label(h, monkeypatch, A if by_address else key, None)
-    objs = h.run(25, 30)
-    assert not objs[key].get("user_label") and objs[f"{PACK_ID}:{B}"]["user_label"] == "Wash bag"
-
-
-def test_naming_one_beacon_never_names_the_pack(house, monkeypatch) -> None:
-    """The panel names by address; the history still holds the merged object,
-    which claims every address of the pack."""
-    h = house()
-    _pack(h.air, (A, B), (OWN, 5, 6), said="public")
-    key = f"ibeacon:{OWN}:5:6"
-    h.run(0, PROVEN_BY)
-    h.hass.data[DOMAIN][DATA_OBJECT_HISTORY][key] = {"key": key, "kind": "ibeacon", "address": key, "ibeacon_uuid": OWN,
-                                                    "ibeacon_major": 5, "ibeacon_minor": 6, "all_addresses": [A, B]}
-    cache = h.hass.data[DOMAIN][DATA_OBJECT_HISTORY]
-    h.hass.data[DOMAIN][DATA_OBJECT_HISTORY] = {key: cache[key], **cache}       # found first
-    _label(h, monkeypatch, A, "Toolbox")
-    assert key.upper() not in h.labels
-    objs = h.run(PROVEN_BY + POLL, PROVEN_BY + 2 * POLL)
-    assert objs[f"{key}:{A}"]["user_label"] == "Toolbox" and not objs[f"{key}:{B}"].get("user_label")
-
-
 # ── (e) a restart ────────────────────────────────────────────────────────────
 
 def test_a_restart_does_not_merge_them_again(house) -> None:
@@ -950,27 +923,6 @@ def test_a_beacon_that_stopped_sending_the_id_is_not_listed_under_it_for_ever(ho
     assert objs[f"ble:{A}"]["age_s"] < 60
     assert f"{PACK_ID}:{A}" not in objs or objs[f"{PACK_ID}:{A}"]["age_s"] > 86400
     assert objs[f"{PACK_ID}:{B}"]["age_s"] < 60
-
-
-def test_a_beacon_on_a_private_looking_address_joins_the_pack_once_it_has_kept_it(house) -> None:
-    """One that a radio calls random, with a private address's top bits, that
-    comes after the proof: it stayed "whoever else sends this id" for ever. It
-    takes three hours, longer than anything keeps an address it changes."""
-    late = "4C:10:20:30:40:50"
-    h = house()
-    h.air.add(A, AT[A], said="public", period=4.0)
-    h.air.add(B, AT[B], said="public", period=4.0, on=1.0)
-    h.run(0, PROVEN_BY)
-    h.air.add(late, AT[C], said="random", period=4.0, on=1000.0)
-    rest = f"{PACK_ID}:{BI.CHANGING}"
-    objs = h.run(1010, 1000 + 2.9 * 3600, step=30)
-    assert _of(objs).keys() == {f"{PACK_ID}:{A}", f"{PACK_ID}:{B}", rest}
-    _label(h, pytest.MonkeyPatch(), rest, "Cup")
-    h.settings["followed_addrs"].append(rest.upper())
-    objs = h.run(1000 + 2.95 * 3600, 1000 + 3.2 * 3600, step=30)
-    assert _of(objs).keys() == {f"{PACK_ID}:{A}", f"{PACK_ID}:{B}", f"{PACK_ID}:{late}"}
-    assert objs[f"{PACK_ID}:{late}"]["user_label"] == "Cup"
-    assert h.settings["followed_addrs"] == [f"{PACK_ID}:{late}".upper()]
 
 
 # ── The sensors ──────────────────────────────────────────────────────────────

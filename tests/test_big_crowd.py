@@ -17,6 +17,9 @@ guessing merges takes it, so each is one row in either list. FOLD and
 FOLD_HELD are strangers the merges do take (one maker payload on random
 addresses, D4): one group led by a device heard a minute ago, one with no
 member heard for hours.
+
+The half of the history's case for the command `objects_clear_history` is in tests/engine/test_ws_objects.py
+(`test_clearing_the_history_lets_go_of_what_was_kept_about_its_rows`). The factory reset's half stays here.
 """
 
 from __future__ import annotations
@@ -540,16 +543,15 @@ def test_the_report_counts_a_builds_listed_and_held_devices_together_and_works_n
                 assert env[k] == was[k], k
 
 
-def test_clearing_the_history_or_a_factory_reset_lets_go_of_what_was_kept_about_its_rows(monkeypatch):
+def test_a_factory_reset_lets_go_of_what_was_kept_about_its_rows(monkeypatch):
     import homeassistant.helpers.storage as _hs
     from unittest.mock import MagicMock
     from custom_components.padspan_ha.ws_factory_reset import ws_factory_reset
-    from custom_components.padspan_ha.ws_objects import ws_objects_clear_history
     from tests.test_conversion import _FakeStore
     from tests.test_telemetry import _hass
     monkeypatch.setattr(_hs, "Store", _FakeStore)
     loop = asyncio.new_event_loop()
-    for call, msg in ((ws_objects_clear_history, {"id": 1}), (ws_factory_reset, {"id": 1, "confirm": "FACTORY RESET"})):
+    for call, msg in ((ws_factory_reset, {"id": 1, "confirm": "FACTORY RESET"}),):
         h = _hass()
         dom = h.data[DOMAIN]
         dom[DATA_OBJECT_HISTORY] = {"ble:" + NOW: _row(NOW, 60.0)}

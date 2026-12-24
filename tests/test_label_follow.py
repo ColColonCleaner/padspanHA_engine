@@ -7,6 +7,9 @@
 "Find a better way, none of these options is acceptable." The rule: evidence
 before a link, a question when it falls one short, and a wrong link that can't
 touch anything stored. Each rule has its test here, the forced wrong link last.
+
+The two cases of a person's answers over the websocket (the commands `label_link_answer`, `label_link_undo` and
+`label_link_hint_off`) are in tests/engine/test_ws_objects.py.
 """
 
 from __future__ import annotations
@@ -26,7 +29,6 @@ import pytest
 from custom_components.padspan_ha import label_follow as LF
 from custom_components.padspan_ha import snapshot_builder as SB
 from custom_components.padspan_ha import telemetry as T
-from custom_components.padspan_ha import ws_objects as WO
 from custom_components.padspan_ha.const import (
     DATA_CALIBRATION,
     DATA_DEVICE_REGISTRY,
@@ -206,19 +208,6 @@ def _restarted(air: Air, last_heard: float, drop=()) -> None:
         state.pop(name)
     air.links = LF.LabelLinks(state)
     air.watched = {A: {"name": "My Car", "address": A, "_last_seen_ts": last_heard, "_cache_age_s": 0.0}}
-
-
-@pytest.mark.asyncio
-async def test_a_no_through_the_websocket_is_saved_with_the_links(monkeypatch) -> None:
-    links = LF.LabelLinks({"asks": {A: {"a": B, "why": "gap", "ts": NOON}}})
-    house = _house(monkeypatch, links=links)
-    monkeypatch.setattr(WO, "_bump", lambda h, e, n=1: None)
-    monkeypatch.setattr(WO, "_invalidate_snapshot_cache", lambda h: None)
-    conn, sent = _conn()
-    await WO.ws_label_link_answer(house.hass, conn, {"id": 1, "key": f"ble:{A}", "address": B, "same": False})
-    assert sent["result"]["same"] is False
-    saved = house.hass.data[DOMAIN][SB._LABEL_LINKS_STORE].saved
-    assert LF.LabelLinks(saved).quiet[A] == links.quiet[A] and saved["refused"][A] == [B]
 
 
 @pytest.mark.asyncio
@@ -623,39 +612,6 @@ async def test_the_first_panel_read_after_a_restart_has_the_links(monkeypatch) -
             async_load=AsyncMock(return_value=_linked().to_state()))):
         await house.build(0.0, [])
     assert dom[SB._LABEL_LINKS].current(A) == B
-
-
-# ── A person's answers, over the websocket ──────────────────────────────────
-
-def _conn():
-    sent: dict = {}
-    return SimpleNamespace(send_result=lambda i, r: sent.update(result=r),
-                           send_error=lambda i, c, m: sent.update(error=c)), sent
-
-
-@pytest.mark.asyncio
-async def test_the_websocket_answers_and_the_report_counts(monkeypatch) -> None:
-    links = LF.LabelLinks({"asks": {A: {"a": B, "why": "gap", "ts": NOON}}})
-    house = _house(monkeypatch, links=links)
-    bumped: list[str] = []
-    monkeypatch.setattr(WO, "_bump", lambda h, e, n=1: bumped.append(e))
-    monkeypatch.setattr(WO, "_invalidate_snapshot_cache", lambda h: None)
-    conn, sent = _conn()
-    await WO.ws_label_link_answer(house.hass, conn, {"id": 1, "key": f"ble:{A}", "address": B.lower(), "same": True})
-    assert sent["result"]["current"] == B and links.current(A) == B and bumped == ["label_link_yes"]
-    conn, sent = _conn()
-    await WO.ws_label_link_undo(house.hass, conn, {"id": 2, "key": f"ble:{A}"})
-    assert sent["result"]["current"] == A and links.current(A) == A and bumped[-1] == "label_link_undone"
-    conn, sent = _conn()
-    await WO.ws_label_link_undo(house.hass, conn, {"id": 3, "key": f"ble:{A}"})
-    assert sent["error"] == "not_linked"
-    conn, sent = _conn()
-    await WO.ws_label_link_answer(house.hass, conn, {"id": 4, "key": f"ble:{A}", "address": B, "same": False})
-    assert sent["error"] == "not_open"
-    conn, sent = _conn()
-    await WO.ws_label_link_hint_off(house.hass, conn, {"id": 5, "key": f"ble:{A}"})
-    assert A in links.hint_off
-    assert house.hass.data[DOMAIN][SB._LABEL_LINKS_STORE].saved["hint_off"] == [A]
 
 
 # ── Rule 6: Follow joins the guard ──────────────────────────────────────────

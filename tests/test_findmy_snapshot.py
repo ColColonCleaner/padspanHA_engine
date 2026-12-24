@@ -9,6 +9,9 @@ with their old fields, on every poll. A tag's next address is its own object
 for the ~75 s before the link lands; the cache went on replaying that ghost
 (claiming the live address), replayed the tag with an unlinked address, and
 the Unlink button refused a different address than the one on screen.
+
+The two cases of the command `findmy_unlink` are in tests/engine/test_ws_objects.py, on the engine's form of this
+file's house (tests/engine/test_findmy_snapshot.py).
 """
 
 from __future__ import annotations
@@ -20,7 +23,6 @@ import pytest
 
 from custom_components.padspan_ha import findmy as F
 from custom_components.padspan_ha import snapshot_builder as SB
-from custom_components.padspan_ha import ws_objects as WO
 from custom_components.padspan_ha.const import DATA_OBJECT_HISTORY, DATA_OBJECTS, DATA_SETTINGS, DOMAIN
 from custom_components.padspan_ha.private_ble_resolver import PrivateBLEResolver
 
@@ -125,31 +127,6 @@ async def _hand_over(house):
 def _claimants(objs, addr):
     return sorted(k for k, o in objs.items()
                   if addr in {o.get("address"), o.get("current_address"), *(o.get("all_addresses") or [])})
-
-
-async def test_an_unlink_sticks_through_the_history_cache(house):
-    await _hand_over(house)
-    sent = {}
-    conn = SimpleNamespace(send_result=lambda i, r: sent.update(result=r),
-                           send_error=lambda i, c, m: sent.update(error=c))
-    # The row on screen is the tag's live address B.
-    await WO.ws_findmy_unlink(house.hass, conn, {"id": 1, "key": "ble:" + A, "address": B})
-    assert sent["result"] == {"unlinked": B, "back_to": A}
-    cached = house.hass.data[DOMAIN][DATA_OBJECT_HISTORY].get("ble:" + A) or {}
-    assert B not in (cached.get("all_addresses") or []) and "current_address" not in cached
-    for t in (160, 400):
-        objs, xref = await house.poll(t, _ads(A, KITCHEN, age=t + 1) + _ads(B, KITCHEN, key_byte=0x22))
-        assert "ble:" + B in objs and _claimants(objs, B) == ["ble:" + B], t
-        assert (xref[B] or {}).get("key") == "ble:" + B
-
-
-async def test_unlink_refuses_only_the_address_on_screen(house):
-    await _hand_over(house)
-    sent = {}
-    conn = SimpleNamespace(send_result=lambda i, r: sent.update(result=r),
-                           send_error=lambda i, c, m: sent.update(error=c))
-    await WO.ws_findmy_unlink(house.hass, conn, {"id": 1, "key": "ble:" + A, "address": A})
-    assert sent.get("error") == "not_current" and house.bridge.tags[A]["addr"] == B
 
 
 # ── review round 11 ──────────────────────────────────────────────────────────
