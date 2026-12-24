@@ -33,14 +33,15 @@ from .bluetooth_live import async_setup_bluetooth_live, get_bluetooth_live
 from .calibration_store import CalibrationStore
 from .capture_store import CaptureStore
 from .const import (
-    DATA_ADAPTIVE, DATA_CALIBRATION, DATA_CAPTURE, DATA_DEVICE_REGISTRY, DATA_FABRIC, DATA_LOST_AND_FOUND, DATA_MODEL, DATA_MOVEMENT, DATA_OBJECTS,
-    DATA_SETTINGS, DOMAIN,
+    DATA_ADAPTIVE, DATA_CALIBRATION, DATA_CAPTURE, DATA_DEVICE_REGISTRY, DATA_FABRIC, DATA_LOST_AND_FOUND, DATA_MAPS, DATA_MODEL, DATA_MOVEMENT,
+    DATA_OBJECTS, DATA_SETTINGS, DOMAIN,
 )
 from .context import Engine
 from .device_registry import DeviceRegistry
 from .fabric_store import FabricStore
 from .ingest import Ingest
 from .lost_and_found_store import LostAndFoundStore
+from .maps_store import MapsStore
 from .model_store import ModelStore
 from .movement_store import MovementStore
 from .object_store import ObjectStore
@@ -71,6 +72,14 @@ class Started:
 async def _settings(engine: Engine) -> SettingsStore:
     store = SettingsStore(engine)
     await store.async_load()
+    return store
+
+
+async def _maps(engine: Engine) -> MapsStore:
+    # The floor plans' records load, and each picture that an old release left in the public folder `www/` moves to
+    # the private one. The pictures stay in Home Assistant's config folder.
+    store = MapsStore(engine)
+    await store.async_setup()
     return store
 
 
@@ -164,11 +173,12 @@ async def _capture(engine: Engine) -> CaptureStore:
     return store
 
 
-# Each store with its key in the engine's object table, in the legacy order: the settings and the model first,
-# because the calibration store reads both, and the registry of device identities after the device labels, because
+# Each store with its key in the engine's object table, in the legacy order: the settings, the floor plans and the
+# model first, because the calibration store reads the settings and the model, and the registry of device identities after the device labels, because
 # it takes each label that it does not hold yet. The legacy setup made the capture recorder after its first stores.
 STORES: tuple[tuple[str, Callable[[Engine], Awaitable[Any]]], ...] = (
     (DATA_SETTINGS, _settings),
+    (DATA_MAPS, _maps),
     (DATA_MODEL, _model),
     (DATA_OBJECTS, _objects),
     (DATA_MOVEMENT, _movement),

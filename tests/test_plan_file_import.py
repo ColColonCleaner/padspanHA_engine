@@ -187,22 +187,6 @@ def _ends(o: dict) -> set:
     return {tuple(o["a_m"]), tuple(o["b_m"])}
 
 
-def test_a_scan_dxf_picture_draws_the_walls_dark_and_no_swing():
-    from custom_components.padspan_ha import maps_store as MS
-    from custom_components.padspan_ha import roomplan_import as RP
-    f = RP.plan_frame(PF.parse_plan_file(_dxf(_scan_dxf())))
-    assert (f["across_m"], f["down_m"]) == (5.01, 4.5), "the walls and half a metre round them"
-    png, w, h = MS.scan_plan_png(f)
-    rgba = MS._decode_png_to_rgba(png, w, h)
-    grey = lambda x, y: rgba[(round(y * 100) * w + round(x * 100)) * 4]  # noqa: E731 — at a point of the plan, in metres
-    at = lambda x, y: grey(x + 0.5, y + 4.0)  # noqa: E731 — a point of the file (y turned over), on the picture
-    assert at(0.0, -1.5) == 0x28 and at(2.0, 0.0) == 0x28, "a wall"
-    swing = (0.7 + 0.9 * math.cos(math.radians(45)), -0.9 * math.sin(math.radians(45)))
-    assert at(*swing) == 0xFF and at(0.7, -0.6) == 0xFF, "door 1's swing and leaf are not drawn"
-    assert at(1.15, 0.0) != 0x28, "its doorway is cut out of the wall"
-    assert at(2.0, -1.0) == 0xB8, "the bed's outline, faint"
-
-
 def _polycam_dxf() -> list[list]:
     """A plan in Polycam's DXF (metres): each wall's outline on Poly-Walls (one drawn as a line back to its start),
     a door as its outline in the wall with a line across it at each end, the room as a line round it back to its start

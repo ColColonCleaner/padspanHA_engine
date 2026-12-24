@@ -19,7 +19,8 @@ import ast
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha"
-_FILES = ("maps_store.py", "ws_backup.py", "ws_factory_reset.py",
+# The maps store is in the engine package. The rule holds for it there as it held in the integration's folder.
+_FILES = ("engine/padspan_engine/maps_store.py", "ws_backup.py", "ws_factory_reset.py",
           "map_image_view.py", "bright_import.py", "ws_maps.py")
 _DISK = {"resolve", "exists", "is_dir", "iterdir", "is_file", "mkdir", "rmdir",
          "read_bytes", "write_bytes", "read_text", "write_text", "unlink", "stat",

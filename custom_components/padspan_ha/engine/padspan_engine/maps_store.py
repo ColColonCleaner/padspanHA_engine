@@ -49,12 +49,10 @@ from pathlib import Path
 from collections.abc import Callable
 from typing import Any
 
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.storage import Store
-
 from .const import MAPS_STORE_KEY, MAPS_DIR, DEFAULT_FLOOR_ID, MAX_HEIGHT_M
-from .safe_store import async_load_readable, wrap_store
+from .context import Engine
 from .quiet_errors import note as _quiet_error
+from .storage.stored import Store, async_load_readable
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -62,18 +60,26 @@ MAX_MAP_BYTES = 20 * 1024 * 1024  # 20 MB decoded limit — prevents OOM on larg
 _IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 
 
-def maps_dir_for(hass: HomeAssistant) -> Path:
+def maps_dir_for(engine: Engine) -> Path:
     """Where map images live: <config>/padspan_ha/maps.
 
     Not under www/: everything there is served at /local/ WITHOUT a login, so
     a floor plan kept there could be fetched by anyone who has the URL.
+
+    The engine gets Home Assistant's config folder from the bridge's Init
+    message. An engine with no config folder, such as a replay, keeps the
+    images under its own data folder.
     """
-    return Path(hass.config.path(MAPS_DIR))
+    return _base_dir(engine) / MAPS_DIR
 
 
-def legacy_maps_dir_for(hass: HomeAssistant) -> Path:
+def legacy_maps_dir_for(engine: Engine) -> Path:
     """Where map images lived up to 0.38.142: <config>/www/padspan_ha/maps."""
-    return Path(hass.config.path("www")) / MAPS_DIR
+    return _base_dir(engine) / "www" / MAPS_DIR
+
+
+def _base_dir(engine: Engine) -> Path:
+    return Path(engine.config_dir) if engine.config_dir is not None else Path(engine.data_dir)
 
 
 def _move_one(src: Path, dest: Path) -> None:
@@ -157,7 +163,7 @@ class MapsStore:
     Metadata lives in HA Storage (.storage/padspan_ha.maps).
     """
 
-    hass: HomeAssistant
+    engine: Engine
     store: Store
     maps_dir: Path
     # This default_factory is dead code: @dataclass only generates __init__
@@ -168,11 +174,11 @@ class MapsStore:
     # a sane fallback; not something a future edit here should rely on.
     data: dict[str, Any] = field(default_factory=lambda: {"maps": []})
 
-    def __init__(self, hass: HomeAssistant) -> None:
-        self.hass = hass
-        self._raw_store = Store(hass, 1, MAPS_STORE_KEY)
-        self.store = wrap_store(self._raw_store, hass, "maps")
-        self.maps_dir = maps_dir_for(hass)
+    def __init__(self, engine: Engine) -> None:
+        self.engine = engine
+        self._raw_store = Store(engine.database, MAPS_STORE_KEY)
+        self.store = self._raw_store
+        self.maps_dir = maps_dir_for(engine)
         self.data = {"maps": []}
         # What this start's move out of www/ did — for the opt-in report
         # (env.maps_www), read after startup because settings may not be
@@ -192,10 +198,10 @@ class MapsStore:
         # an error here used to abort setup before the store was loaded.
         try:
             moved, left = await asyncio.to_thread(
-                _move_legacy_images, legacy_maps_dir_for(self.hass), self.maps_dir)
+                _move_legacy_images, legacy_maps_dir_for(self.engine), self.maps_dir)
         except OSError as exc:
             _LOGGER.warning("Could not move map images out of %s: %s",
-                            legacy_maps_dir_for(self.hass), exc)
+                            legacy_maps_dir_for(self.engine), exc)
             moved, left = 0, 1
         self.legacy_moved, self.legacy_left = moved, left
         if moved:
@@ -206,7 +212,7 @@ class MapsStore:
                 "without a login: a different file of the same name is already in %s, "
                 "or the move failed. Nothing was overwritten. Compare the two and "
                 "delete the copy in www/ once you have the one you want.",
-                left, legacy_maps_dir_for(self.hass), self.maps_dir)
+                left, legacy_maps_dir_for(self.engine), self.maps_dir)
         loaded = await async_load_readable(self.store, lambda d: isinstance(d, dict) and "maps" in d)
         if isinstance(loaded, dict) and "maps" in loaded:
             self.data = loaded

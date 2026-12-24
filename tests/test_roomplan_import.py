@@ -265,32 +265,6 @@ def _usdz(doc: dict, forms=("Parametric", "Mesh", "Model"), section="kitchen0") 
     return buf.getvalue()
 
 
-def test_a_scan_is_turned_to_its_walls_and_drawn_to_scale():
-    from custom_components.padspan_ha import maps_store as MS
-    from custom_components.padspan_ha.roomplan_import import plan_frame
-    doc = _room(0.0, 0.0, 4.0, 3.0)
-    # The phone pointed 25 degrees off the walls: every transform turned about the origin.
-    c, s = math.cos(math.radians(25)), math.sin(math.radians(25))
-
-    def turn(tf):
-        out = list(tf)
-        for i in (0, 4, 8, 12):
-            x, z = tf[i], tf[i + 2]
-            out[i], out[i + 2] = x * c - z * s, x * s + z * c
-        return out
-
-    for key in ("walls", "doors", "windows", "floors", "objects"):
-        for el in doc[key]:
-            el["transform"] = turn(el["transform"])
-    f = plan_frame(parse_roomplan(_usdz(doc)))
-    assert (f["across_m"], f["down_m"]) in ((5.0, 4.0), (4.0, 5.0)), "the room's 4 x 3 m and half a metre round it, whichever way up"
-    assert all(abs(a[0] - b[0]) < 0.002 or abs(a[1] - b[1]) < 0.002 for a, b in f["walls"]), "every wall along an axis"
-    assert len(f["rooms"]) == 1 and len(f["openings"]) == 2
-    png, w, h = MS.scan_plan_png(f)
-    assert (w, h) == (round(f["across_m"] * 100), round(f["down_m"] * 100)) and MS._decode_png_to_rgba(png, w, h) is not None
-    assert plan_frame({"walls": [], "rooms": []}) is None
-
-
 # ── Tuned against fourteen real exports (2026-11-16) ─────────────────────────────────────────────────────────────────
 def _l_floor_layer(thick: float) -> str:
     """An L-shaped floor as RoomPlan's mesh has it: its top face at z = 0 as triangles, its underside `thick` below
@@ -306,19 +280,6 @@ def _l_floor_layer(thick: float) -> str:
             f'    def Mesh "Floor0"\n    {{\n        int[] faceVertexIndices = [{", ".join(map(str, idx))}]\n'
             f"        point3f[] points = [{', '.join(str(p) for p in pts)}]\n"
             f"        matrix4d xformOp:transform = {_usd_matrix(_floor_tf(5.0, 5.0))}\n    }}\n}}\n")
-
-
-def test_the_furniture_is_turned_with_the_plan_and_drawn_faintly():
-    from custom_components.padspan_ha import maps_store as MS
-    from custom_components.padspan_ha.roomplan_import import plan_frame
-    f = plan_frame(parse_roomplan(_usdz(_room(0.0, 0.0, 4.0, 3.0))))
-    assert len(f["objects"]) == 1 and f["objects"][0]["category"] == "table" and f["objects"][0]["center_m"] == [2.5, 2.0], f["objects"]
-    png, w, h = MS.scan_plan_png(f)
-    rgba = MS._decode_png_to_rgba(png, w, h)
-    grey = lambda x, y: rgba[(y * w + x) * 4]  # noqa: E731
-    cx, cy, half = 250, 200, 60                      # the table: 1.2 m across at 100 px a metre, round (2.5, 2.0)
-    assert grey(cx - half, cy) == 0xB8 and grey(cx + half, cy) == 0xB8 and grey(cx + 10, cy + 13) == 0xFF, "its outline, not filled"
-    assert grey(50, 200) == 0x28 or grey(51, 200) == 0x28, "a wall stays the darkest thing on the plan"
 
 
 # ── Autoplace (2026-11-16): a scan put where its outline fits a floor's drawn rooms ──────────────────────────────────

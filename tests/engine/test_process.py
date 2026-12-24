@@ -329,7 +329,7 @@ def test_after_init_the_engine_makes_its_stores_and_its_feed_and_a_batch_reaches
     child.send(Kind.BATCH, b"{not json")
     child.command(process.INFO_COMMAND, request=2)
     result = child.reply(2).result
-    assert result["started"] == {"ready": ["settings", "model", "objects", "movement", "lost_and_found", "adaptive", "calibration",
+    assert result["started"] == {"ready": ["settings", "maps", "model", "objects", "movement", "lost_and_found", "adaptive", "calibration",
                                            "device_registry", "capture", "bluetooth_live", "presence_coordinator"],
                                  "failed": {},
                                  "ingest": {"records": 1, "unknown_paths": 0, "content_missing": 0}}
