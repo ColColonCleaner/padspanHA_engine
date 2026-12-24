@@ -19,11 +19,13 @@ from __future__ import annotations
 
 import inspect
 import re
+from unittest.mock import MagicMock
 
 import pytest
 
 from padspan_engine import starter_house as sh
 from padspan_engine import ws_model
+from padspan_engine.const import DATA_MODEL, DOMAIN
 from padspan_engine.context import Engine
 from padspan_engine.storage import db, stored
 from padspan_engine.ws_model import model_get
@@ -101,3 +103,20 @@ def test_payload_declares_when_ha_started() -> None:
     tests/test_model_get_floor_payload.py."""
     src = _model_get_source()
     assert '"ha_started_at"' in src, "model_get no longer sends ha_started_at"
+
+
+# ── from tests/test_unpin_auto_points.py ─────────────────────────────────────
+
+def test_the_panel_gets_no_receiver_pin(engine):
+    """Nothing on a receiver's pin is the owner's to edit, so the model reply that every view reads leaves it out
+    (T0389), as the live snapshot sets the receiver beacons aside. The legacy case ran the read with a stand-in for
+    the model store, and this case gives the engine's function the same stand-in."""
+    rb = "ibeacon:fde3b150-2f64-43ba-aee9-867f75ee4a6f:346:23056"
+    mdl = MagicMock()
+    mdl.floors.return_value, mdl.room_meta.return_value, mdl.data = [], {}, {}
+    mdl.beacon_positions_m.return_value = {
+        rb: {"x_m": 3.0, "y_m": 4.0, "floor_id": "main", "kind": "receiver_beacon"},
+        "ble:KEYS": {"x_m": 1.0, "y_m": 1.0, "floor_id": "main", "kind": "ble"}}
+    engine.data[DOMAIN] = {DATA_MODEL: mdl}
+    reply = model_get(engine)
+    assert set(reply["beacon_positions_m"]) == {"ble:KEYS"}, sorted(reply["beacon_positions_m"])

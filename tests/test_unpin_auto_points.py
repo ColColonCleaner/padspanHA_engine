@@ -10,7 +10,8 @@ removes its automatic points after a backup, and the ones left by beacons unpinn
 Calibration's Model tab. PadSpan never guesses which beacon is where it was pinned, and nothing changes in a house by
 itself (the owner, 2026-12-12: "Don't screw up peoples houses!").
 
-The three cases of the command `calibration_unpinned_auto_remove` are in tests/engine/test_ws_calibration.py.
+The three cases of the command `calibration_unpinned_auto_remove` are in tests/engine/test_ws_calibration.py. The
+case that the house model's read gives no view a receiver's own pin is in tests/engine/test_ws_model.py.
 """
 
 from __future__ import annotations
@@ -107,27 +108,3 @@ async def test_a_receivers_pin_is_locked_against_each_edit(house):
     assert high.error[0] == "locked"
     made = await _ws(ws_fabric.ws_fabric_beacon_position_set, house, key="keys", x_m=1.0, y_m=1.0, kind="receiver_beacon")
     assert made.error[0] == "locked" and house.pins["keys"] == {"room": "Bedroom"}
-
-
-def test_the_panel_gets_no_receiver_pin(monkeypatch):
-    """Nothing on a receiver's pin is the owner's to edit, so the model reply that every view reads leaves it out
-    (T0389), as the live snapshot sets the receiver beacons aside. Run (websocket.ws_model_get), where this test read
-    two lines of it as text before."""
-    from unittest.mock import MagicMock
-    from homeassistant.helpers import area_registry
-    from custom_components.padspan_ha import websocket as WS
-    from custom_components.padspan_ha.const import DATA_MODEL, DOMAIN
-    from tests.test_house3d_store import _run
-    monkeypatch.setattr(area_registry, "async_get", lambda h: SimpleNamespace(async_list_areas=lambda: []))
-    rb = "ibeacon:fde3b150-2f64-43ba-aee9-867f75ee4a6f:346:23056"
-    mdl = MagicMock()
-    mdl.floors.return_value, mdl.room_meta.return_value, mdl.data = [], {}, {}
-    mdl.beacon_positions_m.return_value = {
-        rb: {"x_m": 3.0, "y_m": 4.0, "floor_id": "main", "kind": "receiver_beacon"},
-        "ble:KEYS": {"x_m": 1.0, "y_m": 1.0, "floor_id": "main", "kind": "ble"}}
-    h = MagicMock()
-    h.data = {DOMAIN: {DATA_MODEL: mdl}}
-    conn = MagicMock()
-    _run(WS.ws_model_get(h, conn, {"id": 1, "type": "padspan_ha/model_get"}))
-    reply = conn.send_result.call_args[0][1]
-    assert set(reply["beacon_positions_m"]) == {"ble:KEYS"}, sorted(reply["beacon_positions_m"])
