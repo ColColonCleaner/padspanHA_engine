@@ -99,6 +99,9 @@ from .const import DATA_ESPRESENSE_MQTT, DATA_LOST_AND_FOUND, DATA_OBJECT_HISTOR
 from .telemetry import enabled
 from .quiet_errors import note as _quiet_error
 from .safe_store import async_load_readable
+# The engine's part of this module (the engine package's perf_sampler.py) holds the timing window and the start-up
+# grace. This file's code takes and resets the window for the report.
+from .engine.padspan_engine.perf_sampler import _DATA_SETTLE, _DATA_WINDOW, PerfWindow, _settling, window
 
 _LOGGER = logging.getLogger(__name__)
 

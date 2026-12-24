@@ -47,16 +47,14 @@ subzone_update, subzone_remove, subzone_from_piece.
 """
 from __future__ import annotations
 
-import asyncio
-import math
-import re
-import secrets
-import time
 from typing import Any
 
 from homeassistant.core import HomeAssistant
 
-from .const import DATA_SETTINGS, DATA_SUBZONES, DOMAIN, SUBZONES_STORE_KEY
+from .const import DATA_SUBZONES, DOMAIN
+# The engine's part of this module (the engine package's subzones.py) holds the store, the monitor and the switch.
+# The entities of this file read them.
+from .engine.padspan_engine.subzones import async_get_store, enabled, get_monitor
 
 # ── Entities (binary_sensor.py, sensor.py) ────────────────────────────────────
 

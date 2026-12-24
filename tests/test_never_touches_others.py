@@ -154,6 +154,11 @@ ALLOWED: dict[tuple[str, str, str], tuple[str, str | None, str]] = {
     ("ws_irk.py", "ws_private_ble_delete_irk", "config_entries.async_remove"):
         (OTHER, 'entry.domain != "private_ble_device"',
          "'Delete from HA' + two-step confirm (issue #57): removes the one Private BLE entry picked"),
+    # ── The engine's own copy of Home Assistant's config entries ─────────────
+    # The engine holds no Home Assistant object. `engine.config_entries` is a view that the bridge's input message
+    # fills (ha_views.py), and `replace` puts a new list into that view.
+    ("engine/padspan_engine/ha_views.py", "apply_input", "config_entries.replace"):
+        (OWN, "engine.config_entries.replace(", "the engine's view of the config entries takes the bridge's list; nothing in Home Assistant changes"),
 }
 
 # Frontend: (file, HA endpoint) -> (kind, reason)
