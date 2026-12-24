@@ -5,12 +5,17 @@
   {
    "name": "unit tests of the phase",
    "args": ["-m", "pytest", "-q", "-p", "no:cacheprovider"],
-   "paths": ["tests/engine", "tests/test_conversion_checks.py", "tests/test_conversion_closure.py", "tests/test_conversion_commands.py", "tests/test_conversion_ha_inputs.py", "tests/test_conversion_hass_to_engine.py","tests/test_conversion_legacy.py","tests/test_conversion_settings.py", "tests/test_conversion_split_tests.py","tests/test_conversion_store_shape.py", "tests/test_conversion_tables.py", "tests/test_conversion_topics.py","tests/test_parity_done.py", "tests/test_parity_inventory.py", "tests/test_parity_map.py"]
+   "paths": ["tests/engine", "tests/test_conversion_checks.py", "tests/test_conversion_closure.py", "tests/test_conversion_commands.py", "tests/test_conversion_ha_inputs.py", "tests/test_conversion_hass_to_engine.py","tests/test_conversion_legacy.py", "tests/test_conversion_legacy_tests.py","tests/test_conversion_settings.py", "tests/test_conversion_split_tests.py","tests/test_conversion_store_shape.py", "tests/test_conversion_tables.py", "tests/test_conversion_topics.py","tests/test_parity_done.py", "tests/test_parity_inventory.py", "tests/test_parity_map.py"]
   },
   {
    "name": "undefined names in each folder that holds Python",
    "args": ["-m", "ruff", "check", "--isolated", "--no-cache", "--select", "F821,F822,F823"],
    "paths": ["custom_components", "tests", "scripts", "server", "tools", "prototypes"]
+  },
+  {
+   "name": "legacy tests that run with no Home Assistant",
+   "args": ["tools/conversion/legacy_tests.py", "--check"],
+   "paths": ["tools/conversion/tables/legacy-tests-waiting.json"]
   }
  ]
 }

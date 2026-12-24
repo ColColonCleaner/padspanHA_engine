@@ -1,0 +1,109 @@
+{
+ "about": "Each legacy test that fails for another reason than an import of Home Assistant or of the legacy integration, with why it waits and what ends the wait. tools/conversion/legacy_tests.py checks it.",
+ "tests": {
+  "tests/test_bright_import.py": {
+   "why": "It imports `keep_task` from tests/conftest.py. The helper was one of the stand-ins for Home Assistant, which left that file at the conversion's start.",
+   "until": "The phase of the module that the file tests ports the test."
+  },
+  "tests/test_flood_latch.py": {
+   "why": "It imports `keep_task` from tests/conftest.py. The helper was one of the stand-ins for Home Assistant, which left that file at the conversion's start.",
+   "until": "The phase of the module that the file tests ports the test."
+  },
+  "tests/test_telemetry.py": {
+   "why": "It imports `keep_task` from tests/conftest.py. The helper was one of the stand-ins for Home Assistant, which left that file at the conversion's start.",
+   "until": "The phase of the module that the file tests ports the test."
+  },
+  "tests/test_recorder_health_check.py": {
+   "why": "It imports `FakeRecorderInstance` from tests/conftest.py. The class was one of the stand-ins for Home Assistant, which left that file at the conversion's start.",
+   "until": "The phase of the module that the file tests ports the test."
+  },
+  "tests/test_migration_agreement_predicate.py": {
+   "why": "It imports `migration_backup` from tests/conftest.py, the snapshot callback of the upgrade repairs' legacy tests. The helper left that file at the conversion's start.",
+   "until": "The maps store is in the engine, and the helpers of the upgrade repairs' tests have an engine form."
+  },
+  "tests/test_world_gauge.py": {
+   "why": "It imports `migration_backup` from tests/conftest.py, the snapshot callback of the upgrade repairs' legacy tests. The helper left that file at the conversion's start.",
+   "until": "The maps store is in the engine, and the helpers of the upgrade repairs' tests have an engine form."
+  },
+  "tests/test_migration_photo_divorce.py": {
+   "why": "It imports `maps_store_with` from tests/conftest.py, which builds the legacy maps store. The helper left that file at the conversion's start.",
+   "until": "The maps store is in the engine, and the helpers of the upgrade repairs' tests have an engine form."
+  },
+  "tests/test_benchmark_sources.py": {
+   "why": "It imports helpers from tests/test_capture_replay.py, which moved to tests/engine with the capture replay. The benchmark tool that it tests loads its modules from the integration's folder.",
+   "until": "The benchmark tool loads its modules from the engine package, and the test imports its helpers from tests/engine."
+  },
+  "tests/test_stack_row_save.py": {
+   "why": "It imports a helper from tests/test_floor_elevations.py, which moved to tests/engine.",
+   "until": "The test imports the helper from tests/engine/test_floor_elevations.py."
+  },
+  "tests/test_benchmark_scoring.py": {
+   "why": "The benchmark tool tools/benchmark loads heldout.py from the integration's folder, and the module is in the engine package.",
+   "until": "The benchmark tool loads its modules from the engine package."
+  },
+  "tests/test_demo.py::test_the_build_copies_this_checkout": {
+   "why": "The demo build tools/demo/build.py reads DEFAULT_SETTINGS from the legacy settings_store.py. The settings are split by owner: the engine's file holds DEFAULT_SETTINGS, and the legacy file holds BRIDGE_DEFAULT_SETTINGS.",
+   "until": "The demo build reads the settings of both files."
+  },
+  "tests/test_demo_controls.py::test_the_build_ships_it": {
+   "why": "The demo build tools/demo/build.py reads DEFAULT_SETTINGS from the legacy settings_store.py. The settings are split by owner: the engine's file holds DEFAULT_SETTINGS, and the legacy file holds BRIDGE_DEFAULT_SETTINGS.",
+   "until": "The demo build reads the settings of both files."
+  },
+  "tests/test_manual_reference.py::test_defaults_and_ranges_come_from_the_code": {
+   "why": "scripts/build_manual_reference.py reads DEFAULT_SETTINGS from the legacy settings_store.py. The settings are split by owner: the engine's file holds DEFAULT_SETTINGS, and the legacy file holds BRIDGE_DEFAULT_SETTINGS.",
+   "until": "The script reads the settings of both files."
+  },
+  "tests/test_manual_reference.py::test_every_setting_has_words_and_a_place": {
+   "why": "scripts/build_manual_reference.py reads DEFAULT_SETTINGS from the legacy settings_store.py. The settings are split by owner: the engine's file holds DEFAULT_SETTINGS, and the legacy file holds BRIDGE_DEFAULT_SETTINGS.",
+   "until": "The script reads the settings of both files."
+  },
+  "tests/test_manual_reference.py::test_the_committed_tables_are_what_the_code_makes": {
+   "why": "scripts/build_manual_reference.py reads DEFAULT_SETTINGS from the legacy settings_store.py. The settings are split by owner: the engine's file holds DEFAULT_SETTINGS, and the legacy file holds BRIDGE_DEFAULT_SETTINGS.",
+   "until": "The script reads the settings of both files."
+  },
+  "tests/test_manual_reference.py::test_every_event_is_described": {
+   "why": "scripts/build_manual_reference.py holds the list of the events that the manual describes, and it finds the events that the code fires. The find misses three events of the list, which modules of the engine package fire: padspan_device_arrived, padspan_device_departed and padspan_ha_guest.",
+   "until": "The scan reads the engine package too."
+  },
+  "tests/test_panel_i18n.py::test_the_server_group_is_the_backends_sentences": {
+   "why": "scripts/i18n_coverage.py collects the backend's sentences from the Python files directly in the integration's folder. The sentence NOT_LOADED_MESSAGE is defined in the engine package's const.py.",
+   "until": "The script reads the engine package too."
+  },
+  "tests/test_beacon_tune_save.py::TestPinFieldsReachThePanel::test_every_anchor_field_the_coordinator_sets_is_merged": {
+   "why": "It reads presence_coordinator.py and snapshot_builder.py at their legacy paths. The solver's class and the snapshot build are in the engine package.",
+   "until": "The test reads the files that hold the code."
+  },
+  "tests/test_shared_beacon_identity.py::test_a_split_child_carries_its_parent_and_its_parents_name": {
+   "why": "It reads snapshot_builder.py at its legacy path. The snapshot build is in the engine package.",
+   "until": "The test reads the file that holds the code."
+  },
+  "tests/test_lights_renderer.py::test_the_backend_accepts_every_shape_the_chooser_offers": {
+   "why": "It reads const.py at its legacy path. The module is in the engine package.",
+   "until": "The test reads the file that holds the code."
+  },
+  "tests/test_live_aboard_sun.py::test_the_backend_keeps_the_switch_on_by_default_and_the_height_in_range": {
+   "why": "It reads the default of `atlas_3d_sun_follow` in the legacy settings_store.py. The engine's settings_store.py holds that key since the split by owner.",
+   "until": "The test reads the file that holds the key."
+  },
+  "tests/test_receiver_beacons.py": {
+   "why": "It reads receiver_beacons.py at its legacy path when it loads. The module is in the engine package.",
+   "until": "The test reads the file that holds the code."
+  },
+  "tests/test_receiver_beacon_server_mark.py": {
+   "why": "It reads receiver_beacons.py at its legacy path when it loads. The module is in the engine package.",
+   "until": "The test reads the file that holds the code."
+  },
+  "tests/test_release_when_green.py::test_tag_checks_names_every_workflow_a_tag_push_starts": {
+   "why": "scripts/release.py waits for three workflows on a tag: Tests, Hassfest Validation and HACS Validation. The test finds two workflows that a tag push starts, and Hassfest Validation is not one of them.",
+   "until": "A read of .github/workflows/hassfest.yml says which side is right, and the release script and the workflows agree."
+  },
+  "tests/test_requirements_declared.py::test_every_imported_package_is_declared": {
+   "why": "The test takes four imports as packages that requirements_test.txt lacks: the engine package padspan_engine, two sibling modules of tests/engine/reference/tools/write_sets.py, and orjson, which the engine's codec imports.",
+   "until": "The test knows the engine package and the sibling modules as local, and requirements_test.txt holds orjson with its pin."
+  },
+  "tests/test_requirements_declared.py::test_the_lists_hold_nothing_stale": {
+   "why": "The test's list HA_ONLY holds habluetooth, and no file imports it now.",
+   "until": "A read of where the legacy code imported habluetooth says whether the bridge will import it. Then the list holds it or does not."
+  }
+ }
+}
