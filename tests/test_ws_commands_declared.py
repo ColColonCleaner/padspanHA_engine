@@ -10,9 +10,9 @@ and the trial among them). The tests stub registration, so only the source shows
 from __future__ import annotations
 
 import ast
-from pathlib import Path
 
-_PKG = Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha"
+from tests.product_source import product_name, python_files
+
 _HANDLER_ONLY = {"async_response", "require_admin"}
 
 
@@ -26,7 +26,7 @@ def _decorators(fn) -> set[str]:
 
 def test_the_command_decorator_sits_on_the_handler() -> None:
     bad, seen = [], 0
-    for path in sorted(_PKG.glob("*.py")):
+    for path in python_files():
         for fn in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
@@ -34,7 +34,7 @@ def test_the_command_decorator_sits_on_the_handler() -> None:
             if "websocket_command" in decs:
                 seen += 1
                 if not fn.args.args or [a.arg for a in fn.args.args][:3] != ["hass", "connection", "msg"]:
-                    bad.append(f"{path.name}:{fn.lineno} {fn.name} has the command decorator and is not a handler")
+                    bad.append(f"{product_name(path)}:{fn.lineno} {fn.name} has the command decorator and is not a handler")
             elif decs & _HANDLER_ONLY:
-                bad.append(f"{path.name}:{fn.lineno} {fn.name} is a handler with no command decorator")
+                bad.append(f"{product_name(path)}:{fn.lineno} {fn.name} is a handler with no command decorator")
     assert seen > 200 and not bad, bad

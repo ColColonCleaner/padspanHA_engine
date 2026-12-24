@@ -17,11 +17,11 @@ from __future__ import annotations
 import pathlib
 import re
 
+from tests.product_source import module_text
+
 _ROOT = pathlib.Path(__file__).resolve().parents[1]
 _CC = _ROOT / "custom_components" / "padspan_ha"
 _SETTINGS_JS = _CC / "www" / "padspan-ha" / "views" / "settings.js"
-_WS_SETTINGS = _CC / "ws_settings.py"
-_STORE = _CC / "settings_store.py"
 
 # Files that only STORE or PRESENT a setting. A key that appears solely here is
 # a key nothing acts on.
@@ -61,8 +61,10 @@ def test_every_feature_toggle_is_read_by_something() -> None:
 def test_the_three_retired_toggles_are_gone() -> None:
     """Named explicitly because they were shipped, documented and advertised."""
     js = _SETTINGS_JS.read_text(encoding="utf-8")
-    ws = _WS_SETTINGS.read_text(encoding="utf-8")
-    store = _STORE.read_text(encoding="utf-8")
+    # Each file that holds the module now: the engine's settings_store.py holds DEFAULT_SETTINGS, and the
+    # integration's file holds BRIDGE_DEFAULT_SETTINGS (tests/product_source.py).
+    ws = module_text("ws_settings.py")
+    store = module_text("settings_store.py")
     for k in RETIRED:
         assert f'key: "{k}"' not in js, f"{k} is offered as a toggle again"
         assert f'vol.Optional("{k}")' not in ws, f"{k} is back in the settings schema"

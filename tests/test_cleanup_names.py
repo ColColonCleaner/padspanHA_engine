@@ -15,6 +15,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from tests.product_source import product_name, python_files
+
 _ROOT = Path(__file__).resolve().parents[1]
 _INTEG = _ROOT / "custom_components" / "padspan_ha"
 _WWW = _INTEG / "www" / "padspan-ha"
@@ -46,7 +48,7 @@ def test_the_menus_setup_group_is_called_build_with_its_screens_kept() -> None:
 
 def test_no_visible_text_still_says_mapping_rooms() -> None:
     files = sorted(_WWW.glob("*.js")) + sorted((_WWW / "views").glob("*.js")) \
-        + sorted((_WWW / "i18n").glob("*/help.json")) + sorted(_INTEG.glob("*.py"))
+        + sorted((_WWW / "i18n").glob("*/help.json")) + python_files()
     old = re.compile(r"\bMap(?:s|ping) *(?:→|\\u2192) *Rooms\b|\bRooms tab's wall list\b")
     offenders = []
     for path in files:
@@ -55,5 +57,5 @@ def test_no_visible_text_still_says_mapping_rooms() -> None:
                 continue
             m = old.search(line)
             if m:
-                offenders.append(f"  {path.name}:{i}: {m.group(0)!r}")
+                offenders.append(f"  {product_name(path)}:{i}: {m.group(0)!r}")
     assert not offenders, "copy still names Mapping's Rooms tab (it is Layout):\n" + "\n".join(offenders)

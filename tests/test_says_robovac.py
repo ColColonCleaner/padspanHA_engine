@@ -11,6 +11,8 @@ import json
 import re
 from pathlib import Path
 
+from tests.product_source import product_name, python_files
+
 _ROOT = Path(__file__).resolve().parents[1]
 _PKG = _ROOT / "custom_components" / "padspan_ha"
 _WWW = _PKG / "www" / "padspan-ha"
@@ -64,7 +66,7 @@ def _js_strings(path: Path):
 
 
 def test_the_backend_says_robovac() -> None:
-    bad = [f"{p.name}:{line}: {s}" for p in sorted(_PKG.glob("*.py")) for line, s in _py_strings(p)
+    bad = [f"{product_name(p)}:{line}: {s}" for p in python_files() for line, s in _py_strings(p)
            if _says(s) and not s.startswith(_NOT_READ) and s not in _NOT_READ_WHOLE]
     bad += [p.name for p in (_PKG / "strings.json", _PKG / "services.yaml",
                              _PKG / "engine" / "padspan_engine" / "live_aboard_builders.json",

@@ -29,6 +29,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.product_source import product_name, python_files
+
 ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / "custom_components" / "padspan_ha"
 WWW = PKG / "www" / "padspan-ha"
@@ -71,13 +73,13 @@ def _templated(node: ast.Call) -> ast.Call | None:
 def _refusals() -> list[tuple[str, int, str, list[str]]]:
     """Every send_error(...): file, line, code source, and the literal words in its message (a refusal()'s template)."""
     out = []
-    for p in sorted(PKG.glob("*.py")):
+    for p in python_files():
         src = p.read_text(encoding="utf-8")
         for node in ast.walk(ast.parse(src)):
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "send_error":
                 said = node.args[2] if len(node.args) >= 3 else (_templated(node).args[0] if _templated(node) else None)
                 if said is not None and len(node.args) >= 2:
-                    out.append((p.name, node.lineno, ast.get_source_segment(src, node.args[1]) or "", _said(said)))
+                    out.append((product_name(p), node.lineno, ast.get_source_segment(src, node.args[1]) or "", _said(said)))
     return out
 
 
@@ -90,13 +92,13 @@ def test_a_refusal_with_a_value_in_it_is_sent_as_its_template() -> None:
         "message": "Kitchen is not a room on the map.", "translation_key": "{room} is not a room on the map.",
         "translation_domain": DOMAIN, "translation_placeholders": {"room": "Kitchen"}}
     calls = []
-    for p in sorted(PKG.glob("*.py")):
+    for p in python_files():
         for node in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "refusal":
                 tpl = node.args[0]
-                assert isinstance(tpl, ast.Constant) and isinstance(tpl.value, str), f"{p.name}:{node.lineno}"
+                assert isinstance(tpl, ast.Constant) and isinstance(tpl.value, str), f"{product_name(p)}:{node.lineno}"
                 named = set(re.findall(r"\{(\w+)\}", tpl.value))
-                assert named == {k.arg for k in node.keywords} and named, f"{p.name}:{node.lineno}: {tpl.value!r}"
+                assert named == {k.arg for k in node.keywords} and named, f"{product_name(p)}:{node.lineno}: {tpl.value!r}"
                 calls.append(tpl.value)
     assert len(calls) >= 25, len(calls)
 
@@ -118,7 +120,7 @@ def test_a_store_that_is_not_there_says_so_in_one_plain_sentence() -> None:
     from custom_components.padspan_ha.const import NOT_LOADED_MESSAGE
 
     assert NOT_LOADED_MESSAGE.startswith("PadSpan hasn't finished loading.") and "restart Home Assistant" in NOT_LOADED_MESSAGE
-    uses = sum(p.read_text(encoding="utf-8").count("NOT_LOADED_MESSAGE)") for p in PKG.glob("*.py"))
+    uses = sum(p.read_text(encoding="utf-8").count("NOT_LOADED_MESSAGE)") for p in python_files())
     assert uses >= 60, uses
     # Each keeps its code: what the panel and other callers read.
     src = (PKG / "ws_fabric.py").read_text(encoding="utf-8")

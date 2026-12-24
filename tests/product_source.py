@@ -34,6 +34,19 @@ def module_text(name: str) -> str:
     return "\n".join(path.read_text(encoding="utf-8") for path in module_files(name))
 
 
+def python_files() -> list[Path]:
+    """Each Python file of the product, for a test that scans the product's source: the integration's own files and
+    each file under its `engine` folder (the engine package, its subpackages and the engine's start script). A rule
+    that covered each legacy module covers the code that moved into the engine package too."""
+    return sorted(p for p in INTEGRATION.rglob("*.py") if "__pycache__" not in p.parts)
+
+
+def product_name(path: Path) -> str:
+    """A product file's path from the integration's folder ("engine/padspan_engine/const.py"), for a test's message:
+    a split module has two files with the same bare name."""
+    return path.relative_to(INTEGRATION).as_posix()
+
+
 def module_file(name: str) -> Path:
     """The one file that holds the legacy module `name` now, for a test that loads the module from its file. A split
     module has two files, and each holds only a part of the module, so a split module raises ValueError."""
