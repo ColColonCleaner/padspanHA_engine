@@ -35,7 +35,7 @@ from .calibration_store import CalibrationStore
 from .capture_store import CaptureStore
 from .const import (
     DATA_ADAPTIVE, DATA_CALIBRATION, DATA_CAPTURE, DATA_DEVICE_REGISTRY, DATA_FABRIC, DATA_LOST_AND_FOUND, DATA_MAPS, DATA_MODEL, DATA_MOVEMENT,
-    DATA_OBJECTS, DATA_SETTINGS, DOMAIN,
+    DATA_OBJECTS, DATA_SETTINGS, DATA_TRACEBACK, DOMAIN,
 )
 from .context import Engine
 from .device_registry import DeviceRegistry
@@ -51,6 +51,7 @@ from .quiet_errors import note as _quiet_error
 from .settings_store import SettingsStore
 from .storage import db
 from .storage.snapshots import FOLDER as SNAPSHOT_FOLDER, Snapshots
+from .traceback_store import TracebackStore
 
 _LOGGER = logging.getLogger(__name__)
 FEED = "bluetooth_live"
@@ -157,6 +158,14 @@ async def _calibration(engine: Engine) -> CalibrationStore:
     return store
 
 
+async def _traceback(engine: Engine) -> TracebackStore:
+    # The Traceback history is the table `traceback_frames`, which the import of the legacy data filled before the
+    # start. The load reads the last minutes into memory and writes nothing.
+    store = TracebackStore(engine)
+    await store.async_load()
+    return store
+
+
 async def _device_registry(engine: Engine) -> DeviceRegistry:
     registry = DeviceRegistry(engine)
     await registry.async_load()
@@ -181,7 +190,8 @@ async def _capture(engine: Engine) -> CaptureStore:
 
 # Each store with its key in the engine's object table, in the legacy order: the settings, the floor plans and the
 # model first, because the calibration store reads the settings and the model, and the registry of device identities after the device labels, because
-# it takes each label that it does not hold yet. The legacy setup made the capture recorder after its first stores.
+# it takes each label that it does not hold yet. The legacy setup made the capture recorder after its first stores, and
+# the Traceback history after the calibration store, in its deferred stores.
 STORES: tuple[tuple[str, Callable[[Engine], Awaitable[Any]]], ...] = (
     (DATA_SETTINGS, _settings),
     (DATA_MAPS, _maps),
@@ -191,6 +201,7 @@ STORES: tuple[tuple[str, Callable[[Engine], Awaitable[Any]]], ...] = (
     (DATA_LOST_AND_FOUND, _lost_and_found),
     (DATA_ADAPTIVE, _adaptive),
     (DATA_CALIBRATION, _calibration),
+    (DATA_TRACEBACK, _traceback),
     (DATA_DEVICE_REGISTRY, _device_registry),
     (DATA_CAPTURE, _capture),
 )
@@ -254,9 +265,18 @@ async def run_upgrade_repairs(engine: Engine) -> dict[str, Any] | None:
 async def stop(engine: Engine) -> None:
     """What the legacy unload did for the parts that the engine holds. The process calls it once, at the engine's stop.
 
-    A capture session that records is closed with the reason `unload`, so its manifest row is closed and its last
-    lines are in its file. Without this, the next load closes the row as interrupted.
+    The Traceback frames that wait in memory go into the database, as the legacy stop and unload flushed them to
+    the segment files. A capture session that records is closed with the reason `unload`, so its manifest row is
+    closed and its last lines are in its file. Without this, the next load closes the row as interrupted.
     """
+    try:
+        tb_store = engine.data.get(DOMAIN, {}).get(DATA_TRACEBACK)
+        if tb_store is not None:
+            await tb_store.async_flush()
+            _LOGGER.debug("Traceback flushed to the database (%d frames)", len(tb_store.frames))
+    except Exception as err:  # noqa: BLE001 - the engine stops
+        _quiet_error("setup:stop_traceback")
+        _LOGGER.debug("Traceback flush error: %s", err)
     try:
         capture = engine.data.get(DOMAIN, {}).get(DATA_CAPTURE)
         if capture is not None and capture.recording:

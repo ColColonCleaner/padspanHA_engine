@@ -10,16 +10,25 @@ Persistent traceback store — 7 days of object position snapshots.
 Every ~10 s the coordinator records a compact position record for each
 tracked object (identified or followed).  The store keeps 7 days.
 
-The daily JSONL segment files ARE the history
-(.storage/padspan_ha.traceback_segments/YYYYMMDD.jsonl, one frame per line,
-appended every 30 s).  Memory holds only the last few minutes: a full week
-read back into Python objects was about 1 KB per tracked object per frame —
-some 600 MB for ten devices at home — and since 0.38.112 records with no
-panel open, every install filled it.  A replay, Insights and the object list
-read the files on demand, in the executor, streaming: a replay counts the
-window's frames, then parses only the ones it keeps.
+The rows of the engine's table `traceback_frames` ARE the history: one row for
+each frame, `segment` the frame's UTC day (YYYYMMDD, the name of the legacy
+daily segment file), `ord` its place in that day, `ts` its time and `doc` its
+line of JSON (CONVERSION_PLAN.md, section 8). storage/folders.py imports the
+legacy files `.storage/padspan_ha.traceback_segments/YYYYMMDD.jsonl` into the
+same rows. New frames are appended every 30 s.  Memory holds only the last few
+minutes: a full week read back into Python objects was about 1 KB per tracked
+object per frame — some 600 MB for ten devices at home — and since 0.38.112
+records with no panel open, every install filled it.  A replay, Insights and
+the object list read the rows on demand, off the loop, streaming: a replay
+counts the window's frames, then parses only the ones it keeps.
 
-Segment line format (one frame per line, "ts" first):
+A write runs on the engine's own connection, `engine.database`, as the other
+stores of the engine write. A long read runs in a worker thread on a read-only
+connection of its own to the database's file, in pages of PAGE_ROWS rows by
+the key (segment, ord), each page its own short read. A database with no file
+(in memory, in a test or a replay) is read on `engine.database` itself.
+
+Row `doc` format (one frame, "ts" first):
   {"ts": ..., "o": [{k, r, x_m, y_m, f, c, rssi, n, t, src, pid}]}
 """
 
@@ -27,26 +36,23 @@ import asyncio
 import calendar
 import json
 import logging
-import os
+import sqlite3
 import time
 from collections import OrderedDict
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Callable, Iterator
 
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.storage import Store
-from .quiet_errors import note as _quiet_error
+from .context import Engine
 
 _LOGGER = logging.getLogger(__name__)
 
-STORE_KEY = "padspan_ha.traceback"
-SEGMENT_DIR = "padspan_ha.traceback_segments"
 MAX_FRAMES = 60480          # 7 days at ~10 s interval (what a week holds)
 MAX_AGE_S = 86400 * 7       # 7 days
 SAVE_INTERVAL_S = 30         # flush to disk every 30 s
 MIN_FRAME_INTERVAL_S = 8     # min gap between recorded frames
 MEM_WINDOW_S = 600           # recent frames kept in memory (diagnostics)
 BACKUP_WINDOW_S = 86400      # a backup carries the last day, not the week
+PAGE_ROWS = 1000             # rows in one page of a read: each page is its own short read
 _TS_PREFIX = '{"ts":'
 
 
@@ -77,79 +83,129 @@ def _dump(frame: dict[str, Any]) -> str:
     return json.dumps(out, separators=(",", ":"))
 
 
+def _open_reader(path: Path) -> sqlite3.Connection:
+    """A read-only connection to the database's file, for one read in a worker thread. Each statement is its own
+    transaction, so a page holds no transaction after its rows are fetched."""
+    return sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, isolation_level=None)
+
+
 class TracebackStore:
-    def __init__(self, hass: HomeAssistant) -> None:
-        self.hass = hass
-        self._store = Store(hass, 1, STORE_KEY)  # legacy blob, migrated away on load
+    def __init__(self, engine: Engine) -> None:
+        self.engine = engine
         self.frames: list[dict[str, Any]] = []     # the last MEM_WINDOW_S only
-        self._pending: list[dict[str, Any]] = []   # recorded but not yet on disk
+        self._pending: list[dict[str, Any]] = []   # recorded but not yet in the table
         self._last_save_ts: float = 0
         self._last_frame_ts: float = 0
-        self._seg_dir = Path(hass.config.path(".storage", SEGMENT_DIR))
-        # Held around every file read and write: a replay counting a window
-        # while a flush appends to it would count frames twice.
+        # Held around every read and write of the table: a replay counting a
+        # window while a flush appends to it would count frames twice. A
+        # reader takes the pending frames as `extra` and then reads the rows,
+        # so no flush may run between the two.
         self._io_lock = asyncio.Lock()
-        # Object list and frame counts, built from the files on first use
-        # and kept up to date after (None = not built yet).
+        # Object list and frame counts, built from the rows on first use
+        # and kept up to date after (None = not built yet). The counts and
+        # the first times are by segment (the day, YYYYMMDD).
         self._keys: OrderedDict[str, dict[str, Any]] | None = None
         self._file_counts: dict[str, int] = {}
         self._file_first: dict[str, float] = {}
 
-    # ── files ────────────────────────────────────────────────────────────
+    # ── rows ─────────────────────────────────────────────────────────────
 
     @staticmethod
     def _seg_name(ts: float) -> str:
-        return time.strftime("%Y%m%d", time.gmtime(ts)) + ".jsonl"
+        """The segment (UTC day, YYYYMMDD) of a frame's time: the stem of the legacy segment file's name."""
+        return time.strftime("%Y%m%d", time.gmtime(ts))
 
     @staticmethod
-    def _seg_day_start(path: Path) -> float | None:
-        """UTC timestamp of the segment file's day, or None if not a segment name."""
+    def _seg_day_start(segment: str) -> float | None:
+        """UTC timestamp of the segment's day, or None if not a segment name."""
         try:
-            return calendar.timegm(time.strptime(path.stem, "%Y%m%d"))
+            return calendar.timegm(time.strptime(segment, "%Y%m%d"))
         except ValueError:
             return None
 
-    def _files(self, start_ts: float = 0.0, end_ts: float = float("inf")) -> list[Path]:
-        """Segment files whose UTC day overlaps [start_ts, end_ts], oldest first."""
-        if not self._seg_dir.is_dir():
-            return []
+    def _database_file(self) -> Path | None:
+        """The file of the engine's database, or None for a database in memory."""
+        for _seq, name, file in self.engine.database.execute("PRAGMA database_list").fetchall():
+            if name == "main":
+                return Path(file) if file else None
+        return None
+
+    async def _async_read(self, func: Callable[..., Any], *args: Any) -> Any:
+        """Runs `func(conn, *args)` for a read, and gives its result. With a database file, the read runs in a
+        worker thread on a read-only connection that it opens and closes. A database in memory has no other
+        connection, and its connection belongs to the loop's thread, so the read runs there on it."""
+        path = self._database_file()
+        if path is None:
+            return func(self.engine.database, *args)
+
+        def _job() -> Any:
+            conn = _open_reader(path)
+            try:
+                return func(conn, *args)
+            finally:
+                conn.close()
+        return await self.engine.async_add_executor_job(_job)
+
+    def _segments(self, conn: sqlite3.Connection, start_ts: float = 0.0,
+                  end_ts: float = float("inf")) -> list[str]:
+        """Segments whose UTC day overlaps [start_ts, end_ts], oldest first. Each segment is one seek on the key,
+        so the list reads no frame."""
         out = []
-        for p in sorted(self._seg_dir.glob("*.jsonl")):
-            day = self._seg_day_start(p)
+        segments: list[str] = []
+        while (row := conn.execute("SELECT segment FROM traceback_frames WHERE segment > ? ORDER BY segment LIMIT 1",
+                                   (segments[-1] if segments else "",)).fetchone()) is not None:
+            segments.append(row[0])
+        for segment in segments:
+            day = self._seg_day_start(segment)
             if day is None or day + 86400 < start_ts or day > end_ts:
                 continue
-            out.append(p)
+            out.append(segment)
         return out
 
-    def _iter_lines_sync(self, start_ts: float, end_ts: float,
+    @staticmethod
+    def _rows(conn: sqlite3.Connection, segment: str, start_ts: float | None = None,
+              end_ts: float | None = None) -> Iterator[tuple[float | None, str]]:
+        """The (ts, doc) of each row of one segment in its order, with a time in [start_ts, end_ts] when a bound is
+        given. Pages of PAGE_ROWS rows by the key (segment, ord), each page its own short read."""
+        where, bounds = "", []
+        if start_ts is not None:
+            where += " AND ts >= ?"
+            bounds.append(start_ts)
+        if end_ts is not None and end_ts != float("inf"):
+            where += " AND ts <= ?"
+            bounds.append(end_ts)
+        after = -1
+        while True:
+            page = conn.execute(
+                f"SELECT ord, ts, doc FROM traceback_frames WHERE segment = ? AND ord > ?{where} ORDER BY ord LIMIT ?",
+                (segment, after, *bounds, PAGE_ROWS)).fetchall()
+            for _ord, ts, doc in page:
+                yield ts, doc
+            if len(page) < PAGE_ROWS:
+                return
+            after = page[-1][0]
+
+    def _iter_lines_sync(self, conn: sqlite3.Connection, start_ts: float, end_ts: float,
                          clamp: bool = True) -> Iterator[tuple[float, str]]:
         # A caller that reads twice clamps once and passes clamp=False
         # (_get_frames_sync), or each pass took its own "now".
         if clamp:
             start_ts = max(start_ts, time.time() - MAX_AGE_S)
-        for p in self._files(start_ts, end_ts):
-            try:
-                with open(p, encoding="utf-8") as fh:
-                    for line in fh:
-                        line = line.strip()
-                        if not line:
-                            continue
-                        ts = _line_ts(line)
-                        if ts is None or ts < start_ts or ts > end_ts:
-                            continue
-                        yield ts, line
-            except OSError:
-                continue
+        for segment in self._segments(conn, start_ts, end_ts):
+            for ts, line in self._rows(conn, segment, start_ts, end_ts):
+                if ts is None or ts < start_ts or ts > end_ts:
+                    continue
+                yield ts, line
 
-    def _iter_frames_sync(self, start_ts: float, end_ts: float,
+    def _iter_frames_sync(self, conn: sqlite3.Connection, start_ts: float, end_ts: float,
                           extra: list[dict[str, Any]]) -> Iterator[dict[str, Any]]:
-        """Every frame in the window, oldest first: the files, then the
+        """Every frame in the window, oldest first: the rows, then the
         recorded frames not yet written."""
-        for _ts, line in self._iter_lines_sync(start_ts, end_ts):
+        for _ts, line in self._iter_lines_sync(conn, start_ts, end_ts):
             try:
                 f = json.loads(line)
             except ValueError:
-                continue  # torn line from a crash mid-append
+                continue  # a row whose text is no JSON
             if isinstance(f, dict):
                 yield f
         for f in extra:
@@ -158,94 +214,85 @@ class TracebackStore:
 
     def _read_segments_sync(self) -> list[dict[str, Any]]:
         """The whole week as frames, for tests; everything else streams."""
-        return list(self._iter_frames_sync(0.0, float("inf"), []))
+        return list(self._iter_frames_sync(self.engine.database, 0.0, float("inf"), []))
 
     def _append_sync(self, pending: list[dict[str, Any]]) -> None:
-        self._seg_dir.mkdir(parents=True, exist_ok=True)
+        """Appends frames to their day's segments in one transaction. A new row takes the next place in its day."""
+        conn = self.engine.database
         by_file: dict[str, list[dict[str, Any]]] = {}
         for f in pending:
             by_file.setdefault(self._seg_name(f.get("ts") or time.time()), []).append(f)
-        for name, fs in by_file.items():
-            with open(self._seg_dir / name, "a", encoding="utf-8") as fh:
+        with conn:
+            for name, fs in by_file.items():
+                (place,) = conn.execute("SELECT COALESCE(MAX(ord), -1) + 1 FROM traceback_frames WHERE segment = ?",
+                                        (name,)).fetchone()
                 for f in fs:
-                    fh.write(_dump(f) + "\n")
+                    line = _dump(f)
+                    conn.execute("INSERT INTO traceback_frames (segment, ord, ts, doc) VALUES (?, ?, ?, ?)",
+                                 (name, place, _line_ts(line), line))
+                    place += 1
+        for name, fs in by_file.items():
             self._file_counts[name] = self._file_counts.get(name, 0) + len(fs)
             self._file_first.setdefault(name, fs[0].get("ts") or 0.0)
 
     def _write_files_sync(self, frames: list[dict[str, Any]]) -> None:
-        """Rewrite the day files these frames fall on, merged with what each
-        already holds (by timestamp), in time order."""
-        self._seg_dir.mkdir(parents=True, exist_ok=True)
+        """Rewrite the days these frames fall on, merged with what each
+        already holds (by timestamp), in time order. Each day's rows are
+        rewritten in one transaction."""
+        conn = self.engine.database
         by_file: dict[str, dict[float, str]] = {}
         for f in frames:
             ts = f.get("ts")
             if ts:
                 by_file.setdefault(self._seg_name(ts), {})[float(ts)] = _dump(f)
         for name, incoming in by_file.items():
-            path = self._seg_dir / name
-            merged: dict[float, str] = {}
-            if path.exists():
-                with open(path, encoding="utf-8") as fh:
-                    for line in fh:
-                        line = line.strip()
-                        ts = _line_ts(line) if line else None
-                        if ts is not None:
-                            merged[ts] = line
-            for ts, line in incoming.items():
-                merged.setdefault(ts, line)
-            tmp = path.with_suffix(".tmp")
-            with open(tmp, "w", encoding="utf-8") as fh:
-                for ts in sorted(merged):
-                    fh.write(merged[ts] + "\n")
-            os.replace(tmp, path)
+            with conn:
+                merged: dict[float, str] = {}
+                for ts, line in conn.execute("SELECT ts, doc FROM traceback_frames WHERE segment = ? ORDER BY ord",
+                                             (name,)).fetchall():
+                    if ts is not None:
+                        merged[ts] = line
+                for ts, line in incoming.items():
+                    merged.setdefault(ts, line)
+                conn.execute("DELETE FROM traceback_frames WHERE segment = ?", (name,))
+                conn.executemany("INSERT INTO traceback_frames (segment, ord, ts, doc) VALUES (?, ?, ?, ?)",
+                                 [(name, place, ts, merged[ts]) for place, ts in enumerate(sorted(merged))])
 
     def _delete_all_sync(self) -> None:
-        if self._seg_dir.is_dir():
-            for p in self._seg_dir.glob("*.jsonl"):
-                try:
-                    p.unlink()
-                except OSError:
-                    pass
+        with self.engine.database as conn:
+            conn.execute("DELETE FROM traceback_frames")
 
     def _prune_segment_files_sync(self) -> None:
-        if not self._seg_dir.is_dir():
-            return
+        conn = self.engine.database
         cutoff = time.time() - MAX_AGE_S
-        for p in self._seg_dir.glob("*.jsonl"):
-            day = self._seg_day_start(p)
-            if day is not None and day + 86400 < cutoff:
-                try:
-                    p.unlink()
-                except OSError:
-                    continue
-                self._file_counts.pop(p.name, None)
-                self._file_first.pop(p.name, None)
+        old = [segment for segment in self._segments(conn)
+               if (day := self._seg_day_start(segment)) is not None and day + 86400 < cutoff]
+        if not old:
+            return
+        with conn:
+            conn.executemany("DELETE FROM traceback_frames WHERE segment = ?", [(segment,) for segment in old])
+        for segment in old:
+            self._file_counts.pop(segment, None)
+            self._file_first.pop(segment, None)
 
-    def _build_index_sync(self) -> None:
-        """The object list and per-file counts, from one pass over the files."""
+    def _build_index_sync(self, conn: sqlite3.Connection) -> None:
+        """The object list and per-segment counts, from one pass over the rows."""
         keys: OrderedDict[str, dict[str, Any]] = OrderedDict()
         counts: dict[str, int] = {}
         first: dict[str, float] = {}
-        for p in self._files(time.time() - MAX_AGE_S):
+        for segment in self._segments(conn, time.time() - MAX_AGE_S):
             n = 0
-            try:
-                with open(p, encoding="utf-8") as fh:
-                    for line in fh:
-                        line = line.strip()
-                        if not line:
-                            continue
-                        try:
-                            f = json.loads(line)
-                        except ValueError:
-                            continue
-                        if not isinstance(f, dict) or not f.get("ts"):
-                            continue
-                        n += 1
-                        first.setdefault(p.name, float(f["ts"]))
-                        self._index_frame(keys, f)
-            except OSError:
-                continue
-            counts[p.name] = n
+            for _ts, line in self._rows(conn, segment):
+                try:
+                    f = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(f, dict) or not f.get("ts"):
+                    continue
+                n += 1
+                first.setdefault(segment, float(f["ts"]))
+                self._index_frame(keys, f)
+            counts[segment] = n
         self._keys, self._file_counts, self._file_first = keys, counts, first
 
     @staticmethod
@@ -260,26 +307,13 @@ class TracebackStore:
     # ── lifecycle ────────────────────────────────────────────────────────
 
     async def async_load(self) -> None:
-        legacy = await self._store.async_load()
-        legacy_frames = (legacy.get("frames") or []) if isinstance(legacy, dict) else []
-        if legacy_frames:
-            # One-time migration from the pre-segment single file, merged
-            # with any segments by timestamp (overlap only if a past
-            # migration was interrupted between segment write and removal).
-            async with self._io_lock:
-                await self.hass.async_add_executor_job(
-                    self._write_files_sync,
-                    [f for f in legacy_frames if isinstance(f, dict) and f.get("ts")])
-            try:
-                await self._store.async_remove()
-            except Exception as err:
-                _quiet_error("traceback_store:load")
-                _LOGGER.debug("Legacy traceback store removal failed: %s", err)
-            _LOGGER.info("TracebackStore migrated %d frames to append-only segments", len(legacy_frames))
+        # The older single store padspan_ha.traceback is not read here: the
+        # legacy build moves it into the segment files at its start, and the
+        # engine imports those (CONVERSION_PLAN.md, section 8).
         now = time.time()
         async with self._io_lock:
-            self.frames = await self.hass.async_add_executor_job(
-                lambda: list(self._iter_frames_sync(now - MEM_WINDOW_S, now, [])))
+            self.frames = await self._async_read(
+                lambda conn: list(self._iter_frames_sync(conn, now - MEM_WINDOW_S, now, [])))
         self._last_save_ts = time.time()
         _LOGGER.debug("TracebackStore loaded: %d recent frames in memory", len(self.frames))
 
@@ -373,8 +407,8 @@ class TracebackStore:
         self._prune()
 
     async def async_maybe_save(self) -> None:
-        """Flush new frames to disk if enough time has elapsed. Not while a
-        replay, Insights or the object list is reading the files: the poll
+        """Flush new frames to the table if enough time has elapsed. Not while a
+        replay, Insights or the object list is reading the rows: the poll
         waited behind them (seconds on a Pi), delaying arrive/depart rules.
         Readers include the pending frames, so the next poll flushes."""
         if time.time() - self._last_save_ts < SAVE_INTERVAL_S or self._io_lock.locked():
@@ -382,29 +416,29 @@ class TracebackStore:
         await self.async_flush()
 
     async def async_flush(self) -> None:
-        """Append pending frames to their daily segments and prune old files.
+        """Append pending frames to their daily segments and prune old days.
 
         Only the frames recorded since the last flush are written — the
-        existing on-disk history is never rewritten.
+        existing history is never rewritten.
         """
         self._prune()
         async with self._io_lock:
             pending, self._pending = self._pending, []
             if pending:
-                await self.hass.async_add_executor_job(self._append_sync, pending)
-            await self.hass.async_add_executor_job(self._prune_segment_files_sync)
+                self._append_sync(pending)
+            self._prune_segment_files_sync()
         self._last_save_ts = time.time()
 
     async def async_replace(self, frames: Any) -> None:
         """Replace the whole history with these frames — a factory reset
-        ([]). The daily segment files ARE the store: a reset that emptied
+        ([]). The rows of every day ARE the store: a reset that emptied
         only the old single file left every segment."""
         kept = self._valid(frames)
         async with self._io_lock:
             self._pending = []
-            await self.hass.async_add_executor_job(self._delete_all_sync)
+            self._delete_all_sync()
             if kept:
-                await self.hass.async_add_executor_job(self._write_files_sync, kept)
+                self._write_files_sync(kept)
             self._reset_index()
         self._reload_memory(kept, replace=True)
 
@@ -415,10 +449,10 @@ class TracebackStore:
         async with self._io_lock:
             pending, self._pending = self._pending, []
             if pending:
-                await self.hass.async_add_executor_job(self._append_sync, pending)
+                self._append_sync(pending)
             if kept:
-                await self.hass.async_add_executor_job(self._write_files_sync, kept)
-            await self.hass.async_add_executor_job(self._prune_segment_files_sync)
+                self._write_files_sync(kept)
+            self._prune_segment_files_sync()
             self._reset_index()
         self._reload_memory(kept, replace=False)
 
@@ -428,8 +462,8 @@ class TracebackStore:
         now = time.time()
         async with self._io_lock:
             extra = list(self._pending)
-            return await self.hass.async_add_executor_job(
-                lambda: list(self._iter_frames_sync(now - window_s, now, extra)))
+            return await self._async_read(
+                lambda conn: list(self._iter_frames_sync(conn, now - window_s, now, extra)))
 
     @staticmethod
     def _valid(frames: Any) -> list[dict[str, Any]]:
@@ -471,11 +505,11 @@ class TracebackStore:
         end = now if end_ts is None else float(end_ts)
         async with self._io_lock:
             extra = list(self._pending)
-            frames, n = await self.hass.async_add_executor_job(
+            frames, n = await self._async_read(
                 self._get_frames_sync, start, end, obj_key, max_frames, extra)
         return (frames, n) if with_count else frames
 
-    def _get_frames_sync(self, start: float, end: float, obj_key: str | None,
+    def _get_frames_sync(self, conn: sqlite3.Connection, start: float, end: float, obj_key: str | None,
                          max_frames: int, extra: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
         needle = ('"k":' + json.dumps(obj_key, separators=(",", ":"))) if obj_key else None
 
@@ -493,7 +527,7 @@ class TracebackStore:
         # Pass 1 counts; pass 2 parses only the frames kept. Downsampled
         # evenly, never cut short, so a replay spans the whole window (a
         # 7-day range once replayed only its oldest ~9 hours).
-        n = sum(1 for _ts, line in self._iter_lines_sync(start, end, clamp=False)
+        n = sum(1 for _ts, line in self._iter_lines_sync(conn, start, end, clamp=False)
                 if needle is None or needle in line) + len(extra)
         if n > max_frames:
             wanted = ({round(i * (n - 1) / (max_frames - 1)) for i in range(max_frames)}
@@ -502,7 +536,7 @@ class TracebackStore:
             wanted = None
         out: list[dict[str, Any]] = []
         i = 0
-        for _ts, line in self._iter_lines_sync(start, end, clamp=False):
+        for _ts, line in self._iter_lines_sync(conn, start, end, clamp=False):
             if needle is not None and needle not in line:
                 continue
             if wanted is None or i in wanted:
@@ -521,50 +555,46 @@ class TracebackStore:
         return out, n
 
     async def async_dwell(self, start_ts: float, end_ts: float, tz_name: str) -> dict[str, Any]:
-        """Insights' time-in-room, streamed over the files in the executor
+        """Insights' time-in-room, streamed over the rows off the loop
         (it ran on HA's event loop over the whole in-memory week)."""
         from .dwell_analytics import compute_dwell_stats  # noqa: PLC0415
         async with self._io_lock:
             extra = list(self._pending)
-            return await self.hass.async_add_executor_job(
-                lambda: compute_dwell_stats(self._iter_frames_sync(start_ts, end_ts, extra),
-                                            tz_name=tz_name, presorted=True))
+            return await self._async_read(
+                lambda conn: compute_dwell_stats(self._iter_frames_sync(conn, start_ts, end_ts, extra),
+                                                 tz_name=tz_name, presorted=True))
 
     async def async_day_summary(self, start_ts: float, end_ts: float,
                                 guests: list[dict[str, Any]] | None = None) -> dict[str, Any]:
         """Yesterday at home's figures for [start_ts, end_ts) (day_summary),
-        streamed over the files in the executor as Insights is: every frame,
+        streamed over the rows off the loop as Insights is: every frame,
         unthinned, from the frames Traceback replays for that window."""
         read_end = min(time.time(), end_ts + COMING_GAP_S)
         async with self._io_lock:
             extra = list(self._pending)
-            return await self.hass.async_add_executor_job(
-                lambda: day_summary(self._iter_frames_sync(start_ts - COMING_GAP_S, read_end, extra),
-                                    start_ts, end_ts, read_end, guests))
+            return await self._async_read(
+                lambda conn: day_summary(self._iter_frames_sync(conn, start_ts - COMING_GAP_S, read_end, extra),
+                                         start_ts, end_ts, read_end, guests))
 
     async def async_recorded_before(self, ts: float) -> bool:
         """Whether Traceback holds a frame from before `ts`: it was recording
         then, so a time with nobody in its frames had nobody home (no frame is
         written while no one is in), not a PadSpan that was not running yet."""
-        def _first() -> float | None:
-            for p in self._files(time.time() - MAX_AGE_S, ts):
-                try:
-                    with open(p, encoding="utf-8") as fh:
-                        for line in fh:
-                            got = _line_ts(line.strip()) if line.strip() else None
-                            if got is not None:
-                                return got
-                except OSError:
-                    continue
+        def _first(conn: sqlite3.Connection) -> float | None:
+            for segment in self._segments(conn, time.time() - MAX_AGE_S, ts):
+                row = conn.execute("SELECT ts FROM traceback_frames WHERE segment = ? AND ts IS NOT NULL ORDER BY ord LIMIT 1",
+                                   (segment,)).fetchone()
+                if row is not None:
+                    return row[0]
             return None
         async with self._io_lock:
-            first = await self.hass.async_add_executor_job(_first)
+            first = await self._async_read(_first)
         return first is not None and first < ts
 
     async def _async_index(self) -> OrderedDict[str, dict[str, Any]]:
         async with self._io_lock:
             if self._keys is None:
-                await self.hass.async_add_executor_job(self._build_index_sync)
+                await self._async_read(self._build_index_sync)
                 for f in self._pending:
                     self._index_frame(self._keys, f)
             return self._keys

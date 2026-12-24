@@ -293,7 +293,7 @@ def _key(name: Any) -> str:
 
 
 def empty_spans(occupied: list[tuple[float, float]], start: float, end: float) -> list[tuple[float, float]]:
-    from .traceback_store import empty_spans as _spans  # noqa: PLC0415
+    from .engine.padspan_engine.traceback_store import empty_spans as _spans  # noqa: PLC0415
     return _spans(occupied, start, end)
 
 

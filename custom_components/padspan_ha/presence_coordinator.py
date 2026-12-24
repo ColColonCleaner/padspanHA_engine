@@ -676,7 +676,7 @@ def lights_left_on(history: dict[str, list[tuple[float, str]]], light_rooms: dic
     room's empty stretches that day, LIGHT_LEFT_MIN_S or more, longest first.
     history: {entity: [(ts, state)]} from the recorder; light_rooms: {entity:
     (room, name)}; empty: {room: [(from, to)]}."""
-    from .traceback_store import _merge  # noqa: PLC0415
+    from .engine.padspan_engine.traceback_store import _merge  # noqa: PLC0415
     out = []
     for eid, (room, name) in light_rooms.items():
         rows = sorted(history.get(eid) or [])
@@ -712,7 +712,7 @@ def yesterday_message(day_label: str, summary: dict[str, Any], rooms: list[str],
     (without that, the empty rooms and lights lines say nothing). energy:
     the kWh and cost used in empty rooms (energy.yesterday_words), said only
     while Energy is on."""
-    from .traceback_store import empty_spans  # noqa: PLC0415
+    from .engine.padspan_engine.traceback_store import empty_spans  # noqa: PLC0415
     parts: list[str] = []
     said: list[str] = []
 
@@ -813,7 +813,7 @@ async def async_send_yesterday_home(hass: HomeAssistant, day: str, rooms: list[s
     lights: list[tuple[str, str, float]] = []
     if "lights" in lines and covered and room_list:
         try:
-            from .traceback_store import empty_spans  # noqa: PLC0415
+            from .engine.padspan_engine.traceback_store import empty_spans  # noqa: PLC0415
             from .vacation_mode import _async_fetch_history, _eligible_entity_ids  # noqa: PLC0415
             from .ws_occupancy import _entity_area_name  # noqa: PLC0415
             light_rooms: dict[str, tuple[str, str]] = {}

@@ -16,7 +16,7 @@ from padspan_engine.calibration_store import CalibrationStore
 from padspan_engine.capture_store import CaptureStore
 from padspan_engine.const import (
     CAPTURE_STORE_KEY, DATA_ADAPTIVE, DATA_CALIBRATION, DATA_CAPTURE, DATA_DEVICE_REGISTRY, DATA_FABRIC, DATA_MAPS, DATA_MODEL,
-    DATA_OBJECTS, DATA_SETTINGS, DOMAIN, MAPS_STORE_KEY,
+    DATA_OBJECTS, DATA_SETTINGS, DATA_TRACEBACK, DOMAIN, MAPS_STORE_KEY,
 )
 from padspan_engine.context import Engine
 from padspan_engine.device_registry import DeviceRegistry
@@ -26,8 +26,9 @@ from padspan_engine.model_store import ModelStore
 from padspan_engine.object_store import ObjectStore
 from padspan_engine.settings_store import SettingsStore
 from padspan_engine.storage import db, snapshots, stored
+from padspan_engine.traceback_store import TracebackStore
 
-PARTS = ["settings", "maps", "model", "objects", "movement", "lost_and_found", "adaptive", "calibration", "device_registry", "capture",
+PARTS = ["settings", "maps", "model", "objects", "movement", "lost_and_found", "adaptive", "calibration", "traceback", "device_registry", "capture",
          "bluetooth_live", "presence_coordinator"]
 
 
@@ -45,7 +46,8 @@ async def test_the_start_makes_each_store_and_the_feed_under_its_legacy_key(engi
     assert started.failed == {} and started.ready == PARTS
     held = engine.data[DOMAIN]
     kinds = {DATA_SETTINGS: SettingsStore, DATA_MODEL: ModelStore, DATA_FABRIC: FabricStore, DATA_OBJECTS: ObjectStore,
-             DATA_ADAPTIVE: AdaptiveStore, DATA_CALIBRATION: CalibrationStore, DATA_DEVICE_REGISTRY: DeviceRegistry}
+             DATA_ADAPTIVE: AdaptiveStore, DATA_CALIBRATION: CalibrationStore, DATA_DEVICE_REGISTRY: DeviceRegistry,
+             DATA_TRACEBACK: TracebackStore}
     for key, kind in kinds.items():
         assert isinstance(held[key], kind), key
     # The calibration store reads the model, and the feed's ingest feeds the engine's one feed.

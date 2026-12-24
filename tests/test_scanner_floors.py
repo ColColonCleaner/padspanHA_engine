@@ -41,9 +41,11 @@ def test_occupancy_drops_a_neighbours_phone_only_when_floors_say_so():
 def test_nothing_that_needs_every_reading_reads_the_floors():
     for f in ("snapshot_builder.py", "findmy.py", "forensics_store.py", "calibration_store.py",
               "ws_capture.py", "traceback_store.py", "bluetooth_live.py"):
-        p = ROOT / f
-        if p.exists():
-            assert "scanner_min_rssi" not in p.read_text(encoding="utf-8") and "scanner_floors" not in p.read_text(encoding="utf-8"), f
+        # Each file that holds the module now: a moved or split module has a file in the engine package
+        # (tests/product_source.py).
+        from tests.product_source import module_text  # noqa: PLC0415
+        src = module_text(f)
+        assert "scanner_min_rssi" not in src and "scanner_floors" not in src, f
     used = [f.name for f in ROOT.glob("*.py") if "scanner_floors(" in f.read_text(encoding="utf-8") and f.name != "presence_rules.py"]
     assert sorted(used) == ["presence_coordinator.py", "ws_occupancy.py", "ws_settings.py"] or sorted(used) == ["presence_coordinator.py", "ws_occupancy.py"], used
 

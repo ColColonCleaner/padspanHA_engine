@@ -307,32 +307,8 @@ async def test_a_day_traceback_did_not_record_says_nothing_of_empty_rooms(tmp_pa
     assert await PC.async_send_yesterday_home(hass, "2026-11-23", RECEIVER_ROOMS, NOW) == "nothing"
 
 
-async def test_the_figures_agree_with_what_traceback_replays_for_that_day(tmp_path, clock) -> None:
-    """The message's comings and goings and its rooms are the frames
-    padspan_ha/traceback_get returns for the link's window."""
-    hass, tb, _st = await _house(tmp_path, _frames())
-    summary = await tb.async_day_summary(DAY_START, DAY_END)
-    frames, matched = await tb.async_get_frames(DAY_START, DAY_END, max_frames=4000, with_count=True)
-    assert matched == len(frames)      # a day is never thinned
-    # Traceback's window takes the frame at midnight itself; the day is up to it.
-    frames = [f for f in frames if f["ts"] < DAY_END]
-    assert len(frames) == summary["frames"]
-    # Alex in Traceback's replay: the last frame before the gap and the first after it.
-    alex = [f["ts"] for f in frames if any(o["k"] == "irk:alex" for o in f["o"])]
-    gaps = [(a, b) for a, b in zip(alex, alex[1:]) if b - a > TS.COMING_GAP_S]
-    assert len(gaps) == 1
-    people = {p["name"]: p["events"] for p in summary["people"]}
-    assert people == {"Alex's phone": [("left", gaps[0][0]), ("back", gaps[0][1])]}
-    # One object's replay (Traceback filtered on Alex) says the same.
-    only, _n = await tb.async_get_frames(DAY_START, DAY_END, obj_key="irk:alex", max_frames=4000, with_count=True)
-    assert [f["ts"] for f in only if f["ts"] < DAY_END] == alex
-    # Every room someone was in, in the replay, is occupied in the summary at that time, and only then.
-    for f in frames:
-        for o in f["o"]:
-            assert any(s <= f["ts"] <= e for s, e in summary["occupied"][o["r"]]), (o, f["ts"])
-    kitchen = [f["ts"] for f in frames if any(o["r"] == "Kitchen" for o in f["o"])]
-    assert summary["occupied"]["Kitchen"] == [(min(kitchen), max(kitchen))]
-    assert "Garage" not in summary["occupied"]
+# The case that the figures agree with Traceback's replay of the day tests the store alone, and it is in
+# tests/engine/test_yesterday_home.py.
 
 
 async def test_guest_tags_that_arrived_or_left(tmp_path, clock, sent, bumps) -> None:

@@ -575,6 +575,7 @@ setup:init_model
 setup:redraw_plan_pins
 setup:strip_ignored
 setup:room_walk_default
+setup:stop_traceback
 setup:unload_area_rename
 setup:unload_bluetooth
 setup:unload_capture
@@ -769,7 +770,6 @@ tell:speaker
 tester:post
 tester:setup_lines
 tester:wled_devices
-traceback_store:load
 update_check:check_fetch
 update_check:check_notify
 update_check:keep_offers
