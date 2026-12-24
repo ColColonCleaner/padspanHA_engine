@@ -5,6 +5,10 @@
 """Websocket handlers for Forensics (PadSpan Pro) and the licence.
 
 Split out of websocket.py; registration stays there.
+
+The three Forensics commands, forensics_query, forensics_stats and forensics_clear, work on the engine's Forensics
+store. Each handler here keeps its schema and its access rule, and forwards the command to the engine, whose file of
+the same name (engine/padspan_engine/ws_forensics.py) holds the body. The commands of the licence stay here whole.
 """
 
 from __future__ import annotations
@@ -17,11 +21,8 @@ from .const import (
     NOT_LOADED_MESSAGE,
     DOMAIN,
     DATA_SETTINGS,
-    DATA_OBJECTS,
-    DATA_OBJECT_HISTORY,
-    DATA_FORENSICS,
 )
-from .device_detail import describe as _describe
+from .engine_forward import forward
 from .ws_common import _get_settings, _invalidate_snapshot_cache, _pro_expiry_state
 from .telemetry import bump as _bump
 
@@ -47,114 +48,7 @@ async def ws_forensics_query(hass: HomeAssistant, connection, msg) -> None:
     admin; the panel surfacing it is itself require_admin=False, so any
     signed-in non-admin HA account could otherwise read it.
     """
-    from .const import DATA_FORENSICS
-    from .engine.padspan_engine.forensics_store import retention_days
-
-    from_ts = float(msg["from_ts"])
-    to_ts = float(msg["to_ts"])
-    if to_ts < from_ts:
-        from_ts, to_ts = to_ts, from_ts
-
-    _dom = hass.data.get(DOMAIN, {})
-    fs = _dom.get(DATA_FORENSICS)
-    # The query is a sync scan over every stored session — run it off the
-    # event loop (only the 60s tick otherwise touches the store's dict).
-    recorded = (await hass.async_add_executor_job(fs.query, from_ts, to_ts, 500, list(fs.addrs.items()))
-                if fs else [])
-    stats = fs.stats() if fs else {}
-    _bump(hass, "forensics_query")
-
-    # Label + vendor enrichment from ObjectStore / object-history cache.
-    # Rotating-MAC devices (private BLE / split iBeacon) are cached under
-    # irk:/ibeacon: keys with the current MAC only in the entry's address /
-    # all_addresses fields — build a reverse MAC index so the user's own
-    # labelled phone doesn't show up as an anonymous MAC.
-    obj_store = _dom.get(DATA_OBJECTS)
-    _hist: dict = _dom.get(DATA_OBJECT_HISTORY) or {}
-    _st = _dom.get(DATA_SETTINGS)
-    _classify = bool(_st and _st.get("apple_auto_classify"))
-    _mac_to_hist: dict[str, tuple[str, dict]] = {}
-    for _k, _cached in list(_hist.items()):
-        if not _k.startswith(("irk:", "ibeacon:")):
-            continue
-        _macs = [_cached.get("address")] + list(_cached.get("all_addresses") or [])
-        for _m in _macs:
-            _mu = str(_m or "").upper()
-            if len(_mu) == 17:
-                _mac_to_hist.setdefault(_mu, (_k, _cached))
-    for r in recorded:
-        addr = r["address"]
-        if obj_store:
-            label = obj_store.get_label(addr) or obj_store.get_label(f"ble:{addr}")
-            if label:
-                r["user_label"] = label
-        h = _hist.get(f"ble:{addr}")
-        hist_key = f"ble:{addr}"
-        if h is None and addr in _mac_to_hist:
-            hist_key, h = _mac_to_hist[addr]
-        if h:
-            for fld in ("company_name", "device_type", "user_label", "name"):
-                if h.get(fld) and not r.get(fld):
-                    r[fld] = h[fld]
-            if obj_store and not r.get("user_label"):
-                label = obj_store.get_label(h.get("canonical_id") or hist_key)
-                if label:
-                    r["user_label"] = label
-        _d = _describe({**(h or {}), **r}, _classify)
-        r["best_name"], r["what_it_is"] = _d["best_name"], _d["what_it_is"]
-
-    # Fallback tier: cache entries whose [first_seen, last_seen] span overlaps
-    # the window but have no recorded sessions.  A device seen before AND
-    # after the window matches too — hence "possible", not "recorded".
-    #
-    # ONLY offered when the window reaches before recording began: for any
-    # window the recorder already covers, span-overlap matches every device
-    # currently alive (last_seen = now) and floods the results with the whole
-    # neighbourhood (measured: 145 "possible" on a 1-minute window).
-    oldest_rec = stats.get("oldest_ts")
-    include_possible = oldest_rec is None or from_ts < float(oldest_rec)
-    recorded_addrs = {r["address"] for r in recorded}
-    possible = []
-    for key, cached in list(_hist.items()) if include_possible else []:
-        fs_ts = cached.get("_first_seen")
-        ls_ts = cached.get("_last_seen_ts")
-        if not isinstance(fs_ts, (int, float)) or not isinstance(ls_ts, (int, float)):
-            continue
-        if fs_ts > to_ts or ls_ts < from_ts:
-            continue
-        addr = (cached.get("address") or "").upper()
-        if addr and addr in recorded_addrs:
-            continue
-        # Grouped entries (irk:/ibeacon:) carry their rotation history in
-        # all_addresses — drop them too if any of those MACs was recorded.
-        if any(str(a or "").upper() in recorded_addrs for a in (cached.get("all_addresses") or [])):
-            continue
-        _d = _describe(cached, _classify)
-        possible.append({
-            "key": key,
-            "kind": cached.get("kind") or "",
-            "address": addr,
-            "best_name": _d["best_name"],
-            "what_it_is": _d["what_it_is"],
-            "name": cached.get("name") or "",
-            "user_label": cached.get("user_label") or "",
-            "company_name": cached.get("company_name") or "",
-            "device_type": cached.get("device_type") or "",
-            "first_seen": fs_ts,
-            "last_seen": ls_ts,
-        })
-    # Collect ALL matches first, then sort by recency and truncate — an early
-    # break would keep an arbitrary insertion-order subset of the cache.
-    possible.sort(key=lambda p: p["last_seen"], reverse=True)
-    del possible[500:]
-
-    connection.send_result(msg["id"], {
-        "recorded": recorded,
-        "possible": possible,
-        "possible_suppressed": not include_possible,
-        "recording_oldest_ts": stats.get("oldest_ts"),
-        "retention_days": retention_days(hass),
-    })
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/forensics_license_reveal"})
@@ -483,11 +377,7 @@ async def ws_trial_start(hass: HomeAssistant, connection, msg) -> None:
 @websocket_api.async_response
 async def ws_forensics_stats(hass: HomeAssistant, connection, msg) -> None:
     """Return recorder stats for the Settings UI."""
-    from .const import DATA_FORENSICS
-
-    fs = hass.data.get(DOMAIN, {}).get(DATA_FORENSICS)
-    stats = fs.stats() if fs else {"addr_count": 0, "session_count": 0, "oldest_ts": None, "newest_ts": None}
-    connection.send_result(msg["id"], stats)
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/forensics_clear"})
@@ -495,9 +385,4 @@ async def ws_forensics_stats(hass: HomeAssistant, connection, msg) -> None:
 @websocket_api.async_response
 async def ws_forensics_clear(hass: HomeAssistant, connection, msg) -> None:
     """Delete all recorded forensics sessions (irreversible)."""
-    from .const import DATA_FORENSICS
-
-    fs = hass.data.get(DOMAIN, {}).get(DATA_FORENSICS)
-    removed = await fs.async_clear() if fs else 0
-    _LOGGER.info("Forensics data cleared (%d addresses removed)", removed)
-    connection.send_result(msg["id"], {"ok": True, "removed": removed})
+    await forward(hass, connection, msg)

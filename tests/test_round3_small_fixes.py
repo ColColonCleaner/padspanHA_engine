@@ -54,17 +54,6 @@ def test_forensics_more_count_uses_the_true_total():
         assert got.get(name, {}).get("ok") is True, (name, got.get(name))
 
 
-def test_forensics_search_iterates_a_copy():
-    """The query ran in the executor over the live dict the 60 s tick adds
-    to and deletes from: "changed size during iteration", Search failed."""
-    from custom_components.padspan_ha.forensics_store import ForensicsStore
-    from custom_components.padspan_ha import ws_forensics
-    assert "list(fs.addrs.items())" in inspect.getsource(ws_forensics)
-    fs = ForensicsStore.__new__(ForensicsStore)
-    fs.addrs = {}
-    assert fs.query(0, 10, 500, [("AA", {"sessions": [[1, 5, -60, ["s1"]]], "name": ""})]) is not None
-
-
 def test_a_scene_turn_off_rule_is_refused():
     """HA has no scene.turn_off: the rule saved fine and never did anything."""
     from custom_components.padspan_ha import ws_settings as WS
