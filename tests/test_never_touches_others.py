@@ -136,9 +136,10 @@ ALLOWED: dict[tuple[str, str, str], tuple[str, str | None, str]] = {
     ("ws_follow.py", "ws_area_delete", "registry.async_delete"):
         (OTHER, None,
          "Manage > Areas 'Delete' (admin, confirmed twice by name): deletes the one HA area the user picked"),
-    ("ws_radios.py", "ws_radio_area_set", "registry.async_update_device"):
-        (OTHER, None, "Overview radios list (any user, no admin check: non-admins use it today): "
-                      "assigns a radio (ESPHome/Shelly/... device) to a room = its HA area"),
+    # Overview radios list (any user, no admin check: non-admins use it today): assigns a radio (ESPHome/Shelly/...
+    # device) to a room = its HA area. The engine's command radio_area_set names the device and the area, and the
+    # bridge writes the device registry for the engine's request `device_area_set`. Phase 3 writes that handler, and
+    # its `registry.async_update_device` gets its entry here then, as OTHER, with the words above.
     # Reads only, flagged because every flow call is: Settings' OS 2 Local for Control4 card asks whether Home Assistant
     # found a Control4 controller nobody has set up yet. It starts, changes and ends no flow.
     ("c4local_install.py", "async_status", "config_entries.flow.async_progress_by_handler"):

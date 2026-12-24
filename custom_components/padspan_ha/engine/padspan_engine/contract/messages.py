@@ -304,10 +304,11 @@ PHONE_KEY_SOURCES = ("private_ble_device", "bluetooth_bond", "mobile_app", "comp
 #   mobile_app            what kind of phone the app runs on, for the opt-in report's count of phones
 #   private_ble_device    no data: the engine reads which entries exist, by their ids
 #   bermuda               no data: the snapshot build reads the entries' ids, to know which devices are Bermuda's
+#   esphome               no data: the receiver audit names the ESPHome entries of a receiver's device, by their titles
 # The bridge sends no other key, and the engine's view drops each other key and each other domain.
 CONFIG_ENTRIES_KEYS = ("entries",)
 CONFIG_ENTRY_KEYS = ("entry_id", "domain", "title", "data")
-CONFIG_ENTRY_DATA = {"mobile_app": ("model", "manufacturer", "os_name"), "private_ble_device": (), "bermuda": ()}
+CONFIG_ENTRY_DATA = {"mobile_app": ("model", "manufacturer", "os_name"), "private_ble_device": (), "bermuda": (), "esphome": ()}
 # The key of the input of the kind `ripple`: `kinds` holds {entity id: "room", "device" or "line"} for the motion
 # sensors of the Ripple integration while PadSpan reads Ripple, and an empty object in each other case. The bridge
 # works it out, because the rule reads Home Assistant's registries, the loaded integrations and the licence.
@@ -329,7 +330,7 @@ STATE_KEYS = ("entity_id", "state", "attributes", "last_changed", "last_updated"
 # `identifiers` and `connections` are lists of pairs of texts. `effective_area_id` is the area that a child device
 # takes from its parent, which Home Assistant's device_registry.async_get_effective_area_id gives.
 DEVICE_KEYS = ("id", "name", "name_by_user", "area_id", "effective_area_id", "identifiers", "connections", "via_device_id",
-               "manufacturer", "model", "sw_version", "config_entries", "config_entry_id")
+               "manufacturer", "model", "sw_version", "hw_version", "config_entries", "config_entry_id")
 # `disabled_by` is the word of Home Assistant's RegistryEntryDisabler, or null for an enabled entity.
 ENTITY_KEYS = ("entity_id", "device_id", "area_id", "platform", "config_entry_id", "unique_id", "disabled_by")
 # The keys of the input of the kind `receivers`: the list of Home Assistant's scanners, whether the bridge holds Home
@@ -421,7 +422,11 @@ class Result:
 #                  bridge takes each named store's part from the engine, writes the backup by the legacy rules, and
 #                  reads it back. The result is the backup's id. A result that is not ok means that no backup is
 #                  there, and the command that asked does not go on.
-BRIDGE_REQUESTS = ("guest_notify", "follow_alert", "rule_switch", "alert_move", "auto_backup")
+#   device_area_set a receiver's device goes into an area of Home Assistant: `device_id`, and `area_id`, which is null
+#                  for no area. The engine names the device and the area from its views, and the bridge writes the
+#                  device registry. The result is true. A result that is not ok holds the registry's reason in
+#                  `error`, and the command that asked refuses with it.
+BRIDGE_REQUESTS = ("guest_notify", "follow_alert", "rule_switch", "alert_move", "auto_backup", "device_area_set")
 # How long the engine waits for a Result. After it, the act counts as not done.
 REQUEST_TIMEOUT_S = 10.0
 # How long the engine waits for the Result of `auto_backup`: the bridge reads stores and writes a file for it.

@@ -175,8 +175,16 @@ def test_a_config_entry_reaches_the_engine_with_the_contracts_few_facts_and_neve
     for secret in ("a webhook id", "a secret", "an address", "a key", "a token"):
         assert secret not in held, f"{secret!r} is in the engine's view"
     assert set(ha_views.ConfigEntry.__slots__) == set(messages.CONFIG_ENTRY_KEYS)
-    assert set(messages.CONFIG_ENTRY_DATA) == {"mobile_app", "private_ble_device", "bermuda"}
+    assert set(messages.CONFIG_ENTRY_DATA) == {"mobile_app", "private_ble_device", "bermuda", "esphome"}
     assert messages.CONFIG_ENTRY_DATA["private_ble_device"] == () and messages.CONFIG_ENTRY_DATA["bermuda"] == ()
+    # An ESPHome entry holds a device's encryption key and its password. The engine gets the entry's id and title.
+    assert messages.CONFIG_ENTRY_DATA["esphome"] == ()
+    assert ha_views.apply_input(engine, "config_entries", {"entries": [
+        {"entry_id": "entry-proxy", "domain": "esphome", "title": "Hall proxy",
+         "data": {"host": "an address", "noise_psk": "a key", "password": "a secret"}}]})
+    proxy = engine.config_entries.async_get_entry("entry-proxy")
+    assert (proxy.domain, proxy.title, proxy.data) == ("esphome", "Hall proxy", {})
+    assert engine.config_entries.async_get_entry("entry-app") is None, "a message is whole: the earlier entries are gone"
     # A message is whole.
     assert ha_views.apply_input(engine, "config_entries", {"entries": []}) and engine.config_entries.async_entries() == []
 

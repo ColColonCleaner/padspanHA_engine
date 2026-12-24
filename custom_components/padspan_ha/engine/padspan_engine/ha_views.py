@@ -16,7 +16,8 @@ its lines, and it reads `engine.states` and `engine.areas`.
     Floors        as the floor registry: async_list_floors
     Devices       as the device registry: devices, async_get
     Entities      as the entity registry: entities, async_get
-    ConfigEntries as `hass.config_entries`: async_entries, with the few facts of an entry that the contract allows
+    ConfigEntries as `hass.config_entries`: async_entries and async_get_entry, with the few facts of an entry that
+                  the contract allows
 
 The four classes at the file's end, `area_registry`, `floor_registry`,
 `device_registry` and `entity_registry`, stand for Home Assistant's helper
@@ -165,7 +166,7 @@ class DeviceEntry:
     """The attributes of a device of Home Assistant's registry that the legacy rules read."""
 
     __slots__ = ("id", "name", "name_by_user", "area_id", "effective_area_id", "identifiers", "connections", "via_device_id",
-                 "manufacturer", "model", "sw_version", "config_entries", "config_entry_id")
+                 "manufacturer", "model", "sw_version", "hw_version", "config_entries", "config_entry_id")
 
     def __init__(self, data: dict[str, Any]) -> None:
         self.id = str(data.get("id") or "")
@@ -181,7 +182,8 @@ class DeviceEntry:
         self.manufacturer = data.get("manufacturer")
         self.model = data.get("model")
         self.sw_version = data.get("sw_version")
-        self.config_entries = {str(entry) for entry in data.get("config_entries") or ()}
+        self.hw_version = data.get("hw_version")
+        self.config_entries ={str(entry) for entry in data.get("config_entries") or ()}
         # Home Assistant 2026.9 and newer give a device one config entry of its own. util.ha_device_config_entries
         # reads it first, so it is a text only where the bridge sent one.
         self.config_entry_id = data.get("config_entry_id")
@@ -252,7 +254,7 @@ class ConfigEntry:
 
 
 class ConfigEntries:
-    """The config entries that the bridge sent, as `hass.config_entries` for the one call that the rules make."""
+    """The config entries that the bridge sent, as `hass.config_entries` for the two calls that the rules make."""
 
     def __init__(self) -> None:
         self._entries: dict[str, ConfigEntry] = {}
@@ -265,6 +267,9 @@ class ConfigEntries:
 
     def async_entries(self, domain: str | None = None) -> list[ConfigEntry]:
         return [entry for entry in self._entries.values() if domain is None or entry.domain == domain]
+
+    def async_get_entry(self, entry_id: str) -> ConfigEntry | None:
+        return self._entries.get(str(entry_id))
 
 
 def apply_input(engine: Any, kind: str, data: dict[str, Any]) -> bool:

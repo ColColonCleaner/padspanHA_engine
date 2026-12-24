@@ -21,6 +21,6 @@
   {"test": "test_conversion.py::test_an_existing_install_is_stamped_first_seen_now_and_saved", "why": "the stamp first_seen_ts is a rule of the bridge's settings load (BridgeSettingsLoad in the legacy settings_store.py)"},
   {"test": "test_conversion.py::test_first_seen_is_never_moved_once_set", "why": "the stamp first_seen_ts is a rule of the bridge's settings load (BridgeSettingsLoad in the legacy settings_store.py)"},
   {"test": "test_conversion.py::test_a_bad_first_seen_is_restamped", "why": "the stamp first_seen_ts is a rule of the bridge's settings load (BridgeSettingsLoad in the legacy settings_store.py)"},
-  {"test": "test_other_integration_actions.py::test_radio_area_set_is_left_open_to_the_overview_any_user_sees", "why": "the access rule of radio_area_set is the bridge's: the handler stays in the legacy ws_radios.py, because the command writes an area into Home Assistant's device registry"}
+  {"test": "test_other_integration_actions.py::test_radio_area_set_is_left_open_to_the_overview_any_user_sees", "why": "the access rule of radio_area_set is the bridge's: the handler in the legacy ws_radios.py keeps its decorators, and the case reads them"}
  ]
 }

@@ -3,11 +3,12 @@
 # Licensed under the GNU General Public License v3.0
 """The scanner (radio) commands of the engine's side (ws_radios.py).
 
-Each case is new: the legacy build held no test that called the handler of `scanner_offset_set`, `radio_lost_set`,
-`radio_disabled_set` or `radio_reset`. tests/test_size_limits.py checks the legacy schemas of two of them, which stay
-with the bridge. A case calls the command through `commands.run`, on the real settings store, maps store, learning
-store, calibration store and Bluetooth feed on the engine's database. No legacy body of these four commands dropped
-the cached snapshot, so each case asserts that the cache stays.
+Each case is new: the legacy build held no test that called the handler of one of the six commands.
+tests/test_size_limits.py checks the legacy schemas of two of them, which stay with the bridge. A case calls the
+command through `commands.run`, on the real settings store, maps store, learning store, calibration store and
+Bluetooth feed on the engine's database. No legacy body of `scanner_offset_set`, `radio_lost_set`,
+`radio_disabled_set` or `radio_reset` dropped the cached snapshot, so each case of those four asserts that the cache
+stays. `radio_area_set` drops it, as its legacy body did.
 """
 from __future__ import annotations
 
@@ -17,11 +18,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from padspan_engine import clock, commands
+from padspan_engine import clock, commands, ha_views
 from padspan_engine.adaptive_store import AdaptiveStore
 from padspan_engine.bluetooth_live import DATA_KEY as BLUETOOTH_LIVE, BluetoothLive
 from padspan_engine.calibration_store import CalibrationStore
-from padspan_engine.const import DATA_ADAPTIVE, DATA_CALIBRATION, DATA_MAPS, DATA_SETTINGS, DOMAIN, NOT_LOADED_MESSAGE
+from padspan_engine.const import DATA_ADAPTIVE, DATA_CALIBRATION, DATA_MAPS, DATA_MODEL, DATA_SETTINGS, DOMAIN, NOT_LOADED_MESSAGE
 from padspan_engine.context import Engine
 from padspan_engine.contract import messages
 from padspan_engine.maps_store import MapsStore
@@ -233,3 +234,112 @@ async def test_a_calibration_cleanup_that_fails_is_a_warning_and_the_reset_goes_
     out = _result(await commands.run(h.engine, RESET, {"source": KITCHEN}))
     assert "calibration" not in out["summary"] and out["summary"]["maps"] == {"receivers_removed": 3}
     assert "Radio reset: calibration cleanup failed: calibration store unreadable" in caplog.text
+
+
+# ── radio_area_set ──────────────────────────────────────────────────────
+# Each case is new: the legacy build held no test that called the handler. The engine names the device and the area
+# from its views of Home Assistant, and the write to the device registry is a request to the bridge.
+
+AREA, AUDIT = "padspan_ha/radio_area_set", "padspan_ha/radio_audit"
+
+
+async def _placed(database, tmp_path) -> Engine:
+    """An engine with two areas, the device of the Hall receiver, and two devices of one name."""
+    engine = await _engine(database, tmp_path, settings=False)
+    ha_views.apply_input(engine, "areas", {"areas": [{"id": "hall", "name": "Hall", "floor_id": "main"},
+                                                     {"id": "den", "name": "Den", "floor_id": "up"}], "floors": []})
+    ha_views.apply_input(engine, "devices", {"devices": [
+        {"id": "dev-hall", "name": "Hall proxy", "connections": [["mac", HALL]], "area_id": "den",
+         "identifiers": [["esphome", "hall-proxy"]], "manufacturer": "Example Maker", "model": "Proxy 1",
+         "sw_version": "2026.12.0", "hw_version": "rev 2", "config_entries": ["entry-proxy", "entry-other"]},
+        {"id": "dev-a", "name": "Garage proxy"}, {"id": "dev-b", "name": "Garage proxy"}]})
+    engine.bridge.handler = lambda _type, _data: messages.Result(ok=True, result=True)
+    return engine
+
+
+async def test_a_receivers_device_goes_into_an_area_by_a_request_to_the_bridge_and_out_of_it(database, tmp_path):
+    engine = await _placed(database, tmp_path)
+    out = _result(await commands.run(engine, AREA, {"source": f" {HALL.lower()} ", "area_name": " hall "}))
+    assert out == {"ok": True, "device_id": "dev-hall", "area_id": "hall", "area_name": "hall"}
+    assert engine.bridge.asked == [messages.Request(type="device_area_set", data={"device_id": "dev-hall", "area_id": "hall"})]
+    # The view holds the area that the bridge confirmed, and the next snapshot is a new build.
+    assert engine.devices.async_get("dev-hall").area_id == "hall" and not _cache_kept(engine)
+    # An empty name takes the device out of each area. A device id needs no source.
+    out = _result(await commands.run(engine, AREA, {"device_id": "dev-hall", "area_name": ""}))
+    assert out == {"ok": True, "device_id": "dev-hall", "area_id": None, "area_name": None}
+    assert engine.bridge.asked[-1].data == {"device_id": "dev-hall", "area_id": None}
+    assert engine.devices.async_get("dev-hall").area_id is None
+
+
+async def test_each_refusal_of_the_area_command_asks_the_bridge_for_nothing(database, tmp_path):
+    engine = await _placed(database, tmp_path)
+    no_device = "Home Assistant has no device for this receiver, so its room can't be set here: set its area in Home Assistant."
+    for data in ({}, {"source": "  "}, {"source": KITCHEN, "area_name": "Hall"}):
+        assert await commands.run(engine, AREA, data) == messages.Reply(ok=False, error=no_device, code="device_not_found"), data
+    # Two devices of one name: the command names them and writes to neither.
+    template = ("This radio's name matches more than one HA device ({devices}). Rename them so none is contained in "
+                "another, then try again.")
+    assert await commands.run(engine, AREA, {"source": "garage_proxy", "area_name": "Hall"}) == messages.Reply(
+        ok=False, code="device_ambiguous", error=template.format(devices="Garage proxy, Garage proxy"),
+        translation_key=template, translation_placeholders={"devices": "Garage proxy, Garage proxy"})
+    assert await commands.run(engine, AREA, {"source": HALL, "area_name": "Attic"}) == messages.Reply(
+        ok=False, code="area_not_found", error="There's no area called Attic in Home Assistant.",
+        translation_key="There's no area called {area} in Home Assistant.", translation_placeholders={"area": "Attic"})
+    assert engine.bridge.asked == [] and engine.devices.async_get("dev-hall").area_id == "den" and _cache_kept(engine)
+
+
+async def test_a_write_that_the_bridge_refuses_is_the_legacy_refusal_and_the_view_keeps_its_area(database, tmp_path):
+    engine = await _placed(database, tmp_path)
+    engine.bridge.handler = lambda _type, _data: messages.Result(ok=False, error="Unknown device " + "x" * 600)
+    reply = await commands.run(engine, AREA, {"source": HALL, "area_name": "Hall"})
+    assert (reply.ok, reply.code, len(reply.error)) == (False, "update_failed", 500) and reply.error.startswith("Unknown device xxx")
+    assert engine.devices.async_get("dev-hall").area_id == "den" and _cache_kept(engine)
+
+
+# ── radio_audit ─────────────────────────────────────────────────────────
+
+async def test_the_audit_puts_each_live_receiver_beside_its_device_and_its_place_in_the_model(database, tmp_path):
+    """New: the legacy build held no test that called the handler. The device's hardware version and the title of its
+    ESPHome config entry come through the engine's views."""
+    engine = await _placed(database, tmp_path)
+    ha_views.apply_input(engine, "config_entries", {"entries": [
+        {"entry_id": "entry-proxy", "domain": "esphome", "title": "Hall proxy entry", "data": {"noise_psk": "a key"}},
+        {"entry_id": "entry-other", "domain": "mobile_app", "title": "A phone"}]})
+    asked: list[tuple] = []
+
+    def _snapshot(max_ads, max_age_s):
+        asked.append((max_ads, max_age_s))
+        return {"radios": [
+            {"source": HALL, "name": "hall proxy", "connectable": True, "scanning": True, "scan_mode": "active",
+             "requested_scan_mode": "active", "last_heard_s": 2.0},
+            {"source": KITCHEN, "name": "kitchen proxy"}]}
+    engine.data[DOMAIN][BLUETOOTH_LIVE] = SimpleNamespace(get_snapshot=_snapshot)
+    engine.data[DOMAIN][DATA_MODEL] = SimpleNamespace(
+        data={"scanners": {HALL: {"room": "Hall", "floor_id": "main", "source_type": "esphome", "more": 1}}},
+        scanner_positions_m=lambda: {HALL: {"x_m": 1.0, "y_m": 2.0, "z_m": 1.5, "floor_id": "main", "more": 1}})
+    out = _result(await commands.run(engine, AUDIT, {}))
+    assert asked == [(0, 300)], "the receivers that were heard in the last five minutes, with no advertisement"
+    assert (out["total_radios"], out["total_mismatches"]) == (2, 2)
+    kitchen, hall = out["radios"]
+    assert kitchen == {
+        "source": KITCHEN, "radio_name": "kitchen proxy", "connectable": None, "scanning": None, "scan_mode": None,
+        "requested_scan_mode": None, "last_heard_s": None, "device": None, "fabric": None, "position_m": None,
+        "mismatches": ["No matching HA device found", "Not in fabric scanner list"], "ok": False}
+    assert hall["device"] == {
+        "id": "dev-hall", "name": "Hall proxy", "name_by_user": None, "manufacturer": "Example Maker", "model": "Proxy 1",
+        "sw_version": "2026.12.0", "hw_version": "rev 2", "is_esphome": True, "esphome_names": ["Hall proxy entry"],
+        "identifiers": [{"domain": "esphome", "id": "hall-proxy"}], "macs": [{"type": "mac", "address": HALL}],
+        "ha_area": "Den", "ha_floor": "up"}
+    assert hall["fabric"] == {"room": "Hall", "floor_id": "main", "source_type": "esphome"}
+    assert hall["position_m"] == {"x_m": 1.0, "y_m": 2.0, "z_m": 1.5, "floor_id": "main"}
+    assert hall["mismatches"] == ["Room: HA=Den vs fabric=Hall", "Floor: HA=up vs fabric=main"] and hall["ok"] is False
+    assert (hall["connectable"], hall["scan_mode"], hall["last_heard_s"]) == (True, "active", 2.0)
+    # A receiver whose device and model agree is in order, and it comes after each receiver with a fault.
+    engine.devices.async_get("dev-hall").area_id = "hall"
+    again = _result(await commands.run(engine, AUDIT, {}))
+    assert again["total_mismatches"] == 1 and [(r["source"], r["ok"]) for r in again["radios"]] == [(KITCHEN, False), (HALL, True)]
+
+
+async def test_an_audit_with_no_feed_and_no_model_is_empty(database, tmp_path):
+    engine = await _engine(database, tmp_path, settings=False)
+    assert _result(await commands.run(engine, AUDIT, {})) == {"total_radios": 0, "total_mismatches": 0, "radios": []}
