@@ -11,6 +11,9 @@ said and counted; the rooms commands answering with Live Aboard off for the
 helper only, a door still refused; the AI Tasks listed through the unlock
 rule. The synthetic floor of tests/test_plan_build_rooms.py, its rooms taken
 away: a house with a plan and no rooms.
+
+The three cases of the command receivers_to_rooms, "Put my receivers in their rooms", are in
+tests/engine/test_ws_fabric_receivers_to_rooms.py, because the engine holds that command's handler.
 """
 from __future__ import annotations
 
@@ -304,137 +307,11 @@ def test_a_receivers_first_place_is_inside_its_room(poly):
     assert not A.G.inside(*A.G.centroid(_L), _L) and not A.G.inside(*A.G.centroid(_U), _U)   # the old way, outside
 
 
-def test_receivers_go_into_their_rooms_never_move_one_placed_and_undo_in_one_step(monkeypatch, tmp_path, disk):  # noqa: F811
-    """Owner, 2026-11-12, "Put my receivers in their rooms", and the review after it: no AI; only live receivers (the one
-    rule, ws_radios.live_radios), never another device the model keeps with an area; each into a point inside its room,
-    through a backup and the one spatial writer; one already placed (in metres, or on a plan by `source` or the older
-    `id`) never moved; what it couldn't, and why; what it placed kept on the server so the Undo survives a reload; Undo
-    backs up first and takes back only those still exactly where it put them (x, y, height and floor)."""
-    from custom_components.padspan_ha import ws_fabric as WF
-    from custom_components.padspan_ha import ws_radios as WR
-    from custom_components.padspan_ha.const import DATA_MAPS
-    h, conn, _ai = _bare(monkeypatch, tmp_path, disk)
-    ans = _wiz_read(h, conn)
-    sess = ans["session"]
-    assert _call(WP.ws_plan_build_rooms_commit, h, conn, session=sess["id"], rev=sess["rev"], items=ans["wizard"]["ticked"], via="wizard").get("ok")
-    mdl, fab = h.data[DOMAIN][DATA_MODEL], h.data[DOMAIN][DATA_FABRIC]
-    rooms = mdl.room_geometry_m()
-    room = sorted(rooms)[0]
-    backups = []
-
-    async def backup(_h, note, keys):
-        backups.append((note, keys))
-        return "bk_1"
-    monkeypatch.setattr(WF, "_auto_backup", backup)
-    live = ["new", "held", "onplan", "oldplan", "elsewhere", "noarea"]
-    monkeypatch.setattr(WR, "live_radios", lambda _h: [{"source": s} for s in live])
-    _run(fab.async_spatial_update(set_scanners={"held": {"x_m": 1.0, "y_m": 1.0, "z_m": 2.0, "floor_id": "main"}}, op="test"))
-    plan = h.data[DOMAIN][DATA_MAPS].list_maps()[0]
-    plan["receivers"] = [{"source": "onplan", "x": 0.5, "y": 0.5}, {"id": "oldplan", "x": 0.4, "y": 0.4}]   # an older record: `id` only
-    mdl.data["scanners"] = {s: {"room": room, "floor_id": "main"} for s in ("new", "held", "onplan", "oldplan", "esphome-plug")}
-    mdl.data["scanners"]["elsewhere"] = {"room": "Nowhere", "floor_id": "main"}
-    got = _call(WF.ws_receivers_to_rooms, h, conn)
-    assert [p["source"] for p in got["placed"]] == ["new"] and got["placed"][0]["room"] == room       # not the plug: it isn't a live radio
-    assert A.G.inside(got["placed"][0]["x_m"], got["placed"][0]["y_m"], rooms[room]["points_m"])
-    assert {s["source"]: s["why"] for s in got["skipped"]} == {"held": "placed_already", "onplan": "placed_already", "oldplan": "placed_already",
-                                                               "elsewhere": "no_outline", "noarea": "no_area"}
-    pos = mdl.scanner_positions_m()
-    assert pos["held"]["x_m"] == 1.0 and "onplan" not in pos and "esphome-plug" not in pos and pos["new"]["floor_id"] == rooms[room].get("floor_id")
-    assert backups and backups[0][1] == [WF.FABRIC_STORE_KEY]
-    kept = h.data[DOMAIN][DATA_SETTINGS].data["ai_map_wizard"]["receivers_placed"]
-    assert list(kept) == ["new"] and kept["new"][2] == 2.4                       # kept on the server: a reload keeps the Undo
-    c = _counters(h)
-    assert c.get("setup_receivers_rooms:pressed") == 1 and c.get("setup_receivers_placed:1") == 1
-    assert _call(WF.ws_receivers_to_rooms, h, conn)["placed"] == [] and len(backups) == 1     # nothing left: nothing moved, no backup
-    # Review 2026-11-12: Setup's count and reasons are this rule's, by a dry run that writes nothing.
-    dry = _call(WF.ws_receivers_to_rooms, h, conn, dry_run=True)
-    assert dry["ready"] == [] and dry["undo"] == 1 and {s["why"] for s in dry["skipped"]} == {"placed_already", "no_outline", "no_area"} and len(backups) == 1
-    live.append("later")
-    mdl.data["scanners"]["later"] = {"room": room, "floor_id": "main"}
-    assert [r["source"] for r in _call(WF.ws_receivers_to_rooms, h, conn, dry_run=True)["ready"]] == ["later"]
-    assert [p["source"] for p in _call(WF.ws_receivers_to_rooms, h, conn)["placed"]] == ["later"]
-    assert list(h.data[DOMAIN][DATA_SETTINGS].data["ai_map_wizard"]["receivers_placed"]) == ["later"]   # the Undo is the last press's
-    h.data[DOMAIN][DATA_SETTINGS].data["ai_map_wizard"]["receivers_placed"] = kept                   # (the undo below runs on the first press's)
-    # Undo: one placed by the press but raised since is left; the one untouched goes; a backup first.
-    _run(fab.async_spatial_update(set_scanners={"new2": {**pos["new"], "z_m": 2.4}}, op="test"))
-    h.data[DOMAIN][DATA_SETTINGS].data["ai_map_wizard"]["receivers_placed"] = {**kept, "new2": [pos["new"]["x_m"], pos["new"]["y_m"], 2.4, pos["new"]["floor_id"]]}
-    _run(fab.async_spatial_update(set_scanners={"new2": {**pos["new"], "z_m": 1.1}}, op="test"))        # its height set since
-    out = _call(WF.ws_receivers_to_rooms, h, conn, undo=True)
-    assert out["undone"] == ["new"] and out["left"] == ["new2"] and "new" not in mdl.scanner_positions_m() and "new2" in mdl.scanner_positions_m()
-    assert len(backups) == 3 and "receivers_placed" not in h.data[DOMAIN][DATA_SETTINGS].data["ai_map_wizard"]
-    assert _counters(h).get("setup_receivers_rooms:undone") == 1
+def test_the_report_takes_the_counts_of_the_receivers_button():
+    """The last line of the case of "Put my receivers in their rooms", which is in the engine's tests now: the report
+    takes each event name that the command counts."""
     for e in ("setup_receivers_rooms:pressed", "setup_receivers_rooms:undone", "setup_receivers_placed:gt12"):
         assert T.event_allowed(e)
-
-
-def test_rooms_drawn_on_a_plan_count_for_the_receivers_button(monkeypatch, tmp_path, disk):  # noqa: F811
-    """Review 2026-11-13, break 5: a room drawn by hand reached the house only through the Setup Wizard's "Put it on the
-    map", after the receivers step, so "Put my receivers in their rooms" said "no outline". Now a room drawn on a plan
-    with a scale counts as soon as it is drawn (in metres by the arithmetic "Put it on the map" previews), and no room is
-    written to the house; a room drawn only on a plan with no scale says so, with that plan, so the panel offers its scale."""
-    from custom_components.padspan_ha import fabric_truth as FT
-    from custom_components.padspan_ha import ws_fabric as WF
-    from custom_components.padspan_ha import ws_radios as WR
-    from custom_components.padspan_ha.const import DATA_MAPS
-    h, conn, _ai = _bare(monkeypatch, tmp_path, disk)
-    mdl, ms = h.data[DOMAIN][DATA_MODEL], h.data[DOMAIN][DATA_MAPS]
-    plan = ms.list_maps()[0]
-    assert FT.placement_is_readable(mdl.map_transform(plan["id"]) or {})
-    plan["room_bounds"] = {"Den": {"type": "poly", "points": [[0.1, 0.1], [0.4, 0.1], [0.4, 0.4], [0.1, 0.4]]}}
-    plan["receivers"] = []
-    ms.list_maps().append({"id": "noscale", "name": "Attic plan", "floor_id": "main", "receivers": [],
-                            "room_bounds": {"Attic": {"type": "poly", "points": [[0.1, 0.1], [0.5, 0.1], [0.5, 0.5]]}}})
-
-    async def backup(_h, note, keys):
-        return "bk_1"
-    monkeypatch.setattr(WF, "_auto_backup", backup)
-    monkeypatch.setattr(WR, "live_radios", lambda _h: [{"source": s} for s in ("den1", "attic1")])
-    mdl.data["scanners"] = {"den1": {"room": "Den", "floor_id": "main"}, "attic1": {"room": "Attic", "floor_id": "main"}}
-    assert "Den" not in mdl.room_geometry_m()
-    dry = _call(WF.ws_receivers_to_rooms, h, conn, dry_run=True)
-    assert [r["source"] for r in dry["ready"]] == ["den1"]
-    assert dry["skipped"] == [{"source": "attic1", "why": "no_scale", "map_id": "noscale"}]
-    got = _call(WF.ws_receivers_to_rooms, h, conn)
-    den = FT.recompute_room_from_map(plan, "Den", mdl)
-    assert [p["source"] for p in got["placed"]] == ["den1"] and A.G.inside(got["placed"][0]["x_m"], got["placed"][0]["y_m"], den["points_m"])
-    assert "Den" not in mdl.room_geometry_m() and mdl.scanner_positions_m()["den1"]["floor_id"] == "main"   # the room itself stays on the plan
-
-
-def test_a_room_traced_on_two_floors_plans_goes_by_its_areas_floor_or_is_skipped(monkeypatch, tmp_path, disk):  # noqa: F811
-    """Review 2026-11-11: two plans tracing one room name, the room not on the house: the LAST plan's was taken, so a
-    receiver could land on the wrong floor. Now the plan on the floor of the receiver's Home Assistant area; when that
-    can't be told (no floor, or none of the plans is on it), skipped with its reason, never guessed."""
-    import copy
-    from types import SimpleNamespace
-    from homeassistant.helpers import area_registry as ar
-    from custom_components.padspan_ha import ws_fabric as WF
-    from custom_components.padspan_ha import ws_radios as WR
-    from custom_components.padspan_ha.const import DATA_MAPS
-    h, conn, _ai = _bare(monkeypatch, tmp_path, disk)
-    mdl, ms = h.data[DOMAIN][DATA_MODEL], h.data[DOMAIN][DATA_MAPS]
-    plan = ms.list_maps()[0]
-    sq = {"type": "poly", "points": [[0.1, 0.1], [0.4, 0.1], [0.4, 0.4], [0.1, 0.4]]}
-    plan.update(floor_id="main", room_bounds={"Office": sq}, receivers=[])
-    up = {**copy.deepcopy(plan), "id": "upper_plan", "floor_id": "upper", "receivers": []}
-    ms.list_maps().append(up)
-    mdl.data["map_transforms"]["upper_plan"] = {**copy.deepcopy(mdl.map_transform(plan["id"])), "floor_id": "upper"}
-    rooms, waiting, split = WF.plan_rooms_m(ms.list_maps(), mdl)
-    assert "Office" not in rooms and set(split["Office"]) == {"main", "upper"} and not waiting
-
-    async def backup(_h, note, keys):
-        return "bk_1"
-    monkeypatch.setattr(WF, "_auto_backup", backup)
-    monkeypatch.setattr(WR, "live_radios", lambda _h: [{"source": "r1"}])
-    mdl.data["scanners"] = {"r1": {"room": "Office", "floor_id": "main"}}
-    areas = []
-    monkeypatch.setattr(ar, "async_get", lambda _h: SimpleNamespace(async_list_areas=lambda: areas))
-    for floor in (None, "basement"):                          # no floor on the area, or none of the plans on it: skipped
-        areas[:] = [SimpleNamespace(name="Office", floor_id=floor)]
-        dry = _call(WF.ws_receivers_to_rooms, h, conn, dry_run=True)
-        assert dry["ready"] == [] and dry["skipped"] == [{"source": "r1", "why": "two_plans"}], floor
-    areas[:] = [SimpleNamespace(name="Office", floor_id="upper")]
-    got = _call(WF.ws_receivers_to_rooms, h, conn)
-    assert [p["source"] for p in got["placed"]] == ["r1"] and mdl.scanner_positions_m()["r1"]["floor_id"] == "upper"
 
 
 # "The scale may be off": homes, laid out side by side and read at a range of scales. The promise (fourth review,

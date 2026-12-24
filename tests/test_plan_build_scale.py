@@ -7,6 +7,10 @@ commands (design PadspanResearch ai-wizard-design-2026-11-10.md, E.2-E.6, H.1).
 test_plan_build.py's synthetic house in the REAL model, maps and calibration
 stores, on disk, with one more plan that was never measured: every write is
 the real one. No house's plans or data are in the repo.
+
+The writer and the command fabric_map_transform_set are the engine's now (the engine package's ws_fabric.py). The two
+cases of the command's own rules, its one writer and a corrupt stored record, are in
+tests/engine/test_ws_fabric_placement.py.
 """
 from __future__ import annotations
 
@@ -97,19 +101,6 @@ def test_the_save_writes_exactly_measures_payload_through_the_shared_writer(monk
     assert _counters(h)["plan_build_scale_save:done"] == 1
     b = next(iter(_store(h).data["scale_batches"].values()))
     assert b["after"]["t"] == t and not b.get("pending") and b["before"]["t"] is None
-
-
-def test_measures_own_handler_goes_through_the_same_writer(monkeypatch, tmp_path, disk):  # noqa: F811
-    h, conn, mdl, ms, cal = _setup(monkeypatch, tmp_path, disk)
-    calls = []
-
-    async def spy(hass, map_id, transform):
-        calls.append(map_id)
-        return {"scale_x_m": 1.0, "scale_y_m": 1.0, "reference_measurements": []}
-    monkeypatch.setattr(F, "async_write_measured_transform", spy)
-    out = _call(F.ws_fabric_map_transform_set, h, conn, map_id="n1", transform={"scale_x_m": 3.0, "scale_y_m": 2.0})
-    assert calls == ["n1"] and out["ok"] is True
-    assert "n1" not in mdl.data["map_transforms"]                 # the handler wrote nothing itself
 
 
 def test_one_writer_the_helper_never_writes_a_plans_scale_past_measures_writer(monkeypatch, tmp_path, disk):  # noqa: F811
@@ -539,13 +530,6 @@ def test_settling_a_cut_undo_moves_the_floor_back_only_from_where_the_save_put_i
     _call(WP.ws_plan_build_scale_preview, h, conn, map_id="n1", via="wizard")
     assert mdl.map_transform("n1") is None and C.scale_undo_info(_store(h)) is None
     assert ms.get_map("n1")["floor_id"] == ("basement" if by_hand else "ground")
-
-
-def test_a_corrupt_stored_record_never_stops_a_measure_save(monkeypatch, tmp_path, disk):  # noqa: F811
-    h, conn, mdl, ms, cal = _setup(monkeypatch, tmp_path, disk)
-    mdl.data["map_transforms"]["n1"] = {"scale_x_m": 3.0, "scale_y_m": 2.0, "reference_measurements": 5}
-    out = _call(F.ws_fabric_map_transform_set, h, conn, map_id="n1", transform=copy.deepcopy(_HAND))
-    assert out.get("ok") is True and mdl.map_transform("n1")["scale_x_m"] == 10.5
 
 
 # ═══ Settings → AI's undo of a helper session takes its scale too (owner, 2026-11-11) ═══

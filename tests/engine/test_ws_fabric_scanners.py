@@ -6,9 +6,9 @@ fabric_scanner_remove in the engine (ws_fabric.py).
 
 The case of the plan's pins came from the legacy file tests/test_redraw_plan_pins.py, whose case
 `test_both_writers_of_receiver_metres_redraw_the_plans` read the call of `_redraw_plan_pins` in the text of the
-handler. Here the command runs, and the pin on a placed plan follows the receiver. The legacy case also reads the
-handler of receivers_to_rooms, which a later step moves, so it stays in the legacy file. The other cases are new. Each
-runs on the engine's database, with the real model store, fabric store and maps store that the engine's start makes
+handler. Here the command runs, and the pin on a placed plan follows the receiver. The port of the legacy case, for
+both writers of a receiver's metres, is in tests/engine/test_ws_fabric_receivers_to_rooms.py. The other cases are new.
+Each runs on the engine's database, with the real model store, fabric store and maps store that the engine's start makes
 (ws_fabric_commands.py). The plan goes into the maps store and its placement into the model store with each store's
 own writer, as tests/engine/test_plan_carry_engine.py does.
 """

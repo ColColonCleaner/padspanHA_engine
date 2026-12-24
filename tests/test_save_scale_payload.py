@@ -29,6 +29,10 @@ Reverting it was invisible: nothing in the suite ran the payload the panel
 builds, and nothing named the endpoint it posts to. This runs the shipped
 object literal in node and posts the result through the real websocket
 handler, so what is measured is a stored record and not a source file.
+
+The handler is the engine's now (the engine package's ws_fabric.py). The case that posts each payload through it is
+in tests/engine/test_ws_fabric_placement.py (test_the_map_still_leans_after_the_endpoint_has_had_it). The cases here
+read the payloads that the panel builds.
 """
 
 from __future__ import annotations
@@ -37,11 +41,8 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-
-from custom_components.padspan_ha.model_store import ModelStore
 
 _ROOT = Path(__file__).resolve().parents[1]
 _VIEWS = _ROOT / "custom_components" / "padspan_ha" / "www" / "padspan-ha" / "views"
@@ -49,11 +50,6 @@ _SCRIPT = Path(__file__).parent / "js" / "save_scale_payload.mjs"
 _NODE = shutil.which("node")
 
 pytestmark = pytest.mark.skipif(_NODE is None, reason="node is not installed")
-
-# A map leaning 5°, measured, anchored — the state a Point Align leaves.
-_SHEARED = {"origin_x_m": 0.0, "origin_y_m": 0.0, "scale_x_m": 20.0,
-            "scale_y_m": 15.0, "rotation_rad": 0.0, "shear_rad": -0.1161,
-            "floor_id": "main", "origin_anchored": True}
 
 
 @pytest.fixture(scope="module")
@@ -66,16 +62,6 @@ def built() -> dict:
         f"{(res.stderr or '')[-3000:]}"
     )
     return json.loads(lines[-1])
-
-
-def _model(t: dict) -> ModelStore:
-    s = ModelStore.__new__(ModelStore)
-    s.hass = MagicMock()
-    s.store = AsyncMock()
-    s.store.async_save = AsyncMock()
-    s.data = {"map_transforms": {"m": dict(t)}}
-    s.fabric = None
-    return s
 
 
 def test_a_saved_scale_reads_the_model_again(built) -> None:
@@ -102,34 +88,3 @@ def test_the_payload_states_what_it_measured(built) -> None:
 def test_the_payload_says_nothing_about_the_lean(built, cache) -> None:
     """Whatever the panel is holding, a scale re-measure has not measured σ."""
     assert "shear_rad" not in built["payloads"][cache], built["payloads"][cache]
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("cache", ["panel has no record", "panel agrees", "panel is stale"])
-async def test_the_map_still_leans_after_the_endpoint_has_had_it(built, cache) -> None:
-    """End to end: the object the button builds, through the handler it posts
-    to, against the record on disk.
-
-    Either half alone leaves the other free to move the map — the frontend by
-    stating "square", the backend by defaulting a missing key to 0 — and
-    neither half is measured by a test of the other.
-    """
-    from custom_components.padspan_ha.const import DATA_MODEL, DOMAIN
-    from custom_components.padspan_ha.ws_fabric import ws_fabric_map_transform_set
-
-    mdl = _model(_SHEARED)
-    before = mdl.map_frac_to_metres(1.0, 1.0, "m")
-    hass = MagicMock()
-    hass.data = {DOMAIN: {DATA_MODEL: mdl}}
-    conn = MagicMock()
-    await ws_fabric_map_transform_set(
-        hass, conn, {"id": 1, "map_id": "m",
-                     "transform": dict(built["payloads"][cache])})
-
-    conn.send_error.assert_not_called()
-    assert mdl.data["map_transforms"]["m"]["shear_rad"] == pytest.approx(-0.1161), (
-        "Save Scale straightened the map"
-    )
-    # …and nothing else moved either: the payload restates the scale it
-    # measured, which here is the scale the map already had.
-    assert mdl.map_frac_to_metres(1.0, 1.0, "m") == pytest.approx(before, abs=1e-9)

@@ -7,6 +7,9 @@ A plan's receiver pins in padspan_ha.maps followed a receiver's metres only when
 move in Mapping → Layout left them behind, and Mapping → Edit could move a pin that positioning never reads.
 ws_fabric._redraw_plan_pins redraws each placed plan's pins after each write of a receiver's metres, and
 Mapping → Edit locks the pin of each receiver that has metres.
+
+The case that reads the two writers of a receiver's metres for their call of _redraw_plan_pins is in
+tests/engine/test_ws_fabric_receivers_to_rooms.py, because the engine holds both writers.
 """
 
 from __future__ import annotations
@@ -20,7 +23,6 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from custom_components.padspan_ha import ws_fabric
 from custom_components.padspan_ha.const import DATA_MAPS, DOMAIN
 
 _MAPS_JS = (Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "www" / "padspan-ha"
@@ -37,11 +39,6 @@ def _setup(counts):
     hass = MagicMock()
     hass.data = {DOMAIN: {DATA_MAPS: ms}}
     return hass, ms, mdl
-
-
-def test_both_writers_of_receiver_metres_redraw_the_plans():
-    for fn in (ws_fabric.ws_fabric_scanner_position_set, ws_fabric.ws_receivers_to_rooms):
-        assert "await _redraw_plan_pins(hass, mdl)" in inspect.getsource(fn), fn.__name__
 
 
 def test_the_plans_are_redrawn_at_each_start():

@@ -15,6 +15,10 @@ re-measured on every write would be the per-render measurement again with a
 delay on it, and the failure would be worse for being sticky — the house's
 metre scale moving whenever a map was added, re-measured or re-ordered,
 silently rescaling every room and every scanner that had not moved.
+
+The case of the first measurement through the command fabric_map_transform_set, which seeds the gauge without a
+restart, runs the engine's handler, in tests/engine/test_ws_fabric_placement.py
+(test_the_first_measurement_seeds_it_without_waiting_for_a_restart).
 """
 
 from __future__ import annotations
@@ -74,27 +78,6 @@ def _fab(marker: list[str] | None = None):
 
 def _ms(maps: list[dict]):
     return maps_store_with(maps)
-
-
-@pytest.mark.asyncio
-async def test_the_first_measurement_seeds_it_without_waiting_for_a_restart() -> None:
-    """An install that measures its first map after upgrading."""
-    from custom_components.padspan_ha.const import DATA_MAPS, DATA_MODEL, DOMAIN
-    from custom_components.padspan_ha.ws_fabric import ws_fabric_map_transform_set
-
-    maps = [_map("ground", master=True)]
-    mdl = _mdl({})
-    hass = MagicMock()
-    hass.data = {DOMAIN: {DATA_MODEL: mdl, DATA_MAPS: _ms(maps)}}
-    conn = MagicMock()
-
-    assert fabric_truth.metre_gauge(mdl) is None
-    await ws_fabric_map_transform_set(hass, conn, {
-        "id": 1, "map_id": "ground", "transform": _measured(20.0, 15.0)})
-
-    conn.send_error.assert_not_called()
-    assert fabric_truth.metre_gauge(mdl) == {"m_per_unit": 20.0,
-                                             "source_map_id": "ground"}
 
 
 # ── the detectors can see the new state ─────────────────────────────────────

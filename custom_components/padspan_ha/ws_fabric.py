@@ -15,34 +15,28 @@ from typing import Any
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 from .const import (
-    refusal,
-    NOT_LOADED_MESSAGE,
     DOMAIN,
     DATA_SETTINGS,
     DATA_MAPS,
     DATA_MODEL,
     DATA_FABRIC,
     DATA_OBJECTS,
-    DEFAULT_FLOOR_ID,
     DATA_CALIBRATION,
     DATA_ADAPTIVE,
     DATA_ALERTS,
     DATA_MOVEMENT,
     DATA_TRACEBACK,
     DATA_DEVICE_REGISTRY,
-    FABRIC_STORE_KEY,
 )
 from .fabric_truth import cluster_count as _cluster_count, geom_bbox_m as _geom_bbox_m
-from .snapshot_builder import _live_snapshot
-from .ws_common import (admin_if_enhanced_security, _invalidate_snapshot_cache, finite_float,
-                        id_text, metres, name_text, shallow)
-from .ws_backup import _auto_backup
-from .telemetry import OPEN_EDGE_ACTIONS, bump as _bump
+from .ws_common import admin_if_enhanced_security, finite_float, id_text, metres, name_text, shallow
+from .telemetry import OPEN_EDGE_ACTIONS
 from .quiet_errors import note as _quiet_error
 from .engine_forward import forward
 # The engine's part of this module (the engine package's ws_fabric.py). Each name stays importable from here,
 # for this file's own code and for the bridge's other files.
 from .engine.padspan_engine.ws_fabric import (  # noqa: F401
+    HELPER_SCALE_SOURCES,
     _HEIGHTS_MAX,
     _HEIGHT_MSG,
     _PRO_REQUIRED_MSG,
@@ -51,6 +45,10 @@ from .engine.padspan_engine.ws_fabric import (  # noqa: F401
     _heights_of,
     _receiver_locked,
     _redraw_plan_pins,
+    _same_spot,
+    async_write_measured_transform,
+    plan_rooms_m,
+    receivers_to_rooms,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -274,76 +272,6 @@ async def ws_fabric_scanner_position_set(hass: HomeAssistant, connection, msg) -
     await forward(hass, connection, msg)
 
 
-def plan_rooms_m(maps_list: list[dict], mdl: Any) -> tuple[dict[str, dict], dict[str, str], dict[str, dict[str, dict]]]:
-    """Rooms drawn on a floor plan, for "Put my receivers in their rooms" (review 2026-11-13, break 5: a room drawn by
-    hand reached the house only through the Setup Wizard's "Put it on the map", after the receivers step, so the button
-    could not use it). In metres, on its plan's floor, for a plan with a scale: the arithmetic "Put it on the map"
-    previews (fabric_truth.recompute_room_from_map). Read only: no room is written to the house here. And the rooms
-    drawn only on a plan with no scale yet, {room: map_id}, so the button can say what is missing. And (review
-    2026-11-11) a room of one name traced on plans of two floors or more, {room: {floor_id: outline}}: never one picked
-    blind (the last plan's was), receivers_to_rooms takes the one on the receiver's area's floor."""
-    from . import fabric_truth  # noqa: PLC0415
-    found: dict[str, dict[str, dict]] = {}
-    waiting: dict[str, str] = {}
-    for m in maps_list or []:
-        if not isinstance(m, dict) or not m.get("id"):
-            continue
-        readable = fabric_truth.placement_is_readable(mdl.map_transform(m["id"]) or {})
-        fid = str(m.get("floor_id") or DEFAULT_FLOOR_ID)
-        for room in (m.get("room_bounds") or {}):
-            geo = fabric_truth.recompute_room_from_map(m, room, mdl) if readable else None
-            if geo and geo.get("type") == "poly":
-                found.setdefault(room, {})[fid] = {**geo, "floor_id": fid}
-            elif not readable:
-                waiting.setdefault(room, str(m["id"]))
-    rooms = {r: next(iter(f.values())) for r, f in found.items() if len(f) == 1}
-    return rooms, {r: mid for r, mid in waiting.items() if r not in found}, {r: f for r, f in found.items() if len(f) > 1}
-
-
-def receivers_to_rooms(scanners: dict[str, Any], rooms: dict[str, Any], placed: set[str], live: set[str],
-                       waiting: dict[str, str] | None = None, split: dict[str, dict[str, dict]] | None = None,
-                       area_floor: dict[str, str] | None = None) -> tuple[dict[str, dict], list[dict]]:
-    """Pure. "Put my receivers in their rooms" (owner, 2026-11-12): each live receiver (`live`: ws_radios.live_radios,
-    the one rule; the model's scanners also keep other devices that have an area) whose room (its Home Assistant area,
-    or the room set by hand) has an outline goes to a point inside that outline (plan_geom.inner_point: never out in an
-    L's notch), on its floor, at the default height, to be dragged to where it is mounted. Never one that already has a
-    position (`placed`: in metres or on a plan). `waiting`: rooms drawn only on a plan with no scale yet ({room:
-    map_id}, plan_rooms_m). `split`: a room traced on plans of two floors or more (plan_rooms_m), the one on the floor of
-    the receiver's room's Home Assistant area (`area_floor`, {area name: floor id}) taken, else the receiver skipped:
-    two_plans. (positions {source: {x_m, y_m, z_m, floor_id}}, skipped [{source, why: placed_already | no_area |
-    two_plans | no_outline | no_scale (with map_id)}])."""
-    from .plan_geom import inner_point  # noqa: PLC0415
-    out: dict[str, dict] = {}
-    skipped: list[dict] = []
-    for src in sorted(live):
-        s = (scanners or {}).get(src)
-        room = s.get("room") if isinstance(s, dict) else None
-        many = (split or {}).get(room) if room and room not in (rooms or {}) else None
-        geo = many.get((area_floor or {}).get(room)) if many else ((rooms or {}).get(room) if room else None)
-        pts = (geo or {}).get("points_m") or []
-        if src in placed:
-            skipped.append({"source": src, "why": "placed_already"})
-        elif not room:
-            skipped.append({"source": src, "why": "no_area"})
-        elif many and geo is None:
-            skipped.append({"source": src, "why": "two_plans"})
-        elif len(pts) < 3 and room in (waiting or {}):
-            skipped.append({"source": src, "why": "no_scale", "map_id": waiting[room]})
-        elif len(pts) < 3:
-            skipped.append({"source": src, "why": "no_outline"})
-        else:
-            x, y = inner_point(pts)
-            out[src] = {"x_m": round(float(x), 3), "y_m": round(float(y), 3), "z_m": 2.4,
-                        "floor_id": str(geo.get("floor_id") or DEFAULT_FLOOR_ID), "map_id": None}
-    return out, skipped
-
-
-def _same_spot(now: dict | None, was: list) -> bool:
-    """A receiver still exactly where the press put it: x, y, its height and its floor (one moved, raised or refiled since is left)."""
-    return bool(now) and abs(float(now.get("x_m", 1e9)) - was[0]) < 1e-3 and abs(float(now.get("y_m", 1e9)) - was[1]) < 1e-3 \
-        and abs(float(now.get("z_m", 1e9)) - was[2]) < 1e-3 and str(now.get("floor_id") or "") == str(was[3])
-
-
 @websocket_api.websocket_command({
     "type": "padspan_ha/receivers_to_rooms",
     vol.Optional("undo"): bool,
@@ -357,62 +285,7 @@ async def ws_receivers_to_rooms(hass: HomeAssistant, connection, msg) -> None:
     What it placed is kept (settings.ai_map_wizard.receivers_placed, the smallest record the stores allow), so its Undo
     survives a reload: `undo` takes a backup, then takes back in one write only those still exactly where it put them
     (one moved, raised or refiled since is left). Counted (setup_receivers_rooms:pressed|undone, setup_receivers_placed:<band>)."""
-    from .ai_wizard import async_mark  # noqa: PLC0415
-    from .maps_store import MapsStore  # noqa: PLC0415
-    from .telemetry import rooms_band  # noqa: PLC0415
-    from .ws_radios import live_radios  # noqa: PLC0415
-    dom = hass.data.get(DOMAIN, {})
-    mdl, fab, st = dom.get(DATA_MODEL), dom.get(DATA_FABRIC), dom.get(DATA_SETTINGS)
-    if mdl is None or fab is None:
-        connection.send_error(msg["id"], "no_model", NOT_LOADED_MESSAGE)
-        return
-    now = mdl.scanner_positions_m()
-    if msg.get("undo"):
-        was = (((st.data if st else {}) or {}).get("ai_map_wizard") or {}).get("receivers_placed") or {}
-        gone = [s for s, w in was.items() if _same_spot(now.get(s), w)]
-        if gone:
-            if not await _auto_backup(hass, "Before taking receivers back out of their rooms", [FABRIC_STORE_KEY]):
-                connection.send_error(msg["id"], "backup_failed", "The safety backup couldn't be made, so no receiver was moved.")
-                return
-            await fab.async_spatial_update(remove_scanners=gone, op="receivers_to_rooms_undo")
-            _invalidate_snapshot_cache(hass)
-        await async_mark(hass, "receivers_placed", placed={})
-        _bump(hass, "setup_receivers_rooms:undone")
-        connection.send_result(msg["id"], {"ok": True, "undone": gone, "left": [s for s in was if s not in gone]})
-        return
-    maps = dom.get(DATA_MAPS)
-    on_plans = {MapsStore.receiver_key(r) for m in (maps.list_maps() if maps is not None else []) for r in (m.get("receivers") or [])
-                if isinstance(r, dict)} - {""}
-    live = {str(r.get("source")) for r in live_radios(hass) if isinstance(r, dict) and r.get("source")}
-    # The house's own rooms, and (review 2026-11-13) rooms drawn on a plan with a scale that aren't on the house yet:
-    # those count as soon as they are drawn; the house's outline wins where both have one.
-    plan_rooms, waiting, split = plan_rooms_m(maps.list_maps() if maps is not None else [], mdl)
-    house_rooms = mdl.room_geometry_m()
-    split = {r: f for r, f in split.items() if r not in house_rooms}
-    area_floor: dict[str, str] = {}
-    if split:                                    # a room traced on two floors' plans: its Home Assistant area's floor decides
-        from homeassistant.helpers import area_registry as ar  # noqa: PLC0415
-        area_floor = {a.name: str(a.floor_id) for a in ar.async_get(hass).async_list_areas() if a.name and getattr(a, "floor_id", None)}
-    pos, skipped = receivers_to_rooms(mdl.data.get("scanners") or {}, {**plan_rooms, **house_rooms}, set(now) | on_plans, live,
-                                      {r: mid for r, mid in waiting.items() if r not in house_rooms}, split, area_floor)
-    if msg.get("dry_run"):                       # what a press would do now, and what its Undo would take back: Setup's count and reasons
-        kept = (((st.data if st else {}) or {}).get("ai_map_wizard") or {}).get("receivers_placed") or {}
-        connection.send_result(msg["id"], {"ok": True, "ready": [{"source": s, "room": (mdl.data.get("scanners") or {}).get(s, {}).get("room")} for s in pos],
-                                           "skipped": skipped, "undo": sum(1 for s, w in kept.items() if _same_spot(now.get(s), w))})
-        return
-    if pos:
-        if not await _auto_backup(hass, "Before putting receivers in their rooms", [FABRIC_STORE_KEY]):
-            connection.send_error(msg["id"], "backup_failed", "The safety backup couldn't be made, so no receiver was moved.")
-            return
-        await fab.async_spatial_update(set_scanners=pos, op="receivers_to_rooms")
-        await _redraw_plan_pins(hass, mdl)
-        _invalidate_snapshot_cache(hass)
-        await async_mark(hass, "receivers_placed", placed={s: [p["x_m"], p["y_m"], p["z_m"], p["floor_id"]] for s, p in pos.items()})
-    _bump(hass, "setup_receivers_rooms:pressed")
-    _bump(hass, f"setup_receivers_placed:{rooms_band(len(pos))}")
-    rooms = {s: (mdl.data.get("scanners") or {}).get(s, {}).get("room") for s in pos}
-    connection.send_result(msg["id"], {"ok": True, "placed": [{"source": s, "room": rooms[s], "x_m": p["x_m"], "y_m": p["y_m"]} for s, p in pos.items()],
-                                       "skipped": skipped})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -426,15 +299,7 @@ async def ws_receivers_to_rooms(hass: HomeAssistant, connection, msg) -> None:
 @admin_if_enhanced_security
 async def ws_fabric_scanner_z_set(hass: HomeAssistant, connection, msg) -> None:
     """Set only a scanner's mounting height (z stays through map syncs)."""
-    mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-    if not mdl:
-        connection.send_error(msg["id"], "no_model", NOT_LOADED_MESSAGE)
-        return
-    ok = await mdl.async_set_scanner_z_m((msg.get("source") or "").strip(), float(msg["z_m"]))
-    if not ok:
-        connection.send_error(msg["id"], "not_found", "This receiver isn't placed on a floor plan yet, so it has no height to set.")
-        return
-    connection.send_result(msg["id"], {"ok": True})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -452,15 +317,7 @@ async def ws_fabric_floor_elevations_set(hass: HomeAssistant, connection, msg) -
     (HA-registry floor ids appear here the first time elevation data is
     written for them) are created.  Null clears a field.
     """
-    mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-    if not mdl:
-        connection.send_error(msg["id"], "no_model", NOT_LOADED_MESSAGE)
-        return
-    floors = await mdl.async_set_floor_elevations(msg.get("floors") or [])
-    connection.send_result(msg["id"], {
-        "floors": floors,
-        "floor_elevations": mdl.floor_base_elevations_m(),
-    })
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -488,36 +345,7 @@ async def ws_fabric_correct_room(hass: HomeAssistant, connection, msg) -> None:
     that placement actually is. No readable placement, no stamp — the write
     still happens, it just carries no claim.
     """
-    fab = hass.data.get(DOMAIN, {}).get(DATA_FABRIC)
-    if not fab:
-        connection.send_error(msg["id"], "no_fabric", NOT_LOADED_MESSAGE)
-        return
-    room = (msg.get("room") or "").strip()
-    geo = msg.get("geometry")
-    if not room or not isinstance(geo, dict):
-        connection.send_error(msg["id"], "invalid", "Pick a room and give its shape.")
-        return
-    source_map_id = (msg.get("source_map_id") or "").strip() or None
-    source_transform = None
-    source_image = None
-    if source_map_id:
-        from . import fabric_truth  # noqa: PLC0415
-        mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-        ms = hass.data.get(DOMAIN, {}).get(DATA_MAPS)
-        source_transform = fabric_truth.placement_snapshot(
-            mdl.map_transform(source_map_id) if mdl else None)
-        if source_transform is None:
-            source_map_id = None
-        elif ms:
-            source_image = fabric_truth.image_identity(ms.get_map(source_map_id))
-    res = await fab.async_correct_room(
-        msg.get("floor_id") or DEFAULT_FLOOR_ID, room, geo,
-        source_map_id=source_map_id, source_transform=source_transform,
-        source_image=source_image)
-    if not res.get("ok"):
-        connection.send_error(msg["id"], res.get("error", "failed"), str(res))
-        return
-    connection.send_result(msg["id"], res)
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -539,53 +367,7 @@ async def ws_fabric_rooms_merge(hass: HomeAssistant, connection, msg) -> None:
     assignments). A safety backup first (fabric and model), refused without
     one. Polygons only; every room on this floor. Calibration labels are
     never changed."""
-    from . import plan_geom  # noqa: PLC0415
-    from .const import FABRIC_STORE_KEY, MODEL_STORE_KEY  # noqa: PLC0415
-    fab = hass.data.get(DOMAIN, {}).get(DATA_FABRIC)
-    mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-    if not fab or not mdl:
-        connection.send_error(msg["id"], "no_fabric", NOT_LOADED_MESSAGE)
-        return
-    floor_id = (msg.get("floor_id") or "").strip() or DEFAULT_FLOOR_ID
-    keep = (msg.get("keep") or "").strip()
-    others = [r for r in dict.fromkeys(str(x).strip() for x in msg.get("rooms") or []) if r and r != keep]
-    geo = mdl.room_geometry_m()
-    names = [keep, *others]
-    if not keep or not others:
-        connection.send_error(msg["id"], "invalid", "Pick two or more rooms to merge.")
-        return
-    bad = [r for r in names if not isinstance(geo.get(r), dict) or str(geo[r].get("floor_id")) != floor_id
-           or geo[r].get("type", "poly") != "poly" or len(geo[r].get("points_m") or []) < 3]
-    if bad:
-        connection.send_error(msg["id"], "invalid", **refusal("Only outlined rooms on this floor merge: {rooms}", rooms=", ".join(bad)))
-        return
-    # Pillow and a pure-Python trace: up to a second or more on a small machine, so off the event loop (review B4).
-    outline, pieces = await hass.async_add_executor_job(plan_geom.merge_outline, [geo[r]["points_m"] for r in names])
-    outline = plan_geom.simplify(outline, 0.05)
-    if pieces > 1 or len(outline) < 3:
-        connection.send_error(msg["id"], "apart", "These rooms don't touch (more than a metre apart), so they can't be one outline. Move them together first.")
-        return
-    backup = await _auto_backup(hass, f"Before merging rooms: {', '.join(names)}", [FABRIC_STORE_KEY, MODEL_STORE_KEY], slot="room_merge", slot_keep=3)
-    if not backup:
-        connection.send_error(msg["id"], "backup_failed", "The safety backup couldn't be made, so nothing was merged.")
-        return
-    res = await fab.async_correct_room(floor_id, keep, {"type": "poly", "points_m": outline})
-    if not res.get("ok"):
-        connection.send_error(msg["id"], res.get("error", "failed"), str(res))
-        return
-    removed, failed = [], []
-    for r in others:                                     # each delete checked: one that fails is said, not hidden (review B10)
-        try:
-            res = await mdl.async_remove_room(r)
-        except Exception:  # noqa: BLE001
-            _quiet_error("ws_fabric:rooms_merge")
-            res = {}
-        (removed if res.get("ok") else failed).append(r)
-    _bump(hass, "room_merged")
-    _invalidate_snapshot_cache(hass)
-    connection.send_result(msg["id"], {"ok": not failed, "room": keep, "removed": removed, "failed": failed, "points_m": outline, "backup_id": backup,
-                                       **({"message": f"Merged into \"{keep}\", but {', '.join(failed)} couldn't be deleted: it overlaps the merged room. "
-                                                      "Delete it, or restore the safety backup."} if failed else {})})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -617,64 +399,7 @@ async def ws_fabric_truth_candidates(hass: HomeAssistant, connection, msg) -> No
     mirror — reports nothing here now, because the picture moves with the
     record. See `map_geometry_faults` for the faults that are still possible.
     """
-    from . import fabric_truth
-
-    fab = hass.data.get(DOMAIN, {}).get(DATA_FABRIC)
-    mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-    ms = hass.data.get(DOMAIN, {}).get(DATA_MAPS)
-    if not fab or not mdl or not ms:
-        connection.send_error(msg["id"], "no_stores", NOT_LOADED_MESSAGE)
-        return
-    fl = str(msg.get("floor_id") or DEFAULT_FLOOR_ID)
-    all_maps = ms.data.get("maps") or []
-    floor_maps = [m for m in all_maps if str(m.get("floor_id", DEFAULT_FLOOR_ID)) == fl]
-
-    fabric_rooms = {r: g for r, g in fab.rooms_flat().items() if str(g.get("floor_id")) == fl}
-    transforms_rooms = fabric_truth.rooms_from_transforms(floor_maps, mdl)
-
-    gauge = fabric_truth.metre_gauge(mdl)
-    _faults = {f["map_id"]: f for f in fabric_truth.map_geometry_faults(all_maps, mdl)}
-
-    placements = []
-    for m in floor_maps:
-        mid = m.get("id", "")
-        t = mdl.map_transform(mid) or {}
-        placements.append({
-            "map_id": mid,
-            "name": m.get("name", mid),
-            "system": {
-                "origin_x_m": t.get("origin_x_m"), "origin_y_m": t.get("origin_y_m"),
-                "scale_x_m": t.get("scale_x_m"), "scale_y_m": t.get("scale_y_m"),
-                "rotation_rad": t.get("rotation_rad", 0),
-                "shear_rad": t.get("shear_rad", 0),
-                "measured": bool(t.get("reference_measurements")),
-            } if t else None,
-            "geometry_fault": _faults.get(mid),
-        })
-
-    # Rooms on this floor the explicit reconcile could safely re-derive —
-    # provenance-stamped, unedited since, their source map's placement moved.
-    # Rides in this response because the Rooms tab already fetches it on
-    # every render; the ACTION is its own command below.
-    reconcilable = [r for r in fabric_truth.reconcilable_rooms(fab.rooms_flat(), all_maps, mdl)
-                    if r["floor_id"] == fl]
-
-    # Maps on this floor whose trace and committed fabric have drifted apart
-    # as a group — one of the two records predates a map change, and only a
-    # person looking at the preview can tell which. Same ride-along.
-    divergence = [d for d in fabric_truth.room_divergence_faults(fab.rooms_flat(), all_maps, mdl)
-                  if d["floor_id"] == fl]
-
-    connection.send_result(msg["id"], {
-        "floor_id": fl,
-        "fabric": {"rooms": fabric_rooms, "stats": fabric_truth.rooms_stats(fabric_rooms)},
-        "transforms": {"rooms": transforms_rooms, "stats": fabric_truth.rooms_stats(transforms_rooms)},
-        "world_gauge": gauge,
-        "no_world_frame_reason": None if gauge else "no map anywhere in the house has a reference-measured scale",
-        "placements": placements,
-        "reconcilable": reconcilable,
-        "divergence": divergence,
-    })
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -698,43 +423,7 @@ async def ws_fabric_rooms_reconcile(hass: HomeAssistant, connection, msg) -> Non
     swallowed. (Its silent, unconditional ancestor is the f3466fc incident —
     see the FabricStore header for why this one is shaped the way it is.)
     """
-    from . import fabric_truth
-
-    fab = hass.data.get(DOMAIN, {}).get(DATA_FABRIC)
-    mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-    ms = hass.data.get(DOMAIN, {}).get(DATA_MAPS)
-    if not fab or not mdl or not ms:
-        connection.send_error(msg["id"], "no_stores", NOT_LOADED_MESSAGE)
-        return
-    fl = str(msg.get("floor_id") or DEFAULT_FLOOR_ID)
-    all_maps = ms.data.get("maps") or []
-    maps_by_id = {m.get("id"): m for m in all_maps if m.get("id")}
-
-    eligible = [r for r in fabric_truth.reconcilable_rooms(fab.rooms_flat(), all_maps, mdl)
-                if r["floor_id"] == fl]
-    fixed: list[str] = []
-    failed: list[dict[str, str]] = []
-    for r in eligible:
-        m = maps_by_id.get(r["map_id"])
-        geo = fabric_truth.recompute_room_from_map(m, r["room"], mdl) if m else None
-        if geo is None:
-            failed.append({"room": r["room"], "error": "recompute_failed"})
-            continue
-        snap = fabric_truth.placement_snapshot(mdl.map_transform(r["map_id"]))
-        res = await fab.async_correct_room(
-            fl, r["room"], geo, committed_by="reconcile",
-            source_map_id=r["map_id"], source_transform=snap,
-            source_image=fabric_truth.image_identity(m))
-        if res.get("ok"):
-            fixed.append(r["room"])
-        else:
-            failed.append({"room": r["room"], "error": str(res.get("error", "failed"))})
-    if fixed:
-        _invalidate_snapshot_cache(hass)
-    connection.send_result(msg["id"], {
-        "floor_id": fl, "fixed": fixed, "failed": failed,
-        "eligible": [r["room"] for r in eligible],
-    })
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -751,21 +440,7 @@ async def ws_fabric_rf_barrier_set(hass: HomeAssistant, connection, msg) -> None
     A barrier without an id is new; the reply carries the stored entry with
     the id it was given, and that id is how it is addressed from then on.
     """
-    mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-    if not mdl:
-        connection.send_error(msg["id"], "no_model", NOT_LOADED_MESSAGE)
-        return
-    barrier = msg.get("barrier")
-    if not isinstance(barrier, dict) or not barrier.get("name"):
-        connection.send_error(msg["id"], "invalid", "A signal wall needs a name.")
-        return
-    barrier.setdefault("floor_id", DEFAULT_FLOOR_ID)
-    stored = await mdl.async_set_rf_barrier_m(barrier)
-    if stored is None:
-        connection.send_error(msg["id"], "invalid", "A wall needs a name of at most 200 characters and 2 to 1,000 points")
-        return
-    _bump(hass, "wall_placed")
-    connection.send_result(msg["id"], {"ok": True, "barrier": stored})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -778,17 +453,7 @@ async def ws_fabric_rf_barrier_set(hass: HomeAssistant, connection, msg) -> None
 @admin_if_enhanced_security
 async def ws_fabric_rf_barrier_remove(hass: HomeAssistant, connection, msg) -> None:
     """Remove an RF barrier by id."""
-    mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-    if not mdl:
-        connection.send_error(msg["id"], "no_model", NOT_LOADED_MESSAGE)
-        return
-    bid = (msg.get("barrier_id") or "").strip()
-    if not bid:
-        connection.send_error(msg["id"], "invalid", "Pick a signal wall first.")
-        return
-    await mdl.async_remove_rf_barrier_m(bid)
-    _bump(hass, "wall_removed")
-    connection.send_result(msg["id"], {"ok": True})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -805,15 +470,7 @@ async def ws_fabric_rf_barrier_rails_stamp(hass: HomeAssistant, connection, msg)
     Only the `rail` key changes, on the record as stored, where it stands
     (FabricStore.async_stamp_barrier_rails).
     """
-    fab = hass.data.get(DOMAIN, {}).get(DATA_FABRIC)
-    if not fab:
-        connection.send_error(msg["id"], "no_fabric", NOT_LOADED_MESSAGE)
-        return
-    counts = await fab.async_stamp_barrier_rails(msg["rails"])
-    for word, n in counts.items():
-        if n:
-            _bump(hass, f"rail_stamped:{word}", n)
-    connection.send_result(msg["id"], {"ok": True, "stamped": counts})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -832,17 +489,7 @@ async def ws_fabric_open_edges_apply(hass: HomeAssistant, connection, msg) -> No
     save, all or nothing, so a dropped connection can't leave half a wall. Each
     use counts once, as open_edge:<action>, never as walls placed.
     """
-    fab = hass.data.get(DOMAIN, {}).get(DATA_FABRIC)
-    if not fab:
-        connection.send_error(msg["id"], "no_fabric", NOT_LOADED_MESSAGE)
-        return
-    norm = [fab._norm_barrier(dict(b)) if b.get("name") else None for b in msg["set_barriers"]]
-    if any(b is None for b in norm):
-        connection.send_error(msg["id"], "invalid", "Each wall needs a name of at most 200 characters and 2 to 1,000 points")
-        return
-    await fab.async_spatial_update(set_barriers=norm, remove_barrier_ids=msg["remove_barrier_ids"], op="open_edges")
-    _bump(hass, f"open_edge:{msg['action']}")
-    connection.send_result(msg["id"], {"ok": True, "barriers": norm})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command(
@@ -863,95 +510,11 @@ async def ws_fabric_map_transform_set(hass: HomeAssistant, connection, msg) -> N
     admin for. Without the decorator any authenticated HA user could move any
     map.
     """
-    mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-    if not mdl:
-        connection.send_error(msg["id"], "no_model", NOT_LOADED_MESSAGE)
-        return
-    map_id = (msg.get("map_id") or "").strip()
-    transform = msg.get("transform")
-    if not map_id or not isinstance(transform, dict):
-        connection.send_error(msg["id"], "invalid", "Pick a floor plan and its placement.")
-        return
-    _stored = await async_write_measured_transform(hass, map_id, transform)
-    connection.send_result(msg["id"], {
-        "ok": True, "map_id": map_id,
-        "scale_x_m": _stored.get("scale_x_m"),
-        "scale_y_m": _stored.get("scale_y_m"),
-        "refs": len(_stored.get("reference_measurements", [])),
-    })
+    await forward(hass, connection, msg)
 
 
-# The sources a measurement the rooms helper saved carries (plan_ai_write.scale_save):
-# one guided measurement now; a printed dimension, confirmed or corrected, later.
-HELPER_SCALE_SOURCES: tuple[str, ...] = ("guided", "plan_dimension", "plan_dimension_corrected")
 
 
-async def async_write_measured_transform(hass: HomeAssistant, map_id: str, transform: dict) -> dict:
-    """THE Measure tool's write, shared: Mapping → Edit → Measure's Save
-    (ws_fabric_map_transform_set) and the rooms helper's one guided
-    measurement (plan_ai_write.scale_save) both come through here, so "what
-    sets a plan's scale" has one answer. The map's record through
-    ModelStore.async_set_map_transform, the house's metre scale seeded if it
-    has none (write-once), the plan's calibration pins re-derived from their
-    metres. Returns the record as stored.
-
-    A hand measurement of a plan whose stored measurement the helper made is
-    counted, by how far it moved the scale (plan_build_scale_remeasured): the
-    field's check on the helper's accuracy."""
-    mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-    try:                                       # only counted: whatever the stored record holds, it never stops or alters the save
-        _old = mdl.map_transform(map_id) or {}
-        _by_helper = any(isinstance(r, dict) and r.get("source") in HELPER_SCALE_SOURCES for r in _old.get("reference_measurements") or [])
-        _was_sx = _old.get("scale_x_m")
-    except Exception:  # noqa: BLE001
-        _quiet_error("ws_fabric:measured_transform_old")
-        _by_helper, _was_sx = False, None
-    # A payload that does not STATE a floor has not moved the map to 'main'.
-    # `_put_map_transform` carries `floor_id` with the placement coordinates
-    # for exactly that reason — this is the σ rule on the field that decides
-    # which storey a map's rooms are drawn on, and this handler is the one
-    # writer that takes a client dict whole. The default below is only for a
-    # record that has never had a floor, which is a map's first measurement.
-    if "floor_id" not in transform and not mdl.map_transform(map_id):
-        transform["floor_id"] = DEFAULT_FLOOR_ID
-    await mdl.async_set_map_transform(map_id, transform)
-    # An install's FIRST measurement is what gives the house a metre
-    # scale, and this is the writer every measurement comes through. The
-    # migration seeds a store that already had measured maps; without
-    # this an install that measures its first map after upgrading would
-    # wait for the next restart to be able to draw anything. Write-once,
-    # so a re-measure re-places THIS MAP and does not rescale the house.
-    try:
-        _ms_seed = hass.data.get(DOMAIN, {}).get(DATA_MAPS)
-        await mdl.async_ensure_world_gauge(
-            (_ms_seed.data.get("maps") or []) if _ms_seed else [])
-    except Exception:  # a gauge that could not be seeded is refusal, not failure
-        _LOGGER.exception("Could not seed the world gauge after a transform write")
-    # Remap calibration points using the new transform
-    try:
-        _cal = hass.data.get(DOMAIN, {}).get(DATA_CALIBRATION)
-        if _cal:
-            await _cal.async_remap_from_metres(map_id)
-    except Exception:
-        _quiet_error("ws_fabric:measured_transform_calibration")
-        pass
-    _stored = (mdl.data.get("map_transforms") or {}).get(map_id, {})
-    # The plan has a scale, by whichever door it came (Measure, the helper, the upload's own screen): the upload's
-    # "Set this plan's scale now" no longer waits on it, so a scale taken away later never brings that screen back.
-    _ms_nudge = hass.data.get(DOMAIN, {}).get(DATA_MAPS)
-    if _ms_nudge is not None and _stored.get("scale_x_m"):
-        await _ms_nudge.async_end_scale_nudge(map_id)
-    try:
-        _new_refs = [r for r in _stored.get("reference_measurements") or [] if isinstance(r, dict)]
-        if _by_helper and _new_refs and not any(r.get("source") in HELPER_SCALE_SOURCES for r in _new_refs):
-            from .plan_ai import _scale_band  # noqa: PLC0415
-            _was, _now = float(_was_sx or 0), float(_stored.get("scale_x_m") or 0)
-            if _was > 0 and _now > 0:
-                _bump(hass, f"plan_build_scale_remeasured:{_scale_band(abs(_now / _was - 1) * 100)}")
-    except Exception:  # noqa: BLE001 — a count, never a failed save
-        _quiet_error("ws_fabric:measured_transform_refs")
-        pass
-    return _stored
 
 
 @websocket_api.websocket_command(
@@ -979,47 +542,7 @@ async def ws_fabric_map_reanchor(hass: HomeAssistant, connection, msg) -> None:
     it would strand the calibration pins off the map, and says so, which is
     why it is a Save button and not a mouseup.
     """
-    mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-    ms = hass.data.get(DOMAIN, {}).get(DATA_MAPS)
-    if not mdl:
-        connection.send_error(msg["id"], "no_model", NOT_LOADED_MESSAGE)
-        return
-    if not ms:
-        connection.send_error(msg["id"], "no_maps", NOT_LOADED_MESSAGE)
-        return
-    map_id = (msg.get("map_id") or "").strip()
-    m = ms.get_map(map_id)
-    if not m:
-        connection.send_error(msg["id"], "not_found", "Map not found")
-        return
-    _cal = hass.data.get(DOMAIN, {}).get(DATA_CALIBRATION)
-    res = await mdl.async_reanchor_map(
-        map_id, m, _cal,
-        origin_x_m=msg.get("origin_x_m"),
-        origin_y_m=msg.get("origin_y_m"),
-        rotation_rad=msg.get("rotation_rad"),
-        scale_x_m=msg.get("scale_x_m"),
-        scale_y_m=msg.get("scale_y_m"),
-        shear_rad=msg.get("shear_rad"),
-    )
-    if not res.get("ok"):
-        _err = res.get("error", "reanchor_failed")
-        _detail = "Re-anchor refused"
-        if _err == "points_out_of_range":
-            _detail = (
-                f"Re-anchor refused: {res.get('out_of_range', 0)}/{res.get('owned', 0)} "
-                "calibration pins would land off the map under this pose; nothing was changed"
-            )
-        elif _err == "not_measured":
-            _detail = "Map has no measured transform to re-anchor"
-        elif _err == "invalid_pose":
-            _detail = ("Placement must be finite numbers describing a map with "
-                       "some area — a zero scale or a 90° lean places nothing")
-        connection.send_error(msg["id"], _err, _detail)
-        return
-    if res.get("map_items_rederived"):
-        await ms.store.async_save(ms.data)
-    connection.send_result(msg["id"], res)
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/fabric_health"})
@@ -1573,50 +1096,7 @@ async def ws_fabric_resync(hass: HomeAssistant, connection, msg) -> None:
     Fixes stale room/floor assignments. Preserves manual entries.
     Also prunes to actual BLE radios only.
     """
-    mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-    if not mdl:
-        connection.send_error(msg["id"], "no_model", NOT_LOADED_MESSAGE)
-        return
-    stats = await mdl.async_resync_clean()
-    # Prune to radios only (using presence coordinator's last known radios)
-    pc = hass.data.get(DOMAIN, {}).get("presence_coordinator")
-    pruned = 0
-    if pc:
-        try:
-            from .websocket import _live_snapshot
-            snap = await _live_snapshot(hass)
-            _radios = (snap.get("ble") or {}).get("radios") or []
-            _radio_srcs = {str(r.get("source")) for r in _radios if r.get("source")}
-            if _radio_srcs:
-                pruned = await mdl.async_prune_non_radio_scanners(_radio_srcs)
-        except Exception:
-            _quiet_error("ws_fabric:resync_prune")
-            # Pruning is a cleanup pass on top of the clean rebuild
-            # `async_resync_clean` already committed above — a snapshot that
-            # is momentarily empty or a coordinator still warming up must not
-            # fail the whole resync command over a step that is safe to skip
-            # and simply leaves a few non-radio scanner entries for next time.
-            pass
-    # Force snapshot sync to pick up floor_ids
-    try:
-        snap = await _live_snapshot(hass)
-        _radios = (snap.get("ble") or {}).get("radios") or []
-        if _radios:
-            await mdl.async_sync_from_snapshot(_radios)
-    except Exception:
-        _quiet_error("ws_fabric:resync_snapshot")
-        # Same reasoning as the prune step above: this is a best-effort
-        # freshness pass after the resync already succeeded, not a
-        # precondition for it — an empty/unavailable snapshot here just means
-        # floor_ids catch up on the next regular sync instead of immediately.
-        pass
-    final_count = len(mdl.data.get("scanners", {}))
-    connection.send_result(msg["id"], {
-        "ok": True,
-        **stats,
-        "pruned": pruned,
-        "final_count": final_count,
-    })
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/fabric_reset_spatial"})
@@ -1636,41 +1116,4 @@ async def ws_fabric_reset_spatial(hass: HomeAssistant, connection, msg) -> None:
     nothing rebuilds them ("Migrate to Metres", which used to, is gone, and
     since the derived-placement conversion maps[].stack holds no placement).
     """
-    ms = hass.data.get(DOMAIN, {}).get(DATA_MAPS)
-    # Clear spatial data only.
-    # Spatial ground truth lives in the fabric (pass 2); map_transforms
-    # stay model-owned and are kept.  The legacy model copies are left
-    # untouched — they are the rollback/import source, never live data.
-    fab = hass.data.get(DOMAIN, {}).get(DATA_FABRIC)
-    if not fab:
-        connection.send_error(msg["id"], "no_fabric", NOT_LOADED_MESSAGE)
-        return
-    scanners = list(fab.scanner_positions_m())
-    beacons = list(fab.beacon_positions_m())
-    barrier_ids = [str(b.get("id", "")) for b in fab.rf_barriers_m()]
-    if not (scanners or beacons or barrier_ids):
-        # Nothing to clear, so no backup: an empty snapshot would only take a
-        # slot among the automatic backups from the one that holds the
-        # positions a previous press cleared.
-        connection.send_result(msg["id"], {
-            "ok": True, "cleared": True, "removed": 0, "backup_id": None,
-        })
-        return
-    backup_id = await _auto_backup(
-        hass, "Before Reset Spatial Model", [FABRIC_STORE_KEY])
-    if backup_id is None:
-        connection.send_error(
-            msg["id"], "backup_failed",
-            "Could not take a backup first, so nothing was reset.")
-        return
-    removed = (await fab.async_spatial_update(
-        remove_scanners=scanners,
-        remove_beacons=beacons,
-        remove_barrier_ids=barrier_ids,
-        op="reset_spatial",
-    ))["removed"]
-
-    connection.send_result(msg["id"], {
-        "ok": True, "cleared": True,
-        "removed": removed, "backup_id": backup_id,
-    })
+    await forward(hass, connection, msg)

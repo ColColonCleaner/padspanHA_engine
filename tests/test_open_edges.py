@@ -20,94 +20,25 @@ and nothing else. What was missing was the tool, and one rule:
           "Open all edges" does a room and "Remove open edges" takes it back
           (tests/js/open_edges.mjs)
   help    the barrier help and the Live Aboard editor say so, in four languages
+
+The two commands of the tool, fabric_rf_barrier_rails_stamp and fabric_open_edges_apply, are the engine's now (the
+engine package's ws_fabric.py). Their two cases are in tests/engine/test_ws_fabric_walls.py.
 """
 
 from __future__ import annotations
 
-import asyncio
-import copy
 import json
 import re
 import shutil
 import subprocess
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 from custom_components.padspan_ha import telemetry as T
-from custom_components.padspan_ha import ws_fabric as WF
-from custom_components.padspan_ha.const import DATA_FABRIC, DOMAIN
-from custom_components.padspan_ha.fabric_store import FabricStore
 
 ROOT = Path(__file__).resolve().parents[1]
 WWW = ROOT / "custom_components" / "padspan_ha" / "www" / "padspan-ha"
-
-
-def _fabric(barriers: list[dict]) -> FabricStore:
-    fab = FabricStore.__new__(FabricStore)
-    fab.hass = MagicMock()
-    fab.store = AsyncMock()
-    fab.store.async_save = AsyncMock()
-    fab.data = {"floors": {"main": {"rooms": {"Kitchen": {"type": "poly", "points_m": [[0, 0], [4, 0], [4, 3]]}}}},
-                "rf_barriers_m": barriers, "history": [], "light_positions_m": {"light.a": {"x_m": 1, "y_m": 2}}}
-    return fab
-
-
-def _run(coro):
-    return asyncio.run(coro)
-
-
-def _bars() -> list[dict]:
-    return [{"id": "edge", "name": "Gallery", "material": "open", "attenuation_dbm": 6, "floor_id": "upper",
-             "points_m": [[0.1234, 4.5678], [20, 4]], "invert_state": False, "keep_me": {"a": 1}},
-            {"id": "wall", "name": "Half wall", "material": "metal", "attenuation_dbm": 12, "floor_id": "upper",
-             "points_m": [[5, 4], [8, 4]]},
-            {"id": "chosen", "name": "Chosen", "material": "open", "attenuation_dbm": 0, "floor_id": "main",
-             "points_m": [[0, 0], [1, 0]], "rail": "glass"}]
-
-
-def _ws(handler, fab, **msg):
-    """The handler itself, past HA's decorators and the Enhanced security gate."""
-    hass, conn = MagicMock(), MagicMock()
-    hass.data = {DOMAIN: {DATA_FABRIC: fab}}
-    fn = handler
-    while hasattr(fn, "__wrapped__"):
-        fn = fn.__wrapped__
-    _run(fn(hass, conn, {"id": 1, **msg}))
-    return conn, hass
-
-
-def test_the_stamp_command_counts_words_never_walls(monkeypatch):
-    counted = []
-    monkeypatch.setattr(WF, "_bump", lambda hass, e, n=1: counted.append((e, n)))
-    fab = _fabric(_bars())
-    conn, _ = _ws(WF.ws_fabric_rf_barrier_rails_stamp, fab, rails={"edge": "none"})
-    assert counted == [("rail_stamped:none", 1)]
-    assert conn.send_result.call_args[0][1] == {"ok": True, "stamped": {"glass": 0, "none": 1}}
-
-
-def test_the_tool_s_write_is_one_save_all_or_nothing(monkeypatch):
-    counted = []
-    monkeypatch.setattr(WF, "_bump", lambda hass, e, n=1: counted.append(e))
-    fab = _fabric(_bars())
-    before = copy.deepcopy(fab.data["rf_barriers_m"])
-    # One piece that can't be stored: nothing is written, and it says so.
-    conn, _ = _ws(WF.ws_fabric_open_edges_apply, fab, action="replaced", remove_barrier_ids=["wall"],
-                  set_barriers=[{"name": "Open edge — Kitchen", "material": "open", "points_m": [[0, 0], [1, 1]]},
-                                {"name": "No points", "material": "brick", "points_m": []}])
-    assert conn.send_error.call_args[0][1] == "invalid" and fab.data["rf_barriers_m"] == before
-    assert fab.store.async_save.await_count == 0 and counted == []
-    # Shortened wall, its new piece, the open edge, a wall gone: one save, one count.
-    conn, _ = _ws(WF.ws_fabric_open_edges_apply, fab, action="replaced", remove_barrier_ids=["chosen"],
-                  set_barriers=[{**before[1], "points_m": [[5, 4], [6, 4]]},
-                                {"name": "Half wall (2)", "material": "metal", "attenuation_dbm": 12, "floor_id": "upper", "points_m": [[7, 4], [8, 4]]},
-                                {"name": "Open edge — Kitchen", "material": "open", "attenuation_dbm": 0, "rail": "none", "floor_id": "upper", "points_m": [[6, 4], [7, 4]]}])
-    assert fab.store.async_save.await_count == 1 and counted == ["open_edge:replaced"]
-    after = fab.data["rf_barriers_m"]
-    assert [b["name"] for b in after] == ["Gallery", "Half wall", "Half wall (2)", "Open edge — Kitchen"]
-    assert after[1]["id"] == "wall" and after[1]["points_m"] == [[5.0, 4.0], [6.0, 4.0]] and after[1]["attenuation_dbm"] == 12
-    assert conn.send_result.call_args[0][1]["barriers"][-1]["id"] == after[3]["id"]
 
 
 def test_the_tool_s_counts_are_a_closed_family_with_plain_names():

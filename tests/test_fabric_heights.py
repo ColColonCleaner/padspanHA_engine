@@ -27,7 +27,8 @@ tests/engine/test_fabric_heights.py. Eighteen cases that ran the placement comma
 tests/engine/test_ws_fabric_heights.py. That file also holds the engine form of
 `test_a_stored_record_never_carries_a_height_so_an_older_padspan_can_save_it`, which stays here for its check of an
 older PadSpan's schema. The other cases here use the commands only to make a state for a rule of the bridge (the
-schemas, the registration, the backup and its restore) or for Reset Spatial Model.
+schemas, the registration, the backup and its restore). The case of Reset Spatial Model, which clears each beacon's
+height and keeps the lights, is in tests/engine/test_ws_fabric_reset.py.
 """
 
 from __future__ import annotations
@@ -219,25 +220,3 @@ def test_a_stored_record_never_carries_a_height_so_an_older_padspan_can_save_it(
     _call(ws_fabric_beacon_position_set, h, {"key": "ble:aa", "x_m": 1.0, "y_m": 1.0, "z_m": 0.9})
     assert "z_m" not in mdl.fabric.data["beacon_positions_m"]["ble:aa"]
     assert mdl.beacon_positions_m()["ble:aa"]["z_m"] == 0.9
-
-
-def test_a_beacon_removed_takes_its_height_and_reset_spatial_keeps_the_lights(monkeypatch) -> None:
-    """Reset Spatial Model clears the beacons and their heights with them;
-    placed lights and devices (and so their heights) it keeps, as its own
-    warning says ("lights ... are NOT touched")."""
-    from custom_components.padspan_ha import ws_fabric
-    from custom_components.padspan_ha.websocket import ws_fabric_reset_spatial
-    mdl = _mdl()
-    h = _hass(mdl)
-    _place(h, z_m=2.1)
-    _call(ws_fabric_beacon_position_set, h, {"key": "ble:aa", "x_m": 1.0, "y_m": 1.0, "floor_id": "main", "z_m": 0.9})
-    assert mdl.fabric.data["beacon_heights_m"] == {"ble:aa": 0.9}
-
-    async def _backup(*_a, **_k):
-        return "bk_test"
-    monkeypatch.setattr(ws_fabric, "_auto_backup", _backup)
-    conn = MagicMock()
-    _run(ws_fabric_reset_spatial(h, conn, {"id": 1}))
-    assert not conn.send_error.called
-    assert mdl.fabric.data["beacon_positions_m"] == {} and mdl.fabric.data["beacon_heights_m"] == {}
-    assert _rec(mdl)["z_m"] == 2.1

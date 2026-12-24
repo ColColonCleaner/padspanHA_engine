@@ -1,8 +1,8 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""The house and the helpers of the ported legacy cases of the first eleven commands of the fabric (ws_fabric.py in
-the engine package). This module holds no test.
+"""The house and the helpers of the ported legacy cases of the commands of the fabric (ws_fabric.py in the engine
+package). This module holds no test.
 
 A legacy case made a stand-in for Home Assistant with a model store and a fabric store on fake stores, called the
 websocket handler with a connection, and read the stores. A ported case makes an engine on its own database in
@@ -21,7 +21,7 @@ from typing import Any
 import pytest
 
 from padspan_engine import commands, licence, start
-from padspan_engine.const import DATA_CALIBRATION, DATA_FABRIC, DATA_MAPS, DATA_MODEL, DOMAIN
+from padspan_engine.const import DATA_CALIBRATION, DATA_FABRIC, DATA_MAPS, DATA_MODEL, DATA_SETTINGS, DOMAIN
 from padspan_engine.context import Engine
 from padspan_engine.contract import messages
 from padspan_engine.storage import db, stored
@@ -40,6 +40,27 @@ SYNC_MODE = P + "fabric_sync_mode_set"
 SCANNER_SET = P + "fabric_scanner_position_set"
 ELEVEN = (SCANNER_REMOVE, LIGHT_SET, LIGHT_HEIGHT, LIGHT_REMOVE, BEACON_SET, BEACON_HEIGHT, BEACON_REMOVE, ROOM_ADD,
           ROOM_REMOVE, SYNC_MODE, SCANNER_SET)
+SCANNER_Z = P + "fabric_scanner_z_set"
+FLOOR_ELEVATIONS = P + "fabric_floor_elevations_set"
+CORRECT_ROOM = P + "fabric_correct_room"
+ROOMS_MERGE = P + "fabric_rooms_merge"
+TRUTH_CANDIDATES = P + "fabric_truth_candidates"
+ROOMS_RECONCILE = P + "fabric_rooms_reconcile"
+BARRIER_SET = P + "fabric_rf_barrier_set"
+BARRIER_REMOVE = P + "fabric_rf_barrier_remove"
+RAILS_STAMP = P + "fabric_rf_barrier_rails_stamp"
+OPEN_EDGES = P + "fabric_open_edges_apply"
+TRANSFORM_SET = P + "fabric_map_transform_set"
+REANCHOR = P + "fabric_map_reanchor"
+RESYNC = P + "fabric_resync"
+RESET_SPATIAL = P + "fabric_reset_spatial"
+RECEIVERS_TO_ROOMS = P + "receivers_to_rooms"
+# The commands of the second part whose handler has its command's name.
+FOURTEEN = (SCANNER_Z, FLOOR_ELEVATIONS, CORRECT_ROOM, ROOMS_MERGE, TRUTH_CANDIDATES, ROOMS_RECONCILE, BARRIER_SET,
+            BARRIER_REMOVE, RAILS_STAMP, OPEN_EDGES, TRANSFORM_SET, REANCHOR, RESYNC, RESET_SPATIAL)
+# The commands of the second part. The handler of receivers_to_rooms is the function receivers_to_rooms_command,
+# because the pure rule of the command holds the name receivers_to_rooms in the same module.
+FIFTEEN = (*FOURTEEN, RECEIVERS_TO_ROOMS)
 
 BACKUP_ID = "bk_1"
 PRO = {"tier": "pro", "addons": list(licence.ADDONS)}
@@ -133,3 +154,16 @@ def saves(monkeypatch) -> list[str]:
 def backups(engine: Engine) -> list[dict]:
     """The data of each request `auto_backup` that the engine sent the bridge, in order."""
     return [request.data for request in engine.bridge.asked if request.type == "auto_backup"]
+
+
+def counting(engine: Engine) -> dict[str, int]:
+    """The counts of the usage report from now on: the setting telemetry_enabled on, and the counts emptied. A legacy
+    case counted each call of the module's `_bump`."""
+    engine.data[DOMAIN][DATA_SETTINGS].data["telemetry_enabled"] = True
+    engine.counts.clear()
+    return engine.counts
+
+
+def no_backup(engine: Engine) -> None:
+    """A bridge that makes no backup: its answer to each request is a failure."""
+    engine.bridge.handler = lambda kind, data: messages.Result(ok=False, error="no backup was made")

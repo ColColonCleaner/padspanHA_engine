@@ -28,6 +28,9 @@ The field was ALREADY REACHING DISK before this: the photo-divorce migration
 copies the whole of `legacy_stack_metre_transform`'s output into the record, and
 nothing read it. It was written through an `abs()`, so +5° and -5° of lean
 both stored +0.087266 — which is why the backfill class at the bottom exists.
+
+The case of Save Scale's five fields through the command `padspan_ha/fabric_map_transform_set` runs the engine's
+handler, in tests/engine/test_ws_fabric_placement.py (test_the_five_field_save_survives_the_endpoint_it_is_posted_to).
 """
 
 from __future__ import annotations
@@ -289,43 +292,6 @@ def _sheared_map_and_record(sigma_deg: float = 5.0):
 
 
 # ── the rebuild refuses a lean it cannot write down ──────────────────────────
-
-# ── a payload that does not mention σ has not restated it ────────────────────
-
-_SHEARED_RECORD = {"origin_x_m": 4.0, "origin_y_m": 5.0, "scale_x_m": 10.0,
-                   "scale_y_m": 10.0, "rotation_rad": 0.3, "shear_rad": -0.1161,
-                   "floor_id": "main", "origin_anchored": True}
-
-
-_FIVE_FIELD_SAVE = {"origin_x_m": 4.0, "origin_y_m": 5.0, "scale_x_m": 10.5,
-                    "scale_y_m": 10.5, "rotation_rad": 0.3, "floor_id": "main"}
-
-
-@pytest.mark.asyncio
-async def test_the_five_field_save_survives_the_endpoint_it_is_posted_to() -> None:
-    """Save Scale posts to `padspan_ha/fabric_map_transform_set`, and not one
-    test in this suite named that endpoint.
-
-    Everything above measures `async_set_map_transform` directly, so the whole
-    rule was defeatable by a single `transform.setdefault("shear_rad", 0)` in
-    the handler between the button and the store — a line that reads like
-    defaulting a missing key and squares up every sheared map on the box, with
-    nothing looking at it.
-    """
-    from custom_components.padspan_ha.const import DATA_MODEL, DOMAIN
-    from custom_components.padspan_ha.ws_fabric import ws_fabric_map_transform_set
-
-    mdl = _store({"m": dict(_SHEARED_RECORD)})
-    hass = MagicMock()
-    hass.data = {DOMAIN: {DATA_MODEL: mdl}}
-    conn = MagicMock()
-    await ws_fabric_map_transform_set(
-        hass, conn, {"id": 1, "map_id": "m", "transform": dict(_FIVE_FIELD_SAVE)})
-
-    conn.send_error.assert_not_called()
-    assert mdl.data["map_transforms"]["m"]["shear_rad"] == pytest.approx(-0.1161), (
-        "the endpoint straightened the map on the way through"
-    )
 
 
 # ── the panel that shows two placements disagreeing ──────────────────────────

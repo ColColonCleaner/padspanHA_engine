@@ -7,6 +7,9 @@ of the person's rooms, a third the plans don't show, two extra spaces, doors,
 a window and a stair; a fake Claude answering read 1 and read 2 differently
 where the test needs it. The REAL fabric, model and 3D stores, on disk, so
 every write is the real one.
+
+The two cases of the Rooms tab's merge, which ran the command fabric_rooms_merge for its own rules, run the engine's
+handler, in tests/engine/test_ws_fabric_rooms_merge.py.
 """
 from __future__ import annotations
 
@@ -845,25 +848,6 @@ def test_ai_rooms_doors_and_stairs_edit_in_the_old_tools_like_hand_drawn_ones(mo
     assert WH  # the editor's own module imports with these entries in the file
 
 
-def test_the_old_rooms_tab_merges_rooms_with_the_same_function(monkeypatch, tmp_path, disk):  # noqa: F811
-    from custom_components.padspan_ha import ws_fabric as WF
-    h, conn, _ai = _house(monkeypatch, tmp_path, disk)
-    calls = []
-    real = G.merge_outline
-    monkeypatch.setattr(G, "merge_outline", lambda polys, *a, **k: (calls.append(len(polys)), real(polys, *a, **k))[1])
-    h.data[DOMAIN][DATA_MODEL].data["scanners"]["AA:BB"] = {"room": "Shop"}
-    out = _call(WF.ws_fabric_rooms_merge, h, conn, floor_id="main", keep="Den", rooms=["Shop"])
-    assert out["ok"] is True and out["removed"] == ["Shop"] and calls == [2] and out["backup_id"]
-    rooms = _fab_rooms(h)
-    assert "Shop" not in rooms and len(rooms["Den"]["points_m"]) == 4
-    xs = sorted({p[0] for p in rooms["Den"]["points_m"]})
-    assert xs[0] == pytest.approx(1, abs=0.05) and xs[-1] == pytest.approx(9, abs=0.05)              # across the 0.2 m wall: one outline
-    assert "AA:BB" not in h.data[DOMAIN][DATA_MODEL].data["scanners"] and len(_backups(tmp_path)) == 1  # as Delete does; a backup first
-    assert _call(WF.ws_fabric_rooms_merge, h, conn, floor_id="main", keep="Den", rooms=["Garage"])["error"] == "apart"    # 15 m away: refused, nothing written
-    assert "Garage" in _fab_rooms(h)
-    assert _call(WF.ws_fabric_rooms_merge, h, conn, floor_id="main", keep="Den", rooms=[])["error"] == "invalid"
-
-
 def test_the_old_rooms_tab_has_merge_and_corner_tools():
     """Mapping → Rooms (views/maps.js): Merge into one (the server's merge, asked first), a corner added at a side's "+",
     a corner removed by double-click; the pure parts run in tests/js/rooms_tab_cleanup.mjs."""
@@ -1045,27 +1029,6 @@ def test_a_door_between_two_printed_rooms_inside_one_of_his_is_not_put_on_his_ou
     _s, _snap, prop = _proposal(h, reads)
     door = next(o for o in prop["openings"].values() if o["between"] == ["DEN A", "DEN B"])
     assert door["placed"] is False and door["a_m"] is None and not door["default"]
-
-
-def test_the_rooms_tab_merge_works_off_the_event_loop_and_says_a_delete_that_failed(monkeypatch, tmp_path, disk):  # noqa: F811
-    """Review B4 and B10: Mapping -> Rooms's merge rasterises in the executor; a delete that fails is said."""
-    from custom_components.padspan_ha import ws_fabric as WF
-    h, conn, _ai = _house(monkeypatch, tmp_path, disk)
-    ran = []
-    real = h.async_add_executor_job
-
-    async def ex(fn, *args):
-        ran.append(getattr(fn, "__name__", ""))
-        return await real(fn, *args)
-    h.async_add_executor_job = ex
-    mdl = h.data[DOMAIN][DATA_MODEL]
-
-    async def no_remove(room):
-        return {"ok": False, "error": "store_failed"}
-    monkeypatch.setattr(mdl, "async_remove_room", no_remove)
-    out = _call(WF.ws_fabric_rooms_merge, h, conn, floor_id="main", keep="Den", rooms=["Shop"])
-    assert "merge_outline" in ran
-    assert out["ok"] is False and out["removed"] == [] and out["failed"] == ["Shop"] and "Shop couldn't be deleted" in out["message"]
 
 
 def _turn(p, deg):
