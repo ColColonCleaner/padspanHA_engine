@@ -11,6 +11,10 @@
   on, a caller who is not an admin gets no names (as guests_get refuses them).
 - guest_tag_mark / guest_tag_unmark / guest_session_start / _update / _end /
   _forget: admin only, refused while settings.guest_tags_enabled is off.
+
+The engine's file of the same name (engine/padspan_engine/ws_guests.py) holds the body of each of those six commands.
+Each of their handlers here keeps its schema and its access rule, and forwards the command to the engine. The two
+reads, which the topic `guests` replaces, stay here.
 """
 from __future__ import annotations
 
@@ -21,41 +25,11 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 
-from .const import DATA_DEVICE_REGISTRY, DOMAIN
-from .guest_tags import (RETENTION_CHOICES, async_get_store, enabled, fire, retention_days, session_out,
-                         store_if_loaded, tag_state, valid_quiet)
+from .engine.padspan_engine.ws_guests import _kind_of, _objects
+from .engine_forward import forward
+from .guest_tags import (RETENTION_CHOICES, async_get_store, enabled, retention_days, session_out, store_if_loaded,
+                         tag_state)
 from .ws_common import admin_if_enhanced_security, enhanced_security_on, finite_float, name_text, ROOMS_MAX
-from .quiet_errors import note as _quiet_error
-
-OFF_CODE = "guest_tags_off"
-OFF_MESSAGE = "Guest tags are off. Turn them on in Settings → Tracking → Guest tags."
-_TAG_KINDS = ("ibeacon", "private_ble", "findmy", "ble", "entity")
-
-
-def _bump(hass: HomeAssistant, name: str) -> None:
-    try:
-        from .telemetry import bump  # noqa: PLC0415
-        bump(hass, name)
-    except Exception:  # noqa: BLE001
-        _quiet_error("ws_guests:bump")
-        pass
-
-
-async def _objects(hass: HomeAssistant) -> list[dict]:
-    try:
-        from .snapshot_builder import _live_snapshot  # noqa: PLC0415
-        snap = await _live_snapshot(hass)
-        return [o for o in ((snap.get("objects") or {}).get("list") or []) if isinstance(o, dict)]
-    except Exception:  # noqa: BLE001
-        _quiet_error("ws_guests:objects")
-        return []
-
-
-def _kind_of(o: dict) -> str:
-    if o.get("findmy") or str(o.get("key") or "").startswith("findmy:"):
-        return "findmy"
-    k = str(o.get("kind") or "ble")
-    return k if k in _TAG_KINDS else "ble"
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/guests_get"})
@@ -97,56 +71,19 @@ async def ws_guests_get(hass: HomeAssistant, connection, msg) -> None:
     connection.send_result(msg["id"], out)
 
 
-async def _on_or_refuse(hass: HomeAssistant, connection, msg) -> Any:
-    if not enabled(hass):
-        connection.send_error(msg["id"], OFF_CODE, OFF_MESSAGE)
-        return None
-    return await async_get_store(hass)
-
-
 @websocket_api.websocket_command({"type": "padspan_ha/guest_tag_mark", vol.Required("key"): str})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_guest_tag_mark(hass: HomeAssistant, connection, msg) -> None:
     """Make a labelled device a guest tag. Its label stays the tag's."""
-    st = await _on_or_refuse(hass, connection, msg)
-    if st is None:
-        return
-    key = str(msg["key"]).strip()
-    obj = next((o for o in await _objects(hass) if str(o.get("key") or "") == key), None)
-    if not obj or not str(obj.get("user_label") or "").strip():
-        connection.send_error(msg["id"], "not_labelled", "Give the tag a name first (Devices → Rename), then use it as a guest tag.")
-        return
-    reg = hass.data.get(DOMAIN, {}).get(DATA_DEVICE_REGISTRY)
-    pid = obj.get("padspan_id") or ""
-    if reg is not None:
-        try:
-            pid = reg.resolve_or_create(key, kind="ibeacon" if key.startswith("ibeacon:") else "mac", persist=True) or pid
-        except Exception:  # noqa: BLE001
-            _quiet_error("ws_guests:guest_tag_mark")
-            pass
-    if not pid:
-        connection.send_error(msg["id"], "no_identity", "PadSpan has no steady identity for this device yet.")
-        return
-    keys = [key, obj.get("address"), obj.get("canonical_id"), *(obj.get("all_addresses") or [])[:8]]
-    tag = st.mark(pid, str(obj["user_label"]).strip(), [k for k in keys if k], _kind_of(obj), time.time())
-    _bump(hass, "guest_tag_marked")
-    connection.send_result(msg["id"], {"tag": tag})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/guest_tag_unmark", vol.Required("pid"): str})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_guest_tag_unmark(hass: HomeAssistant, connection, msg) -> None:
-    st = await _on_or_refuse(hass, connection, msg)
-    if st is None:
-        return
-    try:
-        found = st.unmark(msg["pid"])
-    except ValueError as err:
-        connection.send_error(msg["id"], "busy", str(err))
-        return
-    connection.send_result(msg["id"], {"removed": found})
+    await forward(hass, connection, msg)
 
 
 _OPTS = {
@@ -159,10 +96,6 @@ _OPTS = {
 }
 
 
-def _opts_of(msg: dict) -> dict:
-    return {k: msg[k] for k in ("off_limits", "notify_arrive", "notify_leave", "notify_target", "quiet", "counts_home") if k in msg}
-
-
 @websocket_api.websocket_command({"type": "padspan_ha/guest_session_start", vol.Required("pid"): str,
                                   vol.Required("name"): str, vol.Optional("end_at"): vol.Any(None, finite_float),
                                   **_OPTS})
@@ -170,26 +103,7 @@ def _opts_of(msg: dict) -> dict:
 @websocket_api.async_response
 async def ws_guest_session_start(hass: HomeAssistant, connection, msg) -> None:
     """Lend a guest tag: who, until when, and how the stay is watched."""
-    st = await _on_or_refuse(hass, connection, msg)
-    if st is None:
-        return
-    if "quiet" in msg and not valid_quiet(msg["quiet"]):
-        connection.send_error(msg["id"], "invalid_format", "Quiet hours are HH:MM-HH:MM.")
-        return
-    now = time.time()
-    end_at = msg.get("end_at")
-    if end_at and not (now < end_at <= now + 366 * 86400):
-        connection.send_error(msg["id"], "invalid_format", "The end must be in the next year.")
-        return
-    try:
-        s = st.start(msg["pid"], msg["name"], now, end_at, _opts_of(msg))
-    except ValueError as err:
-        connection.send_error(msg["id"], "refused", str(err))
-        return
-    await st.async_save_now()
-    _bump(hass, "guest_session_started")
-    fire(hass, "started", s, st.tags().get(s["pid"]))
-    connection.send_result(msg["id"], {"session": session_out(s, st.tags().get(s["pid"]), now)})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/guest_session_update", vol.Required("session"): str,
@@ -198,32 +112,7 @@ async def ws_guest_session_start(hass: HomeAssistant, connection, msg) -> None:
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_guest_session_update(hass: HomeAssistant, connection, msg) -> None:
-    st = await _on_or_refuse(hass, connection, msg)
-    if st is None:
-        return
-    if "quiet" in msg and not valid_quiet(msg["quiet"]):
-        connection.send_error(msg["id"], "invalid_format", "Quiet hours are HH:MM-HH:MM.")
-        return
-    fields: dict[str, Any] = {}
-    if "name" in msg:
-        fields["name"] = msg["name"]
-    now = time.time()
-    if "end_at" in msg:
-        # No further ahead than a stay can be started with (an end already
-        # past ends the stay, as it always has).
-        if msg["end_at"] and msg["end_at"] > now + 366 * 86400:
-            connection.send_error(msg["id"], "invalid_format", "The end must be in the next year.")
-            return
-        fields["end_planned"] = msg["end_at"]
-    opts = _opts_of(msg)
-    if opts:
-        fields["opts"] = opts
-    try:
-        s = st.update(msg["session"], now, **fields)
-    except ValueError as err:
-        connection.send_error(msg["id"], "refused", str(err))
-        return
-    connection.send_result(msg["id"], {"session": session_out(s, st.tags().get(s["pid"]), now)})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/guest_session_end", vol.Required("session"): str})
@@ -231,19 +120,7 @@ async def ws_guest_session_update(hass: HomeAssistant, connection, msg) -> None:
 @websocket_api.async_response
 async def ws_guest_session_end(hass: HomeAssistant, connection, msg) -> None:
     """The tag is back: the stay ends, its report is kept."""
-    st = await _on_or_refuse(hass, connection, msg)
-    if st is None:
-        return
-    now = time.time()
-    try:
-        s = st.end(msg["session"], now, "manual")
-    except ValueError as err:
-        connection.send_error(msg["id"], "refused", str(err))
-        return
-    await st.async_save_now()
-    _bump(hass, "guest_session_ended")
-    fire(hass, "ended", s, st.tags().get(s["pid"]), {"how": "manual"})
-    connection.send_result(msg["id"], {"session": session_out(s, st.tags().get(s["pid"]), now)})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/guest_session_forget", vol.Required("session"): str})
@@ -251,16 +128,7 @@ async def ws_guest_session_end(hass: HomeAssistant, connection, msg) -> None:
 @websocket_api.async_response
 async def ws_guest_session_forget(hass: HomeAssistant, connection, msg) -> None:
     """Delete a finished stay now, name and report."""
-    st = store_if_loaded(hass) or await _on_or_refuse(hass, connection, msg)
-    if st is None:
-        return
-    try:
-        found = st.forget(msg["session"])
-    except ValueError as err:
-        connection.send_error(msg["id"], "refused", str(err))
-        return
-    await st.async_save_now()
-    connection.send_result(msg["id"], {"forgotten": found})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/guests_here"})

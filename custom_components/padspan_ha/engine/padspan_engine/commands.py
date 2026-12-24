@@ -102,4 +102,4 @@ async def lost_and_found_forget(engine: Engine, data: dict[str, Any]) -> dict[st
 
 # Each module of handlers registers its commands at its import. The import stands at the end of this module, because
 # each such module imports `command`, `CommandError` and `field_of` from here, and those names exist only from here on.
-from . import ws_adaptive, ws_capture, ws_devices, ws_tx_strength  # noqa: E402, F401
+from . import ws_adaptive, ws_capture, ws_devices, ws_guests, ws_tx_strength  # noqa: E402, F401
