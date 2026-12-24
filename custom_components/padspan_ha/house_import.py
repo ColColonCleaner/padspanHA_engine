@@ -66,6 +66,12 @@ import voluptuous as vol
 
 from . import fabric_truth
 from .const import DATA_CALIBRATION, DATA_FABRIC, DATA_MAPS, DATA_MODEL, DOMAIN
+# The engine's part of this module (the engine package's house_import.py). Each name stays importable from here,
+# for this file's own code and for the bridge's other files.
+from .engine.padspan_engine.house_import import (  # noqa: F401
+    PlanError,
+    resolve_config_file,
+)
 
 PLACEMENT_FIELDS = ("origin_x_m", "origin_y_m", "scale_x_m", "scale_y_m", "rotation_rad", "shear_rad")
 MAX_PLAN_BYTES = 2 * 1024 * 1024
@@ -82,8 +88,6 @@ HOUSE3D_SECTIONS = ("openings", "pieces", "lights")
 DEVICE_ID = re.compile(r"^(light|fan|binary_sensor|sensor|lock)\.[a-z0-9_]{1,240}$")
 
 
-class PlanError(ValueError):
-    """The plan file cannot be imported as written: its message names the field."""
 
 
 def _finite(v: Any, where: str) -> float:
@@ -325,13 +329,6 @@ def room_bounds_on_map(mdl: Any, map_id: str, rooms: dict[str, list[list[float]]
     return out
 
 
-def resolve_config_file(config_dir: str, rel: str) -> Path:
-    """A file's path, which must lie under the config folder: the plan file, or a new map's image."""
-    base = Path(config_dir).resolve()
-    path = (base / rel).resolve()
-    if base not in path.parents or not path.is_file():
-        raise PlanError(f"{rel}: no file of that name under the config folder")
-    return path
 
 
 def _png_size(raw: bytes) -> tuple[int, int]:

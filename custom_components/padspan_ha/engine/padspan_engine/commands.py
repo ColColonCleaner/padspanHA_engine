@@ -37,6 +37,7 @@ from typing import Any
 # `command`, `CommandError` and `field_of` from command_registry.py, so the order of the imports decides nothing.
 from . import (  # noqa: F401
     area_rename,
+    house3d_models,
     house3d_people,
     plan_carry,
     setup_checks,

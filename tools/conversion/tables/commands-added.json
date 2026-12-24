@@ -73,6 +73,30 @@
     "changed": "the count of the places that changed, by store. It is empty when PadSpan held nothing under the old name"
    },
    "why": "The legacy listener of area_rename.py renamed the room in each store itself when a person renamed its area in Home Assistant. Each of those stores but the Follow alerts' settings is the engine's, and the event is Home Assistant's. By the rule that data has one owner, the bridge keeps the listener and the names by area id, and sends each rename to the engine through this command"
+  },
+  {
+   "type": "padspan_ha/house3d_models_import",
+   "sender": "bridge",
+   "when": "Home Assistant's action padspan_ha.models_import, called by an administrator.",
+   "side": "engine",
+   "class": "act",
+   "fate": "command",
+   "module": "house3d_models.py",
+   "fields": {
+    "file": {"kind": "text", "required": true, "holds": "the path of the Sweet Home 3D library (.sh3f) under Home Assistant's config folder"},
+    "library": {"kind": "text", "required": false, "default": null, "holds": "the library's name. When it is absent, the import takes the name of the archive's file without its suffix"},
+    "dry_run": {"kind": "boolean", "required": false, "default": true, "holds": "true to read the archive and count, with nothing written"}
+   },
+   "result": {
+    "dry_run": "true when the import wrote nothing",
+    "library": "the library's folder name under padspan_ha/models",
+    "pieces": "the count of the pieces that the catalog takes",
+    "files": "the count of the files that the import takes",
+    "bytes": "the size of those files together",
+    "left_out": "each piece that the catalog leaves out, with the reason",
+    "refused": "each member of the archive that the import refuses"
+   },
+   "why": "The legacy action padspan_ha.models_import wrote the model library under the config folder itself. The model libraries are the engine's data, and the action is Home Assistant's. By the rule that data has one owner, the bridge keeps the action, its schema and its access rule, and sends the import to the engine through this command"
   }
  ]
 }
