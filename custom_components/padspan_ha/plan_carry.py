@@ -291,7 +291,7 @@ def moves_between(hass: HomeAssistant, map_id: str, was: dict, now: dict, *, not
         if pts and on_floor(z) and still("zones", zid, pts) and in_room(sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)):
             carried("zones", zid, pts)
     if more and some:
-        from .house3d_store import OPENING_ID  # noqa: PLC0415
+        from .engine.padspan_engine.house3d_store import OPENING_ID  # noqa: PLC0415
         h3 = getattr(hass.data.get(DOMAIN, {}).get(DATA_HOUSE3D), "data", None) or {}
         for pid, pc in (h3.get("pieces") or {}).items() if isinstance(h3.get("pieces"), dict) else []:
             if on_floor(pc) and pc.get("x_m") is not None and pc.get("y_m") is not None and not pc.get("plan_ai_pending") and in_room(pc["x_m"], pc["y_m"]):
@@ -424,7 +424,7 @@ async def write_moves(hass: HomeAssistant, plan: dict[str, Any], kinds: list[str
     if "points" in kinds and cal is not None:
         moved["points"] = await cal.async_move_points({pid: (x, y) for pid, (x, y) in plan["points"].items()}, map_id)
     if any(plan.get(k) for k in MORE_KINDS if k in kinds):
-        from . import house3d_store as H  # noqa: PLC0415
+        from .engine.padspan_engine import house3d_store as H  # noqa: PLC0415
         house = hass.data.get(DOMAIN, {}).get(DATA_HOUSE3D)
         h3 = getattr(house, "data", None) or {}
         changes: dict[str, dict] = {}

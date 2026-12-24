@@ -37,7 +37,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant, callback as ha_callback
 
 from .const import DATA_SETTINGS, DOMAIN
-from .house3d_store import ReadFailed, async_file_exists, async_get_store, writable
+from .engine.padspan_engine.house3d_store import ReadFailed, async_file_exists, async_get_store, writable
 
 _LOGGER = logging.getLogger(__name__)
 

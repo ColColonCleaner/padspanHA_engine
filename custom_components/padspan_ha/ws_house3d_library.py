@@ -28,7 +28,7 @@ from homeassistant.core import HomeAssistant
 
 from . import house3d_library as L
 from .const import DATA_SETTINGS, DOMAIN
-from .house3d_store import ReadFailed, async_get_store, enabled
+from .engine.padspan_engine.house3d_store import ReadFailed, async_get_store, enabled
 from .ws_common import admin_if_enhanced_security, _tier_at_least
 from .ws_house3d import OFF_CODE, OFF_MESSAGE, PRO_MESSAGE, READ_CODE, READ_MESSAGE
 

@@ -401,7 +401,7 @@ async def _async_house3d_use(hass: HomeAssistant, old: str, new: str) -> int:
     openings that follow it and the pieces linked to it, now `new`'s. One
     write under the file's lock, only with something to change; a file that
     is not there, cannot be read or is a newer PadSpan's is left alone."""
-    from .house3d_store import ReadFailed, async_file_exists, async_get_store, writable  # noqa: PLC0415
+    from .engine.padspan_engine.house3d_store import ReadFailed, async_file_exists, async_get_store, writable  # noqa: PLC0415
     if not await async_file_exists(hass):
         return 0
     try:

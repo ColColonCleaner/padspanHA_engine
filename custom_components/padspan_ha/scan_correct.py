@@ -1977,7 +1977,7 @@ async def _put_back(hass: HomeAssistant, items: list[dict], force: bool = False)
 async def _load_more(hass: HomeAssistant) -> None:
     """Sub-zones and Live Aboard, where they are on: loaded, so what stands in them is found."""
     try:
-        from . import house3d_store as H  # noqa: PLC0415
+        from .engine.padspan_engine import house3d_store as H  # noqa: PLC0415
         if H.enabled(hass):
             await H.async_get_store(hass)
         from . import subzones as Z  # noqa: PLC0415

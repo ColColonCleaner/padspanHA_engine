@@ -230,7 +230,7 @@ def parse_plan(raw: Any) -> dict[str, Any]:
 
 async def _house3d_store(hass: Any) -> Any:
     """Live Aboard's store, on the 3D editor's own conditions: Live Aboard on, and PadSpan Pro."""
-    from .house3d_store import async_get_store, enabled  # noqa: PLC0415
+    from .engine.padspan_engine.house3d_store import async_get_store, enabled  # noqa: PLC0415
     from .ws_common import _tier_at_least  # noqa: PLC0415
 
     if not enabled(hass):
@@ -399,7 +399,7 @@ async def async_house_import(hass: Any, plan: dict[str, Any], dry_run: bool = Fa
         raise PlanError("walls: a wall needs a name of at most 200 characters and 2 to 1,000 points")
     store3d = None
     if plan["house3d"]:
-        from .house3d_store import EditError, NewerFile, apply_edit  # noqa: PLC0415
+        from .engine.padspan_engine.house3d_store import EditError, NewerFile, apply_edit  # noqa: PLC0415
         store3d = await _house3d_store(hass)
         try:
             apply_edit(store3d.data, plan["house3d"])          # the editor's checks, on a copy: nothing is written
@@ -535,7 +535,7 @@ async def async_house_import(hass: Any, plan: dict[str, Any], dry_run: bool = Fa
     for eid in pins_gone:
         await mdl.async_remove_light_position_m(eid)
     if store3d is not None:
-        from .house3d_store import apply_edit  # noqa: PLC0415
+        from .engine.padspan_engine.house3d_store import apply_edit  # noqa: PLC0415
         async with store3d.lock:
             if not await store3d.async_write(apply_edit(store3d.data, plan["house3d"])):
                 raise PlanError("house3d: could not save Live Aboard's file; nothing in it changed")

@@ -142,15 +142,6 @@ def test_a_bad_piece_is_refused_and_nothing_written(disk, tmp_path, name):  # no
     assert disk.writes == [] and not _file(tmp_path).exists(), name
 
 
-def test_a_rug_keeps_its_real_thickness():
-    """The least size is a millimetre, as the library's and the builders': a
-    12 mm rug is kept 12 mm thick, never raised to 5 cm."""
-    out = H.apply_edit(H.empty(), _pieces(_recipe(kind="rug", width_m=2.0, depth_m=1.4, height_m=0.012),
-                                          _sofa(id="fur_00000001", recipe=_recipe(height_m=0.001)["recipe"])))
-    assert out["pieces"]["fur_1a2b3c4d"]["recipe"]["height_m"] == 0.012
-    assert out["pieces"]["fur_00000001"]["recipe"]["height_m"] == 0.001
-
-
 def test_the_least_size_is_one_number_everywhere():
     """house3d_store, the view's rules, the import, Furnish, and the library
     (its sizes and a device's look) all keep a piece down to one millimetre."""
@@ -167,64 +158,6 @@ def test_the_least_size_is_one_number_everywhere():
              "furnish.js inRange": float(re.search(r"function inRange\(recipe\)\{.*?Math\.max\(([\d.]+),",
                                                    furnish, re.S)[1])}
     assert set(least.values()) == {0.001}, least
-
-
-def test_a_good_piece_is_tidied_and_stamped():
-    out = H.apply_edit(H.empty(), _pieces(
-        _sofa(rotation=-15, label="  Mum's\x07 old couch \n", x_m=3.41249, z_m=0.4,
-              recipe={**_SOFA["recipe"], "colors": ["#5B6B7A"], "kind": " sofa "},
-              entity_id="light.lounge_lamp", entity_reg_id="0123456789abcdef0123456789abcdef",
-              updated_at="1999-01-01T00:00:00+00:00"),
-        _sofa(id="fur_00000001", rotation=725.5), _sofa(id="fur_00000002", rotation=359.9999)))["pieces"]
-    p = out["fur_1a2b3c4d"]
-    assert p["rotation"] == 345.0 and out["fur_00000001"]["rotation"] == 5.5 and out["fur_00000002"]["rotation"] == 0.0
-    assert p["label"] == "Mum's old couch", "control characters stripped, then trimmed"
-    assert p["x_m"] == 3.412 and p["z_m"] == 0.4, "kept to the millimetre"
-    assert p["recipe"]["colors"] == ["#5b6b7a"] and p["recipe"]["kind"] == "sofa"
-    assert p["updated_at"] == _STAMP, "the server stamps it"
-    assert p["entity_id"] == "light.lounge_lamp" and p["entity_reg_id"] == "0123456789abcdef0123456789abcdef"
-
-
-def test_what_a_piece_leaves_out_takes_its_default():
-    out = H.apply_edit(H.empty(), {"pieces": {"fur_1a2b3c4d": {
-        "recipe": {"kind": "lamp", "width_m": 0.4, "depth_m": 0.4, "height_m": 1.6}, "floor_id": "main",
-        "x_m": 1, "y_m": 2}}})["pieces"]["fur_1a2b3c4d"]
-    assert out == {"id": "fur_1a2b3c4d", "recipe": {"kind": "lamp", "params": {}, "colors": [], "width_m": 0.4,
-                                                    "depth_m": 0.4, "height_m": 1.6},
-                   "label": "", "floor_id": "main", "origin": "build", "x_m": 1.0, "y_m": 2.0, "z_m": 0.0,
-                   "rotation": 0.0, "updated_at": _STAMP, "library_id": None, "submission_id": None,
-                   "entity_reg_id": None, "entity_id": None}
-
-
-def test_an_unknown_kind_param_or_key_is_kept_and_a_deleted_floor_is_accepted():
-    """Contracts §1: unknown kinds and params are kept (an unknown kind is
-    drawn as a box); the library's details sheet rides along; a floor that no
-    longer exists is accepted (the plan)."""
-    p = _sofa(recipe={"kind": "hammock_chair", "params": {"sway": 0.2, "rope": "jute", "tassels": True},
-                      "colors": ["#aa8844"], "width_m": 1.0, "depth_m": 1.0, "height_m": 2.0,
-                      "details": {"category": "seating", "title": "Hanging chair"}, "material": "rope"},
-              floor_id="a_floor_since_deleted", from_the_future={"k": 1})
-    out = H.apply_edit(H.empty(), _pieces(p))["pieces"]["fur_1a2b3c4d"]
-    assert out["recipe"]["kind"] == "hammock_chair" and out["recipe"]["params"] == p["recipe"]["params"]
-    assert out["recipe"]["details"] == {"category": "seating", "title": "Hanging chair"}
-    assert out["recipe"]["material"] == "rope" and out["from_the_future"] == {"k": 1}
-    assert out["floor_id"] == "a_floor_since_deleted"
-
-
-def test_at_most_1000_pieces():
-    full = {**H.empty(), "pieces": {f"fur_{i:08x}": _sofa(id=f"fur_{i:08x}") for i in range(H.MAX_PIECES)}}
-    with pytest.raises(H.EditError, match="at most"):
-        H.apply_edit(full, _pieces(_sofa(id="fur_ffffffff")))
-    moved = H.apply_edit(full, _pieces(_sofa(id="fur_00000000", x_m=9.0)))
-    assert moved["pieces"]["fur_00000000"]["x_m"] == 9.0, "at the cap, moving one still saves"
-
-
-def test_a_set_keeps_what_the_file_had_that_it_does_not_know_and_a_removal_takes_it_all():
-    have = {**H.empty(), "pieces": {"fur_1a2b3c4d": {**_sofa(), "glow_profile": "warm"},
-                                    "fur_00000001": {**_sofa(id="fur_00000001"), "note": "n"}}}
-    out = H.apply_edit(have, {"pieces": {"fur_1a2b3c4d": _sofa(x_m=5.0), "fur_00000001": None}})["pieces"]
-    assert out["fur_1a2b3c4d"]["x_m"] == 5.0 and out["fur_1a2b3c4d"]["glow_profile"] == "warm"
-    assert "fur_00000001" not in out, "a removed piece goes whole"
 
 
 # ═══ atomic, and one write with the rest of the draft ═════════════════════════

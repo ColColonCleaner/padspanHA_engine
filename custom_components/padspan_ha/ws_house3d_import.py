@@ -45,7 +45,7 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 
-from .house3d_store import DOOR_MIN_M, WINDOW_MIN_M, enabled
+from .engine.padspan_engine.house3d_store import DOOR_MIN_M, WINDOW_MIN_M, enabled
 from .roomplan_import import RoomPlanParseError, parse_roomplan
 from .sh3d_import import Sh3dParseError, parse_sh3d_furniture
 from .licence import hass_addon_allowed

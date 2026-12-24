@@ -49,7 +49,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import DATA_FABRIC, DATA_MODEL, DOMAIN, HOUSE3D_STORE_KEY
 from .house3d_library import carried_over, without_tokens
-from .house3d_store import (EDIT_SECTIONS, NEWER_MESSAGE, EditError, House3dStore, NewerFile, ReadFailed,
+from .engine.padspan_engine.house3d_store import (EDIT_SECTIONS, NEWER_MESSAGE, EditError, House3dStore, NewerFile, ReadFailed,
                             apply_edit, async_get_store, empty, enabled, without_pieces, writable)
 from .licence import hass_addon_allowed
 from .ws_common import admin_if_enhanced_security, _tier_at_least
@@ -173,7 +173,7 @@ async def ws_house3d_clear(hass: HomeAssistant, connection, msg) -> None:
         if not writable(store.data):
             connection.send_error(msg["id"], NEWER_CODE, NEWER_MESSAGE)
             return
-        from .house3d_store import async_file_exists  # noqa: PLC0415
+        from .engine.padspan_engine.house3d_store import async_file_exists  # noqa: PLC0415
         if (furniture and not store.data["pieces"]) or not await async_file_exists(hass):
             # Never written, or no furniture to remove: nothing to remove. No
             # backup (an empty one would push a real safety backup out of the

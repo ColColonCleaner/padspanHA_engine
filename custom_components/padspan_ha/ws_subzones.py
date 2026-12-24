@@ -141,8 +141,8 @@ async def ws_subzone_from_piece(hass: HomeAssistant, connection, msg) -> None:
     if not enabled(hass):
         connection.send_error(msg["id"], OFF_CODE, OFF_MESSAGE)
         return
-    from .house3d_store import ReadFailed, async_file_exists  # noqa: PLC0415
-    from .house3d_store import async_get_store as _house3d  # noqa: PLC0415
+    from .engine.padspan_engine.house3d_store import ReadFailed, async_file_exists  # noqa: PLC0415
+    from .engine.padspan_engine.house3d_store import async_get_store as _house3d  # noqa: PLC0415
     piece = None
     if await async_file_exists(hass):
         try:

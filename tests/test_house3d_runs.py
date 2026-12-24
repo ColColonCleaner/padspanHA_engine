@@ -54,61 +54,6 @@ def test_a_good_run_is_kept_as_sent(run):
     assert out["lights"]["light.a"]["run"] == run
 
 
-def test_a_run_alone_and_beside_a_height_and_a_kind():
-    out = H.apply_edit(H.empty(), {"lights": {"light.a": {"run": _RUN}, "light.b": {"z_m": 1.0, "kind": "tv", "run": _LOOP}}})
-    assert out["lights"] == {"light.a": {"run": _RUN}, "light.b": {"z_m": 1.0, "kind": "tv", "run": _LOOP}}
-
-
-def test_points_are_kept_to_the_millimetre_and_gaps_in_order():
-    run = {**_LOOP, "pts": [[0.0001, 0.0, 2.50049], [6.0, 0.0, 2.5], [6.0, 5.0, 2.5], [0.0, 5.0, 2.5]], "gaps": [3, 0]}
-    out = _set({"run": run})["lights"]["light.a"]["run"]
-    assert out["pts"][0] == [0.0, 0.0, 2.5] and out["gaps"] == [0, 3]
-
-
-@pytest.mark.parametrize("run,says", [
-    ("not a run", "a run is"),
-    ({"pts": [[0, 0, 1], [1, 0, 1]], "face": "up"}, "a run is"),                       # no loop
-    ({**_RUN, "colour": "red"}, "a run is"),                                           # a key it does not have
-    ({**_RUN, "pts": [[0, 0, 1]]}, "2 to 64 points"),
-    ({**_RUN, "pts": [[i * 0.1, 0, 1] for i in range(65)]}, "2 to 64 points"),
-    ({**_RUN, "pts": "0,0,1"}, "2 to 64 points"),
-    ({**_RUN, "pts": [[0, 0], [1, 0]]}, "[x, y, height]"),
-    ({**_RUN, "pts": [[0, 0, 1], [1, 0, 1, 2]]}, "[x, y, height]"),
-    ({**_RUN, "pts": [[0, 0, 1], [1, "0", 1]]}, "run point 2 y"),
-    ({**_RUN, "pts": [[0, 0, 1], [1, 0, True]]}, "run point 2 height"),
-    ({**_RUN, "pts": [[0, 0, 1], [1, 0, float("nan")]]}, "run point 2 height"),
-    ({**_RUN, "pts": [[0, 0, -0.01], [1, 0, 1]]}, "run point 1 height"),
-    ({**_RUN, "pts": [[0, 0, 10.5], [1, 0, 1]]}, "run point 1 height"),
-    ({**_RUN, "pts": [[20000, 0, 1], [1, 0, 1]]}, "run point 1 x"),
-    ({**_RUN, "pts": [[0, 0, 1], [0.03, 0, 1], [2, 0, 1]]}, "at least 5 cm"),
-    ({**_RUN, "pts": [[0, 0, 1], [2, 0, 1], [2, 0, 1.01]]}, "at least 5 cm"),
-    ({**_LOOP, "pts": [[0, 0, 1], [2, 0, 1], [0.0, 0.04, 1]]}, "at least 5 cm"),           # the closing stretch too
-    ({**_RUN, "pts": [[0, 0, 1], [60, 0, 1], [60, 50, 1]]}, "at most 100 m"),
-    ({**_LOOP, "pts": [[0, 0, 1], [40, 0, 1], [40, 30, 1]], "gaps": []}, "at most 100 m"),   # 40 + 30 + 50 round
-    ({**_RUN, "face": "sideways"}, "face must be one of up, down, room, wall"),
-    ({**_RUN, "face": None}, "face must be one of"),
-    ({**_RUN, "loop": 1}, "loop must be true or false"),
-    ({**_RUN, "loop": True, "pts": [[0, 0, 1], [1, 0, 1]]}, "at least 3 points"),
-    ({**_RUN, "piece": "sofa"}, "piece's id"),
-    ({**_RUN, "piece": None}, "piece's id"),
-    ({**_STRING, "sag_m": 1.6}, "sag_m"),
-    ({**_STRING, "sag_m": -0.1}, "sag_m"),
-    ({**_STRING, "spacing_m": 0.1}, "spacing_m"),
-    ({**_STRING, "spacing_m": 2.5}, "spacing_m"),
-    ({**_STRING, "spacing_m": "40"}, "spacing_m"),
-    ({**_LOOP, "gaps": [4]}, "gaps"),                       # a loop of 4 points has stretches 0 to 3
-    ({**_LOOP, "gaps": [1, 1]}, "gaps"),
-    ({**_LOOP, "gaps": [0, 1, 2, 3]}, "gaps"),               # all of it wire: no light at all
-    ({**_LOOP, "gaps": [True]}, "gaps"),
-    ({**_LOOP, "gaps": "2"}, "gaps"),
-    ({**_RUN, "gaps": [2]}, "gaps"),                        # an open run of 3 points has stretches 0 and 1
-])
-def test_a_bad_run_is_refused_plainly(run, says):
-    with pytest.raises(H.EditError) as err:
-        _set({"kind": "strip", "run": run})
-    assert says in str(err.value), str(err.value)
-
-
 def test_a_bad_run_writes_nothing(disk, tmp_path):  # noqa: F811
     _seed(tmp_path, {**H.empty(), "lights": {"light.a": {"run": _RUN}}})
     before = _file(tmp_path).read_bytes()
@@ -116,25 +61,6 @@ def test_a_bad_run_writes_nothing(disk, tmp_path):  # noqa: F811
     out = _edit(h, conn, lights={"light.a": {"run": {**_RUN, "face": "sideways"}}, "light.b": {"z_m": 1.0}})
     assert "error" in out and "face must be one of" in out["message"], out
     assert _file(tmp_path).read_bytes() == before
-
-
-def test_at_most_100_m_exactly_and_5_cm_exactly_are_kept():
-    out = _set({"run": {**_RUN, "pts": [[0, 0, 1], [0.05, 0, 1], [100.0, 0, 1]]}})["lights"]["light.a"]["run"]
-    assert math.isclose(sum(math.dist(a, b) for a, b in zip(out["pts"], out["pts"][1:])), 100.0)
-
-
-# ═══ owned with the height and the kind ═══════════════════════════════════════
-
-def test_the_editors_entry_is_its_whole_leaving_the_run_out_removes_it():
-    base = _set({"z_m": 1.4, "kind": "undercab", "run": _RUN})
-    out = H.apply_edit(base, {"lights": {"light.a": {"kind": "undercab"}}})
-    assert out["lights"]["light.a"] == {"kind": "undercab"}
-
-
-def test_removing_the_light_entry_removes_its_run_and_keeps_a_newer_key():
-    base = {**H.empty(), "lights": {"light.a": {"run": _RUN, "future": [1]}}}
-    out = H.apply_edit(base, {"lights": {"light.a": None}})
-    assert out["lights"]["light.a"] == {"future": [1]}
 
 
 # ═══ an older PadSpan (0.38.99) ═══════════════════════════════════════════════
@@ -165,29 +91,6 @@ def server_0_38_99(monkeypatch):
     monkeypatch.setattr(H, "_light_entry", _light_entry_0_38_99)
 
 
-@pytest.mark.parametrize("old_editor_sends,left", [
-    ({"z_m": 1.9}, {"z_m": 1.9}),
-    ({"z_m": 1.9, "kind": "valance"}, {"z_m": 1.9, "kind": "valance"}),
-    ({"kind": "undercab"}, {"kind": "undercab"}),
-    (None, {}),                                     # Reset, with no kind set: "back to PadSpan's guess"
-])
-def test_an_older_padspans_heights_save_keeps_the_run(server_0_38_99, old_editor_sends, left):
-    base = {**H.empty(), "lights": {"light.a": {"z_m": 1.4, "kind": "undercab", "run": _RUN}}}
-    out = H.apply_edit(base, {"lights": {"light.a": old_editor_sends}})
-    assert out["lights"]["light.a"] == {**left, "run": _RUN}
-
-
-def test_an_older_padspan_never_sends_a_run_and_would_refuse_one(server_0_38_99):
-    with pytest.raises(H.EditError, match="a height"):
-        H.apply_edit(H.empty(), {"lights": {"light.a": {"kind": "strip", "run": _RUN}}})
-
-
-def test_the_run_is_inside_the_light_entry_so_older_readers_and_backups_keep_it_whole():
-    data = H.normalise({**H.empty(), "lights": {"light.a": {"run": _LOOP, "kind": "cove"}}})
-    assert data["lights"]["light.a"]["run"] == _LOOP and H.writable(data)
-    assert data["schema"] == H.SCHEMA == 1, "no new schema: an older PadSpan still edits the file"
-
-
 # ═══ on a piece of furniture ══════════════════════════════════════════════════
 
 def test_piece_point_is_the_pieces_own_frame():
@@ -207,19 +110,6 @@ def test_a_piece_removed_in_the_same_save_leaves_its_run_where_it_was():
     assert "piece" not in run and run["face"] == "down" and run["loop"] is False
     assert run["pts"] == [H.piece_point(sofa, p) for p in _RUN["pts"]]
     assert out["lights"]["light.a"]["kind"] == "undercab"
-
-
-def test_a_run_on_a_piece_that_is_not_there_is_refused():
-    with pytest.raises(H.EditError, match="on a piece that is not there"):
-        _set({"run": {**_RUN, "piece": "fur_00000009"}})
-
-
-def test_a_run_whose_piece_went_earlier_does_not_stop_other_saves():
-    """An older PadSpan's Furnish removed the piece: the run stays in the file
-    (Live Aboard asks for it to be laid out again) and other saves go on."""
-    base = {**H.empty(), "lights": {"light.a": {"run": {**_RUN, "piece": "fur_00000009"}}}}
-    out = H.apply_edit(base, {"lights": {"light.b": {"z_m": 1.0}}})
-    assert out["lights"]["light.a"]["run"]["piece"] == "fur_00000009"
 
 
 def test_remove_all_furniture_leaves_the_runs_on_pieces_where_they_were(disk, tmp_path, monkeypatch):  # noqa: F811

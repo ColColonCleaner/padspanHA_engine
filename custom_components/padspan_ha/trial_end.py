@@ -210,7 +210,7 @@ async def async_used(hass: HomeAssistant) -> dict[str, Any]:
         _quiet_error("trial_end:lights")
     pieces = None
     try:
-        from .house3d_store import async_get_store  # noqa: PLC0415
+        from .engine.padspan_engine.house3d_store import async_get_store  # noqa: PLC0415
         pieces = (await async_get_store(hass)).data.get("pieces")
     except Exception:
         _quiet_error("trial_end:house3d")

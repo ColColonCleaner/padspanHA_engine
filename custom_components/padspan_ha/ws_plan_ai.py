@@ -80,7 +80,7 @@ from . import plan_ai as A
 from . import plan_ai_write as C
 from . import ws_house3d_photo as P
 from .const import DATA_MAPS, DATA_MODEL, DATA_SETTINGS, DOMAIN
-from .house3d_store import enabled as house3d_on
+from .engine.padspan_engine.house3d_store import enabled as house3d_on
 # PadSpan Pro or Advanced map creation (the owner, 2026-11-25): reading plans with AI is the maps add-on's.
 from .licence import hass_addon_allowed
 from .ws_house3d import OFF_CODE, OFF_MESSAGE, PRO_MESSAGE, READ_CODE, READ_MESSAGE
@@ -225,7 +225,7 @@ async def ws_plan_ai_status(hass: HomeAssistant, connection, msg) -> None:
     job = A.running(hass)
     await store.async_sweep(job.sid if job else None)      # marked running with no job behind it: over
     if sess.get("status") != "running":
-        from .house3d_store import ReadFailed, async_get_store as house_store  # noqa: PLC0415
+        from .engine.padspan_engine.house3d_store import ReadFailed, async_get_store as house_store  # noqa: PLC0415
         try:
             house = (await house_store(hass)).data
         except ReadFailed:
@@ -391,7 +391,7 @@ async def _write(hass: HomeAssistant, connection, msg, store: A.PlanAiStore, wha
     store's held throughout (never the other way about), so nothing lands
     between its checks and its writes. A refusal with a list is an ok: false
     answer; any other, a websocket error. Nothing was written either way."""
-    from .house3d_store import ReadFailed, async_get_store as house_store  # noqa: PLC0415
+    from .engine.padspan_engine.house3d_store import ReadFailed, async_get_store as house_store  # noqa: PLC0415
     try:
         house = await house_store(hass)
     except ReadFailed:
@@ -923,7 +923,7 @@ async def _rooms_settled(hass: HomeAssistant, store: A.PlanAiStore) -> None:
     """A rooms save or undo cut short is finished or put back first (plan_ai_write.settle_rooms)."""
     if not any(isinstance(b, dict) and b.get("pending") for b in (store.data.get("room_batches") or {}).values()):
         return
-    from .house3d_store import async_get_store as house_store  # noqa: PLC0415
+    from .engine.padspan_engine.house3d_store import async_get_store as house_store  # noqa: PLC0415
     try:
         house = await house_store(hass)
     except Exception:  # noqa: BLE001 — the 3D file can't be read now: settled next time
@@ -1390,7 +1390,7 @@ async def _rooms_write(hass: HomeAssistant, connection, msg, store: A.PlanAiStor
     """A rooms save or undo with the 3D store's lock and then the plan store's
     held throughout. A refusal with a list is an ok: false answer; any other a
     websocket error. Nothing was written either way."""
-    from .house3d_store import ReadFailed, async_get_store as house_store  # noqa: PLC0415
+    from .engine.padspan_engine.house3d_store import ReadFailed, async_get_store as house_store  # noqa: PLC0415
     try:
         house = await house_store(hass)
     except ReadFailed:

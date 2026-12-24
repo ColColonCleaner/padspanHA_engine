@@ -200,6 +200,11 @@ class CollectionMapper:
             conn.execute(f'DELETE FROM "{spec.table}"')
         conn.execute("DELETE FROM json_rows WHERE name = ?", (self.name,))
 
+    def written(self, conn: sqlite3.Connection) -> bool:
+        """Whether the database holds the store, with no read of its data: each write puts the store's row into
+        `json_rows`, and a removal takes it out, so `read` gives None exactly when this is False."""
+        return conn.execute("SELECT 1 FROM json_rows WHERE name = ?", (self.name,)).fetchone() is not None
+
     def _collection(self, conn: sqlite3.Connection, spec: Collection, record: dict) -> Any:
         rows = conn.execute(f'SELECT key, doc FROM "{spec.table}" ORDER BY ord').fetchall()
         if record["kind"] == OBJECT:

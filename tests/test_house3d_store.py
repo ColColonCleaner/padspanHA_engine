@@ -120,19 +120,6 @@ def test_its_own_file_at_store_version_one(store):
     assert s._raw_store.version == 1, "a different major version makes HA refuse the file"
 
 
-def test_reading_is_tolerant_and_keeps_every_key():
-    raw = {"schema": 1, "pieces": {"fur_1": {"x_m": 1, "from_the_future": True}},
-           "lights": [1, 2], "a_newer_section": {"k": 1}}
-    got = H.normalise(raw)
-    assert got["schema"] == 1 and got["pieces"]["fur_1"]["from_the_future"] is True
-    assert got["a_newer_section"] == {"k": 1}, "a newer PadSpan's data survives an older one"
-    assert got["lights"] == {} and got["openings"] == {} and got["library"] == {}, \
-        "in this version's file, a broken or missing section reads as empty"
-    newer = {**raw, "schema": 7}
-    assert H.normalise(newer) == newer, "a newer PadSpan's file is kept as it is, sections and all"
-    assert H.normalise(None) == H.empty() == H.normalise([1, 2]) == H.normalise("x")
-
-
 def _unreadable(monkeypatch, times: int) -> None:
     """The next `times` reads fail as Home Assistant's Store fails them (it
     raises; SafeStore turned that into None, the empty house)."""

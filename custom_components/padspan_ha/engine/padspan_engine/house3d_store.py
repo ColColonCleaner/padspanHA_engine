@@ -21,6 +21,13 @@ older and a newer PadSpan never lose what the other wrote. A newer PadSpan's
 file (after a downgrade) is read and kept whole, and never written here
 (writable). A file that is there but cannot be read is never taken for an
 empty one (ReadFailed), so no Save writes an empty house over it.
+
+In the engine the file is the store's rows in the engine's database
+(storage/stored.py, storage/entity_tables.py), under the legacy name
+padspan_ha.house3d. The importer writes them from the legacy file, and a store
+that nobody wrote has none. The rules above hold as they are: the schema
+field, the tolerant read, the newer file kept whole, and ReadFailed for a read
+that fails while the rows are there.
 """
 
 from __future__ import annotations
@@ -31,14 +38,15 @@ import json
 import logging
 import math
 import re
+import sqlite3
 import unicodedata
 from typing import Any
 
-from homeassistant.core import HomeAssistant
-from homeassistant.util import dt as dt_util
-
+from . import clock as dt_util
 from .const import DATA_HOUSE3D, DATA_SETTINGS, DOMAIN, HOUSE3D_STORE_KEY
-from .safe_store import async_load_readable, wrap_store
+from .context import Engine
+from .quiet_errors import note as _quiet_error
+from .storage.stored import Store, async_load_readable
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -50,7 +58,7 @@ SECTIONS: tuple[str, ...] = ("pieces", "lights", "openings", "devices", "figures
 # The floor and wall finish sections are optional: absent means empty, and they are written only once an edit sets
 # one, so a file from before them keeps its bytes through a save that sets nothing (a plan AI undo promises it).
 OPTIONAL_SECTIONS: frozenset[str] = frozenset(("rooms", "floors"))
-_LOAD_LOCK = "house3d_load_lock"   # hass.data[DOMAIN]: one first load at a time
+_LOAD_LOCK = "house3d_load_lock"   # engine.data[DOMAIN]: one first load at a time
 NEWER_MESSAGE = ("Live Aboard's file was saved by a newer PadSpan. This version shows it but does not "
                  "change it: update PadSpan to edit it.")
 
@@ -124,17 +132,24 @@ def stamp_stair_rail(p: dict) -> None:
         p["rail"], p["rail_style"] = "inner", "balustrade"
 
 
-async def async_file_exists(hass: HomeAssistant) -> bool:
+async def async_file_exists(engine: Engine) -> bool:
     """Has anything ever written the file? An install that never used the
     feature has none, and backups, restores and resets keep it that way.
-    (ws_common._store_file_written: an unanswerable check counts as yes.)"""
-    from .ws_common import _store_file_written  # noqa: PLC0415
-    return await _store_file_written(hass, HOUSE3D_STORE_KEY)
+    (ws_common._store_file_written: an unanswerable check counts as yes.)
+
+    The legacy check asked Home Assistant for the file .storage/padspan_ha.house3d.
+    In the engine the store is written when the database holds it: a save
+    writes it, and a removal takes it out (storage/stored.py, async_written)."""
+    try:
+        return await Store(engine.database, HOUSE3D_STORE_KEY).async_written()
+    except sqlite3.Error:
+        _quiet_error("house3d_store:file_exists")
+        return True
 
 
-def enabled(hass: HomeAssistant) -> bool:
+def enabled(engine: Engine) -> bool:
     """The master switch, settings.atlas_3d_enabled (default off)."""
-    st = hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+    st = engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
     return bool(((st.data if st else {}) or {}).get("atlas_3d_enabled", False))
 
 
@@ -147,11 +162,10 @@ class House3dStore:
     """padspan_ha.house3d. `.data` is what a PadSpan backup saves and a
     restore replaces (ws_common._DATA_KEY_MAP)."""
 
-    def __init__(self, hass: HomeAssistant) -> None:
-        from homeassistant.helpers.storage import Store  # noqa: PLC0415
-        self.hass = hass
-        self._raw_store = Store(hass, 1, HOUSE3D_STORE_KEY)
-        self.store = wrap_store(self._raw_store, hass, "house3d")
+    def __init__(self, engine: Engine) -> None:
+        self.engine = engine
+        self._raw_store = Store(engine.database, HOUSE3D_STORE_KEY)
+        self.store = self._raw_store
         self._data: dict[str, Any] = empty()
         # Held by every write (an edit's apply-and-save, a clear and its
         # backup): one Save never rolls back another, and none lands between
@@ -176,7 +190,7 @@ class House3dStore:
         try:
             raw = await async_load_readable(self._raw_store, lambda d: isinstance(d, dict))
         except Exception as exc:  # noqa: BLE001
-            if await async_file_exists(self.hass):
+            if await async_file_exists(self.engine):
                 _LOGGER.error("PadSpan load FAILED for house3d: %s", exc)
                 raise ReadFailed(str(exc)) from exc
             raw = None
@@ -188,8 +202,15 @@ class House3dStore:
         exactly `new`. Home Assistant's Store logs a failed write and returns
         normally, so only a comparison tells: SafeStore reads the file back
         and compares it with what it wrote (as ws_backup._auto_backup does).
-        Memory becomes `new` only then; on a failure it is unchanged."""
-        if not await self.store.async_save(new):
+        Memory becomes `new` only then; on a failure it is unchanged.
+
+        The engine's Store writes in one transaction of the database, and it
+        raises when the write fails (storage/stored.py). So a save that
+        returns holds exactly `new`, and an error is the failed write."""
+        try:
+            await self.store.async_save(new)
+        except Exception as exc:  # noqa: BLE001
+            _LOGGER.error("PadSpan save FAILED for house3d: %s", exc)
             return False
         self.data = new
         return True
@@ -715,7 +736,7 @@ def without_pieces(data: dict) -> dict:
     return out
 
 
-async def async_restore_data(hass: HomeAssistant, incoming: Any, *, exact: bool = False) -> Any:
+async def async_restore_data(engine: Engine, incoming: Any, *, exact: bool = False) -> Any:
     """What a backup restore writes for this file (ws_backup): the backup's,
     except that a backup with no furniture in it (one from before the
     furniture) keeps the furniture this install has now. The plan, "Undoing
@@ -729,7 +750,7 @@ async def async_restore_data(hass: HomeAssistant, incoming: Any, *, exact: bool 
     if not isinstance(incoming, dict) or not writable(incoming):
         return incoming
     try:
-        current = (await async_get_store(hass)).data
+        current = (await async_get_store(engine)).data
     except ReadFailed:
         return incoming
     if not writable(current):
@@ -741,26 +762,25 @@ async def async_restore_data(hass: HomeAssistant, incoming: Any, *, exact: bool 
     return {**out, "pieces": copy.deepcopy(current["pieces"])}
 
 
-async def async_restore_absent(hass: HomeAssistant) -> None:
+async def async_restore_absent(engine: Engine) -> None:
     """Restore a safety backup taken when this file did not exist (the Bright
     import's: ws_common.ABSENT_MARKER): the file goes again, and the cached
     store with it, so the next use reads none. What this house shared to the
     library stays (house3d_library.carried_over): its owner tokens are the only
     way to withdraw those pieces, so with any, the file is kept, empty but for
     them."""
-    from homeassistant.helpers.storage import Store  # noqa: PLC0415
     from .house3d_library import carried_over  # noqa: PLC0415
     try:
-        current = (await async_get_store(hass)).data
+        current = (await async_get_store(engine)).data
     except ReadFailed:
         current = None
     kept = carried_over(current, empty()) if isinstance(current, dict) else empty()
-    st = Store(hass, 1, HOUSE3D_STORE_KEY)
+    st = Store(engine.database, HOUSE3D_STORE_KEY)
     if ((kept.get("library") or {}).get("submissions")):
         await st.async_save(kept)
     else:
         await st.async_remove()
-    hass.data.get(DOMAIN, {}).pop(DATA_HOUSE3D, None)
+    engine.data.get(DOMAIN, {}).pop(DATA_HOUSE3D, None)
 
 
 # ── People figures and beacon and scanner looks (P6) ──────────────────────────
@@ -975,19 +995,19 @@ def _floor_finish_entry(key: str, e: Any) -> tuple[frozenset, dict | None, bool]
 _OWN_ENTRY = {"figures": _figure_entry, "devices": _device_entry, "rooms": _room_finish_entry, "floors": _floor_finish_entry}
 
 
-async def async_get_store(hass: HomeAssistant) -> House3dStore:
-    """The store, loaded on first use and kept in hass.data. Loading reads the
+async def async_get_store(engine: Engine) -> House3dStore:
+    """The store, loaded on first use and kept in engine.data. Loading reads the
     file; it never writes it. One first load at a time: two at once made two
     stores, and a Save through the one replaced was lost to the next. A read
     that fails (ReadFailed) keeps nothing, so the next use reads again."""
-    dom = hass.data.setdefault(DOMAIN, {})
+    dom = engine.data.setdefault(DOMAIN, {})
     store = dom.get(DATA_HOUSE3D)
     if isinstance(store, House3dStore):
         return store
     async with dom.setdefault(_LOAD_LOCK, asyncio.Lock()):
         store = dom.get(DATA_HOUSE3D)
         if not isinstance(store, House3dStore):
-            store = House3dStore(hass)
+            store = House3dStore(engine)
             await store.async_load()
             dom[DATA_HOUSE3D] = store
     return store

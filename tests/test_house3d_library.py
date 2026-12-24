@@ -36,6 +36,7 @@ from custom_components.padspan_ha.const import DATA_HOUSE3D
 from tests.test_furniture_library_server import (_Library, _fixture, _php, _php_list, _php_pairs, _php_patterns,
                                                  _php_string, _seed)
 from tests.test_house3d_store import _FakeStore, _house, store  # noqa: F401 — the store fixture
+from tests.product_source import module_text
 
 _CC = Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha"
 _DETAILS = {"category": "seating", "kind": "sofa", "rooms": ["living"], "style": "mid-century", "material": "fabric",
@@ -540,7 +541,7 @@ def test_the_commands_are_registered_beside_the_3d_houses_with_their_gates() -> 
 
 
 def test_nothing_here_reaches_any_other_address() -> None:
-    src = (_CC / "house3d_library.py").read_text(encoding="utf-8")
+    src = module_text("house3d_library.py")
     code = "\n".join(ln for ln in src.splitlines() if not ln.lstrip().startswith("#"))
     assert re.findall(r"https?://[^\s\"']+", code) == [L.LIBRARY_URL]
     assert src.count("session.post(") == 1 and "session.get(" not in src

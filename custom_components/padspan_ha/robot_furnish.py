@@ -953,7 +953,7 @@ def allowed(hass, vs=None) -> bool:
     with Live Aboard on, the house's Robot Vacuum Import switch on, and a robot linked (its link on). Otherwise nothing
     of this is read or shown. Opening Furnish to a house with the add-on alone is a later change."""
     from .const import DATA_SETTINGS, DOMAIN  # noqa: PLC0415
-    from .house3d_store import enabled  # noqa: PLC0415
+    from .engine.padspan_engine.house3d_store import enabled  # noqa: PLC0415
     from .licence import hass_tier_at_least  # noqa: PLC0415
     from .vacuum_import import licensed  # noqa: PLC0415
     vs = vs if vs is not None else _store(hass)

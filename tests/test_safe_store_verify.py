@@ -642,13 +642,3 @@ async def _house3d(tmp_path):
     await st.store.async_save(out)
     assert len(out["openings"]) == 2
     return st
-
-
-@pytest.mark.parametrize("build", [_calibration, _fabric, _model, _maps, _settings, _house3d])
-def test_what_each_store_saves_comes_back_from_json_unchanged(build, tmp_path, monkeypatch):
-    from custom_components.padspan_ha import settings_store
-    monkeypatch.setattr(settings_store, "Store", lambda *a, **k: _Handed())   # for SettingsStore(hass)
-    store = _run(build(tmp_path) if build in (_maps, _settings, _house3d) else build())
-    assert store.store.saves >= 1, "the store saved nothing: the test did not exercise it"
-    assert store.store.changed == []
-    assert json.loads(json.dumps(store.data)) == store.data

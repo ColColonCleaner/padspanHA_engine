@@ -63,6 +63,8 @@ class Mapper(Protocol):
 
     def remove(self, conn: sqlite3.Connection) -> None: ...
 
+    def written(self, conn: sqlite3.Connection) -> bool: ...
+
 
 @dataclass(frozen=True, slots=True)
 class Outcome:
@@ -96,6 +98,11 @@ class JsonRowMapper:
 
     def remove(self, conn: sqlite3.Connection) -> None:
         conn.execute("DELETE FROM json_rows WHERE name = ?", (self.name,))
+
+    def written(self, conn: sqlite3.Connection) -> bool:
+        """Whether the database holds the store, with no read of its data: `read` gives None exactly when this is
+        False."""
+        return conn.execute("SELECT 1 FROM json_rows WHERE name = ?", (self.name,)).fetchone() is not None
 
 
 LICENCE_WORDS = ("license", "licence")
@@ -139,6 +146,11 @@ class SettingsMapper:
     def remove(self, conn: sqlite3.Connection) -> None:
         conn.execute("DELETE FROM settings_choices")
         conn.execute("DELETE FROM settings_state")
+
+    def written(self, conn: sqlite3.Connection) -> bool:
+        """Whether one of the two tables holds a row, with no read of a value: `read` gives None exactly when this
+        is False."""
+        return conn.execute("SELECT 1 FROM settings_choices UNION ALL SELECT 1 FROM settings_state LIMIT 1").fetchone() is not None
 
 
 def engine_part_of_settings(data: dict) -> dict:

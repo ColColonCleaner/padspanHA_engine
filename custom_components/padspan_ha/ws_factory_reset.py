@@ -398,10 +398,10 @@ async def ws_factory_reset(hass: HomeAssistant, connection, msg) -> None:
     # restore is (ws_backup._store_lock): a Save under way finishes first.
     try:
         from .const import DATA_HOUSE3D, HOUSE3D_STORE_KEY  # noqa: PLC0415
-        from .house3d_store import ReadFailed as _house3d_unread  # noqa: PLC0415
-        from .house3d_store import async_file_exists as _house3d_written  # noqa: PLC0415
-        from .house3d_store import async_get_store as _house3d_store  # noqa: PLC0415
-        from .house3d_store import empty as _house3d_empty  # noqa: PLC0415
+        from .engine.padspan_engine.house3d_store import ReadFailed as _house3d_unread  # noqa: PLC0415
+        from .engine.padspan_engine.house3d_store import async_file_exists as _house3d_written  # noqa: PLC0415
+        from .engine.padspan_engine.house3d_store import async_get_store as _house3d_store  # noqa: PLC0415
+        from .engine.padspan_engine.house3d_store import empty as _house3d_empty  # noqa: PLC0415
         from .ws_backup import _store_lock  # noqa: PLC0415
         async with await _store_lock(hass, HOUSE3D_STORE_KEY):
             _h3_new = _house3d_empty()

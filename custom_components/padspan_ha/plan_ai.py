@@ -1105,7 +1105,7 @@ class Runner:
     def guard(self) -> str | None:
         """At every read boundary: the switch, the 3D house, the tier, and
         every plan as it was. A failed check ends the session, cancelled."""
-        from .house3d_store import enabled as house3d_on  # noqa: PLC0415
+        from .engine.padspan_engine.house3d_store import enabled as house3d_on  # noqa: PLC0415
         from .licence import hass_addon_allowed  # noqa: PLC0415
         if self.job.cancel or self.store.session(self.job.sid) is None:   # None: a restore or a reset took the session away
             return "user"
@@ -1473,7 +1473,7 @@ class Runner:
     async def conflate(self) -> None:
         """Every find of the session against the house and each other; the
         suggestions. Run at the end, and after a cancel, on what was read."""
-        from .house3d_store import ReadFailed, async_get_store as house_store  # noqa: PLC0415
+        from .engine.padspan_engine.house3d_store import ReadFailed, async_get_store as house_store  # noqa: PLC0415
         sess = self.sess
         model = self.hass.data.get(DOMAIN, {}).get(DATA_MODEL)
         floors = floor_order(model)
@@ -2938,7 +2938,7 @@ class LineupRunner(Runner):
     def guard(self) -> str | None:
         """At every read boundary: the switches, Claude unlocked, Live Aboard,
         Pro, and every plan as it was (design 3.9)."""
-        from .house3d_store import enabled as house3d_on  # noqa: PLC0415
+        from .engine.padspan_engine.house3d_store import enabled as house3d_on  # noqa: PLC0415
         from .licence import hass_addon_allowed  # noqa: PLC0415
         if self.job.cancel or not self.sess:             # gone: a restore or a reset took the session (a rooms session too)
             return "user"
@@ -4428,7 +4428,7 @@ async def rooms_inputs(hass: HomeAssistant) -> tuple[dict, dict, list, list]:
     """What the proposal reads, taken on the event loop: the snapshot, the 3D
     file (empty when it can't be read), every calibration point, the barriers."""
     from .const import DATA_CALIBRATION  # noqa: PLC0415
-    from .house3d_store import async_get_store as house_store  # noqa: PLC0415
+    from .engine.padspan_engine.house3d_store import async_get_store as house_store  # noqa: PLC0415
     snap = house_snapshot(hass)
     try:
         house = copy.deepcopy((await house_store(hass)).data)

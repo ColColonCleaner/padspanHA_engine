@@ -66,7 +66,7 @@ from homeassistant.core import HomeAssistant
 from . import ai_usage as U
 from . import house3d_builders as B
 from .const import DATA_SETTINGS, DOMAIN
-from .house3d_store import enabled
+from .engine.padspan_engine.house3d_store import enabled
 from .licence import hass_addon_allowed
 from .ws_common import admin_if_enhanced_security
 from .ws_house3d import OFF_CODE, OFF_MESSAGE, PRO_MESSAGE

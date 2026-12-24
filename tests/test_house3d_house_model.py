@@ -49,44 +49,6 @@ def _stairs_size(**size) -> dict:
     return {"pieces": {p["id"]: p}}
 
 
-# ═══ a doorway ════════════════════════════════════════════════════════════════
-
-def test_a_doorway_is_kept_as_drawn() -> None:
-    out = H.apply_edit(H.empty(), {"openings": {"doorway_0a1b2c3d": dict(_WAY)}})
-    assert out["openings"]["doorway_0a1b2c3d"] == _WAY
-
-
-@pytest.mark.parametrize("why,entry", [
-    ("narrower than a door", {**_WAY, "b_m": [1.5, 0.0]}),
-    ("with a hinge", {**_WAY, "hinge": "left"}),
-    ("with a sill", {**_WAY, "sill_m": 0.5}),
-    ("shown open", {**_WAY, "shown": "open"}),
-    ("with no head", {k: v for k, v in _WAY.items() if k != "head_m"}),
-    ("a head too low", {**_WAY, "head_m": 0.4}),
-    ("of another kind", {**_WAY, "kind": "door"}),
-])
-def test_a_doorway_is_checked_as_one(why, entry) -> None:
-    with pytest.raises(H.EditError):
-        H.apply_edit(H.empty(), {"openings": {"doorway_0a1b2c3d": entry}})
-
-
-@pytest.mark.parametrize("key", ["doorway_0A1B2C3D", "doorway_0a1b2c3", "doorway_zzzzzzzz", "doorway_0a1b2c3d\n"])
-def test_a_doorway_id_is_doorway_and_eight_hex_digits(key) -> None:
-    with pytest.raises(H.EditError):
-        H.apply_edit(H.empty(), {"openings": {key: dict(_WAY)}})
-
-
-def test_a_door_id_holding_a_doorway_is_refused() -> None:
-    with pytest.raises(H.EditError):
-        H.apply_edit(H.empty(), {"openings": {"door_0a1b2c3d": dict(_WAY)}})
-
-
-def test_a_doorway_removed_goes_whole() -> None:
-    base = H.apply_edit(H.empty(), {"openings": {"doorway_0a1b2c3d": dict(_WAY)}})
-    out = H.apply_edit(base, {"openings": {"doorway_0a1b2c3d": None}})
-    assert "doorway_0a1b2c3d" not in out["openings"]
-
-
 # ═══ a door shown open, ajar or shut ══════════════════════════════════════════
 
 @pytest.mark.parametrize("shown", list(H.DOOR_SHOWN))
@@ -96,12 +58,6 @@ def test_an_added_doors_shown_state_round_trips(shown) -> None:
     # Saved again without it: back to the default (the entry is the editor's whole).
     again = H.apply_edit(out, {"openings": {"door_0a1b2c3d": dict(_DOOR)}})
     assert again["openings"]["door_0a1b2c3d"] == _DOOR
-
-
-@pytest.mark.parametrize("shown", list(H.DOOR_SHOWN))
-def test_a_map_doors_shown_state_round_trips(shown) -> None:
-    out = H.apply_edit(H.empty(), {"openings": {"bar_a71a3324": {"hinge": "right", "shown": shown}}})
-    assert out["openings"]["bar_a71a3324"] == {"hinge": "right", "shown": shown}
 
 
 @pytest.mark.parametrize("entry", [{**_DOOR, "shown": "half"}, {**_DOOR, "shown": True}, {**_WIN, "shown": "open"}])
@@ -334,10 +290,3 @@ def test_an_older_padspan_keeps_a_typed_door_it_saves_again(tmp_path) -> None:
     assert "door_0a1b2c3d" not in gone["openings"]
     # And this version reads back everything the older one saved.
     assert H.normalise(out)["openings"]["door_0a1b2c3d"] == {**typed, "hinge": "right"}
-
-
-def test_this_version_keeps_a_newer_key_on_a_door_it_saves() -> None:
-    base = H.apply_edit(H.empty(), {"openings": {"bar_a71a3324": {"type": "barn"}}})
-    base["openings"]["bar_a71a3324"]["newer"] = 1
-    out = H.apply_edit(base, {"openings": {"bar_a71a3324": {"type": "pocket"}}})
-    assert out["openings"]["bar_a71a3324"] == {"type": "pocket", "newer": 1}

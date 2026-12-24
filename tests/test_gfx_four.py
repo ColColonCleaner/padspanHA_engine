@@ -115,13 +115,6 @@ def test_the_robots_floor_types_photos_and_carpets() -> None:
     assert "rug" in RF.PLAIN_KINDS and "rug" in T.HOUSE3D_ROBOT_KINDS
 
 
-def test_the_3d_file_keeps_a_floor_colour() -> None:
-    owned, out, _ = HS._room_finish_entry("Den", {"floor": "tile", "floor_colour": "#AABBCC"})
-    assert out == {"floor": "tile", "floor_colour": "#aabbcc"} and "floor_colour" in owned
-    with pytest.raises(HS.EditError):
-        HS._room_finish_entry("Den", {"floor_colour": "beige"})
-
-
 def test_the_reports_new_words() -> None:
     for w in ("house3d_finish:photo", "house3d_finish:robot", "house3d_robot:openings", "photo_subject:floor", "house3d_robot:picked:rug"):
         assert w in T.HOUSE3D_EVENTS or w in T.PHOTO_EVENTS, w

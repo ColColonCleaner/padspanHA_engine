@@ -50,7 +50,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import DATA_FABRIC, DATA_MODEL, DOMAIN, FABRIC_STORE_KEY
 from .fabric_store import device_height
-from .house3d_store import ReadFailed, async_file_exists, async_get_store, enabled, writable
+from .engine.padspan_engine.house3d_store import ReadFailed, async_file_exists, async_get_store, enabled, writable
 from .quiet_errors import note as _quiet_error
 
 _LOGGER = logging.getLogger(__name__)

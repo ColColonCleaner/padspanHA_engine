@@ -111,7 +111,7 @@ async def _store_lock(hass: HomeAssistant, store_key: str) -> Any:
     so it is loaded here to have its lock. A file that can't be read keeps
     no store, and then nothing else writes it either. The rest: none."""
     if store_key == HOUSE3D_STORE_KEY:
-        from .house3d_store import ReadFailed, async_get_store  # noqa: PLC0415
+        from .engine.padspan_engine.house3d_store import ReadFailed, async_get_store  # noqa: PLC0415
         with contextlib.suppress(ReadFailed):
             await async_get_store(hass)
     lock = getattr(hass.data.get(DOMAIN, {}).get(_DATA_KEY_MAP.get(store_key)), "lock", None)
@@ -498,7 +498,7 @@ async def ws_store_backup_restore(hass: HomeAssistant, connection, msg) -> None:
                 # "There was no file" (ws_common.ABSENT_MARKER): only Live Aboard's
                 # file knows how to go back to none; never written as data.
                 if store_key == HOUSE3D_STORE_KEY:
-                    from .house3d_store import async_restore_absent
+                    from .engine.padspan_engine.house3d_store import async_restore_absent
                     held = hass.data.get(DOMAIN, {}).get(DATA_HOUSE3D)
                     try:
                         await async_restore_absent(hass)
@@ -537,7 +537,7 @@ async def ws_store_backup_restore(hass: HomeAssistant, connection, msg) -> None:
                     # Live Aboard's file: a backup with no furniture in it keeps
                     # the furniture placed since (house3d_store.async_restore_data),
                     # unless it was marked exact when it was taken.
-                    from .house3d_store import async_restore_data
+                    from .engine.padspan_engine.house3d_store import async_restore_data
                     data = await async_restore_data(hass, data, exact=bool(backup.get("exact")))
                 if store_key == WLED_LOOKS_STORE_KEY:
                     # Looks come back; what PadSpan did to each device's

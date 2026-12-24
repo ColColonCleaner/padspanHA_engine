@@ -42,7 +42,7 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 
-from . import house3d_store as H
+from .engine.padspan_engine import house3d_store as H
 from . import plan_ai as A
 from . import plan_geom as G
 from . import ws_house3d_photo as P

@@ -9,6 +9,7 @@ changes it, and saves it whole through four methods of Home Assistant's Store.
 keeps its code when it moves into the engine:
 
     async_load()                 the store's data, or None for a store that was never written
+    async_written()              whether the store was written, with no read of its data (the engine's own method)
     async_save(data)             writes the data now, in one transaction
     async_delay_save(func, s)    writes what `func` returns after `s` seconds. A second call starts the wait again
     async_remove()               takes the store out of the database
@@ -42,6 +43,11 @@ class Store:
 
     async def async_load(self) -> Any:
         return self._mapper.read(self._database)
+
+    async def async_written(self) -> bool:
+        """Whether a save wrote the store and no removal took it out since, with no read of its data. It is the
+        engine's form of the legacy question whether a store's file exists."""
+        return self._mapper.written(self._database)
 
     def _write(self, data: Any) -> None:
         with self._database:

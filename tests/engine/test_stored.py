@@ -91,6 +91,25 @@ async def test_the_settings_store_goes_through_the_same_four_methods(conn) -> No
     assert await store.async_load() is None
 
 
+@pytest.mark.parametrize(("key", "data"), [
+    (POINTS, {"points": [{"id": "p1"}], "model": {}}),                # a store of tables
+    ("padspan_ha.capture", {"sessions": []}),                         # a store of one row
+    ("padspan_ha.settings", {"presence_poll_interval_s": 5}),         # the settings store
+])
+async def test_a_store_says_whether_it_was_written_without_a_read_of_its_data(conn, monkeypatch, key, data) -> None:
+    store = Store(conn, key)
+    assert await store.async_written() is False
+    await store.async_save(data)
+
+    def _no_read(connection):
+        raise AssertionError("the check read the store's data")
+
+    monkeypatch.setattr(store._mapper, "read", _no_read)
+    assert await store.async_written() is True and await Store(conn, key).async_written() is True
+    await store.async_remove()
+    assert await store.async_written() is False
+
+
 async def test_data_that_a_store_cannot_use_loads_as_none(conn) -> None:
     store = Store(conn, GUESTS)
     await store.async_save(["a list"])

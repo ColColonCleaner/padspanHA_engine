@@ -45,7 +45,7 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 
 from .const import DATA_MAPS, DATA_MODEL, DATA_SETTINGS, DOMAIN
-from .house3d_store import enabled
+from .engine.padspan_engine.house3d_store import enabled
 from .licence import hass_addon_allowed
 from .ws_house3d import OFF_CODE, OFF_MESSAGE, PRO_MESSAGE
 from . import ai_usage as U
