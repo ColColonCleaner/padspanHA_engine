@@ -4,23 +4,19 @@
 """The Atlas's visitors list (the owner, 2026-12-13: "It's a visitor, maybe list visitors on atlas in the lower
 left corner"): padspan_ha/guests_here, the visitors in the house now and their rooms, from Guests' stays
 (guest_tags.py). Guests off: nobody, and the store is not made. With Enhanced security on, names go only to an
-administrator, as guests_get's do, and anyone else gets nobody, never a refusal."""
+administrator, as guests_get's do, and anyone else gets nobody, never a refusal.
+
+The engine holds the read's body, so tests/engine/test_ws_guests.py holds the read's four cases. This file keeps the
+cases of the Atlas's card."""
 
 from __future__ import annotations
 
-import asyncio
 import json
 import shutil
 import subprocess
 from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import MagicMock
 
 import pytest
-
-from custom_components.padspan_ha import guest_tags as G
-from custom_components.padspan_ha import ws_guests as WG
-from tests.test_guest_tags import T0, _hass, _store
 
 _ROOT = Path(__file__).resolve().parents[1]
 _WWW = _ROOT / "custom_components" / "padspan_ha" / "www" / "padspan-ha"
@@ -29,55 +25,6 @@ _NODE = shutil.which("node")
 
 def _src(rel: str) -> str:
     return (_WWW / rel).read_text(encoding="utf-8")
-
-
-def _ask(h, admin=True):
-    conn = MagicMock()
-    conn.user = SimpleNamespace(is_admin=admin)
-    asyncio.run(WG.ws_guests_here(h, conn, {"id": 7, "type": "padspan_ha/guests_here"}))
-    conn.send_error.assert_not_called()
-    return conn.send_result.call_args.args[1]
-
-
-def _house(**settings):
-    h = _hass(**settings)
-    gs = _store(h)
-    gs.mark("ps_1", "Guest tag 1", ["ble:aa"], "ibeacon", T0)
-    gs.mark("ps_2", "Jennie's phone", ["irk:bb"], "private_ble", T0)
-    gs.mark("ps_3", "Guest tag 3", ["ble:cc"], "ibeacon", T0)
-    zoe = gs.start("ps_1", "zoe", T0, None, {})
-    jen = gs.start("ps_2", "Jennie", T0, None, {})
-    gone = gs.start("ps_3", "Ben", T0, None, {})
-    zoe["live"] = {"present": True, "room": "Kitchen"}
-    jen["live"] = {"present": True, "room": None}
-    gone["live"] = {"present": False, "room": "Den"}
-    return h, gs
-
-
-def test_each_visitor_here_with_their_room_by_name_and_nobody_who_is_out():
-    h, _gs = _house()
-    assert _ask(h) == {"enabled": True, "here": [{"name": "Jennie", "room": None}, {"name": "zoe", "room": "Kitchen"}]}
-
-
-def test_an_ended_stay_is_not_listed():
-    h, gs = _house()
-    jen = next(s for s in gs.active() if s["name"] == "Jennie")
-    gs.end(jen["id"], T0 + 100)
-    assert [v["name"] for v in _ask(h)["here"]] == ["zoe"]
-
-
-def test_guests_off_lists_nobody_and_makes_no_store():
-    h = _hass(on=False)
-    assert _ask(h) == {"enabled": False, "here": []}
-    assert G.DATA_GUESTS not in h.data[G.DOMAIN]
-
-
-def test_guests_here_names_only_an_admin_when_on():
-    h, _gs = _house(enhanced_security=True)
-    assert _ask(h, admin=False) == {"enabled": True, "here": []}
-    assert len(_ask(h, admin=True)["here"]) == 2
-    h2, _ = _house(enhanced_security=False)
-    assert len(_ask(h2, admin=False)["here"]) == 2, "Enhanced security off: every screen, as the Atlas always was"
 
 
 # ── the card on the Atlas (views/atlas_visitors.js), run ─────────────────────────────────────────────────────────

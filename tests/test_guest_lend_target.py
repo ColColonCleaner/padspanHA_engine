@@ -6,6 +6,9 @@
 Every new stay started on "A Home Assistant notification", so the phone had to be picked again for each guest. The
 dialog now starts on the newest stay's target, running or ended, while the list still offers it. RUN by
 tests/js/guest_lend.mjs.
+
+The engine holds the body of the read guests_get, so tests/engine/test_ws_guests.py holds the case of what the dialog
+reads: each kept stay with its own options.
 """
 from __future__ import annotations
 
@@ -13,12 +16,8 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
-from unittest.mock import MagicMock
 
 import pytest
-
-from custom_components.padspan_ha import ws_guests as W
-from tests.test_guest_tags import T0, _hass, _store
 
 _ROOT = Path(__file__).resolve().parents[1]
 _WWW = _ROOT / "custom_components" / "padspan_ha" / "www" / "padspan-ha"
@@ -68,21 +67,3 @@ def test_changing_a_running_stay_keeps_its_target_unless_another_is_picked(run, 
     got = run[case]
     assert got["saves"] == [{"type": "padspan_ha/guest_session_update", "session": "a", "target": target}]
     assert len(got["offered"]) == len(set(got["offered"])), "its own target is listed once"
-
-
-async def test_the_panel_gets_every_stays_target_running_and_ended(monkeypatch):
-    """What the dialog reads: guests_get sends each kept stay with its own options."""
-    h = _hass()
-    gs = _store(h)
-    for pid, target, at in (("ps_1", OTHER, T0), ("ps_2", PIXEL, T0 + 60)):
-        gs.mark(pid, pid, [f"ble:{pid}"], "ibeacon", T0)
-        gs.start(pid, "Sam", at, None, {"notify_target": target})
-    gs.end(next(s["id"] for s in gs.active() if s["pid"] == "ps_2"), T0 + 120)
-
-    async def _none(_h):
-        return []
-    monkeypatch.setattr(W, "_objects", _none)
-    conn = MagicMock()
-    await W.ws_guests_get(h, conn, {"id": 1, "type": "padspan_ha/guests_get"})
-    sessions = conn.send_result.call_args.args[1]["sessions"]
-    assert [(s["pid"], bool(s["ended"]), s["opts"]["notify_target"]) for s in sessions] == [("ps_2", True, PIXEL), ("ps_1", False, OTHER)]

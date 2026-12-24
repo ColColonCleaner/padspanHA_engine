@@ -208,3 +208,72 @@ async def test_a_command_with_a_field_of_a_wrong_kind_fails_the_command_alone(da
         reply = await commands.run(engine, name, data)
         assert (reply.ok, reply.code) == (False, commands.INVALID), (name, data)
     assert list(store.sessions()) == [stay["id"]] and store.sessions()[stay["id"]]["ended"] is None
+
+
+# ── The two reads that the topic `guests` gives (guests_here, guests_get) ────
+# The cases of guests_here came from the legacy file tests/test_atlas_visitors.py, and the case of guests_get from
+# tests/test_guest_lend_target.py. The legacy cases called the websocket handlers with a connection, whose user said
+# whether the reader is an administrator. A case here calls the engine's function, and gives it the role.
+
+T0 = 2_000_000_000.0
+PIXEL, OTHER = "notify.mobile_app_pixel", "notify.mobile_app_other"
+
+
+async def _visited(database, tmp_path, **settings):
+    """Three guest tags with a stay each: one guest in the Kitchen, one here with no room yet, and one who is out."""
+    engine = _engine(database, tmp_path)
+    engine.data[DOMAIN][DATA_SETTINGS].data.update({"guest_retention_days": 30, **settings})
+    gs = await G.async_get_store(engine)
+    gs.mark("ps_1", "Guest tag 1", ["ble:aa"], "ibeacon", T0)
+    gs.mark("ps_2", "Example phone", ["irk:bb"], "private_ble", T0)
+    gs.mark("ps_3", "Guest tag 3", ["ble:cc"], "ibeacon", T0)
+    last = gs.start("ps_1", "visitor z", T0, None, {})
+    first = gs.start("ps_2", "Visitor J", T0, None, {})
+    gone = gs.start("ps_3", "Visitor B", T0, None, {})
+    last["live"] = {"present": True, "room": "Kitchen"}
+    first["live"] = {"present": True, "room": None}
+    gone["live"] = {"present": False, "room": "Den"}
+    return engine, gs
+
+
+async def test_each_visitor_here_with_their_room_by_name_and_nobody_who_is_out(database, tmp_path):
+    engine, _gs = await _visited(database, tmp_path)
+    assert W.guests_here(engine, True) == {"enabled": True, "here": [{"name": "Visitor J", "room": None},
+                                                                  {"name": "visitor z", "room": "Kitchen"}]}
+
+
+async def test_an_ended_stay_is_not_listed(database, tmp_path):
+    engine, gs = await _visited(database, tmp_path)
+    first = next(s for s in gs.active() if s["name"] == "Visitor J")
+    gs.end(first["id"], T0 + 100)
+    assert [v["name"] for v in W.guests_here(engine, True)["here"]] == ["visitor z"]
+
+
+def test_guests_off_lists_nobody_and_makes_no_store(database, tmp_path):
+    engine = _engine(database, tmp_path, on=False)
+    assert W.guests_here(engine, True) == {"enabled": False, "here": []}
+    assert G.DATA_GUESTS not in engine.data[DOMAIN]
+
+
+async def test_guests_here_names_only_an_admin_when_on(database, tmp_path):
+    engine, _gs = await _visited(database, tmp_path, enhanced_security=True)
+    assert W.guests_here(engine, False) == {"enabled": True, "here": []}
+    assert len(W.guests_here(engine, True)["here"]) == 2
+    engine.data[DOMAIN][DATA_SETTINGS].data["enhanced_security"] = False
+    assert len(W.guests_here(engine, False)["here"]) == 2, "Enhanced security off: every screen, as the Atlas always was"
+
+
+async def test_the_panel_gets_every_stays_target_running_and_ended(database, tmp_path, monkeypatch):
+    """What the dialog reads: guests_get sends each kept stay with its own options."""
+    engine = _engine(database, tmp_path)
+    gs = await G.async_get_store(engine)
+    for pid, target, at in (("ps_1", OTHER, T0), ("ps_2", PIXEL, T0 + 60)):
+        gs.mark(pid, pid, [f"ble:{pid}"], "ibeacon", T0)
+        gs.start(pid, "Example Guest", at, None, {"notify_target": target})
+    gs.end(next(s["id"] for s in gs.active() if s["pid"] == "ps_2"), T0 + 120)
+
+    async def _none(_engine):
+        return []
+    monkeypatch.setattr(W, "_objects", _none)
+    sessions = (await W.guests_get(engine))["sessions"]
+    assert [(s["pid"], bool(s["ended"]), s["opts"]["notify_target"]) for s in sessions] == [("ps_2", True, PIXEL), ("ps_1", False, OTHER)]
