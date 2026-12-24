@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .commands import CommandError, command, field_of
+from .command_registry import CommandError, command, field_of
 from .const import DATA_DEVICE_REGISTRY, DATA_OBJECTS, DOMAIN, NOT_LOADED_MESSAGE
 from .context import Engine
 

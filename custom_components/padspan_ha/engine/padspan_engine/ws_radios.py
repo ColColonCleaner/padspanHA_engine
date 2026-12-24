@@ -24,7 +24,7 @@ from typing import Any
 
 from . import clock as dt_util
 from .bluetooth_live import get_bluetooth_live
-from .commands import CommandError, command
+from .command_registry import CommandError, command
 from .const import DATA_ADAPTIVE, DATA_MAPS, DATA_MODEL, DATA_SETTINGS, DOMAIN, NOT_LOADED_MESSAGE, refusal
 from .context import Engine
 from .ha_views import area_registry, device_registry

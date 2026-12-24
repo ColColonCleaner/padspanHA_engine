@@ -19,7 +19,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from .commands import CommandError, command, field_of
+from .command_registry import CommandError, command, field_of
 from .const import DATA_FABRIC, DATA_MODEL, DOMAIN, NOT_LOADED_MESSAGE, refusal
 from .context import Engine
 from .ha_views import area_registry

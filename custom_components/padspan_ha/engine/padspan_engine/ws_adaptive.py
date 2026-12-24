@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .commands import command
+from .command_registry import command
 from .const import DATA_ADAPTIVE, DATA_LOCATION_TRUTH, DOMAIN
 from .context import Engine
 from .quiet_errors import note as _quiet_error

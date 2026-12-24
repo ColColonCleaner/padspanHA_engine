@@ -19,7 +19,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from .commands import CommandError, command, field_of
+from .command_registry import CommandError, command, field_of
 from .const import DATA_DEVICE_REGISTRY, DOMAIN
 from .context import Engine
 from .guest_tags import (async_get_store, enabled, fire, retention_days, session_out, store_if_loaded, tag_state,

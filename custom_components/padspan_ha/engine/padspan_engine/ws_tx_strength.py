@@ -20,7 +20,7 @@ import math
 from typing import Any
 
 from . import tx_strength as txs
-from .commands import CommandError, command, field_of
+from .command_registry import CommandError, command, field_of
 from .const import (DATA_CALIBRATION, DATA_MODEL, DATA_SETTINGS, DEFAULT_PATH_LOSS_EXP, DEFAULT_REF_POWER, DOMAIN,
                     NOT_LOADED_MESSAGE)
 from .context import Engine

@@ -16,7 +16,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from .commands import command, field_of
+from .command_registry import command, field_of
 from .const import (
     DOMAIN,
     VERSION,

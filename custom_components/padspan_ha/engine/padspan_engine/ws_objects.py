@@ -23,7 +23,7 @@ import logging
 from typing import Any
 
 from .beacon_identity import own_address
-from .commands import CommandError, command, field_of
+from .command_registry import CommandError, command, field_of
 from .const import (DATA_DEVICE_REGISTRY, DATA_OBJECT_HISTORY, DATA_OBJECTS, DATA_SETTINGS, DOMAIN, NOT_LOADED_MESSAGE,
                     OBJECT_HISTORY_STORE_KEY)
 from .context import Engine

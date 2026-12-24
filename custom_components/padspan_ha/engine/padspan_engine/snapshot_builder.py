@@ -46,7 +46,7 @@ from .util import ha_device_config_entries, ha_devices
 from .ws_common import RadioDeviceIndex, radio_display, _ALL_ADDR_CAP, _DATA_SNAPSHOT_CACHE, _DATA_SNAPSHOT_CACHE_LOCK, _DEFAULT_IBEACON_UUIDS, _SNAPSHOT_CACHE_TTL_S, _XREF_ADDR_SAMPLE, _capped_mac_history, _is_rpa_addr, _object_history_ttl_s
 from .quiet_errors import note as _quiet_error
 from . import clock as dt_util
-from .commands import command
+from .command_registry import command
 from .context import Engine
 from .ha_views import EntityState as State, area_registry, device_registry, entity_registry
 from .storage.stored import Store

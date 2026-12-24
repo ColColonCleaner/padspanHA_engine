@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .commands import command
+from .command_registry import command
 from .const import DOMAIN
 from .context import Engine
 

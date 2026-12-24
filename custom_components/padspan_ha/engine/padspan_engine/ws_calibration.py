@@ -28,7 +28,7 @@ from typing import Any
 from .backups import _auto_backup
 from .ble_enrichment import with_model_maker as _with_model_maker
 from .calibration_store import CalibrationStore
-from .commands import CommandError, command, field_of
+from .command_registry import CommandError, command, field_of
 from .const import CALIBRATION_STORE_KEY, DATA_CALIBRATION, DATA_MAPS, DATA_MODEL, DATA_SETTINGS, DOMAIN, NOT_LOADED_MESSAGE
 from .context import Engine
 from .quiet_errors import note as _quiet_error

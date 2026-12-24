@@ -28,7 +28,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from .commands import command, field_of
+from .command_registry import command, field_of
 from .const import DATA_FABRIC, DATA_MAPS, DATA_MODEL, DOMAIN
 from .context import Engine
 from .presence_rules import is_outdoor_floor

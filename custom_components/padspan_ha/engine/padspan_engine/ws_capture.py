@@ -15,7 +15,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from .commands import CommandError, command, field_of
+from .command_registry import CommandError, command, field_of
 from .const import DATA_CAPTURE, DATA_MODEL, DATA_SETTINGS, DOMAIN, NOT_LOADED_MESSAGE
 from .context import Engine
 
