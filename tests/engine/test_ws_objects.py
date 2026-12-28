@@ -14,33 +14,30 @@ byte of the legacy one where the case's rule reads it, such as a Find My tag's s
 """
 from __future__ import annotations
 
-import asyncio
 import time
 from types import SimpleNamespace
 
 import pytest
 
 from padspan_engine import beacon_identity as BI
-from padspan_engine.alert_rules import AlertRules
 from padspan_engine import commands
 from padspan_engine import findmy as F
 from padspan_engine import label_follow as LF
 from padspan_engine import snapshot_builder as SB
 from padspan_engine import ws_objects as W
-from padspan_engine.const import (DATA_ALERTS, DATA_DEVICE_REGISTRY, DATA_FABRIC, DATA_MODEL, DATA_OBJECT_HISTORY,
-                                  DATA_OBJECTS, DATA_SETTINGS, DOMAIN, FINDMY_STORE_KEY, LABEL_LINKS_STORE_KEY,
-                                  NOT_LOADED_MESSAGE, OBJECT_HISTORY_STORE_KEY)
+from padspan_engine.const import (DATA_DEVICE_REGISTRY, DATA_OBJECT_HISTORY, DATA_OBJECTS, DATA_SETTINGS, DOMAIN,
+                                  FINDMY_STORE_KEY, LABEL_LINKS_STORE_KEY, NOT_LOADED_MESSAGE, OBJECT_HISTORY_STORE_KEY)
 from padspan_engine.context import Engine
 from padspan_engine.contract import messages
 from padspan_engine.device_registry import DeviceRegistry
 from padspan_engine.object_store import ObjectStore
-from padspan_engine.private_ble_resolver import PrivateBLEResolver
-from padspan_engine.settings_store import DEFAULT_SETTINGS, SettingsStore
+from padspan_engine.settings_store import SettingsStore
 from padspan_engine.storage import db, stored
 from padspan_engine.util import ha_devices
 from padspan_engine.ws_common import _DATA_SNAPSHOT_CACHE
 from tests.engine import test_findmy as FM
 from tests.engine import test_findmy_snapshot as FS
+from tests.engine.shared_beacons_house import FACTORY, POLL, Air, House
 
 KEYS = "02:00:00:5A:5A:71"
 BAG = "02:00:00:5A:5A:72"
@@ -510,126 +507,31 @@ async def test_clearing_an_empty_history_removes_nothing(database, tmp_path):
 
 # ── a pack of beacons through the real snapshot build, from tests/test_shared_beacons.py ──
 #
-# The legacy file's House, on the engine: the real store of labels and the real registry on the engine's database,
-# and the engine's snapshot build, poll by poll. Each address keeps the legacy first byte 0x48: a maker's prefix that
-# also looks like a private address (top bits 01).
+# The house of tests/engine/shared_beacons_house.py: the real store of labels and the real registry on the engine's
+# database, and the engine's snapshot build, poll by poll. Each address keeps the legacy first byte 0x48: a maker's
+# prefix that also looks like a private address (top bits 01).
 
-PACK_T0 = 1_800_000_000.0
-POLL = 5.0
-FACTORY = "e2c56db5-dffb-48d2-b060-d0f5a71096e0"        # a maker's default, shared by many beacons
 OWN = "0a1b2c3d-0000-4000-8000-00000000beef"            # a beacon's own
 PACK_ID = f"ibeacon:{FACTORY}:5:6"
 PA, PB, PC = (f"48:00:00:5A:5A:0{i}" for i in range(1, 4))
-ROOMS = {"kit": "Kitchen", "off": "Office", "hall": "Hall", "bed": "Bedroom"}
 AT = {PA: {"kit": -50, "hall": -80}, PB: {"off": -52, "hall": -78}, PC: {"hall": -55, "kit": -82}}
 PROVEN_BY = 700.0       # seconds: ten minutes of both being heard, and a little
-# An Eddystone-UID frame, the same from every beacon of the pack.
-_UID_FRAME = " ".join(["0x00", "0xE8"] + ["0x41"] * 10 + ["0x42"] * 6)
 
 
-def _ib(uuid: str, major: int, minor: int, tx: int = -59) -> str:
-    raw = bytes([2, 0x15]) + bytes.fromhex(uuid.replace("-", "")) + major.to_bytes(2, "big") + minor.to_bytes(2, "big")
-    return " ".join(f"0x{b:02X}" for b in raw + tx.to_bytes(1, "big", signed=True))
-
-
-class _Air:
-    """Who sends what, and when: `period` seconds apart from `on` until `off`."""
-
-    def __init__(self) -> None:
-        self.senders: list[dict] = []
-
-    def add(self, mac, at, ident=(FACTORY, 5, 6), *, on=0.0, off=1e12, period=1.0, said=None, name="", eddystone_first=0.0):
-        self.senders.append({"mac": mac, "at": at, "ident": ident, "on": on, "off": off, "period": period,
-                             "said": said, "name": name, "eddy": eddystone_first})
-        return self.senders[-1]
-
-    def adverts(self, t: float) -> list[dict]:
-        out = []
-        for s in self.senders:
-            last_t = min(t, s["off"])
-            if last_t < s["on"]:
-                continue
-            age = t - (s["on"] + ((last_t - s["on"]) // s["period"]) * s["period"])
-            if age > 14400:
-                continue
-            sent_id = t - s["on"] >= s["eddy"]
-            for source, rssi in s["at"].items():
-                out.append({"address": s["mac"], "source": source, "rssi": rssi, "age_s": age, "name": s["name"],
-                            "manufacturer_data": {"76": _ib(*s["ident"])} if sent_id and s["ident"] else {},
-                            "service_data": {} if sent_id else {"0000feaa-0000-1000-8000-00805f9b34fb": _UID_FRAME},
-                            "service_uuids": [], "connectable": False, "address_type": s["said"]})
-        newest: dict = {}       # one row for each address and receiver, as Home Assistant keeps them
-        for a in sorted(out, key=lambda a: a["age_s"]):
-            newest.setdefault((a["address"], a["source"]), a)
-        return list(newest.values())
-
-
-class _PackHouse:
-    """The engine with its stores loaded from its database, and a snapshot build at each poll."""
+class _PackHouse(House):
+    """The house of tests/engine/shared_beacons_house.py, with its labels set through the store of labels, its
+    registry's devices set in memory, and the panel's own label commands."""
 
     def __init__(self, monkeypatch, database, data_dir, *, labels=None, registry=None) -> None:
-        self.air, self.t = _Air(), 0.0
-        monkeypatch.setattr(time, "time", lambda: PACK_T0 + self.t)
-        monkeypatch.setattr(time, "monotonic", lambda: 1000.0 + self.t)
-        self.monkeypatch, self.loop = monkeypatch, asyncio.new_event_loop()
-        engine = self.engine = Engine(database=database, data_dir=data_dir)
-        labels_store, registry_store = ObjectStore(engine), DeviceRegistry(engine)
-        for store in (labels_store, registry_store):
-            self.loop.run_until_complete(store.async_load())
+        super().__init__(monkeypatch, database, data_dir)
+        labels_store, registry_store = (self.engine.data[DOMAIN][name] for name in (DATA_OBJECTS, DATA_DEVICE_REGISTRY))
         for key, label in (labels or {}).items():
             self.loop.run_until_complete(labels_store.async_set(key, label))
         if registry:
             registry_store._devices.update(registry)
             registry_store._rebuild_index()
-        settings = SimpleNamespace(data={**DEFAULT_SETTINGS, "mac_rotation_bridging": True, "followed_addrs": []})
-        settings.get = lambda k, d=None: settings.data.get(k, d)
-
-        async def _set(**kw):
-            settings.data = {**settings.data, **kw}
-        settings.async_set = _set
-        pins: dict = {}
-        model = SimpleNamespace(beacon_positions_m=lambda: dict(pins))
-
-        async def _pin(key, x_m, y_m, floor_id, room="", kind="", label="", map_id=None, **_kw):
-            pins[key] = {"x_m": x_m, "y_m": y_m, "floor_id": floor_id, "room": room, "kind": kind, "label": label}
-
-        async def _unpin(key):
-            pins.pop(key, None)
-        model.async_set_beacon_position_m, model.async_remove_beacon_position_m = _pin, _unpin
-        engine.data[DOMAIN] = {DATA_SETTINGS: settings, DATA_OBJECTS: labels_store, DATA_DEVICE_REGISTRY: registry_store,
-                               DATA_FABRIC: SimpleNamespace(data={"beacon_positions_m": pins}), DATA_MODEL: model,
-                               DATA_ALERTS: AlertRules()}
-        resolver = PrivateBLEResolver(engine)
-
-        async def _res(_e):
-            return resolver
-        bl = SimpleNamespace(
-            known_type=lambda _a: None,
-            get_snapshot=lambda max_ads=5000, max_age_s=14400: {
-                "radios": [{"source": s, "name": s, "area_name": r} for s, r in ROOMS.items()],
-                "advertisements": sorted((r for r in self.air.adverts(self.t) if r["age_s"] <= max_age_s),
-                                         key=lambda r: r["age_s"]),
-                "diag": {"ok": True, "errors": []}})
-        monkeypatch.setattr(SB, "get_bluetooth_live", lambda _e: bl)
-        monkeypatch.setattr(SB, "_get_ble_resolver", _res)
 
     labels = property(lambda self: self.engine.data[DOMAIN][DATA_OBJECTS].all())
-    settings = property(lambda self: self.engine.data[DOMAIN][DATA_SETTINGS].data)
-
-    def at(self, t: float) -> dict:
-        """One poll at `t` seconds: {object key: object}."""
-        self.t = t
-        snap = self.loop.run_until_complete(SB._build_live_snapshot(self.engine))
-        diag = snap["objects"]["summary"]["resolver"]
-        assert not diag["errors"], diag["errors"]
-        return {o["key"]: o for o in snap["objects"]["list"]}
-
-    def run(self, start: float, end: float, step: float = POLL) -> dict:
-        t, objs = start, {}
-        while t <= end:
-            objs = self.at(t)
-            t += step
-        return objs
 
     def label(self, address: str, label: str | None) -> None:
         """The panel's own command: name a device, or (None) take its name away. No address resolves to an IRK."""
@@ -657,7 +559,7 @@ def _of(objs: dict, ident: str = PACK_ID) -> dict:
     return {k: o for k, o in objs.items() if k == ident or k.startswith(ident + ":")}
 
 
-def _pack(air: _Air, macs, ident=(FACTORY, 5, 6), **kw) -> None:
+def _pack(air: Air, macs, ident=(FACTORY, 5, 6), **kw) -> None:
     for i, m in enumerate(macs):
         air.add(m, AT[m], ident, on=i * 0.13, **kw)
 
