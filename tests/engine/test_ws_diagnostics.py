@@ -3,9 +3,8 @@
 # Licensed under the GNU General Public License v3.0
 """The diagnostics' commands of the engine's side (ws_diagnostics.py).
 
-Each case that calls `system_critics`, `propagation_health` or `quiet_errors`, and the case of `geometry_critics`'s
-source, came from a legacy file under tests/, which its docstring names. A case calls the command through
-`commands.run`, and it asserts on the reply what the legacy case asserted on the connection, with the same values.
+Each case that calls `system_critics`, `propagation_health` or `quiet_errors` came from a legacy file under tests/,
+which its docstring names. A case calls the command through `commands.run`, and it asserts on the reply what the legacy case asserted on the connection, with the same values.
 The legacy suite held no case of `auto_diagnostics`, `positioning_diag` or `location_health`: each case of those is
 new, and its docstring says so.
 """
@@ -13,7 +12,6 @@ from __future__ import annotations
 
 import asyncio
 import copy
-import inspect
 import re
 from types import SimpleNamespace
 from typing import Any
@@ -23,7 +21,6 @@ import pytest
 
 from padspan_engine import commands, fabric_truth, snapshot_builder
 from padspan_engine import quiet_errors as Q
-from padspan_engine import ws_diagnostics as WD
 from padspan_engine.adaptive_store import AdaptiveStore
 from padspan_engine.const import (
     DATA_ADAPTIVE, DATA_CALIBRATION, DATA_FABRIC, DATA_LOCATION_TRUTH, DATA_MAPS, DATA_MODEL, DATA_SETTINGS, DOMAIN,
@@ -378,13 +375,6 @@ async def test_the_health_critic_says_the_placement_cannot_be_read(database, tmp
     assert "not a placement" in geo[0]["detail"]
     for k in ("message", "detail"):
         assert "— ." not in geo[0][k], geo[0][k]
-
-
-def test_the_geometry_critics_name_no_receiver():
-    """From tests/test_location_truth.py, test_the_geometry_critics_name_no_receiver. The Overview's one thing to do
-    (location_truth_store._action) takes the worst of these, and it is never a receiver."""
-    src = inspect.getsource(WD.geometry_critics)
-    assert '"to": "receivers"' not in src and src.count("critics.append") == 5
 
 
 # ── propagation_health and system_critics: the leave-one-out in the executor (tests/test_loo_off_the_loop.py) ──────

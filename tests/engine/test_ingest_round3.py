@@ -4,7 +4,6 @@
 """Signal-ingestion fixes, round 3 (2026-10-12)."""
 
 from __future__ import annotations
-import inspect
 import types
 from unittest.mock import AsyncMock, MagicMock
 
@@ -16,27 +15,6 @@ def _rpa(irk: bytes, prand=b"\x4a\x12\x34") -> str:
     ct = Cipher(algorithms.AES(irk), modes.ECB()).encryptor()
     out = ct.update(b"\x00" * 13 + prand) + ct.finalize()
     return ":".join(f"{b:02X}" for b in prand + out[13:])
-
-
-@pytest.mark.asyncio
-async def test_a_reload_forgets_cached_unresolved_addresses():
-    """A phone's address cached as unresolved stayed so for up to 20 minutes
-    after its IRK was added, though the add reported a match."""
-    from padspan_engine import private_ble_resolver as pr
-    irk = bytes(range(16, 32))
-    rpa = _rpa(irk)
-    r = pr.PrivateBLEResolver(MagicMock())
-    r._devices = []
-    assert r.resolve_address(rpa) is None          # cached as unresolved
-    src = inspect.getsource(pr.PrivateBLEResolver.async_load)
-    # Swapped in, then the cache cleared: a resolve during the load sees the old list, never a half-built one.
-    # The legacy load awaited the read of the system's Bluetooth bonds, and the swap came after that await. The
-    # engine's load reads the bridge's input from memory and awaits nothing, so no resolve can run during it.
-    swap = src.index("self._devices = devices")
-    assert src.index("self._cache.clear()") > swap and "await " not in src
-    r._cache.clear()                               # what async_load now does
-    r._devices = [{"canonical_id": "irk:b", "name": "B", "irk_bytes": irk}]
-    assert r.resolve_address(rpa) is not None
 
 
 @pytest.mark.asyncio

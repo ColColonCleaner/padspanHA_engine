@@ -6,8 +6,7 @@
 test_ws_maps_scan_create.py, with the house and the helpers that both files use.
 
 Four cases came from the legacy file tests/test_scale_nudge.py, on the same legacy house as the first file. The
-legacy case of a scan's places on its picture read the text of the legacy maps_store.py. Its port reads the engine's
-maps_store.py, where the store is now. The legacy case of the scan's furniture moved a plan in the model store's
+port of the case of a scan's places on its picture runs each change of the picture in the engine's maps store. The legacy case of the scan's furniture moved a plan in the model store's
 data, and its port moves it in the engine's model store the same way.
 
 One case came from the legacy file tests/test_telemetry_optin_features.py. The legacy case counted each event in
@@ -37,8 +36,6 @@ from tests.engine.test_plan_file_import import DXF_HOUSE, EFP, _dxf, _ln, _lw, _
 from tests.engine.test_roomplan_import import _bytes, _floor, _room, _usdz
 from tests.engine.test_ws_maps_scan_create import b64, rooms_are, scan, scan_house
 from tests.engine.ws_maps_commands import counting, house, maps, model, opened  # noqa: F401
-
-_MAPS_STORE_FILE = WM.__file__.replace("ws_maps.py", "maps_store.py")
 
 
 # ═══ tests/test_scale_nudge.py ═══════════════════════════════════════════════
@@ -91,13 +88,19 @@ async def test_a_scans_places_on_its_picture_go_when_the_picture_is_changed_and_
     MS._scan_stale(m)  # noqa: SLF001
     assert m["scan"] == {"heights_m": [2.5]}
     MS._scan_stale({"id": "p"})                                           # a plan that is no scan: nothing to do  # noqa: SLF001
-    with open(_MAPS_STORE_FILE, encoding="utf-8") as fh:
-        src = fh.read()
-    for fn in ("async_replace_image", "async_extend_canvas", "async_revert_extend"):
-        body = src[src.index(f"async def {fn}"):]
-        end = body.find("    async def ", 10)
-        assert "_scan_stale(m)" in (body[:end] if end > 0 else body), fn
     ms, mdl = scan_house(house)
+    # A new picture, an extension and its undo, each on a plan that holds the places of a scan.
+    plan = (await scan(house, floor_id="main", file_base64=b64(_bytes(_room(0.0, 0.0, 4.0, 3.0)))))["map"]
+    places = {k: plan["scan"][k] for k in ("furniture", "rooms", "corners")}
+    assert all(places.values()), "the scan holds each kind of place"
+    png, w, h = MS.blank_plan_png(2.0, 2.0)
+    for change in (lambda: ms.async_replace_image(plan["id"], base64.b64encode(png).decode(), w, h),
+                   lambda: ms.async_extend_canvas(plan["id"], 0.2, 0.0, 0.0, 0.0, model_store=mdl),
+                   lambda: ms.async_revert_extend(plan["id"], model_store=mdl)):
+        ms.get_map(plan["id"])["scan"].update(json.loads(json.dumps(places)))
+        assert await change() is not None
+        kept = ms.get_map(plan["id"])["scan"]
+        assert not set(places) & set(kept) and kept["heights_m"] == [2.5], kept
     far = _room(0.0, 0.0, 4.0, 3.0)
     far["walls"][0]["transform"][12] = 1e9                                # one wall a million kilometres off
     n = len(ms.list_maps())

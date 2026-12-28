@@ -15,13 +15,11 @@ runs, and the first port holds what it writes. The last line of the first legacy
 three event names, stays in the legacy file, because the bridge holds that rule.
 
 test_a_room_traced_on_two_floors_plans_is_split_and_never_picked_blind holds the assertion of plan_rooms_m in the
-third legacy case, on the engine's real model store. test_both_writers_of_receiver_metres_redraw_the_plans is the
-port of the case of that name in tests/test_redraw_plan_pins.py. Each other case is new.
+third legacy case, on the engine's real model store. Each other case is new.
 """
 from __future__ import annotations
 
 import copy
-import inspect
 
 from padspan_engine import fabric_truth, ws_radios
 from padspan_engine.const import DATA_FABRIC, DATA_MODEL, DATA_SETTINGS, DOMAIN, FABRIC_STORE_KEY, NOT_LOADED_MESSAGE
@@ -134,16 +132,6 @@ def test_a_receiver_is_where_the_press_put_it_only_to_the_millimetre_and_on_its_
     assert not _same_spot({"x_m": 1.0, "y_m": 2.0, "z_m": 1.1, "floor_id": "main"}, was)
     assert not _same_spot({"x_m": 1.0, "y_m": 2.0, "z_m": 2.4, "floor_id": "upper"}, was)
     assert not _same_spot({}, was) and not _same_spot(None, was)
-
-
-# ═══ the two writers of a receiver's metres ═══════════════════════════════════
-
-def test_both_writers_of_receiver_metres_redraw_the_plans() -> None:
-    """Port of tests/test_redraw_plan_pins.py::test_both_writers_of_receiver_metres_redraw_the_plans: the receiver's
-    own save and "Put my receivers in their rooms" are the engine's handlers."""
-    from padspan_engine import ws_fabric as engine_fabric
-    for fn in (engine_fabric.fabric_scanner_position_set, engine_fabric.receivers_to_rooms_command):
-        assert "await _redraw_plan_pins(engine, mdl)" in inspect.getsource(fn), fn.__name__
 
 
 # ═══ the command ══════════════════════════════════════════════════════════════

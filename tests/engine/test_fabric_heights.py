@@ -27,7 +27,13 @@ from __future__ import annotations
 
 import asyncio
 from unittest.mock import AsyncMock, MagicMock
+
+from padspan_engine.const import DATA_MODEL, DOMAIN
+from padspan_engine.context import Engine
 from padspan_engine.fabric_store import FabricStore, device_height
+from padspan_engine.model_store import ModelStore
+from padspan_engine.storage import db
+from padspan_engine.ws_model import model_get
 
 
 def _fab() -> FabricStore:
@@ -61,8 +67,22 @@ def test_the_fabric_never_keeps_a_stray_value_as_a_height() -> None:
     assert "z_m" not in fab.beacon_positions_m()["ble:1"] and fab.beacon_heights_m() == {"ble:1": None}
 
 
-def test_model_get_hands_over_the_heights_out_of_date() -> None:
-    import inspect
-
-    from padspan_engine import ws_model
-    assert '"light_heights_gone": mdl.light_heights_gone() if mdl else [],' in inspect.getsource(ws_model.model_get)
+def test_model_get_hands_over_the_heights_out_of_date(tmp_path) -> None:
+    """A placement removed with its height decided is in the list. With no model store the list is empty."""
+    fab = _fab()
+    _run(fab.async_spatial_update(set_lights={
+        "light.den": {"x_m": 1.0, "y_m": 2.0, "floor_id": "main", "z_m": 2.1},
+        "light.hall": {"x_m": 3.0, "y_m": 2.0, "floor_id": "main", "z_m": 2.4}}))
+    mdl = ModelStore.__new__(ModelStore)
+    mdl.engine, mdl.data, mdl.fabric = MagicMock(), {}, fab
+    connection = db.open_database(tmp_path / "data" / db.DATABASE_NAME)
+    try:
+        engine = Engine(database=connection, data_dir=tmp_path / "data")
+        engine.data[DOMAIN] = {DATA_MODEL: mdl}
+        assert model_get(engine)["light_heights_gone"] == []
+        _run(fab.async_spatial_update(remove_lights=["light.den"]))
+        assert model_get(engine)["light_heights_gone"] == ["light.den"]
+        engine.data[DOMAIN] = {}
+        assert model_get(engine)["light_heights_gone"] == []
+    finally:
+        connection.close()

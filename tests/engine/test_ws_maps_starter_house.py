@@ -14,20 +14,16 @@ reads the keys of the saved stores (`saves`).
 """
 from __future__ import annotations
 
-import inspect
 import json
-from pathlib import Path
 
-from padspan_engine import commands
 from padspan_engine import starter_house as S
 from padspan_engine.const import CALIBRATION_STORE_KEY, DATA_FABRIC, DOMAIN, NOT_LOADED_MESSAGE
 from padspan_engine.ha_views import apply_input
+from padspan_engine.licence import has_key, hass_tier
 
 from tests.engine.ws_maps_commands import (STARTER_HOUSE, call, calibration, counting, fabric, house, make_house,  # noqa: F401
                                            maps, model, opened, put_map, saves)
 
-_ROOT = Path(__file__).resolve().parents[2]
-_LEGACY = _ROOT / "custom_components" / "padspan_ha"
 FLOORS = [{"id": "ground", "name": "Ground floor", "level": 0}, {"id": "upper", "name": "Upstairs", "level": 1},
           {"id": "__outside__", "name": "Outside", "level": None}]
 AREAS = [{"id": "a_k", "name": "Kitchen", "floor_id": "ground"}, {"id": "a_l", "name": "Living room", "floor_id": "ground"},
@@ -194,12 +190,14 @@ async def test_a_house_with_no_fabric_store_is_refused_as_not_ready(house) -> No
     assert out == {"error": "not_ready", "message": NOT_LOADED_MESSAGE} and maps(house).data.get("maps", []) == []
 
 
-def test_the_command_is_an_administrators_and_free() -> None:
-    """Port of tests/test_starter_house.py::test_the_command_is_an_administrators_and_free. The access rule and the
-    registration stay in the legacy files, and the body that makes the plans is the engine's."""
-    src = (_LEGACY / "ws_maps.py").read_text(encoding="utf-8")
-    part = src[src.index('"type": "padspan_ha/maps_starter_house"'):src.index("async def ws_maps_starter_house")]
-    assert "@websocket_api.require_admin" in part
-    body = inspect.getsource(commands.COMMANDS[STARTER_HOUSE])
-    assert "tier" not in body and "licen" not in body, "plan creation is free"
-    assert "async_register_command(hass, ws_maps_starter_house)" in (_LEGACY / "websocket.py").read_text(encoding="utf-8")
+async def test_a_house_with_no_licence_gets_its_rough_house(opened, tmp_path) -> None:
+    """Port of the engine's part of tests/test_starter_house.py::test_the_command_is_an_administrators_and_free. The
+    command makes the plans and the rooms on an install with no key. The access rule and the registration are the
+    bridge's."""
+    free = await make_house(opened, tmp_path, "free")
+    _house(free)
+    assert has_key(free) is not True and hass_tier(free) == "free"
+    out = await call(free, STARTER_HOUSE)
+    assert out["ok"] is True and sorted(out["rooms"]) == ["Bathroom", "Bedroom", "Garage", "Hall", "Kitchen", "Living room"]
+    assert {m["floor_id"] for m in maps(free).data["maps"]} == {"ground", "upper"}
+    assert set(fabric(free).rooms_flat()) == set(out["rooms"])

@@ -5,12 +5,12 @@
 
 A handler that catches everything and carries on says so in one line, so the
 ones that really fire can be found. This file holds the rules that read the
-source:
+source, and one rule that runs the functions of the hot path:
 
 - the helper imports nothing of PadSpan or of Home Assistant;
 - the source: every site name is a fixed word, used once, and listed in SITES;
-- the hot path: the poll, the smoothing and the advertisement callback count
-  with a dict increment and nothing else;
+- the hot path, by a run: a fault in the poll, the smoothing or the
+  advertisement callback adds one to its count and keeps nothing else;
 - the ratchet: no new catch-all that discards its error without counting it.
 
 Each case came from the legacy file tests/test_quiet_errors.py, which scanned the integration's folder. The scan here
@@ -21,11 +21,18 @@ package. A handler that moved into the engine package stays under each rule.
 from __future__ import annotations
 
 import ast
+import logging
 import re
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+import pytest
 
 from padspan_engine import bluetooth_live, presence_coordinator
 from padspan_engine import quiet_errors as Q
+from padspan_engine.const import DATA_SETTINGS, DOMAIN
 from tests import product_source
+from tests.engine.test_poll_room_and_presence_fixes import _House
 
 _SITE_RE = re.compile(r"[a-z][a-z0-9_]*:[a-z0-9_]+")
 _LOUD = {"warning", "warn", "error", "exception", "critical"}
@@ -132,31 +139,55 @@ def test_the_listed_sites_are_exactly_the_ones_in_the_source():
 
 # ── the hot path ─────────────────────────────────────────────────────────────
 
-_HOT = {
-    "presence_coordinator.py": ("_async_poll", "_smooth_room"),
-    "bluetooth_live.py": ("_on_adv", "_service_info_to_record"),
-}
+class _BrokenAdvert:
+    """An advertisement whose source cannot be read."""
+
+    address = "02:00:00:5A:5A:01"
+
+    @property
+    def source(self):
+        raise RuntimeError("a made-up fault")
 
 
-def test_the_hot_path_counts_with_a_dict_increment_and_nothing_else():
-    for fname, funcs in _HOT.items():
-        seen = set()
-        for path in product_source.module_files(fname):
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-            for fn in ast.walk(tree):
-                if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) and fn.name in funcs:
-                    seen.add(fn.name)
-                    lines = [n for n in ast.walk(fn) if _site_of(n) is not None]
-                    assert lines, f"{fname} {fn.name}: no counting line found"
-                    for n in lines:
-                        assert isinstance(n, ast.AugAssign) and isinstance(n.op, ast.Add) \
-                            and isinstance(n.value, ast.Constant) and n.value.value == 1, \
-                            f"{fname}:{n.lineno}: in {fn.name} the count is `_QUIET_COUNTS[site] += 1` and nothing else"
-        assert seen == set(funcs), f"{fname}: not found: {sorted(set(funcs) - seen)}"
-    assert bluetooth_live._QUIET_COUNTS is Q.COUNTS and presence_coordinator._QUIET_COUNTS is Q.COUNTS
-    before = Q.COUNTS.get("presence:poll_interval", 0)
-    Q.COUNTS["presence:poll_interval"] += 1          # a name never counted before must not raise
-    assert Q.COUNTS["presence:poll_interval"] == before + 1
+def _poll_with_a_fault() -> None:
+    house = _House()
+    try:
+        house.coord.engine.data[DOMAIN][DATA_SETTINGS].data["presence_poll_interval_s"] = "no number"
+        house.poll({})
+    finally:
+        house.close()
+
+
+def _smooth_with_a_fault() -> None:
+    engine = MagicMock()
+    engine.data = {DOMAIN: {DATA_SETTINGS: SimpleNamespace(data={"kalman_q": "no number"})}}
+    coord = presence_coordinator.PresenceCoordinator(engine)
+    coord._pending_room_changes = []
+    coord._smooth_room("k", "k", {"k": {"den_radio": -60.0}}, {"den_radio": "Den"})
+
+
+def _advert_with_a_fault() -> None:
+    bluetooth_live.BluetoothLive(MagicMock())._on_adv(_BrokenAdvert())
+
+
+def _record_with_a_fault() -> None:
+    record = bluetooth_live._service_info_to_record(SimpleNamespace(
+        address="02:00:00:5A:5A:01", source="den_radio", rssi=-60, manufacturer_data=7))
+    assert record["address"] == "02:00:00:5A:5A:01" and record["manufacturer_data"] == {}
+
+
+@pytest.mark.parametrize("site, run", [
+    ("presence:poll_interval", _poll_with_a_fault), ("presence:smooth_kalman_settings", _smooth_with_a_fault),
+    ("ble:on_adv", _advert_with_a_fault), ("ble:record_manufacturer", _record_with_a_fault)])
+def test_a_fault_on_the_hot_path_adds_one_to_its_count_and_nothing_else(site, run, caplog):
+    """The poll, the smoothing, the advertisement callback and its record each go on after a fault. The helper `note`
+    also keeps the error's text and its time, which costs more. On the hot path only the count changes."""
+    assert site not in Q.COUNTS, "a name never counted before must not raise"
+    with caplog.at_level(logging.INFO):
+        run()
+    kept = {row["site"]: row for row in Q.listing()}
+    assert kept[site] == {"site": site, "count": 1, "type": "", "text": "", "at": None}
+    assert [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING] == []
 
 
 # ── the ratchet ──────────────────────────────────────────────────────────────

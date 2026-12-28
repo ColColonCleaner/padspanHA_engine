@@ -104,12 +104,24 @@ def test_a_raise_survives_a_room_meta_save_that_leaves_it_out() -> None:
 
 # ═══ the house model's read hands it over (ws_model.model_get) ══════════════
 
-def test_model_get_sends_room_meta_whole() -> None:
-    import inspect
-
-    from padspan_engine import ws_model
-    src = inspect.getsource(ws_model.model_get)
-    assert "room_meta = mdl.room_meta() if mdl else {}" in src and '"room_meta": room_meta' in src
+def test_model_get_sends_room_meta_whole(tmp_path) -> None:
+    """Each room's record goes out with each of its fields. With no model store the read gives no room."""
+    from padspan_engine.const import DATA_MODEL, DOMAIN
+    from padspan_engine.context import Engine
+    from padspan_engine.storage import db
+    from padspan_engine.ws_model import model_get
+    mdl = _mdl()
+    kitchen = {"floor_id": "g", "color": "#112233", "height_m": 5.6, "floor_raise_m": 0.75, "surface": "pavers_2ft", "space": "covered"}
+    mdl.data["room_meta"] = {"Kitchen": dict(kitchen), "Living": {"floor_id": "g", "color": "#aabbcc"}}
+    connection = db.open_database(tmp_path / "data" / db.DATABASE_NAME)
+    try:
+        engine = Engine(database=connection, data_dir=tmp_path / "data")
+        engine.data[DOMAIN] = {DATA_MODEL: mdl}
+        assert model_get(engine)["room_meta"] == {"Kitchen": kitchen, "Living": {"floor_id": "g", "color": "#aabbcc"}}
+        engine.data[DOMAIN] = {}
+        assert model_get(engine)["room_meta"] == {}
+    finally:
+        connection.close()
 
 
 # ═══ model_update, the engine's command (ws_model.py) ════════════════════════

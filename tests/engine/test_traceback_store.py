@@ -53,27 +53,37 @@ def _obj(key: str = "ble:AA:BB", room: str = "Office") -> dict[str, Any]:
     return {"key": key, "room": room, "identified": True, "rssi": -60}
 
 
-def test_history_records_metres_not_photo_fractions() -> None:
+def test_a_recorded_frame_holds_a_place_in_metres_and_no_fraction_and_no_map(database, tmp_path) -> None:
     """Replaying yesterday must not depend on where a photo hangs today.
 
     History used to store the k-NN answer in whichever map's fraction space
     it came from, plus that map's id — so re-placing the photo silently moved
     the past. Metres mean the same thing on every future startup.
     """
-    import inspect
-
-    from padspan_engine import traceback_store
-
-    src = inspect.getsource(traceback_store)
-    assert 'entry["x_m"]' in src and 'entry["y_m"]' in src
-    assert 'o.get("x_frac")' not in src
-    assert 'entry["m"] = str(knn_map)' not in src
+    tb = _make_store(database, tmp_path)
+    on_a_photo = {"x_frac": 0.25, "y_frac": 0.75, "knn_x_frac": 0.25, "knn_y_frac": 0.75, "map_id": "plan_1", "knn_map_id": "plan_1"}
+    tb.record_frame([{**_obj(key="ble:PHONE", room="Den"), **on_a_photo, "x_m": 1.23456, "y_m": 2.0, "floor_id": "main"},
+                     {**_obj(key="ble:KEYS", room="Hall"), **on_a_photo}])
+    assert tb.frames[-1]["o"] == [{"k": "ble:PHONE", "r": "Den", "x_m": 1.235, "y_m": 2.0, "f": "main", "rssi": -60},
+                                  {"k": "ble:KEYS", "r": "Hall", "rssi": -60}]
 
 
-def test_both_passes_of_a_replay_share_one_retention_floor() -> None:
-    import inspect
-    src = inspect.getsource(TracebackStore._get_frames_sync)
-    assert "start = max(start, time.time() - MAX_AGE_S)" in src
+async def test_a_replay_counts_and_gives_the_same_frames_of_the_last_week_while_the_clock_moves(database, tmp_path, monkeypatch) -> None:
+    """The count and the sample use one retention floor. A frame older than the week is in neither of them, and a
+    frame that crosses the floor between the two passes is in both of them."""
+    tb = _make_store(database, tmp_path)
+    base = time.time() - tb_mod.MAX_AGE_S + 5
+    _seed(tb, 1, base - 60)
+    ts = _seed(tb, 10, base)
+    real = time.time
+    calls = {"n": 0}
+
+    def clock():
+        calls["n"] += 1
+        return real() + 10 * max(0, calls["n"] - 2)      # every later read of the clock is 10 s on
+    monkeypatch.setattr(tb_mod.time, "time", clock)
+    got, n = await tb.async_get_frames(start_ts=base - 100, end_ts=ts[-1], max_frames=100, with_count=True)
+    assert [f["ts"] for f in got] == ts and n == len(ts)
 
 
 async def test_flush_appends_only_pending(database, tmp_path, monkeypatch) -> None:

@@ -116,9 +116,41 @@ def test_the_comparison_fails_when_a_receivers_device_is_gone(reference_set, tmp
     assert _first_difference(build_replay.lines(build_replay.replay_builds(folder, tmp_path / "data", builds=1)), expected) == 0
 
 
-async def test_the_build_loads_the_built_in_name_tables_itself_on_the_engines_worker(monkeypatch) -> None:
-    """The build calls device_tables.async_load_tables at each build. This session loads the tables once for each
-    test, so the replay above cannot see a build that never loads them."""
+async def test_the_build_loads_the_built_in_name_tables_itself_on_the_engines_worker(monkeypatch, tmp_path) -> None:
+    """This session loads the tables once for each test, so the replay above cannot see a build that never loads
+    them. This case forgets the tables, and one build of an engine with no device reads them again."""
+    import threading
+
+    from padspan_engine import device_tables
+    from padspan_engine.context import Engine
+    from padspan_engine.storage import db
+
+    readers = []
+    load = device_tables.load_tables
+
+    def _load() -> None:
+        readers.append(threading.current_thread())
+        load()
+
+    monkeypatch.setattr(device_tables, "load_tables", _load)
+    monkeypatch.setattr(device_tables, "_loaded", False)
+    monkeypatch.setattr(device_tables, "_companies", {})
+    connection = db.open_database(tmp_path / "data" / db.DATABASE_NAME)
+    try:
+        engine = Engine(database=connection, data_dir=tmp_path / "data")
+        engine.bind_loop()
+        assert device_tables.company(0x004C) is None
+        await build_replay.SB._build_live_snapshot(engine)
+        assert "Apple" in (device_tables.company(0x004C) or "")
+        assert len(readers) == 1 and readers[0] is not threading.current_thread(), "the read ran on the engine's loop"
+        # A later build costs no second read.
+        await build_replay.SB._build_live_snapshot(engine)
+        assert len(readers) == 1
+    finally:
+        connection.close()
+
+
+async def test_the_load_of_the_name_tables_is_one_job_of_the_worker_and_costs_nothing_after_it(monkeypatch) -> None:
     from types import SimpleNamespace
 
     from padspan_engine import device_tables
@@ -138,8 +170,6 @@ async def test_the_build_loads_the_built_in_name_tables_itself_on_the_engines_wo
     monkeypatch.setattr(device_tables, "_loaded", True)
     await device_tables.async_load_tables(engine)
     assert loads == [1] and len(jobs) == 1
-    # The build's own line names that function.
-    assert "await _device_tables.async_load_tables(engine)" in Path(build_replay.SB.__file__).read_text(encoding="utf-8")
 
 
 def test_the_replay_runs_the_engines_build_with_no_legacy_module_and_no_home_assistant() -> None:

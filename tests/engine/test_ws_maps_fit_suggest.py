@@ -8,22 +8,19 @@ The first case came from the legacy file tests/test_plan_carry.py. The legacy ho
 command maps_scale_measure. Its port gives "n1" the same placement, 10 m by 8 m,
 in the engine's model store, and it draws the floor below with the engine's fabric store, as the legacy case did.
 
-The second case came from the legacy file tests/test_robot_link.py. It reads the text of the handler's body, which
-is in the engine's file now, and its synthetic rooms are the legacy file's own (MAIN, BASEMENT).
+The second case came from the legacy file tests/test_robot_link.py. Its synthetic rooms are the legacy
+file's own (MAIN, BASEMENT), and it also runs the command on a floor that holds the plan's own rooms.
 
 The other cases are new, and each docstring says so.
 """
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 from padspan_engine import roomplan_import as RP
 
 from tests.engine.ws_maps_commands import FIT, call, fabric, house, maps, model, opened, place, put_map  # noqa: F401
 
-_ENGINE_FILE = (Path(__file__).resolve().parents[2] / "custom_components" / "padspan_ha" / "engine" / "padspan_engine"
-                / "ws_maps.py")
 _N1 = {"id": "n1", "name": "New plan", "floor_id": "main", "image": {"filename": "n1.png", "width": 1000, "height": 800}}
 _MEASURED = {"origin_x_m": 0.0, "origin_y_m": 0.0, "scale_x_m": 10.0, "scale_y_m": 8.0, "rotation_rad": 0.0,
              "floor_id": "main"}
@@ -75,9 +72,10 @@ def _rooms_flat() -> dict:
     return out
 
 
-def test_floor_rooms_m_is_the_expression_suggest_a_fit_had() -> None:
-    """Port of tests/test_robot_link.py::test_floor_rooms_m_is_the_expression_suggest_a_fit_had. The text it reads is
-    the engine's ws_maps.py."""
+async def test_floor_rooms_m_is_the_expression_suggest_a_fit_had(house) -> None:
+    """Port of tests/test_robot_link.py::test_floor_rooms_m_is_the_expression_suggest_a_fit_had. The command leaves
+    out each room of the floor that is traced on the plan itself: a floor that holds only those rooms gives no fit,
+    and the same rooms under other names give one."""
     flat = {**_rooms_flat(), "Hall": {"type": "poly", "points_m": [[0, 0, 1], [1, 0, 1], [1, 1, 1]]},     # no floor: main
             "Round": {"type": "circle", "floor_id": "main", "cx_m": 1, "cy_m": 1, "r_m": 1}, "Bad": "x"}
     for floor in ("main", "basement", "upper"):
@@ -85,8 +83,19 @@ def test_floor_rooms_m_is_the_expression_suggest_a_fit_had() -> None:
             old = {n: [p[:2] for p in (g.get("points_m") or [])] for n, g in flat.items()
                    if isinstance(g, dict) and str(g.get("floor_id") or "main") == floor and n not in skip}
             assert RP.floor_rooms_m(flat, floor, skip=skip) == old
-    src = _ENGINE_FILE.read_text(encoding="utf-8")
-    assert "RP.floor_rooms_m(mdl.room_geometry_m() or {}, floor, skip=on_it)" in src
+    put_map(house, _N1)
+    place(house, "n1", _MEASURED)
+    for floor in ("own", "other"):
+        put_map(house, {"id": f"ref_{floor}", "name": floor, "floor_id": floor, "image": {"width": 100, "height": 100}})
+    traced = {"X": [[0.5, 0.5], [4, 0.5], [4, 7.5], [0.5, 7.5]], "Y": [[4, 0.5], [9.5, 0.5], [9.5, 4], [4, 4]],
+              "Z": [[4, 4], [9.5, 4], [9.5, 7.5], [4, 7.5]]}
+    for name, pts in traced.items():
+        await fabric(house).async_correct_room("own", name, {"type": "poly", "points_m": pts})
+        await fabric(house).async_correct_room("other", f"{name} below", {"type": "poly", "points_m": pts})
+    maps(house).get_map("n1")["room_bounds"] = {n: {"type": "poly", "points": [[x / 10, y / 8] for x, y in pts]}
+                                                for n, pts in traced.items()}
+    assert (await call(house, FIT, map_id="n1", ref_map_id="ref_other"))["fit"]
+    assert await call(house, FIT, map_id="n1", ref_map_id="ref_own") == {"fit": None}
 
 
 # ═══ new cases ═══════════════════════════════════════════════════════════════

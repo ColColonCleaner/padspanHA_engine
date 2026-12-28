@@ -11,8 +11,7 @@ scan_correct_apply, map_id of scan_correct_undo and of scan_correct_hide_note) i
 or a wrong kind answers `invalid_format`.
 
 The rules of the engine that read a robot's link (`_robovac_maps` and `map_ident`) read the input `robots` through
-robot_links.py. Two constants moved into the engine with the module, and each legacy file that reads one imports it
-from the engine's file.
+robot_links.py. The limit of a stretch and the words of the usage report's bands are the engine's.
 """
 from __future__ import annotations
 
@@ -197,17 +196,6 @@ def _tree(name: str) -> ast.Module:
     return ast.parse((_LEGACY / name).read_text(encoding="utf-8"))
 
 
-def _imported(tree: ast.Module, module: str) -> set[str]:
-    return {alias.name for node in tree.body if isinstance(node, ast.ImportFrom) and node.module == module for alias in node.names}
-
-
-def _bound(tree: ast.Module) -> set[str]:
-    names = {node.name for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
-    names |= {t.id for node in tree.body if isinstance(node, (ast.Assign, ast.AnnAssign))
-              for t in ast.walk(node.targets[0] if isinstance(node, ast.Assign) else node.target) if isinstance(t, ast.Name)}
-    return names
-
-
 def _command_of(node: ast.AsyncFunctionDef) -> str | None:
     for dec in node.decorator_list:
         if isinstance(dec, ast.Call) and ast.unparse(dec.func) == "websocket_api.websocket_command":
@@ -230,13 +218,10 @@ def test_each_legacy_handler_keeps_its_schema_and_its_access_rule_and_forwards(n
     assert len(funcs) == 4
 
 
-def test_each_legacy_file_imports_each_moved_constant_from_the_engines_file() -> None:
-    for name, module, moved in (("scan_correct.py", "engine.padspan_engine.scan_correct", {"OUTLINES", "ROOMS_MAX"}),
-                                ("plan_ai.py", "engine.padspan_engine.plan_ai_write", {"SCALE_AXES_AGREE"}),
-                                ("telemetry.py", "engine.padspan_engine.report", {"SCAN_CORRECT_BANDS"})):
-        tree = _tree(name)
-        assert moved <= _imported(tree, module), name
-        assert not moved & _bound(tree), name
+def test_a_stretch_within_three_percent_is_one_scale_and_each_band_has_its_word() -> None:
     from padspan_engine import plan_ai_write, report
     assert plan_ai_write.SCALE_AXES_AGREE == 0.03 and S._axes_agree() == 0.03  # noqa: SLF001
+    assert S.size_said([1.02, 1.0])["stretched"] is False and S.size_said([1.04, 1.0])["stretched"] is True
     assert set(report.SCAN_CORRECT_BANDS) == {"rooms", "size", "stretch", "match", "miss"}
+    said = [S._band(kind, v) for kind, v in (("size", 0.2), ("stretch", 0.02), ("match", 0.9), ("miss", 0.5))]  # noqa: SLF001
+    assert said == ["size_15_30", "stretch_lt3", "match_85_95", "miss_gt30"]

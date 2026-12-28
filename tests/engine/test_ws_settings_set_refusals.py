@@ -33,7 +33,6 @@ from tests.engine.ws_fabric_commands import P, call, house, opened  # noqa: F401
 SET = P + "settings_set"
 REPO = Path(__file__).resolve().parents[2]
 LEGACY = REPO / "custom_components" / "padspan_ha" / "ws_settings.py"
-ENGINE_FILE = REPO / "custom_components" / "padspan_ha" / "engine" / "padspan_engine" / "ws_settings.py"
 PHONE, TAG = "02:00:00:5A:5A:01", "02:00:00:5A:5A:02"
 SAVED, DROPPED = "settings saved to disk", "snapshot cache dropped"
 # Showcase off and never used, with the classic look: the start of a first Showcase.
@@ -379,16 +378,15 @@ async def test_an_unknown_style_falls_back_to_classic_as_documented(house) -> No
         assert "error" not in out and settings(house).data["ui_skin"] == stored, typed
 
 
-@pytest.mark.parametrize(("key", "value"), [("auto_offset_mode", "partial"), ("signal_loss_linger_s", 45)])
-async def test_settings_nothing_reads_are_refused_and_a_stored_one_is_kept(house, key, value) -> None:
+@pytest.mark.parametrize(("key", "value", "sent"), [("auto_offset_mode", "partial", "full"), ("signal_loss_linger_s", 45, 90)])
+async def test_settings_nothing_reads_are_refused_and_a_stored_one_is_kept(house, key, value, sent) -> None:
     """Ported in part. tests/test_settings_refusals.py, test_settings_nothing_reads_are_refused_and_a_stored_one_is_kept.
-    The engine's file reads neither key from a message, a save of another key keeps a stored value, and a second
-    store on the same database loads it. The refusal by the schema stays with the bridge."""
-    assert f'"{key}" in msg' not in ENGINE_FILE.read_text(encoding="utf-8")
+    The command saves neither key from a message that holds it, a save of another key keeps a stored value, and a
+    second store on the same database loads it. The refusal by the schema stays with the bridge."""
     assert key not in RETIRED_SETTINGS
     settings(house).data[key] = value
-    out = await call(house, SET, light_theme=True)
-    assert "error" not in out and settings(house).data[key] == value
+    out = await call(house, SET, light_theme=True, **{key: sent})
+    assert out["written"] == {"light_theme": True} and settings(house).data[key] == value
     second = SettingsStore(house)
     await second.async_load()
     assert second.data[key] == value and second.data["light_theme"] is True

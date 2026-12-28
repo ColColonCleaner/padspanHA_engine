@@ -17,8 +17,6 @@ each assertion on the legacy answer stays with the legacy case.
 """
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 from padspan_engine import ai_wizard
@@ -29,7 +27,6 @@ from padspan_engine.settings_store import DEFAULT_SETTINGS
 from tests.engine.ws_fabric_commands import P, call, house, opened, saves  # noqa: F401
 
 SET = P + "settings_set"
-ENGINE_FILE = Path(W.__file__)
 
 
 def settings(engine) -> dict:
@@ -49,11 +46,21 @@ def no_tasks(monkeypatch, engine) -> list[str]:
     return started
 
 
-def bool_loop() -> str:
-    """The text of the engine's loop that stores each switch as a bool."""
-    src = ENGINE_FILE.read_text(encoding="utf-8")
-    loop = src[src.index('for key in ("ha_entity_tracker_enabled"'):]
-    return loop[:loop.index("):")]
+# ── the switches of several legacy files ─────────────────────────────────────
+
+@pytest.mark.parametrize(("key", "default"), [
+    ("atlas_3d_weather", True), ("atlas_3d_showcase", False), ("atlas_3d_tags", False), ("theme_follow_sun", False),
+    ("units_feet", False)])
+async def test_a_switch_starts_at_its_default_and_is_saved_as_true_or_false(house, key, default) -> None:
+    """Ported. tests/test_live_aboard_atmosphere.py test_the_two_settings_and_their_defaults (rain and snow, and the
+    Showcase look), tests/test_live_aboard_tracked.py test_the_tags_layer_is_its_own_switch_off_by_default,
+    tests/test_auto_look.py test_follow_the_sun_is_off_by_default_and_saves and tests/test_units_feet.py
+    test_off_by_default_saved_and_reported_only_when_on. The schema, the report and the panel files stay with the
+    legacy cases. A number shows that the command makes the bool itself."""
+    assert DEFAULT_SETTINGS[key] is default and settings(house)[key] is default
+    for sent, kept in ((1, True), (0, False), (True, True), (False, False)):
+        out = await call(house, SET, **{key: sent})
+        assert out["written"] == {key: kept} and out["written"][key] is kept and settings(house)[key] is kept
 
 
 # ── tests/test_ai_backup.py ──────────────────────────────────────────────────
@@ -144,14 +151,6 @@ async def test_the_usage_report_turned_on_beside_the_answer_is_saved(house) -> N
 
 
 # ── tests/test_live_aboard_atmosphere.py ─────────────────────────────────────
-
-def test_rain_and_snow_and_the_showcase_look_have_their_defaults_and_are_bools() -> None:
-    """Ported. tests/test_live_aboard_atmosphere.py test_the_two_settings_and_their_defaults, the defaults and the
-    text of the engine's loop of switches. The schema stays with the bridge."""
-    assert DEFAULT_SETTINGS["atlas_3d_weather"] is True, "rain and snow: on (it follows Outdoor weather)"
-    assert DEFAULT_SETTINGS["atlas_3d_showcase"] is False, "the Showcase look: off"
-    assert '"atlas_3d_weather"' in bool_loop() and '"atlas_3d_showcase"' in bool_loop(), "both are stored as bools"
-
 
 async def test_rain_and_snow_switches_on_its_own(house) -> None:
     """Ported. tests/test_live_aboard_atmosphere.py test_the_settings_round_trip, the third message. The schema
@@ -303,13 +302,6 @@ async def test_live_aboard_and_its_quality_round_trip(house, monkeypatch) -> Non
 
 # ── tests/test_live_aboard_tracked.py ────────────────────────────────────────
 
-def test_the_tags_layer_is_off_by_default_and_a_bool() -> None:
-    """Ported. tests/test_live_aboard_tracked.py test_the_tags_layer_is_its_own_switch_off_by_default, the default and
-    the text of the engine's loop of switches. The schema and the Settings row stay with the legacy case."""
-    assert DEFAULT_SETTINGS["atlas_3d_tags"] is False
-    assert '"atlas_3d_tags"' in bool_loop(), "stored as a bool"
-
-
 async def test_the_tags_switch_goes_off_on_its_own(house) -> None:
     """Ported. tests/test_live_aboard_tracked.py test_the_tags_setting_round_trips_on_its_own, the third message. The
     schema refuses the first message (1 is no bool), so the store holds the state that the message meant. The
@@ -320,26 +312,21 @@ async def test_the_tags_switch_goes_off_on_its_own(house) -> None:
     assert settings(house)["atlas_3d_tags"] is False and not settings(house).get("atlas_3d_people")
 
 
-# ── tests/test_auto_look.py, tests/test_units_feet.py and tests/test_atlas_weather.py ──
+# ── tests/test_atlas_weather.py ──────────────────────────────────────────────
 
-def test_follow_the_sun_is_off_by_default_and_a_bool() -> None:
-    """Ported. tests/test_auto_look.py test_follow_the_sun_is_off_by_default_and_saves, the default and the text of
-    the engine's file. The schema and the report stay with the legacy case."""
-    assert DEFAULT_SETTINGS["theme_follow_sun"] is False
-    assert '"light_theme", "day_theme", "theme_follow_sun",' in ENGINE_FILE.read_text(encoding="utf-8")
-
-
-def test_feet_is_off_by_default_and_a_bool() -> None:
-    """Ported. tests/test_units_feet.py test_off_by_default_saved_and_reported_only_when_on, the default and the text
-    of the engine's file. The schema, the report and the install base's words stay with the legacy case."""
-    assert DEFAULT_SETTINGS["units_feet"] is False
-    assert '"quiet_mode", "units_feet", "light_theme",' in ENGINE_FILE.read_text(encoding="utf-8")
-
-
-def test_the_weather_switch_entities_and_strength_have_their_branches() -> None:
-    """Ported. tests/test_atlas_weather.py test_the_wire_accepts_all_five, the text of the engine's file. The schema
-    stays with the bridge."""
-    src = ENGINE_FILE.read_text(encoding="utf-8")
-    assert '"atlas_weather_enabled"' in bool_loop(), "the switch must be stored as a bool"
-    assert "for _wkey, _wdoms in _WEATHER_ENTITY_DOMAINS.items():" in src
-    assert 'payload["atlas_weather_strength"] = _weather_strength(msg["atlas_weather_strength"])' in src
+async def test_the_weather_settings_are_saved_clean(house) -> None:
+    """Ported. tests/test_atlas_weather.py test_the_wire_accepts_all_five, the saved values: the switch is a bool,
+    each entity is of a domain that its setting can use or it is empty, and the strength stays between 0.5 and 1.5.
+    The rain entity is a setting of the bridge, so the command refuses it. The schema stays with the bridge."""
+    out = await call(house, SET, atlas_weather_rain_entity="binary_sensor.den_rain")
+    assert out == {"error": "invalid", "message": "atlas_weather_rain_entity is a setting of the bridge"}
+    good = {"atlas_weather_condition_entity": "weather.home", "atlas_weather_warning_entity": "sensor.hall_warning"}
+    out = await call(house, SET, atlas_weather_enabled=0, atlas_weather_strength=1.25, **good)
+    assert out["written"] == {"atlas_weather_enabled": False, "atlas_weather_strength": 1.25, **good}
+    assert out["written"]["atlas_weather_enabled"] is False and settings(house)["atlas_weather_enabled"] is False
+    out = await call(house, SET, atlas_weather_enabled=1, atlas_weather_strength=9.0,
+                     atlas_weather_condition_entity="sensor.den_rain", atlas_weather_warning_entity="light.hall")
+    assert out["written"] == {"atlas_weather_enabled": True, "atlas_weather_strength": 1.5, **dict.fromkeys(good, "")}
+    assert all(settings(house)[key] == "" for key in good)
+    for sent, kept in ((0.1, 0.5), ("strong", 1.0)):
+        assert (await call(house, SET, atlas_weather_strength=sent))["written"] == {"atlas_weather_strength": kept}

@@ -15,16 +15,15 @@ case is made by the helpers of tests/engine/test_plan_file_import.py and tests/e
 are the legacy helpers of the same names, byte for byte. The field `name` of the command is the name of the
 argument of `call`, so each call goes through `scan`, which gives the bridge's default of an empty name.
 
-The case of the furniture layer read the text of the handler's body in the legacy ws_maps.py. Its port reads the
-engine's ws_maps.py, where the body is now.
+The case of the furniture layer runs the command and notes the thread that guesses the furniture.
 """
 from __future__ import annotations
 
 import base64
 import math
 import random
+import threading
 import time
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -39,8 +38,6 @@ from tests.engine.test_plan_file_import import DXF_HOUSE, EFP, _dxf, _ln, _lw, _
 from tests.engine.test_roomplan_import import _bytes, _room
 from tests.engine.ws_maps_commands import SCAN_CREATE, house, maps, model, opened, put_map  # noqa: F401
 
-ENGINE_FILE = (Path(__file__).resolve().parents[2] / "custom_components" / "padspan_ha" / "engine" / "padspan_engine"
-               / "ws_maps.py")
 _N1 = {"id": "n1", "name": "New plan", "floor_id": "main", "image": {"filename": "n1.png", "width": 1000, "height": 800},
        "scale_nudge": True}
 _ROOM_4x3 = {"Study": [[0, 0], [4, 0], [4, 3], [0, 3]]}
@@ -259,10 +256,11 @@ async def test_a_floor_whose_rooms_have_no_outline_still_says_the_scan_was_not_p
     assert out["ok"] is True and "placed" not in out, "a floor with no rooms at all: nothing to place among"
 
 
-def test_a_big_furniture_layer_is_guessed_quickly_and_off_the_event_loop() -> None:
+async def test_a_big_furniture_layer_is_guessed_quickly_and_off_the_event_loop(house, monkeypatch) -> None:
     """Port of tests/test_plan_file_import.py::test_a_big_furniture_layer_is_guessed_quickly_and_off_the_event_loop.
     Every piece was compared with every other on the event loop. Now at most SCAN_GUESS_MAX, each compared only with
-    those near it, in read(). The text it reads is the engine's ws_maps.py, where the executor is the engine's."""
+    those near it. The command guesses the furniture once, on a worker thread and never on the loop's thread. The
+    wrapper notes the thread and runs the real function."""
     rnd = random.Random(1)
     cases = [[{**_o(rnd.uniform(0.3, 2.2), rnd.uniform(0.3, 2.2), (rnd.uniform(0, 60), rnd.uniform(0, 60)), rnd.choice([0, 90, 33]))} for _ in range(2000)],
              [_o(1.6, 2.0, (i * 2.5, 0)) for i in range(500)] + [_o(0.5, 0.5, (i * 0.9, 5)) for i in range(1500)],
@@ -272,9 +270,18 @@ def test_a_big_furniture_layer_is_guessed_quickly_and_off_the_event_loop() -> No
         HI.scan_furniture({"across_m": 200.0, "down_m": 200.0, "objects": objs})
         assert time.perf_counter() - t0 < 2.0
     assert len(HI.guess_scan_furniture(cases[1])) <= HI.SCAN_GUESS_MAX
-    src = ENGINE_FILE.read_text(encoding="utf-8")
-    body = src[src.index("    def read() -> tuple[dict, dict | None, dict | None, list]:"):src.index("    try:\n        parsed, frame, fit, furniture = await engine.async_add_executor_job(read)")]
-    assert "scan_furniture(frame)" in body and src.count("scan_furniture(frame)") == 1, "in the executor's read(), only there"
+    threads: list[int] = []
+    real = HI.scan_furniture
+
+    def _noted(frame):
+        threads.append(threading.get_ident())
+        return real(frame)
+
+    monkeypatch.setattr(HI, "scan_furniture", _noted)
+    scan_house(house)
+    out = await scan(house, floor_id="main", file_base64=b64(_bytes(_room(0.0, 0.0, 4.0, 3.0))))
+    assert out["ok"] is True and len(out["map"]["scan"]["furniture"]) == 1
+    assert len(threads) == 1 and threads[0] != threading.get_ident(), "guessed once, on a worker thread"
 
 
 async def test_a_unit_slip_is_asked_and_read_in_that_unit_only_on_the_press(house, monkeypatch) -> None:
