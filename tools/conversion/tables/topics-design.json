@@ -163,6 +163,30 @@
   "vacuum_findings": {
    "repeat": "The robot card asks again when the revision in its status changed, at most every 60s",
    "then": "The read stays a command. The topic `robot_card` carries the revision, and the client asks when it changes"
+  },
+  "adverts_held": {
+   "repeat": "On a house with held advertisements, the panel asks again at most every 30s, after a failed answer or when the held list's log shows a gap or an entry with no copy in the panel",
+   "then": "The read stays a paged command. The client asks again for the same reasons, at most every 30s, and no clock alone starts a read"
+  },
+  "objects_held": {
+   "repeat": "On a house with held devices, a view that the poll draws again asks again at most every 30s, after a failed answer or when the held list's log shows a gap or an entry with no copy in the panel",
+   "then": "The read stays a paged command. The client asks again for the same reasons, at most every 30s, and no clock alone starts a read"
+  },
+  "propagation_health": {
+   "repeat": "QA asks at each draw of the page, and each answer of `adverts_held` draws QA again, at most every 30s",
+   "then": "The read stays a command. The client asks when QA opens. An answer of `adverts_held` changes QA's list in place and starts no read"
+  },
+  "store_backup_list": {
+   "repeat": "QA asks at each draw of the page, and each answer of `adverts_held` draws QA again, at most every 30s",
+   "then": "The read stays a command. The client asks when the backup card or QA opens, and after an act on the card. An answer of `adverts_held` changes QA's list in place and starts no read"
+  },
+  "tx_strength_get": {
+   "repeat": "An open device dialog draws its strength row again at each poll, every 1s to 10s, and the row asks until an answer arrived. So a read that fails repeats",
+   "then": "The read stays a command. The client asks once when a row first shows, and a row that updates in place starts no read. After a failed read, the client asks again at a person's act"
+  },
+  "maps_image_urls": {
+   "repeat": "The panel's watchdog asks every 10 minutes, because a signed link ends after 24 hours and at a restart of Home Assistant",
+   "then": "The read stays a command, because a signed link is for one user's session. The client asks after it connects, when a picture's version changes in the topic `maps`, and every 10 minutes. That renews a link, and it reads no state"
   }
  }
 }

@@ -53,15 +53,15 @@
    "fate": "command"
   },
   "padspan_ha/adaptive_status_get": {
-   "why": "Settings asks for it when the page draws. No timer repeats it",
+   "why": "Settings asks for it when the page draws. It has no timer of its own, and each new draw of the page asks again",
    "fate": "command"
   },
   "padspan_ha/adverts_held": {
-   "why": "It lists what the topic devices leaves out, and section 6 gives that list to a paged command. No timer repeats it",
+   "why": "It lists what the topic devices leaves out, and section 6 gives that list to a paged command. The legacy panel asks again at most every 30s, after a failed answer or a gap in the held list's log",
    "fate": "command"
   },
   "padspan_ha/ai_usage_get": {
-   "why": "Settings asks for it when the page draws. No timer repeats it",
+   "why": "Settings asks for it when the page draws. It has no timer of its own, and each new draw of the page asks again",
    "fate": "command"
   },
   "padspan_ha/ai_wizard_check_claude": {
@@ -74,7 +74,7 @@
    "fate": "command"
   },
   "padspan_ha/bright_import_status": {
-   "why": "Health asks for it when the page draws. No timer repeats it",
+   "why": "Health asks for it when the page draws. It has no timer of its own, and each new draw of the page asks again",
    "fate": "command"
   },
   "padspan_ha/c4local_status": {
@@ -106,7 +106,7 @@
    "class": "read"
   },
   "padspan_ha/device_registry_list": {
-   "why": "The registry card asks for it when it draws, and after an act on the card. No timer repeats it",
+   "why": "The registry card asks for it when it draws, and after an act on the card. It has no timer of its own, and each new draw of the page asks again",
    "fate": "command"
   },
   "padspan_ha/emergency_force_off": {
@@ -131,7 +131,7 @@
    "side": "bridge"
   },
   "padspan_ha/fabric_health": {
-   "why": "Health asks for it when the page draws and at a button, and it computes a report on the whole model. No timer repeats it",
+   "why": "Health asks for it when the page draws and at a button, and it computes a report on the whole model. It has no timer of its own, and a new draw of the page asks again when the answer is older than 15s",
    "fate": "command"
   },
   "padspan_ha/fabric_resync": {
@@ -161,7 +161,7 @@
    "fate": "command"
   },
   "padspan_ha/forensics_stats": {
-   "why": "Settings asks for it when the page draws. No timer repeats it",
+   "why": "Settings asks for it when the page draws. It has no timer of its own, and each new draw of the page asks again",
    "fate": "command"
   },
   "padspan_ha/ha_entities_audit": {
@@ -217,7 +217,7 @@
    "side": "bridge"
   },
   "padspan_ha/lights_follow_get": {
-   "why": "A Settings card asks for it when it draws. No timer repeats it",
+   "why": "A Settings card asks for it when it draws. It has no timer of its own, and each new draw of the page asks again",
    "fate": "command"
   },
   "padspan_ha/live_snapshot": {
@@ -285,7 +285,7 @@
    "fate": "command"
   },
   "padspan_ha/objects_held": {
-   "why": "It lists what the topic devices leaves out, and section 6 gives that list to a paged command. No timer repeats it",
+   "why": "It lists what the topic devices leaves out, and section 6 gives that list to a paged command. The legacy panel asks again at most every 30s, after a failed answer or a gap in the held list's log",
    "fate": "command"
   },
   "padspan_ha/plan_ai_plans": {
@@ -297,7 +297,7 @@
    "fate": "command"
   },
   "padspan_ha/plan_ai_sessions_get": {
-   "why": "Settings asks for it when the page draws. No timer repeats it",
+   "why": "Settings asks for it when the page draws. It has no timer of its own, and each new draw of the page asks again",
    "fate": "command"
   },
   "padspan_ha/plan_ai_status": {
@@ -337,15 +337,15 @@
    "fate": "command"
   },
   "padspan_ha/private_ble_status": {
-   "why": "A card asks for it when it opens, and after an act. No timer repeats it",
+   "why": "A card asks for it when it opens, and after an act. Settings asks for it when the page draws. It has no timer of its own, and each new draw of the Settings page asks again",
    "fate": "command"
   },
   "padspan_ha/propagation_health": {
-   "why": "QA asks for it when the page draws, and it computes a report on the whole model. No timer repeats it",
+   "why": "QA asks for it at each draw of the page, and it computes a report on the whole model. An answer of adverts_held draws QA again, so the legacy panel can repeat it",
    "fate": "command"
   },
   "padspan_ha/quiet_errors": {
-   "why": "It returns the errors that PadSpan handled quietly. Diagnostics asks for it when the page draws, and at Check again. No timer repeats it",
+   "why": "It returns the errors that PadSpan handled quietly. Diagnostics asks for it when the page draws, and at Check again. It has no timer of its own, and a new draw of the page asks again when the answer is older than 30s",
    "class": "read",
    "fate": "command"
   },
@@ -391,7 +391,7 @@
    "class": "read"
   },
   "padspan_ha/screens_list": {
-   "why": "A Settings card asks for it when it draws, and at Refresh. No timer repeats it",
+   "why": "A Settings card asks for it when it draws, and at Refresh. It has no timer of its own, and each new draw of the page asks again",
    "fate": "command"
   },
   "padspan_ha/settings_set": {
@@ -411,7 +411,7 @@
    "side": "engine"
   },
   "padspan_ha/store_backup_list": {
-   "why": "The backup card asks for it when it draws, and after an act. No timer repeats it",
+   "why": "The backup card asks for it when it draws, and after an act. QA asks for it at each draw of the page, and an answer of adverts_held draws QA again, so the legacy panel can repeat it",
    "fate": "command"
   },
   "padspan_ha/subzone_from_piece": {
@@ -427,12 +427,12 @@
    "side": "engine"
   },
   "padspan_ha/system_critics": {
-   "why": "It returns Health's list of problems. Health asks for it when the page draws and at Check again, and it computes a report on the whole model. No timer repeats it",
+   "why": "It returns Health's list of problems. Health asks for it when the page draws and at Check again, and it computes a report on the whole model. It has no timer of its own, and a new draw of the page asks again when the answer is older than 30s",
    "class": "read",
    "fate": "command"
   },
   "padspan_ha/tags_status": {
-   "why": "Settings asks for it when the page draws. No timer repeats it",
+   "why": "Settings asks for it when the page draws. It has no timer of its own, and each new draw of the page asks again",
    "fate": "command"
   },
   "padspan_ha/telemetry_event": {
@@ -456,7 +456,7 @@
    "side": "engine"
   },
   "padspan_ha/traceback_objects": {
-   "why": "It returns the devices in the Traceback history, which the engine owns. Traceback asks for it when a person chooses a range. No timer repeats it",
+   "why": "It returns the devices in the Traceback history, which the engine owns. Traceback asks for it when it opens in the playback mode, and when a person chooses a range. No timer repeats it",
    "class": "read",
    "side": "engine",
    "fate": "command"
@@ -475,7 +475,7 @@
    "class": "read"
   },
   "padspan_ha/tx_strength_get": {
-   "why": "A row asks for it once, when it draws. No timer repeats it",
+   "why": "A row asks for it when it draws, until an answer arrived. An open device dialog draws its row again at each poll, so the legacy panel repeats a read that fails",
    "fate": "command"
   },
   "padspan_ha/unsuspend_databases": {
