@@ -1,9 +1,9 @@
 {
  "counts": {
-  "bridge choice": 46,
-  "bridge state": 53,
-  "engine choice": 174,
-  "engine state": 40
+  "bridge choice": 61,
+  "bridge state": 55,
+  "engine choice": 159,
+  "engine state": 38
  },
  "settings": [
   {
@@ -711,10 +711,10 @@
    }
   },
   {
-   "basis": "a command file reads it",
+   "basis": "override: Its one reader is the bridge's command espresense_companion_import in ws_devices.py, which calls that address. No engine module reads it",
    "key": "espresense_companion_url",
    "kind": "choice",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {
     "ws_devices.py": "command"
    }
@@ -783,30 +783,30 @@
    "readers": {}
   },
   {
-   "basis": "an engine reader",
+   "basis": "override: Its one reader is the bridge's device_tracker.py, which gives a tracked device a latitude and a longitude. The engine's geo_bridge.py names the key in a docstring and takes the value as an argument",
    "key": "fabric_bearing_deg",
    "kind": "choice",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {
     "device_tracker.py": "bridge",
     "geo_bridge.py": "engine"
    }
   },
   {
-   "basis": "an engine reader",
+   "basis": "override: Its one reader is the bridge's device_tracker.py, which gives a tracked device a latitude and a longitude. The engine's geo_bridge.py names the key in a docstring and takes the value as an argument",
    "key": "fabric_origin_lat",
    "kind": "choice",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {
     "device_tracker.py": "bridge",
     "geo_bridge.py": "engine"
    }
   },
   {
-   "basis": "override: It is one half of the map's origin. Its pair fabric_origin_lat has an engine reader, and the two stay together",
+   "basis": "override: Its one reader is the bridge's device_tracker.py. It is one half of the map's origin, and it stays with its pair fabric_origin_lat",
    "key": "fabric_origin_lon",
    "kind": "choice",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {
     "device_tracker.py": "bridge"
    }
@@ -1533,10 +1533,10 @@
    }
   },
   {
-   "basis": "an engine reader",
+   "basis": "override: Its one reader is the bridge's part of presence_coordinator.py, which publishes a poll's result over MQTT. The usage report copies the value, and no engine module reads it",
    "key": "mqtt_publish_enabled",
    "kind": "choice",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {
     "presence_coordinator.py": "split"
    }
@@ -2059,10 +2059,10 @@
    }
   },
   {
-   "basis": "an engine reader",
+   "basis": "override: Its one reader is the bridge's sensor.py, which adds the reason for a room to each area sensor. The engine's presence_coordinator.py names the key in a docstring, and the usage report copies the value",
    "key": "room_reason_attribute",
    "kind": "choice",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {
     "presence_coordinator.py": "split",
     "sensor.py": "bridge"
@@ -2185,10 +2185,10 @@
    }
   },
   {
-   "basis": "an engine reader",
+   "basis": "override: The bridge's update_check.py keeps it from the update check's answer. ws_backup.py and ws_factory_reset.py keep the live value, and the engine's tips.py holds the key's name alone",
    "key": "server_tips_rank",
    "kind": "state",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {
     "tips.py": "engine",
     "ws_backup.py": "command"
@@ -2272,17 +2272,17 @@
    }
   },
   {
-   "basis": "no reader",
+   "basis": "override: It holds a person's answer to the usage report's question. Its readers are the rule heard_ask_due and the report's payload in the bridge's telemetry.py",
    "key": "telemetry_heard",
    "kind": "choice",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {}
   },
   {
-   "basis": "no reader",
+   "basis": "override: It holds the state of the usage report's question. The rule heard_ask_due in the bridge's telemetry.py reads it and makes it due",
    "key": "telemetry_heard_ask",
    "kind": "choice",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {}
   },
   {
@@ -2395,24 +2395,24 @@
    "readers": {}
   },
   {
-   "basis": "no reader",
+   "basis": "override: Its readers are in the bridge's part of settings_store.py: trial_had, the rule that says whether the install had a trial, and the merge at a restore. The licence belongs to the bridge",
    "key": "trial_end_day_done",
    "kind": "choice",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {}
   },
   {
-   "basis": "no reader",
+   "basis": "override: Its readers are in the bridge's part of settings_store.py: trial_had, the rule that says whether the install had a trial, and the merge at a restore. The licence belongs to the bridge",
    "key": "trial_end_no_thanks",
    "kind": "choice",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {}
   },
   {
-   "basis": "no reader",
+   "basis": "override: Its readers are in the bridge's part of settings_store.py: trial_had, the rule that says whether the install had a trial, and the merge at a restore. The licence belongs to the bridge",
    "key": "trial_end_week_done",
    "kind": "choice",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {}
   },
   {
@@ -2774,47 +2774,47 @@
    }
   },
   {
-   "basis": "an engine reader",
+   "basis": "override: Its readers are in the bridge's part of presence_coordinator.py, which sends the morning message through Home Assistant's notify. The engine's traceback_store.py names the key in a comment",
    "key": "yesterday_home_enabled",
    "kind": "choice",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {
     "presence_coordinator.py": "split",
     "traceback_store.py": "engine"
    }
   },
   {
-   "basis": "an engine reader",
+   "basis": "override: Its one reader is in the bridge's part of presence_coordinator.py, which sends the morning message through Home Assistant's notify",
    "key": "yesterday_home_lines",
    "kind": "choice",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {
     "presence_coordinator.py": "split"
    }
   },
   {
-   "basis": "an engine reader",
+   "basis": "override: The bridge's part of presence_coordinator.py reads it and writes it, so that a restart sends no second message for one day",
    "key": "yesterday_home_sent_day",
    "kind": "state",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {
     "presence_coordinator.py": "split"
    }
   },
   {
-   "basis": "an engine reader",
+   "basis": "override: It holds a notify target, and each notify target stays with the bridge. Its one reader is in the bridge's part of presence_coordinator.py",
    "key": "yesterday_home_target",
    "kind": "choice",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {
     "presence_coordinator.py": "split"
    }
   },
   {
-   "basis": "an engine reader",
+   "basis": "override: Its one reader is in the bridge's part of presence_coordinator.py, which sends the morning message through Home Assistant's notify",
    "key": "yesterday_home_time",
    "kind": "choice",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {
     "presence_coordinator.py": "split"
    }

@@ -23,6 +23,7 @@ from padspan_engine import snapshot_builder as SB
 from padspan_engine.const import DATA_SETTINGS, DOMAIN
 from padspan_engine.presence_coordinator import PresenceCoordinator
 from padspan_engine.settings_store import DEFAULT_SETTINGS
+from padspan_engine.storage.tables_generated import BRIDGE_SETTINGS
 from padspan_engine.ws_common import _DATA_SNAPSHOT_CACHE
 
 K = "ble:02:00:00:5A:5A:01"
@@ -31,7 +32,8 @@ ADDR = "02:00:00:5A:5A:01"
 
 def test_defaults_are_off():
     assert DEFAULT_SETTINGS["hold_last_room_s"] == 0.0
-    assert DEFAULT_SETTINGS["room_reason_attribute"] is False
+    # The switch of the attribute is the bridge's key: the bridge's sensor.py reads it.
+    assert "room_reason_attribute" not in DEFAULT_SETTINGS and "room_reason_attribute" in BRIDGE_SETTINGS
 
 
 # ── the solver, through real polls ────────────────────────────────────────────

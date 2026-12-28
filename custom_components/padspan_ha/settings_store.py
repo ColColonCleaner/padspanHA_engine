@@ -41,6 +41,36 @@ _LOGGER = logging.getLogger(__name__)
 # The bridge's part of the legacy defaults. The engine's part is DEFAULT_SETTINGS in the engine package's
 # settings_store.py, by the owner that tools/conversion/tables/settings.json gives each key.
 BRIDGE_DEFAULT_SETTINGS: dict[str, Any] = {
+    # Yesterday at home (presence_coordinator.async_send_yesterday_home): one
+    # morning message through Home Assistant notify about the day before, from
+    # Traceback's frames. Off by default (approved 2026-11-23, free).
+    "yesterday_home_enabled": False,
+    "yesterday_home_time": "08:00",        # "HH:MM", Home Assistant's time
+    "yesterday_home_target": "",           # a notify target (the Follow picker's); "" = a Home Assistant notification
+    "yesterday_home_lines": ["comings", "guests", "empty_rooms", "lights", "energy"],   # YESTERDAY_LINES, in that order (energy: only while Energy is on)
+    "yesterday_home_sent_day": "",         # backend-only: the day ("YYYY-MM-DD") last told, so a restart never tells it twice
+    "telemetry_heard": "",         # where they heard about PadSpan (telemetry.HEARD_WORDS), their own answer; "" = not said
+    "telemetry_heard_ask": "",     # that question, once per install: "" never due, "due", "done" (telemetry.heard_ask_due)
+    # The trial's end card (views/trial_end.js): shown in the week before the trial key's date, shown on that date (or in
+    # the grace days after it), and No thanks (which keeps the second away too). Each saved the moment it is so; never again.
+    "trial_end_week_done": False,
+    "trial_end_day_done": False,
+    "trial_end_no_thanks": False,
+    "server_tips_rank": [],        # the update check's ranking of the feature tips (update_check._keep_tips)
+    "room_reason_attribute": False,   # OFF by default: a "why this room" attribute on each area sensor (sensor.py)
+    # GPS bridge (gap #5, best-in-class roadmap): the fabric's own metre
+    # plane has no inherent relationship to true north or a real-world
+    # location — these three anchor it, so a tracked object's x_m/y_m can
+    # become a real latitude/longitude for HA's map. None until a person
+    # sets them; a device_tracker with no origin configured reports no GPS
+    # rather than fabricating one at (0, 0).
+    "fabric_origin_lat": None,   # latitude of the fabric's (x_m=0, y_m=0) point
+    "fabric_origin_lon": None,   # longitude of the fabric's (x_m=0, y_m=0) point
+    "fabric_bearing_deg": 0.0,   # compass bearing (clockwise from true north) the fabric's +Y axis points toward
+    # MQTT (experimental, off by default)
+    "mqtt_publish_enabled": False,
+    # ESPresense Companion import (standalone .NET app / HA add-on)
+    "espresense_companion_url": "",         # e.g. "http://espresense:8267" — empty = disabled
     "report_locked_key": "",       # sha256 of a FREE licence key granted from 0.38.181 (trial, tester, free year): the usage report stays on while that key is here and unexpired (report_locked_until)
     # Lights follow people (lights_follow.py): off until chosen in Settings; nothing runs while off.
     "lights_follow_enabled": False,

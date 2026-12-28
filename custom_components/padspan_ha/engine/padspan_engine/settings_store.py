@@ -41,14 +41,6 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "low_memory_mode": False,  # caps for a 2 GB machine — see low_memory.py
     "guest_tags_enabled": False,   # guest tags (guest_tags.py): off until chosen in Settings; nothing runs while off
     "guest_retention_days": 30,    # a finished guest stay's report is kept this long: 0, 7, 30 or 90
-    # Yesterday at home (presence_coordinator.async_send_yesterday_home): one
-    # morning message through Home Assistant notify about the day before, from
-    # Traceback's frames. Off by default (approved 2026-11-23, free).
-    "yesterday_home_enabled": False,
-    "yesterday_home_time": "08:00",        # "HH:MM", Home Assistant's time
-    "yesterday_home_target": "",           # a notify target (the Follow picker's); "" = a Home Assistant notification
-    "yesterday_home_lines": ["comings", "guests", "empty_rooms", "lights", "energy"],   # YESTERDAY_LINES, in that order (energy: only while Energy is on)
-    "yesterday_home_sent_day": "",         # backend-only: the day ("YYYY-MM-DD") last told, so a restart never tells it twice
     "room_audio_ha_speakers": False,
     "room_audio_matched": False,   # the matching card kept its picks once: no more guesses (rooms cleared on purpose stay so)
     "room_audio_speakers": False,  # the matching card was saved since the common speakers are offered without the tick: a house set up before offers what it did until then
@@ -62,8 +54,6 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     # the id is minted on first enable and can be replaced from Settings.
     "telemetry_enabled": False,
     "telemetry_asked": False,      # the panel asked once, and got an answer either way
-    "telemetry_heard": "",         # where they heard about PadSpan (telemetry.HEARD_WORDS), their own answer; "" = not said
-    "telemetry_heard_ask": "",     # that question, once per install: "" never due, "due", "done" (telemetry.heard_ask_due)
     # The first-run question, "What do you want PadSpan for?" (onboarding.PURPOSE_KEYS): the keys ticked, first ticked
     # first; and whether it is asked: "" never (an install from before), "due" (a new install, async_load), then
     # "done" (answered) or "skipped".
@@ -84,16 +74,10 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "boxing_day_card_done": False,  # the Overview's one-day Pro offer card was shown on its day; never again (panel.js _launchPriceCard)
     "house3d_free_card_done": False,  # the Overview "The 3D house is now free" card was shown; never again (panel.js _freeHouseCard)
     "c4local_offer_done": False,      # No thanks on the Overview's OS 2 Local for Control4 card: this install's (views/c4local.js)
-    # The trial's end card (views/trial_end.js): shown in the week before the trial key's date, shown on that date (or in
-    # the grace days after it), and No thanks (which keeps the second away too). Each saved the moment it is so; never again.
-    "trial_end_week_done": False,
-    "trial_end_day_done": False,
-    "trial_end_no_thanks": False,
     # Feature tips (views/tips.js, tips.py): on unless "No more tips" or Settings → Appearance → Tips turns them off;
-    # what was shown, dismissed or is in use (tips.clean_state); the update check's ranking (update_check._keep_tips).
+    # what was shown, dismissed or is in use (tips.clean_state).
     "tips_enabled": True,
     "tips_state": {},
-    "server_tips_rank": [],
     "ref_power":      -59.0,   # dBm RSSI at 1 m (distance formula)
     "path_loss_exp":   2.5,    # path-loss exponent n (distance formula)
     "hidden_map_ids":  [],     # map IDs hidden from 3D stack view
@@ -128,12 +112,10 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     # room change take a minute. 3 follows about a third of a change per poll.
     "kalman_q": 3.0,
     "kalman_r": 8.0,               # Kalman measurement noise (smoothing strength)
-    # Both OFF by default. hold_last_room_s: the snapshot keeps showing the
+    # OFF by default. hold_last_room_s: the snapshot keeps showing the
     # room a device had through a signal gap this short (display only; the
-    # room vote is unchanged). room_reason_attribute: a "why this room"
-    # attribute on each area sensor.
+    # room vote is unchanged).
     "hold_last_room_s": 0.0,       # 0 = off, else 1-600
-    "room_reason_attribute": False,
     # An option, off by default. Set to 0.5-48, a labelled device no Home
     # Assistant person carries (keys, a tag) keeps its last room this many
     # hours before its entities read not_home; carried devices use
@@ -174,15 +156,6 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     # never touches it again.
     "room_walk_default_v1_applied": False,
     "assumed_device_height_m": 1.0,  # carry height above the floor for 3D distance (pocketed phone)
-    # GPS bridge (gap #5, best-in-class roadmap): the fabric's own metre
-    # plane has no inherent relationship to true north or a real-world
-    # location — these three anchor it, so a tracked object's x_m/y_m can
-    # become a real latitude/longitude for HA's map. None until a person
-    # sets them; a device_tracker with no origin configured reports no GPS
-    # rather than fabricating one at (0, 0).
-    "fabric_origin_lat": None,   # latitude of the fabric's (x_m=0, y_m=0) point
-    "fabric_origin_lon": None,   # longitude of the fabric's (x_m=0, y_m=0) point
-    "fabric_bearing_deg": 0.0,   # compass bearing (clockwise from true north) the fabric's +Y axis points toward
     "light_theme": False,   # invert the panel colours (accessibility — dark theme unusable for some)
     "day_theme": False,     # the designed light palette (www/padspan-ha/day_theme.js); wins over light_theme
     "theme_palette": "",    # "" (Night) | "graphite" | "ocean" | "dusk" | "contrast" — day_theme and light_theme win over it
@@ -302,11 +275,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "overview_iso_zoom":      1.0,
     # Advanced-mode extra tabs (user picks from Settings → UI Structure)
     "advanced_extra_tabs": [],
-    # MQTT (experimental, off by default)
-    "mqtt_publish_enabled": False,
     "espresense_room_map": {},              # {"espresense_room": "HA Area Name"}
-    # ESPresense Companion import (standalone .NET app / HA add-on)
-    "espresense_companion_url": "",         # e.g. "http://espresense:8267" — empty = disabled
     # Aggressive BLE reseed for Shelly/passive proxies (off by default)
     # When enabled, reseeds from HA discovered-service-info every 5s instead of 30s.
     # Helps with HA 2026.4+ where habluetooth dedup suppresses repeat callbacks.
