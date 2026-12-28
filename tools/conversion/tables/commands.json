@@ -1427,7 +1427,7 @@
    "side": "engine",
    "side_basis": "subject of the file",
    "type": "padspan_ha/maps_image_urls",
-   "why": "It returns signed links for one user, and section 6 gives a signed link by a command. No timer repeats it"
+   "why": "It returns signed links for one user, and section 6 gives a signed link by a command. The legacy panel asks again every 10 minutes, because a link ends after 24 hours and Home Assistant's restart ends each link. That renews a link, and it reads no state"
   },
   {
    "admin": "never",

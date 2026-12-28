@@ -77,18 +77,8 @@ def test_helper_hands_out_the_signed_link():
     assert len(out["cases"]) == 6 and not out["failures"], out
 
 
-def test_the_backend_versions_the_link():
-    """The version (map.updated, else the image sha256) is inside the signed link."""
-    from custom_components.padspan_ha.map_image_view import image_path
-
-    m = {"id": "m1", "updated": "2026-01-01T00:00:00",
-         "image": {"filename": "m1.png", "sha256": "ab" * 32}}
-    assert "?v=" in image_path(m)
-    trimmed = dict(m, updated="2026-01-02T00:00:00")
-    assert image_path(trimmed) != image_path(m), (
-        "an in-place image rewrite must change the link, or the browser shows the stale picture"
-    )
-    assert "?v=abab" in image_path({"id": "m1", "image": m["image"]}), "no sha256 fallback"
+# The case that the backend versions the link is in tests/engine/test_ws_maps_image_urls.py: the function of the
+# path is in the engine's ws_maps.py.
 
 
 def test_helper_is_exposed_to_views():

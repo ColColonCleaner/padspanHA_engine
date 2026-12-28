@@ -10,8 +10,9 @@ down of maps_blank_create, map_id and ref_map_id of maps_fit_suggest, file_base6
 `field_of`, and its absence or a wrong kind answers `invalid_format`. A field that the legacy schema names with no
 marker, or with `vol.Optional`, is read as the legacy handler read it.
 
-Two handlers stay in the legacy file with their own body. maps_list and maps_image_urls sign the picture links with
-the bridge's map_image_view.
+Two handlers stay in the legacy file with their own body, because each signs the picture links with the bridge's
+map_image_view. The engine serves no maps_list: the topic `maps` replaces that read. The engine serves maps_image_urls
+with its own part, the unsigned path of each picture (tests/engine/test_ws_maps_image_urls.py).
 
 Two cases hold rules that legacy cases hold on the text of the legacy ws_maps.py, for the engine's file now:
 tests/test_no_disk_io_on_loop.py (no disk call on the loop) and tests/test_fabric_store.py (no implicit spatial
@@ -27,8 +28,8 @@ import pytest
 from padspan_engine import commands
 from padspan_engine.command_registry import INVALID
 
-from tests.engine.ws_maps_commands import (BLANK_CREATE, FIT, NUDGE_END, P, SCALE_MEASURE, SCAN_CREATE, SERVED,  # noqa: F401
-                                           STAYING, house, opened, put_map)
+from tests.engine.ws_maps_commands import (BLANK_CREATE, FIT, IN_PART, NUDGE_END, P, SCALE_MEASURE, SCAN_CREATE,  # noqa: F401
+                                           SERVED, STAYING, house, opened, put_map)
 
 _ROOT = Path(__file__).resolve().parents[2]
 _LEGACY = _ROOT / "custom_components" / "padspan_ha" / "ws_maps.py"
@@ -55,10 +56,18 @@ def test_each_of_the_twelve_commands_is_served_with_its_commands_name() -> None:
     assert len(set(SERVED)) == 12
 
 
-def test_the_two_commands_that_stay_are_not_served() -> None:
-    assert len(set(STAYING)) == 2
+def test_the_read_that_the_topic_replaces_is_not_served() -> None:
+    assert STAYING == (P + "maps_list",)
     for name in STAYING:
         assert name not in commands.COMMANDS, name
+
+
+def test_the_command_of_the_picture_links_is_served_with_the_engines_part() -> None:
+    assert IN_PART == (P + "maps_image_urls",)
+    for name in IN_PART:
+        assert commands.COMMANDS[name].__module__ == "padspan_engine.ws_maps", name
+        assert commands.COMMANDS[name].__name__ == name[len(P):], name
+        assert name in commands.READS, name
 
 
 def test_the_fit_is_the_one_read_among_them() -> None:
@@ -139,7 +148,7 @@ def test_each_legacy_handler_keeps_its_schema_and_forwards(name) -> None:
     assert [ast.unparse(s) for s in _body_without_docstring(node)] == ["await forward(hass, connection, msg)"]
 
 
-@pytest.mark.parametrize("name", STAYING)
+@pytest.mark.parametrize("name", (*STAYING, *IN_PART))
 def test_each_handler_that_stays_holds_its_own_body(name) -> None:
     node = _legacy_functions()["ws_" + name[len(P):]]
     assert _command_of(node) == name

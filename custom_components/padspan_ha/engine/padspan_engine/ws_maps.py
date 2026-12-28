@@ -24,9 +24,13 @@
   plan's record (`scan`), placed among the floor's rooms where it fits them. The SCAN_ names hold its limits and its
   sentences.
 
-Each handler is the body of the legacy websocket handler of the same command (commands.py). The legacy file keeps
-what the bridge needs: each command's schema and its access rule. It also keeps maps_list and maps_image_urls, which
-sign the picture links with the bridge's map_image_view.
+- maps_image_urls: the engine's part of the legacy read. {"image_paths": {map id: path}}, the unsigned path of each
+  plan's picture, versioned on the picture (image_path). A signed link is for one user and one session, so the
+  bridge signs each path for the connection that asks, and it answers the legacy {"image_urls"}.
+
+Each other handler is the body of the legacy websocket handler of the same command (commands.py). The legacy file
+keeps what the bridge needs: each command's schema and its access rule. It also keeps the bodies of maps_list and
+maps_image_urls, which sign the picture links with the bridge's map_image_view.
 """
 from __future__ import annotations
 
@@ -35,16 +39,50 @@ from typing import Any
 
 from .command_registry import CommandError, command, field_of
 from .const import (DATA_CALIBRATION, DATA_FABRIC, DATA_HOUSE3D, DATA_MAPS, DATA_MODEL, DATA_SETTINGS, DATA_TRACEBACK,
-                    DEFAULT_FLOOR_ID, DOMAIN, NOT_LOADED_MESSAGE, OUTSIDE_FLOOR_ID)
+                    DEFAULT_FLOOR_ID, DOMAIN, MAP_IMAGE_URL, NOT_LOADED_MESSAGE, OUTSIDE_FLOOR_ID)
 from .context import Engine
 from .presence_rules import is_outdoor_floor
 from .quiet_errors import note as _quiet_error
 import base64
 import math
+import re
 import time as _time
 from .plan_file_import import MAX_WALLS, TOO_BIG
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def image_path(m: dict[str, Any]) -> str | None:
+    """The unsigned path of a map's image, versioned on the picture.
+
+    The PNG is rewritten in place by trim / rotate / replace, so the version
+    is what stops a browser showing the pre-edit picture (issue #62). Same
+    formula the panel used when it built the path itself.
+    """
+    image = m.get("image") or {}
+    if not image.get("filename") or not m.get("id"):
+        return None
+    v = re.sub(r"[^a-zA-Z0-9]", "", str(m.get("updated") or image.get("sha256") or ""))[:16]
+    path = f"{MAP_IMAGE_URL}/{m['id']}"
+    return f"{path}?v={v}" if v else path
+
+
+@command("padspan_ha/maps_image_urls")
+async def maps_image_urls(engine: Engine, msg: dict[str, Any]) -> dict[str, Any]:
+    """The unsigned path of each map's picture, for the bridge to sign: {"image_paths": {map_id: path}}.
+
+    A map with no picture has no path. An unsigned path opens no picture: the picture's view refuses a request
+    without a login or a signed link.
+    """
+    ms = engine.data.get(DOMAIN, {}).get(DATA_MAPS)
+    maps = ms.list_maps() if ms else []
+    out: dict[str, str] = {}
+    for m in maps:
+        path = image_path(m)
+        if path is None:
+            continue
+        out[m["id"]] = path
+    return {"image_paths": out}
 
 
 @command("padspan_ha/maps_upload")

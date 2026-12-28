@@ -84,7 +84,7 @@ READS: frozenset[str] = frozenset(PREFIX + name for name in (
     "calibration_beacon_profiles", "calibration_health_check", "calibration_points", "calibration_room_walk_preview",
     "capture_get", "capture_replay", "device_how_known", "device_registry_list", "fabric_truth_candidates",
     "forensics_query", "forensics_stats", "house3d_import_preview", "house3d_models", "house3d_stairs_plans", "insights_get",
-    "location_health", "maps_fit_suggest", "object_label_list", "object_names", "objects_held", "plan_carry_list", "positioning_diag",
+    "location_health", "maps_fit_suggest", "maps_image_urls", "object_label_list", "object_names", "objects_held", "plan_carry_list", "positioning_diag",
     "propagation_health", "quiet_errors", "radio_audit", "rooms_overlap", "scan_correct_preview", "subzones_list", "system_critics",
     "traceback_get", "traceback_objects", "tx_strength_from_pin", "tx_strength_get"))
 

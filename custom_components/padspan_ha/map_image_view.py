@@ -43,7 +43,6 @@ a 403.
 
 import functools
 import logging
-import re
 import time
 from datetime import timedelta
 from typing import Any
@@ -52,6 +51,7 @@ from homeassistant.components.http import KEY_AUTHENTICATED, HomeAssistantView
 from homeassistant.core import HomeAssistant
 
 from .const import DATA_MAPS, DOMAIN, MAP_IMAGE_URL
+from .engine.padspan_engine.ws_maps import image_path
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -63,21 +63,6 @@ _REUSE_S = 12 * 3600
 
 _DATA_VIEW = f"{DOMAIN}_map_image_view"
 _DATA_SIGNED = f"{DOMAIN}_map_image_signed"
-
-
-def image_path(m: dict[str, Any]) -> str | None:
-    """The unsigned path of a map's image, versioned on the picture.
-
-    The PNG is rewritten in place by trim / rotate / replace, so the version
-    is what stops a browser showing the pre-edit picture (issue #62). Same
-    formula the panel used when it built the path itself.
-    """
-    image = m.get("image") or {}
-    if not image.get("filename") or not m.get("id"):
-        return None
-    v = re.sub(r"[^a-zA-Z0-9]", "", str(m.get("updated") or image.get("sha256") or ""))[:16]
-    path = f"{MAP_IMAGE_URL}/{m['id']}"
-    return f"{path}?v={v}" if v else path
 
 
 def signed_image_urls(

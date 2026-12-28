@@ -233,21 +233,7 @@ async def test_a_move_that_fails_outright_still_loads_the_maps(tmp_path, monkeyp
 
 # ── the versioned path ────────────────────────────────────────────────────────
 
-def test_the_path_is_versioned_on_the_picture():
-    m = _map()
-    assert miv.image_path(m) == "/api/padspan_ha/maps/image/a1b2?v=20261019T0800000"
-    # No `updated`: the image's own hash versions it.
-    m.pop("updated")
-    assert miv.image_path(m) == "/api/padspan_ha/maps/image/a1b2?v=" + ("f00d" * 4)
-    # A trim rewrites the PNG in place and bumps `updated`: a new address,
-    # so a browser cannot show the pre-edit picture (issue #62).
-    assert miv.image_path(_map(updated="a")) != miv.image_path(_map(updated="b"))
-
-
-def test_no_image_no_path():
-    assert miv.image_path({"id": "x", "image": {}}) is None
-    assert miv.image_path({"id": "x"}) is None
-    assert miv.image_path({"image": {"filename": "x.png"}}) is None
+# The cases of image_path are in tests/engine/test_ws_maps_image_urls.py: the function is in the engine's ws_maps.py.
 
 
 # ── signed links ──────────────────────────────────────────────────────────────
