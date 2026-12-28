@@ -8,6 +8,9 @@ no ledger, nothing for the helper's undo), Later ends it; the counters are
 allowed, summed and labelled. The panel side is tests/js/scale_nudge.mjs, run
 here: upload → nudge → measure → saved, Later, shown once, the reminder line,
 nothing for non-admins, Sample or a wall screen, two lengths that disagree.
+
+The case of Later and of the upload's mark is in tests/engine/test_ws_maps_scale_nudge.py, because the commands
+maps_scale_nudge_end and maps_upload are the engine's.
 """
 from __future__ import annotations
 
@@ -138,20 +141,6 @@ def test_any_first_scale_ends_the_wait_so_a_scale_taken_back_never_brings_it_bac
     assert out["ok"] is True and "scale_nudge" not in ms.get_map("n1")   # the helper's
     assert _call(WP.ws_plan_build_scale_undo, h, conn, map_id="n1", via="wizard")["ok"] is True
     assert mdl.map_transform("n1") is None and "scale_nudge" not in ms.get_map("n1")
-
-
-def test_later_ends_it_for_good_and_the_upload_marks_only_an_indoor_plan(monkeypatch, tmp_path, disk):  # noqa: F811
-    h, conn, mdl, ms, cal = _house(monkeypatch, tmp_path, disk)
-    assert _call(WM.ws_maps_scale_nudge_end, h, conn, map_id="n1") == {"ok": True, "ended": True}
-    assert "scale_nudge" not in ms.get_map("n1")
-    assert _call(WM.ws_maps_scale_nudge_end, h, conn, map_id="n1") == {"ok": True, "ended": False}
-    ms.maps_dir = tmp_path                                           # the fixture's store has no picture folder
-    png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
-    up = dict(name="Up", filename="up.png", mime="image/png", width=1, height=1, png_base64=png)
-    m1 = _call(WM.ws_maps_upload, h, conn, **up, floor_id="main", scale_nudge=True)["map"]
-    m2 = _call(WM.ws_maps_upload, h, conn, **up, floor_id="__outside__", scale_nudge=True)["map"]
-    m3 = _call(WM.ws_maps_upload, h, conn, **up, floor_id="main")["map"]
-    assert m1.get("scale_nudge") is True and "scale_nudge" not in m2 and "scale_nudge" not in m3
 
 
 def test_the_counters_are_allowed_summed_and_labelled():

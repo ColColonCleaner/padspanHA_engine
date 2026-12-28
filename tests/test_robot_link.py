@@ -8,6 +8,9 @@ and placed by a known fit, with a hall it reached that is no room and a garage i
 The owner's real P10 map and his floors' rooms are not in this public repository. The tests that hold the fit on them
 read the alignment's own files from outside it (PADSPAN_P10_ALIGN, else the temp folder the alignment was made in:
 inputs.json, robot_grid.npz and the map picture inputs.json names) and are skipped where those files are not.
+
+The case of floor_rooms_m and the command maps_fit_suggest is in tests/engine/test_ws_maps_fit_suggest.py, because
+the command is the engine's.
 """
 
 from __future__ import annotations
@@ -131,18 +134,6 @@ def test_fit_point_is_the_placement_the_commit_writes_and_compose_fit_follows_it
         x, y = rnd.uniform(-9000, 9000), rnd.uniform(-9000, 9000)
         a, b = vi._apply(vi.compose_fit(to_m, fit), x, y), vi.fit_point(fit, *vi._apply(to_m, x, y))
         assert abs(a[0] - b[0]) < 1e-9 and abs(a[1] - b[1]) < 1e-9
-
-
-def test_floor_rooms_m_is_the_expression_suggest_a_fit_had():
-    flat = {**_rooms_flat(), "Hall": {"type": "poly", "points_m": [[0, 0, 1], [1, 0, 1], [1, 1, 1]]},     # no floor: main
-            "Round": {"type": "circle", "floor_id": "main", "cx_m": 1, "cy_m": 1, "r_m": 1}, "Bad": "x"}
-    for floor in ("main", "basement", "upper"):
-        for skip in ((), {"Living", "Hall"}):
-            old = {n: [p[:2] for p in (g.get("points_m") or [])] for n, g in flat.items()
-                   if isinstance(g, dict) and str(g.get("floor_id") or "main") == floor and n not in skip}
-            assert RP.floor_rooms_m(flat, floor, skip=skip) == old
-    src = (CC / "ws_maps.py").read_text(encoding="utf-8")
-    assert "RP.floor_rooms_m(mdl.room_geometry_m() or {}, floor, skip=on_it)" in src
 
 
 # ── a robot map with no rooms: the floor it reached and its walls ───────────

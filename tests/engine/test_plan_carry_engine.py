@@ -18,7 +18,7 @@ go into the maps store as the legacy harness put them there. The legacy harness'
 
 The last cases are new, and each docstring says so: the three commands with their field checks, the request for the
 backup, and the start's call of `attach`. Held with the bridge, in the legacy file: the access rule and the
-registration of the commands, and the fit command of the maps (ws_maps).
+registration of the commands. The fit command of the maps is in tests/engine/test_ws_maps_fit_suggest.py.
 """
 from __future__ import annotations
 

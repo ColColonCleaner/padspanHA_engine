@@ -53,6 +53,7 @@ from . import (  # noqa: F401
     ws_guests,
     ws_house3d,
     ws_house3d_import,
+    ws_maps,
     ws_model,
     ws_objects,
     ws_occupancy,
@@ -79,7 +80,7 @@ READS: frozenset[str] = frozenset(PREFIX + name for name in (
     "calibration_beacon_profiles", "calibration_health_check", "calibration_points", "calibration_room_walk_preview",
     "capture_get", "capture_replay", "device_how_known", "device_registry_list", "fabric_truth_candidates",
     "forensics_query", "forensics_stats", "house3d_import_preview", "house3d_models", "insights_get",
-    "location_health", "object_label_list", "object_names", "objects_held", "plan_carry_list", "positioning_diag",
+    "location_health", "maps_fit_suggest", "object_label_list", "object_names", "objects_held", "plan_carry_list", "positioning_diag",
     "propagation_health", "quiet_errors", "radio_audit", "rooms_overlap", "subzones_list", "system_critics",
     "traceback_get", "traceback_objects", "tx_strength_from_pin", "tx_strength_get"))
 

@@ -1,4 +1,8 @@
-"""Unit tests for custom_components.padspan_ha.maps_store."""
+"""Unit tests for custom_components.padspan_ha.maps_store.
+
+The case of the upload command's refusals is in tests/engine/test_ws_maps_upload.py, because the command
+maps_upload is the engine's.
+"""
 
 from __future__ import annotations
 
@@ -6,10 +10,7 @@ import base64
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
-import pytest
-
 from custom_components.padspan_ha.maps_store import (
-    MAX_MAP_BYTES,
     MapsStore,
     _sha256,
 )
@@ -46,33 +47,6 @@ def _small_png_b64() -> str:
         b"\r\n\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
     )
     return base64.b64encode(raw).decode()
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("payload, extra, code", [
-    ("", {}, "invalid_image"),                                   # the Upload tab: still refused
-    ("A", {}, "invalid_image"),
-    (base64.b64encode(b"<html>nope</html>").decode(), {}, "invalid_image"),
-    ("A" * ((MAX_MAP_BYTES * 4) // 3 + 8), {}, "upload_too_large"),
-    ("", {"allow_no_image": True}, None),                        # the backup restore
-], ids=["empty", "bad-base64", "not-png", "too-large", "restore-no-image"])
-async def test_the_upload_command_names_what_was_wrong(tmp_path: Path, payload, extra, code) -> None:
-    from custom_components.padspan_ha.const import DATA_MAPS, DOMAIN
-    from custom_components.padspan_ha.ws_maps import ws_maps_upload
-
-    store = _make_store(tmp_path)
-    hass = MagicMock()
-    hass.data = {DOMAIN: {DATA_MAPS: store}}
-    conn = MagicMock()
-    await ws_maps_upload(hass, conn, {"id": 1, "type": "padspan_ha/maps_upload", "name": "Ground",
-                                      "filename": "g.png", "mime": "image/png", "width": 800,
-                                      "height": 600, "png_base64": payload, **extra})
-    if code is None:
-        conn.send_error.assert_not_called()
-        assert conn.send_result.call_args[0][1]["map"]["image"]["missing"] is True
-    else:
-        assert conn.send_error.call_args[0][1] == code
-        assert store.list_maps() == []
 
 
 # ---------------------------------------------------------------------------
