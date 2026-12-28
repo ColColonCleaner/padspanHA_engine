@@ -1,9 +1,9 @@
 {
  "counts": {
   "bridge choice": 61,
-  "bridge state": 55,
+  "bridge state": 56,
   "engine choice": 159,
-  "engine state": 38
+  "engine state": 37
  },
  "settings": [
   {
@@ -320,10 +320,10 @@
    "readers": {}
   },
   {
-   "basis": "an engine reader",
+   "basis": "override: It is the stamp of the one-time rule that turns the Atlas sidebar panel on. The bridge's settings load runs that rule before it registers the panel, and the rule writes the bridge key lights_panel_enabled. The bridge's parts of bright_import.py and ws_backup.py keep the stamp. No engine module reads it",
    "key": "atlas_default_v1_applied",
    "kind": "state",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {
     "bright_import.py": "split",
     "ws_backup.py": "command"

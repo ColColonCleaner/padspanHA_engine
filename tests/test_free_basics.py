@@ -16,6 +16,10 @@ The frontend half runs the real modules under node; skipped without node.
 
 The four cases that run the commands fabric_light_position_set, fabric_light_height_set and fabric_light_remove are
 in tests/engine/test_ws_fabric_lights.py.
+
+The rule that turns Live Aboard on once (free_basics_3d_once) is the engine's now, in the engine package's
+settings_store.py. The three cases that this file held of that rule alone are in
+tests/engine/test_live_aboard_default.py, each in the engine's form.
 """
 
 from __future__ import annotations
@@ -32,7 +36,6 @@ import pytest
 from custom_components.padspan_ha import licence
 from custom_components.padspan_ha import websocket as ws
 from custom_components.padspan_ha.const import DATA_SETTINGS, DOMAIN, FREE_BASICS_FROM_TS
-from tests.test_conversion import _load
 from tests.test_lights_free_gate import _stage
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -58,68 +61,8 @@ def test_off_the_settings_payload_does_not_name_the_switch() -> None:
     assert "free_basics" not in ws._get_settings(_settings_hass())
 
 
-async def test_off_live_aboard_stays_as_stored_and_no_marker_is_written() -> None:
-    _, data, saved = await _load({"atlas_3d_enabled": False, "atlas_default_v1_applied": True})
-    assert data["atlas_3d_enabled"] is False
-    assert "atlas_3d_default_v1_applied" not in data and "atlas_3d_default_v1_applied" not in saved
-
-
 def test_on_the_settings_payload_says_so(free_basics) -> None:
     assert ws._get_settings(_settings_hass())["free_basics"] is True
-
-
-async def test_on_live_aboard_comes_on_once_where_it_was_never_a_choice(free_basics) -> None:
-    # A new install: on.
-    _, data, _ = await _load(None)
-    assert data["atlas_3d_enabled"] is True and data["atlas_3d_default_v1_applied"] is True
-    # An existing install with no key never had the 3D house: on, and saved.
-    _, data, saved = await _load({"atlas_3d_enabled": False, "atlas_default_v1_applied": True})
-    assert data["atlas_3d_enabled"] is True
-    assert saved["atlas_3d_enabled"] is True and saved["atlas_3d_default_v1_applied"] is True
-    # One with a key could have chosen off: it keeps it.
-    _, data, _ = await _load({"atlas_3d_enabled": False, "forensics_license_key": "PSPAN-TEST",
-                              "atlas_default_v1_applied": True})
-    assert data["atlas_3d_enabled"] is False and data["atlas_3d_default_v1_applied"] is True
-    # Once: an off chosen after it stays off.
-    _, data, _ = await _load({"atlas_3d_enabled": False, "atlas_3d_default_v1_applied": True,
-                              "atlas_default_v1_applied": True})
-    assert data["atlas_3d_enabled"] is False
-
-
-async def test_on_live_aboard_never_comes_on_over_a_choice(free_basics, monkeypatch) -> None:
-    """The once turns Live Aboard on only where off was never a choice (review, 2026-11-25): never on an install whose
-    3D file was written (it had Live Aboard on), never after a settings_set of the switch, on or off, and never after
-    a settings restore, from an older backup or any other."""
-    from types import SimpleNamespace
-    from unittest.mock import AsyncMock
-    from custom_components.padspan_ha import settings_store as ss
-    from custom_components.padspan_ha import ws_common
-    written = SimpleNamespace(yes=True, asked=[])
-
-    async def file_written(hass, key):
-        written.asked.append(key)
-        return written.yes
-    monkeypatch.setattr(ws_common, "_store_file_written", file_written)
-
-    async def load(stored):
-        saved: dict = {}
-        store = ss.SettingsStore.__new__(ss.SettingsStore)
-        store.hass = MagicMock()
-        store.store = SimpleNamespace(async_load=AsyncMock(return_value=stored),
-                                      async_save=AsyncMock(side_effect=lambda d: saved.update(d)))
-        return store, await store.async_load(), saved
-    # No key, the 3D file there: it had Live Aboard on and turned it off. Kept off; the once is spent.
-    store, data, saved = await load({"atlas_3d_enabled": False, "atlas_default_v1_applied": True})
-    assert written.asked == ["padspan_ha.house3d"]
-    assert data["atlas_3d_enabled"] is False and saved["atlas_3d_default_v1_applied"] is True
-    # The once spent: a later read never looks for the file again.
-    written.asked.clear()
-    await store.async_free_basics_3d_once()
-    assert written.asked == []
-    # No key, no file: on, as before.
-    written.yes = False
-    _, data, _ = await load({"atlas_3d_enabled": False, "atlas_default_v1_applied": True})
-    assert data["atlas_3d_enabled"] is True
 
 
 def test_a_restore_of_an_older_backup_never_brings_live_aboard_on(monkeypatch) -> None:

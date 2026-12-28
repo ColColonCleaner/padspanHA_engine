@@ -405,6 +405,12 @@ async def start(engine: Engine) -> Started:
             started.failed[key] = f"{type(err).__name__}: {err}"
             continue
         started.ready.append(key)
+    # Live Aboard on by default, once (settings_store.free_basics_3d_once). The legacy settings load ran it. The rule
+    # waits for the bridge's answer on the licence key, so it runs here only when an input `features` came before the
+    # start, and each later input `features` runs it again.
+    settings = held.get(DATA_SETTINGS)
+    if isinstance(settings, SettingsStore):
+        await settings.async_free_basics_3d_quiet()
     # The model store's note of a moved plan also takes the sub-zones' places (plan_carry.py). The legacy websocket
     # registration made this call after the stores were made.
     plan_carry.attach(engine)

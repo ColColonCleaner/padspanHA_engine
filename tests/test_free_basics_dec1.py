@@ -27,6 +27,10 @@ settings read (settings.free_basics, settings.addons_on_sale), and the
 commercial words (prices, offers) go by the panel's own clock at the same
 moment. Each part is held here just before and at the moment. The site's
 switch at the same moment is tests/test_site_claims.py.
+
+The rule that turns Live Aboard on once (free_basics_3d_once) is the engine's now, in the engine package's
+settings_store.py. The case of an install that reads its settings across the moment is in
+tests/engine/test_live_aboard_default.py, with the engine's part of the case of a stable 0.38.274 install.
 """
 
 from __future__ import annotations
@@ -130,22 +134,6 @@ async def _settings_get(store) -> dict:
     await ws.ws_settings_get(h, conn, {"id": 1})
     return conn.send_result.call_args[0][1]["settings"]
 
-
-async def test_live_aboard_comes_on_with_the_first_settings_read_from_the_moment(monkeypatch) -> None:
-    """An install loaded before the moment, never restarted: its next settings read turns Live Aboard on once
-    (settings_store.free_basics_3d_once), saved; a later off stays off."""
-    _at(monkeypatch, _JUST_BEFORE)
-    store, saved = await _store({"atlas_3d_enabled": False, "atlas_default_v1_applied": True})
-    got = await _settings_get(store)
-    assert got["atlas_3d_enabled"] is False and "atlas_3d_default_v1_applied" not in saved
-    _at(monkeypatch, _T)
-    got = await _settings_get(store)
-    assert got["atlas_3d_enabled"] is True and got["free_basics"] is True
-    assert saved["atlas_3d_enabled"] is True and saved["atlas_3d_default_v1_applied"] is True
-    store.data["atlas_3d_enabled"] = False
-    store.store.async_save.reset_mock()
-    got = await _settings_get(store)
-    assert got["atlas_3d_enabled"] is False and not store.store.async_save.called
 
 
 # ═══ The Robot vacuum add-on: free before, gated from the moment ═══════════════

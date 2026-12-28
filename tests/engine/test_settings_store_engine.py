@@ -99,15 +99,18 @@ async def test_an_upgraded_install_keeps_what_it_has_and_the_engines_load_runs_n
     # The older defaults move to the new ones once.
     assert data["kalman_q"] == ss.DEFAULT_SETTINGS["kalman_q"] and data["ble_reseed_interval_s"] == ss.DEFAULT_SETTINGS["ble_reseed_interval_s"]
     assert data["room_speed_v1_applied"] is True
-    # Each rule below is the bridge's (BridgeSettingsLoad in the legacy settings_store.py).
-    assert data["atlas_default_v1_applied"] is False
-    assert not {"first_seen_ts", "vacation_mode_tracked_since", "lights_panel_enabled", "atlas_3d_default_v1_applied"} & set(data)
+    # Three rules of the legacy load are the bridge's (BridgeSettingsLoad in the legacy settings_store.py), and
+    # each key that they write is a key of the bridge.
+    assert not {"first_seen_ts", "vacation_mode_tracked_since", "lights_panel_enabled", "atlas_default_v1_applied"} & set(data)
+    # The Live Aboard default is the engine's rule. The load does not run it: the rule waits for the bridge's answer
+    # on the licence key (tests/engine/test_live_aboard_default.py).
+    assert data["atlas_3d_enabled"] is False and "atlas_3d_default_v1_applied" not in data
 
 
 def test_the_engines_defaults_are_the_engines_keys_and_the_legacy_file_keeps_the_bridges() -> None:
     owners = {row["key"]: row["owner"] for row in json.loads(TABLE.read_text(encoding="utf-8"))["settings"]}
     bridge = _defaults(LEGACY_FILE, "BRIDGE_DEFAULT_SETTINGS")
-    assert len(ss.DEFAULT_SETTINGS) == 170 and len(bridge) == 106 and not set(bridge) & set(ss.DEFAULT_SETTINGS)
+    assert len(ss.DEFAULT_SETTINGS) == 169 and len(bridge) == 107 and not set(bridge) & set(ss.DEFAULT_SETTINGS)
     assert {owners[key] for key in ss.DEFAULT_SETTINGS} == {"engine"} and {owners[key] for key in bridge} == {"bridge"}
     assert not set(ss.DEFAULT_SETTINGS) & BRIDGE_SETTINGS
 

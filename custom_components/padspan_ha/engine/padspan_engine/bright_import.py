@@ -221,8 +221,6 @@ async def async_import(engine: Engine, backup: Any) -> dict[str, Any]:
         if suffix == "settings" and isinstance(data, dict):
             # The engine's keys alone: each bridge key and each licence key of Bright's file stays out of the engine.
             data = engine_part_of_settings(data)
-            if live_settings.get("atlas_default_v1_applied"):
-                data["atlas_default_v1_applied"] = True
             if live_settings.get("room_walk_default_v1_applied"):
                 data["room_walk_default_v1_applied"] = True
             # The cards' answers, the tips and the version of "what's new", from either

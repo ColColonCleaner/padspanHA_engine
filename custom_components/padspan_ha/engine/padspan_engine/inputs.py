@@ -13,8 +13,8 @@
     alert_rules                               the rule of each Follow alert, with no address (alert_rules.py)
     bridge_settings                           the config entry's values, for the holder under the key `coordinator`
                                               (coordinator.py)
-    features                                  which gated features are open: the tier and the add-ons, with no
-                                              licence key (licence.py)
+    features                                  which gated features are open: the tier and the add-ons, and whether
+                                              the install holds a licence key, with no licence key (licence.py)
     robots                                    the link of each robot vacuum to a map of the house, with no address
                                               and no sign-in data (robot_links.py)
 
@@ -26,7 +26,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from . import alert_rules, clock, coordinator, ha_views, licence, private_ble_resolver, ripple_kinds, robot_links
+from . import alert_rules, clock, coordinator, ha_views, licence, private_ble_resolver, ripple_kinds, robot_links, settings_store
 from .contract import messages
 
 NOT_YET = ()
@@ -72,6 +72,8 @@ def apply(engine: Any, kind: str, data: dict[str, Any], ingest: Any = None) -> b
         return True
     if kind == "features":
         licence.take_input(engine, data)
+        # The answer on the licence key can make the Live Aboard default due to run (settings_store.py).
+        settings_store.free_basics_3d_start(engine)
         return True
     if kind == "robots":
         robot_links.take_input(engine, data)

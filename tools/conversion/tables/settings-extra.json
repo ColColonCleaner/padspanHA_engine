@@ -13,6 +13,7 @@
  ],
  "overrides": {
   "addon_report_seen": {"owner": "bridge", "why": "The bridge's usage report writes it (addon_report.py and telemetry.py), and the bridge's settings_store.py keeps it at a restore. The rule does not count the report modules as readers, and no other module names the key"},
+  "atlas_default_v1_applied": {"owner": "bridge", "why": "It is the stamp of the one-time rule that turns the Atlas sidebar panel on. The bridge's settings load runs that rule before it registers the panel, and the rule writes the bridge key lights_panel_enabled. The bridge's parts of bright_import.py and ws_backup.py keep the stamp. No engine module reads it"},
   "espresense_companion_url": {"owner": "bridge", "why": "Its one reader is the bridge's command espresense_companion_import in ws_devices.py, which calls that address. No engine module reads it"},
   "fabric_bearing_deg": {"owner": "bridge", "why": "Its one reader is the bridge's device_tracker.py, which gives a tracked device a latitude and a longitude. The engine's geo_bridge.py names the key in a docstring and takes the value as an argument"},
   "fabric_origin_lat": {"owner": "bridge", "why": "Its one reader is the bridge's device_tracker.py, which gives a tracked device a latitude and a longitude. The engine's geo_bridge.py names the key in a docstring and takes the value as an argument"},

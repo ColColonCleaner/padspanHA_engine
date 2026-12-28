@@ -548,6 +548,7 @@ sensor:room_reason
 sensor:room_reason_hold
 settings_store:calibration_set_aside
 settings_store:first_run
+settings_store:free_basics_3d_once
 settings_store:load
 setup:auto_points
 setup:background_alerts

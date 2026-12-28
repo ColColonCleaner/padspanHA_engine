@@ -169,6 +169,10 @@ BRIDGE_DEFAULT_SETTINGS: dict[str, Any] = {
     # takes a Home Assistant restart). On by default (2026-09-28): off, it
     # was the one place the lighting product lives and almost nobody found it.
     "lights_panel_enabled": True,
+    # One-time: installs from before that default had it off only because it
+    # WAS the default — nobody chose it. async_load turns it on once for them,
+    # records that here, and never touches it again (off stays off after).
+    "atlas_default_v1_applied": False,
     "ha_entity_occupancy_enabled": False,  # expose occupancy estimate sensors to HA
     "screens_remote_enabled": False,       # open screens listed, reloaded and spoken to from HA (screens.py)
     "ripple_enabled": False,  # Ripple's Zigbee motion read as Ripple (ripple.py): its add-on (ripple.RIPPLE_ADDON) and on
@@ -225,33 +229,6 @@ BRIDGE_DEFAULT_SETTINGS: dict[str, Any] = {
 }
 
 
-
-
-def free_basics_3d_due(data: dict[str, Any]) -> bool:
-    """Whether free_basics_3d_once has its once still to run: the free basics are on and it never ran here."""
-    from . import licence as _licence  # noqa: PLC0415
-    return _licence.free_basics() and not data.get("atlas_3d_default_v1_applied")
-
-
-def free_basics_3d_once(data: dict[str, Any], house3d_written: bool = False) -> bool:
-    """Live Aboard on by default, once, while the 3D house's basics are on the
-    bottom rung (licence.free_basics, from December 1; before it, this does
-    nothing and the file is what it always was). A new install starts with it
-    on. It turns on only where "off" was never a choice: no licence key (a key
-    had the 3D house to choose), no choice ever stored (a settings_set of
-    atlas_3d_enabled, or a settings restore, spends this once:
-    ws_settings, ws_backup), and the 3D house's file never written
-    (`house3d_written`: an install that had Live Aboard on and turned it off
-    has one). Anything else keeps what it has. A screen still opens on the flat
-    map until someone picks 3D there, and a screen too slow for it stays flat
-    (lights_map.js). Whether it changed anything (atlas_3d_default_v1_applied,
-    its once)."""
-    if not free_basics_3d_due(data):
-        return False
-    if not str(data.get("forensics_license_key") or "").strip() and not house3d_written:
-        data["atlas_3d_enabled"] = True
-    data["atlas_3d_default_v1_applied"] = True
-    return True
 
 
 def trial_state_kept(live: dict[str, Any] | None, other: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -358,9 +335,12 @@ class BridgeSettingsLoad:
     """The rules of the legacy settings load that write a bridge key, each as it was in SettingsStore.async_load.
 
     The class SettingsStore is in the engine package's settings_store.py, with each rule that writes engine keys
-    alone. These four stay for the bridge's own settings store: they write a bridge key, or they read the licence
-    key, which the engine never holds. `data` is the store's data and `loaded` is what the file held, as in the
-    legacy load.
+    alone. These three stay for the bridge's own settings store, because each key that they write is a bridge key.
+    `data` is the store's data and `loaded` is what the file held, as in the legacy load.
+
+    The legacy load ran a fourth rule here, the Live Aboard default (free_basics_3d_once). It writes two engine
+    keys, so it is in the engine package's settings_store.py, and the bridge tells the engine in the input
+    `features` whether the install holds a licence key.
     """
 
     hass: HomeAssistant
@@ -368,7 +348,7 @@ class BridgeSettingsLoad:
     data: dict[str, Any]
 
     async def rules_of_the_load(self, loaded: Any) -> bool:
-        """Runs the four rules. True when a rule changed the data, so the load saves it."""
+        """Runs the three rules. True when a rule changed the data, so the load saves it."""
         _normalized = False
         # Vacation Mode spans are recorded from this code on. An install
         # that ran Vacation Mode before has unrecorded ones in the recorder
@@ -392,25 +372,4 @@ class BridgeSettingsLoad:
             self.data["lights_panel_enabled"] = True
             self.data["atlas_default_v1_applied"] = True
             _normalized = True
-        # Live Aboard on by default, once, from the free basics (free_basics_3d_once).
-        if free_basics_3d_due(self.data) and free_basics_3d_once(self.data, await self._house3d_written()):
-            _normalized = True
         return _normalized
-
-    async def _house3d_written(self) -> bool:
-        """Whether the 3D house's file (padspan_ha.house3d) was ever written here: only Live Aboard on writes it, so
-        an install that has one had it on (house3d_store.async_file_exists; an unanswerable check counts as yes).
-        Without a Home Assistant to ask there is no file."""
-        hass = getattr(self, "hass", None)
-        if hass is None:
-            return False
-        from .const import HOUSE3D_STORE_KEY  # noqa: PLC0415
-        from .ws_common import _store_file_written  # noqa: PLC0415
-        return await _store_file_written(hass, HOUSE3D_STORE_KEY)
-
-    async def async_free_basics_3d_once(self) -> None:
-        """free_basics_3d_once on a running install (ws_settings_get, every settings read): an install running across
-        the moment turns Live Aboard on with the panel's next read, no restart. Saved only when it changed; the 3D
-        file is looked for only while the once is still due."""
-        if free_basics_3d_due(self.data) and free_basics_3d_once(self.data, await self._house3d_written()):
-            await self.store.async_save(self.data)

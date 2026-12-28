@@ -259,17 +259,18 @@ async def test_the_trial_answer_and_first_sighting_come_across_from_either_side(
 
 
 async def test_the_engines_keep_rules_apply_to_brights_settings(database, tmp_path) -> None:
-    """The two one-time stamps of the live install, the cards and the tips from either side, and a new install's
-    pending switch to Live kept over Bright's default mode."""
-    live = {"atlas_default_v1_applied": True, "room_walk_default_v1_applied": True, "tips_enabled": False,
+    """The one-time stamp of the live install that the engine holds, the cards and the tips from either side, and a
+    new install's pending switch to Live kept over Bright's default mode. The stamp atlas_default_v1_applied is a
+    key of the bridge: the bridge's part of the import keeps it, and it never reaches the engine's store."""
+    live = {"room_walk_default_v1_applied": True, "tips_enabled": False,
             "onboarding": {"live_first": "pending"}, "whatsnew_seen_version": "0.38.90"}
     engine = _engine(database, tmp_path, settings=live)
     _write_bright(engine, "settings", {"lights_showcase": True, "tips_enabled": True, "c4local_offer_done": True,
                                        "data_mode": "sample", "onboarding": {"first_room": "lt5m"},
-                                       "whatsnew_seen_version": "0.38.80"})
+                                       "whatsnew_seen_version": "0.38.80", "atlas_default_v1_applied": True})
     assert (await _import(engine)).ok
     s = await _stored(engine, SETTINGS_STORE_KEY)
-    assert s["atlas_default_v1_applied"] is True and s["room_walk_default_v1_applied"] is True
+    assert s["room_walk_default_v1_applied"] is True and "atlas_default_v1_applied" not in s
     assert s["tips_enabled"] is False and s["c4local_offer_done"] is True and s["trial_nudge_done"] is False
     assert s["onboarding"] == {"first_room": "lt5m", "live_first": "pending"}
     assert s["whatsnew_seen_version"] == "0.38.90" and s["lights_showcase"] is True

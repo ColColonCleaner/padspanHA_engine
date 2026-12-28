@@ -60,20 +60,39 @@ def test_the_pro_tier_opens_a_known_addon_only_when_the_answer_names_it(engine) 
                                   {"addons": {"maps": True}}])
 def test_a_message_that_is_no_answer_opens_nothing(engine, data) -> None:
     licence.take_input(engine, data)
-    assert engine.data[DOMAIN][licence.FEATURES] == {"tier": "free", "addons": []}
+    assert engine.data[DOMAIN][licence.FEATURES] == {"tier": "free", "addons": [], "has_key": None}
     assert licence.hass_tier(engine) == "free" and not licence.hass_addon_allowed(engine, "maps")
+    assert licence.has_key(engine) is None
 
 
-def test_the_engine_keeps_the_two_values_alone_and_no_key_of_the_message(engine) -> None:
-    """The contract's message has two keys. A message with another key, such as a licence key by a fault of the
+def test_the_engine_keeps_the_three_values_alone_and_no_key_of_the_message(engine) -> None:
+    """The contract's message has three keys. A message with another key, such as a licence key by a fault of the
     bridge, leaves nothing of that key in the engine."""
-    assert messages.FEATURES_KEYS == ("tier", "addons")
+    assert messages.FEATURES_KEYS == ("tier", "addons", "has_key")
     assert not any(importer.belongs_to_the_bridge(key) for key in messages.FEATURES_KEYS)
     licence.take_input(engine, {"tier": " Pro ", "addons": ["MAPS", "vacuum", "vacuum"], "forensics_license_key": "MADE-UP-KEY",
-                                "license_plan": "addons"})
+                                "license_plan": "addons", "has_key": True})
     held = engine.data[DOMAIN][licence.FEATURES]
-    assert held == {"tier": "pro", "addons": ["maps", "vacuum"]}, "the checked form: a known tier, known add-ons in ADDONS order"
+    assert held == {"tier": "pro", "addons": ["maps", "vacuum"], "has_key": True}, \
+        "the checked form: a known tier, known add-ons in ADDONS order, and true or false for the key"
     assert "MADE-UP-KEY" not in repr(engine.data)
+
+
+def test_whether_the_install_holds_a_key_is_true_or_false_and_unknown_until_an_answer_says_it(engine) -> None:
+    """`has_key` is the bridge's answer to one question, and it is no part of a key. A value that is not true or
+    false, such as a key's text by a fault of the bridge, counts as no answer, and nothing of it stays."""
+    assert licence.has_key(engine) is None and licence.CLOSED["has_key"] is None
+    inputs.apply(engine, "features", {"tier": "free", "addons": []})
+    assert licence.has_key(engine) is None, "a message of a bridge that sends two values"
+    for value in (True, False):
+        inputs.apply(engine, "features", {"tier": "free", "addons": [], "has_key": value})
+        assert licence.has_key(engine) is value
+    inputs.apply(engine, "features", {"tier": "free", "addons": [], "has_key": "MADE-UP-KEY"})
+    assert licence.has_key(engine) is None and "MADE-UP-KEY" not in repr(engine.data)
+    # A later answer replaces the earlier one whole.
+    inputs.apply(engine, "features", {"tier": "free", "addons": [], "has_key": True})
+    inputs.apply(engine, "features", {"tier": "free", "addons": []})
+    assert licence.has_key(engine) is None
 
 
 def test_the_gate_of_a_feature_that_was_free_is_open_to_each_install_until_its_addon_is_on_sale(engine, monkeypatch) -> None:

@@ -36,6 +36,7 @@ BRIDGE_SETTINGS = frozenset({
     "addon_report_seen",
     "ai_credit_month_usd",
     "ai_credit_warn_pct",
+    "atlas_default_v1_applied",
     "atlas_energy_enabled",
     "atlas_weather_rain_entity",
     "atlas_weather_rain_wet_since",

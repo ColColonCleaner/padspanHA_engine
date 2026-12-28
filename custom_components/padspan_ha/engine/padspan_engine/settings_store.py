@@ -22,7 +22,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .const import SETTINGS_STORE_KEY
+from . import licence
+from .const import DATA_SETTINGS, DOMAIN, SETTINGS_STORE_KEY
 from .context import Engine
 from .quiet_errors import note as _quiet_error
 from .storage.stored import Store, async_load_readable
@@ -299,10 +300,6 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     # cost payload size and poll time: 7 days measured 16.4k objects / 19.5MB
     # / 2-7s per poll, 1 day 2.8k / 3.8MB / sub-second.  Allowed: 1, 2, 7, 14.
     "object_history_days": 1,
-    # One-time: installs from before that default had it off only because it
-    # WAS the default — nobody chose it. async_load turns it on once for them,
-    # records that here, and never touches it again (off stays off after).
-    "atlas_default_v1_applied": False,
     "subzones_enabled": False,             # sub-zones (subzones.py): bed/couch/desk areas with their own sensors
     "bermuda_ignore": False,  # experimental: ignore all Bermuda integration data
     # Quiet mode — hide unidentified objects everywhere
@@ -551,6 +548,42 @@ def ai_plans_stamp(data: dict, loaded: Any) -> bool:
     return True
 
 
+def free_basics_3d_due(data: dict[str, Any]) -> bool:
+    """Whether free_basics_3d_once has its once still to run: the free basics are on and it never ran here."""
+    return licence.free_basics() and not data.get("atlas_3d_default_v1_applied")
+
+
+def free_basics_3d_once(data: dict[str, Any], has_key: bool, house3d_written: bool = False) -> bool:
+    """Live Aboard on by default, once, while the 3D house's basics are on the
+    bottom rung (licence.free_basics, from December 1; before it, this does
+    nothing and the store is what it always was). A new install starts with it
+    on. It turns on only where "off" was never a choice: no licence key (a key
+    had the 3D house to choose), no choice ever stored (a settings_set of
+    atlas_3d_enabled, or a settings restore, spends this once:
+    ws_settings, ws_backup), and the 3D house's store never written
+    (`house3d_written`: an install that had Live Aboard on and turned it off
+    has one). Anything else keeps what it has. A screen still opens on the flat
+    map until someone picks 3D there, and a screen too slow for it stays flat
+    (lights_map.js). Whether it changed anything (atlas_3d_default_v1_applied,
+    its once).
+
+    The legacy rule read the licence key's text. The key stays with the bridge, so `has_key` is the bridge's answer
+    to the one question that the rule asks: whether the install holds a key (licence.has_key)."""
+    if not free_basics_3d_due(data):
+        return False
+    if not has_key and not house3d_written:
+        data["atlas_3d_enabled"] = True
+    data["atlas_3d_default_v1_applied"] = True
+    return True
+
+
+def free_basics_3d_start(engine: Engine) -> bool:
+    """Starts the Live Aboard default for the engine's settings store, from a caller that cannot wait
+    (SettingsStore.free_basics_3d_start). False when the object table holds no settings store."""
+    store = engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+    return store.free_basics_3d_start() if isinstance(store, SettingsStore) else False
+
+
 @dataclass
 class SettingsStore:
     # The three field annotations below do NOT get their usual @dataclass
@@ -699,6 +732,48 @@ class SettingsStore:
             return
         self.data.update(trial)
         await self.store.async_save(self.data)
+
+    async def async_free_basics_3d_once(self) -> bool:
+        """free_basics_3d_once on the engine's store, saved only when it changed. True when it ran its once.
+
+        The legacy build ran the rule at the settings load and at each settings read. The engine runs it at its
+        start, after each input `features`, and when the topic `settings` makes its state, so an install that runs
+        across the moment turns Live Aboard on with no restart. Until the bridge's first answer on the key the rule
+        waits, because an install with a key keeps its choice. The 3D store is looked for only while the once is
+        still due."""
+        if not free_basics_3d_due(self.data):
+            return False
+        has_key = licence.has_key(self.engine)
+        if has_key is None:
+            return False
+        from .house3d_store import async_file_exists  # noqa: PLC0415 - the 3D store's module loads when the rule is due
+        written = await async_file_exists(self.engine)
+        if not free_basics_3d_once(self.data, has_key, written):
+            return False
+        await self.store.async_save(self.data)
+        return True
+
+    async def async_free_basics_3d_quiet(self) -> bool:
+        """async_free_basics_3d_once for a caller that must not fail with it: an error is counted. After a save that
+        failed, the change stays in the store's memory, and the next save of the store writes it."""
+        try:
+            return await self.async_free_basics_3d_once()
+        except Exception:  # noqa: BLE001 - the caller goes on
+            _quiet_error("settings_store:free_basics_3d_once")
+            return False
+
+    def free_basics_3d_start(self) -> bool:
+        """Starts async_free_basics_3d_quiet as a task of the loop, for a caller that cannot wait: the take of an
+        input, and a topic's state function. It starts no task while the once is not due, while the bridge gave no
+        answer on the key, and while an earlier such task runs. True when it started one."""
+        task = getattr(self, "_free_basics_3d_task", None)
+        if task is not None and not task.done():
+            return False
+        if not free_basics_3d_due(self.data) or licence.has_key(self.engine) is None:
+            return False
+        self._free_basics_3d_task = self.engine.async_create_background_task(
+            self.async_free_basics_3d_quiet(), "padspan-engine-live-aboard-default")
+        return True
 
     async def _calibration_set_aside(self) -> bool:
         """Whether a calibration file that could not be read was moved aside here (Home Assistant's ".corrupt.",

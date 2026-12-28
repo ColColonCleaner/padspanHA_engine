@@ -7,7 +7,8 @@
 The licence key and its state stay with the bridge, in the bridge's own store. The engine holds no key, and no
 message carries one. The bridge works out what the key allows, with the rules that stay in the legacy file
 (effective_tier, addon_allowed), and it sends the engine that answer alone, in the input `features`
-(contract/messages.py, FEATURES_KEYS): the tier that this install runs at, and each add-on that it may use.
+(contract/messages.py, FEATURES_KEYS): the tier that this install runs at, each add-on that it may use, and whether the
+install holds a licence key at all. That last value is true or false, and it is no part of a key.
 
 This file holds the rules that need no key: the tier ladder, the list of the add-ons, the moments at which an add-on
 goes on sale and the free basics start, and the gates that a command of the engine asks. Each gate has the name and
@@ -129,21 +130,32 @@ def house3d_tier() -> str:
 # ── The bridge's answer, and the gates that read it ─────────────────────────
 # The object table's key of the bridge's last answer: the data of the last input `features`, in its checked form.
 FEATURES = "_features"
-# What the engine runs at until the bridge's first answer: the bottom rung with no add-on.
-CLOSED: dict[str, Any] = {"tier": "free", "addons": ()}
+# What the engine runs at until the bridge's first answer: the bottom rung with no add-on. Whether the install holds
+# a licence key is not known then, which None says.
+CLOSED: dict[str, Any] = {"tier": "free", "addons": (), "has_key": None}
 
 
 def take_input(engine: Any, data: Any) -> None:
     """An input message of the kind `features`: what the bridge's licence rules allow this install. The engine keeps
     the tier when the ladder knows it, and each add-on that this PadSpan knows. Another tier counts as `free` and
-    another add-on is left out, so a message opens nothing that this version does not know."""
+    another add-on is left out, so a message opens nothing that this version does not know. It keeps `has_key` when
+    the value is true or false, and None for each other value, so a message with no such value says nothing on a key."""
     values = data if isinstance(data, dict) else {}
+    key = values.get("has_key")
     engine.data.setdefault(DOMAIN, {})[FEATURES] = {"tier": normalize_tier(values.get("tier")),
-                                                    "addons": normalize_addons(values.get("addons"))}
+                                                    "addons": normalize_addons(values.get("addons")),
+                                                    "has_key": key if isinstance(key, bool) else None}
 
 
 def _answer(engine: Any) -> dict[str, Any]:
     return engine.data.get(DOMAIN, {}).get(FEATURES) or CLOSED
+
+
+def has_key(engine: Any) -> bool | None:
+    """Whether this install holds a licence key, by the bridge's last answer: True or False, and None while no answer
+    said it. The engine holds no key. The one rule that reads this is the Live Aboard default of the settings store
+    (settings_store.free_basics_3d_once), which the legacy build ran on the key's text."""
+    return _answer(engine).get("has_key")
 
 
 def hass_tier(engine: Any) -> str:

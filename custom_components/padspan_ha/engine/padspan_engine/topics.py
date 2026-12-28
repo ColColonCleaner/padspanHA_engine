@@ -355,6 +355,11 @@ def _settings(engine: Engine, role: str, _params: dict[str, Any]) -> Entities:
     store = engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
     if store is None:
         return {}
+    # The legacy read ran the Live Aboard default before its answer (settings_store.free_basics_3d_once). The state
+    # function cannot wait, so it starts the rule as a task, and the next state holds what the rule changed.
+    from .settings_store import free_basics_3d_start  # noqa: PLC0415
+
+    free_basics_3d_start(engine)
     fields = {key: value for key, value in store.data.items() if not belongs_to_the_bridge(key)}
     if role != ADMINISTRATOR:
         fields[PHONE_KEYS] = [{name: value for name, value in record.items() if name != PHONE_KEY_FIELD}
