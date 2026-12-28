@@ -16,14 +16,34 @@ keeps its code when it moves into the engine:
 
 The store's mapper gives the data its final form (importer.py). A delayed save
 needs a running asyncio loop. With no loop, the save waits for `flush`.
+
+`replace` puts new content in place of the content of named stores, for an
+import of another install's house and for a restore of a backup. The store
+objects of the running engine still hold the content from before in memory. So
+a save or a removal through a store object of a replaced store writes nothing
+until the engine's next start, which makes each store from the database again.
 """
 from __future__ import annotations
 
 import asyncio
+import logging
 import sqlite3
 from typing import Any, Callable
 
 from . import importer
+
+_LOGGER = logging.getLogger(__name__)
+
+# The temporary table of the stores that `replace` wrote. A temporary table lives as long as its connection, so the
+# connection of the engine's next start has none, and each test's connection has its own.
+REPLACED_TABLE = "replaced_stores"
+
+
+def is_replaced(database: sqlite3.Connection, key: str) -> bool:
+    """Whether `replace` wrote the store on this connection."""
+    if database.execute("SELECT 1 FROM sqlite_temp_master WHERE type = 'table' AND name = ?", (REPLACED_TABLE,)).fetchone() is None:
+        return False
+    return database.execute(f"SELECT 1 FROM temp.{REPLACED_TABLE} WHERE name = ?", (key,)).fetchone() is not None
 
 
 class Store:
@@ -49,7 +69,16 @@ class Store:
         engine's form of the legacy question whether a store's file exists."""
         return self._mapper.written(self._database)
 
+    def _kept_from_before(self, act: str) -> bool:
+        """True for a store that `replace` wrote: this object holds the content from before, so its write is dropped."""
+        if not is_replaced(self._database, self.key):
+            return False
+        _LOGGER.warning("PadSpan did not %s the store %s: new content replaced it, and the engine's next start reads that content", act, self.key)
+        return True
+
     def _write(self, data: Any) -> None:
+        if self._kept_from_before("save"):
+            return
         with self._database:
             self._mapper.write(self._database, data)
 
@@ -84,6 +113,8 @@ class Store:
 
     async def async_remove(self) -> None:
         self._drop_delayed()
+        if self._kept_from_before("remove"):
+            return
         with self._database:
             self._mapper.remove(self._database)
 
@@ -91,6 +122,29 @@ class Store:
 def flush_all() -> int:
     """Writes each delayed save that waits, as the engine does at its stop. Returns how many."""
     return sum(1 for store in list(Store.waiting) if store.flush())
+
+
+def replace(database: sqlite3.Connection, parts: dict[str, Any]) -> list[str]:
+    """Puts new content in place of the content of each named store, and gives the names in the order of the write.
+
+    `parts` gives each store's `data` object by the store's legacy name. One transaction writes each store and its
+    mark, so a part that a mapper refuses leaves each store as it was, and no store is marked. A name with no mapper
+    raises KeyError before a write. A delayed save of a replaced store on this connection is dropped.
+    """
+    mappers = importer.mappers()
+    unknown = sorted(name for name in parts if name not in mappers)
+    if unknown:
+        raise KeyError(f"{', '.join(unknown)}: no engine-owned store with a final form")
+    names = sorted(parts)
+    database.execute(f"CREATE TEMP TABLE IF NOT EXISTS {REPLACED_TABLE} (name TEXT PRIMARY KEY)")
+    with database:
+        for name in names:
+            mappers[name].write(database, parts[name])
+            database.execute(f"INSERT OR IGNORE INTO temp.{REPLACED_TABLE} (name) VALUES (?)", (name,))
+    for store in list(Store.waiting):
+        if store.key in parts and store._database is database:
+            store._drop_delayed()
+    return names
 
 
 async def async_load_readable(store: Store, readable: Callable[[Any], bool]) -> Any:
