@@ -24,7 +24,7 @@ from custom_components.padspan_ha import vacuum_import as vi
 from custom_components.padspan_ha import ws_backup
 from custom_components.padspan_ha.calibration_store import CalibrationStore
 from custom_components.padspan_ha.const import DATA_CALIBRATION, DATA_FABRIC, DATA_MODEL, DOMAIN
-from tests.test_radio_check import RX, _point, _positions
+from tests.engine.test_radio_check import RX, _point, _positions
 
 BAD_AT, BAD_READS_FROM = (1.5, 1.5), (8.0, 6.0)
 
@@ -45,38 +45,6 @@ def _house(seed=4, weaker=None):
     for p in mine + [bad]:
         p["weight"] = 1.0
     return mine + [bad], robot
-
-
-def test_a_point_saved_with_another_spots_readings_is_listed_after_four_strikes_with_where_it_belongs():
-    cal, robot = _house()
-    out = vf.cleanup_points(cal, robot)
-    ids = [p["id"] for p in out["points"]]
-    assert ids == ["owner_bad"], ids
-    (p,) = out["points"]
-    assert p["strikes"] >= vf.CLEANUP_STRIKES and p["sender"] == "owner" and p["away_m"] > vf.PULL_M
-    assert math.dist((p["to"]["x_m"], p["to"]["y_m"]), BAD_READS_FROM) < 1.0
-    # Kept by the owner at its strikes: off the list until CLEANUP_STRIKES more.
-    assert vf.cleanup_points(cal, robot, dismissed={"owner_bad": p["strikes"]})["points"] == []
-    assert vf.cleanup_points(cal, robot, dismissed={"owner_bad": p["strikes"] - vf.CLEANUP_STRIKES})["points"]
-
-
-def test_a_robot_spot_twice_at_one_place_is_one_strike():
-    cal, robot = _house()
-    twice = robot + [dict(s, id=s["id"] + "b") for s in robot]
-    assert vf.cleanup_points(cal, twice)["points"][0]["strikes"] == vf.cleanup_points(cal, robot)["points"][0]["strikes"]
-
-
-def test_radio_first_points_spoiled_by_a_re_powered_receiver_are_not_blamed():
-    # "c" reads 25 dB weaker in every robot reading since: old points near it no longer match. Named as a suspect,
-    # the strikes are the receiver's, not the points'.
-    cal, robot = _house(seed=8, weaker={"c": -25.0})
-    cal = [p for p in cal if p["id"] != "owner_bad"]
-    raw = sum(len(v) for v in vf._pulls([p for p in cal], robot).values())
-    fair = vf.cleanup_points(cal, robot, suspects={"c"})
-    assert raw > 0 and fair["points"] == [] and fair["by_radio"]["c"] >= 2        # the receiver's strikes, not theirs
-    # And a point that is bad for itself stays listed whatever receiver is suspected.
-    cal2, robot2 = _house()
-    assert [p["id"] for p in vf.cleanup_points(cal2, robot2, suspects={"c"})["points"]] == ["owner_bad"]
 
 
 # ── the owner's changes (cleanup.py) ─────────────────────────────────────────
@@ -287,12 +255,6 @@ async def test_a_moved_point_is_drawn_where_it_now_is(home):
     await cu.async_undo(home.hass, done["undo"])
     back = next(p for p in home.cal.data["points"] if p["id"] == "owner_bad")
     assert (back["x_frac"], back["y_frac"]) == (round(back["x_m"] / 20.0, 4), round(back["y_m"] / 20.0, 4))
-
-
-def test_a_spot_with_no_point_near_it_blames_none():
-    cal, robot = _house()
-    near_bad = [p for p in cal if math.dist((p["x_m"], p["y_m"]), BAD_READS_FROM) > 2 * vf.BEATEN_M]
-    assert vf.cleanup_points(near_bad, robot[:6])["points"] == []
 
 
 async def test_the_preview_says_what_live_positions_would_do_by_the_one_test(home, monkeypatch):

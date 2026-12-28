@@ -13,9 +13,9 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from custom_components.padspan_ha.calibration_store import CalibrationStore
-from custom_components.padspan_ha.random_forest import RandomForestLocator
-from tests.test_rf_process import _points
+from padspan_engine.calibration_store import CalibrationStore
+from padspan_engine.random_forest import RandomForestLocator
+from tests.engine.test_rf_process import _points
 
 
 def _forest(seed: int = 1) -> RandomForestLocator:
@@ -32,7 +32,7 @@ def _store(rf, algo="rf", stale=False):
         return fn(*a)
 
     st = SimpleNamespace(_rf=rf, data={"points": _points(120)}, rf_stale=stale,
-                         hass=SimpleNamespace(async_add_executor_job=_exec), jobs=jobs)
+                         engine=SimpleNamespace(async_add_executor_job=_exec), jobs=jobs)
     st._active_algorithm = lambda: algo
     st._async_rf_oob = lambda mid: CalibrationStore._async_rf_oob(st, mid)
     return st

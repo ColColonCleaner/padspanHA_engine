@@ -18,7 +18,7 @@ from custom_components.padspan_ha import vacuum_import as vi
 from custom_components.padspan_ha.const import DATA_CALIBRATION, DATA_MODEL, DATA_SETTINGS, DOMAIN
 from tests.conftest import MockStore
 from tests.test_honest_accuracy import make_coord
-from tests.test_signal_map import FLOOR_Z, ROOMS, RX, _drive, _field, _reading
+from tests.engine.test_signal_map import FLOOR_Z, ROOMS, RX, _drive, _field, _reading
 
 IDS = ["main", "upper"]
 KEY = "ibeacon:tag"

@@ -27,7 +27,7 @@ import pytest
 from custom_components.padspan_ha import house3d_store as HS
 from custom_components.padspan_ha import telemetry as T
 from custom_components.padspan_ha import ws_house3d_import as WI
-from tests.test_sh3d_furniture import _FURNISHED, _ROOMS, _home, _make_sh3d
+from tests.engine.test_sh3d_furniture import _FURNISHED, _ROOMS, _home, _make_sh3d
 
 _ROOT = Path(__file__).resolve().parents[1]
 _WWW = _ROOT / "custom_components" / "padspan_ha" / "www" / "padspan-ha"

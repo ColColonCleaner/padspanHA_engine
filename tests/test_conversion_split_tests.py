@@ -14,6 +14,7 @@ import importlib.util
 import json
 import subprocess
 import sys
+import warnings
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -432,3 +433,27 @@ def test_no_legacy_test_file_of_this_repository_holds_a_test_that_could_move(cap
     assert len(tool.moved_modules()) >= 32
     assert tool.main([]) == 0
     assert "would move: 0 tests, from 0 files that move whole and 0 files that split" in capsys.readouterr().out
+
+
+def test_each_import_of_a_test_module_in_this_repository_names_a_file() -> None:
+    """A test file that moves into tests/engine/ takes its helpers with it. A legacy test that still imports the old
+    name cannot load. The splitter also reads that import as a helper of the legacy tests, so the test never moves."""
+    missing = []
+    for path in sorted((ROOT / "tests").rglob("*.py")):
+        if "__pycache__" in path.parts:
+            continue
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", SyntaxWarning)      # a legacy file's own text
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.level == 0 and (node.module or "").split(".")[0] == "tests":
+                names = [node.module]
+            elif isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names if alias.name.split(".")[0] == "tests"]
+            else:
+                continue
+            for name in names:
+                target = ROOT.joinpath(*name.split("."))
+                if not target.with_suffix(".py").is_file() and not target.is_dir():
+                    missing.append(f"{path.relative_to(ROOT).as_posix()}:{node.lineno}: {name}")
+    assert missing == []

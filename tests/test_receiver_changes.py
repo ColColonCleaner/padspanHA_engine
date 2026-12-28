@@ -21,7 +21,7 @@ import pytest
 from custom_components.padspan_ha.settings_store import DEFAULT_SETTINGS, excluded_since_kept, excluded_since_stamp
 from tests import golden_settings as gs
 from tests.test_follow_one_key import send
-from tests.test_settings_store import _make_settings
+from tests.engine.test_settings_store import _make_settings
 
 _WWW = Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "www" / "padspan-ha"
 _NODE = shutil.which("node")

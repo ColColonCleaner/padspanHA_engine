@@ -129,7 +129,7 @@ def test_the_usage_report_counts_it() -> None:
 def _upgraded_install(record: dict, *, measured_master: bool = True):
     """An install that upgraded through every earlier release: the finished
     markers are set, so nothing but the new step can do this work."""
-    import tests.test_migration_photo_divorce as M
+    import tests.engine.test_migration_photo_divorce as M
 
     mdl, fab, ms = M._scenario()
     if not measured_master:
