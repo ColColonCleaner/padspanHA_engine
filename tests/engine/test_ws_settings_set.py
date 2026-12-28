@@ -5,12 +5,10 @@
 
 test_ws_settings_set_oracle.py replays the legacy record. The cases here hold what the record does not: the store on
 SQLite, the refusal of a key of the bridge, the answer's `before`, the field `addon_after`, the forest default with
-the input `home`, each act after the save, the usage counts, and the engine's part of the legacy list of number keys.
+the input `home`, each act after the save and the usage counts. The part number-keys of
+tools/conversion/static_checks.py compares the list of number keys with the legacy list.
 """
 from __future__ import annotations
-
-import ast
-from pathlib import Path
 
 from padspan_engine import commands, guest_tags, ignored_strip, inputs
 from padspan_engine import ws_settings as W
@@ -22,16 +20,10 @@ from padspan_engine.ws_common import _DATA_SNAPSHOT_CACHE
 from tests.engine.ws_fabric_commands import P, call, counting, house, make_house, opened, saves, tier  # noqa: F401
 
 SET = P + "settings_set"
-REPO = Path(__file__).resolve().parents[2]
-LEGACY = REPO / "custom_components" / "padspan_ha" / "ws_settings.py"
 
 
 def settings(engine):
     return engine.data[DOMAIN][DATA_SETTINGS]
-
-
-def _tree(path: Path) -> ast.Module:
-    return ast.parse(path.read_text(encoding="utf-8"))
 
 
 async def test_the_command_is_served_and_a_second_store_loads_what_it_saved(house) -> None:
@@ -215,12 +207,3 @@ async def test_a_door_opener_is_a_cover_a_switch_a_button_or_a_script(house) -> 
     out = await call(house, SET, door_opener_ids=["switch.den", "light.den", "cover.hall", "switch.den", "lock.hall",
                                                   "button.den", "script.open_hall", 7])
     assert out["written"] == {"door_opener_ids": ["button.den", "cover.hall", "script.open_hall", "switch.den"]}
-
-
-def test_the_number_keys_are_the_legacy_tuple_without_the_bridges_keys() -> None:
-    """New. The engine's _NUMBER_KEYS holds each engine key of the legacy tuple, in the legacy order."""
-    legacy = next(node.value for node in _tree(LEGACY).body if isinstance(node, ast.Assign)
-                  and any(isinstance(t, ast.Name) and t.id == "_NUMBER_KEYS" for t in node.targets))
-    keys = ast.literal_eval(legacy)
-    assert W._NUMBER_KEYS == tuple(k for k in keys if not belongs_to_the_bridge(k))
-    assert len(W._NUMBER_KEYS) < len(keys)

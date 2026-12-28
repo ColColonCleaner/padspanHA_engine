@@ -31,8 +31,9 @@ increment, and no error is kept:
 A site is a short fixed name written in the source: the module and a word or
 two, joined by a colon. It is never built from data. (A colon, not a dot: the
 usage report refuses anything shaped like an entity id.) Every name is listed
-in SITES at the foot of this file, and tests/test_quiet_errors.py holds that
-list and the source to each other. That list is what lets the opt-in usage
+in SITES at the foot of this file, and the part quiet-sites of
+tools/conversion/static_checks.py holds that list and the source to each
+other. That list is what lets the opt-in usage
 report carry the counts: site names and numbers, nothing else. The error text
 can name things in the house, so it is shown to an administrator in the
 panel's Diagnostics and goes nowhere else.
@@ -150,7 +151,7 @@ def reset() -> None:
 
 
 # Every site in the source, one per line, in order. Add a handler's name here
-# when you add its line (tests/test_quiet_errors.py says which is missing).
+# with its line (tools/conversion/static_checks.py says which is missing).
 SITES: frozenset[str] = frozenset("""
 addon_report:moved_emergency
 addon_report:c4_os

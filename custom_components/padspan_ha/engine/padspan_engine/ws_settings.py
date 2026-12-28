@@ -706,8 +706,8 @@ async def settings_set(engine: Engine, msg: dict[str, Any]) -> dict[str, Any]:
 
 
 # Every engine key the command reads as a number: each engine key of the legacy tuple, in its order. A value that
-# reads as a number but is not a finite one (the text "nan" or "inf") is refused for all of them alike. A test holds
-# this tuple to the legacy tuple without the bridge's keys.
+# reads as a number but is not a finite one (the text "nan" or "inf") is refused for all of them alike. The part
+# number-keys of tools/conversion/static_checks.py holds this tuple to the legacy tuple without the bridge's keys.
 _NUMBER_KEYS = (
     "room_change_delay_s", "away_timeout_m", "thing_away_timeout_h",
     "ref_power", "path_loss_exp", "kalman_q", "kalman_r",

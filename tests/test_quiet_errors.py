@@ -16,9 +16,11 @@ ones that really fire can be found. This file holds:
   and the opt-in usage report (site names and numbers only).
 
 The case of the command `quiet_errors`, which runs in the engine, is in tests/engine/test_ws_diagnostics.py. The cases
-of the helper are in tests/engine/test_quiet_errors.py. The rules that read the source (the fixed site names, the list
-SITES, the hot path and the ratchet) are in tests/engine/test_quiet_error_sites.py, where they read each file of the
-product. This file keeps where the counts go, which the bridge's report and the bridge's handlers hold.
+of the helper are in tests/engine/test_quiet_errors.py. The cases of the hot path are in
+tests/engine/test_quiet_error_sites.py, by a run. The linter holds the form of a counting line and the ratchet
+(pyproject.toml). The part quiet-sites of tools/conversion/static_checks.py holds the fixed site names and the list
+SITES on each file of the product. This file keeps where the counts go, which the bridge's report and the bridge's
+handlers hold.
 """
 
 from __future__ import annotations
