@@ -13,10 +13,12 @@ Install Base and the nightly summary naming every word, and nothing identifying 
 plan, no size in metres, no id. A made-up house only: no real house data.
 
 The count of carry-along's new rule is the engine's, and its two cases are in tests/engine/test_plan_carry_engine.py.
+
+The count of a scan's guessed boxes when the scan is saved is the engine's (the command maps_scan_create), and its
+case is in tests/engine/test_ws_maps_scan_create_part2.py.
 """
 from __future__ import annotations
 
-import base64
 import importlib.util
 import json
 import re
@@ -31,7 +33,6 @@ import pytest
 from custom_components.padspan_ha import scan_correct as S
 from custom_components.padspan_ha import telemetry as T
 from custom_components.padspan_ha import ws_house3d_import as HI
-from custom_components.padspan_ha import ws_maps as WM
 from custom_components.padspan_ha.const import DATA_SETTINGS, DOMAIN
 from tests.test_house3d_edit import disk  # noqa: F401  (the on-disk store fixture)
 from tests.test_plan_build import _call
@@ -301,18 +302,3 @@ def test_guessed_boxes_are_counted_by_kind_and_measured_pieces_not():
                                 guessed("table"), {"recipe": {"kind": "bed"}}])
     assert got == {"bed": 1, "storage": 1, "other": 1, "chair": 2, "sofa": 1, "table": 1}, "a measured bed (no guess) is not counted"
     assert set(got) <= set(T.SCAN_GUESS_KINDS) and HI.scan_guess_counts([{"recipe": {"kind": "bed"}}]) == {} and HI.scan_guess_counts(None) == {}
-
-
-def test_a_dxf_scan_that_brought_guessed_boxes_is_counted_when_saved(monkeypatch, tmp_path, disk):  # noqa: F811
-    from tests.test_plan_file_import import _dxf, _scan_dxf
-    from tests.test_scale_nudge import _house
-    h, conn, mdl, ms, cal = _house(monkeypatch, tmp_path, disk)
-    ms.maps_dir = tmp_path
-    rooms = {"Spare room": {"floor_id": "main", "points_m": [[20, 13.5], [24, 13.5], [24.01, 10.5], [21.5, 10.5], [21.5, 10], [20, 10]]}}
-    monkeypatch.setattr(mdl, "room_geometry_m", lambda: rooms)
-    b64 = base64.b64encode(_dxf(_scan_dxf())).decode("ascii")
-    assert _call(WM.ws_maps_scan_create, h, conn, floor_id="main", file_base64=b64, name="", room="Nowhere")["code"] == "unknown_room"
-    assert _ours(h, "scan_guess:") == {}, "nothing saved, nothing counted"
-    out = _call(WM.ws_maps_scan_create, h, conn, floor_id="main", file_base64=b64, name="")
-    assert out["ok"] is True
-    assert _ours(h, "scan_guess:") == {"scan": 1, "bed": 1, "chair": 1}, _counters(h)

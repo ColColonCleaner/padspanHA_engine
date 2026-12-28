@@ -31,10 +31,12 @@ DELETE = P + "maps_delete"
 MIGRATE = P + "maps_delete_migrate"
 REVERT = P + "maps_revert_extend"
 FIT = P + "maps_fit_suggest"
+SCAN_CREATE = P + "maps_scan_create"
 # The commands that the engine serves, in the legacy file's order.
-SERVED = (UPLOAD, SCALE_MEASURE, BLANK_CREATE, STARTER_HOUSE, NUDGE_END, UPDATE, REPLACE, DELETE, MIGRATE, REVERT, FIT)
+SERVED = (UPLOAD, SCALE_MEASURE, BLANK_CREATE, STARTER_HOUSE, NUDGE_END, UPDATE, REPLACE, DELETE, MIGRATE, REVERT, FIT,
+          SCAN_CREATE)
 # The commands whose legacy handler keeps its own body: the bridge's for now.
-STAYING = (P + "maps_list", P + "maps_image_urls", P + "maps_scan_create")
+STAYING = (P + "maps_list", P + "maps_image_urls")
 
 # A PNG of one pixel, as base64: the legacy cases' picture of an upload.
 PNG_1PX = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="

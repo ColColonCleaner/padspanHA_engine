@@ -1,17 +1,17 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""The engine serves eleven commands of the floor plans (ws_maps.py), each one refuses a required field that it does
+"""The engine serves twelve commands of the floor plans (ws_maps.py), each one refuses a required field that it does
 not get, and the legacy file forwards each of them. Each case here is new.
 
 The bridge checks each command's schema before it forwards the command, so these cases hold what the engine adds. A
 field that the legacy schema marks `vol.Required` (map_id of maps_scale_measure and maps_scale_nudge_end, across and
-down of maps_blank_create, map_id and ref_map_id of maps_fit_suggest) is read with `field_of`, and its absence or a
-wrong kind answers `invalid_format`. A field that the legacy schema names with no marker, or with `vol.Optional`, is
-read as the legacy handler read it.
+down of maps_blank_create, map_id and ref_map_id of maps_fit_suggest, file_base64 of maps_scan_create) is read with
+`field_of`, and its absence or a wrong kind answers `invalid_format`. A field that the legacy schema names with no
+marker, or with `vol.Optional`, is read as the legacy handler read it.
 
-Three handlers stay in the legacy file with their own body. maps_list and maps_image_urls sign the picture links with
-the bridge's map_image_view. maps_scan_create reads names of the scan correction, which is not in the engine package.
+Two handlers stay in the legacy file with their own body. maps_list and maps_image_urls sign the picture links with
+the bridge's map_image_view.
 
 Two cases hold rules that legacy cases hold on the text of the legacy ws_maps.py, for the engine's file now:
 tests/test_no_disk_io_on_loop.py (no disk call on the loop) and tests/test_fabric_store.py (no implicit spatial
@@ -27,8 +27,8 @@ import pytest
 from padspan_engine import commands
 from padspan_engine.command_registry import INVALID
 
-from tests.engine.ws_maps_commands import (BLANK_CREATE, FIT, NUDGE_END, P, SCALE_MEASURE, SERVED, STAYING,  # noqa: F401
-                                           house, opened, put_map)
+from tests.engine.ws_maps_commands import (BLANK_CREATE, FIT, NUDGE_END, P, SCALE_MEASURE, SCAN_CREATE, SERVED,  # noqa: F401
+                                           STAYING, house, opened, put_map)
 
 _ROOT = Path(__file__).resolve().parents[2]
 _LEGACY = _ROOT / "custom_components" / "padspan_ha" / "ws_maps.py"
@@ -41,21 +41,22 @@ _REQUIRED = {
     (NUDGE_END, "map_id"): {"map_id": "n1"},
     (FIT, "map_id"): {"map_id": "n1", "ref_map_id": "ref"},
     (FIT, "ref_map_id"): {"map_id": "n1", "ref_map_id": "ref"},
+    (SCAN_CREATE, "file_base64"): {"floor_id": "main", "file_base64": "bm90IGEgc2Nhbg==", "name": ""},
 }
 _DISK = {"resolve", "exists", "is_dir", "iterdir", "is_file", "mkdir", "rmdir", "read_bytes", "write_bytes",
          "read_text", "write_text", "unlink", "stat", "glob", "rglob"}
 
 
-def test_each_of_the_eleven_commands_is_served_with_its_commands_name() -> None:
+def test_each_of_the_twelve_commands_is_served_with_its_commands_name() -> None:
     for name in SERVED:
         assert name in commands.COMMANDS, name
         assert commands.COMMANDS[name].__module__ == "padspan_engine.ws_maps", name
         assert commands.COMMANDS[name].__name__ == name[len(P):], name
-    assert len(set(SERVED)) == 11
+    assert len(set(SERVED)) == 12
 
 
-def test_the_three_commands_that_stay_are_not_served() -> None:
-    assert len(set(STAYING)) == 3
+def test_the_two_commands_that_stay_are_not_served() -> None:
+    assert len(set(STAYING)) == 2
     for name in STAYING:
         assert name not in commands.COMMANDS, name
 
@@ -147,10 +148,33 @@ def test_each_handler_that_stays_holds_its_own_body(name) -> None:
     assert any("connection.send_result" in ast.unparse(s) for s in ast.walk(node) if isinstance(s, ast.Expr))
 
 
-def test_the_legacy_file_imports_the_four_helpers_from_the_engine() -> None:
+_FROM_ENGINE = {"_forget_placement", "_note_map_deleted", "BLANK_WORDS", "async_add_blank_floor",
+                # The limits, the sentences and the refusal class of maps_scan_create.
+                "_TooBig", "SCAN_MAX_B64", "SCAN_WORDS", "SCAN_NAMES", "SCAN_MAX_M", "SCAN_MAX_WALLS", "SCAN_MAX_OBJECTS",
+                "SCAN_CORNER_M"}
+
+
+def test_the_legacy_file_imports_each_moved_name_from_the_engine() -> None:
     tree = ast.parse(_LEGACY.read_text(encoding="utf-8"))
     imported = {alias.name for node in tree.body if isinstance(node, ast.ImportFrom)
                 and node.module == "engine.padspan_engine.ws_maps" for alias in node.names}
-    assert imported == {"_forget_placement", "_note_map_deleted", "BLANK_WORDS", "async_add_blank_floor"}
-    defined = {node.name for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
-    assert not imported & defined
+    assert imported == _FROM_ENGINE
+    bound = {node.name for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
+    bound |= {t.id for node in tree.body if isinstance(node, (ast.Assign, ast.AnnAssign))
+              for t in ast.walk(node.targets[0] if isinstance(node, ast.Assign) else node.target) if isinstance(t, ast.Name)}
+    assert not imported & bound
+    engine_tree = ast.parse(_ENGINE.read_text(encoding="utf-8"))
+    engine_bound = {node.name for node in engine_tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
+    engine_bound |= {t.id for node in engine_tree.body if isinstance(node, (ast.Assign, ast.AnnAssign))
+                     for t in ast.walk(node.targets[0] if isinstance(node, ast.Assign) else node.target) if isinstance(t, ast.Name)}
+    assert _FROM_ENGINE <= engine_bound
+
+
+def test_the_moved_limits_and_sentences_are_the_engines_own_objects() -> None:
+    """New. The scan limit and the sentence of a layered file too big stay one object each, shared with
+    plan_file_import, and the other limits keep their values."""
+    from padspan_engine import plan_file_import as PF
+    from padspan_engine import ws_maps as WM
+    assert WM.SCAN_MAX_WALLS is PF.MAX_WALLS and WM.SCAN_WORDS["too_big"] is PF.TOO_BIG
+    assert (WM.SCAN_MAX_B64, WM.SCAN_MAX_M, WM.SCAN_MAX_OBJECTS, WM.SCAN_CORNER_M) == (3_800_000, 200.0, 2000, 0.35)
+    assert issubclass(WM._TooBig, Exception)

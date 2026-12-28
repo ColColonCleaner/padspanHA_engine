@@ -15,6 +15,9 @@ maps_scale_nudge_end and maps_upload are the engine's.
 The cases of the preview, the save, a save that cannot go, the first-scale stops and a sketch are in
 tests/engine/test_ws_maps_scale_measure.py, and the case of a blank floor is in tests/engine/test_ws_maps_blank_create.py,
 because the commands maps_scale_measure and maps_blank_create are the engine's.
+
+The four cases of a room scan are in tests/engine/test_ws_maps_scan_create_part2.py, because the command
+maps_scan_create is the engine's.
 """
 from __future__ import annotations
 
@@ -154,28 +157,6 @@ def test_the_panel_harness():
 
 
 # ── A picture that is not to scale, and no picture at all (2026-11-16) ──────────────────────────────────────────────
-def test_a_room_scan_becomes_a_plan_to_scale_with_nothing_to_measure(monkeypatch, tmp_path, disk):  # noqa: F811
-    import base64
-    from tests.test_roomplan_import import _room, _usdz
-    h, conn, mdl, ms, cal = _house(monkeypatch, tmp_path, disk)
-    ms.maps_dir = tmp_path
-    b64 = base64.b64encode(_usdz(_room(0.0, 0.0, 4.0, 3.0))).decode()
-    assert _call(WM.ws_maps_scan_create, h, conn, floor_id="__outside__", file_base64=b64)["code"] == "outdoor"
-    assert _call(WM.ws_maps_scan_create, h, conn, floor_id="main", file_base64=base64.b64encode(b"not a scan").decode())["code"] == "unreadable"
-    n = len(ms.list_maps())
-    out = _call(WM.ws_maps_scan_create, h, conn, floor_id="main", file_base64=b64, name="")
-    m = out["map"]
-    assert out["ok"] is True and (out["rooms"], out["walls"], out["heights_m"]) == (1, 4, [2.5]) and len(ms.list_maps()) == n + 1
-    assert m["kind"] == "scan" and m["name"] == "Room scan" and (m["image"]["width"], m["image"]["height"]) == (500, 400)
-    assert m["scan"]["rooms"][0]["name"] == "Kitchen" and all(0 <= v <= 1 for p in m["scan"]["rooms"][0]["points"] for v in p)
-    # The walls' ends are kept as the corners a drawn room lands on, and the room's outline has its corners on them.
-    ends = {tuple(c) for c in m["scan"]["corners"]}
-    assert len(ends) == 4 and all(tuple(p) in ends for p in m["scan"]["rooms"][0]["points"]), m["scan"]
-    t = mdl.map_transform(m["id"])
-    assert (t["scale_x_m"], t["scale_y_m"]) == (5.0, 4.0) and t["reference_measurements"][0]["source"] == "scan"
-    assert (tmp_path / m["image"]["filename"]).read_bytes()[:4] == bytes([0x89, 0x50, 0x4E, 0x47])
-
-
 def test_the_report_says_where_plans_came_from_and_how_far_each_kind_got():
     """Owner, 2026-11-16: "no maps means not purchasing": env.plans, words only, and the summary sets it against the tier."""
     P = lambda mid, kind=None, rooms=False, rx=False, floor="main": {"id": mid, "floor_id": floor, **({"kind": kind} if kind else {}),  # noqa: E731
@@ -207,85 +188,3 @@ def test_the_report_says_where_plans_came_from_and_how_far_each_kind_got():
     assert rows["picture"] == ["2", "1", "0", "0", "1", "0"] and rows["scan"] == ["2", "0", "0", "0", "1", "1"]
     tiers = [ln for ln in text.splitlines() if ln.strip().startswith(("none told", "unscaled", "rooms", "full"))]
     assert any(ln.split() == ["none", "told", "1", "0", "0"] for ln in tiers) and any(ln.split() == ["full", "0", "1", "0"] for ln in tiers), tiers
-
-
-def test_a_scans_furniture_is_kept_with_its_plan_and_follows_it(monkeypatch, tmp_path, disk):  # noqa: F811
-    """Owner, 2026-11-16: the furniture a scan saw, as an option to draw ("normally off"), never part of the 3D file."""
-    import base64
-    from custom_components.padspan_ha import ws_house3d_import as HI
-    from tests.test_roomplan_import import _bytes, _room
-    h, conn, mdl, ms, cal = _house(monkeypatch, tmp_path, disk)
-    ms.maps_dir = tmp_path
-    assert HI.scan_pieces(h) == {}, "no scanned plan, nothing"
-    doc = _room(0.0, 0.0, 4.0, 3.0)
-    doc["objects"].append({**doc["objects"][0], "category": {"stairs": {}}})          # a scan's stairs are for Furnish, not a guide
-    m = _call(WM.ws_maps_scan_create, h, conn, floor_id="main", file_base64=base64.b64encode(_bytes(doc)).decode(), name="")["map"]
-    kept = m["scan"]["furniture"]
-    assert len(kept) == 1 and kept[0]["recipe"]["kind"] == "table" and kept[0]["at"] == [0.5, 0.5] and kept[0]["label"] == "Table"
-    assert (kept[0]["recipe"]["width_m"], kept[0]["recipe"]["depth_m"], kept[0]["recipe"]["height_m"]) == (1.2, 0.8, 0.75)
-    got = HI.scan_pieces(h)
-    pid = f"scan_{m['id']}_0"
-    assert list(got) == [pid] and (got[pid]["x_m"], got[pid]["y_m"], got[pid]["floor_id"], got[pid]["origin"]) == (2.5, 2.0, "main", "scan")
-    # The plan moved: its furniture with it, worked out at the read.
-    mdl.data["map_transforms"][m["id"]].update(origin_x_m=10.0, origin_y_m=-4.0)      # as 3D Stack's Save Alignment leaves it
-    assert (HI.scan_pieces(h)[pid]["x_m"], HI.scan_pieces(h)[pid]["y_m"]) == (12.5, -2.0)
-    assert HI.SCAN_FURNITURE_MAX == 150 and len(HI.scan_furniture({"across_m": 5.0, "down_m": 4.0, "objects": [
-        {"category": "chair", "center_m": [1, 1], "size_m": [0.5, 0.5], "height_m": 0.9, "angle_deg": 0}] * 400})) == 150
-
-
-def test_a_scans_places_on_its_picture_go_when_the_picture_is_changed_and_a_scan_too_big_is_refused(monkeypatch, tmp_path, disk):  # noqa: F811
-    """Review 2026-11-16: an extend to the left left a table 1.25 m off; a wall at 1e15 m never returned."""
-    import base64
-    from custom_components.padspan_ha import maps_store as MS
-    from custom_components.padspan_ha import ws_house3d_import as HI
-    from tests.test_roomplan_import import _bytes, _room
-    m = {"id": "s1", "kind": "scan", "scan": {"furniture": [{"at": [0.5, 0.5]}], "rooms": [{"name": "A"}], "corners": [[0.1, 0.1]], "heights_m": [2.5]}}
-    MS._scan_stale(m)
-    assert m["scan"] == {"heights_m": [2.5]}
-    MS._scan_stale({"id": "p"})                                           # a plan that is no scan: nothing to do
-    src = (_ROOT / "custom_components" / "padspan_ha" / "maps_store.py").read_text(encoding="utf-8")
-    for fn in ("async_replace_image", "async_extend_canvas", "async_revert_extend"):
-        body = src[src.index(f"async def {fn}"):]
-        end = body.find("    async def ", 10)
-        assert "_scan_stale(m)" in (body[:end] if end > 0 else body), fn
-    h, conn, mdl, ms, cal = _house(monkeypatch, tmp_path, disk)
-    ms.maps_dir = tmp_path
-    far = _room(0.0, 0.0, 4.0, 3.0)
-    far["walls"][0]["transform"][12] = 1e9                                # one wall a million kilometres off
-    n = len(ms.list_maps())
-    out = _call(WM.ws_maps_scan_create, h, conn, floor_id="main", file_base64=base64.b64encode(_bytes(far)).decode(), name="")
-    assert out["ok"] is False and out["code"] == "too_large" and len(ms.list_maps()) == n
-    assert HI.scan_pieces(h) == {}
-
-
-def test_a_scan_is_placed_among_the_floors_rooms_and_nothing_else_moves(monkeypatch, tmp_path, disk):  # noqa: F811
-    """Owner, 2026-11-16: "a test in a house like mine with plans would be an autoplace for lidar files"."""
-    import base64
-    import math
-    from tests.test_roomplan_import import _bytes, _room
-    h, conn, mdl, ms, cal = _house(monkeypatch, tmp_path, disk)
-    ms.maps_dir = tmp_path
-    scan = base64.b64encode(_bytes(_room(0.0, 0.0, 4.0, 3.0))).decode()
-    # No room drawn on the floor: the plan starts where every new plan does, and nothing is said of placing.
-    monkeypatch.setattr(mdl, "room_geometry_m", lambda: {})
-    out = _call(WM.ws_maps_scan_create, h, conn, floor_id="main", file_base64=scan, name="")
-    assert out["ok"] is True and "placed" not in out
-    # A room of its shape on the floor, elsewhere in the house, and one on another floor that must not be looked at.
-    rooms = {"Kitchen": {"floor_id": "main", "points_m": [[20, 10], [24, 10], [24, 13], [20, 13]]},
-             "Loft": {"floor_id": "upper", "points_m": [[0, 0], [4, 0], [4, 3], [0, 3]]},
-             "Hall": {"floor_id": "main", "points_m": [[24, 10], [26, 10], [26, 18], [24, 18]]}}
-    monkeypatch.setattr(mdl, "room_geometry_m", lambda: rooms)
-    before = json.dumps({k: v for k, v in mdl.data.get("map_transforms", {}).items()}, sort_keys=True)
-    out = _call(WM.ws_maps_scan_create, h, conn, floor_id="main", file_base64=scan, name="")
-    p, m = out["placed"], out["map"]
-    assert p["fit"] is True and p["room"] == "Kitchen" and p["score"] >= 0.9 and sorted(p["size_scan_m"]) == sorted(p["size_room_m"]) == [3.0, 4.0] and p["picked"] is False
-    t = mdl.map_transform(m["id"])
-    c, s = math.cos(t["rotation_rad"]), math.sin(t["rotation_rad"])
-    mid = [t["origin_x_m"] + 2.5 * c - 2.0 * s, t["origin_y_m"] + 2.5 * s + 2.0 * c]       # the plan's middle (5 x 4 m), in the house
-    assert math.dist(mid, [22.0, 11.5]) < 0.15, (t, mid)
-    after = {k: v for k, v in mdl.data.get("map_transforms", {}).items() if k != m["id"]}
-    assert json.dumps(after, sort_keys=True) == before, "no other plan moved"
-    # A floor whose rooms it fits none of: saved, said not placed, left where a new plan starts.
-    monkeypatch.setattr(mdl, "room_geometry_m", lambda: {"Hall": rooms["Hall"]})
-    out = _call(WM.ws_maps_scan_create, h, conn, floor_id="main", file_base64=scan, name="")
-    assert out["ok"] is True and out["placed"] == {"fit": False, "room": None, "picked": False}
