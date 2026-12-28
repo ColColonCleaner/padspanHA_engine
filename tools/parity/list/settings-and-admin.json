@@ -644,7 +644,8 @@
    "the presence area's row The presence poll keeps Home Assistant responsive holds what the poll does",
    "the other interval, the Bluetooth refresh interval on the Receivers section, is in the presence area's row The Bluetooth feed"
   ],
-  "preparation_change": ""
+  "preparation_change": "",
+  "decision": "The card stays, with its range of 1s to 60s. The default becomes 1s, where the legacy default is 5s. Decision D13 holds what an upgraded home's stored value becomes."
  },
  {
   "id": "P0655",

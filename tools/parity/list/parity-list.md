@@ -667,7 +667,7 @@ The rows are in `presence.json`.
 | P0586 | A big Bluetooth crowd: past 2000 strangers the live update leaves out the ones not heard for 15 minutes, and a screen that lists them asks for them when it opens | `works` | 2 | 7 |  |
 | P0587 | Rooms with no floor plan: a device goes to the room whose receiver hears it best | `works` | 2 | 9 |  |
 | P0588 | Positions between receivers: with three or more receivers placed on a plan with a scale, PadSpan solves a device's place and takes the room whose outline holds it | `works` | 2 | 10 |  |
-| P0589 | The room decision is smoothed: a filtered signal for each receiver, then a vote over the Room Change Delay, so a still device does not flip between rooms | `works` | 2 | 11 |  |
+| P0589 | The room decision is smoothed: a filtered signal for each receiver, then a vote over the Room Change Delay, so a still device does not flip between rooms | `works` | 2 | 11 | The smoothing and the vote stay, with the window as the delay over the poll interval. The poll interval's default becomes 1s, where the legacy default is 5s (decision D13). |
 | P0590 | The floor decision: a device changes floor on evidence and never on a gap in the data, with an optional floor choice by the house's own test | `works` | 2 | 7 |  |
 | P0591 | Stay put (off by default): while a device's signal has not changed beyond each receiver's own noise, one swing does not move it to another room or floor | `works` | 2 | 3 |  |
 | P0592 | Home or away: a device reads away after the Away timeout (5 minutes by default), and Things keep their room holds a thing that nobody carries in its last room for up to 48 hours | `works` | 2 | 8 |  |
@@ -739,7 +739,7 @@ The rows are in `settings-and-admin.json`.
 | P0651 | Settings, Tracking: eight folding sections, each with a ? for its help, and a folded section stays folded in this browser | `works` | 4 | 7 |  |
 | P0652 | Settings, Tracking, What the panel shows: the Quiet Mode card, which says whether Quiet is on and opens the Overview, where the Quiet tick switches it | `works` | 4 | 4 |  |
 | P0653 | Settings, Tracking, What the panel shows: BLE Advertisement Timeout, the seconds that a device stays listed after its last advertisement | `works` | 4 | 4 |  |
-| P0654 | Settings, Tracking, Performance: Presence Poll Interval, the seconds between room updates, with Save | `works` | 4 | 5 |  |
+| P0654 | Settings, Tracking, Performance: Presence Poll Interval, the seconds between room updates, with Save | `works` | 4 | 5 | The card stays, with its range of 1s to 60s. The default becomes 1s, where the legacy default is 5s. Decision D13 holds what an upgraded home's stored value becomes. |
 | P0655 | Settings, Tracking, Performance: CPU Mode, with Shared, Single core and, where the machine can pin a core, Dedicated core | `works` | 4 | 5 | The setting and each stored value stay. Dedicated core pins the engine process, and Shared and Single core both run it unpinned (decision D12). |
 | P0656 | Settings, Tracking, Performance: Low-memory mode, for a machine with 2 GB of memory, which asks before it turns on | `works` | 4 | 7 |  |
 | P0657 | Settings, Tracking, Performance: Optimize for scale, the switch for a house with several screens | `works` | 4 | 3 | The switch leaves the Settings screen, and the importer keeps its value. The stream does for every home what the switch turns on (decision D2). |

@@ -817,7 +817,8 @@
    "poll interval setting (presence_poll_interval_s, default 5 s)",
    "the smoothing state is dropped when a device's address mapping changes"
   ],
-  "preparation_change": "A receiver that skips one poll no longer drops out of the model's query while its grace holds its last real reading (presence_coordinator._knn_query)."
+  "preparation_change": "A receiver that skips one poll no longer drops out of the model's query while its grace holds its last real reading (presence_coordinator._knn_query).",
+  "decision": "The smoothing and the vote stay, with the window as the delay over the poll interval. The poll interval's default becomes 1s, where the legacy default is 5s (decision D13)."
  },
  {
   "id": "P0590",
