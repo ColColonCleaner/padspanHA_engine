@@ -46,6 +46,13 @@ from homeassistant.core import HomeAssistant
 
 from .const import DATA_MAPS, DATA_MODEL, DATA_SETTINGS, DOMAIN
 from .engine.padspan_engine.house3d_store import enabled
+from .engine.padspan_engine.ws_house3d_stairs import (
+    PLANS_OFF_CODE,
+    PLANS_OFF_MESSAGE,
+    STAIRS_OFF_CODE,
+    STAIRS_OFF_MESSAGE,
+    _plans,
+)
 from .licence import hass_addon_allowed
 from .ws_house3d import OFF_CODE, OFF_MESSAGE, PRO_MESSAGE
 from . import ai_usage as U
@@ -53,12 +60,6 @@ from . import ws_house3d_photo as P
 from .ws_common import admin_if_enhanced_security
 from .quiet_errors import note as _quiet_error
 
-# The master switch over every AI map-building feature (Settings → AI → AI
-# map-building research, experimental, 2026-11): off hides the stair finder too.
-PLANS_OFF_CODE = "ai_plans_off"
-PLANS_OFF_MESSAGE = "AI map-building research is off: turn it on in Settings → AI to read plans."
-STAIRS_OFF_CODE = "ai_stairs_off"
-STAIRS_OFF_MESSAGE = "Reading stairs off the plans is off: turn on Stairs from your floor plans in Settings → AI."
 NOT_PLACED_CODE = "map_not_placed"
 MAX_FOUND = 6                       # stairs on one plan, at most
 MIN_SIDE_FRAC = 0.015               # a box narrower than this share of the image is a mark, not stairs
@@ -249,23 +250,6 @@ def shrink(path, px: int = SHRINK_PX, max_mp: float | None = None, framed: bool 
         buf = io.BytesIO()
         im.save(buf, "JPEG", quality=88)
         return buf.getvalue(), im.size[0], im.size[1]
-
-
-def _plans(hass: HomeAssistant) -> list[dict[str, Any]]:
-    """The floor plans that can be read: placed on their floor, with an image."""
-    maps = hass.data.get(DOMAIN, {}).get(DATA_MAPS)
-    model = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
-    if maps is None or model is None:
-        return []
-    out = []
-    for m in maps.list_maps():
-        mid = str(m.get("id") or "")
-        if not mid or not (m.get("image") or {}).get("filename"):
-            continue
-        if model.map_frac_to_metres(0.5, 0.5, mid) is None:
-            continue
-        out.append({"map_id": mid, "name": str(m.get("name") or "")[:80], "floor_id": str(m.get("floor_id") or "")})
-    return out
 
 
 def _refused(hass: HomeAssistant, connection, msg) -> dict | None:
