@@ -1,9 +1,9 @@
 {
  "counts": {
   "bridge choice": 46,
-  "bridge state": 41,
+  "bridge state": 53,
   "engine choice": 174,
-  "engine state": 52
+  "engine state": 40
  },
  "settings": [
   {
@@ -39,10 +39,10 @@
    }
   },
   {
-   "basis": "no reader",
+   "basis": "override: The bridge's usage report writes it (addon_report.py and telemetry.py), and the bridge's settings_store.py keeps it at a restore. The rule does not count the report modules as readers, and no other module names the key",
    "key": "addon_report_seen",
    "kind": "state",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {}
   },
   {
@@ -821,10 +821,10 @@
    }
   },
   {
-   "basis": "an engine reader",
+   "basis": "override: Its readers are the bridge's flood_latch.py and rain_wet.py. The third file that names it, ws_common.py, only gives the settings answer the latches in the panel's form",
    "key": "flood_latches",
    "kind": "state",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {
     "flood_latch.py": "bridge",
     "rain_wet.py": "bridge",
@@ -1805,10 +1805,10 @@
    }
   },
   {
-   "basis": "an engine reader",
+   "basis": "override: The bridge's power_team.py reads it and writes it, and the bridge's zigbee_twins.py names it. The engine's tips.py and quiet_errors.py hold the same word as a feature's name and in an error site's name, and they read no setting",
    "key": "power_teams",
    "kind": "state",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {
     "power_team.py": "bridge",
     "quiet_errors.py": "engine",
@@ -1857,10 +1857,10 @@
    }
   },
   {
-   "basis": "an engine reader",
+   "basis": "override: It holds the token that claims a free year of Pro, and the licence belongs to the bridge. The bridge's pro_invite.py owns the key. ws_common.py takes it out of the settings answer, ws_backup.py imports the key's name from pro_invite.py, and quiet_errors.py holds the word in error site names",
    "key": "pro_invite",
    "kind": "state",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {
     "pro_invite.py": "bridge",
     "quiet_errors.py": "engine",
@@ -2174,10 +2174,10 @@
    }
   },
   {
-   "basis": "an engine reader",
+   "basis": "override: The bridge's update_check.py keeps it from the update check's answer. ws_common.py takes it out of the settings answer, and ws_backup.py keeps the live value at a restore",
    "key": "server_offers",
    "kind": "state",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {
     "update_check.py": "bridge",
     "ws_backup.py": "command",
@@ -2286,20 +2286,20 @@
    "readers": {}
   },
   {
-   "basis": "a command file reads it",
+   "basis": "override: It is the usage report's id for the install. Its readers are the bridge's telemetry.py and tester.py, and ws_telemetry.py, whose commands all stay in the bridge",
    "key": "telemetry_install_id",
    "kind": "state",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {
     "tester.py": "bridge",
     "ws_telemetry.py": "command"
    }
   },
   {
-   "basis": "no reader",
+   "basis": "override: The bridge's usage report writes the day of its last accepted report there (telemetry.py). The rule does not count the report modules as readers, and no other module names the key",
    "key": "telemetry_last_day",
    "kind": "state",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {}
   },
   {
@@ -2337,10 +2337,10 @@
    "readers": {}
   },
   {
-   "basis": "a command file reads it",
+   "basis": "override: It holds what a person typed into the tester form. Its readers are the bridge's tester.py, and ws_tester.py, whose commands all stay in the bridge",
    "key": "tester_signup",
    "kind": "state",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {
     "tester.py": "bridge",
     "ws_tester.py": "command"
@@ -2553,10 +2553,10 @@
    }
   },
   {
-   "basis": "an engine reader",
+   "basis": "override: Its readers are the bridge's vacation_mode.py and the bridge's settings load. ws_common.py only takes it out of the settings answer",
    "key": "vacation_mode_pattern",
    "kind": "state",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {
     "vacation_mode.py": "bridge",
     "ws_common.py": "split"
@@ -2599,10 +2599,10 @@
    }
   },
   {
-   "basis": "an engine reader",
+   "basis": "override: Its one reader besides ws_common.py is the bridge's vacation_mode.py. ws_common.py only takes it out of the settings answer",
    "key": "vacation_mode_pattern_prev",
    "kind": "state",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {
     "vacation_mode.py": "bridge",
     "ws_common.py": "split"
@@ -2762,10 +2762,10 @@
    "readers": {}
   },
   {
-   "basis": "a command file reads it",
+   "basis": "override: Its readers are the bridge's vacation_mode.py, wled_exact.py and ws_wled.py, and ws_backup.py, whose commands all stay in the bridge",
    "key": "wled_teams",
    "kind": "state",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {
     "vacation_mode.py": "bridge",
     "wled_exact.py": "bridge",
@@ -2820,10 +2820,10 @@
    }
   },
   {
-   "basis": "an engine reader",
+   "basis": "override: Its one reader besides ws_common.py is the bridge's zigbee_twins.py. ws_common.py only takes it out of the settings answer",
    "key": "zigbee_twins_told",
    "kind": "state",
-   "owner": "engine",
+   "owner": "bridge",
    "readers": {
     "ws_common.py": "split",
     "zigbee_twins.py": "bridge"

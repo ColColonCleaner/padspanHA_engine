@@ -107,7 +107,7 @@ async def test_an_upgraded_install_keeps_what_it_has_and_the_engines_load_runs_n
 def test_the_engines_defaults_are_the_engines_keys_and_the_legacy_file_keeps_the_bridges() -> None:
     owners = {row["key"]: row["owner"] for row in json.loads(TABLE.read_text(encoding="utf-8"))["settings"]}
     bridge = _defaults(LEGACY_FILE, "BRIDGE_DEFAULT_SETTINGS")
-    assert len(ss.DEFAULT_SETTINGS) == 199 and len(bridge) == 77 and not set(bridge) & set(ss.DEFAULT_SETTINGS)
+    assert len(ss.DEFAULT_SETTINGS) == 187 and len(bridge) == 89 and not set(bridge) & set(ss.DEFAULT_SETTINGS)
     assert {owners[key] for key in ss.DEFAULT_SETTINGS} == {"engine"} and {owners[key] for key in bridge} == {"bridge"}
     assert not set(ss.DEFAULT_SETTINGS) & BRIDGE_SETTINGS
 

@@ -74,9 +74,6 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "whatsnew_seen_version": "",
     "calibration_points_seen": 0,  # backend-only: calibration points in the last report sent, or after the last clear (telemetry health.calibration_points_vanished)
     "maps_seen": 0,                # backend-only: floor plans in the last report sent, or after the last delete (telemetry health.maps_vanished)
-    # backend-only (addon_report.py): {"licence": the licence word in the last report sent, "moved": the features
-    # that moved from free into an add-on which this house used, noted once} — the report's addons.was and .moved
-    "addon_report_seen": {},
     # The Overview's one-time trial milestone card was answered: "No thanks",
     # its ✕, or a trial started from it. Per install; it never shows again.
     "trial_nudge_done": False,
@@ -97,25 +94,10 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "tips_enabled": True,
     "tips_state": {},
     "server_tips_rank": [],
-    "telemetry_install_id": "",
-    "telemetry_last_day": "",       # UTC day of the last accepted report (one per day)
-    # "Become a tester" (tester.py) — NOT part of the usage report. What the
-    # person typed, so they can update it; backend-only (padspan_ha/tester_*),
-    # never in settings_get (ws_common._get_settings takes it out). {} = none.
-    "tester_signup": {},
-    # A free year of Pro the developer invited this install to (pro_invite.py):
-    # the token and its last day, or what was answered. Backend-only, like
-    # tester_signup; the panel sees pro_invite_open / pro_invite_until.
-    "pro_invite": {},
-    # The free-Pro offers' on/off switches from the update check's answer
-    # (update_check._keep_offers): {"tester": bool, "invite": bool}; {} = all on.
-    "server_offers": {},
     "ref_power":      -59.0,   # dBm RSSI at 1 m (distance formula)
     "path_loss_exp":   2.5,    # path-loss exponent n (distance formula)
     "hidden_map_ids":  [],     # map IDs hidden from 3D stack view
     "locate_self_key": "",     # which tracked object's position is "you", for the Locate tab's wayfinding
-    "flood_latches": {},       # {binary_sensor entity_id: {triggered_at, expires_at[, notified, end_said, held, still_said]}} — flood_latch.py owns writes
-    "zigbee_twins_told": [],   # backend-only: the Zigbee devices in two integrations the admin was told about, once each (zigbee_twins.py)
     "scanner_offsets": {},     # {source_name: offset_dBm} — manual per-scanner RSSI trim
     # Sources masked out of positioning (issue #59). A MASK, never a delete:
     # stored calibration samples, positions and registry entries are untouched,
@@ -232,10 +214,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "lights_showcase_presets": [],  # named snapshots of the whole Showcase "look" bundle (theme + automorph + fit/isolux/beacons/codes, plus the optional overview_iso_* layout trio); see the Presets picker in Mapping -> Lights and its sanitizer in ws_settings.py
     "whole_house_presets": [],  # named snapshots of real light/fan DEVICE state, stored in scene.apply shape; see _sanitize_whole_house_presets in ws_settings.py
     "atlas_layout_v2": True,  # 2026-09-21: shipped as the default Atlas layout after the trial (still a toggle — "▦ Classic layout" reverts it) — see layoutTierFor in views/lights_map.js
-    "vacation_mode_pattern": {},          # backend-only: {entity_id: {"weekday:HHMM": on_probability}} built from HA's own recorder history
     "traceback_house_focus": 0,          # Traceback's Full house activity: the Atlas floor index it opens on (its own key — overview_iso_focus indexes photo floors)
-    "wled_teams": [],                     # backend-only (padspan_ha/wled_teams_set): WLED devices that act as one light — see ws_wled.py
-    "power_teams": [],                    # backend-only (padspan_ha/power_teams_set): a wall dimmer or switch and the smart bulbs it feeds, as one light — see power_team.py
     "overview_atlas": False,              # Pro: Overview shows the Atlas; Pure Live gets a switch to the classic Overview (Settings → Atlas → Overview — the Atlas as your main map)
     "atlas_live_colours": False,          # the working Atlas draws a lit light in the colour it reports (Settings → Atlas → Atlas — Mapped Light Control); off: amber, as ever
     "atlas_emergency_button": True,       # show the Atlas "Test emergency lighting" button (Settings → Atlas → Atlas — Mapped Light Control)
@@ -287,7 +266,6 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "atlas_3d_director": [],              # the sidebar's Live Aboard flies to these when they go off: [{"entity": event.*|binary_sensor.*|alarm_control_panel.*, "camera": camera.* or ""}]; [] = off
     "atlas_3d_director_people": [],       # ...and to these people and tags when they go into a room: [{"key": person.x | "beacon:<tracked key>", "rooms": [room names; [] = any room, or a person arriving home]}]; [] = off; personal, kept here only, never sent
     "atlas_3d_carries": {},               # who carries what: {"person.x": [tracked keys]}; personal, kept here only, never sent
-    "vacation_mode_pattern_prev": {},     # backend-only: the last pattern learned before a vacation — stands in while a new vacation's build finds nothing (vacation_mode.py learned_pattern)
     "overview_show_walls": False,   # Overview: draw RF barrier walls over the map
     "overview_show_outdoor": False, # Overview: draw outdoor areas (sheds, driveways) as an overlay
     "overview_show_trails": False,  # Overview/Pure Live: fading movement trail behind each tracked object

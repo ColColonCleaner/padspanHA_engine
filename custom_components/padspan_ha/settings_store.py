@@ -167,6 +167,28 @@ BRIDGE_DEFAULT_SETTINGS: dict[str, Any] = {
     # When the update check and the licence recheck last ran (epoch seconds):
     # one within 20 hours makes the next wait, so a restart does not ask again.
     "server_checked_at": 0,
+    # backend-only (addon_report.py): {"licence": the licence word in the last report sent, "moved": the features
+    # that moved from free into an add-on which this house used, noted once} — the report's addons.was and .moved
+    "addon_report_seen": {},
+    "telemetry_install_id": "",
+    "telemetry_last_day": "",       # UTC day of the last accepted report (one per day)
+    # "Become a tester" (tester.py) — NOT part of the usage report. What the
+    # person typed, so they can update it; backend-only (padspan_ha/tester_*),
+    # never in settings_get (ws_common._get_settings takes it out). {} = none.
+    "tester_signup": {},
+    # A free year of Pro the developer invited this install to (pro_invite.py):
+    # the token and its last day, or what was answered. Backend-only, like
+    # tester_signup; the panel sees pro_invite_open / pro_invite_until.
+    "pro_invite": {},
+    # The free-Pro offers' on/off switches from the update check's answer
+    # (update_check._keep_offers): {"tester": bool, "invite": bool}; {} = all on.
+    "server_offers": {},
+    "flood_latches": {},       # {binary_sensor entity_id: {triggered_at, expires_at[, notified, end_said, held, still_said]}} — flood_latch.py owns writes
+    "zigbee_twins_told": [],   # backend-only: the Zigbee devices in two integrations the admin was told about, once each (zigbee_twins.py)
+    "vacation_mode_pattern": {},          # backend-only: {entity_id: {"weekday:HHMM": on_probability}} built from HA's own recorder history
+    "wled_teams": [],                     # backend-only (padspan_ha/wled_teams_set): WLED devices that act as one light — see ws_wled.py
+    "power_teams": [],                    # backend-only (padspan_ha/power_teams_set): a wall dimmer or switch and the smart bulbs it feeds, as one light — see power_team.py
+    "vacation_mode_pattern_prev": {},     # backend-only: the last pattern learned before a vacation — stands in while a new vacation's build finds nothing (vacation_mode.py learned_pattern)
 }
 
 
