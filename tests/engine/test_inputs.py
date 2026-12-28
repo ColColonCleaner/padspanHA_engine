@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from padspan_engine import bluetooth_live, clock, coordinator, inputs, licence, ripple_kinds
+from padspan_engine import bluetooth_live, clock, coordinator, inputs, licence, ripple_kinds, robot_links
 from padspan_engine.const import DOMAIN
 from padspan_engine.context import Engine
 from padspan_engine.contract import messages
@@ -47,6 +47,7 @@ def test_each_taken_kind_reaches_its_module_and_no_other_kind_is_taken(engine, m
         "alert_rules": {"rules": [{"key": "0A:00:00:5A:5A:21", "on_room_change": True, "has_target": True}]},
         "bridge_settings": {"scan_interval": 45, "enable_cloud": True, "hub_url": "https://hub.example"},
         "features": {"tier": "bright", "addons": ["maps"]},
+        "robots": {"robots": [{"id": "robot-1", "link": {"map_id": "rv1", "robot_map_id": "robot-map-7"}}]},
     }
     monkeypatch.setattr(clock, "DEFAULT_TIME_ZONE", clock.UTC)       # the clock's zone is as it was after this test
     assert sorted(data) == sorted(inputs.TAKEN)
@@ -65,6 +66,7 @@ def test_each_taken_kind_reaches_its_module_and_no_other_kind_is_taken(engine, m
     # No holder exists before the engine's start, so the config entry's values wait for it in the object table.
     assert engine.data[DOMAIN][coordinator.BRIDGE_SETTINGS] == data["bridge_settings"]
     assert licence.hass_tier(engine) == "bright" and licence.hass_addon_allowed(engine, "maps")
+    assert [r.data for r in robot_links.loaded(engine)] == [{"link": {"map_id": "rv1", "robot_map_id": "robot-map-7"}}]
     for kind in inputs.NOT_YET:
         assert not inputs.apply(engine, kind, {}, ingest)
     assert not inputs.apply(engine, "no such kind", {}, ingest)

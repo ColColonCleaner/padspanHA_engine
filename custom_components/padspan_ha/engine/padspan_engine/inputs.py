@@ -15,6 +15,8 @@
                                               (coordinator.py)
     features                                  which gated features are open: the tier and the add-ons, with no
                                               licence key (licence.py)
+    robots                                    the link of each robot vacuum to a map of the house, with no address
+                                              and no sign-in data (robot_links.py)
 
 NOT_YET names each kind of the contract that no engine module takes yet. A test
 holds the two lists to the contract's INPUT_KINDS, so a new kind cannot stay
@@ -24,11 +26,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from . import alert_rules, clock, coordinator, ha_views, licence, private_ble_resolver, ripple_kinds
+from . import alert_rules, clock, coordinator, ha_views, licence, private_ble_resolver, ripple_kinds, robot_links
 from .contract import messages
 
 NOT_YET = ()
-TAKEN = (*messages.VIEW_LISTS, "receivers", "ripple", "home", "phone_keys", "alert_rules", "bridge_settings", "features")
+TAKEN = (*messages.VIEW_LISTS, "receivers", "ripple", "home", "phone_keys", "alert_rules", "bridge_settings", "features", "robots")
 
 
 def take_home(engine: Any, data: dict[str, Any]) -> None:
@@ -70,5 +72,8 @@ def apply(engine: Any, kind: str, data: dict[str, Any], ingest: Any = None) -> b
         return True
     if kind == "features":
         licence.take_input(engine, data)
+        return True
+    if kind == "robots":
+        robot_links.take_input(engine, data)
         return True
     return False

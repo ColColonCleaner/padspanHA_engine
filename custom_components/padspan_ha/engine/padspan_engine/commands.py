@@ -40,6 +40,7 @@ from . import (  # noqa: F401
     house3d_models,
     house3d_people,
     plan_carry,
+    scan_correct,
     setup_checks,
     snapshot_builder,
     ws_adaptive,
@@ -83,7 +84,7 @@ READS: frozenset[str] = frozenset(PREFIX + name for name in (
     "capture_get", "capture_replay", "device_how_known", "device_registry_list", "fabric_truth_candidates",
     "forensics_query", "forensics_stats", "house3d_import_preview", "house3d_models", "insights_get",
     "location_health", "maps_fit_suggest", "object_label_list", "object_names", "objects_held", "plan_carry_list", "positioning_diag",
-    "propagation_health", "quiet_errors", "radio_audit", "rooms_overlap", "subzones_list", "system_critics",
+    "propagation_health", "quiet_errors", "radio_audit", "rooms_overlap", "scan_correct_preview", "subzones_list", "system_critics",
     "traceback_get", "traceback_objects", "tx_strength_from_pin", "tx_strength_get"))
 
 

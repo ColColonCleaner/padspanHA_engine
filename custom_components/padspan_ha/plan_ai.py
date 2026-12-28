@@ -4554,8 +4554,7 @@ def rooms_undo_info(store: PlanAiStore, sid: str | None = None) -> dict[str, Any
 # tick ends and the length text. Sessions in this store's "scales".
 
 MAX_SCALE_SESSIONS = 10      # sessions kept
-SCALE_AXES_AGREE = 0.03      # across and down within this: no stretch said (either way the average is used, as Mapping's Measure does);
-                             # both read and within it: the reading is double-checked (`checked`), the only one offered with Yes picked
+from .engine.padspan_engine.plan_ai_write import SCALE_AXES_AGREE  # noqa: E402
 SCALE_PARSE_NEAR = 0.02      # PadSpan's reading of the text this far from Claude's metres (past S1_PARSE_AGREE): kept, never double-checked
 
 

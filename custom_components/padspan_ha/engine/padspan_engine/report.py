@@ -80,6 +80,17 @@ AI_WIZARD_STEPS: tuple[str, ...] = ("intro", "trial", "connect", "consent", "sca
                                     "floor_pick", "rooms_read", "rooms_check", "saved", "next_floor", "handoff")
 
 
+# The bands of a correction of a plan from a room scan (scan_correct.py, _band). An event's name is the band's kind and
+# one of its words, such as size_5_15.
+SCAN_CORRECT_BANDS: dict[str, tuple[str, ...]] = {
+    "rooms": ("1", "2", "3up"),                       # rooms the automatic fit learnt from
+    "size": ("lt5", "5_15", "15_30", "gt30"),         # how far off the plan's overall size was, %
+    "stretch": ("lt3", "3_10", "gt10"),               # how far off its proportions were, %
+    "match": ("lt85", "85_95", "gt95"),               # how much of the traced room the scan shared, %
+    "miss": ("lt10", "10_30", "gt30"),                # the worst tie point's miss, cm
+}
+
+
 def rooms_band(n: int) -> str:
     """ROOMS_BANDS for a count of rooms."""
     return "0" if n <= 0 else "1" if n == 1 else "2_3" if n <= 3 else "4_6" if n <= 6 else "7_12" if n <= 12 else "gt12"

@@ -333,6 +333,7 @@ from .quiet_errors import note as _quiet_error
 # The report's words that an engine rule needs too (the engine package's report.py). Each name stays importable from
 # here, for this file's own code and for the bridge's other files.
 from .engine.padspan_engine.report import AI_WIZARD_STEPS, OPEN_EDGE_ACTIONS, rooms_band  # noqa: F401
+from .engine.padspan_engine.report import SCAN_CORRECT_BANDS  # noqa: F401
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -1559,13 +1560,7 @@ SCAN_CORRECT_JS: tuple[str, ...] = ("previewed", "way_asked", "way_as_is", "way_
 # upload used, several rooms together, and in bands: the rooms the fit learnt from, how far off the plan was (its overall
 # size and its stretch), how much of the traced room the scan matched, and the worst tie point's miss. On each Undo: done,
 # done within a day of its correction (a failure signal), or refused because the plan was moved or measured since.
-SCAN_CORRECT_BANDS: dict[str, tuple[str, ...]] = {
-    "rooms": ("1", "2", "3up"),                       # rooms the automatic fit learnt from
-    "size": ("lt5", "5_15", "15_30", "gt30"),         # how far off the plan's overall size was, %
-    "stretch": ("lt3", "3_10", "gt10"),               # how far off its proportions were, %
-    "match": ("lt85", "85_95", "gt95"),               # how much of the traced room the scan shared, %
-    "miss": ("lt10", "10_30", "gt30"),                # the worst tie point's miss, cm
-}
+# SCAN_CORRECT_BANDS is in the engine package's report.py.
 SCAN_CORRECT_SERVER: tuple[str, ...] = ("applied_fit", "applied_points", "applied_overlay", "placed", *(f"anyway_{c}" for c in SCAN_CORRECT_WARNINGS),
                                         "pick_used", "rooms_joint", *(f"{k}_{b}" for k, bands in SCAN_CORRECT_BANDS.items() for b in bands),
                                         "undone", "undone_within_day", "undo_refused")

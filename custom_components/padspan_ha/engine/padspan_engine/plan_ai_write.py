@@ -40,6 +40,11 @@ SCALE_ODD_M: tuple[float, float] = (2.0, 100.0)                  # a plan this m
 MIN_PX = 8.0                                                     # two clicks closer than this on the picture aren't a measurement
 
 
+# The legacy plan_ai.py imports this from here, and so does scan_correct.py.
+SCALE_AXES_AGREE = 0.03      # across and down within this: no stretch said (either way the average is used, as Mapping's Measure does);
+                             # both read and within it: the reading is double-checked (`checked`), the only one offered with Yes picked
+
+
 SCALE_WORDS: dict[str, str] = {
     "already_placed": "This plan already has a scale, so nothing was changed. To change it, use Mapping → Edit → Measure.",
     "points_on_plan": "Calibration spots are already saved on this plan, so its scale is left as it is. "

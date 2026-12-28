@@ -269,7 +269,21 @@ class Input:
 
 INPUT_KINDS = ("home", "areas", "phone_keys", "entity_states", "bridge_settings", "features", "receivers", "devices", "entities",
                "config_entries",
-               "ripple", "alert_rules")
+               "ripple", "alert_rules", "robots")
+# The input kind `robots` has one key, `robots`: one item for each robot vacuum store that the bridge holds loaded,
+# the first robot first and then in the order in which a person added them. The robots' stores are the bridge's, and
+# the engine's rules read only each robot's link to a map of the house (robot_links.py):
+#   id     the robot's id in the bridge's list of robots
+#   link   null, or the link with the keys of ROBOT_LINK_KEYS:
+#            map_id         the map of the house that is the robot's own map
+#            robot_map_id   the id of the robot's own map that the link was made from
+#            floor_id       the floor of that map
+#            dock           the robot's dock, as the link holds it
+# The bridge sends the kind after INIT and at each change of a link or of the list. The message holds no address of a
+# robot and no sign-in data. Until the first message the engine knows no robot.
+ROBOTS_KEYS = ("robots",)
+ROBOT_KEYS = ("id", "link")
+ROBOT_LINK_KEYS = ("map_id", "robot_map_id", "floor_id", "dock")
 # The key of the input of the kind `alert_rules`: `rules`, one for each Follow alert that a person set, with the keys
 # of ALERT_RULE_KEYS. The bridge keeps the alert settings, because they hold an e-mail address and a notify target.
 # The engine's solver decides when an alert goes, so it gets the rule and no address:
