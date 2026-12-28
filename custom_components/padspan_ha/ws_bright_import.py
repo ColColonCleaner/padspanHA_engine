@@ -6,6 +6,9 @@
 
 The rules live in bright_import.py; this is the wire. Registration stays in
 websocket.py.
+
+The engine serves both commands (the engine package's ws_bright_import.py). The status handler forwards its command
+to the engine. The import handler keeps its own body until the bridge's settings store holds the bridge's keys.
 """
 
 from __future__ import annotations
@@ -15,7 +18,8 @@ import logging
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 
-from .bright_import import async_import, async_status
+from .bright_import import async_import
+from .engine_forward import forward
 from .ws_backup import _auto_backup
 
 _LOGGER = logging.getLogger(__name__)
@@ -25,7 +29,7 @@ _LOGGER = logging.getLogger(__name__)
 @websocket_api.async_response
 async def ws_bright_import_status(hass: HomeAssistant, connection, msg) -> None:
     """Is there a Bright house on this HA, was it imported, would we refuse it."""
-    connection.send_result(msg["id"], await async_status(hass))
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/bright_import"})

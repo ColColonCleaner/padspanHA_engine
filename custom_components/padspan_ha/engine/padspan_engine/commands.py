@@ -43,6 +43,7 @@ from . import (  # noqa: F401
     setup_checks,
     snapshot_builder,
     ws_adaptive,
+    ws_bright_import,
     ws_calibration,
     ws_capture,
     ws_devices,
@@ -76,7 +77,7 @@ NOT_READY = "not_ready"
 # (tools/conversion/tables/commands.json and commands-added.json). After each other command that ran, the process
 # makes the state of each open prepared topic again (process.py). A test holds this list to the tables.
 READS: frozenset[str] = frozenset(PREFIX + name for name in (
-    "adaptive_fingerprints_get", "adaptive_status_get", "adverts_held", "auto_diagnostics",
+    "adaptive_fingerprints_get", "adaptive_status_get", "adverts_held", "auto_diagnostics", "bright_import_status",
     "calibration_beacon_profiles", "calibration_health_check", "calibration_points", "calibration_room_walk_preview",
     "capture_get", "capture_replay", "device_how_known", "device_registry_list", "fabric_truth_candidates",
     "forensics_query", "forensics_stats", "house3d_import_preview", "house3d_models", "insights_get",

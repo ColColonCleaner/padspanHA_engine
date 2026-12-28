@@ -17,6 +17,9 @@ only through a prompt() in Settings and had been started twice. This holds:
      carry an email, and the lists match the frontend's own.
   3. tests/js/trial_offer.mjs, run: the card itself (views/trial_offer.js)
      and the Getting started card's "someone on the map" step.
+
+The case of the later "what's new" version through a restore is test_a_restore_keeps_the_later_whats_new_version in
+tests/engine/test_ws_bright_import_part2.py, on the engine's rule settings_store.seen_state_kept.
 """
 
 from __future__ import annotations
@@ -328,17 +331,6 @@ def test_trial_state_kept_takes_an_answer_from_either_side_and_the_earliest_sigh
         assert k({"first_seen_ts": bad}, None) == {"trial_nudge_done": False, "tester_nudge_done": False, "launch_card_done": False, "lifetime_card_done": False,
                          "addon_sale_card_done": False, "boxing_day_card_done": False, "house3d_free_card_done": False, "c4local_offer_done": False,
                          "trial_end_week_done": False, "trial_end_day_done": False, "trial_end_no_thanks": False}, bad
-
-
-def test_a_restore_keeps_the_later_whats_new_version() -> None:
-    """Re-review 2026-09-28: a restore took whatsnew_seen_version from the
-    backup, so the update banner (and its one-time trial line) showed again
-    although nothing new had been installed."""
-    k = ss.trial_state_kept
-    assert k({"whatsnew_seen_version": "0.38.89"}, {"whatsnew_seen_version": "0.38.80"})["whatsnew_seen_version"] == "0.38.89"
-    assert k({"whatsnew_seen_version": "0.38.9"}, {"whatsnew_seen_version": "0.38.100"})["whatsnew_seen_version"] == "0.38.100"
-    assert k({"whatsnew_seen_version": "0.38.89"}, {})["whatsnew_seen_version"] == "0.38.89"
-    assert "whatsnew_seen_version" not in k({"whatsnew_seen_version": "garbage"}, {"whatsnew_seen_version": None})
 
 
 class _FakeStore:

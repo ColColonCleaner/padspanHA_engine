@@ -31,6 +31,10 @@ MOVED_WITH_ITS_IMPORTER = {"device_tables": "ble_enrichment"}
 # in the bridge's own store. The engine's form reads the bridge's answer from the input `features`, because the
 # engine holds no key. A moved line keeps its call, and a bridge module keeps its own.
 ONE_GATE_ON_EACH_SIDE = {"licence": {"hass_tier", "hass_tier_at_least", "hass_addon_allowed", "hass_addon_gate"}}
+# A name with one form on each side of a split module until Phase 3. The legacy file keeps the whole body of a
+# handler until Phase 3 writes the bridge's part of that handler, and the body calls the legacy form. The engine's
+# form reads the engine's own state. A row leaves this table when its legacy body is cut to the bridge's part.
+ONE_FORM_ON_EACH_SIDE_UNTIL_PHASE_3 = {"bright_import": {"_live", "_live_house3d", "async_import", "bright_files"}}
 
 IMPORT_EACH = """
 import importlib, json, sys
@@ -101,8 +105,8 @@ def test_a_legacy_module_is_in_one_place_only_and_each_engine_module_names_no_ha
             assert sides[name]["side"] in ("split", "command"), f"{name}.py is in the engine package and in the integration's folder"
             # Each file has a logger of its own under the usual name. A logger is no rule and no data.
             shared = (_defined(LEGACY_FOLDER / f"{name}.py") & _defined(PACKAGE / f"{name}.py")) - {"_LOGGER"}
-            gates = ONE_GATE_ON_EACH_SIDE.get(name, set())
-            assert gates <= shared, f"{name}.py: {sorted(gates - shared)} is in the table of the gates and not in both files"
+            gates = ONE_GATE_ON_EACH_SIDE.get(name, set()) | ONE_FORM_ON_EACH_SIDE_UNTIL_PHASE_3.get(name, set())
+            assert gates <= shared, f"{name}.py: {sorted(gates - shared)} is in a table of the names on each side and not in both files"
             shared -= gates
             assert not shared, f"{name}.py holds {sorted(shared)} in the engine package and in the integration's folder"
             in_both.append(name)
@@ -110,8 +114,9 @@ def test_a_legacy_module_is_in_one_place_only_and_each_engine_module_names_no_ha
         names = {node.arg for node in ast.walk(tree) if isinstance(node, ast.arg)} | {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
         assert "hass" not in names, f"{name}.py names a hass object"
     assert set(ONE_GATE_ON_EACH_SIDE) <= set(in_both), "the table of the gates names a module that is not on each side"
-    assert in_both == ["ai_wizard", "area_rename", "espresense_mqtt", "house3d_library", "house3d_models", "house3d_people", "house_import", "licence", "onboarding", "perf_sampler", "plan_ai_write", "plan_carry", "presence_coordinator",
-                       "private_ble_resolver", "settings_store", "setup_checks", "snapshot_builder", "starter_house", "subzones", "util", "vacuum_run", "ws_adaptive", "ws_calibration", "ws_capture", "ws_common", "ws_companion",
+    assert set(ONE_FORM_ON_EACH_SIDE_UNTIL_PHASE_3) <= set(in_both), "the table of the forms names a module that is not on each side"
+    assert in_both == ["ai_wizard", "area_rename", "bright_import", "espresense_mqtt", "house3d_library", "house3d_models", "house3d_people", "house_import", "licence", "onboarding", "perf_sampler", "plan_ai_write", "plan_carry", "presence_coordinator",
+                       "private_ble_resolver", "settings_store", "setup_checks", "snapshot_builder", "starter_house", "subzones", "util", "vacuum_run", "ws_adaptive", "ws_bright_import", "ws_calibration", "ws_capture", "ws_common", "ws_companion",
                        "ws_devices", "ws_diagnostics", "ws_fabric", "ws_floorplan_import", "ws_forensics", "ws_guests", "ws_house3d", "ws_house3d_import", "ws_maps", "ws_objects", "ws_occupancy", "ws_radios", "ws_subzones", "ws_tx_strength", "ws_vacuum"], "the list of the split modules with a file on each side changed: read each new one"
 
 

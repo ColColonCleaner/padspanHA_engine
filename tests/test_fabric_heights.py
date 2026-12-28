@@ -123,16 +123,6 @@ def test_the_commands_are_registered_and_the_schema_takes_z_m() -> None:
         _wire(ws_fabric_light_height_set, {"entity_id": "light.a", "z_m": 1, "x_m": 2})
 
 
-# ═══ reading a record with a height ══════════════════════════════════════════
-
-def test_telemetry_and_the_bright_import_read_a_record_with_a_height() -> None:
-    """Nothing that reads the records chokes on the new key (an older PadSpan
-    re-saving a device simply drops it: it never sends one)."""
-    from custom_components.padspan_ha.bright_import import target_contents
-    fab = {"light_positions_m": {"light.a": {"x_m": 1.0, "y_m": 2.0, "floor_id": "main", "z_m": 2.4}}}
-    assert target_contents(fab, {}, {}) == ["1 placed light"]
-
-
 # ═══ backups and restores keep it ════════════════════════════════════════════
 
 def test_a_backup_and_its_restore_keep_the_heights(monkeypatch) -> None:

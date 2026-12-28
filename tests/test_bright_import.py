@@ -3,6 +3,11 @@
 Guard 5 of the Bright plan: back up first, refuse a non-empty target, merge
 never. Plus the mechanics — file to file through HA's Store, the map images,
 the receipt stamped into settings, the licence carry-over, and the reload.
+
+The engine's part of the import is in the engine package's bright_import.py and ws_bright_import.py. The two cases of
+target_contents moved to tests/engine/test_bright_import.py. tests/engine/test_ws_bright_import.py holds the engine
+form of the cases of the refusals, the status, the 3D house's file, the furniture and the map pictures that left this
+file, and of each case that stays here: a case that stays asserts the reload or a licence key, which the bridge keeps.
 """
 
 from __future__ import annotations
@@ -130,37 +135,7 @@ async def _backup_fail(hass, note, keys):
     return None
 
 
-# ── target_contents ───────────────────────────────────────────────────────────
-
-def test_target_contents_names_what_is_there():
-    assert bi.target_contents(None, None, None) == []
-    assert bi.target_contents({"floors": {}}, {}, {"maps": []}) == []
-    got = bi.target_contents(_HOUSE_FABRIC, _HOUSE_MODEL, _HOUSE_MAPS)
-    assert got == ["1 floor", "1 room", "1 placed light", "1 wall", "1 map transform", "1 map"]
-    # A floor with no rooms is still a floor someone made.
-    assert bi.target_contents({"floors": {"main": {"rooms": {}}}}, {}, {}) == ["1 floor"]
-    # Legacy: shapes in the model only.
-    assert bi.target_contents({}, {"room_geometry_m": {"A": {}, "B": {}}}, {}) == ["2 room shapes (model)"]
-
-
 # ── the refusals ──────────────────────────────────────────────────────────────
-
-def test_nothing_to_import(tmp_path):
-    h = _hass(tmp_path)
-    res = _run(bi.async_import(h, _backup_ok))
-    assert res == {"ok": False, "error": "nothing_to_import", "message": res["message"]}
-    assert not (tmp_path / ".storage" / FABRIC_STORE_KEY).exists()
-    st = _run(bi.async_status(h))
-    assert st["available"] is False and st["files"] == []
-
-
-def test_a_bright_build_imports_nothing(tmp_path, monkeypatch):
-    """In the generated edition BRIGHT_DOMAIN == DOMAIN: the importer is inert,
-    even with files that would otherwise be its own source."""
-    _write_bright(tmp_path, "fabric", _HOUSE_FABRIC)
-    monkeypatch.setattr(bi, "BRIGHT_DOMAIN", DOMAIN)
-    assert bi.bright_files(_hass(tmp_path)) == {}
-
 
 def test_backup_first_and_no_backup_no_import(tmp_path):
     _write_bright(tmp_path, "fabric", _HOUSE_FABRIC)
@@ -274,14 +249,6 @@ def test_brights_own_key_wins_when_it_has_one(tmp_path):
     assert s["forensics_license_key"] == "BRIGHT-KEY" and s["license_tier"] == "bright"
 
 
-def test_a_partial_bright_house_imports_what_exists(tmp_path):
-    _write_bright(tmp_path, "fabric", _HOUSE_FABRIC)
-    h = _hass(tmp_path)
-    res = _import(h, _backup_ok)
-    assert res["ok"] and res["imported"] == ["fabric"] and res["images"] == 0
-    assert _read_target(tmp_path, SETTINGS_STORE_KEY) is None
-
-
 # ── the wiring ────────────────────────────────────────────────────────────────
 
 def test_the_wire_and_the_card():
@@ -295,22 +262,6 @@ def test_the_wire_and_the_card():
     health = (root / "www" / "padspan-ha" / "views" / "health.js").read_text(encoding="utf-8")
     assert "padspan_ha/bright_import_status" in health and "padspan_ha/bright_import\"" in health
     assert "never merges" in health
-
-
-def test_an_import_drops_the_stale_3d_house_store(tmp_path):
-    """Live Aboard's store is loaded on first use and a reload keeps it, so an
-    import that brings a 3D-house file must drop the cached one; the next use
-    reads the imported file (house3d_store.async_get_store)."""
-    from custom_components.padspan_ha.const import DATA_HOUSE3D
-    imported = {"schema": 1, "pieces": {"fur_9": {"id": "fur_9", "recipe": {"kind": "bed"}}}}
-    _write_bright(tmp_path, "house3d", imported)
-    h = _hass(tmp_path)
-    h.data[DOMAIN][DATA_HOUSE3D] = SimpleNamespace(data={"schema": 1, "pieces": {}})   # stale
-    _backup_ok.calls.clear()
-    res = _run(bi.async_import(h, _backup_ok))
-    assert res["ok"] is True and "house3d" in res["imported"], res
-    assert DATA_HOUSE3D not in h.data[DOMAIN], "the stale copy is gone"
-    assert _read_target(tmp_path, HOUSE3D_STORE_KEY) == imported
 
 
 def test_an_import_keeps_what_this_house_shared_to_the_library(tmp_path):
@@ -329,69 +280,3 @@ def test_an_import_keeps_what_this_house_shared_to_the_library(tmp_path):
     res = _import(_hass(tmp_path), _backup_ok)
     assert res["ok"] is True and "house3d" in res["imported"], res
     assert _read_target(tmp_path, HOUSE3D_STORE_KEY) == {**imported, "library": {**shared, "pending_shares": []}}
-
-
-
-# ── Live Aboard's furniture (P2) ──────────────────────────────────────────────
-
-_FURNITURE = {"schema": 1, "pieces": {"fur_1a2b3c4d": {"id": "fur_1a2b3c4d", "recipe": {"kind": "sofa"}},
-                                      "fur_00000001": {"id": "fur_00000001", "recipe": {"kind": "bed"}}}}
-
-
-def test_target_contents_counts_the_furniture():
-    assert bi.target_contents(None, None, None, _FURNITURE) == ["2 pieces of furniture"]
-    one = {"pieces": {"fur_1a2b3c4d": {}}}
-    assert bi.target_contents(_HOUSE_FABRIC, None, None, one)[-1] == "1 piece of furniture"
-    assert bi.target_contents(None, None, None, {"schema": 1, "pieces": {}, "lights": {"light.a": {"z_m": 1}}}) == []
-    assert bi.target_contents(None, None, None, {"schema": 2, "pieces": [{"id": "fur_1"}]}) == ["1 piece of furniture"]
-
-
-def test_furniture_alone_makes_the_target_not_empty_even_before_anything_loaded_it(tmp_path):
-    """A house whose floors were deleted can still hold furniture: the import
-    would put another house under it. Counted from the file itself when no
-    one has loaded the 3D house yet; the status never loads it."""
-    from custom_components.padspan_ha.const import DATA_HOUSE3D
-    _write_bright(tmp_path, "fabric", _HOUSE_FABRIC)
-    target = tmp_path / ".storage" / HOUSE3D_STORE_KEY
-    target.write_text(json.dumps({"version": 1, "key": HOUSE3D_STORE_KEY, "data": _FURNITURE}), encoding="utf-8")
-    h = _hass(tmp_path)
-    st = _run(bi.async_status(h))
-    assert st["target_has"] == ["2 pieces of furniture"]
-    assert DATA_HOUSE3D not in h.data[DOMAIN], "the status reads the file; it never loads the store"
-    res = _run(bi.async_import(h, _backup_ok))
-    assert res["ok"] is False and res["error"] == "target_not_empty" and res["target_has"] == ["2 pieces of furniture"]
-    assert _read_target(tmp_path, FABRIC_STORE_KEY) is None and _read_target(tmp_path, HOUSE3D_STORE_KEY) == _FURNITURE
-    h.data[DOMAIN][DATA_HOUSE3D] = SimpleNamespace(data={"schema": 1, "pieces": {}})   # loaded and since emptied
-    assert _run(bi.async_status(h))["target_has"] == [], "a loaded store is the truth, not the file"
-
-
-def test_the_status_says_how_much_furniture_bright_brings(tmp_path):
-    _write_bright(tmp_path, "fabric", _HOUSE_FABRIC)
-    _write_bright(tmp_path, "house3d", _FURNITURE)
-    st = _run(bi.async_status(h := _hass(tmp_path)))
-    assert st["source"]["has"][-1] == "2 pieces of furniture" and st["target_has"] == []
-    res = _import(h, _backup_ok)
-    assert res["ok"] is True and _read_target(tmp_path, HOUSE3D_STORE_KEY) == _FURNITURE
-
-
-def test_images_come_from_bright_s_new_folder_and_its_old_one(tmp_path):
-    """Bright 0.38.143+ keeps its images in <config>/padspan_bright/maps; an
-    older Bright still has them under www/. Both are read, and where the two
-    hold the same name the newer folder's copy is the one that comes across."""
-    _write_bright(tmp_path, "maps", _HOUSE_MAPS)
-    new_dir = tmp_path / "padspan_bright" / "maps"
-    old_dir = tmp_path / "www" / "padspan_bright" / "maps"
-    new_dir.mkdir(parents=True)
-    old_dir.mkdir(parents=True)
-    (new_dir / "m1.png").write_bytes(b"new-m1")
-    (old_dir / "m1.png").write_bytes(b"old-m1")
-    (old_dir / "m2.png").write_bytes(b"old-m2")
-    h = _hass(tmp_path)
-    _backup_ok.calls.clear()
-
-    res = _run(bi.async_import(h, _backup_ok))
-    assert res["ok"] is True, res
-    assert res["images"] == 2
-    dst = tmp_path / "padspan_ha" / "maps"
-    assert (dst / "m1.png").read_bytes() == b"new-m1"
-    assert (dst / "m2.png").read_bytes() == b"old-m2"

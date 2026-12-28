@@ -87,6 +87,12 @@ def test_every_site_is_a_fixed_name_written_in_the_source():
 IN_THE_START_AND_IN_THE_LEGACY_SETUP = frozenset({
     "setup:auto_points", "setup:feeds_bluetooth", "setup:init_model", "setup:room_walk_default", "setup:unload_capture"})
 THE_TWO_SETUPS = ["__init__.py", "engine/padspan_engine/start.py"]
+# An engine command keeps the site names of its legacy handler's body. The legacy file keeps that body whole until
+# Phase 3 writes the bridge's part of the handler, so each of these sites stands once in each of its two files until
+# then. A row leaves this table when its legacy body is cut to the bridge's part.
+IN_AN_ENGINE_FILE_AND_IN_ITS_LEGACY_FILE = {
+    "bright_import:import": ["bright_import.py", "engine/padspan_engine/bright_import.py"],
+}
 # Six sites of the legacy build have no handler now. Each one stood in legacy code that read Home Assistant's Bluetooth
 # API or its config entries: the receiver's ESPHome version and the callback registration of `bluetooth_live.py`, and
 # the status of `private_ble_resolver.py`. The engine's part of each module takes that data from the bridge's inputs.
@@ -104,7 +110,9 @@ def test_the_listed_sites_are_exactly_the_ones_in_the_source():
         files_of.setdefault(s.value, []).append(fname)
     in_both = {n for n, files in files_of.items() if sorted(files) == THE_TWO_SETUPS}
     assert in_both == IN_THE_START_AND_IN_THE_LEGACY_SETUP, "the sites of the two setups changed: read each one"
-    twice = sorted({n for n in names if names.count(n) > 1} - in_both)
+    kept_whole = {n for n, files in IN_AN_ENGINE_FILE_AND_IN_ITS_LEGACY_FILE.items() if sorted(files_of.get(n, [])) == files}
+    assert kept_whole == set(IN_AN_ENGINE_FILE_AND_IN_ITS_LEGACY_FILE), "the sites of a legacy body that stays whole changed: read each one"
+    twice = sorted({n for n in names if names.count(n) > 1} - in_both - kept_whole)
     assert not twice, f"each handler has its own site name; used more than once: {twice}"
     assert sorted(set(names) - Q.SITES) == [], "add these to SITES in quiet_errors.py"
     assert sorted(WAITS_FOR_THE_BRIDGES_FEED & set(names)) == [], "a handler uses these again: take them out of the table"

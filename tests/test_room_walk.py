@@ -5,7 +5,8 @@ replacing a walk touches only that room's room_walk points; every other
 calibration point stays exactly as it was. Off, nothing changes anywhere.
 
 The cases of the commands `calibration_room_walk_preview` and `calibration_room_walk_save` are in
-tests/engine/test_ws_calibration.py.
+tests/engine/test_ws_calibration.py. The case of the Bright import, which keeps the stamp room_walk_default_v1_applied,
+is test_a_bright_import_keeps_the_stamp in tests/engine/test_ws_bright_import.py.
 """
 
 from __future__ import annotations
@@ -147,20 +148,6 @@ def test_a_restore_keeps_the_stamp(monkeypatch):
     assert after["quiet_mode"] is True, "the restore did not run"
     assert after["room_walk_default_v1_applied"] is True
     assert _FakeStore.saved[SETTINGS_STORE_KEY]["room_walk_default_v1_applied"] is True
-
-
-def test_a_bright_import_keeps_the_stamp(tmp_path, monkeypatch):
-    from custom_components.padspan_ha import bright_import as bi
-    from custom_components.padspan_ha.const import SETTINGS_STORE_KEY
-    from tests.test_bright_import import _FileStore, _backup_ok, _import, _read_target, _write_bright
-    from tests.test_bright_import import _hass as _bright_hass
-    monkeypatch.setattr(bi, "Store", _FileStore)
-    _write_bright(tmp_path, "settings", {"lights_showcase": True})
-    h = _bright_hass(tmp_path, settings={"room_walk_default_v1_applied": True})
-    res = _import(h, _backup_ok)
-    assert res["ok"], res
-    s = _read_target(tmp_path, SETTINGS_STORE_KEY)
-    assert s["lights_showcase"] is True and s["room_walk_default_v1_applied"] is True
 
 
 def test_the_tab_and_the_module_only_load_when_on():

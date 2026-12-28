@@ -381,6 +381,53 @@ def live_first_kept(live: dict[str, Any] | None, other: dict[str, Any] | None,
     return {"onboarding": ob}
 
 
+# The keys that seen_state_kept gives after its eight card flags, in its order: the tips, then the version of "what's
+# new". The legacy trial_state_kept puts the bridge's keys between these groups, and it names them by these names.
+SEEN_TIPS_KEYS: tuple[str, ...] = ("tips_state", "tips_enabled")
+SEEN_VERSION_KEY = "whatsnew_seen_version"
+
+
+def seen_state_kept(live: dict[str, Any] | None, other: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The engine's part of `trial_state_kept` in the legacy settings_store.py: the engine's keys that a settings
+    restore, a factory reset and a Bright import keep (`other` is the settings coming in. None for a reset).
+
+    The eight card flags: an answer given on either side stays given. The tips: what was shown, dismissed or used is
+    merged from both sides, and the live switch "No more tips" wins. The later version of "what's new" stands, so the
+    update banner does not show again. Each key reads only the same key of each side. The legacy trial_state_kept
+    takes these keys from here, and it adds the bridge's keys."""
+    a, b = live or {}, other or {}
+    out: dict[str, Any] = {"trial_nudge_done": bool(a.get("trial_nudge_done") or b.get("trial_nudge_done")),
+                           "tester_nudge_done": bool(a.get("tester_nudge_done") or b.get("tester_nudge_done")),
+                           "launch_card_done": bool(a.get("launch_card_done") or b.get("launch_card_done")),
+                           "lifetime_card_done": bool(a.get("lifetime_card_done") or b.get("lifetime_card_done")),
+                           "addon_sale_card_done": bool(a.get("addon_sale_card_done") or b.get("addon_sale_card_done")),
+                           "boxing_day_card_done": bool(a.get("boxing_day_card_done") or b.get("boxing_day_card_done")),
+                           "house3d_free_card_done": bool(a.get("house3d_free_card_done") or b.get("house3d_free_card_done")),
+                           "c4local_offer_done": bool(a.get("c4local_offer_done") or b.get("c4local_offer_done"))}
+    # Feature tips (tips.py): what was shown, dismissed or used is this install's history, merged from both sides
+    # (merge_state), so a restore or a reset never brings a seen tip back; and "No more tips" stays: the live switch
+    # (this install's choice now) wins, the other side's only where the live settings never had one.
+    if a.get("tips_state") or b.get("tips_state"):
+        from .tips import merge_state as _merge_tips  # noqa: PLC0415
+        out["tips_state"] = _merge_tips(a.get("tips_state"), b.get("tips_state"))
+    _tips_on = a.get("tips_enabled") if isinstance(a.get("tips_enabled"), bool) else b.get("tips_enabled")
+    if isinstance(_tips_on, bool):
+        out["tips_enabled"] = _tips_on
+    # The code running here did not change with a restore, so there is no new
+    # update to announce: the later "what's new" version stands, or the update
+    # banner (and its one-time trial line) would show again.
+    def _ver(v: Any) -> tuple[int, ...] | None:
+        try:
+            parts = tuple(int(p) for p in str(v).split("."))
+        except (TypeError, ValueError):
+            return None
+        return parts if len(parts) == 3 else None
+    versions = [v for v in (a.get("whatsnew_seen_version"), b.get("whatsnew_seen_version")) if _ver(v)]
+    if versions:
+        out["whatsnew_seen_version"] = max(versions, key=_ver)
+    return out
+
+
 def room_walk_default_stamp(data: dict, points: Any) -> bool:
     """Walk a room on by default, once (see room_walk_default_v1_applied).
     `points` are the calibration store's points: a saved walk among them

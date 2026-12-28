@@ -77,24 +77,21 @@ from .const import (
     SETTINGS_STORE_KEY,
 )
 from .quiet_errors import note as _quiet_error
+# The engine's part of this module (the engine package's bright_import.py). Each name stays importable from here,
+# for this file's own code and for the bridge's other files.
+from .engine.padspan_engine.bright_import import (  # noqa: F401
+    BRIGHT_DOMAIN,
+    DONE_KEY,
+    HOUSE_STORES,
+    _read_store_file,
+    target_contents,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
-# The source domain — a constant of the PRODUCT, not derived from anything.
-# In a generated Bright build this equals DOMAIN and the importer is inert.
-BRIGHT_DOMAIN = "padspan_bright"
 
-# The house stores, source suffix → this install's full store key.
-HOUSE_STORES: tuple[tuple[str, str], ...] = (
-    ("fabric", FABRIC_STORE_KEY),
-    ("model", MODEL_STORE_KEY),
-    ("maps", MAPS_STORE_KEY),
-    ("settings", SETTINGS_STORE_KEY),
-    ("house3d", HOUSE3D_STORE_KEY),   # Live Aboard (house3d_store.py); skipped when Bright has none
-)
 _LICENCE_KEYS = ("forensics_license_key", "forensics_license_expires", "license_tier", "license_addons",
                  "license_addons_until", "license_addons_kept", "license_is_trial", "license_plan")
-DONE_KEY = "bright_import_done"
 
 
 def _storage_dir(hass: HomeAssistant) -> Path:
@@ -114,49 +111,8 @@ def bright_files(hass: HomeAssistant) -> dict[str, Path]:
     return out
 
 
-def _read_store_file(path: Path) -> Any:
-    """The `data` of an HA storage file, or None if it is not one."""
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    return raw.get("data") if isinstance(raw, dict) else None
 
 
-def target_contents(fabric: dict | None, model: dict | None, maps: dict | None,
-                    house3d: dict | None = None) -> list[str]:
-    """What this install already holds that an import would collide with —
-    empty means the target is empty. Human strings, because the answer is
-    shown to the person who has to decide what to do about it. `house3d` is
-    Live Aboard's file: its furniture counts too."""
-    found: list[str] = []
-    fab = fabric or {}
-    floors = fab.get("floors") if isinstance(fab.get("floors"), dict) else {}
-    rooms = sum(len(f.get("rooms") or {}) for f in floors.values() if isinstance(f, dict))
-    if floors:
-        found.append(f"{len(floors)} floor{'s' if len(floors) != 1 else ''}")
-    if rooms:
-        found.append(f"{rooms} room{'s' if rooms != 1 else ''}")
-    lights = fab.get("light_positions_m") if isinstance(fab.get("light_positions_m"), dict) else {}
-    if lights:
-        found.append(f"{len(lights)} placed light{'s' if len(lights) != 1 else ''}")
-    walls = fab.get("rf_barriers_m") if isinstance(fab.get("rf_barriers_m"), list) else []
-    if walls:
-        found.append(f"{len(walls)} wall{'s' if len(walls) != 1 else ''}")
-    mdl = model or {}
-    geo = mdl.get("room_geometry_m") if isinstance(mdl.get("room_geometry_m"), dict) else {}
-    if geo and not rooms:
-        found.append(f"{len(geo)} room shape{'s' if len(geo) != 1 else ''} (model)")
-    tx = mdl.get("map_transforms") if isinstance(mdl.get("map_transforms"), dict) else {}
-    if tx:
-        found.append(f"{len(tx)} map transform{'s' if len(tx) != 1 else ''}")
-    mp = (maps or {}).get("maps") if isinstance((maps or {}).get("maps"), list) else []
-    if mp:
-        found.append(f"{len(mp)} map{'s' if len(mp) != 1 else ''}")
-    pieces = (house3d or {}).get("pieces")
-    if isinstance(pieces, (dict, list)) and pieces:      # a list: a newer PadSpan's file
-        found.append(f"{len(pieces)} piece{'s' if len(pieces) != 1 else ''} of furniture")
-    return found
 
 
 def _live(hass: HomeAssistant, data_key: str) -> dict | None:
@@ -174,29 +130,6 @@ async def _live_house3d(hass: HomeAssistant) -> dict | None:
         return live
     data = await asyncio.to_thread(_read_store_file, _storage_dir(hass) / HOUSE3D_STORE_KEY)
     return data if isinstance(data, dict) else None
-
-
-async def async_status(hass: HomeAssistant) -> dict[str, Any]:
-    """What the Health tab shows: is there a Bright house here, has it been
-    imported already, and would the target refuse it."""
-    files = await asyncio.to_thread(bright_files, hass)
-    settings = _live(hass, DATA_SETTINGS) or {}
-    out: dict[str, Any] = {
-        "available": bool(files),
-        "files": sorted(files.keys()),
-        "done_at": settings.get(DONE_KEY) or None,
-        "target_has": target_contents(_live(hass, DATA_FABRIC), _live(hass, DATA_MODEL), _live(hass, DATA_MAPS),
-                                      await _live_house3d(hass)),
-        "source": {},
-    }
-    if files:
-        src_fab = await asyncio.to_thread(_read_store_file, files["fabric"]) if "fabric" in files else None
-        src_mdl = await asyncio.to_thread(_read_store_file, files["model"]) if "model" in files else None
-        src_maps = await asyncio.to_thread(_read_store_file, files["maps"]) if "maps" in files else None
-        src_h3 = await asyncio.to_thread(_read_store_file, files["house3d"]) if "house3d" in files else None
-        out["source"] = {"has": target_contents(src_fab, src_mdl, src_maps,
-                                                src_h3 if isinstance(src_h3, dict) else None)}
-    return out
 
 
 async def async_import(hass: HomeAssistant, backup: Any) -> dict[str, Any]:

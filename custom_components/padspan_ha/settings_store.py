@@ -33,7 +33,10 @@ from .safe_store import async_load_readable
 # The engine's part of this module (the engine package's settings_store.py). Each name stays importable from here,
 # for this file's own code and for the bridge's other files.
 from .engine.padspan_engine.settings_store import (  # noqa: F401
+    SEEN_TIPS_KEYS,
+    SEEN_VERSION_KEY,
     purpose_ask_kept,
+    seen_state_kept,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -258,19 +261,17 @@ def trial_state_kept(live: dict[str, Any] | None, other: dict[str, Any] | None =
     configuration: an answer given anywhere stays given (trial_nudge_done),
     and the install is as old as its earliest real sighting (first_seen_ts,
     the smaller positive value) — so an older backup can neither bring the
-    card back nor restart its week."""
+    card back nor restart its week.
+
+    The engine's keys come from seen_state_kept in the engine package's settings_store.py: the eight card flags, the
+    tips and the version of "what's new". This function adds the bridge's keys, each at its place among them, so the
+    answer keeps its keys and their order."""
     a, b = live or {}, other or {}
-    out: dict[str, Any] = {"trial_nudge_done": bool(a.get("trial_nudge_done") or b.get("trial_nudge_done")),
-                           "tester_nudge_done": bool(a.get("tester_nudge_done") or b.get("tester_nudge_done")),
-                           "launch_card_done": bool(a.get("launch_card_done") or b.get("launch_card_done")),
-                           "lifetime_card_done": bool(a.get("lifetime_card_done") or b.get("lifetime_card_done")),
-                           "addon_sale_card_done": bool(a.get("addon_sale_card_done") or b.get("addon_sale_card_done")),
-                           "boxing_day_card_done": bool(a.get("boxing_day_card_done") or b.get("boxing_day_card_done")),
-                           "house3d_free_card_done": bool(a.get("house3d_free_card_done") or b.get("house3d_free_card_done")),
-                           "c4local_offer_done": bool(a.get("c4local_offer_done") or b.get("c4local_offer_done")),
-                           "trial_end_week_done": bool(a.get("trial_end_week_done") or b.get("trial_end_week_done")),
-                           "trial_end_day_done": bool(a.get("trial_end_day_done") or b.get("trial_end_day_done")),
-                           "trial_end_no_thanks": bool(a.get("trial_end_no_thanks") or b.get("trial_end_no_thanks"))}
+    engine_part = seen_state_kept(a, b)
+    out: dict[str, Any] = {k: v for k, v in engine_part.items() if k not in (*SEEN_TIPS_KEYS, SEEN_VERSION_KEY)}
+    out.update({"trial_end_week_done": bool(a.get("trial_end_week_done") or b.get("trial_end_week_done")),
+                "trial_end_day_done": bool(a.get("trial_end_day_done") or b.get("trial_end_day_done")),
+                "trial_end_no_thanks": bool(a.get("trial_end_no_thanks") or b.get("trial_end_no_thanks"))})
     # A trial that ran here, and the keys the licence server refused: this install's history, so neither a second trial
     # nor a refused key comes back with a restore or a reset. Said only when either side has one.
     if trial_had(a) or trial_had(b):
@@ -278,15 +279,8 @@ def trial_state_kept(live: dict[str, Any] | None, other: dict[str, Any] | None =
     _refused = refused_keys_merged(a.get("license_refused_keys"), b.get("license_refused_keys"))
     if _refused:
         out["license_refused_keys"] = _refused
-    # Feature tips (tips.py): what was shown, dismissed or used is this install's history, merged from both sides
-    # (merge_state), so a restore or a reset never brings a seen tip back; and "No more tips" stays: the live switch
-    # (this install's choice now) wins, the other side's only where the live settings never had one.
-    if a.get("tips_state") or b.get("tips_state"):
-        from .tips import merge_state as _merge_tips  # noqa: PLC0415
-        out["tips_state"] = _merge_tips(a.get("tips_state"), b.get("tips_state"))
-    _tips_on = a.get("tips_enabled") if isinstance(a.get("tips_enabled"), bool) else b.get("tips_enabled")
-    if isinstance(_tips_on, bool):
-        out["tips_enabled"] = _tips_on
+    # Feature tips: the engine's rule (seen_state_kept), at the tips' place.
+    out.update({k: engine_part[k] for k in SEEN_TIPS_KEYS if k in engine_part})
     # The usage report's add-on facts (addon_report.py) are this install's, like its first sighting: kept.
     _ars = next((v for v in (a.get("addon_report_seen"), b.get("addon_report_seen")) if isinstance(v, dict) and v), None)
     if _ars is not None:
@@ -295,18 +289,9 @@ def trial_state_kept(live: dict[str, Any] | None, other: dict[str, Any] | None =
             if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0]
     if seen:
         out["first_seen_ts"] = min(seen)
-    # The code running here did not change with a restore, so there is no new
-    # update to announce: the later "what's new" version stands, or the update
-    # banner (and its one-time trial line) would show again.
-    def _ver(v: Any) -> tuple[int, ...] | None:
-        try:
-            parts = tuple(int(p) for p in str(v).split("."))
-        except (TypeError, ValueError):
-            return None
-        return parts if len(parts) == 3 else None
-    versions = [v for v in (a.get("whatsnew_seen_version"), b.get("whatsnew_seen_version")) if _ver(v)]
-    if versions:
-        out["whatsnew_seen_version"] = max(versions, key=_ver)
+    # The later "what's new" version: the engine's rule (seen_state_kept), last.
+    if SEEN_VERSION_KEY in engine_part:
+        out[SEEN_VERSION_KEY] = engine_part[SEEN_VERSION_KEY]
     return out
 
 
