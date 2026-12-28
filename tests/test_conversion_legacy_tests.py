@@ -1,13 +1,18 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""The check that runs each legacy test that can run (tools/conversion/legacy_tests.py)."""
+"""The check that gives each legacy test a fate and runs none (tools/conversion/legacy_tests.py).
+
+Each case builds a small worktree and a small tree in a temporary folder, and
+runs the check's functions on them.
+"""
 from __future__ import annotations
 
 import json
-import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "tools" / "conversion"
@@ -15,135 +20,134 @@ sys.path.insert(0, str(TOOLS))
 
 import legacy_tests  # noqa: E402
 
-TABLE = TOOLS / "tables" / "legacy-tests-waiting.json"
-HA_GONE = "tests/test_a.py:3: in <module>\n    import homeassistant.core\nE   ModuleNotFoundError: No module named 'homeassistant'\n"
-LEGACY_GONE = "E   ModuleNotFoundError: No module named 'custom_components.padspan_ha.const'\n"
+TABLE = TOOLS / "tables" / "legacy-tests.json"
+LEGACY_A = "def test_one():\n    pass\n\n\nasync def test_two():\n    pass\n\n\ndef helper():\n    pass\n"
+LEGACY_B = "class TestRoom:\n    def test_enter(self):\n        pass\n\n    def other(self):\n        pass\n\n\nclass Helper:\n    def test_no(self):\n        pass\n"
+NEW = "def test_the_room_takes_a_person():\n    pass\n"
+RUFF = "[tool.ruff.lint]\nselect = [\"TID251\"]\nextend-select = [\"I\"]\n"
 
 
-def test_an_import_of_home_assistant_or_of_the_legacy_integration_is_a_wait_and_no_other_failure_is() -> None:
-    for text in (HA_GONE, LEGACY_GONE, "E   KeyError: 'homeassistant.components.sensor'\n",
-                 "E   ImportError: cannot import name 'DOMAIN' from 'custom_components.padspan_ha.const' (unknown location)\n",
-                 "E       ModuleNotFoundError: No module named 'homeassistant.helpers'\n"):
-        assert legacy_tests.is_import_wait(text), text
-    for text in (
-        # An import of any other module is a fault of the step that broke it.
-        "E   ModuleNotFoundError: No module named 'padspan_engine.no_such_module'\n",
-        "E   ModuleNotFoundError: No module named 'homeassistant_stand_in'\n",
-        "E   ImportError: cannot import name 'window' from 'padspan_engine.perf_sampler'\n",
-        # A failure that names Home Assistant in its words is no import.
-        "E   AssertionError: the file imports homeassistant: No module named 'homeassistant'\n",
-        "    raise ModuleNotFoundError(\"No module named 'homeassistant'\")\nE   AssertionError: assert 1 == 2\n",
-        "E   FileNotFoundError: [Errno 2] No such file or directory: 'custom_components/padspan_ha/const.py'\n",
-        "",
-    ):
-        assert not legacy_tests.is_import_wait(text), text
-
-
-def test_a_table_key_covers_its_test_its_file_and_each_parameter_and_no_other_test() -> None:
-    assert legacy_tests.covers("tests/test_a.py", "tests/test_a.py")
-    assert legacy_tests.covers("tests/test_a.py", "tests/test_a.py::test_one")
-    assert legacy_tests.covers("tests/test_a.py::test_one", "tests/test_a.py::test_one[first]")
-    assert not legacy_tests.covers("tests/test_a.py::test_one", "tests/test_a.py::test_one_more")
-    assert not legacy_tests.covers("tests/test_a.py", "tests/test_a.pyx::test_one")
-
-
-def test_each_failure_gets_one_class_and_a_stale_entry_counts_for_the_files_of_the_run_alone() -> None:
-    failures = {
-        "tests/test_a.py": HA_GONE,
-        "tests/test_b.py::test_reads_a_moved_file": "E   FileNotFoundError: no such file\n",
-        "tests/test_b.py::test_new_fault": "E   AssertionError: assert 1 == 2\n",
-        # A listed test stays listed when its failure is an import.
-        "tests/test_c.py::test_listed": LEGACY_GONE,
-    }
-    waiting = {
-        "tests/test_b.py::test_reads_a_moved_file": {"why": "it reads a file that moved", "until": "its module's phase",
-                                                     "expects": "FileNotFoundError"},
-        # The entry waited for a helper. The test now fails at an import of the legacy integration: another reason.
-        "tests/test_c.py::test_listed": {"why": "a reason", "until": "an end", "expects": "cannot import name 'a_helper'"},
-        "tests/test_c.py::test_passes_again": {"why": "a reason", "until": "an end", "expects": "a text"},
-        "tests/test_d.py::test_not_in_this_run": {"why": "a reason", "until": "an end", "expects": "a text"},
-        "tests/test_b.py::test_no_reason": {"why": "", "until": "an end", "expects": "a text"},
-        "tests/test_b.py::test_no_text": {"why": "a reason", "until": "an end"},
-    }
-    result = legacy_tests.judge(failures, waiting, ["tests/test_a.py", "tests/test_b.py", "tests/test_c.py"])
-    assert result["imports"] == ["tests/test_a.py"]
-    assert result["listed"] == ["tests/test_b.py::test_reads_a_moved_file", "tests/test_c.py::test_listed"]
-    assert result["unlisted"] == ["tests/test_b.py::test_new_fault"]
-    assert result["stale"] == ["tests/test_b.py::test_no_reason", "tests/test_b.py::test_no_text", "tests/test_c.py::test_passes_again"]
-    assert result["no_reason"] == ["tests/test_b.py::test_no_reason", "tests/test_b.py::test_no_text"]
-    # A listed test that fails with another text than its entry expects is a fault: the entry must not hide it.
-    assert result["other_reason"] == ["tests/test_c.py::test_listed"]
-    # A file's entry covers each test of the file, and each one must fail with the expected text.
-    whole = legacy_tests.judge(
-        {"tests/test_b.py::test_one": "E   ImportError: cannot import name 'a_helper'\n", "tests/test_b.py::test_two": "E   assert 1 == 2\n"},
-        {"tests/test_b.py": {"why": "a reason", "until": "an end", "expects": "cannot import name 'a_helper'"}}, ["tests/test_b.py"])
-    assert whole["listed"] == ["tests/test_b.py::test_one", "tests/test_b.py::test_two"]
-    assert whole["other_reason"] == ["tests/test_b.py::test_two"] and whole["stale"] == []
-
-
-FILES = {
-    "tests/test_passes.py": "def test_one():\n    assert True\n",
-    "tests/test_waits_at_import.py": "raise ModuleNotFoundError(\"No module named 'homeassistant'\")\n",
-    "tests/test_waits_in_a_test.py": ("def test_one():\n    raise ModuleNotFoundError(\"No module named 'custom_components.padspan_ha.const'\")\n\n\n"
-                                      "def test_two():\n    assert True\n"),
-    "tests/test_fails.py": "def test_listed():\n    assert 1 == 2\n\n\ndef test_new():\n    assert 3 == 4\n",
-    # Neither of these two is a legacy test file.
-    "tests/engine/test_engine.py": "def test_one():\n    assert 5 == 6\n",
-    "tests/test_conversion_own.py": "def test_one():\n    assert 7 == 8\n",
-}
-RUN = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import legacy_tests; "
-       "sys.exit(legacy_tests.main(sys.argv[3:], root=Path(sys.argv[2])))")
-
-
-def _run(tmp_path: Path, waiting: dict, *more: str) -> subprocess.CompletedProcess:
-    for name, text in FILES.items():
-        path = tmp_path / name
+def write(folder: Path, files: dict[str, str]) -> Path:
+    for name, text in files.items():
+        path = folder / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
-    table = tmp_path / "waiting.json"
-    table.write_text(json.dumps({"tests": waiting}), encoding="utf-8")
-    return subprocess.run([sys.executable, "-c", RUN, str(TOOLS), str(tmp_path), "--check", str(table), *more],
-                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
+        path.write_text(text, encoding="utf-8", newline="\n")
+    return folder
 
 
-def test_a_run_passes_with_each_failure_in_a_class_and_fails_for_a_new_failure_and_for_a_stale_entry(tmp_path) -> None:
-    listed = {"tests/test_fails.py::test_listed": {"why": "a made-up reason", "until": "a made-up end", "expects": "assert 1 == 2"}}
-    new = {"tests/test_fails.py::test_new": {"why": "a made-up reason", "until": "a made-up end", "expects": "assert 3 == 4"}}
-    done = _run(tmp_path, {**listed, **new}, "--report", str(tmp_path / "report.txt"))
-    assert done.returncode == 0, done.stdout[-2000:]
-    assert "PASS: 4 legacy test files, 2 tests passed, 0 skipped, 2 wait for an import, 2 wait by the table, 0 unlisted, 0 stale" in done.stdout
-    report = (tmp_path / "report.txt").read_text(encoding="utf-8").splitlines()
-    assert [line.split("\t")[:2] for line in report] == [
-        ["listed", "tests/test_fails.py::test_listed"], ["listed", "tests/test_fails.py::test_new"],
-        ["imports", "tests/test_waits_at_import.py"], ["imports", "tests/test_waits_in_a_test.py::test_one"]]
-
-    done = _run(tmp_path, listed)
-    assert done.returncode == 1
-    assert "FAULT: a failure that is no import wait and that the table does not hold: tests/test_fails.py::test_new" in done.stdout
-
-    done = _run(tmp_path, {**listed, **new,
-                           "tests/test_passes.py::test_one": {"why": "a made-up reason", "until": "a made-up end", "expects": "a text"}})
-    assert done.returncode == 1
-    assert "FAULT: the table holds an entry that covers no failure any more: tests/test_passes.py::test_one" in done.stdout
-
-    # An entry that expects another text than the test's failure holds.
-    other = {"tests/test_fails.py::test_new": {"why": "a made-up reason", "until": "a made-up end", "expects": "cannot import name"}}
-    done = _run(tmp_path, {**listed, **other})
-    assert done.returncode == 1
-    assert "FAULT: a listed test fails with another text than its entry expects: tests/test_fails.py::test_new: assert 3 == 4" in done.stdout
-
-    # A run of one file judges that file's entries alone.
-    done = _run(tmp_path, {**listed, **new}, "tests/test_passes.py")
-    assert done.returncode == 0 and "PASS: 1 legacy test files, 1 tests passed" in done.stdout
+@pytest.fixture
+def worktree(tmp_path: Path) -> Path:
+    return write(tmp_path / "starting", {"tests/test_a.py": LEGACY_A, "tests_ha/test_b.py": LEGACY_B, "tests/helper.py": LEGACY_A})
 
 
-def test_the_repositorys_table_gives_each_entry_a_reason_and_an_end_and_the_check_list_holds_the_check() -> None:
-    waiting = json.loads(TABLE.read_text(encoding="utf-8"))["tests"]
-    files = set(legacy_tests.legacy_files())
-    for key, entry in waiting.items():
-        assert key.split("::")[0] in files, f"{key} names no legacy test file"
-        assert entry["why"].strip() and entry["until"].strip() and entry["expects"].strip(), key
-    assert "tests/engine/test_start.py" not in files and "tests/test_conversion_legacy_tests.py" not in files
-    checks = json.loads((TOOLS / "checks.json").read_text(encoding="utf-8"))["checks"]
-    assert any(check["args"][:2] == ["tools/conversion/legacy_tests.py", "--check"]
-               and check["paths"] == ["tools/conversion/tables/legacy-tests-waiting.json"] for check in checks)
+@pytest.fixture
+def tree(tmp_path: Path) -> Path:
+    return write(tmp_path / "tree", {"tests/engine/test_room.py": NEW, "pyproject.toml": RUFF})
+
+
+def faults(worktree: Path, tree: Path, table: dict) -> list[str]:
+    return legacy_tests.judge(legacy_tests.legacy_tests(worktree), table, tree)["faults"]
+
+
+def test_the_list_holds_each_test_function_and_each_method_of_a_test_class_from_both_test_folders(worktree: Path) -> None:
+    assert legacy_tests.legacy_tests(worktree) == {
+        "tests/test_a.py": ["test_one", "test_two"],
+        "tests_ha/test_b.py": ["TestRoom::test_enter"],
+    }
+
+
+def test_a_file_that_does_not_parse_gives_no_test_and_does_not_end_the_run(worktree: Path) -> None:
+    write(worktree, {"tests/test_broken.py": "def test_x(:\n"})
+    assert legacy_tests.legacy_tests(worktree)["tests/test_broken.py"] == []
+
+
+def test_a_legacy_test_with_no_row_has_no_fate_and_is_no_fault(worktree: Path, tree: Path) -> None:
+    result = legacy_tests.judge(legacy_tests.legacy_tests(worktree), {}, tree)
+    assert result["faults"] == []
+    assert set(result["fates"].values()) == {legacy_tests.NO_FATE}
+    assert len(result["fates"]) == 3
+
+
+def test_the_longest_key_gives_a_test_its_fate(worktree: Path, tree: Path) -> None:
+    table = {
+        "tests/test_a.py": {"fate": "gone", "why": "the view goes"},
+        "tests/test_a.py::test_two": {"fate": "test", "test": "tests/engine/test_room.py::test_the_room_takes_a_person"},
+        "tests_ha/test_b.py::TestRoom": {"fate": "lint", "rule": "TID251"},
+    }
+    result = legacy_tests.judge(legacy_tests.legacy_tests(worktree), table, tree)
+    assert result["faults"] == []
+    assert result["fates"] == {
+        "tests/test_a.py::test_one": "gone",
+        "tests/test_a.py::test_two": "test",
+        "tests_ha/test_b.py::TestRoom::test_enter": "lint",
+    }
+
+
+@pytest.mark.parametrize(("key", "row", "words"), [
+    ("tests/test_gone.py", {"fate": "gone", "why": "x"}, "covers no legacy test"),
+    ("tests/test_a.py::test_three", {"fate": "gone", "why": "x"}, "covers no legacy test"),
+    ("tests/helper.py", {"fate": "gone", "why": "x"}, "covers no legacy test"),
+    ("tests/test_a.py::test_one", {"fate": "moved"}, "no fate of"),
+    ("tests/test_a.py::test_one", "gone", "no fate of"),
+    ("tests/test_a.py::test_one", {"fate": "gone", "why": " "}, "with no `why`"),
+    ("tests/test_a.py::test_one", {"fate": "lint"}, "with no `rule`"),
+    ("tests/test_a.py::test_one", {"fate": "lint", "rule": "BLE001"}, "does not select the rule BLE001"),
+    ("tests/test_a.py::test_one", {"fate": "test"}, "with no `test`"),
+    ("tests/test_a.py::test_one", {"fate": "test", "test": "tests/engine/test_room.py::test_absent"}, "holds no such test"),
+    ("tests/test_a.py::test_one", {"fate": "test", "test": "tests/engine/test_absent.py::test_x"}, "holds no such test"),
+    ("tests/test_a.py::test_one", {"fate": "test", "test": "tests/engine/test_room.py"}, "holds no such test"),
+    ("tests/test_a.py::test_one", {"fate": "test", "test": ["tests/engine/test_room.py::test_the_room_takes_a_person", "tests/test_a.py::test_two"]},
+     "is a legacy test"),
+])
+def test_a_row_with_a_fault_fails_the_check(worktree: Path, tree: Path, key: str, row: object, words: str) -> None:
+    found = faults(worktree, tree, {key: row})
+    assert len(found) == 1, found
+    assert words in found[0] and key in found[0]
+
+
+def test_a_linter_rule_counts_when_the_configuration_selects_it_or_its_prefix(worktree: Path, tree: Path) -> None:
+    for rule in ("TID251", "I001"):
+        assert faults(worktree, tree, {"tests/test_a.py::test_one": {"fate": "lint", "rule": rule}}) == []
+    (tree / "pyproject.toml").unlink()
+    assert len(faults(worktree, tree, {"tests/test_a.py::test_one": {"fate": "lint", "rule": "TID251"}})) == 1
+
+
+def test_a_legacy_test_file_with_a_fate_for_each_test_must_leave_the_tree(worktree: Path, tree: Path) -> None:
+    write(tree, {"tests/test_a.py": LEGACY_A})
+    one = {"tests/test_a.py::test_one": {"fate": "gone", "why": "the view goes"}}
+    assert faults(worktree, tree, one) == []
+    whole = {"tests/test_a.py": {"fate": "gone", "why": "the view goes"}}
+    assert faults(worktree, tree, whole) == ["each test of the legacy test file has a fate, and the file is still in the tree: tests/test_a.py"]
+    (tree / "tests/test_a.py").unlink()
+    assert faults(worktree, tree, whole) == []
+
+
+def test_the_run_counts_each_fate_writes_the_report_and_fails_at_the_gate_while_a_test_has_no_fate(worktree: Path, tree: Path, tmp_path: Path, capsys) -> None:
+    table = tmp_path / "table.json"
+    table.write_text(json.dumps({"tests": {"tests/test_a.py::test_one": {"fate": "gone", "why": "the view goes"}}}), encoding="utf-8")
+    report = tmp_path / "report.tsv"
+    assert legacy_tests.main(["--check", str(table), "--report", str(report)], root=tree, worktree=worktree) == 0
+    out = capsys.readouterr().out
+    assert "PASS: 3 legacy tests in 2 files of the starting commit, and none ran." in out
+    assert "A new test: 0, a linter rule: 0, gone: 1, no fate yet: 2" in out
+    assert report.read_text(encoding="utf-8").splitlines() == [
+        "gone\ttests/test_a.py::test_one", "none\ttests/test_a.py::test_two", "none\ttests_ha/test_b.py::TestRoom::test_enter"]
+    assert legacy_tests.main(["--check", str(table), "--complete"], root=tree, worktree=worktree) == 1
+    out = capsys.readouterr().out
+    assert "FAULT: 2 legacy tests have no fate" in out and "FAIL:" in out
+
+
+def test_the_check_imports_and_runs_no_legacy_test(worktree: Path, tree: Path, tmp_path: Path) -> None:
+    mark = tmp_path / "ran.txt"
+    write(worktree, {"tests/test_side_effect.py": f"from pathlib import Path\nPath({str(mark)!r}).write_text('x')\n\n\ndef test_x():\n    Path({str(mark)!r}).write_text('x')\n"})
+    table = tmp_path / "table.json"
+    table.write_text('{"tests": {}}', encoding="utf-8")
+    assert legacy_tests.main(["--check", str(table)], root=tree, worktree=worktree) == 0
+    assert not mark.exists()
+
+
+def test_the_table_of_the_repository_passes_against_the_worktree_of_the_starting_commit(capsys) -> None:
+    found = legacy_tests.legacy().find()
+    if found is None:
+        pytest.skip("no worktree of the starting commit")
+    assert legacy_tests.main(["--check", str(TABLE)], worktree=found) == 0, capsys.readouterr().out

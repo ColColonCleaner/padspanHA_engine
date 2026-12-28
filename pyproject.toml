@@ -1,5 +1,7 @@
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+# No legacy test runs during the conversion (CONVERSION_PLAN.md, section 2). `python tools/conversion/run_checks.py`
+# runs the whole check list of the phase in work.
+testpaths = ["tests/engine"]
 asyncio_mode = "auto"
 # No percentage: tests/run_log.py writes a line for each test with its result and its time.
 console_output_style = "classic"

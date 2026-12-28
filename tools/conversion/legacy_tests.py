@@ -1,184 +1,179 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""Each legacy test that can run does run, and each one that cannot is known (CONVERSION_PLAN.md, section 2).
+"""Each legacy test has a fate, and no legacy test runs (CONVERSION_PLAN.md, section 2).
 
-The legacy integration does not import while Phases 1 to 4 run. A legacy test
-file directly in `tests/` that imports it, or that imports Home Assistant,
-fails at that import, and it waits for the phase of its module. Many legacy
-test files import neither: they read the source as text, they run a panel file
-in node, or they test a tool. Each of those holds a rule of the product, and a
-move of a file can break the rule or the test. So this check runs each legacy
-test file, and it sorts each failure into one of three classes:
+A legacy test proves the legacy build, so this check runs none. It lists each
+legacy test from the worktree of the starting commit by a parse of each test
+file, with no import of one. The table `tools/conversion/tables/legacy-tests.json`
+gives a legacy test its fate. A key of the table is a test file, a test class
+or one test, as `tests/test_a.py`, `tests/test_a.py::TestB` or
+`tests/test_a.py::test_c`. The longest key that covers a test gives its fate:
 
-    imports    the failure is an import of Home Assistant or of the legacy integration. The test waits for the
-               phase of its module, and it needs no entry anywhere.
-    listed     `tools/conversion/tables/legacy-tests-waiting.json` holds the test with the reason (`why`), with what
-               ends the wait (`until`), and with a part of the exception's text that the failure holds while the
-               reason is true (`expects`). A listed test that fails with another text fails the check: the wait
-               ended and something else is wrong, and the entry must not hide that.
-    unlisted   any other failure. The check fails.
+    test    a new test runs the same case in the rebuilt code. `test` names it, or a list names each one, as
+            `<file>::<function>` or `<file>::<class>::<function>`. The file is in the tree, it holds that test, and
+            it is no file of the starting commit: a legacy test that only moved did not get a new form.
+    lint    a rule of the linter holds the form that the legacy test looked for. `rule` names it, and the linter's
+            configuration in `pyproject.toml` selects it.
+    gone    the case goes. `why` gives the reason.
 
-An entry of the table that covers no failure any more is stale, and the check
-fails for it too, so the table holds only what waits.
+The check fails for a row that covers no legacy test, for a row with no valid
+fate, for a new test that the tree lacks, for a linter rule that the
+configuration does not select, and for a legacy test file that is still in the
+tree when each of its tests has a fate. A legacy test with no row is counted.
+With `--complete`, which is the gate at the conversion's end, it is a fault.
 
-    python tools/conversion/legacy_tests.py --check tools/conversion/tables/legacy-tests-waiting.json
-    python tools/conversion/legacy_tests.py --check <table> --report <file>     also writes each failure with its class
-    python tools/conversion/legacy_tests.py --check <table> tests/test_a.py     one file or more, in place of all
-
-A run of each file takes about 13 minutes, so the run is for the whole check
-list, and a step runs the files that it changed. A stale entry counts only for
-the files of the run.
+    python tools/conversion/legacy_tests.py --check tools/conversion/tables/legacy-tests.json
+    python tools/conversion/legacy_tests.py --check <table> --complete          each legacy test must have a fate
+    python tools/conversion/legacy_tests.py --check <table> --report <file>     also writes each legacy test with its fate
 """
 from __future__ import annotations
 
 import argparse
+import ast
+import importlib.util
 import json
-import re
 import sys
+import tomllib
+import warnings
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parents[2]
-TESTS = "tests"
-ENGINE_TESTS = "engine"
-OWN_PREFIX = "test_conversion_"            # the conversion's own tests: the first check of the phase runs them
-# The exception line of a failure that is an import of Home Assistant or of the legacy integration. pytest marks
-# each line of the exception with `E` at its start.
-IMPORT_WAIT = re.compile(
-    r"^E\s+(?:ModuleNotFoundError: No module named '(?:homeassistant|custom_components\.padspan_ha)[.']"
-    r"|KeyError: 'homeassistant[.']"
-    r"|ImportError: cannot import name '[^']+' from '(?:homeassistant|custom_components\.padspan_ha)[.']"
-    r"|AttributeError: module 'custom_components\.padspan_ha' has no attribute)",
-    re.MULTILINE,
-)
+TEST_FOLDERS = ("tests", "tests_ha")
+FATES = ("test", "lint", "gone")
+NO_FATE = "none"
 
 
-class Recorder:
-    """A pytest plugin object that keeps each failure's id and text, and the count of the tests that passed."""
-
-    def __init__(self) -> None:
-        self.failures: dict[str, str] = {}
-        self.passed = 0
-        self.skipped = 0
-
-    def pytest_collectreport(self, report) -> None:
-        if report.failed:
-            self.failures[report.nodeid] = report.longreprtext
-
-    def pytest_runtest_logreport(self, report) -> None:
-        if report.failed:
-            self.failures.setdefault(report.nodeid, report.longreprtext)
-        elif report.when == "call" and report.passed:
-            self.passed += 1
-        elif report.skipped:
-            self.skipped += 1
+def legacy():
+    """tools/conversion/legacy.py as a module."""
+    spec = importlib.util.spec_from_file_location("conversion_legacy", Path(__file__).resolve().with_name("legacy.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
-def legacy_files(root: Path = ROOT) -> list[str]:
-    """Each legacy test file, as a path from the repository's root: a test file under `tests/` that is not the
-    engine's and not the conversion's own."""
-    found = []
-    for path in sorted((root / TESTS).rglob("test_*.py")):
-        relative = path.relative_to(root)
-        if relative.parts[1] == ENGINE_TESTS or path.name.startswith(OWN_PREFIX):
-            continue
-        found.append(relative.as_posix())
+def tests_of(path: Path) -> list[str]:
+    """Each test that pytest collects by name from one file, as `<function>` or `<class>::<function>`.
+
+    A file that is absent or that does not parse gives no test."""
+    try:
+        with warnings.catch_warnings():
+            # A legacy file's string with an invalid escape gives a SyntaxWarning at the parse.
+            warnings.simplefilter("ignore", SyntaxWarning)
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, UnicodeDecodeError):
+        return []
+    found: list[str] = []
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test"):
+            found.append(node.name)
+        elif isinstance(node, ast.ClassDef) and node.name.startswith("Test"):
+            found.extend(f"{node.name}::{item.name}" for item in node.body
+                         if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name.startswith("test"))
     return found
 
 
-def is_import_wait(text: str) -> bool:
-    return bool(IMPORT_WAIT.search(text))
+def test_files(root: Path) -> list[str]:
+    """Each test file under the test folders, as a path from `root`."""
+    return [path.relative_to(root).as_posix() for folder in TEST_FOLDERS
+            for path in sorted((root / folder).rglob("test_*.py")) if path.is_file()]
 
 
-def covers(key: str, test_id: str) -> bool:
-    """Whether a table key covers a test id: the id itself, its file, or the test with each of its parameters."""
-    return test_id == key or test_id.startswith((key + "::", key + "["))
+def legacy_tests(worktree: Path) -> dict[str, list[str]]:
+    """Each legacy test file of the starting commit with its tests."""
+    return {name: tests_of(worktree / name) for name in test_files(worktree)}
 
 
-def judge(failures: dict[str, str], waiting: dict[str, dict], ran: list[str]) -> dict[str, list[str]]:
-    """Sorts each failure into its class, and names each table key of a file of the run that covers no failure."""
-    sorted_out: dict[str, list[str]] = {"imports": [], "listed": [], "unlisted": [], "stale": [], "no_reason": [], "other_reason": []}
-    used: set[str] = set()
-    for test_id, text in sorted(failures.items()):
-        keys = [key for key in waiting if covers(key, test_id)]
-        if keys:
-            used.update(keys)
-            sorted_out["listed"].append(test_id)
-            # An entry waits for one reason. A failure with another text is another fault, or the wait ended and
-            # the test now fails for something else.
-            if not any(str((waiting[key] or {}).get("expects") or "") in text for key in keys
-                       if isinstance(waiting[key], dict) and waiting[key].get("expects")):
-                sorted_out["other_reason"].append(test_id)
-        elif is_import_wait(text):
-            sorted_out["imports"].append(test_id)
-        else:
-            sorted_out["unlisted"].append(test_id)
-    for key, entry in sorted(waiting.items()):
-        if key.split("::")[0] not in ran:
-            continue
-        if key not in used:
-            sorted_out["stale"].append(key)
-        if not (isinstance(entry, dict) and all(str(entry.get(name) or "").strip() for name in ("why", "until", "expects"))):
-            sorted_out["no_reason"].append(key)
-    return sorted_out
+def keys_of(test_id: str) -> list[str]:
+    """Each table key that covers a test id, the longest first: the id itself, its class and its file."""
+    parts = test_id.split("::")
+    return ["::".join(parts[:count]) for count in range(len(parts), 0, -1)]
 
 
-def run(files: list[str], root: Path = ROOT) -> Recorder:
-    """Runs the files in this process, with the repository's root as the folder of the run."""
-    recorder = Recorder()
-    pytest.main(["-q", "-p", "no:cacheprovider", "--continue-on-collection-errors", "--tb=short", "--rootdir", str(root),
-                 *[str(root / name) for name in files]], plugins=[recorder])
-    # pytest gives a test id from its root folder, and a file that is under another folder as a longer path.
-    recorder.failures = {_from_root(test_id, root): text for test_id, text in recorder.failures.items()}
-    return recorder
+def row_of(test_id: str, table: dict[str, dict]) -> str | None:
+    """The longest key of the table that covers the test."""
+    return next((key for key in keys_of(test_id) if key in table), None)
 
 
-def _from_root(test_id: str, root: Path) -> str:
-    name, mark, rest = test_id.partition("::")
-    path = Path(name)
-    if path.is_absolute():
-        try:
-            name = path.relative_to(root).as_posix()
-        except ValueError:
-            name = path.as_posix()
-    return name.replace("\\", "/") + mark + rest
+def selected_rules(root: Path) -> list[str]:
+    """Each rule or rule prefix that the linter's configuration selects."""
+    try:
+        lint = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8")).get("tool", {}).get("ruff", {}).get("lint", {})
+    except (OSError, tomllib.TOMLDecodeError):
+        return []
+    return [str(rule) for name in ("select", "extend-select") for rule in lint.get(name) or []]
 
 
-def first_reason(text: str) -> str:
-    """The first exception line of a failure's text, for the report."""
-    for line in text.splitlines():
-        if line.startswith("E "):
-            return line[1:].strip()[:300]
-    return ""
+def row_faults(key: str, row: object, root: Path, legacy_names: set[str], rules: list[str]) -> list[str]:
+    """Each fault of one row's fate."""
+    if not isinstance(row, dict) or row.get("fate") not in FATES:
+        return [f"the row has no fate of {', '.join(FATES)}: {key}"]
+    if row["fate"] == "gone":
+        return [] if str(row.get("why") or "").strip() else [f"the row's fate is `gone` with no `why`: {key}"]
+    if row["fate"] == "lint":
+        rule = str(row.get("rule") or "").strip()
+        if not rule:
+            return [f"the row's fate is `lint` with no `rule`: {key}"]
+        if not any(rule.startswith(selected) or selected == "ALL" for selected in rules):
+            return [f"the linter's configuration in pyproject.toml does not select the rule {rule}: {key}"]
+        return []
+    named = row.get("test")
+    names = [named] if isinstance(named, str) else list(named or [])
+    if not names:
+        return [f"the row's fate is `test` with no `test`: {key}"]
+    faults = []
+    for name in names:
+        file, _, test = str(name).partition("::")
+        if file in legacy_names:
+            faults.append(f"the new test is in a file of the starting commit, so it is a legacy test: {key}: {name}")
+        elif not test or test not in tests_of(root / file):
+            faults.append(f"the tree holds no such test: {key}: {name}")
+    return faults
 
 
-def main(argv: list[str], root: Path = ROOT) -> int:
+def judge(tests: dict[str, list[str]], table: dict[str, dict], root: Path) -> dict:
+    """Each legacy test's fate, and each fault of the table."""
+    ids = [f"{name}::{test}" for name, found in tests.items() for test in found]
+    rules = selected_rules(root)
+    covering = {key for test_id in ids for key in keys_of(test_id)}
+    faults: list[str] = []
+    for key, row in sorted(table.items()):
+        if key not in covering:
+            faults.append(f"the row covers no legacy test of the starting commit: {key}")
+        faults.extend(row_faults(key, row, root, set(tests), rules))
+    fates: dict[str, str] = {}
+    for test_id in ids:
+        key = row_of(test_id, table)
+        row = table.get(key) if key else None
+        fates[test_id] = row["fate"] if isinstance(row, dict) and row.get("fate") in FATES else NO_FATE
+    for name, found in sorted(tests.items()):
+        if found and (root / name).is_file() and all(fates[f"{name}::{test}"] != NO_FATE for test in found):
+            faults.append(f"each test of the legacy test file has a fate, and the file is still in the tree: {name}")
+    return {"fates": fates, "faults": faults}
+
+
+def main(argv: list[str], root: Path = ROOT, worktree: Path | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--check", required=True, help="the table of the tests that wait")
-    parser.add_argument("--report", help="a file that takes each failure with its class and its first exception line")
-    parser.add_argument("files", nargs="*", help="legacy test files, in place of each one")
+    parser.add_argument("--check", required=True, help="the table of the fates")
+    parser.add_argument("--complete", action="store_true", help="a legacy test with no fate is a fault")
+    parser.add_argument("--report", help="a file that takes each legacy test with its fate")
     args = parser.parse_args(argv)
-    waiting = json.loads(Path(args.check).read_text(encoding="utf-8"))["tests"]
-    files = [Path(name).as_posix() for name in args.files] or legacy_files(root)
-    recorder = run(files, root)
-    result = judge(recorder.failures, waiting, files)
+    table = json.loads(Path(args.check).read_text(encoding="utf-8"))["tests"]
+    tests = legacy_tests(worktree or legacy().root())
+    result = judge(tests, table, root)
+    fates = result["fates"]
     if args.report:
-        lines = [f"{kind}\t{test_id}\t{first_reason(recorder.failures.get(test_id, ''))}"
-                 for kind in ("unlisted", "listed", "imports") for test_id in result[kind]]
-        Path(args.report).write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
-    faults = [f"a failure that is no import wait and that the table does not hold: {test_id}: {first_reason(recorder.failures[test_id])}"
-              for test_id in result["unlisted"]]
-    faults += [f"the table holds an entry that covers no failure any more: {key}" for key in result["stale"]]
-    faults += [f"the table's entry has no `why`, no `until` or no `expects`: {key}" for key in result["no_reason"]]
-    faults += [f"a listed test fails with another text than its entry expects: {test_id}: {first_reason(recorder.failures[test_id])}"
-               for test_id in result["other_reason"]]
+        Path(args.report).write_text("".join(f"{fate}\t{test_id}\n" for test_id, fate in sorted(fates.items())),
+                                     encoding="utf-8", newline="\n")
+    count = {fate: sum(1 for value in fates.values() if value == fate) for fate in (*FATES, NO_FATE)}
+    faults = list(result["faults"])
+    if args.complete and count[NO_FATE]:
+        faults.append(f"{count[NO_FATE]} legacy tests have no fate")
     for fault in faults:
         print("FAULT: " + fault)
-    print(f"{'FAIL' if faults else 'PASS'}: {len(files)} legacy test files, {recorder.passed} tests passed, {recorder.skipped} skipped, "
-          f"{len(result['imports'])} wait for an import, {len(result['listed'])} wait by the table, "
-          f"{len(result['unlisted'])} unlisted, {len(result['stale'])} stale")
+    print(f"{'FAIL' if faults else 'PASS'}: {len(fates)} legacy tests in {len(tests)} files of the starting commit, "
+          f"and none ran. A new test: {count['test']}, a linter rule: {count['lint']}, gone: {count['gone']}, "
+          f"no fate yet: {count[NO_FATE]}")
     return 1 if faults else 0
 
 
