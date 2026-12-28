@@ -37,6 +37,17 @@ def _made(house, pts):
     return fc.House(site, house.rooms, rm.merged(pts, copies_only=True), frozenset(), fits), fits
 
 
+# ── the simulator's house ────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("name", ["EVEN", "NEAREST_ABOVE", "ONE_EACH", "THIN"])
+def test_a_walk_in_the_simulators_house_counts_no_quiet_error(name) -> None:
+    house = getattr(fs, name)
+    coord = fs.coordinator(house, points=fs.points(house))
+    rows = fs.walk(coord, house, [(100, (3.0, 2.0, "main")), (100, (9.0, 6.0, "upper"))])
+    assert len(rows) == 20 and rows[-1].room
+    assert fs.sim.quiet_error_sites() == {}
+
+
 # ── the test ─────────────────────────────────────────────────────────────────
 
 def test_a_house_whose_loudest_receivers_mislead_gets_the_sum_and_it_helps_on_fresh_spots():

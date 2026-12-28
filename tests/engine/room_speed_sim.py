@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import importlib.util
 import json
 import math
 import random
@@ -51,7 +52,7 @@ from typing import Any, Iterator
 from unittest.mock import MagicMock, patch
 
 from padspan_engine import bluetooth_live as _bl
-from padspan_engine import live_snapshot, private_ble_resolver
+from padspan_engine import live_snapshot, private_ble_resolver, quiet_errors
 from padspan_engine import presence_coordinator as _pc
 from padspan_engine.const import DATA_SETTINGS, DOMAIN
 from padspan_engine.contract import messages
@@ -256,9 +257,15 @@ class FakeModel:
     def __init__(self) -> None:
         from padspan_engine.model_store import ModelStore
         self._room_of = ModelStore.beacon_room_from_geometry
+        self._sync_pins = ModelStore.async_sync_receiver_beacon_pins
 
     def beacon_room_from_geometry(self, x_m: float, y_m: float, floor_id: str) -> str:
         return self._room_of(self, x_m, y_m, floor_id)
+
+    async def async_sync_receiver_beacon_pins(self, enabled: bool) -> int:
+        """The model store's own step, which each poll runs. It writes only for a house with the setting
+        `receiver_beacons` on, or with a stored receiver pin."""
+        return await self._sync_pins(self, enabled)
 
     async def async_sync_floors(self, floors) -> None:
         return None
@@ -304,6 +311,16 @@ class FakeModel:
 
     def metres_to_map_frac(self, x, y, map_id):
         return None
+
+
+def quiet_error_sites() -> dict[str, int]:
+    """The count of each site of quiet_errors.listing() that a sound house must not have. The solver's step for the
+    robot's room corrections imports the module robot_tighten, and counts one error for each solved place while the
+    engine package has no such module (tools/conversion/tables/imports-waiting.json). That site is left out only
+    until the module is there."""
+    waits = importlib.util.find_spec("padspan_engine.robot_tighten") is None
+    return {row["site"]: row["count"] for row in quiet_errors.listing()
+            if not (waits and row["site"] == "presence:smooth_tighten")}
 
 
 # ── Walks ────────────────────────────────────────────────────────────────────

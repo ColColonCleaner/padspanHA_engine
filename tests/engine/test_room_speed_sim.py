@@ -74,6 +74,13 @@ def test_the_engine_walk_sends_the_legacy_script_and_gives_the_legacy_records(sc
     assert len(records) == len(expected) > 600
 
 
+@pytest.mark.parametrize("fabric", [False, True])
+def test_a_walk_counts_no_quiet_error(fabric) -> None:
+    trace = sim.run_walk(sim.PHONE, 0, fabric=fabric, stays=[sim.Stay("Office", 8.0, 2.0, 130.0)])
+    assert len(trace.shown) >= 25 and trace.shown[-1][1] == "Office"
+    assert sim.quiet_error_sites() == {}
+
+
 def _bridge():
     """A bridge with two scanners over an engine feed, at the simulator's clock."""
     from unittest.mock import MagicMock

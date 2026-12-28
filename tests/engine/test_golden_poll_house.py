@@ -54,6 +54,13 @@ def test_a_shorter_run_is_the_start_of_the_whole_run() -> None:
     assert [line(record) for record in short.polls] == [line(record) for record in whole.polls[:6]]
 
 
+@pytest.mark.parametrize("scenario", sorted(RUNS))
+def test_the_house_counts_no_quiet_error(scenario) -> None:
+    rec = gp.run_house(run_s=200.0, **RUNS[scenario])
+    assert len(rec.polls) >= 20
+    assert gp.sim.quiet_error_sites() == {}
+
+
 def test_the_house_loads_no_legacy_module_no_home_assistant_and_no_voluptuous() -> None:
     code = ("import sys; sys.path[:0] = sys.argv[1:3]; from tests.engine import golden_poll_house; "
             "print(sorted(n for n in sys.modules if n.split('.')[0] in ('homeassistant', 'custom_components', 'voluptuous')"
