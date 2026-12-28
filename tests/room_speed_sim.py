@@ -20,8 +20,9 @@ Only the radio and Home Assistant's Bluetooth manager are modelled (below).
 Time is a Clock that the walk advances; nothing reads the wall clock, so the
 numbers do not depend on how fast the machine runs.
 
-Used by tests/test_room_speed.py: the regression bounds, and the full report
-(PADSPAN_ROOM_SPEED_REPORT=1).
+Used by tests/floor_sim.py, tests/golden_poll.py, tests/golden_snapshot.py and
+the legacy tests that call a walk. The regression bounds and the full report
+are in tests/engine/test_room_speed.py, on tests/engine/room_speed_sim.py.
 """
 
 from __future__ import annotations

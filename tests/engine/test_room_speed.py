@@ -1,8 +1,8 @@
 """Room changes are shown quickly, and a still device does not flicker.
 
-A synthetic walk (tests/room_speed_sim.py says why it is synthetic and what it
+A synthetic walk (tests/engine/room_speed_sim.py says why it is synthetic and what it
 models) runs through PadSpan's own pipeline on a simulated clock: the scanner
-lists and callbacks, BluetoothLive, and one real coordinator poll every 5 s.
+lists and callbacks, the engine's ingest and BluetoothLive, and one real coordinator poll every 5 s.
 Nothing here reads the wall clock, so the numbers are the same on any machine.
 
 Before the change (0.38.258's code on these same walks): a move took a minute
@@ -20,7 +20,7 @@ Still devices switch less: 8.4 -> 6.0 an hour, 14.4 -> 4.2 with the house drawn.
 The full table (8 walks a mode, or PADSPAN_ROOM_SPEED_SEEDS of them; settings
 to try in PADSPAN_ROOM_SPEED_SETTINGS as JSON):
 
-    PADSPAN_ROOM_SPEED_REPORT=1 pytest tests/test_room_speed.py -s -k report
+    PADSPAN_ROOM_SPEED_REPORT=1 pytest tests/engine/test_room_speed.py -s -k report
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ import os
 
 import pytest
 
-from tests import room_speed_sim as sim
+from tests.engine import room_speed_sim as sim
 
 
 @pytest.fixture(scope="module")
