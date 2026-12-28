@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
 """Made-up houses of two floors or more, a device lying or carried in them, and real coordinator polls over what their
-receivers hear: for tests/engine/test_floor_choice_part3.py and tests/engine/test_location_events.py. Nothing here is
+receivers hear: for test_floor_choice_part3.py, test_location_events.py and test_still_watch_part2.py. Nothing here is
 anybody's house.
 
 The engine's form of tests/floor_sim.py. The poll is the engine's PresenceCoordinator on a stand-in engine, where the

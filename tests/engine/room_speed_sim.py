@@ -23,7 +23,7 @@ Time is a Clock that the walk advances; nothing reads the wall clock, so the
 numbers do not depend on how fast the machine runs.
 
 Used by tests/engine/test_room_speed.py: the regression bounds, and the full report
-(PADSPAN_ROOM_SPEED_REPORT=1).
+(PADSPAN_ROOM_SPEED_REPORT=1). The helpers floor_sim.py, golden_poll_house.py and golden_snapshot.py build on it.
 
 Bridge plays Home Assistant's side of the contract. It makes from the air what
 tests/engine/reference/tools/capture.py writes from the legacy feed's four
