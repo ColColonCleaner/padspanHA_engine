@@ -4657,7 +4657,8 @@ async def screen_copy(engine: Engine) -> dict:
     `padspan_ha/live_snapshot` laid over it, in the legacy order. The guest of a lent tag, the solver's smoothed
     place and room, the away marking with its Lost and Found record, the room hold, the name links, the map of
     each room's tags, the calibration status and the suspend state. Then each receiver's own beacon leaves the
-    device list. The bridge adds what it holds: a robot vacuum's place, and the slim copy for a wall screen.
+    device list. The bridge adds what it holds: a robot vacuum's place. The slim copy for a wall screen is the topic
+    `people` (topics.py).
 
     The function writes: it records a Lost and Found room at a device's away transition, it prunes the records of
     strangers once for each start, and it counts a room hold for the report. So a caller runs it once for each

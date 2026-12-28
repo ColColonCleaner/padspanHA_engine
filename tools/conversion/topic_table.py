@@ -35,6 +35,12 @@ The design can say three more things of a read, each with its reason:
     by_bridge    the fields of an engine read that a module of the bridge makes, such as the furniture on a robot
                  vacuum's map. No stream of the engine holds them: the bridge serves them on a topic of its own
 
+A topic can also have `from`, with an empty list of reads: it replaces no read,
+and its state comes from that read, such as the slim set of the live snapshot.
+It takes the side, the fields and the access rule of that read, the table
+names the read under `from`, and the read stays counted once, for the topic
+that replaces it.
+
 A topic can also have `role_difference`: its two roles get the same fields, and
 the content inside a field differs, such as a phone's key that only an
 administrator gets. Such a topic has a stream for each role.
@@ -229,7 +235,18 @@ def build_table(commands: list[dict], design: dict, replies: dict[str, dict]) ->
     topics = {}
     for name, entry in design["topics"].items():
         rows = []
-        for bare in entry["reads"]:
+        # A topic with `from` replaces no read. Its state comes from that read, so it takes the read's side and its
+        # access rule, and the read stays counted once, for the topic that replaces it.
+        source = entry.get("from")
+        if source:
+            if entry["reads"]:
+                faults.append(f"{name}: a topic with from replaces no read, so its list of reads is empty")
+            if PREFIX + source in reads:
+                rows.append(reads[PREFIX + source])
+            else:
+                faults.append(f"{name}: from names {source}, which is no read with the fate topic in the command table")
+                continue
+        for bare in [] if source else entry["reads"]:
             kind = PREFIX + bare
             if kind not in reads:
                 faults.append(f"{name}: {bare} is no read with the fate topic in the command table")
@@ -313,6 +330,8 @@ def build_table(commands: list[dict], design: dict, replies: dict[str, dict]) ->
             topic["streams"] = {"administrator": every, "member": of({NEVER}) if rules != {NEVER} else every}
             topic["role_difference"] = entry["role_difference"]
         topic["reads"] = {}
+        if source:
+            topic["from"] = {}
         for row in rows:
             kind, bare = row["type"], row["type"][len(PREFIX):]
             read = {"access": access[kind], "module": row["module"], "fields": fields[kind]["fields"]}
@@ -323,7 +342,7 @@ def build_table(commands: list[dict], design: dict, replies: dict[str, dict]) ->
                 read["access_why"] = rule.get("why", "")
             if fields[kind]["open"]:
                 read["open"] = fields[kind]["open"]
-            topic["reads"][kind] = read
+            topic["from" if source else "reads"][kind] = read
         if apart["by_command"]:
             topic["by a command"] = apart["by_command"]
         if apart["by_bridge"]:

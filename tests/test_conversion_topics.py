@@ -313,6 +313,38 @@ def test_each_fault_of_a_design_is_named() -> None:
     assert "left has the fate topic and no topic" in faults
 
 
+def test_a_topic_from_a_read_takes_its_side_and_access_rule_and_the_read_counts_once() -> None:
+    rows = [_row("whole"), _row("secret", "bridge", "always")]
+    design = _design(whole=["whole"], part=[], hidden=[], parameter=[])
+    design["topics"]["part"]["from"] = "whole"
+    design["topics"]["hidden"]["from"] = "secret"
+    design["topics"]["parameter"] |= {"from": "whole", "parameter": "id",
+                                      "by_command": {"whole": {"fields": ["link"], "why": "one user's link"}}}
+    design["topics"]["secret"] = {"holds": "secret", "reads": ["secret"]}
+    table = tool.build_table(rows, design, _fields(whole=["snapshot", "link"], secret=["x"]))
+    assert table["faults"] == []
+    part = table["topics"]["part"]
+    assert (part["side"], part["access"], part["streams"], part["reads"]) == ("engine", "each role", {"each role": ["link", "snapshot"]}, {})
+    assert part["from"] == {"padspan_ha/whole": {"access": "never", "module": "ws_whole.py", "fields": ["snapshot", "link"]}}
+    hidden = table["topics"]["hidden"]
+    assert (hidden["side"], hidden["access"], hidden["streams"]) == ("bridge", "administrator only", {"administrator": ["x"]})
+    with_parameter = table["topics"]["parameter"]
+    assert with_parameter["parameter"] == "id" and with_parameter["streams"] == {"each role": ["snapshot"]}
+    assert with_parameter["by a command"] == {"padspan_ha/whole": {"fields": ["link"], "why": "one user's link"}}
+    # Each read is replaced once: a topic from a read adds no read and takes no read from the topic that replaces it.
+    assert table["counts"]["reads"] == 2 and table["counts"]["topics"] == 5 and table["counts"]["engine"] == 3
+    assert list(table["topics"]["whole"]["reads"]) == ["padspan_ha/whole"] and "from" not in table["topics"]["whole"]
+
+
+def test_each_fault_of_a_topic_from_a_read_is_named() -> None:
+    design = _design(whole=["whole"], both=["whole"], gone=[])
+    design["topics"]["both"]["from"] = "whole"
+    design["topics"]["gone"]["from"] = "nothing"
+    faults = tool.build_table([_row("whole")], design, _fields(whole=["x"]))["faults"]
+    assert faults == ["both: a topic with from replaces no read, so its list of reads is empty",
+                      "gone: from names nothing, which is no read with the fate topic in the command table"]
+
+
 def test_a_command_that_the_panel_repeats_is_listed_with_what_the_rebuild_does() -> None:
     rows = [_row("a"), _row("poll", fate="command"), _row("acts", fate="command") | {"class": "act"}]
     design = _design(one=["a"]) | {"commands_with_a_repeat": {"poll": {"repeat": "every 60s", "then": "the client asks once"}}}

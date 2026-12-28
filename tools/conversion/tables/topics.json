@@ -1,11 +1,11 @@
 {
- "about": "The topics of the contract (CONVERSION_PLAN.md, section 6), written by hand. Each legacy read with the fate `topic` in commands.json is in one topic. A read has that fate when the legacy panel repeats it on a timer, when it is a subscription, or when the panel keeps its answer as state that several screens show. tools/conversion/topic_table.py checks this file and writes topics.json from it, with the fields of each read's reply and the streams of each role. The topics `receivers`, `people`, `jobs` and `map:<id>` of section 6 replace no legacy read as a whole: the topics `devices`, `model` and `maps` name what Phase 2 takes from their reads.",
+ "about": "The topics of the contract (CONVERSION_PLAN.md, section 6), written by hand. Each legacy read with the fate `topic` in commands.json is in one topic. A read has that fate when the legacy panel repeats it on a timer, when it is a subscription, or when the panel keeps its answer as state that several screens show. tools/conversion/topic_table.py checks this file and writes topics.json from it, with the fields of each read's reply and the streams of each role. A topic with `from` and an empty list of reads replaces no legacy read: its state comes from the read that `from` names, and it takes that read's side and access rule. The topics `people`, `receivers` and `map` are such topics. The topic `jobs` of section 6 is the engine's, for the progress of its own jobs, and Phase 2 writes it.",
  "counts": {
-  "topics": 24,
+  "topics": 27,
   "reads": 30,
-  "engine": 13,
+  "engine": 16,
   "bridge": 11,
-  "each role": 18,
+  "each role": 21,
   "administrator only": 3,
   "a stream for each role": 3,
   "reads with an open reply": 3,
@@ -51,7 +51,49 @@
      ]
     }
    },
-   "note": "The panel reads it at each poll, and a wall screen reads its slim form. Section 6's topics `receivers` and `people` are parts of this read: Phase 2 gives each one its own topic. Past 2,000 unnamed devices, the devices that this topic leaves out come through the paged commands `objects_held` and `adverts_held`"
+   "note": "The panel reads it at each poll, and a wall screen reads its slim form. The topics `people` and `receivers` give parts of this read. Past 2,000 unnamed devices, the devices that this topic leaves out come through the paged commands `objects_held` and `adverts_held`"
+  },
+  "people": {
+   "side": "engine",
+   "holds": "The slim set for a wall screen that draws people: each device that is no bare Bluetooth address, and each bare one that is identified, labelled, followed or placed in a room, with the counts and no advertisement",
+   "access": "each role",
+   "streams": {
+    "each role": [
+     "snapshot"
+    ]
+   },
+   "reads": {},
+   "from": {
+    "padspan_ha/live_snapshot": {
+     "access": "never",
+     "module": "snapshot_builder.py",
+     "fields": [
+      "snapshot"
+     ]
+    }
+   },
+   "note": "A wall screen read the slim form of `live_snapshot` while the setting `optimize_for_scale` was on. The engine serves the topic whatever the setting holds, and the client chooses its topic. The state comes from the screen's copy of the topic `devices`"
+  },
+  "receivers": {
+   "side": "engine",
+   "holds": "Each receiver of the house with its live state, from the list `ble.radios` of the live snapshot",
+   "access": "each role",
+   "streams": {
+    "each role": [
+     "snapshot"
+    ]
+   },
+   "reads": {},
+   "from": {
+    "padspan_ha/live_snapshot": {
+     "access": "never",
+     "module": "snapshot_builder.py",
+     "fields": [
+      "snapshot"
+     ]
+    }
+   },
+   "note": "The state comes from the screen's copy of the topic `devices`. The stored places of the receivers are in the topic `model`"
   },
   "lost_and_found": {
    "side": "engine",
@@ -123,7 +165,7 @@
      ]
     }
    },
-   "note": "The panel keeps it as state for 14 view files and reads it again after each save. The places of the receivers are the stored part of section 6's topic `receivers`"
+   "note": "The panel keeps it as state for 14 view files and reads it again after each save. It holds the stored places of the receivers, and the topic `receivers` gives their live state"
   },
   "maps": {
    "side": "engine",
@@ -151,7 +193,37 @@
      "why": "A signed image link is made for one user's session. The client asks for the links with the command maps_image_urls"
     }
    },
-   "note": "The panel keeps it as state for 12 view files. Section 6's topic `map:<id>` carries one map's own data, and Phase 2 takes it from this read"
+   "note": "The panel keeps it as state for 12 view files. The topic `map` carries one map's own data from this read"
+  },
+  "map": {
+   "side": "engine",
+   "holds": "One map with its floor, its scale and the name of its picture: the record that the topic `maps` gives under its id",
+   "parameter": "id",
+   "access": "each role",
+   "streams": {
+    "each role": [
+     "maps"
+    ]
+   },
+   "reads": {},
+   "from": {
+    "padspan_ha/maps_list": {
+     "access": "never",
+     "module": "ws_maps.py",
+     "fields": [
+      "maps"
+     ]
+    }
+   },
+   "by a command": {
+    "padspan_ha/maps_list": {
+     "fields": [
+      "image_urls"
+     ],
+     "why": "A signed image link is made for one user's session. The client asks for the links with the command maps_image_urls"
+    }
+   },
+   "note": "With no id, or with an id that no map has, the topic is empty"
   },
   "calibration": {
    "side": "engine",

@@ -547,7 +547,7 @@ class EngineProcess:
         if stream is None:
             if request.topic not in topics.TOPICS:
                 return self._resync(number, messages.RESYNC_UNKNOWN_TOPIC)
-            if request.topic in topics.PREPARE and not self._topic_open(request.topic):
+            if self._prepared(request.topic) in topics.PREPARE and not self._topic_open(request.topic):
                 # The topic's first stream: the engine makes the topic's state, and the snapshot follows it. A
                 # second SUBSCRIBE frame for the number in that time gets the same snapshot, once.
                 if number not in self._preparing:
@@ -580,19 +580,27 @@ class EngineProcess:
             log(f"a SUBSCRIBE frame for the topic {request.topic} that the engine cannot serve: {err}")
             return self._resync(number, messages.RESYNC_BAD_REQUEST)
         self.streams[number] = stream
-        if stream.topic in topics.PREPARE:
+        if self._prepared(stream.topic) in topics.PREPARE:
             self._took[number] = state
         self._run_window(stream.client_class)
         return self._send_event(number, stream.snapshot())
 
+    @staticmethod
+    def _prepared(topic: str) -> str:
+        """The topic whose made state a topic reads (topics.SHARED_STATE): the topic itself, or the one that it
+        shares its state with."""
+        return topics.SHARED_STATE.get(topic, topic)
+
     def _topic_open(self, topic: str) -> bool:
-        return any(stream.topic == topic for stream in self.streams.values())
+        """Whether a stream of the topic, or of a topic that shares its made state, is open."""
+        prepared = self._prepared(topic)
+        return any(self._prepared(stream.topic) == prepared for stream in self.streams.values())
 
     async def _begin_prepared(self, number: int, request: messages.Subscribe) -> None:
         """The first stream of a topic whose state the engine makes: the state first, then the stream and its
         snapshot. A topic whose state the engine cannot make now gets a resync with the reason `not_ready`."""
         try:
-            await topics.PREPARE[request.topic](self.engine)
+            await topics.PREPARE[self._prepared(request.topic)](self.engine)
         except asyncio.CancelledError:
             raise
         except Exception as err:  # noqa: BLE001 - one topic that fails costs the engine nothing
@@ -601,7 +609,7 @@ class EngineProcess:
             self._preparing.pop(number, None)
             self._resync(number, messages.RESYNC_NOT_READY)
             return
-        self._made_at[request.topic] = time.monotonic()
+        self._made_at[self._prepared(request.topic)] = time.monotonic()
         self._preparing.pop(number, None)
         self._begin(number, request)
 
@@ -613,9 +621,10 @@ class EngineProcess:
             preparing.cancel()
         stream = self.streams.pop(number, None)
         self._took.pop(number, None)
-        if stream is not None and stream.topic in topics.RELEASE and not self._topic_open(stream.topic) and self.engine is not None:
-            topics.RELEASE[stream.topic](self.engine)
-            self._made_at.pop(stream.topic, None)
+        prepared = self._prepared(stream.topic) if stream is not None else ""
+        if stream is not None and prepared in topics.RELEASE and not self._topic_open(stream.topic) and self.engine is not None:
+            topics.RELEASE[prepared](self.engine)
+            self._made_at.pop(prepared, None)
 
     async def _prepare_open_topics(self, after_a_command: bool = False) -> None:
         """After a poll of the solver, or after a command that changed something: each topic whose state the engine
@@ -624,7 +633,8 @@ class EngineProcess:
         passed since the engine last made its state. After a command, such a topic gets a new state only when
         topics.PREPARE_AFTER_A_COMMAND names it, and its interval then starts again."""
         async with self._prepare_turn:
-            for topic in sorted({stream.topic for stream in self.streams.values()} & set(topics.PREPARE)):
+            # A topic that shares the made state of another topic counts as that topic, so the state is made once.
+            for topic in sorted({self._prepared(stream.topic) for stream in self.streams.values()} & set(topics.PREPARE)):
                 every = topics.PREPARE_EVERY_S.get(topic)
                 if every is not None and after_a_command and topic not in topics.PREPARE_AFTER_A_COMMAND:
                     continue
@@ -658,7 +668,7 @@ class EngineProcess:
                     continue
                 try:
                     state = topics.state(self.engine, stream.topic, stream.role, stream.params)
-                    if stream.topic in topics.PREPARE:
+                    if self._prepared(stream.topic) in topics.PREPARE:
                         # Such a topic gives the same object until the engine makes its state again.
                         if state is self._took.get(number):
                             continue

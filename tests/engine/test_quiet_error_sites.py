@@ -99,6 +99,9 @@ IN_AN_ENGINE_FILE_AND_IN_ITS_LEGACY_FILE = {
     # the legacy class keeps its own form with the MQTT publish until Phase 3 writes the bridge's handler of that
     # request.
     "tasmota_ble:maybe_request": ["engine/padspan_engine/tasmota_ble.py", "tasmota_ble.py"],
+    # The topic `people` keeps the site of the slim copy in the legacy read `live_snapshot`, which a topic replaces in
+    # Phase 3.
+    "snapshot:ws_slim": ["engine/padspan_engine/topics.py", "snapshot_builder.py"],
 }
 # Six sites of the legacy build have no handler now. Each one stood in legacy code that read Home Assistant's Bluetooth
 # API or its config entries: the receiver's ESPHome version and the callback registration of `bluetooth_live.py`, and

@@ -149,7 +149,7 @@ def snapshot_of(entities: Entities) -> dict[str, Any]:
 def _devices(engine: Engine, _role: str, _params: dict[str, Any]) -> Entities:
     """Each device that the engine follows, with its room, its place and its signal, and the other parts of the
     legacy read `live_snapshot`. The state is the engine's last screen copy, which the engine's process makes after
-    each poll of the solver while a stream of this topic is open. The function gives the same object until the next
+    each poll of the solver while a stream of this topic, of `people` or of `receivers` is open. The function gives the same object until the next
     copy, so the process knows with no comparison that a window has no change."""
     from .snapshot_builder import SCREEN_COPY  # noqa: PLC0415 - the build's module is large, and a topic that no client reads needs none of it
 
@@ -170,11 +170,128 @@ async def _prepare_devices(engine: Engine) -> None:
 
 
 def _release_devices(engine: Engine) -> None:
+    """Drops the screen's copy and the entities that each topic of the copy made from it. The process runs it when
+    no stream of `devices`, `people` or `receivers` is open (SHARED_STATE)."""
     from .snapshot_builder import SCREEN_COPY  # noqa: PLC0415
 
     held = engine.data.get(DOMAIN, {})
     held.pop(SCREEN_COPY, None)
     held.pop(_DEVICES_ENTITIES, None)
+    held.pop(_PEOPLE_ENTITIES, None)
+    held.pop(_RECEIVERS_ENTITIES, None)
+
+
+PEOPLE = "people"
+_PEOPLE_ENTITIES = "_people_entities"
+SLIM_SENT = "snapshot_slim_sent"
+
+
+def people_entities(engine: Engine, snap: dict[str, Any]) -> Entities:
+    """The slim copy of the screen's copy as entities, in the form of `devices_entities`. The setting
+    `followed_addrs` gives the followed addresses, in upper case, as the legacy read made the set. On a fault of
+    the slim copy, the quiet-error site `snapshot:ws_slim` counts it, and the entities hold the whole copy, as the
+    legacy read then sent the whole copy. Each slim copy counts the event `snapshot_slim_sent` once."""
+    from .quiet_errors import note as _quiet_error  # noqa: PLC0415
+    from .report import bump  # noqa: PLC0415
+    from .snapshot_builder import slim_snapshot  # noqa: PLC0415
+
+    made = snap
+    try:
+        settings = engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+        followed = {str(f).upper() for f in ((settings.data if settings else {}).get("followed_addrs") or []) if f}
+        made = slim_snapshot(snap, followed)
+        bump(engine, SLIM_SENT)
+    except Exception:  # noqa: BLE001 - the whole copy goes instead, as in the legacy read
+        _quiet_error("snapshot:ws_slim")
+    return devices_entities(made)
+
+
+def _people(engine: Engine, _role: str, _params: dict[str, Any]) -> Entities:
+    """The slim set for a wall screen that draws people: each device that is no bare Bluetooth address, and each
+    bare one that is identified, labelled, followed or placed in a room. The advertisement list is empty, the counts
+    of `objects.summary` stay, and the field `slim` holds the two counts. A client makes the legacy slim object with
+    `snapshot_of`. Each role gets the same content.
+
+    The legacy read `live_snapshot` gave the slim copy when a screen asked for it and the setting
+    `optimize_for_scale` was on. The engine serves this topic whatever that setting holds: a client chooses its
+    topic, and the rule of the setting is the client's (CONVERSION_PLAN.md, section 6).
+
+    The state comes from the screen's copy of the topic `devices`. The function gives the same object until the next
+    copy. The legacy read counted `snapshot_slim_sent` once for each screen at each poll. One stream can serve many
+    screens, so the engine counts once for each new copy that a stream of this topic reads."""
+    from .snapshot_builder import SCREEN_COPY  # noqa: PLC0415
+
+    held = engine.data.get(DOMAIN, {})
+    snap = held.get(SCREEN_COPY)
+    if not isinstance(snap, dict):
+        return {}
+    made = held.get(_PEOPLE_ENTITIES)
+    if made is None or made[0] is not snap:
+        made = held[_PEOPLE_ENTITIES] = (snap, people_entities(engine, snap))
+    return made[1]
+
+
+RECEIVERS = "receivers"
+RECEIVER = "receiver:"
+_RECEIVERS_ENTITIES = "_receivers_entities"
+
+
+def receivers_entities(snap: dict[str, Any]) -> Entities:
+    """The receivers of the screen's copy, the list `ble.radios`, as entities. Each record is an entity
+    `receiver:<source>`, and a second record with the same source gets the id `receiver:<source>#2`. The entity
+    `receivers` holds `order`, the receiver entities' ids in the order of the list, and nothing else."""
+    ble = snap.get("ble") if isinstance(snap.get("ble"), dict) else {}
+    found: Entities = {}
+    order: list[str] = []
+    for radio in ble.get("radios") or []:
+        if not isinstance(radio, dict):
+            continue
+        key, number = f"{RECEIVER}{radio.get('source')}", 1
+        while key in found:
+            number += 1
+            key = f"{RECEIVER}{radio.get('source')}#{number}"
+        found[key] = radio
+        order.append(key)
+    found[RECEIVERS] = {ORDER: order}
+    return found
+
+
+def receivers_of(entities: Entities) -> list[dict[str, Any]]:
+    """The legacy list `ble.radios` from the entities of the topic `receivers`. A field with the value null in the
+    legacy list is not in an entity, so it is not in the result (streams.py)."""
+    order = (entities.get(RECEIVERS) or {}).get(ORDER) or []
+    return [entities[key] for key in order if key in entities]
+
+
+def _receivers(engine: Engine, _role: str, _params: dict[str, Any]) -> Entities:
+    """Each receiver of the house with its live state, as the legacy read `live_snapshot` gave it in `ble.radios`.
+    Each role gets the same content. The state comes from the screen's copy of the topic `devices`, and the function
+    gives the same object until the next copy."""
+    from .snapshot_builder import SCREEN_COPY  # noqa: PLC0415
+
+    held = engine.data.get(DOMAIN, {})
+    snap = held.get(SCREEN_COPY)
+    if not isinstance(snap, dict):
+        return {}
+    made = held.get(_RECEIVERS_ENTITIES)
+    if made is None or made[0] is not snap:
+        made = held[_RECEIVERS_ENTITIES] = (snap, receivers_entities(snap))
+    return made[1]
+
+
+MAP = "map"
+
+
+def _map(engine: Engine, _role: str, params: dict[str, Any]) -> Entities:
+    """One map, which the parameter `id` names: one entity `map`, with the fields of the record that the topic `maps`
+    gives under that id. With no id, with an id that no map has, and with no store, the topic is empty, so a deleted
+    map gives a delta that removes the entity. Each role gets the same content."""
+    store = engine.data.get(DOMAIN, {}).get(DATA_MAPS)
+    map_id = str(params.get("id") or "")
+    if store is None or not map_id:
+        return {}
+    entry = store.get_map(map_id)
+    return {MAP: entry} if isinstance(entry, dict) else {}
 
 
 GUESTS = "guests"
@@ -427,10 +544,13 @@ TOPICS: dict[str, Callable[[Engine, str, dict[str, Any]], Entities]] = {
     GUESTS: _guests,
     HOUSE3D: _house3d,
     "lost_and_found": _lost_and_found,
+    MAP: _map,
     "maps": _maps,
     MODEL: _model,
     "movement": _movement,
     OCCUPANCY: _occupancy,
+    PEOPLE: _people,
+    RECEIVERS: _receivers,
     SETTINGS: _settings,
     SETUP: _setup,
     "status": _status,
@@ -453,6 +573,12 @@ PREPARE: dict[str, Callable[[Engine], Any]] = {
 RELEASE: dict[str, Callable[[Engine], None]] = {
     CALIBRATION: _release_calibration, DEVICES: _release_devices, GUESTS: _release_guests, HOUSE3D: _release_house3d,
     OCCUPANCY: _release_occupancy, SETUP: _release_setup}
+# A topic whose state comes from the state that the engine makes for another topic of PREPARE, with the name of that
+# topic. For such a topic the process uses the other topic's `PREPARE` and `RELEASE`, and it counts the streams of
+# both as one. So one poll makes one screen's copy for `devices`, `people` and `receivers`, and the copy stays while a
+# stream of one of them is open. The screen's copy also writes a Lost and Found room, so one copy for each poll is a
+# rule.
+SHARED_STATE: dict[str, str] = {PEOPLE: DEVICES, RECEIVERS: DEVICES}
 # A topic whose legacy read a screen repeated at its own interval, with that interval in seconds. After a poll of the
 # solver, such a topic gets a new state only when that many seconds passed since the engine last made it. The first
 # stream of the topic always gets a new state. A topic that is not in the table gets a new state after each poll.
