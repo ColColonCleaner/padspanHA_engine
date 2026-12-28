@@ -333,6 +333,35 @@ def _model(engine: Engine, _role: str, _params: dict[str, Any]) -> Entities:
     return {MODEL: model_get(engine)}
 
 
+SETTINGS = "settings"
+CPU_PINNING = "cpu_pinning_supported"
+# The setting that holds each phone whose key PadSpan knows, and the field of a phone's record that holds the key.
+PHONE_KEYS = "irk_devices"
+PHONE_KEY_FIELD = "irk_hex"
+
+
+def _settings(engine: Engine, role: str, _params: dict[str, Any]) -> Entities:
+    """What the legacy read `settings_get` gave, as two entities. The entity `settings` holds a field for each key
+    of the engine's settings store, so a save changes one field and the delta holds that field alone. The entity
+    `cpu_pinning_supported` holds in `value` whether the engine's host can pin a thread to a core.
+
+    No stream holds a key that belongs to the bridge, and each licence key is such a key: the bridge serves its own
+    keys. A save can put such a key into the store's memory until the next start, so the function reads each key's
+    owner. An administrator's stream holds the phones of `irk_devices` as the store holds them. A member's stream
+    holds each phone's record without the phone's key, as the legacy read gave it to a member."""
+    from .presence_coordinator import PresenceCoordinator  # noqa: PLC0415 - the stores' modules load at the engine's start
+    from .storage.importer import belongs_to_the_bridge  # noqa: PLC0415
+
+    store = engine.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+    if store is None:
+        return {}
+    fields = {key: value for key, value in store.data.items() if not belongs_to_the_bridge(key)}
+    if role != ADMINISTRATOR:
+        fields[PHONE_KEYS] = [{name: value for name, value in record.items() if name != PHONE_KEY_FIELD}
+                              for record in fields.get(PHONE_KEYS) or [] if isinstance(record, dict)]
+    return {SETTINGS: fields, CPU_PINNING: {"value": PresenceCoordinator.cpu_pinning_supported()}}
+
+
 TOPICS: dict[str, Callable[[Engine, str, dict[str, Any]], Entities]] = {
     CALIBRATION: _calibration,
     "capture": _capture,
@@ -343,6 +372,7 @@ TOPICS: dict[str, Callable[[Engine, str, dict[str, Any]], Entities]] = {
     MODEL: _model,
     "movement": _movement,
     OCCUPANCY: _occupancy,
+    SETTINGS: _settings,
     SETUP: _setup,
     "status": _status,
 }
@@ -351,8 +381,8 @@ TOPICS: dict[str, Callable[[Engine, str, dict[str, Any]], Entities]] = {
 ADMINISTRATOR_ONLY = ("capture",)
 # Each topic whose content differs by the stream's role, by the topic table: each role may read it, and a member's
 # stream holds the fields that the legacy reads gave a member.
-BY_ROLE = (GUESTS, SETUP)
-NOT_YET = ("house3d", "settings")
+BY_ROLE = (GUESTS, SETTINGS, SETUP)
+NOT_YET = ("house3d",)
 # A topic whose state the engine makes, and does not only read from a store. `PREPARE` makes the state: the process
 # awaits it before the first stream's snapshot, and then after each poll of the solver and after each command that
 # is no read (commands.READS), while a stream of the topic is open. `RELEASE` drops the state when the topic's last stream closes, so the engine makes nothing for a topic that
