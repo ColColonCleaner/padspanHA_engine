@@ -25,13 +25,15 @@ gives its fields to the member's stream while that setting is off.
 A reply that the tool cannot follow to a dict with constant keys stays in the
 table as `open`, with the expression, for the person who writes the handler.
 
-The design can say two more things of a read, each with its reason:
+The design can say three more things of a read, each with its reason:
 
     rules        the rule that the handler applies to its own content, where it is stricter than the command's
                  gate: a handler that any user may call, and that gives a member an empty answer. With
                  `fields`, the rule holds for those fields only
     by_command   the fields that never go into a stream, because a stream holds no data of one user (section 6):
                  a signed link, or the caller's own messages. The client gets them by a command
+    by_bridge    the fields of an engine read that a module of the bridge makes, such as the furniture on a robot
+                 vacuum's map. No stream of the engine holds them: the bridge serves them on a topic of its own
 
 A topic can also have `role_difference`: its two roles get the same fields, and
 the content inside a field differs, such as a phone's key that only an
@@ -243,7 +245,7 @@ def build_table(commands: list[dict], design: dict, replies: dict[str, dict]) ->
         if len(sides) != 1:
             faults.append(f"{name}: its reads belong to two sides, {' and '.join(sides)}")
         own = {row["type"][len(PREFIX):] for row in rows}
-        for part in ("rules", "by_command"):
+        for part in ("rules", "by_command", "by_bridge"):
             for bare, item in entry.get(part, {}).items():
                 if bare not in own:
                     faults.append(f"{name}: {part} names {bare}, which is no read of the topic")
@@ -259,17 +261,26 @@ def build_table(commands: list[dict], design: dict, replies: dict[str, dict]) ->
             rule = own_rules.get(row["type"][len(PREFIX):])
             return rule.get("access", row["admin"]) if rule and field in rule.get("fields", [field]) else row["admin"]
 
+        if entry.get("by_bridge") and sides != ["engine"]:
+            faults.append(f"{name}: by_bridge is for a topic of the engine")
         fields = {}
-        apart = {}
+        # The fields of each read that no stream of the topic holds, by the part of the design that names them.
+        apart: dict[str, dict] = {"by_command": {}, "by_bridge": {}}
         for row in rows:
             reply = replies.get(row["type"], {"fields": [], "open": ["no handler found"]})
-            held = entry.get("by_command", {}).get(row["type"][len(PREFIX):])
-            if held:
+            out: list[str] = []
+            for part, kept in apart.items():
+                held = entry.get(part, {}).get(row["type"][len(PREFIX):])
+                if not held:
+                    continue
                 for field in held["fields"]:
                     if field not in reply["fields"] and not reply["open"]:
-                        faults.append(f"{name}: by_command names the field {field}, which the reply of {row['type'][len(PREFIX):]} lacks")
-                apart[row["type"]] = {"fields": sorted(held["fields"]), "why": held.get("why", "")}
-            fields[row["type"]] = {"fields": [f for f in reply["fields"] if not held or f not in held["fields"]], "open": reply["open"]}
+                        faults.append(f"{name}: {part} names the field {field}, which the reply of {row['type'][len(PREFIX):]} lacks")
+                    if field in out:
+                        faults.append(f"{name}: the field {field} of {row['type'][len(PREFIX):]} is in by_command and in by_bridge")
+                kept[row["type"]] = {"fields": sorted(held["fields"]), "why": held.get("why", "")}
+                out += held["fields"]
+            fields[row["type"]] = {"fields": [f for f in reply["fields"] if f not in out], "open": reply["open"]}
             for field in own_rules.get(row["type"][len(PREFIX):], {}).get("fields", []):
                 if field not in reply["fields"] and not reply["open"]:
                     faults.append(f"{name}: rules names the field {field}, which the reply of {row['type'][len(PREFIX):]} lacks")
@@ -313,8 +324,10 @@ def build_table(commands: list[dict], design: dict, replies: dict[str, dict]) ->
             if fields[kind]["open"]:
                 read["open"] = fields[kind]["open"]
             topic["reads"][kind] = read
-        if apart:
-            topic["by a command"] = apart
+        if apart["by_command"]:
+            topic["by a command"] = apart["by_command"]
+        if apart["by_bridge"]:
+            topic["by the bridge"] = apart["by_bridge"]
         if entry.get("note"):
             topic["note"] = entry["note"]
         topics[name] = topic

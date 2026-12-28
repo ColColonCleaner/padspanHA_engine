@@ -199,8 +199,6 @@
      "data",
      "enabled",
      "models",
-     "robot_map",
-     "robot_pieces",
      "scan_pieces",
      "writable"
     ]
@@ -214,14 +212,21 @@
       "data",
       "enabled",
       "models",
-      "robot_map",
-      "robot_pieces",
       "scan_pieces",
       "writable"
      ]
     }
    },
-   "note": "The panel reads it again at each change event of the house, and several tools keep it"
+   "by the bridge": {
+    "padspan_ha/house3d_get": {
+     "fields": [
+      "robot_map",
+      "robot_pieces"
+     ],
+     "why": "The bridge's module robot_furnish.py makes both fields from a robot vacuum's map, which the bridge reads from Home Assistant. The bridge serves them on a topic of its own, which Phase 3 names"
+    }
+   },
+   "note": "The panel reads it again at each change event of the house, and several tools keep it. The engine makes the state at the first stream, after each command that changed something, and every 30s"
   },
   "settings": {
    "side": "engine",

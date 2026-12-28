@@ -40,7 +40,10 @@
   "house3d": {
    "holds": "The 3D house of Live Aboard: its pieces, its counts, and whether this version can write it",
    "reads": ["house3d_get"],
-   "note": "The panel reads it again at each change event of the house, and several tools keep it"
+   "by_bridge": {
+    "house3d_get": {"fields": ["robot_map", "robot_pieces"], "why": "The bridge's module robot_furnish.py makes both fields from a robot vacuum's map, which the bridge reads from Home Assistant. The bridge serves them on a topic of its own, which Phase 3 names"}
+   },
+   "note": "The panel reads it again at each change event of the house, and several tools keep it. The engine makes the state at the first stream, after each command that changed something, and every 30s"
   },
   "settings": {
    "holds": "The engine-owned settings, with the licence key in no stream",

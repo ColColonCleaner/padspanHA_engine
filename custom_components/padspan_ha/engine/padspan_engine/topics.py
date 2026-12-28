@@ -362,11 +362,65 @@ def _settings(engine: Engine, role: str, _params: dict[str, Any]) -> Entities:
     return {SETTINGS: fields, CPU_PINNING: {"value": PresenceCoordinator.cpu_pinning_supported()}}
 
 
+HOUSE3D = "house3d"
+_HOUSE3D_STATE = "_house3d_state"
+# The add-on whose gate decides the furniture of the scanned plans: Advanced map creation.
+SCAN_PIECES_ADDON = "maps"
+
+
+def _house3d(engine: Engine, _role: str, _params: dict[str, Any]) -> Entities:
+    """The 3D house of Live Aboard: one entity `house3d`, with the fields of the legacy read `house3d_get` that the
+    engine makes. `enabled` is the switch, `data` is the 3D file with no owner token of a shared piece, `writable`
+    says whether this version can write the file, and `counts` holds the count of each section. `scan_pieces` holds
+    the furniture of the scanned plans, and `models` holds the catalog entry of each furniture model that a piece
+    names. Each of these two fields is absent while it holds nothing. Each role gets the same fields, as the legacy
+    read gave each user. The state is what the engine's process made last (`PREPARE`), and the function gives the
+    same object until the next one."""
+    made = engine.data.get(DOMAIN, {}).get(_HOUSE3D_STATE)
+    return made if isinstance(made, dict) else {}
+
+
+async def _prepare_house3d(engine: Engine) -> None:
+    """The legacy read `house3d_get`, without the two fields that the bridge's module of the robot vacuum makes. It
+    loads the 3D store where the engine did not load it yet, and it reads the catalog file of each model library in
+    a worker thread. So it is no read of a store, and the process runs it. A file that the store cannot read raises
+    ReadFailed, and the first stream then gets a resync with the reason `not_ready`. The furniture of the scanned
+    plans and the models are guides to draw: an error in one of them costs that field alone, as in the legacy read."""
+    from .house3d_library import without_tokens  # noqa: PLC0415
+    from .house3d_models import _config_dir, models_for  # noqa: PLC0415
+    from .house3d_store import async_get_store, enabled, writable  # noqa: PLC0415
+    from .licence import hass_addon_gate  # noqa: PLC0415
+    from .quiet_errors import note as _quiet_error  # noqa: PLC0415
+    from .ws_house3d_import import scan_pieces  # noqa: PLC0415
+
+    store = await async_get_store(engine)
+    data = store.data
+    fields = {"enabled": enabled(engine), "data": without_tokens(data), "writable": writable(data), "counts": store.counts()}
+    try:
+        pieces = scan_pieces(engine) if hass_addon_gate(engine, SCAN_PIECES_ADDON) else None
+        if pieces:
+            fields["scan_pieces"] = pieces
+    except Exception:  # noqa: BLE001 - a guide to draw, and the file is what the view came for
+        _quiet_error("topics:house3d_scan_pieces")
+    try:
+        models = await engine.async_add_executor_job(models_for, _config_dir(engine), data)
+        if models["items"]:
+            fields["models"] = models
+    except Exception:  # noqa: BLE001 - a model to draw, and the file is what the view came for
+        _quiet_error("topics:house3d_models")
+    engine.data.setdefault(DOMAIN, {})[_HOUSE3D_STATE] = {HOUSE3D: fields}
+
+
+def _release_house3d(engine: Engine) -> None:
+    engine.data.get(DOMAIN, {}).pop(_HOUSE3D_STATE, None)
+
+
 TOPICS: dict[str, Callable[[Engine, str, dict[str, Any]], Entities]] = {
     CALIBRATION: _calibration,
     "capture": _capture,
     DEVICES: _devices,
     GUESTS: _guests,
+    HOUSE3D: _house3d,
     "lost_and_found": _lost_and_found,
     "maps": _maps,
     MODEL: _model,
@@ -382,29 +436,35 @@ ADMINISTRATOR_ONLY = ("capture",)
 # Each topic whose content differs by the stream's role, by the topic table: each role may read it, and a member's
 # stream holds the fields that the legacy reads gave a member.
 BY_ROLE = (GUESTS, SETTINGS, SETUP)
-NOT_YET = ("house3d",)
+# Each topic of the engine in the topic table that no function serves yet.
+NOT_YET: tuple[str, ...] = ()
 # A topic whose state the engine makes, and does not only read from a store. `PREPARE` makes the state: the process
 # awaits it before the first stream's snapshot, and then after each poll of the solver and after each command that
 # is no read (commands.READS), while a stream of the topic is open. `RELEASE` drops the state when the topic's last stream closes, so the engine makes nothing for a topic that
 # no client reads. The state function of such a topic gives the same object until the next `PREPARE`.
 PREPARE: dict[str, Callable[[Engine], Any]] = {
-    CALIBRATION: _prepare_calibration, DEVICES: _prepare_devices, GUESTS: _prepare_guests, OCCUPANCY: _prepare_occupancy,
-    SETUP: _prepare_setup}
+    CALIBRATION: _prepare_calibration, DEVICES: _prepare_devices, GUESTS: _prepare_guests, HOUSE3D: _prepare_house3d,
+    OCCUPANCY: _prepare_occupancy, SETUP: _prepare_setup}
 RELEASE: dict[str, Callable[[Engine], None]] = {
-    CALIBRATION: _release_calibration, DEVICES: _release_devices, GUESTS: _release_guests, OCCUPANCY: _release_occupancy,
-    SETUP: _release_setup}
+    CALIBRATION: _release_calibration, DEVICES: _release_devices, GUESTS: _release_guests, HOUSE3D: _release_house3d,
+    OCCUPANCY: _release_occupancy, SETUP: _release_setup}
 # A topic whose legacy read a screen repeated at its own interval, with that interval in seconds. After a poll of the
 # solver, such a topic gets a new state only when that many seconds passed since the engine last made it. The first
 # stream of the topic always gets a new state. A topic that is not in the table gets a new state after each poll.
 # The legacy Guests view read again when its copy was older than 10s, and the legacy Atlas read the visitors every
 # 15s. The read of the guests makes a live snapshot when the engine holds no new one. The topic `setup` is not in the
 # table: its state takes less than 1ms on a house of 30 receivers, and the legacy Setup read the phones at each visit.
-PREPARE_EVERY_S: dict[str, float] = {GUESTS: 10.0, OCCUPANCY: 30.0}
+# No poll of the solver changes the 3D house. The legacy Live Aboard read it when its view opened and after each
+# change of its own. A command changes the file, the switch, a plan's placement and a model library. The licence's
+# answer arrives as an input and decides the furniture of the scanned plans, so the interval limits the age of that
+# field. The 3D file can be large, and a window encodes a new state whole, so the engine does not make it at each poll.
+PREPARE_EVERY_S: dict[str, float] = {GUESTS: 10.0, HOUSE3D: 30.0, OCCUPANCY: 30.0}
 # After a command that changed something, the process makes the state of each open topic of PREPARE again at once,
 # as the legacy panel read again at once after a command of its own. A topic of PREPARE_EVERY_S gets that state only
 # when this table names it. The legacy Guests view read again after each of its commands. The legacy Overview read
-# the occupancy estimate every 30s and at no other time.
-PREPARE_AFTER_A_COMMAND: tuple[str, ...] = (GUESTS,)
+# the occupancy estimate every 30s and at no other time. The legacy Live Aboard read the 3D house again after each
+# change of its own.
+PREPARE_AFTER_A_COMMAND: tuple[str, ...] = (GUESTS, HOUSE3D)
 
 
 def state(engine: Engine, topic: str, role: str, params: dict[str, Any] | None = None) -> Entities:

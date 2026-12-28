@@ -186,7 +186,7 @@ def test_an_act_makes_the_state_again_at_once_within_the_interval_and_a_refused_
         process = loop.process
         loop.put(Kind.SUBSCRIBE, ADMINISTRATOR, stream=1)
         await loop.until(lambda: loop.sent(1))
-        assert len(made) == 1 and topics.PREPARE_AFTER_A_COMMAND == ("guests",)
+        assert len(made) == 1 and "guests" in topics.PREPARE_AFTER_A_COMMAND
 
         loop.put(Kind.COMMAND, messages.Command(type="padspan_ha/guest_session_end", data={"session": "no-such-stay"}), stream=7)
         assert (await loop.until(lambda: loop.replies(7)))[0]["ok"] is False

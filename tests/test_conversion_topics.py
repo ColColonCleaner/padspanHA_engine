@@ -265,6 +265,30 @@ def test_a_field_of_one_user_stays_out_of_each_stream_and_goes_by_a_command() ->
     assert topic["by a command"] == {"padspan_ha/tell": {"fields": ["waiting"], "why": "the caller's own messages"}}
 
 
+def test_a_field_that_a_bridge_module_makes_stays_out_of_each_stream_of_the_engine() -> None:
+    design = _design(house=["house"])
+    design["topics"]["house"]["by_bridge"] = {"house": {"fields": ["robot"], "why": "a module of the bridge makes it"}}
+    table = tool.build_table([_row("house")], design, _fields(house=["data", "robot"]))
+    topic = table["topics"]["house"]
+    assert table["faults"] == [] and topic["streams"] == {"each role": ["data"]}
+    assert topic["reads"]["padspan_ha/house"]["fields"] == ["data"]
+    assert topic["by the bridge"] == {"padspan_ha/house": {"fields": ["robot"], "why": "a module of the bridge makes it"}}
+    assert "by a command" not in topic
+
+
+def test_each_fault_of_a_field_by_bridge_is_named() -> None:
+    design = _design(house=["house"], card=["card"])
+    design["topics"]["house"]["by_bridge"] = {"house": {"fields": ["robot", "gone"]}, "other": {"fields": [], "why": "x"}}
+    design["topics"]["house"]["by_command"] = {"house": {"fields": ["robot"], "why": "y"}}
+    design["topics"]["card"]["by_bridge"] = {"card": {"fields": ["x"], "why": "z"}}
+    faults = tool.build_table([_row("house"), _row("card", "bridge")], design, _fields(house=["data", "robot"], card=["x"]))["faults"]
+    assert "house: by_bridge for house gives no reason" in faults
+    assert "house: by_bridge names other, which is no read of the topic" in faults
+    assert "house: by_bridge names the field gone, which the reply of house lacks" in faults
+    assert "house: the field robot of house is in by_command and in by_bridge" in faults
+    assert "card: by_bridge is for a topic of the engine" in faults
+
+
 def test_each_fault_of_a_rule_or_of_a_field_by_command_is_named() -> None:
     design = _design(one=["a"])
     design["topics"]["one"]["rules"] = {"b": {"access": "always", "why": "x"}, "a": {"access": "sometimes"}}

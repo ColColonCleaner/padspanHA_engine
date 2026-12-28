@@ -773,6 +773,8 @@ tell:speaker
 tester:post
 tester:setup_lines
 tester:wled_devices
+topics:house3d_models
+topics:house3d_scan_pieces
 update_check:check_fetch
 update_check:check_notify
 update_check:keep_offers
