@@ -14,6 +14,8 @@ What these tests hold the feature to before any 3D code exists:
 - the usage report carries nothing from it.
 The frontend "off" tests (the flat Atlas byte-identical, no 3D module import)
 arrive with P1, which adds the code they guard.
+
+The case of the library and the photo settings saved together is in tests/engine/test_ws_settings_set_live_aboard.py.
 """
 
 from __future__ import annotations
@@ -477,15 +479,6 @@ def test_clear_with_no_file_takes_no_backup_and_writes_nothing(store, monkeypatc
     assert conn.send_result.call_args[0][1] == {"cleared": True, "backup_id": None}
     assert calls == [] and _saves() == 0, "no empty safety backup, no new file"
     assert h.data[DOMAIN][DATA_HOUSE3D].data == H.empty(), "the copy in memory is the empty house"
-
-
-def test_an_admin_can_save_the_library_and_photo_settings():
-    h, conn = _house(), MagicMock()
-    conn.user = MagicMock(is_admin=True)
-    _run(WS.ws_settings_set(h, conn, {"id": 1, "atlas_3d_library": True, "atlas_3d_ai_task_entity": "ai_task.local"}))
-    data = h.data[DOMAIN][DATA_SETTINGS].data
-    assert not conn.send_error.called
-    assert data["atlas_3d_library"] is True and data["atlas_3d_ai_task_entity"] == "ai_task.local"
 
 
 def test_opting_into_the_usage_report_still_mints_the_id_and_starts_clean(monkeypatch):

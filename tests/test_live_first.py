@@ -8,27 +8,17 @@
      Bluetooth scanner; every install from before keeps its mode.
   2. The first live snapshot that lists a scanner turns it to Live, once.
   3. Someone who picks a mode themselves first is never overridden.
+
+The cases of 3, through the settings command, are in tests/engine/test_ws_settings_set_rules.py.
 """
 from __future__ import annotations
 
-import asyncio
-import time
 from types import SimpleNamespace
-from unittest.mock import MagicMock
 
-from custom_components.padspan_ha import onboarding as onb
-from custom_components.padspan_ha import ws_settings as WS
 from custom_components.padspan_ha.build_info import EDITION
 from custom_components.padspan_ha.const import DATA_SETTINGS, DOMAIN
 from custom_components.padspan_ha.settings_store import DEFAULT_SETTINGS
 from tests.test_onboarding_proxy_health import _load
-from tests.test_telemetry import _hass as _report_hass
-
-_RADIO = {"source": "AA:BB:CC:DD:EE:01", "name": "Kitchen proxy", "area_name": "Kitchen"}
-
-
-def _run(coro):
-    return asyncio.run(coro)
 
 
 def _house(ob, mode="sample"):
@@ -41,10 +31,6 @@ def _house(ob, mode="sample"):
     h = SimpleNamespace(data={DOMAIN: {DATA_SETTINGS: st, "calibration": SimpleNamespace(data={"points": []})}},
                         async_create_task=lambda c: tasks.append(c))
     return h, st, tasks
-
-
-def _snap(*radios):
-    return {"ble": {"radios": list(radios)}, "objects": {"list": []}}
 
 
 def test_a_brand_new_install_is_marked_and_starts_in_sample(tmp_path):
@@ -66,46 +52,6 @@ def test_an_existing_install_is_never_marked(tmp_path):
         data, _ = _load(dict(loaded), storage)
         assert "live_first" not in data["onboarding"], loaded
         assert data["data_mode"] == loaded.get("data_mode", "sample")
-
-
-# ═══ 3. a choice wins ════════════════════════════════════════════════════════
-
-def _set_mode(h, mode):
-    conn = MagicMock()
-    conn.user = SimpleNamespace(is_admin=True)
-    _run(WS.ws_settings_set(h, conn, {"id": 1, "data_mode": mode}))
-    conn.send_error.assert_not_called()
-
-
-def test_choosing_a_mode_first_is_never_overridden():
-    h = _report_hass()
-    st = h.data[DOMAIN][DATA_SETTINGS]
-    st.data["onboarding"] = {"setup_ts": time.time(), "live_first": "pending"}
-    _set_mode(h, "sample")
-    assert st.data["data_mode"] == "sample"
-    assert st.data["onboarding"]["live_first"] == "chosen"
-    tasks = []
-    h.async_create_task = lambda c: tasks.append(c)
-    onb.note_snapshot(h, _snap(_RADIO))
-    for t in tasks:          # this house's other first steps may be saved; never the mode
-        _run(t)
-    assert st.data["data_mode"] == "sample" and st.data["onboarding"]["live_first"] == "chosen"
-
-
-def test_a_mode_set_after_the_switch_leaves_the_record_alone():
-    h = _report_hass()
-    st = h.data[DOMAIN][DATA_SETTINGS]
-    st.data["onboarding"] = {"setup_ts": 1.0, "live_first": "switched"}
-    _set_mode(h, "sample")
-    assert st.data["data_mode"] == "sample" and st.data["onboarding"]["live_first"] == "switched"
-
-
-def test_an_install_from_before_choosing_a_mode_gets_no_record():
-    h = _report_hass()
-    st = h.data[DOMAIN][DATA_SETTINGS]
-    st.data.pop("onboarding", None)
-    _set_mode(h, "live")
-    assert st.data["data_mode"] == "live" and "onboarding" not in st.data
 
 
 # ═══ 4. after review ═════════════════════════════════════════════════════════

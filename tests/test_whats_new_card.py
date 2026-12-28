@@ -8,6 +8,8 @@ The subtle rule is that it must be SEEDED rather than shown the first time the
 panel sees an install. With no stored version there is no way to tell a genuine
 update from a first-ever install, and telling somebody who has just installed
 PadSpan that it "updated to v0.38.0" is worse than saying nothing at all.
+
+The case that only a version-shaped string is stored is in tests/engine/test_ws_settings_set_rules_part2.py.
 """
 from __future__ import annotations
 
@@ -29,18 +31,6 @@ def test_the_seen_version_is_stored_and_settable() -> None:
         "and what stops a fresh install being told it updated")
     keys = {str(getattr(k, "schema", k)) for k in ws.ws_settings_set.ws_schema}
     assert "whatsnew_seen_version" in keys, "settings_set would refuse it at the transport layer"
-
-
-def test_only_a_version_shaped_string_is_stored() -> None:
-    """The panel writes this from its own build constant, so anything that is
-    not shaped like a version is a bug or a probe and must not be persisted."""
-    # Run (ws_settings_set), where this test looked for the regex in the source before (T0389).
-    from tests.settings_run import settings_set
-    ok = settings_set({"whatsnew_seen_version": "0.38.336"})
-    assert ok["error"] is None and ok["saved"]["whatsnew_seen_version"] == "0.38.336"
-    for probe in ("<script>", "0.38", "1.2.3; rm", ""):
-        got = settings_set({"whatsnew_seen_version": probe})
-        assert (got["saved"] or {}).get("whatsnew_seen_version") in (None, ""), (probe, got)
 
 
 def test_the_card_seeds_before_it_shows() -> None:

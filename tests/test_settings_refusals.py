@@ -17,6 +17,8 @@ Four rules, each held here in plain cases:
 
 Each message goes through the command's own schema first, as Home Assistant
 sends it, in the stand-in house of tests/golden_settings.py.
+
+Each case whose every assertion is on the engine's part is in tests/engine/test_ws_settings_set_refusals.py.
 """
 
 from __future__ import annotations
@@ -102,37 +104,12 @@ def test_a_finite_number_out_of_range_is_still_kept_within_it() -> None:
     assert send({"ai_credit_month_usd": ""})["written"] == [{"ai_credit_month_usd": 0}]
 
 
-def test_one_number_that_is_not_finite_refuses_the_whole_message() -> None:
-    got = send({"quiet_mode": True, "kalman_q": "nan"})
-    assert changed_nothing(got) and got["data"]["quiet_mode"] is False
-
-
-@pytest.mark.parametrize("value", ["nan", "inf", "-inf"])
-def test_a_receivers_signal_adjustment_that_is_not_finite_is_refused(value: str) -> None:
-    got = send({"scanner_offsets": {"AA:00:00:00:00:01": 3, "AA:00:00:00:00:02": value}})
-    assert changed_nothing(got) and got["error"][0] == "invalid"
-
-
 # ── B: the wrong kind of thing in a list or dict ─────────────────────────────
-
-@pytest.mark.parametrize("inside", [{"x": 1}, ["devices"], None, 5])
-def test_extra_tabs_that_are_not_names_are_refused_with_an_error(inside: Any) -> None:
-    got = send({"advanced_extra_tabs": ["devices", inside]})
-    assert changed_nothing(got) and got["error"][0] == "invalid_format"
-
 
 def test_extra_tabs_keep_the_names_of_real_tabs() -> None:
     assert send({"advanced_extra_tabs": ["devices", "qa", "not_a_tab"]})["written"] == [
         {"advanced_extra_tabs": ["devices", "qa"]}]
     assert send({"advanced_extra_tabs": []})["written"] == [{"advanced_extra_tabs": []}]
-
-
-@pytest.mark.parametrize("value", [None, "loud", "", [1], {"dB": 3}])
-def test_a_receivers_signal_adjustment_that_is_no_number_is_refused_with_an_error(value: Any) -> None:
-    got = send({"scanner_offsets": {"AA:00:00:00:00:01": 3, "AA:00:00:00:00:02": value}},
-               start={"scanner_offsets": {"AA:00:00:00:00:01": 1.0}})
-    assert changed_nothing(got) and got["error"][0] == "invalid"
-    assert got["data"]["scanner_offsets"] == {"AA:00:00:00:00:01": 1.0}
 
 
 def test_a_receivers_signal_adjustment_is_kept_as_a_number() -> None:
@@ -209,40 +186,6 @@ def test_an_accepted_message_acts_in_the_order_of_its_keys_then_saves() -> None:
 
 # ── D: lists and maps of names keep names only ───────────────────────────────
 
-_MIXED = ["  map_1  ", "  ", "", 5, None, ["x"], {"y": 1}, "map_2"]
-
-
-@pytest.mark.parametrize("key", ["hidden_map_ids", "lights_hidden", "beacon_tune_disabled",
-                                 "distance_stationary_devices"])
-def test_a_list_of_names_keeps_the_names_only(key: str) -> None:
-    assert send({key: _MIXED})["written"] == [{key: ["map_1", "map_2"]}]
-
-
-def test_followed_objects_are_names_only_in_capitals() -> None:
-    got = send({"followed_addrs": [" c0:ff:ee:00:00:01 ", "  ", "", 5, None, ["x"], "device_tracker.phone"]})
-    assert got["written"] == [{"followed_addrs": [_PHONE, "DEVICE_TRACKER.PHONE"]}]
-
-
-@pytest.mark.parametrize("key", ["espresense_room_map", "beacon_group_overrides"])
-def test_a_map_of_names_keeps_the_names_only(key: str) -> None:
-    got = send({key: {"kitchen": "Kitchen", "none": None, "list": [1], "number": 5, "dict": {"c": 1},
-                      "blank": "  ", "": "no name", " hall ": " Hall "}})
-    assert got["written"] == [{key: {"kitchen": "Kitchen", "hall": "Hall"}}]
-
-
-def test_what_the_panel_sends_for_these_keys_is_kept_as_sent() -> None:
-    """views/manage.js (beacon tuning, group overrides), views/traceback.js
-    (stationary references), views/maps.js and lights_panel.js (hidden maps
-    and lights): ids and keys as text."""
-    sends = {"beacon_tune_disabled": ["C0FFEE000004", "ibeacon:0a1b2c3d:1:2"],
-             "beacon_group_overrides": {"C0FFEE000004": "solo:C0FFEE000004"},
-             "distance_stationary_devices": [_PHONE, "IRK:0a1b2c3d4e"],
-             "hidden_map_ids": ["map_1", "map_2"],
-             "lights_hidden": ["light.kitchen", "switch.pump"],
-             "advanced_extra_tabs": ["devices", "bluetooth", "presence", "monitor", "qa", "sandbox"]}
-    assert send(sends)["written"] == [sends]
-
-
 @pytest.mark.parametrize(("typed", "stored"), [
     ("http://espresense:8267", "http://espresense:8267"),
     (" http://espresense.local:8267/ ", "http://espresense.local:8267"),
@@ -262,15 +205,6 @@ def test_any_other_address_is_refused_and_the_old_one_stays(typed: str) -> None:
     got = send({"espresense_companion_url": typed}, start={"espresense_companion_url": "http://old:1"})
     assert changed_nothing(got) and got["error"][0] == "invalid_format"
     assert got["data"]["espresense_companion_url"] == "http://old:1"
-
-
-def test_the_command_checks_every_value_for_one_before_it_reads_any_key():
-    """Run (ws_settings_set), where this test compared two positions in its source before (T0389): a number that
-    cannot be stored, inside any value, refuses the whole message, and the good key beside it is not saved."""
-    from tests.settings_run import settings_set
-    got = settings_set({"wall_screen_in": 11, "lights_hidden": ["light.a", float("nan")]})
-    assert got["error"] and got["error"][0] == "invalid" and "lights_hidden" in got["error"][1], got["error"]
-    assert got["saved"] is None, "a refused message saved something"
 
 
 # ── E: a setting with a few fixed choices takes those only ────────────────────
@@ -305,22 +239,9 @@ def test_an_unknown_choice_is_refused_in_words_and_the_old_one_stays(key: str, t
     assert got["data"][key] == start
 
 
-@pytest.mark.parametrize("key", ["data_mode", "positioning_algorithm"])
-def test_no_choice_at_all_is_refused_too(key: str) -> None:
-    _choices, start, _other = _CHOICES[key]
-    got = send({key: "  "}, start={key: start})
-    assert changed_nothing(got) and got["data"][key] == start
-
-
 def test_an_empty_tier_override_clears_it() -> None:
     got = send({"license_tier_override": ""}, start={"license_tier_override": "free"})
     assert got["error"] is None and got["data"]["license_tier_override"] == ""
-
-
-def test_an_unknown_style_falls_back_to_classic_as_documented() -> None:
-    for typed, stored in (("2025", "2025"), (" Classic ", "classic"), ("no such word", "classic"), ("", "classic")):
-        got = send({"ui_skin": typed}, start={"ui_skin": "2025"})
-        assert got["error"] is None and got["data"]["ui_skin"] == stored, typed
 
 
 def test_the_panel_sends_only_known_choices() -> None:
@@ -353,12 +274,3 @@ def test_settings_nothing_reads_are_refused_and_a_stored_one_is_kept(key: str, v
     assert key not in RETIRED_SETTINGS, "a stored value is left alone, not dropped on load"
     got = send({"light_theme": True}, start={key: value})
     assert got["error"] is None and got["data"][key] == value
-
-
-@pytest.mark.parametrize("key, sent, kept", [
-    ("occupancy_multiplier", 2.5, 2.5), ("occupancy_multiplier", 99, 10.0), ("occupancy_multiplier", 0, 0.5),
-    ("occupancy_dwell_min", 5, 5.0), ("occupancy_dwell_min", 600, 60.0), ("occupancy_dwell_min", -3, 0.0),
-])
-def test_the_occupancy_pair_is_taken_within_its_range(key: str, sent: float, kept: float) -> None:
-    got = send({key: sent})
-    assert got["error"] is None and got["data"][key] == kept, got["error"]

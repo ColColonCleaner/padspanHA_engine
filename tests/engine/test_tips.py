@@ -29,3 +29,18 @@ def test_the_state_is_cleaned_and_bounded() -> None:
     assert len(every["seen"]) == len(every["dismissed"]) == len(every["used"]) == len(tips.IDS), "never past the catalogue"
     assert tips.clean_rank(["audio", "audio", "nope", 3, "edgecut"]) == ["audio", "edgecut"]
     assert tips.clean_rank("audio") == [] and tips.clean_rank(None) == []
+
+
+def test_the_state_only_grows() -> None:
+    """Ported. tests/test_tips.py, test_the_state_only_grows, the cases of merge_state. The line of the settings
+    command that calls it is held in tests/engine/test_ws_settings_set_rules_part2.py."""
+    kept = {"seen": {"audio": NOW - 10 * 86400, "heatmap": NOW - 86400}, "dismissed": ["edgecut"], "used": ["themes"],
+            "last_shown": NOW - 86400}
+    stale = {"seen": {"audio": NOW - 9 * 86400}, "last_shown": NOW - 9 * 86400}
+    got = tips.merge_state(kept, stale, NOW)
+    assert got == {"seen": {"audio": int(NOW - 10 * 86400), "heatmap": int(NOW - 86400)}, "dismissed": ["edgecut"],
+                   "used": ["themes"], "last_shown": int(NOW - 86400)}, "each seen at its earliest; nothing taken away"
+    assert tips.merge_state(kept, {}, NOW) == tips.merge_state(kept, None, NOW) == tips.clean_state(kept, NOW), "{} wipes nothing"
+    newer = tips.merge_state(kept, {"seen": {"showcase": NOW - 5}, "used": ["audio"], "dismissed": ["nope"]}, NOW)
+    assert newer["seen"]["showcase"] == int(NOW - 5) and newer["used"] == ["audio", "themes"] and newer["last_shown"] == int(NOW - 5)
+    assert newer["dismissed"] == ["edgecut"], "catalogue ids only"

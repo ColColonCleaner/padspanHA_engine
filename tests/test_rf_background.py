@@ -17,25 +17,23 @@ answers, whatever the setting.
 
 The case of what the screen copy says of the forest (snapshot_builder.screen_copy) is in
 tests/engine/test_rf_background.py. The cases of the retrain button and of Compute, the commands
-`calibration_retrain_rf` and `calibration_compute_model`, are in tests/engine/test_ws_calibration.py.
+`calibration_retrain_rf` and `calibration_compute_model`, are in tests/engine/test_ws_calibration.py. The cases of
+the settings command's switch to "rf" and of an excluded receiver are in tests/engine/test_ws_settings_set_rules.py.
 """
 
 from __future__ import annotations
 
 import asyncio
-import copy
 import logging
 import math
 import time
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
-from custom_components.padspan_ha import ws_settings as WS
 from custom_components.padspan_ha.calibration_store import CalibrationStore, train_in_executor
 from custom_components.padspan_ha.const import DATA_CALIBRATION, DATA_SETTINGS, DOMAIN
 from custom_components.padspan_ha.presence_coordinator import PresenceCoordinator
 from custom_components.padspan_ha.random_forest import RandomForestLocator
-from custom_components.padspan_ha.settings_store import DEFAULT_SETTINGS, SettingsStore
 
 _SCANNERS = {"sc_a": (0.0, 0.0), "sc_b": (8.0, 0.0), "sc_c": (4.0, 6.0)}
 
@@ -98,56 +96,6 @@ def _store(house: _House, n_points: int = 0) -> CalibrationStore:
         store.data["points"].append(store._clean_point(_point(i)))
     house.data[DOMAIN][DATA_CALIBRATION] = store
     return store
-
-
-# ── Switching the setting ────────────────────────────────────────────────────
-
-def _settings_house(algorithm: str, n_points: int) -> tuple[_House, SettingsStore, CalibrationStore]:
-    house = _House(algorithm)
-    st = SettingsStore.__new__(SettingsStore)
-    st.data = {**copy.deepcopy(DEFAULT_SETTINGS), "positioning_algorithm": algorithm}
-    st.hass = house
-    st.store = SimpleNamespace(async_save=AsyncMock())
-    house.data[DOMAIN][DATA_SETTINGS] = st
-    house.async_create_task = lambda coro, *a, **kw: house.async_create_background_task(coro, "task")
-    cal = _store(house, n_points)
-    return house, st, cal
-
-
-def _admin():
-    return SimpleNamespace(user=SimpleNamespace(is_admin=True, name="Admin", id="u1"), refresh_token_id="t1",
-                           send_error=MagicMock(), send_result=MagicMock())
-
-
-async def test_switching_to_rf_trains_with_the_new_setting() -> None:
-    house, st, cal = _settings_house("knn", 6)
-    with patch.object(WS, "_invalidate_snapshot_cache", lambda h: None):
-        await WS.ws_settings_set(house, _admin(), {"id": 1, "type": "padspan_ha/settings_set",
-                                                   "positioning_algorithm": "rf"})
-    assert st.data["positioning_algorithm"] == "rf"
-    await house.settle()
-    assert len(house.trainings) == 1 and cal.rf_trained and cal.rf_state == "ready"
-
-
-async def test_switching_to_knn_or_saving_other_settings_trains_nothing() -> None:
-    house, st, cal = _settings_house("knn", 6)
-    with patch.object(WS, "_invalidate_snapshot_cache", lambda h: None):
-        for msg in ({"positioning_algorithm": "knn"}, {"excluded_scanners": ["sc_c"]}):
-            await WS.ws_settings_set(house, _admin(), {"id": 1, "type": "padspan_ha/settings_set", **msg})
-    await house.settle()
-    assert house.trainings == [] and cal.rf_stale
-
-
-async def test_excluding_a_scanner_with_rf_retrains_without_it() -> None:
-    house, st, cal = _settings_house("rf", 6)
-    cal.rf_train_if_used()
-    await house.settle()
-    assert "sc_c" in cal._rf._sources
-    with patch.object(WS, "_invalidate_snapshot_cache", lambda h: None):
-        await WS.ws_settings_set(house, _admin(), {"id": 1, "type": "padspan_ha/settings_set",
-                                                   "excluded_scanners": ["sc_c"]})
-    await house.settle()
-    assert len(house.trainings) == 2 and "sc_c" not in cal._rf._sources
 
 
 # ── Asked for: the retrain button and Compute ────────────────────────────────

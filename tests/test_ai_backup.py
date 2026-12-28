@@ -15,6 +15,8 @@ Held here (ws_house3d_photo.ask_ai and unreachable()):
   failure: no switch;
 - the setting: an ai_task.* that is not the main one, an administrator's,
   none by default; the report: two counters and a yes-only feature word.
+
+The cases of the saved backup and of a main one saved alone are in tests/engine/test_ws_settings_set_live_aboard.py.
 """
 
 from __future__ import annotations
@@ -363,24 +365,6 @@ def _set(h, admin=True, **kw):
     conn.user = MagicMock(is_admin=admin)
     _run(WS.ws_settings_set(h, conn, {"id": 1, **kw}))
     return conn, h.data[DOMAIN][DATA_SETTINGS].data
-
-
-def test_an_admin_saves_the_backup_and_the_main_cant_be_its_own_backup():
-    h = _house()
-    conn, data = _set(h, atlas_3d_ai_task_entity="ai_task.mac", atlas_3d_ai_task_backup_entity="ai_task.server")
-    assert not conn.send_error.called and data["atlas_3d_ai_task_backup_entity"] == "ai_task.server"
-    conn, data = _set(h, atlas_3d_ai_task_backup_entity="ai_task.mac")
-    assert data["atlas_3d_ai_task_backup_entity"] == "", "the main one is no backup"
-    _set(h, atlas_3d_ai_task_backup_entity="ai_task.server")
-    conn, data = _set(h, atlas_3d_ai_task_entity="ai_task.server")
-    assert data["atlas_3d_ai_task_entity"] == "ai_task.server" and data["atlas_3d_ai_task_backup_entity"] == ""
-
-
-def test_changing_the_main_leaves_an_unset_backup_unwritten():
-    """Existing users: saving the main one adds no backup key."""
-    h = _house()
-    conn, data = _set(h, atlas_3d_ai_task_entity="ai_task.mac")
-    assert data["atlas_3d_ai_task_entity"] == "ai_task.mac" and "atlas_3d_ai_task_backup_entity" not in data
 
 
 def test_only_an_admin_chooses_the_backup():

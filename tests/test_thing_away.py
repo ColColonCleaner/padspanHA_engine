@@ -14,6 +14,9 @@ The option is off (0) unless a home turns it on: every labelled device no
 person is linked to would count as a thing, a phone nobody linked and a car's
 tag included. Off, every device goes away after the away timeout, as before.
 `last_room` is there either way, and the entities never go unavailable.
+
+The case of hours that are not a finite number, refused by the settings command, is in
+tests/engine/test_ws_settings_set_rules.py.
 """
 
 from __future__ import annotations
@@ -44,7 +47,6 @@ from custom_components.padspan_ha.settings_store import DEFAULT_SETTINGS
 from tests.test_house3d_store import _house, _run
 from tests.test_poll_level import ble_object, make_coordinator, run_poll, snapshot
 from tests.test_poll_room_and_presence_fixes import POLL_S, TAG, _House
-from tests.test_settings_refusals import changed_nothing, send
 
 ROOT = Path(__file__).resolve().parents[1]
 K = "ble:AA:BB:CC:DD:EE:01"
@@ -109,15 +111,6 @@ def test_settings_set_takes_it_clamped():
         _run(WS.ws_settings_set(h, conn, {"id": 1, "thing_away_timeout_h": typed}))
         assert not conn.send_error.called, typed
         assert h.data[DOMAIN][DATA_SETTINGS].data["thing_away_timeout_h"] == kept, typed
-
-
-@pytest.mark.parametrize("text", ["nan", "inf", "-inf"])
-def test_settings_set_refuses_hours_that_are_not_a_finite_number(text):
-    """As every numeric setting: refused by name, and nothing is stored."""
-    assert "thing_away_timeout_h" in WS._NUMBER_KEYS
-    got = send({"thing_away_timeout_h": text}, start=ON)
-    assert got["error"] == ["invalid", "thing_away_timeout_h must be a finite number"]
-    assert changed_nothing(got) and got["data"]["thing_away_timeout_h"] == 6
 
 
 # ── off, as every home starts: exactly as before ─────────────────────────────
