@@ -121,6 +121,10 @@ def test_a_disabled_entity_and_a_child_device_count_as_in_home_assistant(engine)
     assert engine.entities.async_get("light.den_lamp").disabled_by is None
     assert [d.id for d in ha_views.device_registry.async_entries_for_area(engine.devices, "den")] == ["dev-lamp", "dev-child"]
     assert engine.devices.async_get("dev-child").area_id is None
+    # A device carries Home Assistant's word for who disabled it, and an enabled device carries none.
+    engine.devices.replace(DEVICES + [{"id": "dev-off", "name": "Spare plug", "area_id": "den", "disabled_by": "user"}])
+    assert engine.devices.async_get("dev-off").disabled_by == "user"
+    assert engine.devices.async_get("dev-lamp").disabled_by is None
 
 
 def test_an_input_message_reaches_its_view_and_each_view_reads_the_contracts_keys(engine) -> None:

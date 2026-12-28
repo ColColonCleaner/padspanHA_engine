@@ -166,7 +166,7 @@ class DeviceEntry:
     """The attributes of a device of Home Assistant's registry that the legacy rules read."""
 
     __slots__ = ("id", "name", "name_by_user", "area_id", "effective_area_id", "identifiers", "connections", "via_device_id",
-                 "manufacturer", "model", "sw_version", "hw_version", "config_entries", "config_entry_id")
+                 "manufacturer", "model", "sw_version", "hw_version", "config_entries", "config_entry_id", "disabled_by")
 
     def __init__(self, data: dict[str, Any]) -> None:
         self.id = str(data.get("id") or "")
@@ -187,6 +187,9 @@ class DeviceEntry:
         # Home Assistant 2026.9 and newer give a device one config entry of its own. util.ha_device_config_entries
         # reads it first, so it is a text only where the bridge sent one.
         self.config_entry_id = data.get("config_entry_id")
+        # The word of Home Assistant's DeviceEntryDisabler, or None for an enabled device. The starter house counts
+        # the enabled devices of an area.
+        self.disabled_by = data.get("disabled_by") or None
 
 
 class Devices:

@@ -347,9 +347,10 @@ AREA_KEYS = ("id", "name", "floor_id")
 FLOOR_KEYS = ("floor_id", "name", "level")
 STATE_KEYS = ("entity_id", "state", "attributes", "last_changed", "last_updated")
 # `identifiers` and `connections` are lists of pairs of texts. `effective_area_id` is the area that a child device
-# takes from its parent, which Home Assistant's device_registry.async_get_effective_area_id gives.
+# takes from its parent, which Home Assistant's device_registry.async_get_effective_area_id gives. `disabled_by` is
+# the word of Home Assistant's DeviceEntryDisabler, or null for an enabled device.
 DEVICE_KEYS = ("id", "name", "name_by_user", "area_id", "effective_area_id", "identifiers", "connections", "via_device_id",
-               "manufacturer", "model", "sw_version", "hw_version", "config_entries", "config_entry_id")
+               "manufacturer", "model", "sw_version", "hw_version", "config_entries", "config_entry_id", "disabled_by")
 # `disabled_by` is the word of Home Assistant's RegistryEntryDisabler, or null for an enabled entity.
 ENTITY_KEYS = ("entity_id", "device_id", "area_id", "platform", "config_entry_id", "unique_id", "disabled_by")
 # The keys of the input of the kind `receivers`: the list of Home Assistant's scanners, whether the bridge holds Home
