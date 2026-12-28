@@ -7,6 +7,9 @@ the upload's hand measurement, end to end on the real stores; one typed with a
 unit is read as typed either way; the scale saved is right in metres both
 ways. The panel side (the one formatter and every screen it reaches) is
 tests/js/units_feet.mjs, run here.
+
+The cases of the upload's hand measurement in metres and of a length that is not one are in
+tests/engine/test_ws_maps_scale_measure.py, because the command maps_scale_measure is the engine's.
 """
 from __future__ import annotations
 
@@ -19,7 +22,6 @@ import pytest
 
 from custom_components.padspan_ha import plan_geom as G
 from custom_components.padspan_ha import telemetry as T
-from custom_components.padspan_ha import ws_maps as WM
 from custom_components.padspan_ha import ws_plan_ai as WP
 from custom_components.padspan_ha import ws_settings as WS
 from custom_components.padspan_ha.const import DATA_SETTINGS, DOMAIN
@@ -52,17 +54,6 @@ def _house(monkeypatch, tmp_path, disk, feet):  # noqa: F811
 
 # Half the 1000 px picture's width: 5 m, typed as 16.4042 (feet) with the switch on, as 5 with it off.
 _ENDS = {"p1": [0.1, 0.5], "p2": [0.6, 0.5]}
-
-
-@pytest.mark.parametrize(("feet", "text"), [(True, "16.4042"), (False, "5"), (True, "5 m"), (False, "16' 4 27/32\"")])
-def test_the_upload_nudge_reads_and_saves_in_metres(monkeypatch, tmp_path, disk, feet, text):  # noqa: F811
-    h, conn, mdl, ms = _house(monkeypatch, tmp_path, disk, feet)
-    pv = _call(WM.ws_maps_scale_measure, h, conn, map_id="n1", measures=[{**_ENDS, "text": text}])
-    assert pv["metres"][0] == pytest.approx(5.0, abs=1e-3) and pv["across_m"] == pytest.approx(10.0, abs=1e-3)
-    assert pv["assumed"] == [("feet" if feet else "metres") if text in ("16.4042", "5") else None]
-    out = _call(WM.ws_maps_scale_measure, h, conn, map_id="n1", measures=[{**_ENDS, "text": text}], save=True)
-    t = mdl.map_transform("n1")
-    assert out["ok"] is True and t["scale_x_m"] == pytest.approx(10.0, abs=1e-3) and t["reference_measurements"][0]["distance_m"] == pytest.approx(5.0, abs=1e-3)
 
 
 @pytest.mark.parametrize(("feet", "text"), [(True, "16.4042"), (False, "5")])
@@ -132,15 +123,6 @@ def test_a_corrected_number_is_banded_as_the_save_read_it(monkeypatch):
     assert got[0] == got[2] == "plan_build_scale_check:corrected"
     assert got[1] == f"plan_build_scale_fix:{A._scale_band(0.0)}"   # noqa: SLF001  (12 typed in feet IS Claude's 12 ft)
     assert got[3] != got[1]                                      # 12 m against Claude's 12 ft: banded far off
-
-
-def test_a_length_that_isnt_one_is_said_in_the_persons_units(monkeypatch, tmp_path, disk):  # noqa: F811
-    h, conn, mdl, ms = _house(monkeypatch, tmp_path, disk, True)
-    pv = _call(WM.ws_maps_scale_measure, h, conn, map_id="n1", measures=[{"text": "lots"}])
-    assert pv["invalid"] == "Type a length such as 13' 9\", 13.5 or 4.2 m."
-    h.data[DOMAIN][DATA_SETTINGS].data["units_feet"] = False
-    pv = _call(WM.ws_maps_scale_measure, h, conn, map_id="n1", measures=[{"text": "lots"}])
-    assert pv["invalid"] == "Type a length such as 4.2 m, 420 cm or 13' 9\"."
 
 
 @pytest.mark.skipif(_NODE is None, reason="node is not installed")

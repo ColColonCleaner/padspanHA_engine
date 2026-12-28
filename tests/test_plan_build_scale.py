@@ -11,6 +11,9 @@ the real one. No house's plans or data are in the repo.
 The writer and the command fabric_map_transform_set are the engine's now (the engine package's ws_fabric.py). The two
 cases of the command's own rules, its one writer and a corrupt stored record, are in
 tests/engine/test_ws_fabric_placement.py.
+
+The case of the words that a person reads is in tests/engine/test_plan_build_scale.py, because the scale words of
+plan_ai_write.py are the engine's.
 """
 from __future__ import annotations
 
@@ -368,12 +371,6 @@ def test_the_scale_counts_are_closed_shareable_and_named():
         assert T.event_allowed(e)
         T.assert_shareable({"usage": {e: 1}})
     assert not T.event_allowed("plan_build_scale:Kitchen")
-
-
-def test_the_words_a_person_reads_say_no_inside_words():
-    banned = re.compile(r"\b(anchor|refile|fabric|gauge|transform|placement|proposal)", re.I)
-    for code, text in C.SCALE_WORDS.items():
-        assert not banned.search(text), code
 
 
 # ═══ the review's findings (2026-11-10): what the undo's check sees, and when ══

@@ -5,6 +5,12 @@
 """The commands of the floor-plan pictures: the engine's part of the legacy module `ws_maps.py`.
 
 - maps_upload: a new plan from a picture. One Outside plan at most.
+- maps_scale_measure: what one or two hand lengths make of a plan, or with `save` the plan's first scale from them,
+  written as Mapping → Edit → Measure writes one (ws_fabric.async_write_measured_transform).
+- maps_blank_create: a blank floor of a typed width and depth, to scale by construction. async_add_blank_floor holds
+  its write, which the starter house makes too.
+- maps_starter_house: one box room for each area of Home Assistant, on a blank floor for each indoor floor that has
+  no plan and no room yet (starter_house.py).
 - maps_scale_nudge_end: "Later" on "Set this plan's scale now", for good.
 - maps_update: a plan's pins, beacons, rooms, calibration, stack, notes and floor. Saved beacons go into the
   solver's calibration at once, and a removed beacon's state goes from the solver.
@@ -17,8 +23,8 @@
 
 Each handler is the body of the legacy websocket handler of the same command (commands.py). The legacy file keeps
 what the bridge needs: each command's schema and its access rule. It also keeps maps_list and maps_image_urls, which
-sign the picture links with the bridge's map_image_view, and maps_scale_measure, maps_blank_create,
-maps_scan_create and maps_starter_house, which read names that the engine package does not hold yet.
+sign the picture links with the bridge's map_image_view, and maps_scan_create, which reads names that the engine
+package does not hold yet.
 """
 from __future__ import annotations
 
@@ -26,10 +32,13 @@ import logging
 from typing import Any
 
 from .command_registry import CommandError, command, field_of
-from .const import (DATA_CALIBRATION, DATA_MAPS, DATA_MODEL, DATA_SETTINGS, DATA_TRACEBACK, DEFAULT_FLOOR_ID, DOMAIN,
-                    NOT_LOADED_MESSAGE, OUTSIDE_FLOOR_ID)
+from .const import (DATA_CALIBRATION, DATA_FABRIC, DATA_MAPS, DATA_MODEL, DATA_SETTINGS, DATA_TRACEBACK, DEFAULT_FLOOR_ID,
+                    DOMAIN, NOT_LOADED_MESSAGE, OUTSIDE_FLOOR_ID)
 from .context import Engine
+from .presence_rules import is_outdoor_floor
 from .quiet_errors import note as _quiet_error
+import base64
+import time as _time
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -70,6 +79,87 @@ async def maps_upload(engine: Engine, msg: dict[str, Any]) -> dict[str, Any]:
         code = "upload_too_large" if "limit" in str(exc) else "invalid_image"
         raise CommandError(code, str(exc))
     return {"map": info}
+
+
+@command("padspan_ha/maps_scale_measure")
+async def maps_scale_measure(engine: Engine, msg: dict[str, Any]) -> dict[str, Any]:
+    """What the lengths make of the plan (writes nothing), or with `save` the
+    plan's scale from them. A save that can't go is an ok: false answer with
+    its plain words; nothing was written."""
+    from . import plan_ai_write as C  # noqa: PLC0415
+    from .ws_fabric import async_write_measured_transform  # noqa: PLC0415
+    ms = engine.data.get(DOMAIN, {}).get(DATA_MAPS)
+    m = ms.get_map(field_of(msg, "map_id", str)) if ms else None
+    if not m:
+        raise CommandError("not_found", "Map not found")
+    size = C._picture_size(m)  # noqa: SLF001
+    measures = msg.get("measures") or []
+    per_axis = m.get("kind") == "sketch" or bool(msg.get("not_to_scale"))
+    if not msg.get("save"):
+        return {"size": list(size) if size else None, **C.measures_preview(size, measures, C.feet_on(engine), per_axis)}
+    if size is None:
+        return {"ok": False, "code": "no_picture_size", "message": C.SCALE_WORDS["no_picture_size"]}
+    try:
+        # A FIRST scale only (a stale second tab must not re-scale a measured plan; Edit → Measure re-measures), as the
+        # rooms helper's save stops it (plan_ai_write.scale_stops), and never the outdoors'.
+        if is_outdoor_floor(m.get("floor_id")):
+            raise C.Refused("outdoor", C.SCALE_WORDS["outdoor"])
+        C.scale_stops(engine, field_of(msg, "map_id", str))
+        got = C.scale_from_measures(size, measures, None, _time.strftime("%Y-%m-%d", _time.gmtime()), C.feet_on(engine), per_axis)
+    except C.Refused as err:
+        return {"ok": False, "code": err.code, "message": err.message}
+    if msg.get("not_to_scale") and got["per_axis"]:
+        await ms.async_set_kind(field_of(msg, "map_id", str), "sketch")
+    # Measure's own rule: the plan's floor as it is (a first measurement of a plan with none: the main floor).
+    stored = await async_write_measured_transform(engine, field_of(msg, "map_id", str), {**got["transform"], "floor_id": m.get("floor_id") or DEFAULT_FLOOR_ID})
+    return {"ok": True, "map_id": field_of(msg, "map_id", str), "scale_x_m": stored.get("scale_x_m"),
+            "scale_y_m": stored.get("scale_y_m"), "lengths": len(measures), **({"per_axis": True} if got["per_axis"] else {})}
+
+
+@command("padspan_ha/maps_blank_create")
+async def maps_blank_create(engine: Engine, msg: dict[str, Any]) -> dict[str, Any]:
+    """{ok, map} or {ok: false, message}: nothing is written unless both lengths read."""
+    from . import plan_ai_write as C  # noqa: PLC0415
+    from . import plan_geom as G  # noqa: PLC0415
+    from .maps_store import BLANK_MAX_M, BLANK_MIN_M  # noqa: PLC0415
+    ms = engine.data.get(DOMAIN, {}).get(DATA_MAPS)
+    if not ms:
+        raise CommandError("no_maps_store", NOT_LOADED_MESSAGE)
+    floor_id = msg.get("floor_id") or DEFAULT_FLOOR_ID
+    feet = C.feet_on(engine)
+    across, down = G.parse_length(field_of(msg, "across", str), feet=feet), G.parse_length(field_of(msg, "down", str), feet=feet)
+    if is_outdoor_floor(floor_id):
+        return {"ok": False, "code": "outdoor", "message": BLANK_WORDS["outdoor"]}
+    if across is None or down is None or not (BLANK_MIN_M <= across <= BLANK_MAX_M and BLANK_MIN_M <= down <= BLANK_MAX_M):
+        return {"ok": False, "code": "size", "message": BLANK_WORDS["size"]}
+    info = await async_add_blank_floor(engine, ms, msg["name"].strip() or "Blank floor", floor_id, across, down)
+    return {"ok": True, "map": info}
+
+
+@command("padspan_ha/maps_starter_house")
+async def maps_starter_house(engine: Engine, msg: dict[str, Any]) -> dict[str, Any]:
+    """{ok, floors, skipped, no_floor, choices} (and, made: maps, rooms); {ok: false, code: "nothing"} when there is
+    nothing to make. The rooms' words are the panel's (codes only here)."""
+    from . import starter_house as S  # noqa: PLC0415
+    from .maps_store import BLANK_MAX_M  # noqa: PLC0415
+    dom = engine.data.get(DOMAIN, {})
+    if not dom.get(DATA_MAPS) or not dom.get(DATA_MODEL) or not dom.get(DATA_FABRIC):
+        raise CommandError("not_ready", NOT_LOADED_MESSAGE)
+    f = S.facts(engine)
+    got = S.plan(f["floors"], f["areas"], f["devices"], f["taken"], f["drawn"], only=msg.get("floor_id"),
+                 no_floor_to=msg.get("no_floor_to"), max_m=BLANK_MAX_M)
+    if not got["floors"]:
+        return {"ok": False, "code": "nothing", **got}
+    if msg.get("dry_run"):
+        return {"ok": True, "dry_run": True, **got}
+    made = await S.async_make(engine, got, (msg.get("label") or "").strip() or "rough start")
+    from .report import bump, rooms_band  # noqa: PLC0415
+    if made["rooms"]:
+        bump(engine, "starter_house:made")
+        bump(engine, f"starter_house:rooms_{rooms_band(len(made['rooms']))}")
+        if any(r in made["rooms"] for r in got["no_floor"]["rooms"]):
+            bump(engine, "starter_house:no_floor")
+    return {**got, **made, "ok": bool(made["rooms"]), **({} if made["rooms"] else {"code": "nothing"})}
 
 
 @command("padspan_ha/maps_scale_nudge_end")
@@ -713,3 +803,28 @@ async def maps_fit_suggest(engine: Engine, msg: dict[str, Any]) -> dict[str, Any
         _quiet_error("ws_maps:fit_suggest")
         _LOGGER.debug("PadSpan: no fit suggested", exc_info=True)
     return {"fit": fit}
+
+
+# No plan picture at all (views/rough_plan.js, 2026-11-16): a blank floor of the size the person types, to scale by
+# construction, saved as any plan is and measured as Measure measures one (its whole width, the length typed).
+BLANK_WORDS: dict[str, str] = {
+    "size": "Type the floor's width and depth, each between 2 and 200 metres (or in feet): for example 12 m and 9 m.",
+    "outdoor": "A blank floor is for a floor of the house, not the outdoors.",
+}
+
+
+async def async_add_blank_floor(engine: Engine, ms: Any, name: str, floor_id: str, across: float, down: float,
+                                *, starter: dict | None = None) -> dict:
+    """THE blank floor's write, shared: "Start from a blank floor" (above) and the starter house (starter_house.py).
+    The picture (maps_store.blank_plan_png), the plan (kind "blank"; `starter`: the starter house's, a rough start),
+    and its scale, measured as Measure measures one: its whole width, the length given. Returns the plan."""
+    from .maps_store import blank_plan_png  # noqa: PLC0415
+    from .ws_fabric import async_write_measured_transform  # noqa: PLC0415
+    png, w, h = await engine.async_add_executor_job(blank_plan_png, across, down)
+    info = await ms.async_add_map(name, "blank-floor.png", "image/png", w, h,
+                                  base64.b64encode(png).decode("ascii"), floor_id, kind="blank", starter=starter)
+    ref = {"p1": [0.0, 0.5], "p2": [1.0, 0.5], "distance_m": round(across, 4), "px_per_meter": round(w / across * 100) / 100,
+           "angle_deg": 0, "date": _time.strftime("%Y-%m-%d", _time.gmtime()), "source": "blank"}
+    await async_write_measured_transform(engine, info["id"], {"scale_x_m": round(across, 4), "scale_y_m": round(down, 4),
+                                                             "reference_measurements": [ref], "floor_id": floor_id})
+    return info

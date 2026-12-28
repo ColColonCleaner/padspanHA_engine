@@ -60,6 +60,11 @@ from .robot_fleet import ROBOT, robot_known
 from .util import AddressRefused
 from .vacuum_import import tag_address
 from .ws_common import _text_up_to, finite_float, id_text
+# The engine's part of this module (the engine package's ws_vacuum.py). Each name stays importable from here,
+# for this file's own code and for the bridge's other files.
+from .engine.padspan_engine.ws_vacuum import (  # noqa: F401
+    _floor_is_empty,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -83,16 +88,6 @@ FLOOR_NOT_EMPTY = ("This floor already has maps or rooms, and the robovac's room
                    "Untick \"Add its rooms\" to import the map picture only, then line it up in Mapping → Line up floors.")
 
 
-def _floor_is_empty(ms, fab, floor_id: str) -> bool:
-    """No map and no room on this floor yet. The import places the robot's
-    map at the world origin, unrotated, in the robot's own frame: on an empty
-    floor that frame IS the floor's, on one that already has plans the rooms
-    and the robot's spots would land metres from where they are."""
-    for m in (ms.data.get("maps") or []):
-        if isinstance(m, dict) and (m.get("floor_id") or DEFAULT_FLOOR_ID) == floor_id:
-            return False
-    floor = ((getattr(fab, "data", None) or {}).get("floors") or {}).get(floor_id) or {}
-    return not (floor.get("rooms") or {})
 
 
 def _status(vs: vi.VacuumStore) -> dict:

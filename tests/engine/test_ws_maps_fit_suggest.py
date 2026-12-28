@@ -5,7 +5,7 @@
 (ws_maps.py). It changes nothing.
 
 The first case came from the legacy file tests/test_plan_carry.py. The legacy house measured its plan "n1" with the
-bridge's command maps_scale_measure, which stays with the bridge. Its port gives "n1" the same placement, 10 m by 8 m,
+command maps_scale_measure. Its port gives "n1" the same placement, 10 m by 8 m,
 in the engine's model store, and it draws the floor below with the engine's fabric store, as the legacy case did.
 
 The second case came from the legacy file tests/test_robot_link.py. It reads the text of the handler's body, which

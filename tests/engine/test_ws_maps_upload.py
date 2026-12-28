@@ -9,7 +9,7 @@ which writes the picture into the engine's data folder.
 
 The other cases are new, and each docstring says so. The case of the kind "sketch" holds the assertions on maps_upload
 of the legacy case tests/test_scale_nudge.py::test_a_sketch_gets_each_direction_its_own_scale_a_proper_plan_never,
-which stays with the bridge because it also runs maps_scale_measure. Its picture is the same blank plan.
+whose other assertions are in tests/engine/test_ws_maps_scale_measure.py. Its picture is the same blank plan.
 """
 from __future__ import annotations
 

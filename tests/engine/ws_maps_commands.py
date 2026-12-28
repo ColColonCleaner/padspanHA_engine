@@ -18,9 +18,12 @@ from typing import Any
 from padspan_engine.context import Engine
 
 from tests.engine.ws_fabric_commands import (P, calibration, call, counting, fabric, house, make_house, maps,  # noqa: F401
-                                             model, opened, tier)
+                                             model, opened, saves, tier)
 
 UPLOAD = P + "maps_upload"
+SCALE_MEASURE = P + "maps_scale_measure"
+BLANK_CREATE = P + "maps_blank_create"
+STARTER_HOUSE = P + "maps_starter_house"
 NUDGE_END = P + "maps_scale_nudge_end"
 UPDATE = P + "maps_update"
 REPLACE = P + "maps_replace_image"
@@ -29,10 +32,9 @@ MIGRATE = P + "maps_delete_migrate"
 REVERT = P + "maps_revert_extend"
 FIT = P + "maps_fit_suggest"
 # The commands that the engine serves, in the legacy file's order.
-SERVED = (UPLOAD, NUDGE_END, UPDATE, REPLACE, DELETE, MIGRATE, REVERT, FIT)
+SERVED = (UPLOAD, SCALE_MEASURE, BLANK_CREATE, STARTER_HOUSE, NUDGE_END, UPDATE, REPLACE, DELETE, MIGRATE, REVERT, FIT)
 # The commands whose legacy handler keeps its own body: the bridge's for now.
-STAYING = (P + "maps_list", P + "maps_image_urls", P + "maps_scale_measure", P + "maps_blank_create",
-           P + "maps_starter_house", P + "maps_scan_create")
+STAYING = (P + "maps_list", P + "maps_image_urls", P + "maps_scan_create")
 
 # A PNG of one pixel, as base64: the legacy cases' picture of an upload.
 PNG_1PX = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="

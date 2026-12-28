@@ -11,10 +11,13 @@ nothing for non-admins, Sample or a wall screen, two lengths that disagree.
 
 The case of Later and of the upload's mark is in tests/engine/test_ws_maps_scale_nudge.py, because the commands
 maps_scale_nudge_end and maps_upload are the engine's.
+
+The cases of the preview, the save, a save that cannot go, the first-scale stops and a sketch are in
+tests/engine/test_ws_maps_scale_measure.py, and the case of a blank floor is in tests/engine/test_ws_maps_blank_create.py,
+because the commands maps_scale_measure and maps_blank_create are the engine's.
 """
 from __future__ import annotations
 
-import copy
 import importlib.util
 import json
 import re
@@ -56,41 +59,6 @@ def _house(monkeypatch, tmp_path, disk, **kw):  # noqa: F811
     return h, conn, mdl, ms, cal
 
 
-def test_the_preview_reads_the_lengths_and_writes_nothing(monkeypatch, tmp_path, disk):  # noqa: F811
-    h, conn, mdl, ms, cal = _house(monkeypatch, tmp_path, disk)
-    before = json.dumps([mdl.data, ms.data])
-    out = _call(WM.ws_maps_scale_measure, h, conn, map_id="n1", measures=[{"text": "12"}])
-    assert out["metres"] == [12.0] and out["assumed"] == ["metres"] and "across_m" not in out
-    out = _call(WM.ws_maps_scale_measure, h, conn, map_id="n1", measures=[dict(_ACROSS)])
-    assert out["across_m"] == 10.0 and out["down_m"] == 8.0 and out["odd"] is False and "differ_pct" not in out
-    out = _call(WM.ws_maps_scale_measure, h, conn, map_id="n1", measures=[dict(_ACROSS), dict(_DOWN)])
-    assert out["differ_pct"] == 0.0 and out["across_m"] == 10.0
-    out = _call(WM.ws_maps_scale_measure, h, conn, map_id="n1", measures=[dict(_ACROSS), dict(_DOWN_OFF)])
-    assert out["differ_pct"] == 22.2                                 # 100 and 80 px/m: 20 / 90
-    out = _call(WM.ws_maps_scale_measure, h, conn, map_id="n1", measures=[{"text": "lots"}])
-    assert out["invalid"].startswith("Type a length")
-    assert json.dumps([mdl.data, ms.data]) == before and not disk.writes
-
-
-def test_the_save_is_measures_own_write_a_hand_measurement(monkeypatch, tmp_path, disk):  # noqa: F811
-    h, conn, mdl, ms, cal = _house(monkeypatch, tmp_path, disk)
-    sent, real = [], F.async_write_measured_transform
-
-    async def spy(hass, map_id, transform):
-        sent.append((map_id, copy.deepcopy(transform)))
-        return await real(hass, map_id, transform)
-    monkeypatch.setattr(F, "async_write_measured_transform", spy)
-    out = _call(WM.ws_maps_scale_measure, h, conn, map_id="n1", measures=[dict(_ACROSS), dict(_DOWN)], save=True)
-    assert out == {"ok": True, "map_id": "n1", "scale_x_m": 10.0, "scale_y_m": 8.0, "lengths": 2}
-    (mid, t), = sent
-    refs = t["reference_measurements"]
-    # Measure's payload: the size, the plan's own floor, both lengths averaged; no helper source on them.
-    assert mid == "n1" and t["scale_x_m"] == 10.0 and t["scale_y_m"] == 8.0 and t["floor_id"] == "main" and len(refs) == 2
-    assert all("source" not in r for r in refs) and [r["distance_m"] for r in refs] == [5.0, 4.0]
-    assert all(r.get("source") not in F.HELPER_SCALE_SOURCES for r in mdl.map_transform("n1")["reference_measurements"])
-    assert "scale_nudge" not in ms.get_map("n1")                     # Save ended the nudge
-
-
 def test_the_save_is_never_the_helpers_to_take_back(monkeypatch, tmp_path, disk):  # noqa: F811
     from custom_components.padspan_ha import ws_plan_ai as WP
     h, conn, mdl, ms, cal = _house(monkeypatch, tmp_path, disk)
@@ -98,34 +66,6 @@ def test_the_save_is_never_the_helpers_to_take_back(monkeypatch, tmp_path, disk)
     assert not (_run(A.async_get_store(h)).data.get("scale_batches") or {})   # no ledger entry: nothing of the helper's
     out = _call(WP.ws_plan_build_scale_undo, h, conn, map_id="n1", via="wizard")
     assert out["ok"] is False and out["code"] == "nothing_to_undo" and mdl.map_transform("n1")["scale_x_m"] == 10.0
-
-
-def test_a_save_that_cant_go_writes_nothing(monkeypatch, tmp_path, disk):  # noqa: F811
-    h, conn, mdl, ms, cal = _house(monkeypatch, tmp_path, disk)
-    before = json.dumps([mdl.data, ms.data])
-    out = _call(WM.ws_maps_scale_measure, h, conn, map_id="n1", measures=[{"p1": [0.1, 0.5], "p2": [0.6, 0.5], "text": "lots"}], save=True)
-    assert out["ok"] is False and out["code"] == "invalid" and json.dumps([mdl.data, ms.data]) == before
-    out = _call(WM.ws_maps_scale_measure, h, conn, map_id="gone", measures=[dict(_ACROSS)], save=True)
-    assert out["error"] == "not_found"
-
-
-def test_the_first_scale_command_refuses_a_measured_an_outdoor_or_a_calibrated_plan(monkeypatch, tmp_path, disk):  # noqa: F811
-    """Review 2026-11-11: a stale second tab must never re-scale a measured plan (Edit → Measure re-measures); the same
-    stops as the rooms helper's save (plan_ai_write.scale_stops), and never an outdoor plan. Each in plain words."""
-    from custom_components.padspan_ha import plan_ai_write as C
-    h, conn, mdl, ms, cal = _house(monkeypatch, tmp_path, disk)
-    assert _call(WM.ws_maps_scale_measure, h, conn, map_id="n1", measures=[dict(_ACROSS)], save=True)["ok"] is True
-    before = json.dumps([mdl.data, ms.data, cal.data])
-    out = _call(WM.ws_maps_scale_measure, h, conn, map_id="n1", measures=[dict(_DOWN_OFF)], save=True)
-    assert out == {"ok": False, "code": "already_placed", "message": C.SCALE_WORDS["already_placed"]} and json.dumps([mdl.data, ms.data, cal.data]) == before
-    mdl.data["map_transforms"].pop("n1")
-    cal.data.setdefault("points", []).append({"id": "p1", "map_id": "n1", "x_m": 1.0, "y_m": 1.0})
-    out = _call(WM.ws_maps_scale_measure, h, conn, map_id="n1", measures=[dict(_ACROSS)], save=True)
-    assert out["ok"] is False and out["code"] == "points_on_plan" and mdl.map_transform("n1") is None
-    cal.data["points"].pop()
-    ms.get_map("n1")["floor_id"] = "__outside__"
-    out = _call(WM.ws_maps_scale_measure, h, conn, map_id="n1", measures=[dict(_ACROSS)], save=True)
-    assert out["ok"] is False and out["code"] == "outdoor" and "Measure" in out["message"] and mdl.map_transform("n1") is None
 
 
 def test_any_first_scale_ends_the_wait_so_a_scale_taken_back_never_brings_it_back(monkeypatch, tmp_path, disk):  # noqa: F811
@@ -214,60 +154,6 @@ def test_the_panel_harness():
 
 
 # ── A picture that is not to scale, and no picture at all (2026-11-16) ──────────────────────────────────────────────
-def test_a_sketch_gets_each_direction_its_own_scale_a_proper_plan_never(monkeypatch, tmp_path, disk):  # noqa: F811
-    from custom_components.padspan_ha import plan_ai_write as C
-    # 1000 x 800 px. Across: 500 px called 5 m (100 px/m). Down: 400 px called 5 m (80 px/m): a sketch drawn too short.
-    two = [dict(_ACROSS), dict(_DOWN_OFF)]
-    avg = C.scale_from_measures((1000, 800), two, None, "", False)
-    assert avg["per_axis"] is False and avg["across_m"] == round(1000 / 90, 4) and avg["down_m"] == round(800 / 90, 4)
-    each = C.scale_from_measures((1000, 800), two, None, "", False, per_axis=True)
-    assert each["per_axis"] is True and each["across_m"] == 10.0 and each["down_m"] == 10.0 and each["differ_pct"] == 22.2
-    # Slanted lengths too: both right at once (a 3-4-5 across-and-down, and a plain down).
-    slant = [{"p1": [0.0, 0.0], "p2": [0.3, 0.5], "text": "5 m"}, {"p1": [0.5, 0.0], "p2": [0.5, 0.5], "text": "4 m"}]
-    got = C.scale_from_measures((1000, 800), slant, None, "", False, per_axis=True)
-    assert got["per_axis"] is True and got["across_m"] == 10.0 and got["down_m"] == 8.0
-    # Two lengths the same way, or one alone: the average, as ever.
-    same = [dict(_ACROSS), {"p1": [0.1, 0.2], "p2": [0.6, 0.25], "text": "5.2 m"}]
-    assert C.scale_from_measures((1000, 800), same, None, "", False, per_axis=True)["per_axis"] is False
-    assert C.scale_from_measures((1000, 800), [dict(_ACROSS)], None, "", False, per_axis=True)["per_axis"] is False
-    # The command: a proper plan averages; "not to scale" pressed gives each way its own and the plan is a sketch after.
-    h, conn, mdl, ms, cal = _house(monkeypatch, tmp_path, disk)
-    assert "per_axis" not in _call(WM.ws_maps_scale_measure, h, conn, map_id="n1", measures=two)
-    assert _call(WM.ws_maps_scale_measure, h, conn, map_id="n1", measures=two, not_to_scale=True)["per_axis"] is True
-    assert "kind" not in ms.get_map("n1"), "a preview writes nothing"
-    out = _call(WM.ws_maps_scale_measure, h, conn, map_id="n1", measures=two, not_to_scale=True, save=True)
-    assert out["ok"] is True and out["per_axis"] is True and (out["scale_x_m"], out["scale_y_m"]) == (10.0, 10.0)
-    assert ms.get_map("n1")["kind"] == "sketch"
-    ms.maps_dir = tmp_path
-    # Uploaded as a sketch: the kind is kept, and no flag is needed; anything else is refused by the schema's own list.
-    up = {"name": "S", "filename": "s.png", "mime": "image/png", "width": 12, "height": 9, "png_base64": __import__("base64").b64encode(__import__("custom_components.padspan_ha.maps_store", fromlist=["x"]).blank_plan_png(2.0, 2.0)[0]).decode()}
-    assert _call(WM.ws_maps_upload, h, conn, **up, floor_id="main", kind="sketch")["map"]["kind"] == "sketch"
-    assert "kind" not in _call(WM.ws_maps_upload, h, conn, **up, floor_id="main")["map"]
-
-
-def test_a_blank_floor_is_to_scale_by_construction(monkeypatch, tmp_path, disk):  # noqa: F811
-    from custom_components.padspan_ha import maps_store as MS
-    png, w, hh = MS.blank_plan_png(12.0, 9.0)
-    assert png[:4] == bytes([0x89, 0x50, 0x4E, 0x47]) and (w, hh) == (1200, 900)
-    assert MS.blank_plan_png(40.0, 10.0)[1:] == (1600, 400), "the longer side is capped, the shape kept"
-    assert MS._decode_png_to_rgba(png, w, hh) is not None
-    h, conn, mdl, ms, cal = _house(monkeypatch, tmp_path, disk)
-    ms.maps_dir = tmp_path
-    for bad in ({"across": "12 m", "down": "nine"}, {"across": "1 m", "down": "9 m"}, {"across": "300 m", "down": "9 m"}):
-        out = _call(WM.ws_maps_blank_create, h, conn, floor_id="main", **bad)
-        assert out["ok"] is False and out["code"] == "size"
-    assert _call(WM.ws_maps_blank_create, h, conn, floor_id="__outside__", across="12 m", down="9 m")["code"] == "outdoor"
-    n = len(ms.list_maps())
-    out = _call(WM.ws_maps_blank_create, h, conn, floor_id="main", across="12 m", down="9 m", name="")
-    m = out["map"]
-    assert out["ok"] is True and m["kind"] == "blank" and m["name"] == "Blank floor" and len(ms.list_maps()) == n + 1
-    t = mdl.map_transform(m["id"])
-    assert (t["scale_x_m"], t["scale_y_m"]) == (12.0, 9.0) and t["reference_measurements"][0]["source"] == "blank"
-    from custom_components.padspan_ha import setup_checks
-    assert setup_checks.plans_out_of_shape([dict(m, receivers=[{"id": "r"}])], {m["id"]: t}) == []
-    assert await_none(ms.async_set_kind(m["id"], "sketch")) is False, "a blank floor is never a sketch"
-
-
 def test_a_room_scan_becomes_a_plan_to_scale_with_nothing_to_measure(monkeypatch, tmp_path, disk):  # noqa: F811
     import base64
     from tests.test_roomplan_import import _room, _usdz

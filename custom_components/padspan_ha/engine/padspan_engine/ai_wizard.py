@@ -20,6 +20,7 @@ from typing import Any
 from .const import DATA_SETTINGS, DOMAIN
 from .context import Engine
 from .report import AI_WIZARD_STEPS
+from .quiet_errors import note as _quiet_error
 
 
 # The pull surfaces' trigger (owner, 2026-11-12): no day count; Setup and the Mapping wizard offer the helper once the
@@ -133,3 +134,14 @@ async def async_mark(engine: Engine, what: str, **kw: Any) -> dict[str, Any]:
     w = mark(st.data.get("ai_map_wizard") or {}, what, now, date.fromtimestamp(now), **kw)
     await st.async_set(ai_map_wizard=w)
     return w
+
+
+def ha_areas(engine: Engine) -> list[dict[str, Any]]:
+    """Home Assistant's areas: [{id, name, floor_id}]; none when the registry can't be read."""
+    try:
+        from .ha_views import area_registry  # noqa: PLC0415
+        areas = list(area_registry.async_get(engine).async_list_areas())
+    except Exception:  # noqa: BLE001
+        _quiet_error("ai_wizard:ha_areas")
+        return []
+    return [{"id": str(getattr(a, "id", "") or ""), "name": str(a.name), "floor_id": getattr(a, "floor_id", None)} for a in areas if getattr(a, "name", None)]

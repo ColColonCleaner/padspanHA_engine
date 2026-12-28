@@ -10,7 +10,7 @@ command goes through `commands.run`, and a case asserts on the reply what the le
 The automatic backup is the engine's request to the bridge, and a case answers it. The usage report's count is the
 engine's count (report.py).
 
-The legacy house measured its plan "n1" with the bridge's command `ws_maps_scale_measure`. A case here gives "n1" the
+The legacy house measured its plan "n1" with the legacy handler `ws_maps_scale_measure`. A case here gives "n1" the
 same placement with the model store's own writer of a measured placement (`async_set_map_transform`), and it pins the
 receiver and traces the room on "n1" with the maps store's own writer (`async_update_map`). The plans "n1" and "g1"
 go into the maps store as the legacy harness put them there. The legacy harness's three plans of the floor

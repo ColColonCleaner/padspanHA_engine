@@ -36,8 +36,10 @@ from .engine_forward import forward
 # The engine's part of this module (the engine package's ws_maps.py). Each name stays importable from here,
 # for this file's own code and for the bridge's other files.
 from .engine.padspan_engine.ws_maps import (  # noqa: F401
+    BLANK_WORDS,
     _forget_placement,
     _note_map_deleted,
+    async_add_blank_floor,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -149,46 +151,9 @@ async def ws_maps_scale_measure(hass: HomeAssistant, connection, msg) -> None:
     """What the lengths make of the plan (writes nothing), or with `save` the
     plan's scale from them. A save that can't go is an ok: false answer with
     its plain words; nothing was written."""
-    from . import plan_ai_write as C  # noqa: PLC0415
-    from .ws_fabric import async_write_measured_transform  # noqa: PLC0415
-    ms = hass.data.get(DOMAIN, {}).get(DATA_MAPS)
-    m = ms.get_map(msg["map_id"]) if ms else None
-    if not m:
-        connection.send_error(msg["id"], "not_found", "Map not found")
-        return
-    size = C._picture_size(m)  # noqa: SLF001
-    measures = msg.get("measures") or []
-    per_axis = m.get("kind") == "sketch" or bool(msg.get("not_to_scale"))
-    if not msg.get("save"):
-        connection.send_result(msg["id"], {"size": list(size) if size else None, **C.measures_preview(size, measures, C.feet_on(hass), per_axis)})
-        return
-    if size is None:
-        connection.send_result(msg["id"], {"ok": False, "code": "no_picture_size", "message": C.SCALE_WORDS["no_picture_size"]})
-        return
-    try:
-        # A FIRST scale only (a stale second tab must not re-scale a measured plan; Edit → Measure re-measures), as the
-        # rooms helper's save stops it (plan_ai_write.scale_stops), and never the outdoors'.
-        if is_outdoor_floor(m.get("floor_id")):
-            raise C.Refused("outdoor", C.SCALE_WORDS["outdoor"])
-        C.scale_stops(hass, msg["map_id"])
-        got = C.scale_from_measures(size, measures, None, _time.strftime("%Y-%m-%d", _time.gmtime()), C.feet_on(hass), per_axis)
-    except C.Refused as err:
-        connection.send_result(msg["id"], {"ok": False, "code": err.code, "message": err.message})
-        return
-    if msg.get("not_to_scale") and got["per_axis"]:
-        await ms.async_set_kind(msg["map_id"], "sketch")
-    # Measure's own rule: the plan's floor as it is (a first measurement of a plan with none: the main floor).
-    stored = await async_write_measured_transform(hass, msg["map_id"], {**got["transform"], "floor_id": m.get("floor_id") or DEFAULT_FLOOR_ID})
-    connection.send_result(msg["id"], {"ok": True, "map_id": msg["map_id"], "scale_x_m": stored.get("scale_x_m"),
-                                       "scale_y_m": stored.get("scale_y_m"), "lengths": len(measures), **({"per_axis": True} if got["per_axis"] else {})})
+    await forward(hass, connection, msg)
 
 
-# No plan picture at all (views/rough_plan.js, 2026-11-16): a blank floor of the size the person types, to scale by
-# construction, saved as any plan is and measured as Measure measures one (its whole width, the length typed).
-BLANK_WORDS: dict[str, str] = {
-    "size": "Type the floor's width and depth, each between 2 and 200 metres (or in feet): for example 12 m and 9 m.",
-    "outdoor": "A blank floor is for a floor of the house, not the outdoors.",
-}
 
 
 @websocket_api.websocket_command(
@@ -204,41 +169,9 @@ BLANK_WORDS: dict[str, str] = {
 @websocket_api.async_response
 async def ws_maps_blank_create(hass: HomeAssistant, connection, msg) -> None:
     """{ok, map} or {ok: false, message}: nothing is written unless both lengths read."""
-    from . import plan_ai_write as C  # noqa: PLC0415
-    from . import plan_geom as G  # noqa: PLC0415
-    from .maps_store import BLANK_MAX_M, BLANK_MIN_M  # noqa: PLC0415
-    ms = hass.data.get(DOMAIN, {}).get(DATA_MAPS)
-    if not ms:
-        connection.send_error(msg["id"], "no_maps_store", NOT_LOADED_MESSAGE)
-        return
-    floor_id = msg.get("floor_id") or DEFAULT_FLOOR_ID
-    feet = C.feet_on(hass)
-    across, down = G.parse_length(msg["across"], feet=feet), G.parse_length(msg["down"], feet=feet)
-    if is_outdoor_floor(floor_id):
-        connection.send_result(msg["id"], {"ok": False, "code": "outdoor", "message": BLANK_WORDS["outdoor"]})
-        return
-    if across is None or down is None or not (BLANK_MIN_M <= across <= BLANK_MAX_M and BLANK_MIN_M <= down <= BLANK_MAX_M):
-        connection.send_result(msg["id"], {"ok": False, "code": "size", "message": BLANK_WORDS["size"]})
-        return
-    info = await async_add_blank_floor(hass, ms, msg["name"].strip() or "Blank floor", floor_id, across, down)
-    connection.send_result(msg["id"], {"ok": True, "map": info})
+    await forward(hass, connection, msg)
 
 
-async def async_add_blank_floor(hass: HomeAssistant, ms: Any, name: str, floor_id: str, across: float, down: float,
-                                *, starter: dict | None = None) -> dict:
-    """THE blank floor's write, shared: "Start from a blank floor" (above) and the starter house (starter_house.py).
-    The picture (maps_store.blank_plan_png), the plan (kind "blank"; `starter`: the starter house's, a rough start),
-    and its scale, measured as Measure measures one: its whole width, the length given. Returns the plan."""
-    from .maps_store import blank_plan_png  # noqa: PLC0415
-    from .ws_fabric import async_write_measured_transform  # noqa: PLC0415
-    png, w, h = await hass.async_add_executor_job(blank_plan_png, across, down)
-    info = await ms.async_add_map(name, "blank-floor.png", "image/png", w, h,
-                                  base64.b64encode(png).decode("ascii"), floor_id, kind="blank", starter=starter)
-    ref = {"p1": [0.0, 0.5], "p2": [1.0, 0.5], "distance_m": round(across, 4), "px_per_meter": round(w / across * 100) / 100,
-           "angle_deg": 0, "date": _time.strftime("%Y-%m-%d", _time.gmtime()), "source": "blank"}
-    await async_write_measured_transform(hass, info["id"], {"scale_x_m": round(across, 4), "scale_y_m": round(down, 4),
-                                                           "reference_measurements": [ref], "floor_id": floor_id})
-    return info
 
 
 # "Start with a rough house from your Home Assistant rooms" (the owner's gap pick 1, 2026-11-23; starter_house.py):
@@ -258,29 +191,7 @@ async def async_add_blank_floor(hass: HomeAssistant, ms: Any, name: str, floor_i
 async def ws_maps_starter_house(hass: HomeAssistant, connection, msg) -> None:
     """{ok, floors, skipped, no_floor, choices} (and, made: maps, rooms); {ok: false, code: "nothing"} when there is
     nothing to make. The rooms' words are the panel's (codes only here)."""
-    from . import starter_house as S  # noqa: PLC0415
-    from .maps_store import BLANK_MAX_M  # noqa: PLC0415
-    dom = hass.data.get(DOMAIN, {})
-    if not dom.get(DATA_MAPS) or not dom.get(DATA_MODEL) or not dom.get(DATA_FABRIC):
-        connection.send_error(msg["id"], "not_ready", NOT_LOADED_MESSAGE)
-        return
-    f = S.facts(hass)
-    got = S.plan(f["floors"], f["areas"], f["devices"], f["taken"], f["drawn"], only=msg.get("floor_id"),
-                 no_floor_to=msg.get("no_floor_to"), max_m=BLANK_MAX_M)
-    if not got["floors"]:
-        connection.send_result(msg["id"], {"ok": False, "code": "nothing", **got})
-        return
-    if msg.get("dry_run"):
-        connection.send_result(msg["id"], {"ok": True, "dry_run": True, **got})
-        return
-    made = await S.async_make(hass, got, (msg.get("label") or "").strip() or "rough start")
-    from .telemetry import bump, rooms_band  # noqa: PLC0415
-    if made["rooms"]:
-        bump(hass, "starter_house:made")
-        bump(hass, f"starter_house:rooms_{rooms_band(len(made['rooms']))}")
-        if any(r in made["rooms"] for r in got["no_floor"]["rooms"]):
-            bump(hass, "starter_house:no_floor")
-    connection.send_result(msg["id"], {**got, **made, "ok": bool(made["rooms"]), **({} if made["rooms"] else {"code": "nothing"})})
+    await forward(hass, connection, msg)
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/maps_scale_nudge_end", vol.Required("map_id"): str})
