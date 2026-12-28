@@ -86,4 +86,14 @@ def test_the_kinds_of_the_two_directions_do_not_overlap() -> None:
     to_bridge = {k for k in Kind if k > 16}
     assert to_engine | to_bridge == set(Kind)
     assert {Kind.INIT, Kind.BATCH, Kind.INPUT, Kind.COMMAND, Kind.SUBSCRIBE, Kind.UNSUBSCRIBE, Kind.SHUTDOWN, Kind.RESULT} == to_engine
-    assert {Kind.HELLO, Kind.HEARTBEAT, Kind.SNAPSHOT, Kind.DELTA, Kind.RESYNC, Kind.REPLY, Kind.EVENT, Kind.REQUEST} == to_bridge
+    assert {Kind.HELLO, Kind.HEARTBEAT, Kind.SNAPSHOT, Kind.DELTA, Kind.RESYNC, Kind.REPLY, Kind.EVENT, Kind.REQUEST,
+            Kind.POLL} == to_bridge
+
+
+def test_the_poll_frame_has_its_own_number_and_no_stream() -> None:
+    """A newer kind takes the next free number, so an older reader counts it as a kind that it does not know."""
+    # A number that two names share makes the second name an alias, which a walk of the class leaves out. The table
+    # of the names holds each one.
+    assert int(Kind.POLL) == 25 and len({int(k) for k in Kind.__members__.values()}) == len(Kind.__members__)
+    (frame,) = Decoder().feed(encode(Frame(Kind.POLL, payload=b"{}")))
+    assert (frame.kind, frame.stream, frame.seq, frame.payload) == (25, 0, 0, b"{}")

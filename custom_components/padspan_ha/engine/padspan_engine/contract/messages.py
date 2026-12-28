@@ -22,6 +22,7 @@ must be present.
     RESYNC        Resync        engine to bridge, on the stream of the frame; the bridge passes it to each client
     BATCH         Batch         bridge to engine, the advertisements of one window
     INPUT         Input         bridge to engine, one fact from Home Assistant
+    POLL          Poll          engine to bridge, after each poll of the solver, with the stream and the seq 0
 
 Two more messages go between a client and the bridge, and no frame carries
 them: SubscribeRequest and Ack. MESSAGES lists every class, for the tool that
@@ -513,5 +514,47 @@ REQUEST_TIMEOUT_S = 10.0
 AUTO_BACKUP_TIMEOUT_S = 60.0
 
 
+@dataclass(frozen=True, slots=True)
+class Poll:
+    """The result of one poll of the solver. The engine sends it after each poll, and the bridge's features and entities read it.
+
+    In the legacy build the solver ran inside Home Assistant, and the entities and the features at a poll's end read
+    its result and a few of its values. The engine sends them in this message after each poll, after each event that
+    the poll fired:
+
+        number          the count of the polls that this engine process ran, this one included. The first poll has 1
+        ok              the solver's `last_update_success` after the poll
+        interval_s      the solver's interval in seconds
+        result          the solver's `data` whole: each key with its object, and the key `__scanner_health__`. It is
+                        null after a poll that is not ok, and the bridge then keeps the result before
+        present         the present keys at the poll's end
+        candidates      each key's candidate room, for each key with a candidate room
+        receiver_rooms  the rooms of the receivers
+        counts          the solver's `last_object_counts`
+        radio_names     the name of each receiver by its source
+        reasons         for each object of the result with a `user_label`: why it is in its room, as the solver's
+                        `room_reason` gives it, with `room_held` beside it. `room_held` is true when the engine's
+                        setting `hold_last_room_s` is above 0, the object has no room, and the solver still holds the
+                        room that the object had before a short gap. The bridge adds `top_room_scores` itself
+        unfollowed      each address whose record the feed ended since the last message. The bridge ends its
+                        subscription for each one
+
+    After a poll that is not ok, the message holds `number`, `ok`, `interval_s`, `radio_names` and `unfollowed`, and
+    each other field holds its default. The legacy features at a poll's end did not run after a poll that failed.
+    """
+
+    number: int
+    ok: bool
+    interval_s: float = 5.0
+    result: dict[str, Any] | None = None
+    present: list[str] = field(default_factory=list)
+    candidates: dict[str, str] = field(default_factory=dict)
+    receiver_rooms: list[str] = field(default_factory=list)
+    counts: dict[str, int] = field(default_factory=dict)
+    radio_names: dict[str, str] = field(default_factory=dict)
+    reasons: dict[str, dict[str, Any]] = field(default_factory=dict)
+    unfollowed: list[str] = field(default_factory=list)
+
+
 MESSAGES = (Init, Hello, Heartbeat, Command, Reply, Subscribe, Snapshot, Delta, Resync, Batch, Input, SubscribeRequest, Ack, Shutdown,
-            Event, Request, Result)
+            Event, Request, Result, Poll)

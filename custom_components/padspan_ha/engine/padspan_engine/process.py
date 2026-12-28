@@ -12,6 +12,8 @@ stdout. The process:
 - makes its stores, its Bluetooth feed and its solver after that import (start.py), and hands each BATCH to the
   feed's ingest;
 - runs the solver's poll at the solver's interval, as a task of its loop;
+- sends POLL after each poll, after each event that the poll fired: the solver's result and the values that the
+  bridge's entities and its features at a poll's end read (poll_message.py);
 - runs the Forensics sampler at its interval, as a task of its loop (forensics_store.py);
 - serves each stream of a topic: a snapshot at a SUBSCRIBE, and one delta for each window with a change. For a
   topic whose state the engine makes, such as `devices`, it makes that state for the topic's first stream and after
@@ -42,7 +44,8 @@ import time
 from pathlib import Path
 from typing import Any, BinaryIO, Callable
 
-from . import codec, commands, forensics_store, inputs, start, streams, topics
+from . import codec, commands, forensics_store, inputs, poll_message, start, streams, topics
+from .const import DATA_SETTINGS
 from .context import Engine
 from .contract import CONTRACT_VERSION, frames, messages
 from .contract.frames import Frame, Kind
@@ -57,6 +60,8 @@ EXIT_DATABASE = 4
 LOCK_NAME = "padspan_engine.lock"
 INFO_COMMAND = "padspan_engine/info"
 READ_SIZE = 65536
+# How many POLL frames that did not go get a log line. Each one is counted (quiet_errors.py).
+POLL_FAULT_LOG_LINES = 5
 
 
 def take_stdout() -> BinaryIO:
@@ -137,8 +142,9 @@ class EngineProcess:
         self.started: start.Started | None = None
         self.counts = {"unknown_kinds": 0, "not_handled_yet": 0, "bad_payloads": 0, "inputs": 0, "events": 0, "requests": 0,
                        "batches": 0, "stream_faults": 0, "commands": 0}
-        # The solver's tick: how many polls ran, how many failed, and how long the last one took.
-        self.polls: dict[str, Any] = {"done": 0, "failed": 0, "last_s": None}
+        # The solver's tick: how many polls ran, how many failed, how long the last one took, and how many POLL frames
+        # went to the bridge.
+        self.polls: dict[str, Any] = {"done": 0, "failed": 0, "last_s": None, "told": 0}
         self._poll_task: asyncio.Task | None = None
         # Set by the first batch that reaches the feed. The solver's first poll waits for it.
         self._first_batch = asyncio.Event()
@@ -408,14 +414,50 @@ class EngineProcess:
             self.polls["done"] += 1
             self.polls["failed"] += 0 if solver.last_update_success else 1
             self.polls["last_s"] = round(ended - began, 3)
+            # The events that the poll fired go first, as a legacy bus event of a poll fired before the solver's
+            # listeners ran. The wake that each event put in the inbox then finds an empty outbox, so no event goes
+            # twice. The POLL frame follows.
+            self._send_events()
+            self._send_poll(solver)
             # The screens' state follows the poll. Its time is no part of the wait: the next poll still starts one
             # interval after this poll ended.
             await self._prepare_open_topics()
             interval = solver.update_interval.total_seconds() if solver.update_interval else 5.0
             await asyncio.sleep(max(0.0, max(1.0, interval) - (time.monotonic() - ended)))
 
+    def _send_poll(self, solver: Any) -> None:
+        """The POLL frame of the poll that just ended (poll_message.py). A fault in its build or its send costs the
+        tick nothing: it is counted, and the first POLL_FAULT_LOG_LINES faults are logged. When the frame did not go,
+        the feed's list `unfollowed` gets its addresses back, so the next message carries them."""
+        ingest = self.started.ingest if self.started is not None else None
+        feed = ingest.live if ingest is not None else None
+        held = self.engine.data.get(start.DOMAIN, {}).get(DATA_SETTINGS) if self.engine is not None else None
+        message: messages.Poll | None = None
+        sent = False
+        fault = ""
+        try:
+            message = poll_message.build(solver, feed, getattr(held, "data", None), self.polls["done"])
+            sent = self._send(Kind.POLL, message)
+        # The tick goes on after any fault here, and the next poll sends its own message.
+        except Exception as err:  # noqa: BLE001
+            _quiet_error("process:poll_message")
+            fault = f"{type(err).__name__}: {err}"
+        if sent:
+            self.polls["told"] += 1
+            return
+        if not fault:
+            # `_send` gives False with no error for a pipe that takes no frame and for a frame over the bound of one
+            # frame (contract/frames.py).
+            _quiet_error("process:poll_frame")
+            fault = "the pipe took no frame, or the frame is longer than the bound of one frame"
+        if self.polls["done"] - self.polls["told"] <= POLL_FAULT_LOG_LINES:
+            log(f"the POLL frame of poll {self.polls['done']} did not go: {fault}")
+        if message is not None and message.unfollowed and feed is not None:
+            feed.unfollowed[:0] = message.unfollowed
+
     def _polls_told(self) -> dict[str, Any]:
-        """The tick's counts for the info command, with how many devices the last result holds."""
+        """The tick's counts for the info command, with how many devices the last result holds and how many POLL
+        frames went."""
         solver = self.started.solver if self.started is not None else None
         data = getattr(solver, "data", None)
         devices = len([key for key in data if not str(key).startswith("__")]) if isinstance(data, dict) else None

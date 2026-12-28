@@ -42,7 +42,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, Callable
 from unittest.mock import patch
 
 from padspan_engine import adaptive_store, calibration_store, live_snapshot, presence_coordinator, private_ble_resolver
@@ -203,14 +203,21 @@ class SolverRun:
     poll_ends: list[dict[str, Any]] = field(default_factory=list)
     # Each attribute that the class's object held when the run ended.
     attributes: set[str] = field(default_factory=set)
+    # What the caller's `after_poll` gave after each poll, when the caller gave one.
+    after_poll: list[Any] = field(default_factory=list)
 
     def lines(self) -> list[str]:
         """Each record as a line of `records.jsonl`."""
         return [line(record) for record in self.records]
 
 
-def replay_solver(folder: Path, data_dir: Path, polls: int | None = None) -> SolverRun:
-    """The record of each poll of the set in `folder`, from the engine's solver. `polls` stops after that many."""
+def replay_solver(folder: Path, data_dir: Path, polls: int | None = None,
+                  after_poll: Callable[[int, Any, dict[str, Any]], Any] | None = None) -> SolverRun:
+    """The record of each poll of the set in `folder`, from the engine's solver. `polls` stops after that many.
+
+    `after_poll` runs after each poll's record, on the scenario's clock, with the poll's number from 1, the solver and
+    the poll's result. It must leave the solver as it found it, because the next poll's record reads the solver.
+    SolverRun.after_poll keeps what it gives."""
     inputs = json.loads((folder / "inputs.json").read_text(encoding="utf-8"))
     ticks = [value for kind, value in replay.read_script(folder / "script.jsonl") if kind == "tick"]
     given = (folder / "polls.jsonl").read_text(encoding="utf-8").splitlines()
@@ -274,6 +281,8 @@ def replay_solver(folder: Path, data_dir: Path, polls: int | None = None) -> Sol
                     record["learned"] = short(learned.data)
                 run.bus_events.extend((number, event) for event in engine.bus.take())
                 run.poll_ends.append(copy.deepcopy(getattr(coordinator, "poll_end", None)))
+                if after_poll is not None:
+                    run.after_poll.append(after_poll(number, coordinator, result))
             if learned is not None and recorder.polls and (polls is None or polls >= len(given)):
                 recorder.polls[-1]["learned_in_all"] = plain(learned.data)
         finally:

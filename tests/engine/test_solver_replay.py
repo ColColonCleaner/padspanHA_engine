@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import shutil
 import subprocess
 import sys
@@ -27,6 +28,9 @@ from pathlib import Path
 
 import pytest
 
+from padspan_engine import codec, poll_message
+from padspan_engine.const import DATA_SETTINGS, DOMAIN
+from padspan_engine.contract import messages
 from padspan_engine.storage import compare
 from tests.engine.reference import recorder, solver_replay
 from tests.legacy_worktree import needs_legacy_worktree
@@ -45,10 +49,58 @@ def runs(reference_set, tmp_path_factory):
     def _run(scenario: str) -> tuple:
         if scenario not in done:
             folder = reference_set(scenario)
-            done[scenario] = (folder, solver_replay.replay_solver(folder, tmp_path_factory.mktemp(f"solver-{scenario}")))
+            done[scenario] = (folder, solver_replay.replay_solver(folder, tmp_path_factory.mktemp(f"solver-{scenario}"),
+                                                                  after_poll=_poll_message_check))
         return done[scenario]
 
     return _run
+
+
+def _not_plain(value, path: str = "") -> tuple[str, str] | None:
+    """The place and the type of the first value that JSON cannot hold, or that JSON gives back as another value: a
+    NaN, an infinity, a tuple, which comes back as a list, a key that is no text, which comes back as text, and a
+    type that JSON does not know. None when a reader gets each value as the solver held it."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return path, f"float {value}"
+    if value is None or isinstance(value, (str, int, float)):
+        return None
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if not isinstance(key, str):
+                return f"{path}/{key!r}", f"key of the type {type(key).__name__}"
+            found = _not_plain(item, f"{path}/{key}")
+            if found:
+                return found
+        return None
+    if isinstance(value, list):
+        return next((found for index, item in enumerate(value) if (found := _not_plain(item, f"{path}/{index}"))), None)
+    return path, type(value).__name__
+
+
+def _poll_message_check(number: int, solver, result: dict) -> dict:
+    """The POLL message after one poll of a replay (poll_message.py), and whether it crosses the pipe whole.
+
+    The replay runs the solver's poll itself, as the legacy harness did, so the base class sets no `data`. The check
+    gives the solver the poll's result as `data` while the message is built, as the base class gives it after a good
+    poll, and then gives back the value before, so the next poll and its record see the class as it was."""
+    before = solver.data
+    solver.data = result
+    try:
+        message = poll_message.build(solver, None, solver.engine.data[DOMAIN][DATA_SETTINGS].data, number)
+    finally:
+        solver.data = before
+    plain = messages.to_dict(message)
+    found = _not_plain(plain)
+    try:
+        encoded = codec.dumps(plain)
+    except codec.CodecError as err:
+        return {"number": number, "bytes": None, "same": False, "found": found, "error": str(err)}
+    try:
+        same = codec.loads(encoded) == json.loads(json.dumps(plain))
+    except (TypeError, ValueError) as err:
+        return {"number": number, "bytes": len(encoded), "same": False, "found": found, "error": str(err)}
+    return {"number": number, "bytes": len(encoded), "same": same, "found": found, "error": None,
+            "labelled": len(message.reasons), "objects": len(message.result or {})}
 
 
 def _first_difference(lines: list[str], expected: list[str]) -> int | None:
@@ -70,6 +122,29 @@ def test_the_engine_solver_gives_the_legacy_record_at_each_poll(scenario, runs) 
     info = json.loads((folder / "set.json").read_text(encoding="utf-8"))
     text = "".join(text + "\n" for text in lines)
     assert hashlib.sha256(text.encode("utf-8")).hexdigest() == info["records_sha256"]
+
+
+@needs_legacy_worktree
+@pytest.mark.parametrize("scenario", SCENARIOS)
+def test_the_poll_message_of_each_poll_crosses_the_pipe_whole(scenario, runs) -> None:
+    """The POLL message carries the solver's result whole, with no filter (poll_message.py). Each value of a real
+    result must reach the bridge as the solver held it: the codec's round trip equals a plain JSON round trip."""
+    run = runs(scenario)[1]
+    checks = run.after_poll
+    assert len(checks) == len(run.records) > 100
+    assert [check["number"] for check in checks] == list(range(1, len(checks) + 1))
+    bad = [check for check in checks if not check["same"]]
+    assert not bad, f"{scenario}: {len(bad)} messages do not cross the pipe whole: " + "; ".join(
+        f"poll {check['number']}: {check['found']} {check['error'] or ''}" for check in bad[:10])
+    # The round trip above changes a tuple and a key that is no text in the same way on both sides. So the walk of
+    # each value holds that the message has none.
+    changed = [check for check in checks if check["found"]]
+    assert not changed, f"{scenario}: a reader gets another value than the solver held: " + "; ".join(
+        f"poll {check['number']}: {check['found']}" for check in changed[:10])
+    # The houses of two floors hold devices with a label, so their reasons hold some too. A walk's one device has no
+    # label.
+    assert any(check["labelled"] for check in checks) == scenario.startswith("two_floors")
+    assert all(check["objects"] for check in checks[1:])
 
 
 def test_the_replay_runs_the_engines_class_with_no_legacy_module_and_no_home_assistant() -> None:

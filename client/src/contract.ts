@@ -27,6 +27,7 @@ export const Kind = {
   REPLY: 22,
   EVENT: 23,
   REQUEST: 24,
+  POLL: 25,
 } as const;
 
 /** What the engine needs before it does anything: where its data lives, and Home Assistant's own settings. */
@@ -154,4 +155,19 @@ export interface Result {
   ok: boolean;
   result?: unknown;
   error?: string;
+}
+
+/** The result of one poll of the solver. The engine sends it after each poll, and the bridge's features and entities read it. */
+export interface Poll {
+  number: number;
+  ok: boolean;
+  interval_s?: number;
+  result?: Record<string, unknown> | null;
+  present?: string[];
+  candidates?: Record<string, string>;
+  receiver_rooms?: string[];
+  counts?: Record<string, number>;
+  radio_names?: Record<string, string>;
+  reasons?: Record<string, Record<string, unknown>>;
+  unfollowed?: string[];
 }

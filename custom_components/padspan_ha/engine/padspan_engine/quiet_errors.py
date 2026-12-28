@@ -378,6 +378,8 @@ plan_ai_write:invalidate
 plan_carry:carry_apply
 plan_carry:held_back
 plan_carry:write_moves_house3d
+poll_message:room_held
+poll_message:room_reason
 power_team:call
 power_team:power_teams_set
 power_team:team_tick
@@ -445,6 +447,8 @@ presence_rules:home_context_zones
 presence_rules:is_carried_persons
 presence_rules:known_rooms
 pro_invite:send_decline
+process:poll_frame
+process:poll_message
 process:stop_forensics
 process:stop_polls
 process:stop_after_start

@@ -23,7 +23,8 @@
   "RESYNC": 21,
   "REPLY": 22,
   "EVENT": 23,
-  "REQUEST": 24
+  "REQUEST": 24,
+  "POLL": 25
  },
  "$defs": {
   "Init": {
@@ -420,6 +421,80 @@
     }
    },
    "required": [
+    "ok"
+   ],
+   "additionalProperties": true
+  },
+  "Poll": {
+   "description": "The result of one poll of the solver. The engine sends it after each poll, and the bridge's features and entities read it.",
+   "type": "object",
+   "properties": {
+    "number": {
+     "type": "integer"
+    },
+    "ok": {
+     "type": "boolean"
+    },
+    "interval_s": {
+     "type": "number"
+    },
+    "result": {
+     "anyOf": [
+      {
+       "type": "object",
+       "additionalProperties": {}
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "present": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "candidates": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    },
+    "receiver_rooms": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "counts": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "integer"
+     }
+    },
+    "radio_names": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    },
+    "reasons": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "object",
+      "additionalProperties": {}
+     }
+    },
+    "unfollowed": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "number",
     "ok"
    ],
    "additionalProperties": true

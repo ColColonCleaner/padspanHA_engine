@@ -377,7 +377,8 @@ def test_after_init_the_solver_polls_in_the_engine_process_and_stops_with_it(sta
     runs a poll. No bridge answers here, so the test reads the tick's counts from the info command."""
     child = start()
     child.command(process.INFO_COMMAND, request=1)
-    assert child.reply(1).result["polls"] == {"done": 0, "failed": 0, "last_s": None, "devices": None, "waits_for_batch": True}
+    assert child.reply(1).result["polls"] == {"done": 0, "failed": 0, "last_s": None, "told": 0, "devices": None,
+                                              "waits_for_batch": True}
     (tmp_path / "config" / ".storage").mkdir(parents=True)
     init = messages.Init(config_dir=str(tmp_path / "config"), data_dir=str(tmp_path / "data"), contract_version=CONTRACT_VERSION)
     child.send(Kind.INIT, codec.dumps(messages.to_dict(init)))
@@ -402,6 +403,8 @@ def test_after_init_the_solver_polls_in_the_engine_process_and_stops_with_it(sta
         time.sleep(0.25)
     assert polls["done"] >= 1 and polls["failed"] == 0 and polls["devices"] == 1, child.stderr()
     assert isinstance(polls["last_s"], float) and result["started"]["ingest"]["records"] == 1
+    # Each poll's POLL frame went in the same step as the poll's count.
+    assert polls["told"] == polls["done"], child.stderr()
     assert "presence_coordinator" in result["started"]["ready"] and result["started"]["failed"] == {}
     assert "homeassistant" not in result["modules"]
     child.send(Kind.SHUTDOWN)
