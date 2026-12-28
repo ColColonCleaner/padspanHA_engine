@@ -46,7 +46,6 @@ from .context import Engine
 
 _LOGGER = logging.getLogger(__name__)
 
-MAX_FRAMES = 60480          # 7 days at ~10 s interval (what a week holds)
 MAX_AGE_S = 86400 * 7       # 7 days
 SAVE_INTERVAL_S = 30         # flush to disk every 30 s
 MIN_FRAME_INTERVAL_S = 8     # min gap between recorded frames

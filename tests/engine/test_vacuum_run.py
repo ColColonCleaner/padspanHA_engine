@@ -51,8 +51,13 @@ def test_the_beacon_caps_and_prunes_never_take_a_robot_point():
     auto = [{"id": f"a{i}", "label": "[auto] Robot tag", "device_id": tag, "collected_at": f"2026-11-02T00:00:{i:02d}",
              "scanner_readings": [{"source": "a"}, {"source": "b"}]} for i in range(5)]
     cs = _cal_store(robot + auto)
-    assert asyncio.run(cs.async_prune_auto_points(max_per_beacon=3)) == 2              # the beacon's own two oldest
-    assert [p["id"] for p in cs.data["points"]][:8] == [f"r{i}" for i in range(8)]
+    cs._model = None
+    cs.excluded_sources = lambda: set()
+    added = asyncio.run(cs.async_add_point(
+        {"x_m": 1.0, "y_m": 2.0, "label": "[auto] Robot tag", "device_id": tag, "collected_at": "2026-11-02T00:00:05",
+         "scanner_readings": [{"source": s, "rssi_samples": [-60.0] * 3} for s in ("a", "b")]}, auto_cap=3))
+    # The beacon's own three oldest go, and each robot point stays.
+    assert [p["id"] for p in cs.data["points"]] == [f"r{i}" for i in range(8)] + ["a3", "a4", added["id"]]
     assert asyncio.run(cs.async_prune_one_scanner_auto_points()) == 0                 # a one-receiver robot point stays
     assert sum(1 for p in cs.data["points"] if p["label"] == ROBOT) == 8
 

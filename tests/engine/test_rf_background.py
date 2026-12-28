@@ -117,10 +117,11 @@ async def test_with_knn_no_automatic_change_trains() -> None:
     pid = store.data["points"][0]["id"]
     assert await store.async_delete_point(pid)
     assert await store.async_move_points({store.data["points"][0]["id"]: (2.0, 2.0)}) == 1
-    for i in range(3):
+    for i in range(2):
         p = store._clean_point({**_point(10 + i), "label": "[auto] tag", "device_id": "tag"})
         store.data["points"].append(p)
-    assert await store.async_prune_auto_points(max_per_beacon=1) == 2
+    added = await store.async_add_point({**_point(12), "label": "[auto] tag", "device_id": "tag"}, auto_cap=1)
+    assert [p["id"] for p in store.data["points"] if p["device_id"] == "tag"] == [added["id"]]
     await store.async_clear_map("")
     store.rf_train_if_used()                 # start-up
     await asyncio.sleep(0)
@@ -166,8 +167,7 @@ async def test_the_poll_adding_then_trimming_makes_one_training() -> None:
     store = _store(house, 5)
     for i in range(3):
         store.data["points"].append(store._clean_point({**_point(10 + i), "label": "[auto] tag", "device_id": "tag"}))
-    await store.async_add_point({**_point(20), "label": "[auto] tag", "device_id": "tag"})
-    await store.async_prune_auto_points(max_per_beacon=3)
+    await store.async_add_point({**_point(20), "label": "[auto] tag", "device_id": "tag"}, auto_cap=3)
     await house.settle()
     assert len(house.trainings) == 1
     assert house.trainings[0].count("[auto] tag") == 3

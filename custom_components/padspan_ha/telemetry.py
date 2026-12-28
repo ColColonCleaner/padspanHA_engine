@@ -3455,7 +3455,7 @@ def build_payload(hass: HomeAssistant, *, consume: bool = False) -> dict[str, An
     cal = getattr(dom.get("calibration"), "data", None) or {}
     cal_points = cal.get("points") if isinstance(cal.get("points"), list) else []
     # Beacon auto-calibration marks its points in the LABEL (`[auto] …`,
-    # presence_coordinator / calibration_store.prune_auto_points); there has
+    # presence_coordinator / point_labels.is_beacon_auto_point); there has
     # never been a `source` key, and reading one counted zero on every install.
     # A robot vacuum run's points (`[robot] …`, 2026-11-24) are PadSpan's too.
     from .calibration_store import is_owner_point  # noqa: PLC0415

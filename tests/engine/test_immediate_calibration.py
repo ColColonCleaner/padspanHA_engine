@@ -25,7 +25,6 @@ def _coord():
     hass = MagicMock()
     cal = MagicMock()
     cal.async_add_point = AsyncMock()
-    cal.async_prune_auto_points = AsyncMock()
     model = MagicMock()
     model.beacon_positions_m.return_value = {"ble:B1": {"x_m": 2.0, "y_m": 3.0, "room": "Kitchen"}}
     hass.data = {DOMAIN: {DATA_CALIBRATION: cal, DATA_MODEL: model,

@@ -187,7 +187,6 @@ async def test_a_forced_wrong_link_mixes_nothing_into_an_auto_point(monkeypatch)
     hass = MagicMock()
     cal = MagicMock()
     cal.async_add_point = AsyncMock()
-    cal.async_prune_auto_points = AsyncMock()
     hass.data = {DOMAIN: {DATA_CALIBRATION: cal, DATA_MODEL: MagicMock(),
                           DATA_SETTINGS: SimpleNamespace(data={"beacon_auto_calibrate": True})}}
     coord = PresenceCoordinator(hass)

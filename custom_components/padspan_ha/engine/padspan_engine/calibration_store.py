@@ -391,12 +391,6 @@ class CalibrationStore:
         the points in pages compares it between two pages (ws_calibration.calibration_points)."""
         return self._rf_changes
 
-    def get_point(self, point_id: str) -> dict[str, Any] | None:
-        for p in self.data.get("points", []):
-            if p.get("id") == point_id:
-                return p
-        return None
-
     def _room_floor(self, room: Any) -> str:
         """The floor the fabric puts a room on; "" when it cannot say."""
         if not room or not self._model:
@@ -440,10 +434,9 @@ class CalibrationStore:
         """Validate, clean, and persist a calibration point.
 
         auto_cap: an automatic point (a pinned beacon's, presence_coordinator):
-        the [auto] points over that many per beacon go in the same save
-        (async_prune_auto_points' rule, the same points kept). Added and then
-        trimmed, each automatic point wrote the whole file twice: about 1,400
-        writes a day of a 4.5 MB file in one house."""
+        the oldest [auto] points over that many per beacon go in the same save
+        (_trim_auto_points). A second save for the trim would write all the
+        points twice for each automatic point."""
         clean = self._clean_point(point)
         self.data.setdefault("points", []).append(clean)
         if auto_cap is not None:
@@ -780,13 +773,6 @@ class CalibrationStore:
             self.rf_points_changed()
         return removed
 
-    async def async_prune_auto_points(self, max_per_beacon: int = 50) -> int:
-        """Remove oldest [auto] calibration points when a beacon exceeds the cap."""
-        removed = self._trim_auto_points(max_per_beacon)
-        if removed:
-            await self.store.async_save(self.data)
-        return removed
-
     def _trim_auto_points(self, max_per_beacon: int) -> int:
         """The oldest [auto] points of each beacon over max_per_beacon, out of
         self.data (not saved here); how many went."""
@@ -808,7 +794,7 @@ class CalibrationStore:
                     remove_ids.add(p.get("id", ""))
         if remove_ids:
             self.data["points"] = [p for p in points if p.get("id") not in remove_ids]
-            # Before the save (the callers save): the poll trims as it adds, and the
+            # Before the save (async_add_point saves): the poll trims as it adds, and the
             # training the add asked for then reads both changes at once.
             self.rf_points_changed()
         return len(remove_ids)
