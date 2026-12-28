@@ -146,7 +146,7 @@ class EngineProcess:
         # went to the bridge.
         self.polls: dict[str, Any] = {"done": 0, "failed": 0, "last_s": None, "told": 0}
         self._poll_task: asyncio.Task | None = None
-        # Set by the first batch that reaches the feed. The solver's first poll waits for it.
+        # Set by the first batch with content that reaches the feed. The solver's first poll waits for it.
         self._first_batch = asyncio.Event()
 
     def _read(self, loop: asyncio.AbstractEventLoop, inbox: asyncio.Queue) -> None:
@@ -286,7 +286,10 @@ class EngineProcess:
             return
         ingest.apply(batch)
         self.counts["batches"] += 1
-        self._first_batch.set()
+        # A batch of a quiet window holds nothing and only moves the feed's clocks. The first poll waits for the
+        # feed's first content: a record, an MQTT message, or the mark of a whole read of the receivers' lists.
+        if batch.records or batch.mqtt or batch.lists_read is not None:
+            self._first_batch.set()
 
     async def _start_engine(self) -> None:
         """After the first INIT: the engine's stores and its feed. The frames that arrive meanwhile wait in the inbox,
@@ -396,9 +399,11 @@ class EngineProcess:
         class started the legacy poll. The interval is the solver's own: it takes the setting
         `presence_poll_interval_s` at each poll. An event that a poll fires wakes the frame loop, which sends it.
 
-        The first poll waits for the bridge's first batch. The legacy poll's first run read what Home Assistant's
-        Bluetooth held at that moment. The engine's feed holds nothing until the bridge sends it, and a poll of an
-        empty house takes each device as gone: a guest's stay then records that the guest left, at each start.
+        The first poll waits for the bridge's first batch with content: a record, an MQTT message, or the mark of
+        a whole read of the receivers' lists. The legacy poll's first run read what Home Assistant's Bluetooth held
+        at that moment. The engine's feed holds nothing until the bridge sends it, and a poll of an empty house
+        takes each device as gone: a guest's stay then records that the guest left, at each start. A batch of a
+        quiet window holds nothing, so it starts no poll.
         """
         solver = self.started.solver
         await self._first_batch.wait()

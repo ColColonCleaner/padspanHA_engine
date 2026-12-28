@@ -198,7 +198,8 @@ class Batch:
 
     `now` is the bridge's monotonic clock when it made the batch, and `wall` is its wall clock, both in seconds.
     The engine works each age out from these two and never from its own clock, so a replay of a recorded stream
-    gives the same ages.
+    gives the same ages. The bridge sends the batch of each window, also when the window holds no record. A reading's
+    age at a solve comes from the clocks of the newest batch, so those clocks must move in a quiet window too.
 
     A record is a list, to keep a batch small. Its places, in this order:
 
