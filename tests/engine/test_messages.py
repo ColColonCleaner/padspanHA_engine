@@ -85,7 +85,7 @@ def test_the_four_paths_of_a_record_differ_and_each_key_of_an_advertisement_and_
     assert len(set(messages.ADVERT_KEYS)) == len(messages.ADVERT_KEYS) and "manufacturer_data" in messages.ADVERT_KEYS
     assert len(set(messages.RECEIVER_KEYS)) == len(messages.RECEIVER_KEYS) and messages.RECEIVER_KEYS[0] == "source"
     assert "receivers" in messages.INPUT_KINDS and len(set(messages.INPUT_KINDS)) == len(messages.INPUT_KINDS)
-    assert messages.RECEIVERS_KEYS == ("receivers", "callbacks", "per_address")
+    assert messages.RECEIVERS_KEYS == ("receivers", "callbacks", "per_address", "espresense_prefix", "tasmota")
 
 
 def test_the_codec_writes_a_dataclass_as_an_object_and_reads_utf8() -> None:

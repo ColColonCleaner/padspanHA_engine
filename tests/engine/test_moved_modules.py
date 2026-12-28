@@ -34,7 +34,11 @@ ONE_GATE_ON_EACH_SIDE = {"licence": {"hass_tier", "hass_tier_at_least", "hass_ad
 # A name with one form on each side of a split module until Phase 3. The legacy file keeps the whole body of a
 # handler until Phase 3 writes the bridge's part of that handler, and the body calls the legacy form. The engine's
 # form reads the engine's own state. A row leaves this table when its legacy body is cut to the bridge's part.
+# A feed over MQTT has its class on each side: the engine's class holds the cache, the handlers and the snapshot, and
+# the legacy class takes it as its base and adds the subscription. Its row leaves when Phase 3 puts each message into
+# the bridge's batch.
 ONE_FORM_ON_EACH_SIDE_UNTIL_PHASE_3 = {"bright_import": {"_live", "_live_house3d", "async_import", "bright_files"},
+                                       "espresense_mqtt": {"EspresenseMqtt"}, "tasmota_ble": {"TasmotaBle"},
                                        "ws_settings": {"_NUMBER_KEYS", "_addon_after", "_forested_home"}}
 
 IMPORT_EACH = """
@@ -117,7 +121,7 @@ def test_a_legacy_module_is_in_one_place_only_and_each_engine_module_names_no_ha
     assert set(ONE_GATE_ON_EACH_SIDE) <= set(in_both), "the table of the gates names a module that is not on each side"
     assert set(ONE_FORM_ON_EACH_SIDE_UNTIL_PHASE_3) <= set(in_both), "the table of the forms names a module that is not on each side"
     assert in_both == ["ai_wizard", "area_rename", "bright_import", "espresense_mqtt", "house3d_library", "house3d_models", "house3d_people", "house_import", "licence", "onboarding", "perf_sampler", "plan_ai_write", "plan_carry", "presence_coordinator",
-                       "private_ble_resolver", "scan_correct", "settings_store", "setup_checks", "snapshot_builder", "starter_house", "subzones", "util", "vacuum_run", "ws_adaptive", "ws_bright_import", "ws_calibration", "ws_capture", "ws_common", "ws_companion",
+                       "private_ble_resolver", "scan_correct", "settings_store", "setup_checks", "snapshot_builder", "starter_house", "subzones", "tasmota_ble", "util", "vacuum_run", "ws_adaptive", "ws_bright_import", "ws_calibration", "ws_capture", "ws_common", "ws_companion",
                        "ws_devices", "ws_diagnostics", "ws_fabric", "ws_floorplan_import", "ws_forensics", "ws_guests", "ws_house3d", "ws_house3d_import", "ws_house3d_stairs", "ws_maps", "ws_objects", "ws_occupancy", "ws_radios", "ws_settings", "ws_subzones", "ws_tx_strength", "ws_vacuum"], "the list of the split modules with a file on each side changed: read each new one"
 
 

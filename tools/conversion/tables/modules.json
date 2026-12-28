@@ -808,7 +808,8 @@
   "tasmota_ble": {
    "closure": "bound",
    "file": "custom_components/padspan_ha/tasmota_ble.py",
-   "side": "bridge"
+   "needs": "its Home Assistant imports go, or its pure part moves alone",
+   "side": "split"
   },
   "telemetry": {
    "closure": "bound",

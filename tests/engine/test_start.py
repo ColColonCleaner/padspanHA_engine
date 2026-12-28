@@ -59,7 +59,8 @@ async def test_the_start_makes_each_store_and_the_feed_under_its_legacy_key(engi
     assert started.ingest.live is bluetooth_live.get_bluetooth_live(engine)
     # The solver's input is the snapshot build.
     assert held[live_snapshot.DATA_SOURCE] is snapshot_builder._live_snapshot
-    assert started.as_dict() == {"ready": PARTS, "failed": {}, "ingest": {"records": 0, "unknown_paths": 0, "content_missing": 0}}
+    assert started.as_dict() == {"ready": PARTS, "failed": {}, "ingest": {"records": 0, "unknown_paths": 0, "content_missing": 0,
+                                                                                    "mqtt": 0, "mqtt_off": 0, "mqtt_unknown": 0}}
 
 
 async def test_the_engines_stop_closes_a_capture_session_that_records_as_the_legacy_unload_did(engine) -> None:

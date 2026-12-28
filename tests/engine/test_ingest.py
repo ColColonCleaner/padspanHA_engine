@@ -61,7 +61,7 @@ def test_a_reading_of_the_general_callback_writes_the_cache_record_with_the_lega
     assert ad["rssi"] == -61 and ad["name"] == "Example Tag" and ad["tx_power"] == -9 and ad["connectable"] is False
     assert ad["manufacturer_data"] == {"65535": "0x0A 0x0B"} and ad["service_data"] == {"feaa": "0x10"}
     assert ad["service_uuids"] == ["feaa"] and ad["age_s"] == pytest.approx(1.5)
-    assert ingest.counts == {"records": 1, "unknown_paths": 0, "content_missing": 0}
+    assert ingest.counts == {"records": 1, "unknown_paths": 0, "content_missing": 0, "mqtt": 0, "mqtt_off": 0, "mqtt_unknown": 0}
 
 
 def test_a_record_with_no_content_takes_the_last_content_of_its_path_its_address_and_its_source(ingest) -> None:

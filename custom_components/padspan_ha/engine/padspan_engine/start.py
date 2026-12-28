@@ -455,7 +455,7 @@ async def start(engine: Engine) -> Started:
     # The solver takes its input from the snapshot build, through its short cache (live_snapshot.py).
     held.setdefault(live_snapshot.DATA_SOURCE, snapshot_builder._live_snapshot)
     try:
-        started.ingest = Ingest(get_bluetooth_live(engine) or await async_setup_bluetooth_live(engine))
+        started.ingest = Ingest(get_bluetooth_live(engine) or await async_setup_bluetooth_live(engine), engine)
         started.ready.append(FEED)
     except Exception as err:  # noqa: BLE001
         _quiet_error("setup:feeds_bluetooth")

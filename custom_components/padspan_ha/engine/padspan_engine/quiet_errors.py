@@ -281,6 +281,7 @@ guest_tags:refresh
 heldout:room_of
 house3d_heights:move_heights
 house3d_store:file_exists
+ingest:mqtt_message
 licence_homes:machine_id
 lights_follow:area_entities
 lights_follow:bump

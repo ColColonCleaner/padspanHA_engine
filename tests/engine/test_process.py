@@ -359,7 +359,8 @@ def test_after_init_the_engine_makes_its_stores_and_its_feed_and_a_batch_reaches
                                            "traceback", "device_registry", "capture", "coordinator", "bluetooth_live",
                                            "presence_coordinator"],
                                  "failed": {},
-                                 "ingest": {"records": 1, "unknown_paths": 0, "content_missing": 0}}
+                                 "ingest": {"records": 1, "unknown_paths": 0, "content_missing": 0, "mqtt": 0, "mqtt_off": 0,
+                                            "mqtt_unknown": 0}}
     assert (result["counts"]["batches"], result["counts"]["inputs"], result["counts"]["bad_payloads"]) == (1, 1, 1)
     # The start loaded each store's module, and still no module of Home Assistant.
     assert "padspan_engine" in result["modules"] and "homeassistant" not in result["modules"] and "custom_components" not in result["modules"]

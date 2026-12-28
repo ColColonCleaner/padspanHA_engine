@@ -230,12 +230,27 @@ class Batch:
     `lists_read` is null in a batch of readings alone. In the batch in which the bridge read each receiver's own
     list to its end, it names the source of each receiver that the bridge read, in the bridge's order, also a
     receiver with an empty list. The engine runs the reseed over its copy of the lists at its next poll.
+
+    `mqtt` is null, or the messages of the receivers that report over MQTT, in their order of arrival. The bridge
+    subscribes to their topics, and the engine parses each message and holds each feed's cache. A message is a
+    list, and its places, in this order:
+
+        feed      the feed that the message is for, one of MQTT_FEEDS
+        topic     the message's MQTT topic
+        payload   the message's payload as text
+        time      the message's arrival on the clock of `now`, or null for the time of the batch
+
+    The engine hands the messages to their feeds after the batch's records. A message for a feed that the input
+    `receivers` has not switched on is counted and dropped. So is a message whose topic its feed's subscription
+    does not take: ESPresense's `<prefix>/devices/#` and `<prefix>/rooms/#`, and Tasmota's `stat/+/BLE` and
+    `tele/+/BLE`. A time that is no finite number counts as null.
     """
 
     now: float = 0.0
     wall: float = 0.0
     records: list[list[Any]] = field(default_factory=list)
     lists_read: list[str] | None = None
+    mqtt: list[list[Any]] | None = None
 
 
 # The bridge sends a callback's content again after this time, and the engine holds a content for the second time.
@@ -253,6 +268,10 @@ PATHS = (PATH_CALLBACK, PATH_SAMPLE, PATH_LIST, PATH_LIST_END)
 # company number and by UUID. The last three keys are what a receiver says of the address's type.
 ADVERT_KEYS = ("name", "local_name", "tx_power", "manufacturer_data", "service_data", "service_uuids", "connectable",
                "address_type", "bluez_address_type", "details_source")
+# The feeds of a message in the field `mqtt` of a batch: ESPresense's topics under its prefix, and Tasmota's BLE topics.
+MQTT_ESPRESENSE = "espresense"
+MQTT_TASMOTA = "tasmota"
+MQTT_FEEDS = (MQTT_ESPRESENSE, MQTT_TASMOTA)
 
 
 @dataclass(frozen=True, slots=True)
@@ -376,7 +395,10 @@ DEVICE_KEYS = ("id", "name", "name_by_user", "area_id", "effective_area_id", "id
 ENTITY_KEYS = ("entity_id", "device_id", "area_id", "platform", "config_entry_id", "unique_id", "disabled_by")
 # The keys of the input of the kind `receivers`: the list of Home Assistant's scanners, whether the bridge holds Home
 # Assistant's general callback, and whether it follows each address with a callback of its own.
-RECEIVERS_KEYS = ("receivers", "callbacks", "per_address")
+# `espresense_prefix` is ESPresense's topic prefix as text, or null while that feed is off. `tasmota` is true while the
+# feed of Tasmota's BLE topics is on, and false otherwise. The engine holds a feed's cache while its feed is on, and a
+# message whose feed is off is dropped. An input with neither key changes neither feed.
+RECEIVERS_KEYS = ("receivers", "callbacks", "per_address", "espresense_prefix", "tasmota")
 # The keys of one receiver in that list, as Home Assistant's Bluetooth integration gives them. `class_name` is the
 # name of the scanner's class, and `esphome_version` the firmware version of an ESPHome proxy.
 RECEIVER_KEYS = ("source", "name", "connectable", "scanning", "scan_mode", "requested_scan_mode", "adapter",
@@ -477,8 +499,14 @@ class Result:
 #                  the rule of area_rename.rename_in_alerts, and saves them. The result is the count of the alerts
 #                  that changed. It then sends the input `alert_rules` again. A result that is not ok stops the
 #                  rename at that store, as a save that failed stops it.
+#   tasmota_list_request  a Tasmota device that reports its scan counts and no list gets asked for its list: `topic`,
+#                  the device's own topic word. The bridge publishes `cmnd/<topic>/BLEDevices` with empty text. It
+#                  refuses an empty topic word, a word that holds `/`, `+`, `#` or a control character, and a word
+#                  from which it received no message on `stat/<topic>/BLE` or `tele/<topic>/BLE`. The result is
+#                  true. The request is narrow on purpose: the engine can ask for this one command of a device that
+#                  reports its Bluetooth scan, and for no other MQTT publish.
 BRIDGE_REQUESTS = ("guest_notify", "follow_alert", "rule_switch", "alert_move", "auto_backup", "device_area_set",
-                   "subzone_entities_remove", "alert_rooms_rename")
+                   "subzone_entities_remove", "alert_rooms_rename", "tasmota_list_request")
 # How long the engine waits for a Result. After it, the act counts as not done.
 REQUEST_TIMEOUT_S = 10.0
 # How long the engine waits for the Result of `auto_backup`: the bridge reads stores and writes a file for it.

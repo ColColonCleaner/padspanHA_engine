@@ -2244,13 +2244,13 @@
    }
   },
   {
-   "basis": "bridge readers only",
+   "basis": "override: Its readers are the bridge's __init__.py and the setup function async_setup_tasmota_ble in the bridge's part of tasmota_ble.py, which decide whether the bridge subscribes to Tasmota's topics. The engine's part of tasmota_ble.py does not read the key: the input message receivers turns the engine's feed on and off with its key tasmota",
    "key": "tasmota_ble_enabled",
    "kind": "choice",
    "owner": "bridge",
    "readers": {
     "__init__.py": "bridge",
-    "tasmota_ble.py": "bridge"
+    "tasmota_ble.py": "split"
    }
   },
   {

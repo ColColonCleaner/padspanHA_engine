@@ -95,6 +95,10 @@ IN_AN_ENGINE_FILE_AND_IN_ITS_LEGACY_FILE = {
     **{f"ws_settings:{site}": ["engine/padspan_engine/ws_settings.py", "ws_settings.py"] for site in (
         "set_excluded_scanners", "set_follow_auto_label", "set_followed_ble", "set_followed_old",
         "set_followed_removed", "set_positioning_algorithm", "strip_ignored")},
+    # The Tasmota feed asks for a device's list in its engine form through the request `tasmota_list_request`, and
+    # the legacy class keeps its own form with the MQTT publish until Phase 3 writes the bridge's handler of that
+    # request.
+    "tasmota_ble:maybe_request": ["engine/padspan_engine/tasmota_ble.py", "tasmota_ble.py"],
 }
 # Six sites of the legacy build have no handler now. Each one stood in legacy code that read Home Assistant's Bluetooth
 # API or its config entries: the receiver's ESPHome version and the callback registration of `bluetooth_live.py`, and

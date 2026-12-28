@@ -26,7 +26,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from custom_components.padspan_ha import espresense_mqtt as em
+from padspan_engine import espresense_mqtt as em
 
 
 class _Msg:

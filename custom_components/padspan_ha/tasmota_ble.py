@@ -23,16 +23,17 @@ last RSSI. For room presence, on each Tasmota:
   TelePeriod 10      positioning ignores readings older than 3 polls (15 s)
   BLEMaxAge 30       a device that left stops being listed within 30 s
   BLEAddrFilter 1    the default drops random addresses: phones, AirTags, tags
+
+The engine package's tasmota_ble.py holds the cache, the message handler and
+the snapshot, and this file keeps the subscription. Phase 3 changes the
+callbacks so that each message goes into the bridge's batch.
 """
 
 from __future__ import annotations
 
 import datetime as dt
-import json
 import logging
-import re
-from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List
+from typing import Callable
 
 from homeassistant.core import HomeAssistant, callback
 
@@ -43,54 +44,23 @@ _LOGGER = logging.getLogger(__name__)
 
 # The key of this feed in the object table is in the engine package's const.py, because the snapshot build reads it.
 from .engine.padspan_engine.const import DATA_TASMOTA_BLE  # noqa: E402, F401
-_PRUNE_AGE_S = 14400          # 4 h, as bluetooth_live and ESPresense
-_MAX_ADDRS = 5000             # a device near a busy street lists a lot
-_REQUEST_EVERY_S = 900        # cmnd/<topic>/BLEDevices, per device
-_HEX12 = re.compile(r"^[0-9A-Fa-f]{12}$")
+# The engine's part of this module (the engine package's tasmota_ble.py). Each name stays importable from here, for
+# this file's own code and for the bridge's other files.
+from .engine.padspan_engine.tasmota_ble import (  # noqa: E402, F401
+    _REQUEST_EVERY_S,
+    _Scanner,
+    _mac,
+)
+from .engine.padspan_engine.tasmota_ble import TasmotaBle as _EngineTasmotaBle  # noqa: E402
 
 
-def _now() -> dt.datetime:
-    return dt.datetime.now(dt.timezone.utc)
-
-
-def _mac(raw: str) -> str | None:
-    """Tasmota's 12-hex key ("4A9EBAAAAAAA") as AA:BB:CC:DD:EE:FF; None if
-    the key is not an address (e.g. "total")."""
-    if not isinstance(raw, str) or not _HEX12.match(raw):
-        return None
-    raw = raw.upper()
-    return ":".join(raw[i:i + 2] for i in range(0, 12, 2))
-
-
-@dataclass
-class _Reading:
-    address: str
-    name: str
-    rssi: float
-    source: str
-    seen: dt.datetime
-
-
-@dataclass
-class _Scanner:
-    topic: str
-    source: str
-    last_seen: dt.datetime = field(default_factory=_now)
-    last_list: dt.datetime | None = None
-    last_request: dt.datetime | None = None
-    reported_devices: int = 0
-
-
-class TasmotaBle:
+class TasmotaBle(_EngineTasmotaBle):
     """Subscribe to Tasmota BLE topics and cache readings."""
 
     def __init__(self, hass: HomeAssistant) -> None:
+        super().__init__(hass)
         self.hass = hass
         self._unsubs: list[Callable] = []
-        self._seen: Dict[str, Dict[str, _Reading]] = {}     # address -> source -> reading
-        self._scanners: Dict[str, _Scanner] = {}            # topic -> scanner
-        self.cache_age_s: float = _PRUNE_AGE_S
-        self.max_addrs: int = _MAX_ADDRS          # low-memory mode lowers it
 
     async def async_start(self) -> None:
         try:
@@ -113,55 +83,13 @@ class TasmotaBle:
                 _quiet_error("tasmota_ble:stop")
                 pass
         self._unsubs.clear()
-        self._seen.clear()
-        self._scanners.clear()
+        await super().async_stop()
 
     # ── MQTT (on the event loop: @callback, as ESPresense) ───────────────
 
     @callback
     def _on_message(self, msg) -> None:
-        try:
-            parts = str(msg.topic).split("/")
-            if len(parts) != 3 or parts[2] != "BLE" or not parts[1]:
-                return
-            topic = parts[1]
-            payload = msg.payload.decode("utf-8", "replace") if isinstance(msg.payload, bytes) else msg.payload
-            data = json.loads(payload) if isinstance(payload, str) else None
-            if not isinstance(data, dict):
-                return
-            self.handle(topic, data, _now())
-        except Exception:  # noqa: BLE001 - one bad message never stops the rest
-            _quiet_error("tasmota_ble:on_message")
-            pass
-
-    def handle(self, topic: str, data: dict[str, Any], now: dt.datetime) -> None:
-        """One message from one Tasmota device (separate from the MQTT
-        callback so it can be tested without a broker)."""
-        sc = self._scanners.get(topic)
-        if sc is None:
-            sc = self._scanners[topic] = _Scanner(topic=topic, source=f"tasmota_{topic}", last_seen=now)
-        sc.last_seen = now
-        devices = data.get("BLEDevices")
-        if isinstance(devices, dict):
-            sc.last_list = now
-            n = 0
-            for key, rec in devices.items():
-                addr = _mac(key)
-                if addr is None or not isinstance(rec, dict):
-                    continue
-                rssi = rec.get("r")
-                if not isinstance(rssi, (int, float)) or isinstance(rssi, bool):
-                    continue
-                n += 1
-                self._seen.setdefault(addr, {})[sc.source] = _Reading(
-                    address=addr, name=str(rec.get("n") or ""), rssi=float(rssi),
-                    source=sc.source, seen=now)
-            sc.reported_devices = n
-            self._cap()
-        elif isinstance(data.get("BLE"), dict):
-            # Scan counts but no list: after a reboot the list only starts
-            # once asked for.
-            self._maybe_request(sc, now)
+        super()._on_message(msg)
 
     def _maybe_request(self, sc: _Scanner, now: dt.datetime) -> None:
         if sc.last_list is not None and (now - sc.last_list).total_seconds() < _REQUEST_EVERY_S:
@@ -176,63 +104,6 @@ class TasmotaBle:
         except Exception as err:  # noqa: BLE001
             _quiet_error("tasmota_ble:maybe_request")
             _LOGGER.debug("Tasmota BLE: could not ask %s for its list: %s", sc.topic, err)
-
-    def _cap(self) -> None:
-        cap = self.max_addrs
-        if len(self._seen) <= cap:
-            return
-        oldest_first = sorted(self._seen, key=lambda a: max(r.seen for r in self._seen[a].values()))
-        for addr in oldest_first[: len(self._seen) - cap]:
-            del self._seen[addr]
-
-    # ── Snapshot ─────────────────────────────────────────────────────────
-
-    def get_snapshot(self, max_age_s: float = 900) -> Dict[str, Any]:
-        now = _now()
-        for addr in list(self._seen):
-            src = self._seen[addr]
-            for s in [s for s, r in src.items() if (now - r.seen).total_seconds() > self.cache_age_s]:
-                del src[s]
-            if not src:
-                del self._seen[addr]
-
-        radios: List[Dict[str, Any]] = []
-        for topic, sc in self._scanners.items():
-            heard = round((now - sc.last_seen).total_seconds(), 1)
-            radios.append({
-                "source": sc.source,
-                "name": f"{topic} (Tasmota)",
-                "connectable": False,
-                "scan_mode": None,
-                "requested_scan_mode": None,
-                # Listening if it reported within two default TelePeriods.
-                "scanning": heard < 600,
-                "adapter": "mqtt",
-                "last_heard_s": heard,
-                "device_count": sc.reported_devices,
-                "tasmota": True,
-                "tasmota_topic": topic,
-            })
-
-        ads: List[Dict[str, Any]] = []
-        for addr, src in self._seen.items():
-            for source, r in src.items():
-                age = (now - r.seen).total_seconds()
-                if max_age_s and age > max_age_s:
-                    continue
-                ads.append({
-                    "address": r.address, "name": r.name, "source": source,
-                    "rssi": round(r.rssi), "tx_power": None, "connectable": None,
-                    "last_seen": r.seen.isoformat(), "age_s": round(age, 1),
-                    "manufacturer_data": {}, "service_data": {}, "service_uuids": [],
-                })
-        ads.sort(key=lambda x: x.get("age_s", 1e9))
-        return {
-            "radios": radios,
-            "advertisements": ads,
-            "diag": {"ok": bool(self._scanners), "source": "tasmota_ble",
-                     "scanners": len(self._scanners), "cached_devices": len(self._seen)},
-        }
 
 
 async def async_setup_tasmota_ble(hass: HomeAssistant) -> TasmotaBle:

@@ -286,6 +286,20 @@
        "type": "null"
       }
      ]
+    },
+    "mqtt": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "array",
+        "items": {}
+       }
+      },
+      {
+       "type": "null"
+      }
+     ]
     }
    },
    "required": [],

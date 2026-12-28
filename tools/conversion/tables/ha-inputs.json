@@ -1,15 +1,15 @@
 {
  "totals": {
   "acts": 46,
-  "bluetooth": 4,
+  "bluetooth": 5,
   "config": 29,
-  "data": 303,
+  "data": 305,
   "other": 3,
   "registries": 27,
   "runtime": 89,
   "states": 48,
   "storage": 26,
-  "types": 51
+  "types": 52
  },
  "modules": {
   "custom_components/padspan_ha/adaptive_store.py": {
@@ -1090,6 +1090,28 @@
     "hass.data.get": 4,
     "hass.data.setdefault": 2,
     "hass.states.get": 1
+   }
+  },
+  "custom_components/padspan_ha/tasmota_ble.py": {
+   "side": "split",
+   "groups": {
+    "bluetooth": 1,
+    "data": 2,
+    "types": 1
+   },
+   "imports": {
+    "homeassistant.components.mqtt": [
+     "async_publish",
+     "async_subscribe"
+    ],
+    "homeassistant.core": [
+     "HomeAssistant",
+     "callback"
+    ]
+   },
+   "hass": {
+    "hass.data.get": 1,
+    "hass.data.setdefault": 1
    }
   },
   "custom_components/padspan_ha/traceback_store.py": {

@@ -109,6 +109,7 @@ export interface Batch {
   wall?: number;
   records?: unknown[][];
   lists_read?: string[] | null;
+  mqtt?: unknown[][] | null;
 }
 
 /** One fact from Home Assistant that the engine's logic reads, beside the advertisements. */
