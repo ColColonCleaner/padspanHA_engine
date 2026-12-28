@@ -92,6 +92,9 @@ THE_TWO_SETUPS = ["__init__.py", "engine/padspan_engine/start.py"]
 # then. A row leaves this table when its legacy body is cut to the bridge's part.
 IN_AN_ENGINE_FILE_AND_IN_ITS_LEGACY_FILE = {
     "bright_import:import": ["bright_import.py", "engine/padspan_engine/bright_import.py"],
+    **{f"ws_settings:{site}": ["engine/padspan_engine/ws_settings.py", "ws_settings.py"] for site in (
+        "set_excluded_scanners", "set_follow_auto_label", "set_followed_ble", "set_followed_old",
+        "set_followed_removed", "set_positioning_algorithm", "strip_ignored")},
 }
 # Six sites of the legacy build have no handler now. Each one stood in legacy code that read Home Assistant's Bluetooth
 # API or its config entries: the receiver's ESPHome version and the callback registration of `bluetooth_live.py`, and

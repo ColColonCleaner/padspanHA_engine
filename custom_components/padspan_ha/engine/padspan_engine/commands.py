@@ -59,6 +59,7 @@ from . import (  # noqa: F401
     ws_objects,
     ws_occupancy,
     ws_radios,
+    ws_settings,
     ws_solver,
     ws_subzones,
     ws_traceback,

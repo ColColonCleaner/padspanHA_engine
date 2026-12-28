@@ -69,11 +69,6 @@ def test_it_is_a_theme_and_not_a_setting() -> None:
     assert f"  {_KEY}: {{\n" in iso and 'label: "West Coast Forest",' in iso
 
 
-@pytest.mark.parametrize("raw,want", [(_KEY, _KEY), (" West_Coast_Forest ", _KEY), ("west_coast", "classic"), ("forest", "classic")])
-def test_the_theme_name_is_kept_and_nothing_near_it(raw, want) -> None:
-    assert WS._normalize_showcase_theme(raw) == want
-
-
 def test_live_aboard_has_a_dark_row_and_its_own_trees() -> None:
     """Its row; the trees are live_aboard_forest.js (tests/test_live_aboard_forest.py), never the flat picture."""
     src = _js(_VIEWS / "live_aboard_showcase.js")

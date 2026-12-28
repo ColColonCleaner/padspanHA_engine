@@ -57,18 +57,6 @@ def studio() -> dict:
     return json.loads(lines[-1])
 
 
-# ── the setting ──────────────────────────────────────────────────────────────
-
-def test_the_default_look_is_still_the_atlas_s() -> None:
-    assert DEFAULT_SETTINGS["atlas_3d_look"] == "atlas"
-    assert WS._ATLAS_3D_LOOK == ("atlas", "own", "studio")
-
-
-@pytest.mark.parametrize("raw,want", [("studio", "studio"), ("STUDIO ", "studio"), ("studios", "atlas"), ("", "atlas")])
-def test_studio_is_kept_and_nothing_else_new(raw, want) -> None:
-    assert WS._atlas_3d_look(raw) == want
-
-
 def test_studio_round_trips_for_any_user() -> None:
     from custom_components.padspan_ha.const import DATA_SETTINGS, DOMAIN
     from tests.test_telemetry import _hass as _house_hass

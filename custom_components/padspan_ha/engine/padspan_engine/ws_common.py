@@ -486,3 +486,6 @@ class RadioDeviceIndex:
 
 
 POSITION_MAX_M = 10_000.0   # metres from the house's origin
+
+
+SETTINGS_LIST_MAX = 5000    # entries in a setting's list of ids, addresses or rules

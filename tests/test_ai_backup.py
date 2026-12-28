@@ -358,15 +358,6 @@ def test_stairs_use_the_same_rule(monkeypatch, tmp_path, disk):
     assert _leftovers(media) == [] and S.ws_house3d_stairs_read
 
 
-@pytest.mark.parametrize("raw,main,want", [
-    ("ai_task.server", "ai_task.mac", "ai_task.server"), (" ai_task.server ", "ai_task.mac", "ai_task.server"),
-    ("ai_task.mac", "ai_task.mac", ""), ("light.kitchen", "ai_task.mac", ""), ("ai_task.x; rm", "", ""),
-    ("", "ai_task.mac", ""), (None, "ai_task.mac", ""), ("ai_task.server", "", "ai_task.server"),
-])
-def test_the_backup_is_an_ai_task_that_is_not_the_main_one(raw, main, want):
-    assert WS._atlas_3d_ai_task_backup(raw, main) == want
-
-
 def _set(h, admin=True, **kw):
     conn = MagicMock()
     conn.user = MagicMock(is_admin=admin)

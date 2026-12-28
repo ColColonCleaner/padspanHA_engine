@@ -308,7 +308,9 @@ HOME_KEYS = ("time_zone", "unit_system", "language", "latitude", "longitude")
 # in Home Assistant, as ISO text in UTC. The legacy read `model_get` gave it as `ha_started_at`, and the Lights map
 # takes no state change at or before that time as a motion. The engine can start again while Home Assistant runs on,
 # so the time is the bridge's fact. The bridge sends it in an input `home` after INIT.
-HOME_INPUT_KEYS = (*HOME_KEYS, "started_at")
+# The input `home` also holds `country`, Home Assistant's country code such as "DE", for the first Showcase look of a
+# forested home that the command settings_set chooses (ws_settings.py, _forested_home).
+HOME_INPUT_KEYS = (*HOME_KEYS, "started_at", "country")
 # The keys of the input of the kind `phone_keys`: each phone key (IRK) that Home Assistant or its host holds, and two
 # facts for the status that the Settings card shows. `keys` is in the order of the sources below, which decides whose
 # name a key takes. `mobile_apps` holds the title of each Companion app's config entry.

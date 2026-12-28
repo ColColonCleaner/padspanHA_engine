@@ -17,7 +17,7 @@ HA connection/message just to exercise a few lines of validation.
 
 from __future__ import annotations
 
-from custom_components.padspan_ha.ws_settings import (
+from padspan_engine.ws_settings import (
     _normalize_automorph_style,
     _normalize_showcase_theme,
     _sanitize_light_shapes,

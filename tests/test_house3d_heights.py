@@ -34,7 +34,8 @@ def test_it_runs_at_start_and_when_live_aboard_is_turned_on():
     assert "async_move_heights" not in module_text("__init__.py")
     st = module_text("ws_settings.py")
     hook = st[st.index("await st.async_set(**payload)"):][:500]
-    assert 'msg.get("atlas_3d_enabled") is True' in hook and "async_move_heights(hass)" in hook
+    assert 'msg.get("atlas_3d_enabled") is True' in hook
+    assert "engine.async_create_task(async_move_heights(engine))" in hook
 
 
 def test_a_settings_save_turning_live_aboard_on_starts_the_move(monkeypatch):

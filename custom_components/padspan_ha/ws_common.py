@@ -72,6 +72,7 @@ from .engine.padspan_engine.ws_common import (  # noqa: F401
     POSITION_MAX_M,
     RadioDeviceIndex,
     RadioMatch,
+    SETTINGS_LIST_MAX,
     _ALL_ADDR_CAP,
     _DATA_SNAPSHOT_CACHE,
     _DATA_SNAPSHOT_CACHE_LOCK,
@@ -589,7 +590,6 @@ NOTE_MAX = 2000         # a note
 DEPTH_MAX = 10          # levels of a dict or list taken whole
 ROOMS_MAX = 500         # rooms in one message
 PINS_MAX = 1000         # pins (receivers, beacons, lights) on one plan
-SETTINGS_LIST_MAX = 5000    # entries in a setting's list of ids, addresses or rules
 
 
 def _text_up_to(limit: int, what: str) -> Any:

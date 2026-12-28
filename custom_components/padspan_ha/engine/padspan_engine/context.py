@@ -84,8 +84,8 @@ class Engine:
     data: dict[str, Any] = field(default_factory=dict)
     counts: dict[str, int] = field(default_factory=dict)
     # Home Assistant's own settings, by the contract's HOME_INPUT_KEYS: the time zone, the unit system, the language,
-    # the home's place, and the time when PadSpan came up in Home Assistant. The Init message and the input message
-    # `home` fill it (inputs.py).
+    # the home's place and country, and the time when PadSpan came up in Home Assistant. The Init message and the input
+    # message `home` fill it (inputs.py).
     home: dict[str, Any] = field(default_factory=dict)
     states: States = field(default_factory=States)
     areas: Areas = field(default_factory=Areas)

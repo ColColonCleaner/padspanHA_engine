@@ -99,31 +99,6 @@ def test_the_two_settings_have_their_defaults_and_are_in_the_schema() -> None:
     assert {"atlas_3d_home_idle_s", "atlas_3d_carries"} <= keys
 
 
-@pytest.mark.parametrize(("raw", "want"), [(0, 0), (30, 30), (60, 60), (300, 300), ("300", 300), (30.0, 30),
-                                           (45, 60), (-1, 60), (3600, 60), ("soon", 60), (None, 60), (float("nan"), 60),
-                                           (30.5, 60)])
-def test_the_return_is_one_of_four_or_a_minute(raw, want) -> None:
-    assert WS._atlas_3d_idle(raw) == want
-    assert WS.ATLAS_3D_IDLE_CHOICES == (0, 30, 60, 300)
-
-
-def test_carries_keeps_people_by_id_and_plain_keys_once_each() -> None:
-    raw = {"person.alex": ["irk:abc", "irk:abc", "entity:device_tracker.alex_phone", "", 7, None, "has space", "tab\there",
-                            "x" * 161, "y" * 160],
-           "person.sam": [],                            # nothing left: left out
-           "light.kitchen": ["ble:AA"],                 # not a person
-           "person.Bad": ["ble:AA"], "person._x": ["ble:AA"], "person.": ["ble:AA"],
-           "person.dan": "ble:AA"}                      # not a list
-    assert WS._atlas_3d_carries(raw) == {"person.alex": ["irk:abc", "entity:device_tracker.alex_phone", "y" * 160]}
-    assert WS._atlas_3d_carries([("person.a", ["k"])]) == {}
-    assert WS._atlas_3d_carries(None) == {}
-    many = {f"person.p{i}": [f"k{j}" for j in range(20)] for i in range(80)}
-    capped = WS._atlas_3d_carries(many)
-    assert len(capped) == WS.CARRIES_MAX_PEOPLE == 50
-    assert all(len(v) == WS.CARRIES_MAX_EACH == 8 for v in capped.values())
-    assert capped["person.p0"] == [f"k{j}" for j in range(8)], "in the order picked"
-
-
 def test_carries_saves_through_settings_set_and_a_bad_payload_wipes_nothing() -> None:
     h, conn = _hass(), MagicMock()
     conn.user = MagicMock(is_admin=True)             # an administrator's (the review: as Show people's)

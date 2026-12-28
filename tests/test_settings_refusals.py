@@ -113,14 +113,6 @@ def test_a_receivers_signal_adjustment_that_is_not_finite_is_refused(value: str)
     assert changed_nothing(got) and got["error"][0] == "invalid"
 
 
-@pytest.mark.parametrize("zoom", ["nan", "inf"])
-def test_a_saved_look_with_a_zoom_that_is_not_finite_is_left_out(zoom: str) -> None:
-    """A malformed look never refuses the save of the others."""
-    looks = [{"name": "Bad", "values": {"overview_iso_zoom": zoom}}, {"name": "Good", "values": {"overview_iso_zoom": 9}}]
-    kept = WS._sanitize_showcase_presets(looks)
-    assert [p["name"] for p in kept] == ["Good"] and kept[0]["values"]["overview_iso_zoom"] == 2.5
-
-
 # ── B: the wrong kind of thing in a list or dict ─────────────────────────────
 
 @pytest.mark.parametrize("inside", [{"x": 1}, ["devices"], None, 5])
@@ -270,24 +262,6 @@ def test_any_other_address_is_refused_and_the_old_one_stays(typed: str) -> None:
     got = send({"espresense_companion_url": typed}, start={"espresense_companion_url": "http://old:1"})
     assert changed_nothing(got) and got["error"][0] == "invalid_format"
     assert got["data"]["espresense_companion_url"] == "http://old:1"
-
-
-# ── a number that cannot be stored, anywhere inside a value ───────────────────
-
-def test_an_unstorable_number_is_found_at_any_depth():
-    from custom_components.padspan_ha.ws_settings import _unstorable_number as bad
-
-    nan, inf = float("nan"), float("inf")
-    for value in (nan, inf, -inf, 2 ** 64, -(2 ** 63) - 1, [1, [nan]], {"a": {"b": inf}}, {"a": [{"b": 10 ** 30}]},
-                  [{"match": {"name": nan}}], {"snoozes": inf}):
-        assert bad(value), value
-    deep: list = []
-    for _ in range(3000):       # far deeper than Python's own limit: answered, never raised
-        deep = [deep]
-    assert bad(deep)
-    for value in (0, 1.5, -3, True, False, None, "nan", "inf", 2 ** 63, -(2 ** 63), 2 ** 64 - 1, [1, "nan", {"a": 2.5}],
-                  {"a": {"b": [1, 2, 3]}}, "", [], {}):
-        assert not bad(value), value
 
 
 def test_the_command_checks_every_value_for_one_before_it_reads_any_key():

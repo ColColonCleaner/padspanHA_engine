@@ -35,6 +35,59 @@ from .ws_common import require_admin_if_enhanced, _LIGHT_SHAPE_KINDS, _OBJECT_HI
 from .quiet_errors import note as _quiet_error
 from .util import address_refusal
 from .ws_common import id_text, name_text, shallow, SETTINGS_LIST_MAX
+# The engine's part of this module (the engine package's ws_settings.py). Each name stays importable from here,
+# for this file's own code and for the bridge's other files.
+from .engine.padspan_engine.ws_settings import (  # noqa: F401
+    ATLAS_3D_IDLE_CHOICES,
+    CARRIES_MAX_EACH,
+    CARRIES_MAX_PEOPLE,
+    DIRECTOR_DOMAINS,
+    DIRECTOR_MAX,
+    DIRECTOR_PEOPLE_MAX,
+    DIRECTOR_ROOMS_MAX,
+    _ATLAS_3D_LOOK,
+    _ATLAS_3D_QUALITY,
+    _AUTOMORPH_STYLES,
+    _CARRIES_KEY,
+    _CARRIES_PERSON,
+    _DIRECTOR_EID,
+    _DIRECTOR_ROOM,
+    _FOREST_COUNTRIES,
+    _MEDIA_PLAYER_RE,
+    _SHOWCASE_THEMES,
+    _WEATHER_ENTITY_DOMAINS,
+    _WEATHER_ENTITY_ID,
+    _WHP_COLOR_ATTRS,
+    _WHP_COLOR_MODES,
+    _WHP_ENTITY_ID,
+    _WHP_MAX_ENTITIES,
+    _WHP_MAX_PRESETS,
+    _atlas_3d_ai_task,
+    _atlas_3d_ai_task_backup,
+    _atlas_3d_carries,
+    _atlas_3d_director,
+    _atlas_3d_director_people,
+    _atlas_3d_idle,
+    _atlas_3d_look,
+    _atlas_3d_quality,
+    _clamped,
+    _normalize_automorph_style,
+    _normalize_showcase_theme,
+    _not_finite,
+    _sanitize_light_shapes,
+    _sanitize_showcase_presets,
+    _sanitize_whole_house_entity,
+    _sanitize_whole_house_presets,
+    _source_names,
+    _text_map,
+    _texts,
+    _unstorable_number,
+    _weather_entity,
+    _weather_strength,
+    _whp_number,
+    clean_room_audio_limits,
+    clean_room_audio_sources,
+)
 
 # A setting's list or map of ids, addresses or rules: far longer than a home's
 # (its longest holds 14), never nested past ws_common.DEPTH_MAX.
@@ -43,7 +96,6 @@ _MAP = vol.All(dict, shallow, vol.Length(max=SETTINGS_LIST_MAX))
 
 _LOGGER = logging.getLogger(__name__)
 
-_MEDIA_PLAYER_RE = re.compile(r"^media_player\.[a-z0-9_]{1,200}$")
 
 
 def clean_room_audio_matches(raw: Any) -> dict[str, list[str]]:
@@ -66,123 +118,17 @@ def clean_room_audio_matches(raw: Any) -> dict[str, list[str]]:
     return out
 
 
-def _source_names(raw: Any) -> list[str]:
-    """A list of source names as kept: strings, each once, at most 100 of them, none longer than 100."""
-    out: list[str] = []
-    for s in raw[:100] if isinstance(raw, list) else []:
-        if isinstance(s, str) and s and len(s) <= 100 and s not in out:
-            out.append(s)
-    return out
 
 
-def clean_room_audio_sources(raw: Any) -> dict[str, dict[str, Any]]:
-    """The owner's tidy-up of each player's sources (views/room_controls.js cleanSources): {media_player entity id:
-    {names: {source: label}, hidden: [source], order: [source]}}; a label is trimmed and at most 60 long, one equal to
-    its source is dropped; a player with nothing left is left out. Anything else is dropped."""
-    out: dict[str, dict[str, Any]] = {}
-    if not isinstance(raw, dict):
-        return out
-    for eid, conf in list(raw.items())[:200]:
-        if not isinstance(eid, str) or not _MEDIA_PLAYER_RE.match(eid) or not isinstance(conf, dict):
-            continue
-        names: dict[str, str] = {}
-        if isinstance(conf.get("names"), dict):
-            for src, label in list(conf["names"].items())[:100]:
-                if isinstance(src, str) and src and len(src) <= 100 and isinstance(label, str) and label.strip() \
-                        and label.strip() != src:
-                    names[src] = label.strip()[:60]
-        hidden, order = _source_names(conf.get("hidden")), _source_names(conf.get("order"))
-        if names or hidden or order:
-            out[eid] = {"names": names, "hidden": hidden, "order": order}
-    return out
 
 
-def clean_room_audio_limits(raw: Any) -> dict[str, float]:
-    """Each player's volume limit (views/room_controls.js cleanLimits): {media_player entity id: 0.1..1}, to two
-    places. Anything else is dropped (no limit)."""
-    out: dict[str, float] = {}
-    if not isinstance(raw, dict):
-        return out
-    for eid, v in list(raw.items())[:200]:
-        if isinstance(eid, str) and _MEDIA_PLAYER_RE.match(eid) and isinstance(v, (int, float)) \
-                and not isinstance(v, bool) and 0.1 <= v <= 1:
-            out[eid] = round(float(v), 2)
-    return out
-
-# Shared whitelists — referenced both by the individual lights_automorph_style
-# / lights_showcase_theme setters below AND by the Showcase preset sanitizer
-# (a preset's saved "values" blob must never let a removed/renamed style or
-# theme key persist forever in someone's saved presets), so a new style or
-# theme only ever needs adding in ONE Python-side place.
-_AUTOMORPH_STYLES = (
-    # 2026-09-17: circuit, contour, facet, sumie, stainedglass,
-    # constellation, pulse, orbitring, puzzle and shatter removed as
-    # near-duplicates of each other and of glow — see AUTOMORPH_STYLE_LABELS
-    # in iso_lights.js for why. A saved preset or live setting still naming
-    # one falls back to "glow" through _normalize_automorph_style below,
-    # exactly as the sanitizer was built for.
-    "glow", "blueprint", "nebula", "halo", "spikecrown", "scallop",
-    "bloomflower", "geode", "honeycomb", "extrude",
-    "shardburst", "origami", "inkbleed", "rosette", "lensflare", "mycelium",
-)
-_SHOWCASE_THEMES = (
-    # 2026-09-16: editorial_minimalist, elevated_blueprint and nightscape
-    # were removed as near-duplicates (a similarity pass over all 22 put
-    # each within 0.5 of a theme it added nothing to). A saved preset or a
-    # live setting still naming one falls back to "classic" through
-    # _normalize_showcase_theme, exactly as the sanitizer was built for.
-    # tests/test_showcase_registry_parity.py holds this tuple equal to the
-    # frontend's SHOWCASE_THEMES so the two can never drift silently again.
-    "classic", "cinematic_glass", "neo_hud",
-    "ambient_premium", "dataviz_precision", "organic_bioluminescent",
-    "material_you", "neon_precision", "luxury_realestate",
-    "wabi_sabi", "hygge", "aurora", "automotive_hud", "art_deco",
-    "swiss_style", "bauhaus", "holographic", "retro_futurism",
-    "obsidian_noir", "west_coast_forest",
-)
 
 
-def _normalize_automorph_style(value: Any) -> str:
-    """Lowercase/whitelist an Automorph style key, defaulting to "glow" for
-    anything unrecognized (a stale key from a removed style, a hand-edited
-    settings file, or garbage input). Shared by the live setter AND the
-    Showcase preset sanitizer below, so both fall back the same way — this
-    exact bug class (a whitelist check skipped in one of the two places)
-    already shipped once, for a sibling setting, before this was extracted."""
-    v = str(value or "").strip().lower()
-    return v if v in _AUTOMORPH_STYLES else "glow"
 
 
-def _sanitize_light_shapes(raw: Any) -> dict[str, str]:
-    """entity_id -> shape kind. Only known kinds are stored; an unknown
-    value would just fall back to the default marker in the frontend, but
-    there is no reason to persist junk. "auto" is expressed by omitting the
-    entity, so it is never stored.
-
-    CORRECTED 2026-09-19 (Phase 2a registry audit): this used to keep only
-    "light."-prefixed keys, unlike light_type_overrides (which is correctly
-    light.*-only — a type override only ever makes sense for a light). But
-    the Atlas inspector offers this same Shape chooser for EVERY placed
-    class, and resolveLightShape (light_codes.js) already applies an
-    override generically regardless of class — so picking a shape for a
-    fan, a door, or any other non-light entity silently saved nothing
-    server-side, with no error shown. No domain check at all now, matching
-    what the frontend already does with the value; a fixed-glyph class
-    (motion/flood/temp/humidity/air/lock) has nothing to gain from an
-    override, but that's a UI decision (the inspector hides the control for
-    those — hasFixedGlyph), not something this schema needs to police.
-    """
-    if not isinstance(raw, dict):
-        return {}
-    return {
-        str(k): str(v) for k, v in raw.items()
-        if str(v) in _LIGHT_SHAPE_KINDS and str(k)
-    }
 
 
-# West Coast Forest as the first look where a home stands among forests (the owner,
-# 2026-11-03): only the first time Showcase goes on, never over a look someone has.
-_FOREST_COUNTRIES = frozenset({"DE", "AT", "CH", "SE", "FI", "NO", "EE", "LV", "SI"})
+
 
 
 def _forested_home(cfg: Any) -> bool:
@@ -199,261 +145,44 @@ def _forested_home(cfg: Any) -> bool:
     return 40.0 <= lat <= 60.0 and -135.0 <= lon <= -120.5
 
 
-def _normalize_showcase_theme(value: Any) -> str:
-    """The Showcase-theme equivalent of _normalize_automorph_style above —
-    same reasoning, same shared use by the live setter and the preset
-    sanitizer, defaulting to "classic"."""
-    v = str(value or "").strip().lower()
-    return v if v in _SHOWCASE_THEMES else "classic"
 
 
-# Atlas outdoor weather (views/atlas_weather.js): which domains each entity
-# setting can hold. "" means none (the rain sensor) or automatic (the first
-# weather.*, the detected warning sensors).
-_WEATHER_ENTITY_DOMAINS: dict[str, tuple[str, ...]] = {
-    "atlas_weather_rain_entity": ("binary_sensor.", "sensor."),
-    "atlas_weather_condition_entity": ("weather.",),
-    "atlas_weather_warning_entity": ("binary_sensor.", "sensor."),
-}
-_WEATHER_ENTITY_ID = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
 
 
-def _weather_entity(value: Any, domains: tuple[str, ...]) -> str:
-    v = str(value or "").strip()
-    return v if _WEATHER_ENTITY_ID.match(v) and v.startswith(domains) else ""
 
 
-# Live Aboard (house3d_store.py): the photo step's AI Task and the quality profile.
-_ATLAS_3D_QUALITY = ("auto", "low", "high")
 
 
-def _atlas_3d_quality(value: Any) -> str:
-    v = str(value or "").strip().lower()
-    return v if v in _ATLAS_3D_QUALITY else "auto"
 
 
-# Live Aboard's look: the same as the Atlas (the default), its own, or Studio
-# (its own colours under soft light, a sky and a stage).
-_ATLAS_3D_LOOK = ("atlas", "own", "studio")
 
 
-def _atlas_3d_look(value: Any) -> str:
-    v = str(value or "").strip().lower()
-    return v if v in _ATLAS_3D_LOOK else "atlas"
 
 
-def _atlas_3d_ai_task(value: Any) -> str:
-    """An ai_task.* entity id, or "" (none chosen)."""
-    return _weather_entity(value, ("ai_task.",))
 
 
-def _atlas_3d_ai_task_backup(value: Any, main: Any) -> str:
-    """The backup AI Task: an ai_task.* entity id that is not the main one, or "" (no backup)."""
-    v = _atlas_3d_ai_task(value)
-    return "" if v and v == _atlas_3d_ai_task(main) else v
 
 
-# The sidebar's Live Aboard goes back to its home view after this long
-# untouched (views/live_aboard_panel.js): never, 30 s, 1 min or 5 min.
-ATLAS_3D_IDLE_CHOICES = (0, 30, 60, 300)
 
 
-def _atlas_3d_idle(value: Any) -> int:
-    """One of the choices; anything else is the default, 1 min."""
-    try:
-        v = float(value)
-    except (TypeError, ValueError):
-        return 60
-    # Infinite or not a number ("inf", "1e400", "nan") is no time: int() of it
-    # raised, and the whole save failed with it.
-    if not math.isfinite(v):
-        return 60
-    return int(v) if int(v) == v and int(v) in ATLAS_3D_IDLE_CHOICES else 60
 
 
-# Who carries what (People & devices, views/live_aboard_people.js): for each
-# Home Assistant person, the phones and tags PadSpan tracks that are theirs,
-# by the key the live snapshot gives them. Personal: it is kept in this
-# install's settings and its backups only, and nothing sends it anywhere.
-CARRIES_MAX_PEOPLE, CARRIES_MAX_EACH = 50, 8
-_CARRIES_PERSON = re.compile(r"^person\.(?!_)[a-z0-9_]{1,250}(?<!_)$")
-_CARRIES_KEY = re.compile(r"^[^\s\x00-\x1f\x7f]{1,160}$")
 
 
-def _atlas_3d_carries(raw: Any) -> dict[str, list[str]]:
-    """{person id: [tracked keys]}: people by their entity id, at most
-    CARRIES_MAX_PEOPLE of them and CARRIES_MAX_EACH things each, every key
-    plain text with no spaces, in the order picked, once. Anything else is
-    dropped; a person with nothing left is left out."""
-    out: dict[str, list[str]] = {}
-    if not isinstance(raw, dict):
-        return out
-    for eid, keys in raw.items():
-        if len(out) >= CARRIES_MAX_PEOPLE:
-            break
-        if not isinstance(eid, str) or not _CARRIES_PERSON.match(eid) or not isinstance(keys, list):
-            continue
-        clean: list[str] = []
-        for k in keys:
-            if isinstance(k, str) and _CARRIES_KEY.match(k) and k not in clean:
-                clean.append(k)
-            if len(clean) >= CARRIES_MAX_EACH:
-                break
-        if clean:
-            out[eid] = clean
-    return out
 
 
-# The director (views/live_aboard_director.js): the doorbells, doors, alarms
-# and sensors the sidebar's Live Aboard flies to when they go off, each with
-# the camera whose snapshot its card shows ("" for none).
-DIRECTOR_MAX = 12
-DIRECTOR_DOMAINS = ("event", "binary_sensor", "alarm_control_panel")
-_DIRECTOR_EID = re.compile(r"^([a-z_]+)\.(?!_)[a-z0-9_]{1,250}(?<!_)$")
 
 
-def _atlas_3d_director(raw: Any) -> list[dict[str, str]]:
-    """[{entity, camera}]: each trigger once, of the three kinds, at most
-    DIRECTOR_MAX; a camera that is not camera.* is none. Anything else is
-    dropped."""
-    out: list[dict[str, str]] = []
-    if not isinstance(raw, list):
-        return out
-    for item in raw:
-        if len(out) >= DIRECTOR_MAX:
-            break
-        if not isinstance(item, dict):
-            continue
-        eid, cam = item.get("entity"), item.get("camera")
-        m = _DIRECTOR_EID.match(eid) if isinstance(eid, str) else None
-        if not m or m.group(1) not in DIRECTOR_DOMAINS or any(o["entity"] == eid for o in out):
-            continue
-        c = cam if isinstance(cam, str) and (cm := _DIRECTOR_EID.match(cam)) and cm.group(1) == "camera" else ""
-        out.append({"entity": eid, "camera": c})
-    return out
 
 
-# The director's people (the same Settings row): the people and tags it flies
-# to when they go into a room, by the key Live Aboard draws them with (a
-# person's entity id, or "beacon:" and the tag's tracked key), each with the
-# rooms that count ([] = any room, or a person arriving home). Personal, like
-# carries: kept in this install's settings and its backups only.
-DIRECTOR_PEOPLE_MAX, DIRECTOR_ROOMS_MAX = 12, 12
-_DIRECTOR_ROOM = re.compile(r"^[^\x00-\x1f\x7f]{1,120}$")
 
 
-def _atlas_3d_director_people(raw: Any) -> list[dict[str, Any]]:
-    """[{key, rooms}]: each person or tag once, at most DIRECTOR_PEOPLE_MAX,
-    each with at most DIRECTOR_ROOMS_MAX room names, once each. Anything else
-    is dropped."""
-    out: list[dict[str, Any]] = []
-    if not isinstance(raw, list):
-        return out
-    for item in raw:
-        if len(out) >= DIRECTOR_PEOPLE_MAX:
-            break
-        if not isinstance(item, dict):
-            continue
-        key, rooms = item.get("key"), item.get("rooms")
-        ok = isinstance(key, str) and (bool(_CARRIES_PERSON.match(key)) or (
-            key.startswith("beacon:") and bool(_CARRIES_KEY.match(key[len("beacon:"):]))))
-        if not ok or any(o["key"] == key for o in out):
-            continue
-        clean: list[str] = []
-        for r in rooms if isinstance(rooms, list) else []:
-            if isinstance(r, str) and _DIRECTOR_ROOM.match(r) and r.strip() and r not in clean:
-                clean.append(r)
-            if len(clean) >= DIRECTOR_ROOMS_MAX:
-                break
-        out.append({"key": key, "rooms": clean})
-    return out
 
 
-def _clamped(value: Any, lo: float, hi: float, default: float, *, zero_ok: bool = False) -> float:
-    """A number kept lo..hi (0 kept too when zero_ok); unreadable is the default."""
-    try:
-        v = float(value)
-    except (TypeError, ValueError):
-        return default
-    if v != v:
-        return default
-    if zero_ok and v <= 0:
-        return 0.0
-    return round(max(lo, min(hi, v)), 2)
 
 
-def _weather_strength(value: Any) -> float:
-    """0.5x-1.5x opacity; anything unreadable is the default 1x."""
-    try:
-        v = float(value)
-    except (TypeError, ValueError):
-        return 1.0
-    return round(max(0.5, min(1.5, v)), 2) if v == v else 1.0
 
 
-def _sanitize_showcase_presets(presets_in: Any) -> list[dict[str, Any]]:
-    """Named snapshots of the whole Showcase "look" bundle — the owner: "we now
-    have thousands of combinations in the mapping, lights setup, we need to
-    build a preset system." Each entry's `values` uses the SAME real
-    setting keys the live setters above already validate individually, so
-    applying a preset is one plain settingsSet(values) call on the frontend
-    with no translation layer — and so this is the one place a saved preset
-    is defended against a stale/removed style or theme key, a future
-    settings-schema change, or hand-edited storage. A standalone function
-    (not inlined in the websocket handler) so it can be unit-tested
-    directly, without constructing a fake connection/message just to
-    exercise a few lines of validation.
-    """
-    presets_out: list[dict[str, Any]] = []
-    if not isinstance(presets_in, list):
-        return presets_out
-    # The frontend always appends a newly-saved preset LAST — cap from the
-    # END (keep the 50 most recent), not the front, or the 51st save
-    # silently vanishes while the UI still reports "Saved" (found in
-    # review: the old `[:50]` kept exactly the 50 OLD entries and dropped
-    # the just-added one every time).
-    for p in presets_in[-50:]:
-        if not isinstance(p, dict):
-            continue
-        name = str(p.get("name") or "").strip()[:60]
-        vals = p.get("values")
-        if not name or not isinstance(vals, dict):
-            continue
-        try:
-            values: dict[str, Any] = {
-                "lights_showcase": bool(vals.get("lights_showcase")),
-                "lights_showcase_theme": _normalize_showcase_theme(vals.get("lights_showcase_theme")),
-                "lights_fit_rooms": bool(vals.get("lights_fit_rooms")),
-                "lights_isolux": bool(vals.get("lights_isolux")),
-                "lights_show_beacons": bool(vals.get("lights_show_beacons")),
-                "lights_hide_device_codes": bool(vals.get("lights_hide_device_codes")),
-                "lights_hide_untouched": bool(vals.get("lights_hide_untouched")),
-                "lights_automorph_enabled": bool(vals.get("lights_automorph_enabled")),
-                "lights_automorph_room_pct": max(0, min(100, int(vals.get("lights_automorph_room_pct") or 0))),
-                "lights_automorph_hardness": max(-100, min(100, int(vals.get("lights_automorph_hardness") or 0))),
-                "lights_automorph_style": _normalize_automorph_style(vals.get("lights_automorph_style")),
-                "lights_automorph_subtlety": max(0, min(100, int(vals.get("lights_automorph_subtlety") or 0))),
-            }
-            # Layout & view — Floor focus / Spacing / L-R (2026-09-12:
-            # "include more elements into this feature"). OPTIONAL, kept only
-            # when the preset carries them: a look saved before these existed
-            # must keep applying as a pure look, never snap the camera to a
-            # default it never asked for. Same clamps as the live setters.
-            if vals.get("overview_iso_floor_gap") is not None:
-                values["overview_iso_floor_gap"] = max(60, min(420, int(vals["overview_iso_floor_gap"])))
-            if vals.get("overview_iso_horiz_gap") is not None:
-                values["overview_iso_horiz_gap"] = max(-520, min(520, int(vals["overview_iso_horiz_gap"])))
-            if "overview_iso_focus" in vals:
-                f = vals["overview_iso_focus"]
-                values["overview_iso_focus"] = int(f) if f is not None else None
-            if vals.get("overview_iso_zoom") is not None:
-                if _not_finite(vals["overview_iso_zoom"]):
-                    raise ValueError("a zoom that is not a finite number")
-                values["overview_iso_zoom"] = max(0.4, min(2.5, float(vals["overview_iso_zoom"])))
-            presets_out.append({"name": name, "values": values})
-        except (TypeError, ValueError, OverflowError):
-            continue  # one malformed preset must not reject the whole save
-    return presets_out
 
 # ── Whole House Presets ──────────────────────────────────────────────────────
 # 2026-09-21: "a pull down like presets, but call whole house presets.
@@ -471,93 +200,12 @@ def _sanitize_showcase_presets(presets_in: Any) -> list[dict[str, Any]]:
 # hole that security pass closed, so locks, covers, alarm panels and every
 # other domain are refused here regardless of what a client sends.
 _WHP_DOMAINS = ("light.", "fan.")
-_WHP_MAX_PRESETS = 20
-_WHP_MAX_ENTITIES = 300
-_WHP_ENTITY_ID = re.compile(r"^(?:light|fan)\.[a-z0-9_]+$")
-_WHP_COLOR_ATTRS = {"hs_color": 2, "xy_color": 2, "rgb_color": 3, "rgbw_color": 4, "rgbww_color": 5}
-_WHP_COLOR_MODES = frozenset({"onoff", "brightness", "color_temp", "hs", "xy", "rgb", "rgbw", "rgbww", "white"})
 
 
-def _whp_number(v: Any) -> float | None:
-    """A real finite number, or None. bool is an int subclass — refused."""
-    if isinstance(v, bool) or not isinstance(v, (int, float)):
-        return None
-    f = float(v)
-    return f if math.isfinite(f) else None
 
 
-def _sanitize_whole_house_entity(eid: Any, raw: Any) -> dict[str, Any] | None:
-    """One entity's saved state in scene.apply shape, or None to drop it.
-    Only "on"/"off" are storable — an unavailable/unknown device at capture
-    time has no state worth restoring."""
-    if not isinstance(eid, str) or not _WHP_ENTITY_ID.match(eid) or not isinstance(raw, dict):
-        return None
-    state = raw.get("state")
-    if state not in ("on", "off"):
-        return None
-    if state == "off":
-        return {"state": "off"}
-    out: dict[str, Any] = {"state": "on"}
-    if eid.startswith("light."):
-        b = _whp_number(raw.get("brightness"))
-        if b is not None:
-            out["brightness"] = max(1, min(255, int(round(b))))
-        mode = raw.get("color_mode")
-        if isinstance(mode, str) and mode in _WHP_COLOR_MODES:
-            out["color_mode"] = mode
-        k = _whp_number(raw.get("color_temp_kelvin"))
-        if k is not None:
-            out["color_temp_kelvin"] = max(1000, min(12000, int(round(k))))
-        for attr, n in _WHP_COLOR_ATTRS.items():
-            v = raw.get(attr)
-            if isinstance(v, (list, tuple)) and len(v) == n:
-                nums = [_whp_number(x) for x in v]
-                if all(x is not None for x in nums):
-                    out[attr] = [round(x, 4) for x in nums]
-        eff = raw.get("effect")
-        if isinstance(eff, str) and eff.strip():
-            out["effect"] = eff.strip()[:100]
-    else:  # fan.
-        pct = _whp_number(raw.get("percentage"))
-        if pct is not None:
-            out["percentage"] = max(0, min(100, int(round(pct))))
-        pm = raw.get("preset_mode")
-        if isinstance(pm, str) and pm.strip():
-            out["preset_mode"] = pm.strip()[:60]
-        if isinstance(raw.get("oscillating"), bool):
-            out["oscillating"] = raw["oscillating"]
-        if raw.get("direction") in ("forward", "reverse"):
-            out["direction"] = raw["direction"]
-    return out
 
 
-def _sanitize_whole_house_presets(presets_in: Any) -> list[dict[str, Any]]:
-    """Same discipline as _sanitize_showcase_presets: malformed entries are
-    dropped without rejecting the rest, names are capped at 60, and the cap
-    keeps the NEWEST (the frontend appends a new preset last). A preset left
-    with no storable entity at all is dropped — it could restore nothing."""
-    out: list[dict[str, Any]] = []
-    if not isinstance(presets_in, list):
-        return out
-    for p in presets_in[-_WHP_MAX_PRESETS:]:
-        if not isinstance(p, dict):
-            continue
-        name = str(p.get("name") or "").strip()[:60]
-        ents_in = p.get("entities")
-        if not name or not isinstance(ents_in, dict):
-            continue
-        entities: dict[str, Any] = {}
-        for eid, raw in ents_in.items():
-            if len(entities) >= _WHP_MAX_ENTITIES:
-                break
-            clean = _sanitize_whole_house_entity(eid, raw)
-            if clean is not None:
-                entities[eid] = clean
-        if not entities:
-            continue
-        created = _whp_number(p.get("created_at"))
-        out.append({"name": name, "created_at": created if created and created > 0 else 0, "entities": entities})
-    return out
 
 
 
@@ -585,52 +233,12 @@ _NUMBER_KEYS = (
 )
 
 
-def _not_finite(value: Any) -> bool:
-    """Whether value reads as a number that is not a finite one ("nan", "inf").
-    Nothing (None) and text that is no number at all are not: what a key does
-    with those is its own."""
-    if value is None:
-        return False
-    try:
-        return not math.isfinite(float(value))
-    except (TypeError, ValueError, OverflowError):
-        return False
 
 
-def _unstorable_number(value: Any, depth: int = 0) -> bool:
-    """Whether value holds, at any depth, a number no setting can keep: a
-    float that is not finite, or a whole number past 64 bits. Nested deeper
-    than any setting goes counts as one too (the walk would not end well)."""
-    if depth > 40:
-        return True
-    if isinstance(value, bool):
-        return False
-    if isinstance(value, float):
-        return not math.isfinite(value)
-    if isinstance(value, int):
-        return not -(2 ** 63) <= value < 2 ** 64
-    if isinstance(value, dict):
-        return any(_unstorable_number(k) or _unstorable_number(v, depth + 1) for k, v in value.items())
-    if isinstance(value, (list, tuple)):
-        return any(_unstorable_number(v, depth + 1) for v in value)
-    return False
 
 
-def _texts(raw: Any) -> list[str]:
-    """The pieces of text in a list, each without the spaces around it, in the
-    order given. Anything that is not text, or is empty, is left out."""
-    if not isinstance(raw, list):
-        return []
-    return [x.strip() for x in raw if isinstance(x, str) and x.strip()]
 
 
-def _text_map(raw: Any) -> dict[str, str]:
-    """{text: text} out of a dict, each without the spaces around it. An entry
-    whose value is not text, or is empty, is left out."""
-    if not isinstance(raw, dict):
-        return {}
-    return {k.strip(): v.strip() for k, v in raw.items()
-            if isinstance(k, str) and isinstance(v, str) and k.strip() and v.strip()}
 
 
 def _addon_after(hass: HomeAssistant, st: Any, msg: dict[str, Any], name: str) -> bool:

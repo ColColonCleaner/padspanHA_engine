@@ -63,12 +63,6 @@ def test_the_look_is_the_atlas_s_by_default() -> None:
     assert {"atlas_3d_look", "atlas_3d_showcase"} <= keys
 
 
-@pytest.mark.parametrize("raw,want", [("atlas", "atlas"), ("own", "own"), ("OWN ", "own"), ("", "atlas"), (None, "atlas"),
-                                      ("dark", "atlas"), (1, "atlas"), ("studio", "studio"), (" Studio", "studio")])
-def test_anything_but_own_or_studio_is_the_atlas_s_look(raw, want) -> None:
-    assert WS._atlas_3d_look(raw) == want
-
-
 def test_the_look_round_trips_for_any_user() -> None:
     """Saved by any user (it changes only how this house is drawn), cleaned,
     echoed in the reply the Settings row reads and read back by settings_get."""

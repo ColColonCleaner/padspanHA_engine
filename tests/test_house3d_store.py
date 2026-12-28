@@ -100,18 +100,6 @@ def _disk_file(tmp_path: Path) -> Path:
     return f
 
 
-@pytest.mark.parametrize("raw,want", [("HIGH", "high"), ("low", "low"), ("auto", "auto"),
-                                      ("ultra", "auto"), ("", "auto"), (None, "auto"), (3, "auto")])
-def test_quality_is_one_of_three_or_auto(raw, want):
-    assert WS._atlas_3d_quality(raw) == want
-
-
-@pytest.mark.parametrize("raw,want", [("ai_task.openai", "ai_task.openai"), (" ai_task.local_llm ", "ai_task.local_llm"),
-                                      ("light.kitchen", ""), ("ai_task.x; rm", ""), ("", ""), (None, "")])
-def test_the_photo_ai_task_is_an_ai_task_entity_or_none(raw, want):
-    assert WS._atlas_3d_ai_task(raw) == want
-
-
 # ═══ the file ═════════════════════════════════════════════════════════════════
 
 def test_its_own_file_at_store_version_one(store):

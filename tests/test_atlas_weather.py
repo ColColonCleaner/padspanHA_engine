@@ -219,31 +219,6 @@ def test_the_wire_accepts_all_five() -> None:
     assert 'payload["atlas_weather_strength"] = _weather_strength(msg["atlas_weather_strength"])' in src
 
 
-def test_each_entity_setting_keeps_only_its_own_domains() -> None:
-    rain, cond, warn = (_WEATHER_ENTITY_DOMAINS[k] for k in (
-        "atlas_weather_rain_entity", "atlas_weather_condition_entity", "atlas_weather_warning_entity"))
-    assert _weather_entity("binary_sensor.rain", rain) == "binary_sensor.rain"
-    assert _weather_entity(" sensor.rain_rate ", rain) == "sensor.rain_rate"
-    assert _weather_entity("weather.home", rain) == ""
-    assert _weather_entity("weather.forecast_home", cond) == "weather.forecast_home"
-    assert _weather_entity("sensor.temp", cond) == ""
-    assert _weather_entity("binary_sensor.meteoalarm", warn) == "binary_sensor.meteoalarm"
-    assert _weather_entity("light.kitchen", warn) == ""
-    for bad in (None, "", "   ", 42, "Rain sensor", "sensor.", "sensor.x; drop", "SENSOR.Rain", "sensor.a.b"):
-        assert _weather_entity(bad, rain) == "", bad
-
-
-def test_strength_is_clamped_and_never_refused() -> None:
-    assert _weather_strength(1) == 1.0
-    assert _weather_strength(0.7) == 0.7
-    assert _weather_strength(9) == 1.5
-    assert _weather_strength(-2) == 0.5
-    assert _weather_strength("1.25") == 1.25
-    assert _weather_strength("loud") == 1.0
-    assert _weather_strength(None) == 1.0
-    assert _weather_strength(float("nan")) == 1.0
-
-
 def test_the_atlas_reads_every_setting_and_waits_for_them() -> None:
     """tests/js/lights_panel_lifecycle.mjs boots the Atlas page (T0389): it reads all six weather settings, the rain
     sensor's wet time among them (without it the stuck rule never applies), and a failed settings read keeps the last
