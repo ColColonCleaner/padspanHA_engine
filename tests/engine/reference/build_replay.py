@@ -95,9 +95,12 @@ class Disk:
         self.saved, self.saves = copy.deepcopy(function()), self.saves + 1
 
 
-def make_house(house: dict[str, Any], data_dir: Path) -> tuple[Engine, dict[str, Disk]]:
-    """The engine with the harness's house: its views from input messages, and its stores as the harness made them."""
-    engine = Engine(database=db.open_database(data_dir / db.DATABASE_NAME), data_dir=data_dir)
+def make_house(house: dict[str, Any], data_dir: Path, database: Any = None) -> tuple[Engine, dict[str, Disk]]:
+    """The engine with the harness's house: its views from input messages, and its stores as the harness made them.
+    With no `database`, the engine opens its database in `data_dir`."""
+    if database is None:
+        database = db.open_database(data_dir / db.DATABASE_NAME)
+    engine = Engine(database=database, data_dir=data_dir)
 
     async def _job(function, *args):
         return function(*args)

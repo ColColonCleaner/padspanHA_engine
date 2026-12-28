@@ -14,11 +14,11 @@ import builtins
 
 import pytest
 
-from custom_components.padspan_ha import bluetooth_live as _bl
-from custom_components.padspan_ha import snapshot_builder as SB
-from custom_components.padspan_ha.ws_common import _ALL_ADDR_CAP
-from tests import golden_snapshot as gs
-from tests import room_speed_sim as sim
+from padspan_engine import bluetooth_live as _bl
+from padspan_engine import snapshot_builder as SB
+from padspan_engine.ws_common import _ALL_ADDR_CAP
+from tests.engine import golden_snapshot as gs
+from tests.engine import room_speed_sim as sim
 
 K = 400
 
@@ -34,7 +34,7 @@ def _build(monkeypatch: pytest.MonkeyPatch) -> tuple[dict, int]:
     clock = sim.Clock()
     scanners = {gs.KITCHEN: gs.ESPHomeScanner(gs.KITCHEN, "Kitchen Proxy", "active")}
     manager = sim.FakeManager(list(scanners.values()))
-    hass, _stores = gs._house()
+    engine, _stores = gs._house()
     sorted_items = [0]
     real_sorted = builtins.sorted
 
@@ -46,13 +46,13 @@ def _build(monkeypatch: pytest.MonkeyPatch) -> tuple[dict, int]:
     loop = asyncio.new_event_loop()
     bl_box: list = [None]
     try:
-        with gs._pinned(clock, manager, list(scanners.values()), bl_box, [gs.PrivateBLEResolver(hass)]):
-            bl = bl_box[0] = _bl.BluetoothLive(hass)
+        with gs._pinned(clock, manager, list(scanners.values()), bl_box, [gs.PrivateBLEResolver(engine)]):
+            bl = bl_box[0] = _bl.BluetoothLive(engine)
             for i in range(K):
                 gs._hear(gs._h(10.0, _bare(i), {gs.KITCHEN: -70}), clock, scanners, bl)
             clock.t = 20.0
             monkeypatch.setattr(SB, "sorted", _counting_sorted, raising=False)
-            snap = loop.run_until_complete(SB._build_live_snapshot(hass))
+            snap = loop.run_until_complete(SB._build_live_snapshot(engine))
             monkeypatch.delattr(SB, "sorted", raising=False)
     finally:
         loop.close()

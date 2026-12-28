@@ -23,13 +23,13 @@ import random
 
 import pytest
 
-from custom_components.padspan_ha import bluetooth_live as _bl
-from custom_components.padspan_ha import snapshot_builder as SB
-from custom_components.padspan_ha import telemetry as T
-from custom_components.padspan_ha.const import DATA_OBJECT_HISTORY, DATA_SETTINGS, DOMAIN
-from custom_components.padspan_ha.ws_common import _ALL_ADDR_CAP
-from tests import golden_snapshot as gs
-from tests import room_speed_sim as sim
+from padspan_engine import bluetooth_live as _bl
+from padspan_engine import report as T
+from padspan_engine import snapshot_builder as SB
+from padspan_engine.const import DATA_OBJECT_HISTORY, DATA_SETTINGS, DOMAIN
+from padspan_engine.ws_common import _ALL_ADDR_CAP
+from tests.engine import golden_snapshot as gs
+from tests.engine import room_speed_sim as sim
 
 CROWD = "sd:0xfef1"
 FIRST = 600          # heard before the first build
@@ -56,11 +56,11 @@ def _run(monkeypatch: pytest.MonkeyPatch, rules: list | None = None, later: list
     scanners = {gs.KITCHEN: gs.ESPHomeScanner(gs.KITCHEN, "Kitchen Proxy", "active"),
                 gs.LOUNGE: gs.ESPHomeScanner(gs.LOUNGE, "lounge-proxy")}
     manager = sim.FakeManager(list(scanners.values()))
-    hass, _stores = gs._house()
+    engine, _stores = gs._house()
     if rules is not None:
-        hass.data[DOMAIN][DATA_SETTINGS].data["ingest_rules"] = rules
+        engine.data[DOMAIN][DATA_SETTINGS].data["ingest_rules"] = rules
     if followed is not None:
-        hass.data[DOMAIN][DATA_SETTINGS].data["followed_addrs"] = followed
+        engine.data[DOMAIN][DATA_SETTINGS].data["followed_addrs"] = followed
     bumped: list[tuple[str, int]] = []
     monkeypatch.setattr(T, "bump", lambda _h, event, n=1: bumped.append((event, n)) or True)
     sorted_items = [0]
@@ -75,8 +75,8 @@ def _run(monkeypatch: pytest.MonkeyPatch, rules: list | None = None, later: list
     loop = asyncio.new_event_loop()
     bl_box: list = [None]
     try:
-        with gs._pinned(clock, manager, list(scanners.values()), bl_box, [gs.PrivateBLEResolver(hass)]):
-            bl = bl_box[0] = _bl.BluetoothLive(hass)
+        with gs._pinned(clock, manager, list(scanners.values()), bl_box, [gs.PrivateBLEResolver(engine)]):
+            bl = bl_box[0] = _bl.BluetoothLive(engine)
             t = 10.0
             for i in range(FIRST):
                 a = _crowd_address(rng, nrpa)
@@ -98,9 +98,9 @@ def _run(monkeypatch: pytest.MonkeyPatch, rules: list | None = None, later: list
                 clock.t = t + 2
                 sorted_items[0] = 0
                 monkeypatch.setattr(SB, "sorted", _counting_sorted, raising=False)
-                snap = loop.run_until_complete(SB._build_live_snapshot(hass))
+                snap = loop.run_until_complete(SB._build_live_snapshot(engine))
                 monkeypatch.delattr(SB, "sorted", raising=False)
-                hist = hass.data[DOMAIN].get(DATA_OBJECT_HISTORY) or {}
+                hist = engine.data[DOMAIN].get(DATA_OBJECT_HISTORY) or {}
                 out["builds"].append({
                     "snap": snap, "latest": latest, "sorted_items": sorted_items[0],
                     "heard": list(out["crowd"]),
@@ -108,9 +108,9 @@ def _run(monkeypatch: pytest.MonkeyPatch, rules: list | None = None, later: list
                 })
                 t += 5.0
             if later is not None:
-                hass.data[DOMAIN][DATA_SETTINGS].data["ingest_rules"] = later
+                engine.data[DOMAIN][DATA_SETTINGS].data["ingest_rules"] = later
                 clock.t = t + later_s
-                out["later"] = loop.run_until_complete(SB._build_live_snapshot(hass))
+                out["later"] = loop.run_until_complete(SB._build_live_snapshot(engine))
     finally:
         loop.close()
     return out

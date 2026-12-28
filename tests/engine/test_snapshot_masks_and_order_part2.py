@@ -14,10 +14,10 @@ from datetime import datetime, timezone
 
 import pytest
 
-from custom_components.padspan_ha import bluetooth_live as _bl
-from custom_components.padspan_ha import snapshot_builder as SB
-from tests import golden_snapshot as gsn
-from tests import room_speed_sim as sim
+from padspan_engine import bluetooth_live as _bl
+from padspan_engine import snapshot_builder as SB
+from tests.engine import golden_snapshot as gsn
+from tests.engine import room_speed_sim as sim
 
 K, L, O = gsn.KITCHEN, gsn.LOUNGE, gsn.OFFICE
 NO_RULES = {"excluded_objects": [], "ingest_rules": []}
@@ -229,15 +229,30 @@ def test_the_cap_keeps_the_same_addresses_whatever_order_they_were_heard_in() ->
         assert [a["address"] for a in snap["advertisements"]] == sorted(_SAME_INSTANT)[:5]
 
 
+def test_adverts_of_one_age_from_two_devices_are_listed_by_address(monkeypatch) -> None:
+    """One device that two receivers heard at two instants, and a device with a lower address that one receiver heard
+    at the earlier instant. The two adverts of the earlier instant come in address order, although the feed takes the
+    device with the newest advert first."""
+    first, second = "02:00:00:5A:5A:01", "02:00:00:5A:5A:02"
+    heard = [gsn._h(-6.0, first, {L: -60}, name="Lamp 1"), gsn._h(-6.0, second, {L: -60}, name="Lamp 2"),
+             gsn._h(-2.0, second, {K: -60}, name="Lamp 2")]
+    monkeypatch.setattr(gsn, "HEARD", heard)
+    monkeypatch.setattr(gsn, "SETTINGS", dict(NO_RULES))
+    monkeypatch.setattr(gsn, "BUILD_AT", (0.0,))
+    monkeypatch.setattr(gsn, "HISTORY_ON_DISK", {})
+    adverts = gsn.run()[0]["snapshot"]["ble"]["advertisements"]
+    assert [(a["address"], a["source"]) for a in adverts] == [(second, K), (first, L), (second, L)]
+
+
 def _live_snapshot(heard: list[tuple[str, str]], **kw) -> dict:
     """BluetoothLive's own snapshot after these (address, receiver) adverts,
     all heard at the same instant."""
     clock = sim.Clock()
     scanners = {s: gsn.ESPHomeScanner(s, s) for s in (K, L, O)}
-    hass, _stores = gsn._house()
+    engine, _stores = gsn._house()
     box: list = [None]
     with gsn._pinned(clock, sim.FakeManager(list(scanners.values())), list(scanners.values()), box, [None]):
-        live = box[0] = _bl.BluetoothLive(hass)
+        live = box[0] = _bl.BluetoothLive(engine)
         clock.t = -4.0
         for addr, source in heard:
             fields = dict(rssi=-60, tx_power=None, service_uuids=[], service_data={}, manufacturer_data={})
@@ -373,7 +388,7 @@ def test_an_excluded_find_my_tag_keeps_its_row_when_it_moves_to_its_next_address
 
 def test_the_count_cap_spares_a_row_labelled_only_in_the_device_registry(monkeypatch) -> None:
     monkeypatch.setattr(gsn, "LABELS", {})
-    monkeypatch.setattr(SB._low_memory, "history_max", lambda _hass: 5)
+    monkeypatch.setattr(SB._low_memory, "history_max", lambda _engine: 5)
     rows = [_row(gsn.DOG, "PetTag", 3000.0, labelled=False)]         # heard longest ago
     rows += [_row(f"C8:00:00:00:01:{n:02X}", "Nobody's", 1000.0 + n, labelled=False) for n in range(20)]
     kept = _history(_builds(monkeypatch, _TWO_PLAIN, history={r["key"]: r for r in rows})[0])
