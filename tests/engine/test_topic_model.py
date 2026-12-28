@@ -68,6 +68,8 @@ def test_the_floors_and_the_areas_come_from_the_bridges_inputs_with_the_stores_h
         # The registry gives the floors, their names and their order. The store's level and heights lie over them.
         assert model["floors"] == [{"id": "main", "name": "Main", "level": 0},
                                    {"id": "upper", "name": "Upper", "level": 2, "floor_to_floor_m": 2.6, "base_elevation_m": 2.9}]
+        # The height of each floor that the store holds: a floor's own base, and the next storey stands on it.
+        assert model["floor_elevations"] == {"upper": 2.9, "gone": 5.5}
         # The areas come by name, and an area with no floor says so with None.
         assert model["areas"] == [{"id": "attic", "name": "Attic", "floor_id": None}, {"id": "hall", "name": "Hall", "floor_id": "main"},
                                   {"id": "office", "name": "Office", "floor_id": "upper"}]

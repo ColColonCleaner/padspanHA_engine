@@ -442,13 +442,39 @@ def test_bytes_that_break_the_wire_format_stop_the_engine_with_exit_code_2(start
     assert "breaks the wire format" in child.stderr()
 
 
-def test_the_launcher_adds_each_entry_of_the_bridges_sys_path(start, tmp_path) -> None:
-    extra = tmp_path / "site"
-    extra.mkdir()
-    (extra / "only_in_the_bridges_path.py").write_text("X = 1\n", encoding="utf-8")
-    child = start("--sys-path", json.dumps([str(extra)]))
-    child.command(process.INFO_COMMAND, request=3)
-    assert child.reply(3).ok
+# A child process runs the launcher as a script with this code. After the engine's stop, the code tells on stderr where
+# Python finds each module.
+_LAUNCH_AND_TELL = """
+import importlib.util, json, runpy, sys
+names = json.loads(sys.argv[1])
+sys.argv = sys.argv[2:]
+try:
+    runpy.run_path(sys.argv[0], run_name="__main__")
+except SystemExit as stop:
+    found = [importlib.util.find_spec(name) for name in names]
+    print(json.dumps([stop.code, [spec and spec.origin for spec in found]]), file=sys.stderr)
+"""
+
+
+def test_the_launcher_adds_each_entry_of_the_bridges_sys_path(tmp_path) -> None:
+    """The real launcher runs the real engine in a child process, whose stdin is at its end, so the engine stops by
+    itself. Then the same process finds a module that only an entry of the bridge's path holds, for each entry."""
+    modules = {"only_in_the_bridges_first_entry": tmp_path / "site-1", "only_in_the_bridges_second_entry": tmp_path / "site-2"}
+    for name, folder in modules.items():
+        folder.mkdir()
+        (folder / f"{name}.py").write_text("X = 1\n", encoding="utf-8")
+    launch = [sys.executable, "-E", "-c", _LAUNCH_AND_TELL, json.dumps(list(modules)), str(LAUNCHER), "--data-dir", str(tmp_path / "data")]
+
+    def _found(*extra: str) -> list:
+        run = subprocess.run([*launch, *extra], input=b"", capture_output=True, timeout=WAIT_S, check=False)
+        text = run.stderr.decode("utf-8", errors="replace")
+        assert run.returncode == 0 and frames.Decoder().feed(run.stdout)[0].kind == Kind.HELLO, text
+        return json.loads(text.splitlines()[-1])
+
+    assert _found("--sys-path", json.dumps([str(folder) for folder in modules.values()])) == [
+        process.EXIT_OK, [str(folder / f"{name}.py") for name, folder in modules.items()]]
+    # Without the argument, Python finds neither module.
+    assert _found() == [process.EXIT_OK, [None, None]]
 
 
 def test_the_launcher_reads_the_sys_path_argument_in_both_forms_and_survives_a_broken_one() -> None:

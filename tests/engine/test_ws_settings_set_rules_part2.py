@@ -135,7 +135,7 @@ async def test_the_room_audio_settings_are_kept_clean(house) -> None:
     clean_s = {"media_player.den_amp": {"names": {"HDMI": "Den TV"}, "hidden": ["Radio"], "order": ["HDMI", "Phone"]}}
     assert W.clean_room_audio_sources(raw_s) == clean_s
     raw_l = {"media_player.p": 0.333, "media_player.q": 1, "media_player.r": 0.02, "media_player.s": True,
-             "media_player.t": "0.4", "switch.u": 0.5}
+             "media_player.t": "0.4", "switch.u": 0.5, "media_player.v": 1.2}
     clean_l = {"media_player.p": 0.33, "media_player.q": 1.0}
     assert W.clean_room_audio_limits(raw_l) == clean_l
     for sent, kept in (({"room_audio_sources": raw_s}, {"room_audio_sources": clean_s}),

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import copy
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
@@ -95,8 +96,12 @@ async def test_add_map_rejects_oversized_decoded(tmp_path: Path) -> None:
 
 @pytest.mark.asyncio
 async def test_delete_map_rejects_path_traversal(tmp_path: Path) -> None:
-    """A map whose filename contains '..' must not escape maps_dir."""
+    """A delete of a map whose filename contains '..' leaves the file outside maps_dir, and removes the map's record."""
     store = _make_store(tmp_path)
+    outside = tmp_path / "etc" / "passwd"
+    outside.parent.mkdir()
+    outside.write_bytes(b"made-up content")
+    assert (store.maps_dir / "../../etc/passwd").resolve() == outside.resolve(), "the filename does not name the file outside"
     # Manually insert a map entry with a malicious filename
     bad_map = {
         "id": "evil",
@@ -112,6 +117,7 @@ async def test_delete_map_rejects_path_traversal(tmp_path: Path) -> None:
 
     # The delete method should silently skip the file (resolve check fails)
     await store.async_delete_map("evil")
+    assert outside.read_bytes() == b"made-up content"
     # Map entry should still be removed from the data list
     assert store.get_map("evil") is None
 
@@ -265,9 +271,15 @@ async def test_get_nonexistent_map_returns_none(tmp_path: Path) -> None:
 
 @pytest.mark.asyncio
 async def test_delete_nonexistent_map_is_noop(tmp_path: Path) -> None:
-    """Deleting a map ID that doesn't exist should not raise."""
+    """A delete of an ID that no map has raises nothing, keeps each map and its picture, and saves nothing."""
     store = _make_store(tmp_path)
-    await store.async_delete_map("nope")  # should not raise
+    kept = await store.async_add_map("Ground", "g.png", "image/png", 800, 600, _small_png_b64())
+    before = copy.deepcopy(store.data)
+    store.store.async_save.reset_mock()
+    await store.async_delete_map("nope")
+    assert store.data == before and [m["id"] for m in store.list_maps()] == [kept["id"]]
+    assert (store.maps_dir / kept["image"]["filename"]).read_bytes() == base64.b64decode(_small_png_b64())
+    store.store.async_save.assert_not_awaited()
 
 
 # ---------------------------------------------------------------------------

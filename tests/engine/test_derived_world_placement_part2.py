@@ -1,33 +1,17 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""The stack is DERIVED. A map's placement is stored once, in metres.
+"""A map's placement in metres when the canvas of its picture grows and goes back (maps_store.async_extend_canvas and
+async_revert_extend).
 
-A map's placement lived in `model.map_transforms[id]` in metres AND in
-`maps[].stack` in world units. Every operation had to update both, and the
-ones that did not are the trim, #62, #64 and #67. `stack_desync`,
-`map_geometry_faults`' four disagreement terms, `stack_from_transform`,
-`ws_fabric_map_align_to_stack`, `ws_fabric_map_stack_rebuild`,
-`ws_positioning_repair`, `_recrop_stack` and `_alignRepair` were all machinery
-to detect and reconcile a divergence that should not have been possible.
+A map's placement is stored once, in metres, in `model.map_transforms[id]`. A pad of the picture changes the fractions
+of each point on it, so the placement changes with the picture and each point keeps its metres.
 
-    world = metres / gauge.m_per_unit
+The cases of this file, each on a real PNG file under `tmp_path`:
 
-is the whole coordinate system now, so the divergence is unrepresentable and
-that machinery is deleted.
-
-This file proves three things:
-
-  1. THE CONVERSION IS EXACT. Per-map corner displacement between the
-     placement it CHOSE and the placement it STORED, over a wide fixture set.
-     Anything over a centimetre is a bug, not rounding.
-
-  2. THE FOUR HISTORICAL BUGS ARE UNWRITABLE. Each is attempted — the bad
-     state is actually constructed and the code is asked to hold it — and
-     shown not to survive.
-
-  3. THE DELETION IS REAL. A source scan, so the scaffolding cannot come back
-     by accident, and an idempotence check so the conversion cannot run twice.
+- a pad keeps the metres of a receiver and of the old picture's corner, and the way back gives the old placement.
+- the pad and the crop of the pixels run in a worker thread.
+- a control: a pad with no model store leaves the placement, and the old picture's corner moves by more than a metre.
 """
 
 from __future__ import annotations

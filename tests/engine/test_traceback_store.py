@@ -128,15 +128,16 @@ async def test_torn_segment_line_is_skipped(database, tmp_path) -> None:
     tb.record_frame([_obj()])
     await tb.async_flush()
 
-    # A row whose text is no JSON, with a time inside the window, so the parse is what leaves it out.
+    # A row whose text is no JSON, with a time inside the window, so the parse is what leaves it out. The window ends
+    # at the time of the load, so the row's time is before the good frame's time.
     (segment, place, ts, _doc), = _rows(database)
     with database:
         database.execute("INSERT INTO traceback_frames (segment, ord, ts, doc) VALUES (?, ?, ?, ?)",
-                         (segment, place + 1, ts + 1, '{"ts": %r, "o": [{"k"' % (ts + 1)))
+                         (segment, place + 1, ts - 1, '{"ts": %r, "o": [{"k"' % (ts - 1)))
 
     tb2 = _make_store(database, tmp_path)
     await tb2.async_load()
-    assert len(tb2.frames) == 1  # torn row ignored, good frame kept
+    assert tb2.frames == tb.frames and len(tb2.frames) == 1  # torn row ignored, good frame kept
 
 
 async def test_old_segment_files_are_deleted(database, tmp_path) -> None:
