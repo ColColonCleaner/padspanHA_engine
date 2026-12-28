@@ -104,6 +104,41 @@ def test_a_change_of_one_device_is_a_delta_with_that_devices_changed_field_alone
     assert delta["removals"] == ["device:ble:02:00:00:5A:5A:71#2"]
 
 
+def test_each_log_of_the_held_lists_reaches_a_client_and_a_change_of_one_is_a_delta_of_its_entity_alone() -> None:
+    """A big crowd holds old devices and old advertisements back from the snapshot. The build writes what joined
+    and left each held list into `objects.summary.held_log` and `ble.held_log`, and a screen asks for a held list
+    again when its log shows a gap. So each log must reach a client through the topic."""
+    def copy_with(devices: dict, adverts: dict) -> dict:
+        snap = _copy()
+        snap["objects"]["summary"]["held_log"] = devices
+        snap["ble"]["held_log"] = adverts
+        return snap
+
+    dom: dict = {}
+    key, advert = "ble:02:00:00:5A:5A:73", f"02:00:00:5A:5A:74|{RECEIVER}"
+    SB._held_log(dom, "devices", 1000.0, {}, set(), None)
+    SB._held_log(dom, "adverts", 1000.0, {}, set(), None)
+    devices = SB._held_log(dom, "devices", 1002.0, {key: 990.0}, set(), 990.0)
+    adverts = SB._held_log(dom, "adverts", 1002.0, {advert: 991.0}, set(), 991.0)
+    assert devices["events"] == [[key, 1]] and adverts["events"] == [[advert, 1]]
+
+    entities = topics.devices_entities(copy_with(devices, adverts))
+    assert entities["objects"]["summary"]["held_log"] == devices
+    assert entities["snapshot"]["ble"]["held_log"] == adverts
+    stream = streams.Stream("devices", "desktop", "member", epoch=1)
+    stream.begin(entities)
+    made = topics.snapshot_of(codec.loads(stream.snapshot().payload)["entities"])
+    assert made["objects"]["summary"]["held_log"] == devices and made["ble"]["held_log"] == adverts
+
+    # The held device leaves: the next log has a second event, and the delta carries the entity `objects` alone.
+    later = SB._held_log(dom, "devices", 1004.0, {}, set(), None)
+    assert later["seq"] == 2 and later["events"] == [[key, 1], [key, 0]]
+    stream.offer(topics.devices_entities(copy_with(later, adverts)))
+    delta = codec.loads(stream.flush(1.0).payload)
+    assert list(delta["upserts"]) == ["objects"] and delta["removals"] == []
+    assert delta["upserts"]["objects"]["summary"]["held_log"] == later
+
+
 async def test_the_state_is_the_same_object_until_the_engine_makes_the_next_copy(database, tmp_path) -> None:
     engine = Engine(database=database, data_dir=tmp_path / "data")
     engine.data[DOMAIN] = {}
