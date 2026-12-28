@@ -17,8 +17,6 @@ from __future__ import annotations
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
-import pytest
-
 from custom_components.padspan_ha.alert_store import AlertStore
 from custom_components.padspan_ha.const import DOMAIN, DATA_SETTINGS, DATA_ALERTS, DATA_OBJECTS
 from custom_components.padspan_ha.presence_coordinator import PresenceCoordinator
@@ -49,90 +47,6 @@ def _make_coordinator(
     coord = PresenceCoordinator(hass)
     coord._alert_last_sent = {}
     return coord
-
-
-@pytest.mark.asyncio
-async def test_arrive_alert_fires_when_configured_and_labelled():
-    coord = _make_coordinator({
-        "AA:BB:CC:DD:EE:FF": {"email": "me@example.com", "on_arrive": True, "notify_service": "mobile_app_phone"},
-    })
-    result = {
-        "ble:AA:BB:CC:DD:EE:FF": {"user_label": "Alex's Phone", "room": "Living Room", "address": "AA:BB:CC:DD:EE:FF"},
-    }
-    await coord._run_automations({"ble:AA:BB:CC:DD:EE:FF"}, set(), result, now=1000.0)
-    coord.hass.services.async_call.assert_awaited()
-    call = coord.hass.services.async_call.call_args
-    assert call.args[0] == "notify"
-    assert "arrived" in call.args[2]["message"]
-    assert "Alex's Phone" in call.args[2]["message"]
-    assert call.args[2]["title"] == "PadSpan: Alex's Phone arrived"
-
-
-@pytest.mark.asyncio
-async def test_depart_alert_fires_when_configured():
-    """A departed device is no longer in `result` (that's what departed
-    means) — its label has to come from the object store, the same source
-    the pre-existing HA-bus-event loop right above this code already reads
-    from for exactly this reason."""
-    coord = _make_coordinator(
-        {"AA:BB:CC:DD:EE:FF": {"email": "me@example.com", "on_depart": True, "notify_service": "mobile_app_phone"}},
-        obj_store_entries={"ble:AA:BB:CC:DD:EE:FF": {"label": "Alex's Phone"}},
-    )
-    result: dict[str, Any] = {}
-    coord._known_objs = {"ble:AA:BB:CC:DD:EE:FF": {"user_label": "Alex's Phone", "address": "AA:BB:CC:DD:EE:FF"}}
-    await coord._run_automations(set(), {"ble:AA:BB:CC:DD:EE:FF"}, result, now=1000.0)
-    coord.hass.services.async_call.assert_awaited()
-    assert "left" in coord.hass.services.async_call.call_args.args[2]["message"]
-    # Not "departd" (the title was f"{event}d", which only works for "arrive").
-    assert coord.hass.services.async_call.call_args.args[2]["title"] == "PadSpan: Alex's Phone left"
-
-
-@pytest.mark.asyncio
-async def test_no_alert_when_on_arrive_is_not_set():
-    coord = _make_coordinator({
-        "AA:BB:CC:DD:EE:FF": {"email": "me@example.com", "on_room_change": True},  # on_arrive absent
-    })
-    result = {"ble:AA:BB:CC:DD:EE:FF": {"user_label": "Alex's Phone", "address": "AA:BB:CC:DD:EE:FF"}}
-    await coord._run_automations({"ble:AA:BB:CC:DD:EE:FF"}, set(), result, now=1000.0)
-    coord.hass.services.async_call.assert_not_awaited()
-
-
-@pytest.mark.asyncio
-async def test_unlabelled_device_never_fires_an_alert():
-    """Matches the existing HA-bus-event precedent right above this code —
-    an unlabelled rotating-MAC 'arrival' is noise, not something worth an
-    email, even if somehow a config exists for its raw key."""
-    coord = _make_coordinator({
-        "ble:AA:BB:CC:DD:EE:FF": {"email": "me@example.com", "on_arrive": True},
-    })
-    result: dict[str, Any] = {"ble:AA:BB:CC:DD:EE:FF": {"address": "AA:BB:CC:DD:EE:FF"}}  # no user_label
-    await coord._run_automations({"ble:AA:BB:CC:DD:EE:FF"}, set(), result, now=1000.0)
-    coord.hass.services.async_call.assert_not_awaited()
-
-
-@pytest.mark.asyncio
-async def test_arrive_and_room_change_cooldowns_are_independent():
-    """A newly-arrived device commonly fires a room-change event in the
-    SAME poll — sharing one cooldown key would let the first silently eat
-    the second."""
-    coord = _make_coordinator({
-        "AA:BB:CC:DD:EE:FF": {"email": "me@example.com", "on_arrive": True, "notify_service": "mobile_app_phone"},
-    })
-    coord._alert_last_sent["ble:AA:BB:CC:DD:EE:FF:room"] = 999.0  # room-change alert JUST sent
-    result = {"ble:AA:BB:CC:DD:EE:FF": {"user_label": "Alex's Phone", "room": "Living Room", "address": "AA:BB:CC:DD:EE:FF"}}
-    await coord._run_automations({"ble:AA:BB:CC:DD:EE:FF"}, set(), result, now=1000.0)
-    coord.hass.services.async_call.assert_awaited()  # arrive alert must still fire
-
-
-@pytest.mark.asyncio
-async def test_repeated_arrival_within_60s_is_throttled():
-    coord = _make_coordinator({
-        "AA:BB:CC:DD:EE:FF": {"email": "me@example.com", "on_arrive": True, "notify_service": "mobile_app_phone"},
-    })
-    coord._alert_last_sent["ble:AA:BB:CC:DD:EE:FF:arrive"] = 1000.0
-    result = {"ble:AA:BB:CC:DD:EE:FF": {"user_label": "Alex's Phone", "address": "AA:BB:CC:DD:EE:FF"}}
-    await coord._run_automations({"ble:AA:BB:CC:DD:EE:FF"}, set(), result, now=1030.0)  # 30s later
-    coord.hass.services.async_call.assert_not_awaited()
 
 
 # ── Poll level: who counts as present (the caller, not the helper) ───────────

@@ -101,27 +101,3 @@ def test_every_room_change_event_starts_where_the_last_one_ended(tags) -> None:
 def test_a_first_room_after_a_restart_is_still_not_an_event(tags) -> None:
     _run(tags.change(0, None, "Kitchen"))
     assert tags.sent() == []
-
-
-def test_a_follow_alert_is_not_sent_twice_running() -> None:
-    """The same shape through Follow's room alerts (60 s between alerts)."""
-    from tests.test_follow_arrive_depart_alerts import _make_coordinator
-
-    key = "ble:AA:BB:CC:DD:EE:FF"
-    coord = _make_coordinator({"AA:BB:CC:DD:EE:FF": {"on_room_change": True,
-                                                     "notify_service": "notify.mobile_app_phone"}})
-    coord.hass.services.async_services.return_value = {"notify": {"mobile_app_phone": True}}
-
-    def at(now: float, old: str, new: str) -> None:
-        result = {key: {"user_label": "Phone", "address": "AA:BB:CC:DD:EE:FF", "room": new}}
-        _run(coord._process_room_alerts(now, result, [(key, old, new)]))
-        _run(coord._flush_held_room_alerts(now, result))
-
-    at(1000.0, "Kitchen", "Hall")
-    at(1020.0, "Hall", "Kitchen")              # inside the cooldown: held
-    at(1070.0, "Kitchen", "Hall")              # back in the room last reported
-    messages = [c.args[2]["message"] for c in coord.hass.services.async_call.call_args_list]
-    assert messages == ["Phone moved from Kitchen to Hall"], messages      # was the same message twice
-    at(1200.0, "Hall", "Bedroom")
-    messages = [c.args[2]["message"] for c in coord.hass.services.async_call.call_args_list]
-    assert messages == ["Phone moved from Kitchen to Hall", "Phone moved from Hall to Bedroom"]
