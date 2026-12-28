@@ -22,7 +22,7 @@ from padspan_engine.contract.frames import Kind
 from padspan_engine.storage import db, stored
 from tests.engine.test_process_streams import Loop, _run
 
-PREPARED = ("calibration", "devices", "guests", "occupancy", "setup")
+PREPARED = ("calibration", "devices", "guests", "house3d", "occupancy", "setup")
 FORGET = messages.Command(type="padspan_ha/lost_and_found_forget", data={"key": "ble:02:00:00:5A:5A:41"})
 OVERLAP = messages.Command(type="padspan_ha/rooms_overlap", data={"rooms": {}})
 NO_KEY = messages.Command(type="padspan_ha/lost_and_found_forget", data={})
@@ -65,7 +65,7 @@ def test_an_act_makes_the_state_of_each_open_prepared_topic_again_at_once(databa
         loop.put(Kind.COMMAND, FORGET, stream=20)
         assert (await loop.until(lambda: loop.replies(20)))[0]["ok"] is True
         await loop.until(lambda: made["setup"] == 2)
-        assert made == {"calibration": 2, "devices": 2, "guests": 2, "occupancy": 1, "setup": 2}
+        assert made == {"calibration": 2, "devices": 2, "guests": 2, "house3d": 2, "occupancy": 1, "setup": 2}
         assert loop.process.polls["done"] == 0
 
     _run(tmp_path, database, steps)
@@ -80,7 +80,7 @@ def test_an_act_makes_no_state_of_a_topic_with_no_stream(database, tmp_path, mon
         await loop.until(lambda: loop.sent(1))
         loop.put(Kind.COMMAND, FORGET, stream=20)
         await loop.until(lambda: made["setup"] == 2)
-        assert made == {"calibration": 0, "devices": 0, "guests": 0, "occupancy": 0, "setup": 2}
+        assert made == {"calibration": 0, "devices": 0, "guests": 0, "house3d": 0, "occupancy": 0, "setup": 2}
 
     _run(tmp_path, database, steps)
 
