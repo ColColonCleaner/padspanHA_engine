@@ -15,6 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 from padspan_engine import fabric_refresh as fr
+from padspan_engine import fabric_work
 from padspan_engine import floor_choice as fc
 from padspan_engine import radio_model as rm
 from padspan_engine.const import DATA_CALIBRATION, DATA_SETTINGS, DOMAIN
@@ -212,8 +213,8 @@ def test_a_room_drawn_again_or_a_receiver_moved_is_used_at_the_next_poll():
 def test_the_refresh_asks_only_while_the_switch_is_on_and_once_it_is_turned_on(monkeypatch):
     pts = fs.points(fs.THIN)
     geo, site = fs.THIN.rooms, fs.THIN.site()
-    assert "floors" not in fr.work(pts, site, geo, [], frozenset(), "visits")
-    got = fr.work(pts, site, geo, [], frozenset(), "visits", floors=True)
+    assert "floors" not in fabric_work.work(pts, site, geo, [], frozenset(), "visits")
+    got = fabric_work.work(pts, site, geo, [], frozenset(), "visits", floors=True)
     assert got["floors"]["use"] is True
     settings = SimpleNamespace(data={"positioning_floor_choice": False})
     cal = SimpleNamespace(data={"points": pts, "radio": {"sig": "s", "kind": "visits", "made": 1.0}}, _rf_changes=0, excluded_sources=lambda: frozenset())

@@ -1,9 +1,10 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""Stand-ins that the tests of the upgrade repairs, of the placements and of the world gauge share.
+"""Stand-ins that the tests of the upgrade repairs, of the placements, of the world gauge and of the forest's
+training share.
 
-The legacy tests took these three from `tests/conftest.py`, which also held the stand-ins for Home Assistant. They
+The legacy tests took the first three from `tests/conftest.py`, which also held the stand-ins for Home Assistant. They
 are here with the engine's modules, and a test names them as `tests.engine.store_fakes`.
 """
 from __future__ import annotations
@@ -39,6 +40,19 @@ async def migration_backup(engine: Any, note: str, store_keys: list) -> str:
     wants the conversion gives this callback, and a fixture that leaves it out tests the refusal.
     """
     return "bk_test"
+
+
+async def train_at_once(engine: Any, points: list, excluded: Any) -> Any:
+    """A forest trainer for the calibration store's `_rf_trainer`, for the tests of the training's schedule.
+
+    The store trains in a child process. This one trains through the engine's `async_add_executor_job`, so a test's
+    stand-in for that method can count each training and hold it.
+    """
+    from padspan_engine.random_forest import RandomForestLocator
+
+    rf = RandomForestLocator()
+    await engine.async_add_executor_job(rf.train, points, excluded)
+    return rf
 
 
 def maps_store_with(maps: list) -> Any:

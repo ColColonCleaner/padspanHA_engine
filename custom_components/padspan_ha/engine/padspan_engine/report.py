@@ -20,9 +20,7 @@ did before it counted.
 
 The last part of this module holds the report's words that an engine rule needs: a word list or a band that makes
 an event's name, or that a stored record checks a value against. The legacy `telemetry.py` and `plan_ai.py` held
-them, and each imports its names from here now, so both sides read one definition. The engine has no module with
-the name `telemetry`: the test splitter takes a legacy test that names a module of the engine package as a test of
-the engine, and the tests of the bridge's report name `telemetry`.
+them, and each imports its names from here now, so both sides read one definition.
 """
 from __future__ import annotations
 

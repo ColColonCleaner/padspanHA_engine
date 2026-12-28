@@ -309,6 +309,40 @@ async def test_a_real_capture_scores_metre_error_against_a_position_mark(tmp_pat
     assert scored["max_error_m"] == pytest.approx(expected, abs=0.01)
 
 
+def _session(settings: dict[str, Any], behind_db: float) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """A made-up session of one tag: it is loudest in the Office for 12 polls and in the Kitchen for 12, and the
+    second receiver is `behind_db` behind each time."""
+    header = dict(_header(), s2a=dict(_AREA), s2f=dict(_FLOOR), set={**_header()["set"], **settings})
+    frames = []
+    for i in range(24):
+        first, second = ("scan_office", "scan_kitchen") if i < 12 else ("scan_kitchen", "scan_office")
+        frames.append({"ts": T0 + 5 * i, "o": [{"k": "ble:02:00:00:5A:5A:01", "a": "02:00:00:5A:5A:01",
+                                                "v": {first: -60.0, second: -60.0 - behind_db, "scan_hall": -80.0}}]})
+    return header, frames
+
+
+def test_a_replay_runs_with_the_recorded_settings() -> None:
+    """A filter that trusts each reading more follows the move sooner, so the number of polls in each room depends on
+    the settings of the header."""
+    slow = [r["got"] for r in replay(*_session({"kalman_q": 0.01, "kalman_r": 30.0}, 8.0))]
+    quick = [r["got"] for r in replay(*_session({"kalman_q": 5.0, "kalman_r": 0.5}, 8.0))]
+    assert (slow.count("Kitchen"), quick.count("Kitchen")) == (0, 11)
+
+
+def test_a_replay_with_sensor_fusion_on_asks_for_the_areas_and_finds_none() -> None:
+    """The sensor fusion looks for the motion sensors of each room that is a near tie. A capture holds no area, so
+    each lookup says that there is no evidence, no lookup fails, and the rooms are the rooms with the setting off."""
+    from padspan_engine import quiet_errors
+    from padspan_engine.capture_replay import build_coordinator
+
+    header, frames = _session({"positioning_sensor_fusion": True}, 2.0)
+    coord = build_coordinator(header)
+    rows = replay(header, frames, coord)
+    assert {room: answer for room, (_at, answer) in coord._corr_cache.items()} == {"Office": None, "Kitchen": None}
+    assert quiet_errors.COUNTS["presence:room_corroborated"] == 0
+    assert [r["got"] for r in rows] == [r["got"] for r in replay(*_session({}, 2.0))]
+
+
 def test_a_room_centre_keeps_its_floor_in_the_header_and_the_replay() -> None:
     """_smooth_room reads a room centre as (x, y, floor) when it weighs a move to a room far away. The header kept
     only x and y, so a replay of a real house stopped at the first such move (Projects T0389 A198)."""

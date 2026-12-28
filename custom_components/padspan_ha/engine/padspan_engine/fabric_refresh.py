@@ -43,7 +43,7 @@ from . import fabric_judge as fj
 from . import radio_model as rm
 from .const import DATA_CALIBRATION, DATA_MODEL, DATA_SETTINGS, DOMAIN
 from .fabric_process import work_in_process
-from .fabric_work import VISITS_KINDS, work  # noqa: F401 - work: the remake itself, which _in_executor runs
+from .fabric_work import VISITS_KINDS
 from .point_labels import is_beacon_auto_point
 from .quiet_errors import note as _quiet_error
 
@@ -202,12 +202,6 @@ def in_use(cal: Any) -> str:
     """The kind positions use now."""
     k = (cal.data.get("radio") or {}).get("kind")
     return k if k in fj.KINDS else ("lines" if cal.path_loss_by_source() else "default")
-
-
-async def _in_executor(engine, *args) -> dict:
-    """fabric_work.work in Home Assistant's executor. Only tests make the model this way (_make), so that each making
-    runs at once and can be counted: in an executor thread the remake stopped Home Assistant for minutes (T0389 A186)."""
-    return await engine.async_add_executor_job(lambda: work(*args))
 
 
 # How the model is made: in a child process (fabric_process.py), so that it holds no lock in Home Assistant. A child

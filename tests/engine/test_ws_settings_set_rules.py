@@ -19,10 +19,10 @@ import pytest
 
 from padspan_engine import onboarding
 from padspan_engine import ws_settings as W
-from padspan_engine.calibration_store import train_in_executor
 from padspan_engine.const import DATA_CALIBRATION, DATA_OBJECTS, DATA_SETTINGS, DOMAIN
 from padspan_engine.ws_common import _DATA_SNAPSHOT_CACHE, SETTINGS_LIST_MAX
 
+from tests.engine.store_fakes import train_at_once
 from tests.engine.ws_fabric_commands import P, call, counting, house, opened, saves  # noqa: F401
 
 SET = P + "settings_set"
@@ -207,7 +207,7 @@ def forest_house(engine, monkeypatch, algorithm: str, n_points: int = 6) -> tupl
     cal = engine.data[DOMAIN][DATA_CALIBRATION]
     settings(engine).data["positioning_algorithm"] = algorithm
     monkeypatch.setattr(cal, "_rf_gap_s", 0.0)
-    monkeypatch.setattr(cal, "_rf_trainer", train_in_executor)
+    monkeypatch.setattr(cal, "_rf_trainer", train_at_once)
     cal.data["points"] = [cal._clean_point(_spot(i)) for i in range(n_points)]
     trainings: list[list[str]] = []
 

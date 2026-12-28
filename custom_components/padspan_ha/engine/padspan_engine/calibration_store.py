@@ -44,15 +44,6 @@ from .receiver_beacons import own_receivers
 
 _LOGGER = logging.getLogger(__name__)
 
-
-async def train_in_executor(engine, points, excluded) -> RandomForestLocator:
-    """The forest trained in Home Assistant's executor. The store trains in a child process (rf_process.py), because
-    a pure-Python training in an executor thread stopped Home Assistant for minutes (T0389, T0395). Tests of the
-    training's scheduling use this one, so that each training runs at once and can be counted."""
-    rf = RandomForestLocator()
-    await engine.async_add_executor_job(rf.train, points, excluded)
-    return rf
-
 GRID_N = 10           # 10×10 coverage grid per floor map
 SIGMA_CELLS = 1.8     # Gaussian sigma in grid-cell units (~20% of map width)
 KNN_K = 3             # k for k-NN fingerprint matching

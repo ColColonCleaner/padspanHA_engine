@@ -51,10 +51,11 @@ import json
 import math
 from collections import deque
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
-from unittest.mock import MagicMock
 
 from .const import DATA_SETTINGS, DOMAIN
+from .ha_views import Areas
 
 
 def load_capture(path: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -125,16 +126,17 @@ def build_coordinator(header: dict[str, Any]):
 
     _smooth_room re-reads Q, R, ref_power and the rest from the live settings
     store on every call, so replaying under today's settings instead of the
-    recorded ones silently compares two different pipelines. A MagicMock
-    engine is enough — nothing here calls into HA itself, only pure attributes
-    _smooth_room reads directly off the coordinator.
+    recorded ones silently compares two different pipelines.
+
+    The coordinator gets an object with the two parts of the engine that
+    _smooth_room reads: `data`, with the recorded settings alone, and `areas`,
+    which the sensor fusion setting reads. A capture holds no area and no
+    sensor, so the areas are empty and the fusion finds no sensor evidence.
     """
     from .presence_coordinator import PresenceCoordinator
 
-    engine = MagicMock()
-    settings = MagicMock()
-    settings.data = dict(header.get("set") or {})
-    engine.data = {DOMAIN: {DATA_SETTINGS: settings}}
+    settings = SimpleNamespace(data=dict(header.get("set") or {}))
+    engine = SimpleNamespace(data={DOMAIN: {DATA_SETTINGS: settings}}, areas=Areas())
 
     coord = PresenceCoordinator(engine)
     coord._pending_room_changes = []

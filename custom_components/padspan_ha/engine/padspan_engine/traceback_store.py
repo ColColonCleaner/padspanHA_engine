@@ -212,10 +212,6 @@ class TracebackStore:
             if start_ts <= f.get("ts", 0) <= end_ts:
                 yield f
 
-    def _read_segments_sync(self) -> list[dict[str, Any]]:
-        """The whole week as frames, for tests; everything else streams."""
-        return list(self._iter_frames_sync(self.engine.database, 0.0, float("inf"), []))
-
     def _append_sync(self, pending: list[dict[str, Any]]) -> None:
         """Appends frames to their day's segments in one transaction. A new row takes the next place in its day."""
         conn = self.engine.database

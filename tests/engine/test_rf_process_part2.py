@@ -12,7 +12,6 @@ stand-in that runs the worker's own main() on the request it is sent."""
 from __future__ import annotations
 
 import asyncio
-import inspect
 import io
 import json
 import logging
@@ -26,7 +25,7 @@ import pytest
 
 from padspan_engine import rf_process as RP
 from padspan_engine import rf_worker as RW
-from padspan_engine.calibration_store import CalibrationStore, train_in_executor
+from padspan_engine.calibration_store import CalibrationStore
 from padspan_engine.random_forest import RandomForestLocator
 
 _SCANNERS = {f"sc_{i}": (float(i % 4) * 4.0, float(i // 4) * 4.0) for i in range(8)}
@@ -190,8 +189,3 @@ async def test_a_child_out_of_time_is_stopped(monkeypatch) -> None:
     with pytest.raises(asyncio.TimeoutError):
         await RP.train_in_process(_Hass(), _points(10), frozenset(), timeout=0.05)
     assert proc.killed
-
-
-def test_the_scheduling_tests_still_have_the_executor_trainer() -> None:
-    # tests/test_rf_background.py counts trainings through its executor with this one.
-    assert inspect.iscoroutinefunction(train_in_executor) and RP.WORKER.is_file()

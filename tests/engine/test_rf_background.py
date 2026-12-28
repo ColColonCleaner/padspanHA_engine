@@ -25,10 +25,11 @@ import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 from padspan_engine import snapshot_builder as SB
-from padspan_engine.calibration_store import CalibrationStore, train_in_executor
+from padspan_engine.calibration_store import CalibrationStore
 from padspan_engine.const import DATA_CALIBRATION, DATA_SETTINGS, DOMAIN
 from padspan_engine.random_forest import RandomForestLocator
 from padspan_engine.ws_common import _DATA_SNAPSHOT_CACHE
+from tests.engine.store_fakes import train_at_once
 
 _SCANNERS = {"sc_a": (0.0, 0.0), "sc_b": (8.0, 0.0), "sc_c": (4.0, 6.0)}
 
@@ -86,7 +87,7 @@ def _store(house: _House, n_points: int = 0) -> CalibrationStore:
     store._model = None
     store._rf_gap_s = 0.0      # the cases below count trainings; the gap between them has its own cases at the end
     # The scheduling, counted through the executor above; the child process has its own cases (test_rf_process.py).
-    store._rf_trainer = train_in_executor
+    store._rf_trainer = train_at_once
     for i in range(n_points):
         store.data["points"].append(store._clean_point(_point(i)))
     house.data[DOMAIN][DATA_CALIBRATION] = store
