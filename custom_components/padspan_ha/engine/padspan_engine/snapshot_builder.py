@@ -527,7 +527,27 @@ async def _screen_snapshot(engine: Engine) -> dict:
     return await _live_snapshot(engine)
 
 
-async def _live_snapshot(engine: Engine) -> dict:
+# The cache time of the live snapshot that the solver's last solve took. Absent before the first solve.
+_DATA_SOLVER_BUILD = "snapshot_solver_build"
+
+
+async def _solver_snapshot(engine: Engine) -> dict:
+    """The live snapshot for one solve: a shared one that no solve took before, else a new one.
+
+    The solver uses each reading once (presence_coordinator.py, `Each advert once`). A solve that takes the live
+    snapshot of the solve before it finds no new reading, and each receiver then counts one more solve of silence.
+    A solve interval under snapshot_ttl_s gave a solve that snapshot: under 2.0 s, or under 4.5 s with Optimize for
+    scale. A live snapshot that a screen or a command made after the last solve is new to the solver, so the solve
+    shares it and makes none.
+    """
+    dom = engine.data.setdefault(DOMAIN, {})
+    snap = await _live_snapshot(engine, not_built_at=dom.get(_DATA_SOLVER_BUILD))
+    cached = dom.get(_DATA_SNAPSHOT_CACHE)
+    dom[_DATA_SOLVER_BUILD] = cached[0] if cached and cached[1] is snap else None
+    return snap
+
+
+async def _live_snapshot(engine: Engine, not_built_at: float | None = None) -> dict:
     """Return the live snapshot, serving a shared cached build when fresh.
 
     The full pipeline (_build_live_snapshot) is expensive and is invoked by the
@@ -538,18 +558,21 @@ async def _live_snapshot(engine: Engine) -> dict:
     IMPORTANT: the returned dict is SHARED between callers.  Treat it as
     read-only — copy any dict (including the object dicts in objects.list)
     before mutating it, as ws_live_snapshot does.
+
+    `not_built_at`: the cache time of a live snapshot that the caller does not take (_solver_snapshot). A fresh
+    live snapshot of that time is replaced by a new one.
     """
     dom = engine.data.setdefault(DOMAIN, {})
     ttl = snapshot_ttl_s(engine)
     cached = dom.get(_DATA_SNAPSHOT_CACHE)
-    if cached and (time.monotonic() - cached[0]) < ttl:
+    if cached and (time.monotonic() - cached[0]) < ttl and cached[0] != not_built_at:
         return cached[1]
     lock = dom.get(_DATA_SNAPSHOT_CACHE_LOCK)
     if lock is None:
         lock = dom[_DATA_SNAPSHOT_CACHE_LOCK] = asyncio.Lock()
     async with lock:
         cached = dom.get(_DATA_SNAPSHOT_CACHE)
-        if cached and (time.monotonic() - cached[0]) < ttl:
+        if cached and (time.monotonic() - cached[0]) < ttl and cached[0] != not_built_at:
             return cached[1]
         _t0 = time.perf_counter()
         snap = await _build_live_snapshot(engine)

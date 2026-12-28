@@ -201,8 +201,10 @@ def test_the_engine_makes_the_state_for_a_stream_and_after_each_poll_and_never_w
         # About 40 windows end in the time of one poll. The stream takes a state once for each copy, not once for
         # each window, so a large house costs no encoding between two polls.
         assert 1 <= len(offers) <= process.polls["done"] - polls + 1, f"the stream took a state {len(offers)} times"
-        newest = topics.snapshot_of(process.streams[3].state)
-        assert streams.same(newest, _with_no_null_field(held[SB.SCREEN_COPY])), "the stream's state is not the last copy"
+        # Each poll makes a copy with new content, and the stream takes it at the end of its next window. So the
+        # stream's state is the last copy within one window after a poll, and the wait covers that window.
+        await loop.until(lambda: streams.same(topics.snapshot_of(process.streams[3].state),
+                                              _with_no_null_field(held[SB.SCREEN_COPY])))
 
         # A second stream of the open topic takes the state as it is, with no new copy.
         copy_before = held[SB.SCREEN_COPY]

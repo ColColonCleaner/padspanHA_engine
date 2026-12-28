@@ -13,7 +13,7 @@ import dataclasses
 
 import pytest
 
-from padspan_engine import codec, poll_message, process
+from padspan_engine import codec, live_snapshot, poll_message, process
 from padspan_engine import quiet_errors as Q
 from padspan_engine.const import DATA_SETTINGS, DOMAIN
 from padspan_engine.contract import frames, messages
@@ -73,6 +73,36 @@ def test_a_poll_frame_follows_each_poll_with_its_number(database, tmp_path) -> N
     told = loop.process._polls_told()
     assert told["told"] == len(_polls(loop)) == told["done"] and told["failed"] == 0
     assert Q.COUNTS.get("process:poll_message", 0) == 0
+
+
+def test_each_poll_at_one_second_solves_on_a_build_of_its_own(database, tmp_path) -> None:
+    """The shared build's time is 2.0s, so a poll each second met the build of the poll before it, with no new
+    reading in it (snapshot_builder._solver_snapshot). No screen is open here, so each build is a poll's. A reading
+    that arrives after the first poll is in the second poll's result."""
+    taken: list[dict] = []
+
+    async def steps(loop: Loop) -> None:
+        await loop.init()
+        held = loop.process.engine.data[DOMAIN]
+        real = held[live_snapshot.DATA_SOURCE]
+
+        async def source(engine) -> dict:
+            taken.append(await real(engine))
+            return taken[-1]
+        held[live_snapshot.DATA_SOURCE] = source
+        await _start_polls(loop, init=False)
+        await loop.until(lambda: len(_polls(loop)) >= 1)
+        _raw(loop, Kind.BATCH, {"now": 101.0, "wall": 1_790_000_000.0 + 101.0, "records": [
+            [messages.PATH_CALLBACK, PHONE, RECEIVER, -48, 100.9,
+             {"name": "", "manufacturer_data": {"65535": "0102"}, "service_data": {}, "service_uuids": [], "connectable": False}]]})
+        await loop.until(lambda: len(_polls(loop)) >= 3)
+
+    loop = _run(tmp_path, database, steps)
+    assert len(taken) >= 3 and len({id(snap) for snap in taken}) == len(taken), "two polls took the same build"
+    heard = [[(source["rssi"], source["age_s"]) for device, row in payload["result"].items() if not device.startswith("__")
+              for source in row["sources"]] for payload in _polls(loop)[:2]]
+    assert heard == [[(-60, 0.5)], [(-48, 0.1)]]
+    assert loop.process._polls_told()["failed"] == 0
 
 
 def test_an_event_of_a_poll_goes_before_its_poll_frame_and_goes_once(database, tmp_path) -> None:

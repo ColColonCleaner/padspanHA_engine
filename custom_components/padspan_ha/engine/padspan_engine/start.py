@@ -452,8 +452,9 @@ async def start(engine: Engine) -> Started:
     # The legacy setup loaded the alert store here. The engine makes no rule set of the Follow alerts at its start: the
     # bridge's first input of the kind `alert_rules` puts it into the object table (alert_rules.py). Until then no
     # alert goes, and the carry of a shared beacon id waits, as it waited while the legacy store loaded.
-    # The solver takes its input from the snapshot build, through its short cache (live_snapshot.py).
-    held.setdefault(live_snapshot.DATA_SOURCE, snapshot_builder._live_snapshot)
+    # The solver takes its input from the live snapshot, through its short cache (live_snapshot.py). A solve never
+    # takes the live snapshot of the solve before it, so a solve interval under the cache's time still gets new readings.
+    held.setdefault(live_snapshot.DATA_SOURCE, snapshot_builder._solver_snapshot)
     try:
         started.ingest = Ingest(get_bluetooth_live(engine) or await async_setup_bluetooth_live(engine), engine)
         started.ready.append(FEED)

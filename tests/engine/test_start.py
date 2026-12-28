@@ -57,8 +57,8 @@ async def test_the_start_makes_each_store_and_the_feed_under_its_legacy_key(engi
     # The calibration store reads the model, and the feed's ingest feeds the engine's one feed.
     assert held[DATA_CALIBRATION]._model is held[DATA_MODEL]
     assert started.ingest.live is bluetooth_live.get_bluetooth_live(engine)
-    # The solver's input is the snapshot build.
-    assert held[live_snapshot.DATA_SOURCE] is snapshot_builder._live_snapshot
+    # The solver's input is the snapshot build, through the function that gives a poll no build twice.
+    assert held[live_snapshot.DATA_SOURCE] is snapshot_builder._solver_snapshot
     assert started.as_dict() == {"ready": PARTS, "failed": {}, "ingest": {"records": 0, "unknown_paths": 0, "content_missing": 0,
                                                                                     "mqtt": 0, "mqtt_off": 0, "mqtt_unknown": 0}}
 
