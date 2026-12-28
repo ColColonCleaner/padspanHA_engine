@@ -480,14 +480,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             _LOGGER.warning("Photo divorce migration failed (non-fatal): %s", err)
 
         # Each placed plan's pins follow the metres (ws_fabric._redraw_plan_pins, T0389). A pin that a move in
-        # Mapping → Edit, or a write before this rule, left apart from its metres is redrawn at each start.
-        try:
-            from .ws_fabric import _redraw_plan_pins
-
-            await _redraw_plan_pins(hass, hass.data.get(DOMAIN, {}).get(DATA_MODEL))
-        except Exception as err:
-            _quiet_error("setup:redraw_plan_pins")
-            _LOGGER.debug("Plan pins not redrawn at start: %s", err)
+        # Mapping → Edit, or a write before this rule, left apart from its metres is redrawn at each start: the
+        # engine's start runs that step after the upgrade repairs (the engine package's start.redraw_plan_pins).
 
         # Each ignored device loses every place it holds (ignored_strip.py, T0389), and Live Aboard's heights join the
         # placement records (house3d_heights.py), once after the engine's start: the engine's process runs both

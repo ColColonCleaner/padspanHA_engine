@@ -18,13 +18,21 @@ from padspan_engine import ws_fabric
 from padspan_engine.const import DATA_MAPS, DOMAIN
 
 
-def _setup(counts):
+def _setup(counts, *, moves=True):
+    """A house of three plans. `counts` gives the pins that the redraw writes on each placed plan. With `moves`, each
+    written pin gets a new place. Without it, each one stays where it was, as at a start with nothing to repair."""
     ms = MagicMock()
     ms.data = {"maps": [{"id": "m1"}, {"id": "m2"}, {"id": "m3"}, "not a map"]}
     ms.store.async_save = AsyncMock()
     mdl = MagicMock()
     mdl.map_transform = lambda mid: {"scale_x_m": 1} if mid in counts else None
-    mdl.async_rederive_map_fracs = AsyncMock(side_effect=lambda mid, m: counts[mid])
+
+    def _rederive(mid, m):
+        if counts[mid] and moves:
+            m["receivers"] = [{"id": f"r{n}", "x": 0.5, "y": 0.5} for n in range(counts[mid])]
+        return counts[mid]
+
+    mdl.async_rederive_map_fracs = AsyncMock(side_effect=_rederive)
     hass = MagicMock()
     hass.data = {DOMAIN: {DATA_MAPS: ms}}
     return hass, ms, mdl
@@ -36,6 +44,16 @@ async def test_each_placed_plan_is_redrawn_and_saved_once():
     await ws_fabric._redraw_plan_pins(hass, mdl)
     assert [c.args[0] for c in mdl.async_rederive_map_fracs.await_args_list] == ["m1", "m2"]   # m3: no placement
     ms.store.async_save.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_a_redraw_that_leaves_each_pin_where_it_was_writes_nothing():
+    """New: the model store counts each pin that it writes, also one that stays where it was, and the legacy handler
+    saved for that count. The engine saves only for a changed plan, so a restart leaves the database as it was."""
+    hass, ms, mdl = _setup({"m1": 3, "m2": 1}, moves=False)
+    await ws_fabric._redraw_plan_pins(hass, mdl)
+    assert [c.args[0] for c in mdl.async_rederive_map_fracs.await_args_list] == ["m1", "m2"]
+    ms.store.async_save.assert_not_awaited()
 
 
 @pytest.mark.asyncio

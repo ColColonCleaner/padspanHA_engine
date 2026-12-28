@@ -40,6 +40,7 @@ Assistant's recorder and each state of Home Assistant.
 """
 from __future__ import annotations
 
+import copy
 import logging
 import math
 from typing import Any
@@ -417,6 +418,10 @@ async def _redraw_plan_pins(engine: Engine, mdl: Any) -> None:
     map, the setup counts and the AI plan tools read them. model_store.async_rederive_map_fracs redrew them only when
     a plan's placement changed, so a move in Mapping → Layout left them behind, and a later Tune save could write
     the old place back. Display only, as that function is: nothing here writes the metres or a room outline.
+
+    The store is saved only when a plan's record changed. async_rederive_map_fracs counts each pin that it writes,
+    also a pin that stays where it was, and the legacy handler saved for that count. The engine's start runs this at
+    each start, and a restart must leave the database as it was (CONVERSION_PLAN.md, the checks of Phase 1).
     """
     ms = engine.data.get(DOMAIN, {}).get(DATA_MAPS)
     if ms is None or mdl is None:
@@ -425,7 +430,9 @@ async def _redraw_plan_pins(engine: Engine, mdl: Any) -> None:
         changed = 0
         for m in ms.data.get("maps", []):
             if isinstance(m, dict) and m.get("id") and mdl.map_transform(m["id"]):
-                changed += await mdl.async_rederive_map_fracs(m["id"], m)
+                before = copy.deepcopy(m)
+                await mdl.async_rederive_map_fracs(m["id"], m)
+                changed += m != before
         if changed:
             await ms.store.async_save(ms.data)
     except Exception as err:

@@ -9,12 +9,12 @@ ws_fabric._redraw_plan_pins redraws each placed plan's pins after each write of 
 Mapping → Edit locks the pin of each receiver that has metres.
 
 The case that reads the two writers of a receiver's metres for their call of _redraw_plan_pins is in
-tests/engine/test_ws_fabric_receivers_to_rooms.py, because the engine holds both writers.
+tests/engine/test_ws_fabric_receivers_to_rooms.py, because the engine holds both writers. The case of the redraw at
+each start is in tests/engine/test_start.py, because the engine's start runs that step.
 """
 
 from __future__ import annotations
 
-import inspect
 import json
 import shutil
 import subprocess
@@ -39,13 +39,6 @@ def _setup(counts):
     hass = MagicMock()
     hass.data = {DOMAIN: {DATA_MAPS: ms}}
     return hass, ms, mdl
-
-
-def test_the_plans_are_redrawn_at_each_start():
-    import custom_components.padspan_ha as pkg
-    src = inspect.getsource(pkg)
-    at = src.index("from .ws_fabric import _redraw_plan_pins")
-    assert "await _redraw_plan_pins(hass, hass.data.get(DOMAIN, {}).get(DATA_MODEL))" in src[at: at + 300]
 
 
 def test_layout_reloads_the_plans_after_moving_a_receiver_and_edit_takes_unmoved_pins():

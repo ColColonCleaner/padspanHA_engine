@@ -314,6 +314,20 @@ async def run_upgrade_repairs(engine: Engine) -> dict[str, Any] | None:
     return await migrations.async_run_photo_divorce(engine, model, maps, fabric, calibration, snapshot_before_a_change)
 
 
+async def redraw_plan_pins(engine: Engine) -> None:
+    """Each placed plan's pins follow the metres (ws_fabric._redraw_plan_pins, T0389). A pin that a move in
+    Mapping → Edit, or a write before this rule, left apart from its metres is redrawn at each start. The legacy setup
+    ran this after the upgrade repairs. The step asks the bridge for nothing, so the start runs it, before the first
+    poll. A failure costs the start nothing: the next start redraws the pins."""
+    try:
+        from .ws_fabric import _redraw_plan_pins  # noqa: PLC0415
+
+        await _redraw_plan_pins(engine, engine.data.get(DOMAIN, {}).get(DATA_MODEL))
+    except Exception as err:  # noqa: BLE001
+        _quiet_error("setup:redraw_plan_pins")
+        _LOGGER.debug("Plan pins not redrawn at start: %s", err)
+
+
 async def strip_ignored(engine: Engine) -> dict[str, int] | None:
     """Each ignored device loses every place it holds (ignored_strip.py, T0389), also one ignored before this rule. A
     start with nothing left to remove changes nothing. The legacy setup ran this after its stores. The removal of
@@ -433,6 +447,8 @@ async def start(engine: Engine) -> Started:
     except Exception as err:  # noqa: BLE001
         _LOGGER.warning("Photo divorce migration failed (non-fatal): %s", err)
         started.failed["upgrade_repairs"] = f"{type(err).__name__}: {err}"
+    # Each placed plan's pins follow the metres, after the repairs, as in the legacy setup.
+    await redraw_plan_pins(engine)
     # The legacy setup loaded the alert store here. The engine makes no rule set of the Follow alerts at its start: the
     # bridge's first input of the kind `alert_rules` puts it into the object table (alert_rules.py). Until then no
     # alert goes, and the carry of a shared beacon id waits, as it waited while the legacy store loaded.

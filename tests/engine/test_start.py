@@ -8,9 +8,12 @@ database and a config folder with an empty `.storage`, which is a new install.
 """
 from __future__ import annotations
 
+import copy
+
 import pytest
 
-from padspan_engine import bluetooth_live, ha_views, live_snapshot, migrations, snapshot_builder, start
+from padspan_engine import bluetooth_live, ha_views, live_snapshot, migrations, snapshot_builder, start, ws_fabric
+from padspan_engine import quiet_errors as Q
 from padspan_engine.adaptive_store import AdaptiveStore
 from padspan_engine.calibration_store import CalibrationStore
 from padspan_engine.capture_store import CaptureStore
@@ -97,6 +100,77 @@ async def test_the_start_runs_the_upgrade_repairs_and_a_start_with_no_change_sav
     engine.data.pop(DOMAIN)
     again = await start.start(engine)
     assert isinstance(again.repairs, dict) and stamps() == before, "a start with no change saved a store"
+
+
+_PLAN = {"id": "g1", "name": "Measured", "floor_id": "main", "image": {"filename": "other.png", "width": 640, "height": 480, "sha256": "gg"},
+         "updated": "2026-11-09", "room_bounds": {}, "beacons": [], "lights": [], "stack": {"z_level": 0, "ceiling_height_m": 2.4},
+         "receivers": [{"id": "r1", "source": "example_receiver", "x": 0.9, "y": 0.9, "room": ""}]}
+_PLACEMENT = {"origin_x_m": 0.0, "origin_y_m": 0.0, "scale_x_m": 10.0, "scale_y_m": 8.0, "rotation_rad": 0.0, "floor_id": "main"}
+
+
+async def test_the_start_redraws_a_placed_plans_pin_from_its_receivers_metres_as_the_legacy_setup_did(engine) -> None:
+    """Port of tests/test_redraw_plan_pins.py::test_the_plans_are_redrawn_at_each_start, which read the call in the
+    legacy setup's text. This case runs two starts on the real stores: a pin that a write left apart from its
+    receiver's metres stands at the metres' place after the next start, in memory and in the database."""
+    await start.start(engine)
+    held = engine.data[DOMAIN]
+    model, maps = held[DATA_MODEL], held[DATA_MAPS]
+    maps.data["maps"] = [copy.deepcopy(_PLAN)]
+    await maps.store.async_save(maps.data)
+    await model.async_set_map_transform("g1", dict(_PLACEMENT), reanchor=True)
+    await model.async_set_scanner_position_m("example_receiver", 2.0, 2.0, 2.4, "main")
+    (pin,) = maps.get_map("g1")["receivers"]
+    assert (pin["x"], pin["y"]) == (0.9, 0.9), "no write of this case redrew the pin, so the next start has work"
+    stored.flush_all()
+    engine.data.pop(DOMAIN)
+    again = await start.start(engine)
+    assert again.failed == {}
+    (pin,) = engine.data[DOMAIN][DATA_MAPS].get_map("g1")["receivers"]
+    assert (pin["source"], pin["x"], pin["y"]) == ("example_receiver", 0.2, 0.25)
+    stored.flush_all()
+    (saved,) = (await stored.Store(engine.database, MAPS_STORE_KEY).async_load())["maps"][0]["receivers"]
+    assert (saved["x"], saved["y"]) == (0.2, 0.25)
+
+    # The next start finds each pin at its metres' place, so it saves no store: a restart leaves the database as it was.
+    def stamps() -> list:
+        return engine.database.execute("SELECT name, updated_at FROM json_rows ORDER BY name").fetchall()
+
+    before = stamps()
+    engine.data.pop(DOMAIN)
+    await start.start(engine)
+    stored.flush_all()
+    assert stamps() == before, "a start with no pin to move saved a store"
+
+
+async def test_the_start_redraws_the_pins_after_the_upgrade_repairs_with_the_model_of_this_start(engine, monkeypatch) -> None:
+    """New: the legacy setup ran the redraw after the upgrade repairs, with the model store of its object table."""
+    order: list[str] = []
+    repairs = start.run_upgrade_repairs
+
+    async def _repairs(eng: Engine):
+        order.append("repairs")
+        return await repairs(eng)
+
+    async def _redraw(eng: Engine, mdl) -> None:
+        assert mdl is eng.data[DOMAIN][DATA_MODEL]
+        order.append("redraw")
+
+    monkeypatch.setattr(start, "run_upgrade_repairs", _repairs)
+    monkeypatch.setattr(ws_fabric, "_redraw_plan_pins", _redraw)
+    await start.start(engine)
+    assert order == ["repairs", "redraw"]
+
+
+async def test_a_pin_redraw_that_fails_at_the_start_is_counted_and_costs_the_start_nothing(engine, monkeypatch) -> None:
+    """New: a fault of the redraw gives one count of the quiet error site, as the legacy setup's block did."""
+    async def _fails(eng: Engine, mdl) -> None:
+        raise RuntimeError("a made-up fault of the redraw")
+
+    monkeypatch.setattr(ws_fabric, "_redraw_plan_pins", _fails)
+    before = Q.COUNTS.get("setup:redraw_plan_pins", 0)
+    started = await start.start(engine)
+    assert started.failed == {} and started.ready == PARTS
+    assert Q.COUNTS["setup:redraw_plan_pins"] == before + 1
 
 
 async def test_the_one_way_conversion_of_the_placements_runs_after_a_snapshot_of_the_database(engine) -> None:
