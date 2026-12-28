@@ -454,7 +454,7 @@ The phases follow the layers, and the parts meet only in Phase 5. A phase starts
 | Property tests | Geometry never gives a non-finite or an out-of-range value | Phase 2 |
 | Benchmarks with limits | The tick's time, the engine's memory and the batch cost | Phase 2 |
 | Contract tests | The generated schema and types equal the classes. A message that changes on one side fails the other side's build | Phase 1 on |
-| Bridge unit tests | Each bridge module against a fake engine | Phase 3 |
+| Bridge unit tests | Each bridge module against a fake engine. The table `tools/conversion/tables/bridge-cases.json` lists the cases that Phases 1 and 2 found for the bridge, each with its file and its function, and each case gets a test that runs the bridge's code. One test registers the bridge's commands on a fake Home Assistant and compares the registered names with the command table | Phase 3 |
 | Client unit tests | Each store, each stream rule and each component's states, by a run of the client's code | Phase 4 |
 | Static checks | `black`, `isort`, a linter and a type checker for the engine, eslint and `svelte-check` for the client, and hassfest from Phase 3 on | Each phase |
 | Workflow suite, `tests_ha/` | Each case of the legacy suite on a real Home Assistant core, as a new test against the new parts, with the engine running as a child | Phase 5 |
