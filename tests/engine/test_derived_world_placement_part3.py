@@ -1,33 +1,32 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""The stack is DERIVED. A map's placement is stored once, in metres.
+"""The one-way conversion of a legacy stack to a placement in metres, and the placement as the only description of a map
+after it (migrations._derive_world_placement, migrations._tie_ins_to_metres, fabric_truth and ModelStore).
 
-A map's placement lived in `model.map_transforms[id]` in metres AND in
-`maps[].stack` in world units. Every operation had to update both, and the
-ones that did not are the trim, #62, #64 and #67. `stack_desync`,
-`map_geometry_faults`' four disagreement terms, `stack_from_transform`,
-`ws_fabric_map_align_to_stack`, `ws_fabric_map_stack_rebuild`,
-`ws_positioning_repair`, `_recrop_stack` and `_alignRepair` were all machinery
-to detect and reconcile a divergence that should not have been possible.
+A map's placement is stored once, in metres, in `model.map_transforms[id]`. The stack in world units is derived from it:
 
     world = metres / gauge.m_per_unit
 
-is the whole coordinate system now, so the divergence is unrepresentable and
-that machinery is deleted.
+The cases of the conversion:
 
-This file proves three things:
+- over a wide set of maps, each stored placement is the record or the stack that the conversion chose from, to within a
+  centimetre at each corner.
+- which side wins, with one store for each branch: they agree, a measured record, a dragged stack, a stack that nobody
+  dragged, a stack with no record, and neither.
+- a measured map stays measured.
+- with no snapshot or no gauge, nothing converts and the step stays open.
+- a map converts once, and a map that arrives later gets its turn.
+- a tie-in converts from the four fields that it recorded, and the solved matrix of its map takes no part.
+- a converted map keeps its placement when the markers of the maps are lost.
 
-  1. THE CONVERSION IS EXACT. Per-map corner displacement between the
-     placement it CHOSE and the placement it STORED, over a wide fixture set.
-     Anything over a centimetre is a bug, not rounding.
+The cases of a map after the conversion:
 
-  2. THE FOUR HISTORICAL BUGS ARE UNWRITABLE. Each is attempted — the bad
-     state is actually constructed and the code is asked to hold it — and
-     shown not to survive.
-
-  3. THE DELETION IS REAL. A source scan, so the scaffolding cannot come back
-     by accident, and an idempotence check so the conversion cannot run twice.
+- a crop (#62) and a pad of the picture keep the metres of a point on it. The control for the pad keeps the old
+  placement, and the picture's corner moves by more than a metre.
+- the drawn corners come from the stored placement (#64).
+- a save that carries `is_master` moves no room, and the older map keeps a room's name (#67).
+- the writer refuses a placement that covers no area and a scale of zero.
 """
 
 from __future__ import annotations

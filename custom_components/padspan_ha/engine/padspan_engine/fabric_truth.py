@@ -244,16 +244,18 @@ def legacy_stack_world_xform(stk: dict | None, fallback_ar: float) -> Callable[[
     """The PRE-R3 world frame, read off `maps[].stack`. Mirror of what the
     renderer drew before the stack became derived.
 
-    Exactly two callers, both one-shot and both about the upgrade:
-    `measure_world_gauge` (which has to seed the gauge in the frame the old
-    renderer used, or the conversion below it reads every legacy stack at the
-    wrong scale) and `migrations._derive_world_placement` (which converts
-    those stacks into metre records and then deletes them).
+    It serves the upgrade only, through two functions of this file.
+    `legacy_world_footprint` reads it for the gauge seed, which has to measure
+    in the frame the old renderer used, or each legacy stack converts at the
+    wrong scale. `_legacy_stack_metre_fit` reads it for the steps of
+    `migrations.py`, which turn a legacy stack into a placement in metres
+    before the conversion deletes that stack.
 
-    It is named `legacy_` so that a third caller cannot appear by accident.
-    Nothing that renders, repairs or compares may read it: a stack's numbers
-    are no longer where the map is, and after the conversion they are not even
-    on disk. A store with no legacy stack fields reads as the IDENTITY here —
+    The name starts with `legacy_` because no code outside the upgrade may
+    read it. A stack's numbers do not say where the map is, and after the
+    conversion they are not on disk.
+
+    A store with no legacy stack fields reads as the IDENTITY here —
     span 1.0 across, `ar` down — which is what a master map's stack always
     was, and is what makes one world unit the seed map's picture width on an
     install that never had a stack to convert.
@@ -1483,8 +1485,9 @@ def _legacy_stack_metre_fit(m: dict, gauge: dict[str, Any]) -> dict[str, float] 
 
 
 def legacy_stack_metre_transform(m: dict, gauge: dict[str, Any]) -> dict[str, float] | None:
-    """The frac→metre placement a map's LEGACY stack implies. Legacy, and it
-    has exactly one caller left: the conversion in `migrations.py`.
+    """The frac→metre placement a map's LEGACY stack implies. Legacy: only the
+    steps of `migrations.py` call it, for the repairs before the conversion
+    and for the conversion itself.
 
     Fits the six-field model the map_transforms store uses:
 

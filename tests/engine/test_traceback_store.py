@@ -140,6 +140,32 @@ async def test_torn_segment_line_is_skipped(database, tmp_path) -> None:
     assert tb2.frames == tb.frames and len(tb2.frames) == 1  # torn row ignored, good frame kept
 
 
+def _add_rows_that_hold_no_frame(tb, database, ts: float) -> None:
+    """Two rows at one time: a text that is no JSON and names the object of `_seed`, and a JSON text that is a list."""
+    segment = tb._seg_name(ts)
+    (place,), = database.execute("SELECT COALESCE(MAX(ord), -1) + 1 FROM traceback_frames WHERE segment = ?", (segment,))
+    with database:
+        database.executemany("INSERT INTO traceback_frames (segment, ord, ts, doc) VALUES (?, ?, ?, ?)",
+                             [(segment, place, ts, '{"ts":%r,"o":[{"k":"ble:AA:BB"' % ts), (segment, place + 1, ts, "[]")])
+
+
+async def test_a_replay_leaves_out_a_row_that_holds_no_frame_and_gives_the_good_ones(database, tmp_path) -> None:
+    tb = _make_store(database, tmp_path)
+    ts = _seed(tb, 3, time.time() - 600)
+    _add_rows_that_hold_no_frame(tb, database, ts[1])
+    assert [f["ts"] for f in await tb.async_get_frames(start_ts=ts[0], end_ts=ts[-1])] == ts
+    one_object = await tb.async_get_frames(start_ts=ts[0], end_ts=ts[-1], obj_key="ble:AA:BB")
+    assert [f["ts"] for f in one_object] == ts
+
+
+async def test_the_object_list_and_the_range_leave_out_a_row_that_holds_no_frame(database, tmp_path) -> None:
+    tb = _make_store(database, tmp_path)
+    ts = _seed(tb, 3, time.time() - 600)
+    _add_rows_that_hold_no_frame(tb, database, ts[1])
+    assert await tb.async_get_object_keys() == [{"key": "ble:AA:BB", "name": "ble:AA:BB", "kind": ""}]
+    assert await tb.async_get_time_range() == {"start": ts[0], "end": ts[-1], "count": 3}
+
+
 async def test_old_segment_files_are_deleted(database, tmp_path) -> None:
     tb = _make_store(database, tmp_path)
     await tb.async_load()

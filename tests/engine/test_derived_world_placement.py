@@ -1,33 +1,15 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""The stack is DERIVED. A map's placement is stored once, in metres.
+"""A stored placement whose two axes lie on one line (fabric_truth.placement_is_readable, fabric_truth.map_geometry_faults
+and ModelStore.metres_to_map_frac).
 
-A map's placement lived in `model.map_transforms[id]` in metres AND in
-`maps[].stack` in world units. Every operation had to update both, and the
-ones that did not are the trim, #62, #64 and #67. `stack_desync`,
-`map_geometry_faults`' four disagreement terms, `stack_from_transform`,
-`ws_fabric_map_align_to_stack`, `ws_fabric_map_stack_rebuild`,
-`ws_positioning_repair`, `_recrop_stack` and `_alignRepair` were all machinery
-to detect and reconcile a divergence that should not have been possible.
+A map's placement is stored once, in metres, in `model.map_transforms[id]`, and the stack is derived from it. So no
+second description of the map can show that the stored one covers no area.
 
-    world = metres / gauge.m_per_unit
-
-is the whole coordinate system now, so the divergence is unrepresentable and
-that machinery is deleted.
-
-This file proves three things:
-
-  1. THE CONVERSION IS EXACT. Per-map corner displacement between the
-     placement it CHOSE and the placement it STORED, over a wide fixture set.
-     Anything over a centimetre is a bug, not rounding.
-
-  2. THE FOUR HISTORICAL BUGS ARE UNWRITABLE. Each is attempted — the bad
-     state is actually constructed and the code is asked to hold it — and
-     shown not to survive.
-
-  3. THE DELETION IS REAL. A source scan, so the scaffolding cannot come back
-     by accident, and an idempotence check so the conversion cannot run twice.
+The case of this file: a placement with a lean of a quarter turn, to each side, covers no area. It is not readable, the
+way back from metres to a fraction of the picture gives nothing, and the fault report names the map as unreadable. The
+same placement with no lean is readable.
 """
 
 from __future__ import annotations
