@@ -16,7 +16,6 @@ the reload of the config entry. The engine's answer says "reloading", and the br
 """
 from __future__ import annotations
 
-import ast
 import datetime as dt
 import json
 from pathlib import Path
@@ -36,8 +35,6 @@ from tests.engine.house3d_commands import database  # noqa: F401
 
 STATUS, IMPORT = "padspan_ha/bright_import_status", "padspan_ha/bright_import"
 ALL_KEYS = [FABRIC_STORE_KEY, MODEL_STORE_KEY, MAPS_STORE_KEY, SETTINGS_STORE_KEY, HOUSE3D_STORE_KEY]
-_ROOT = Path(__file__).resolve().parents[2]
-_ENGINE_DIR = _ROOT / "custom_components" / "padspan_ha" / "engine" / "padspan_engine"
 
 _HOUSE_FABRIC = {
     "floors": {"main": {"rooms": {"Kitchen": {"type": "poly", "points_m": [[0, 0], [4, 0], [4, 3], [0, 3]], "floor_id": "main"}}}},
@@ -450,33 +447,9 @@ async def test_images_come_from_bright_s_new_folder_and_its_old_one(database, tm
     assert (dst / "m2.png").read_bytes() == b"old-m2"
 
 
-# ── the engine's files ───────────────────────────────────────────────────────
+# ── the table of the stores ──────────────────────────────────────────────────
 
 def test_the_house_stores_hold_live_aboards_file() -> None:
     """From tests/test_house3d_store.py::test_registered_for_backup_restore_bright_import_and_the_labels."""
     assert ("house3d", HOUSE3D_STORE_KEY) in BI.HOUSE_STORES
     assert [key for _, key in BI.HOUSE_STORES] == ALL_KEYS
-
-
-_DISK = {"resolve", "exists", "is_dir", "iterdir", "is_file", "mkdir", "rmdir", "read_bytes", "write_bytes",
-         "read_text", "write_text", "unlink", "stat", "glob", "rglob"}
-
-
-@pytest.mark.parametrize("name", ["bright_import.py", "ws_bright_import.py"])
-def test_the_engines_files_touch_no_disk_on_the_loop(name) -> None:
-    """The rule of tests/test_no_disk_io_on_loop.py, which holds it for the legacy bright_import.py."""
-    found: list[str] = []
-
-    def walk(node: ast.AST, fn: str | None) -> None:
-        for ch in ast.iter_child_nodes(node):
-            if isinstance(ch, (ast.FunctionDef, ast.Lambda)):
-                continue
-            if isinstance(ch, ast.AsyncFunctionDef):
-                walk(ch, ch.name)
-                continue
-            if fn and isinstance(ch, ast.Call) and isinstance(ch.func, ast.Attribute) and ch.func.attr in _DISK:
-                found.append(f"{name}:{ch.lineno} {fn}() calls .{ch.func.attr}()")
-            walk(ch, fn)
-
-    walk(ast.parse((_ENGINE_DIR / name).read_text(encoding="utf-8")), None)
-    assert found == []

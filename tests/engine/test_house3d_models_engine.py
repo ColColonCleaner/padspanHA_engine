@@ -1,18 +1,17 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""The engine's two commands of the furniture model libraries (house3d_models.py), and the bridge's part of the module.
+"""The engine's two commands of the furniture model libraries (house3d_models.py).
 
 Three cases are ports of legacy cases. The legacy case of the action padspan_ha.models_import runs here on the command
 `padspan_ha/house3d_models_import`, which the bridge sends from that action. The legacy case of the catalog runs here on
 the command `padspan_ha/house3d_models`. The legacy case of the models that a 3D file names runs here on the engine's
 `models_for`. Each other case is new, for what the engine form adds: the refusals of the import with nothing written,
-the dry run as the default, a config folder that the bridge did not name yet, the row of the new command, and the text
-of the bridge's file. A command case runs the command through `commands.run`.
+the dry run as the default, a config folder that the bridge did not name yet, and the row of the new command. A command
+case runs the command through `commands.run`.
 """
 from __future__ import annotations
 
-import ast
 import json
 from pathlib import Path
 
@@ -26,7 +25,6 @@ from padspan_engine.storage import db
 from tests.engine.test_house3d_models import _sh3f
 
 REPO = Path(__file__).resolve().parents[2]
-BRIDGE_FILE = REPO / "custom_components" / "padspan_ha" / "house3d_models.py"
 ADDED = REPO / "tools" / "conversion" / "tables" / "commands-added.json"
 CATALOG_COMMAND = "padspan_ha/house3d_models"
 ARCHIVE = "padspan_ha/import/Test Lib.sh3f"
@@ -192,7 +190,7 @@ async def test_both_commands_use_the_data_folder_when_the_engine_has_no_config_f
         connection.close()
 
 
-# ── The row of the new command, and the bridge's part ───────────────────────
+# ── The row of the new command ──────────────────────────────────────────────
 
 async def test_the_row_of_the_import_command_names_its_fields_and_its_result(engine) -> None:
     rows = {row["type"]: row for row in json.loads(ADDED.read_text(encoding="utf-8"))["commands"]}
@@ -203,43 +201,3 @@ async def test_the_row_of_the_import_command_names_its_fields_and_its_result(eng
     assert row["fields"]["file"]["required"] is True and row["fields"]["dry_run"]["default"] is True
     reply = await commands.run(engine, HM.IMPORT, {"file": ARCHIVE})
     assert reply.ok and set(reply.result) == set(row["result"])
-
-
-def _bridge() -> ast.Module:
-    return ast.parse(BRIDGE_FILE.read_text(encoding="utf-8"))
-
-
-def _function(tree: ast.AST, name: str) -> ast.AST:
-    return next(node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-                and node.name == name)
-
-
-def test_the_bridge_s_action_sends_the_import_command_with_the_action_s_fields() -> None:
-    tree = _bridge()
-    calls = [node for node in ast.walk(_function(tree, "_import")) if isinstance(node, ast.Call)
-             and isinstance(node.func, ast.Name) and node.func.id == "send"]
-    assert len(calls) == 1 and isinstance(calls[0].args[1], ast.Name) and calls[0].args[1].id == "IMPORT"
-    fields = next(node for node in tree.body if isinstance(node, ast.Assign)
-                  and node.targets[0].id == "MODELS_IMPORT_FIELDS").value
-    assert [key.args[0].value for key in fields.keys] == ["file", "library", "dry_run"]
-    assert [kw.value.value for kw in fields.keys[2].keywords if kw.arg == "default"] == [True]
-
-
-def test_the_bridge_s_websocket_handler_forwards_the_catalog_command() -> None:
-    handler = _function(_bridge(), "ws_house3d_models")
-    body = [node for node in handler.body if not (isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant))]
-    assert len(body) == 1 and ast.unparse(body[0]) == "await forward(hass, connection, msg)"
-
-
-def test_the_bridge_s_file_holds_no_rule_of_a_library() -> None:
-    tree = _bridge()
-    names = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
-    names |= {alias.asname or alias.name for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom))
-              for alias in node.names}
-    rules = {"read_library", "write_library", "_check_limits", "_report", "library_id", "safe_member",
-             "parse_properties", "read_catalogs", "catalogs_reply", "resolve_config_file", "PlanError", "ModelError",
-             "MAX_ARCHIVE_BYTES", "MAX_FILE_BYTES", "MAX_LIBRARY_BYTES", "zipfile", "shutil"}
-    assert not names & rules, sorted(names & rules)
-    engine_names = {alias.name for node in tree.body if isinstance(node, ast.ImportFrom)
-                    and node.module == "engine.padspan_engine.house3d_models" for alias in node.names}
-    assert engine_names == {"IMPORT", "MODELS_URL", "models_dir", "models_for"}

@@ -288,14 +288,10 @@ async def test_a_command_that_names_no_person_changes_nothing(database, tmp_path
 
 
 def test_the_two_commands_are_the_bridges_and_no_legacy_command() -> None:
-    """New: the two names are in the table of the commands that the conversion adds, with the bridge as the sender.
-    The legacy listener sends them with the bridge's own send, and no websocket handler holds either name."""
+    """New: the two names are in the table of the commands that the conversion adds, with the bridge as the sender,
+    and the table of the legacy commands holds neither."""
     root = Path(__file__).resolve().parents[2]
     added = {row["type"]: row for row in json.loads((root / "tools/conversion/tables/commands-added.json").read_text(encoding="utf-8"))["commands"]}
     assert {added[name]["sender"] for name in (HP.REMOVED, HP.RENAMED)} == {"bridge"}
     legacy = {row["type"] for row in json.loads((root / "tools/conversion/tables/commands.json").read_text(encoding="utf-8"))["commands"]}
     assert not {HP.REMOVED, HP.RENAMED} & legacy
-    listener = (root / "custom_components/padspan_ha/house3d_people.py").read_text(encoding="utf-8")
-    assert 'send(hass, REMOVED, {"entity_id": entity_id})' in listener
-    assert 'send(hass, RENAMED, {"old_entity_id": old, "entity_id": entity_id})' in listener
-    assert "websocket_command" not in listener

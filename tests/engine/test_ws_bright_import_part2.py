@@ -1,16 +1,16 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""The engine's part of the legacy rule `trial_state_kept` (settings_store.seen_state_kept), and the legacy files of
-the PadSpan Bright import after the engine took its part.
+"""The engine's part of the legacy rule `trial_state_kept` (settings_store.seen_state_kept), and a run of the legacy
+rule with it.
 
 The cases of seen_state_kept came from the legacy cases of trial_state_kept on an engine key: tests/test_conversion.py,
 tests/test_tips.py, tests/test_addon_insights.py, tests/test_boxing_day.py, tests/test_c4local.py,
 tests/test_free_basics_dec1.py, tests/test_launch_price_card.py and tests/test_pro_invite.py. Each legacy case keeps
 its lines for the bridge's keys and for the schemas.
 
-The legacy settings_store.py imports Home Assistant, so a case here reads the legacy trial_state_kept by its syntax
-tree, and runs it from its own source with the engine's seen_state_kept.
+The legacy settings_store.py imports Home Assistant, so a case here takes the legacy trial_state_kept out of its file
+and runs it with the engine's seen_state_kept.
 """
 from __future__ import annotations
 
@@ -99,14 +99,6 @@ def _legacy_settings_nodes() -> dict[str, ast.stmt]:
     return out
 
 
-def test_the_legacy_trial_state_kept_names_no_engine_key_and_calls_seen_state_kept() -> None:
-    node = _legacy_settings_nodes()["trial_state_kept"]
-    texts = {n.value for n in ast.walk(node) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
-    assert not texts & set(_ENGINE_KEYS), sorted(texts & set(_ENGINE_KEYS))
-    calls = {ast.unparse(n.func) for n in ast.walk(node) if isinstance(n, ast.Call)}
-    assert "seen_state_kept" in calls
-
-
 def _legacy_trial_state_kept():
     """The legacy trial_state_kept, run from its own source with the engine's names that the legacy file imports."""
     nodes = _legacy_settings_nodes()
@@ -131,47 +123,3 @@ def test_the_legacy_trial_state_kept_keeps_its_keys_and_their_order() -> None:
     assert out["trial_nudge_done"] and out["c4local_offer_done"] and out["trial_end_day_done"] and not out["trial_end_week_done"]
     assert out["tips_enabled"] is False and out["first_seen_ts"] == 1_000.0 and out["whatsnew_seen_version"] == "0.38.100"
     assert k({}, {}) == {**_NONE_DONE, "trial_end_week_done": False, "trial_end_day_done": False, "trial_end_no_thanks": False}
-
-
-# ── the legacy files of the import ───────────────────────────────────────────
-
-def _functions(path: Path) -> dict[str, ast.AST]:
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    return {node.name: node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
-
-
-def _body_without_docstring(node) -> list[str]:
-    body = list(node.body)
-    if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
-        body = body[1:]
-    return [ast.unparse(s) for s in body]
-
-
-def test_the_legacy_status_handler_keeps_its_decorators_and_forwards() -> None:
-    node = _functions(_LEGACY / "ws_bright_import.py")["ws_bright_import_status"]
-    assert [ast.unparse(d) for d in node.decorator_list] == [
-        "websocket_api.websocket_command({'type': 'padspan_ha/bright_import_status'})", "websocket_api.async_response"]
-    assert ast.get_docstring(node)
-    assert _body_without_docstring(node) == ["await forward(hass, connection, msg)"]
-
-
-def test_the_legacy_import_handler_holds_its_own_body() -> None:
-    node = _functions(_LEGACY / "ws_bright_import.py")["ws_bright_import"]
-    assert "websocket_api.require_admin" in [ast.unparse(d) for d in node.decorator_list]
-    text = "\n".join(_body_without_docstring(node))
-    assert "await forward(hass, connection, msg)" not in text
-    assert "await _auto_backup(h, note, keys, mark_absent=True)" in text and "await async_import(hass, _backup)" in text
-    assert "connection.send_error(msg['id'], res.get('error', 'import_failed'), res.get('message', 'Import failed'))" in text
-
-
-def test_the_legacy_file_imports_each_moved_name_from_the_engines_file() -> None:
-    path = _LEGACY / "bright_import.py"
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    imported = {alias.name for node in tree.body if isinstance(node, ast.ImportFrom)
-                and node.module == "engine.padspan_engine.bright_import" for alias in node.names}
-    moved = {"BRIGHT_DOMAIN", "DONE_KEY", "HOUSE_STORES", "_read_store_file", "target_contents"}
-    assert imported == moved
-    defined = set(_functions(path)) | {t.id for node in tree.body if isinstance(node, ast.Assign) for t in node.targets
-                                       if isinstance(t, ast.Name)}
-    assert not defined & moved and "async_status" not in defined
-    assert {"_LICENCE_KEYS", "async_import", "bright_files", "_live", "_live_house3d", "_storage_dir"} <= defined

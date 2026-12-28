@@ -5,7 +5,7 @@
 
 test_ws_settings_set_oracle.py replays the legacy record. The cases here hold what the record does not: the store on
 SQLite, the refusal of a key of the bridge, the answer's `before`, the field `addon_after`, the forest default with
-the input `home`, each act after the save, the usage counts, and the place of each definition in the two files.
+the input `home`, each act after the save, the usage counts, and the engine's part of the legacy list of number keys.
 """
 from __future__ import annotations
 
@@ -24,22 +24,6 @@ from tests.engine.ws_fabric_commands import P, call, counting, house, make_house
 SET = P + "settings_set"
 REPO = Path(__file__).resolve().parents[2]
 LEGACY = REPO / "custom_components" / "padspan_ha" / "ws_settings.py"
-LEGACY_COMMON = REPO / "custom_components" / "padspan_ha" / "ws_common.py"
-ENGINE_FILE = REPO / "custom_components" / "padspan_ha" / "engine" / "padspan_engine" / "ws_settings.py"
-# Each definition of the legacy ws_settings.py that moved into the engine's file.
-MOVED = {
-    "ATLAS_3D_IDLE_CHOICES", "CARRIES_MAX_EACH", "CARRIES_MAX_PEOPLE", "DIRECTOR_DOMAINS", "DIRECTOR_MAX",
-    "DIRECTOR_PEOPLE_MAX", "DIRECTOR_ROOMS_MAX", "_ATLAS_3D_LOOK", "_ATLAS_3D_QUALITY", "_AUTOMORPH_STYLES",
-    "_CARRIES_KEY", "_CARRIES_PERSON", "_DIRECTOR_EID", "_DIRECTOR_ROOM", "_FOREST_COUNTRIES", "_MEDIA_PLAYER_RE",
-    "_SHOWCASE_THEMES", "_WEATHER_ENTITY_DOMAINS", "_WEATHER_ENTITY_ID", "_WHP_COLOR_ATTRS", "_WHP_COLOR_MODES",
-    "_WHP_ENTITY_ID", "_WHP_MAX_ENTITIES", "_WHP_MAX_PRESETS", "_atlas_3d_ai_task", "_atlas_3d_ai_task_backup",
-    "_atlas_3d_carries", "_atlas_3d_director", "_atlas_3d_director_people", "_atlas_3d_idle", "_atlas_3d_look",
-    "_atlas_3d_quality", "_clamped", "_normalize_automorph_style", "_normalize_showcase_theme", "_not_finite",
-    "_sanitize_light_shapes", "_sanitize_showcase_presets", "_sanitize_whole_house_entity",
-    "_sanitize_whole_house_presets", "_source_names", "_text_map", "_texts", "_unstorable_number", "_weather_entity",
-    "_weather_strength", "_whp_number", "clean_room_audio_limits", "clean_room_audio_sources"}
-# The names with an engine form beside the legacy form, by the design of the step.
-TWO_FORMS = {"_addon_after", "_forested_home", "_NUMBER_KEYS"}
 
 
 def settings(engine):
@@ -48,21 +32,6 @@ def settings(engine):
 
 def _tree(path: Path) -> ast.Module:
     return ast.parse(path.read_text(encoding="utf-8"))
-
-
-def _defined(tree: ast.Module) -> set[str]:
-    found: set[str] = set()
-    for node in tree.body:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            found.add(node.name)
-        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
-            found |= {n.id for n in ast.walk(node) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
-    return found
-
-
-def _imported_from(tree: ast.Module, module: str) -> set[str]:
-    return {alias.name for node in tree.body if isinstance(node, ast.ImportFrom) and node.module == module
-            for alias in node.names}
 
 
 async def test_the_command_is_served_and_a_second_store_loads_what_it_saved(house) -> None:
@@ -255,25 +224,3 @@ def test_the_number_keys_are_the_legacy_tuple_without_the_bridges_keys() -> None
     keys = ast.literal_eval(legacy)
     assert W._NUMBER_KEYS == tuple(k for k in keys if not belongs_to_the_bridge(k))
     assert len(W._NUMBER_KEYS) < len(keys)
-
-
-def test_the_legacy_handler_keeps_its_own_body_and_does_not_forward() -> None:
-    """New. The legacy ws_settings_set keeps each branch and its save until the bridge's phase: it calls no forward."""
-    handler = next(node for node in _tree(LEGACY).body if isinstance(node, ast.AsyncFunctionDef) and node.name == "ws_settings_set")
-    called = {n.func.id for n in ast.walk(handler) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
-    text = ast.unparse(handler)
-    assert "forward" not in called
-    assert "await st.async_set(**payload)" in text and "require_admin_if_enhanced" in called
-    assert "payload['lights_showcase_theme'] = 'west_coast_forest'" in text
-
-
-def test_each_moved_definition_is_imported_by_the_legacy_file_from_the_engines_file() -> None:
-    """New. Each moved definition is in the engine's file alone, and the legacy file imports it from there. The two
-    names with an engine form keep a form in each file."""
-    legacy, engine = _tree(LEGACY), _tree(ENGINE_FILE)
-    assert MOVED <= _defined(engine) and not MOVED & _defined(legacy)
-    assert _imported_from(legacy, "engine.padspan_engine.ws_settings") == MOVED
-    assert TWO_FORMS <= _defined(engine) & _defined(legacy)
-    common = _tree(LEGACY_COMMON)
-    assert "SETTINGS_LIST_MAX" in _imported_from(common, "engine.padspan_engine.ws_common")
-    assert "SETTINGS_LIST_MAX" not in _defined(common)

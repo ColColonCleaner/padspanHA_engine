@@ -5,3 +5,52 @@ testpaths = ["tests/engine"]
 asyncio_mode = "auto"
 # No percentage: tests/run_log.py writes a line for each test with its result and its time.
 console_output_style = "classic"
+
+[tool.ruff.lint]
+# Each rule holds one form of the code. `python tools/conversion/run_checks.py` runs the linter with this table.
+select = [
+    "F821",      # a name that is not defined anywhere
+    "F822",      # a name in `__all__` that the module does not define
+    "F823",      # a local variable that is read before it is assigned
+    "TID251",    # an import of a package that `banned-api` names, at any depth of a file of the engine folder
+    "TID252",    # a relative import with two dots or more in the engine folder
+    "TID253",    # `from . import commands` at the top of a module of the engine package
+    "ICN003",    # `from .commands import name` at any depth of a module of the engine package
+    "INT001",    # an f-string as the site of a `_quiet_error` call
+    "INT002",    # a `.format()` call as the site of a `_quiet_error` call
+    "INT003",    # a printf-style string as the site of a `_quiet_error` call
+    "S110",      # a handler that catches everything and holds `pass` alone, so its error has no count
+    "S112",      # a handler that catches everything and holds `continue` alone, so its error has no count
+    "ASYNC230",  # an open of a file in an async function, which blocks the event loop
+    "ASYNC240",  # a method of `pathlib.Path` that uses the disk in an async function, which blocks the event loop
+]
+
+[tool.ruff.lint.flake8-tidy-imports]
+# A relative import has one dot, so it reaches the module's own folder and never leaves the engine package.
+ban-relative-imports = "parents"
+# `commands.py` imports each module of handlers. An import of it in such a module makes a circle.
+banned-module-level-imports = ["padspan_engine.commands"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"homeassistant".msg = "The engine runs in its own process and imports nothing of Home Assistant."
+"custom_components".msg = "The engine imports nothing of the integration."
+
+[tool.ruff.lint.flake8-import-conventions]
+# A module of handlers takes the registry's names from `command_registry.py`.
+banned-from = [".commands"]
+
+[tool.ruff.lint.flake8-gettext]
+# The INT rules read the first argument of these functions. The site of a counting line is a fixed text.
+function-names = ["_quiet_error"]
+
+[tool.ruff.lint.per-file-ignores]
+# A pattern with `!` limits its rules to the files that the pattern names.
+"!custom_components/padspan_ha/engine/**" = ["TID251", "TID252"]
+"!custom_components/padspan_ha/engine/padspan_engine/**" = ["TID253", "ICN003"]
+# The engine's process runs the commands, so it imports `commands.py`.
+"custom_components/padspan_ha/engine/padspan_engine/process.py" = ["TID253", "ICN003"]
+"!custom_components/padspan_ha/**" = ["INT001", "INT002", "INT003", "S110", "S112"]
+# This module holds the counting function itself.
+"custom_components/padspan_ha/engine/padspan_engine/quiet_errors.py" = ["INT001", "INT002", "INT003", "S110", "S112"]
+# These three modules hold async functions of commands that work with files.
+"!custom_components/padspan_ha/engine/padspan_engine/{bright_import,ws_bright_import,ws_maps}.py" = ["ASYNC230", "ASYNC240"]

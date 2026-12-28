@@ -1,39 +1,34 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""The engine package imports no `homeassistant` module, and the contract imports the standard library only.
+"""The engine's folder holds the package and the launcher alone, each name that a running engine shows is PadSpan's, and
+the contract loads the standard library only (CONVERSION_PLAN.md, section 5).
 
-This is the scan of the package's imports (CONVERSION_PLAN.md, section 5). The
-run that checks `sys.modules` after an engine start sits with the tests of the
-engine's process.
+The linter holds that no file of the engine imports `homeassistant` or the integration (pyproject.toml, TID251 and
+TID252). The run that checks `sys.modules` after an engine start sits with the tests of the engine's process.
 """
 from __future__ import annotations
 
-import ast
 import asyncio
 import io
+import json
+import subprocess
 import sys
 import threading
 from pathlib import Path
 
 ENGINE = Path(__file__).resolve().parents[2] / "custom_components" / "padspan_ha" / "engine"
-PACKAGE = ENGINE / "padspan_engine"
-CONTRACT = PACKAGE / "contract"
-
-
-def _imports(path: Path) -> list[tuple[str, int]]:
-    """Each module that a file imports, with its dots for a relative import."""
-    found: list[tuple[str, int]] = []
-    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"), filename=str(path))):
-        if isinstance(node, ast.Import):
-            found += [(alias.name, 0) for alias in node.names]
-        elif isinstance(node, ast.ImportFrom):
-            found.append((node.module or "", node.level))
-    return found
-
-
-def _files(folder: Path) -> list[Path]:
-    return sorted(p for p in folder.rglob("*.py") if "__pycache__" not in p.parts)
+CONTRACT = ENGINE / "padspan_engine" / "contract"
+# Imports each named module and prints each module that the imports loaded. The names from before the imports are left
+# out, because the start of an interpreter can load a module of its environment.
+LOADED = """
+import importlib, json, sys
+sys.path.insert(0, sys.argv[1])
+before = set(sys.modules)
+for name in json.loads(sys.argv[2]):
+    importlib.import_module(name)
+print(json.dumps(sorted(set(sys.modules) - before)))
+"""
 
 
 def test_the_engine_folder_holds_the_package_and_the_launcher_and_nothing_else() -> None:
@@ -65,26 +60,27 @@ def test_each_name_that_a_running_engine_shows_carries_padspans_name(capsys) -> 
         assert "padspan" in name, f"{what} is {name}"
 
 
-def test_no_file_of_the_engine_imports_home_assistant_or_the_integration() -> None:
-    for path in [*_files(PACKAGE), *[p for p in ENGINE.glob("*.py")]]:
-        for module, level in _imports(path):
-            top = module.split(".")[0]
-            assert top != "homeassistant", f"{path.name} imports {module}"
-            assert top != "custom_components", f"{path.name} imports {module}"
+def test_an_import_of_each_contract_module_loads_the_standard_library_and_the_contract_alone() -> None:
+    """The bridge imports the contract too, so the contract brings no package and no other module of the engine along.
+    The import runs in a fresh interpreter in isolated mode."""
+    stems = sorted(".".join(path.relative_to(CONTRACT).with_suffix("").parts) for path in CONTRACT.rglob("*.py"))
+    names = ["padspan_engine.contract" if stem == "__init__" else f"padspan_engine.contract.{stem}" for stem in stems]
+    assert {"padspan_engine.contract", "padspan_engine.contract.frames", "padspan_engine.contract.messages"} <= set(names)
+    assert _loaded_beside_the_standard_library(names) == {"padspan_engine", *names}
 
 
-def test_no_file_of_the_engine_package_reaches_above_the_package_with_a_relative_import() -> None:
-    for path in _files(PACKAGE):
-        depth = len(path.relative_to(PACKAGE).parts)
-        for module, level in _imports(path):
-            assert level <= depth, f"{path.relative_to(PACKAGE)} imports {'.' * level}{module}, which leaves the package"
+def test_an_import_of_the_quiet_error_counts_loads_the_standard_library_and_that_module_alone() -> None:
+    """Each module of the engine can import the counting function, so its module brings no other module of the engine
+    along. An import of one there would make a circle."""
+    name = "padspan_engine.quiet_errors"
+    assert _loaded_beside_the_standard_library([name]) == {"padspan_engine", name}
 
 
-def test_the_contract_imports_the_standard_library_only() -> None:
-    assert _files(CONTRACT), "the contract holds no module"
-    for path in _files(CONTRACT):
-        for module, level in _imports(path):
-            if level:
-                continue
-            top = module.split(".")[0]
-            assert top in sys.stdlib_module_names, f"contract/{path.name} imports {module}"
+def _loaded_beside_the_standard_library(names: list[str]) -> set[str]:
+    """Each module outside the standard library that an import of the named modules loads in a fresh interpreter."""
+    run = subprocess.run([sys.executable, "-I", "-c", LOADED, str(ENGINE), json.dumps(names)], capture_output=True, text=True,
+                         timeout=60, check=False)
+    assert run.returncode == 0, run.stderr[-4000:]
+    loaded = set(json.loads(run.stdout))
+    assert set(names) <= loaded
+    return {name for name in loaded if name.split(".")[0] not in sys.stdlib_module_names}

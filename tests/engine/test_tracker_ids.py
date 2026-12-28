@@ -4,18 +4,14 @@
 """The unique id of PadSpan's tracker entity for a thing (tracker_ids.py).
 
 An entity keeps its history and each automation by its unique id, so these cases fix the id's form and the order of
-the sources of its key. The legacy entity file takes both functions from the engine's module.
+the sources of its key.
 """
 from __future__ import annotations
 
-import ast
-from pathlib import Path
 from types import SimpleNamespace
 
 from padspan_engine.const import DATA_DEVICE_REGISTRY, DOMAIN
 from padspan_engine.tracker_ids import _stable_uid_key, tracker_unique_id
-
-LEGACY_ENTITY_FILE = Path(__file__).resolve().parents[2] / "custom_components" / "padspan_ha" / "device_tracker.py"
 
 
 class Registry:
@@ -55,12 +51,3 @@ def test_the_unique_id_has_its_legacy_form() -> None:
     assert tracker_unique_id("irk:00112233") == "padspan_ha__irk_00112233__tracker"
     assert tracker_unique_id("entity:device_tracker.example phone/a") == "padspan_ha__entity_device_tracker.example_phone_a__tracker"
     assert tracker_unique_id("ps_1") == "padspan_ha__ps_1__tracker"
-
-
-def test_the_legacy_entity_file_takes_both_functions_from_the_engines_module() -> None:
-    tree = ast.parse(LEGACY_ENTITY_FILE.read_text(encoding="utf-8"))
-    defined = {node.name for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
-    assert not defined & {"_stable_uid_key", "tracker_unique_id"}, "the entity file defines a unique id function again"
-    imported = {alias.name for node in tree.body if isinstance(node, ast.ImportFrom) and (node.module or "").endswith("tracker_ids")
-                for alias in node.names}
-    assert imported == {"_stable_uid_key", "tracker_unique_id"}

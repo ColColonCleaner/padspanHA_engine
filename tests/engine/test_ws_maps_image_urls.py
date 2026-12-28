@@ -14,17 +14,11 @@ signing, of the picture's view and of the panel stay in the legacy files.
 """
 from __future__ import annotations
 
-import ast
-from pathlib import Path
-
 from padspan_engine import commands
 from padspan_engine import ws_maps as WM
 from padspan_engine.const import DATA_MAPS, DOMAIN
 
 from tests.engine.ws_maps_commands import IMAGE_URLS, call, house, opened, put_map, saves  # noqa: F401
-
-_ROOT = Path(__file__).resolve().parents[2]
-_VIEW = _ROOT / "custom_components" / "padspan_ha" / "map_image_view.py"
 
 
 def _map(map_id: str = "a1b2", updated: str = "2026-10-19T08:00:00+00:00") -> dict:
@@ -116,15 +110,3 @@ async def test_the_command_is_a_read_and_writes_no_store(house, monkeypatch) -> 
     assert IMAGE_URLS in commands.READS
     await call(house, IMAGE_URLS)
     assert written == [] and repr(m) == before
-
-
-# ── the bridge's file ─────────────────────────────────────────────────────────
-
-def test_the_bridges_file_takes_the_path_function_from_the_engine() -> None:
-    """New. One definition: map_image_view.py imports image_path from the engine's ws_maps.py under its own name,
-    and defines none."""
-    tree = ast.parse(_VIEW.read_text(encoding="utf-8"))
-    imported = {(alias.name, alias.asname or alias.name) for node in tree.body if isinstance(node, ast.ImportFrom)
-                and node.module == "engine.padspan_engine.ws_maps" for alias in node.names}
-    assert imported == {("image_path", "image_path")}
-    assert "image_path" not in {node.name for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}

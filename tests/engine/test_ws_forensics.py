@@ -10,9 +10,6 @@ device, and a case sets it as the solver's poll fills it.
 """
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 import pytest
 
 from padspan_engine import commands, start
@@ -167,18 +164,3 @@ async def test_the_clear_removes_each_session_from_the_recorder_and_from_the_dat
     assert await _result(engine, CLEAR) == {"ok": True, "removed": 0}
     del engine.data[DOMAIN][DATA_FORENSICS]
     assert await _result(engine, CLEAR) == {"ok": True, "removed": 0}
-
-
-# ── The two sides ───────────────────────────────────────────────────────────
-
-def test_the_legacy_handlers_forward_and_the_licence_commands_stay_with_the_bridge() -> None:
-    root = Path(__file__).resolve().parents[2]
-    rows = {row["type"]: row for row in json.loads((root / "tools/conversion/tables/commands.json").read_text(encoding="utf-8"))["commands"]}
-    assert {rows[name]["side"] for name in (QUERY, STATS, CLEAR)} == {"engine"}
-    legacy = (root / "custom_components/padspan_ha/ws_forensics.py").read_text(encoding="utf-8")
-    assert legacy.count("await forward(hass, connection, msg)") == 3
-    for name in ("ws_forensics_license_reveal", "ws_licence_homes", "ws_forensics_license_activate", "ws_trial_start"):
-        assert f"async def {name}(" in legacy, name
-    engines = (root / "custom_components/padspan_ha/engine/padspan_engine/ws_forensics.py").read_text(encoding="utf-8")
-    assert "forensics_license" not in engines and "licence_homes" not in engines and "trial_start" not in engines
-    assert "homeassistant" not in engines

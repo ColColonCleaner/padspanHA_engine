@@ -14,7 +14,14 @@
 """
 
 from __future__ import annotations
+
+import builtins
+import datetime
+import inspect
+import io
+import os
 import random
+import time
 
 import pytest
 
@@ -123,13 +130,80 @@ def test_recent_xy_is_the_last_three_outings_pauses():
     assert P.recent_xy(outs) == [[2.0, 0.0], [3.0, 0.0], [4.0, 0.0]]
 
 
-def test_the_plan_reads_no_clock_and_does_no_io():
-    import ast
-    import inspect
-    tree = ast.parse(inspect.getsource(P))
-    names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} | {
-        n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
-    assert not names & {"time", "monotonic", "now", "open", "hass", "async_add_executor_job", "datetime"}
-    mods = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names} | {
-        n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
-    assert mods <= {"__future__", "math", "statistics", "typing", "subzones", "vacuum_run", "vacuum_use"}
+# ── no clock and no file ─────────────────────────────────────────────────────
+
+def refuse_clocks_and_files(patch) -> None:
+    """Makes each clock read of `time` and `datetime` and each open of a file raise, until the patch ends."""
+    def _refuse(name):
+        def _raise(*_args, **_kw):
+            raise AssertionError(f"a call of {name}")
+        return _raise
+
+    for name in ("time", "time_ns", "monotonic", "monotonic_ns", "perf_counter", "perf_counter_ns", "process_time",
+                 "process_time_ns", "localtime", "gmtime", "ctime", "strftime"):
+        patch.setattr(time, name, _refuse(f"time.{name}"))
+    for kind, reads in ((datetime.datetime, ("now", "utcnow", "today")), (datetime.date, ("today",))):
+        patch.setattr(datetime, kind.__name__, type(kind.__name__, (kind,), {
+            read: staticmethod(_refuse(f"datetime.{kind.__name__}.{read}")) for read in reads}))
+    for module in (builtins, io, os):
+        patch.setattr(module, "open", _refuse(f"{module.__name__}.open"))
+
+
+def public_functions(module) -> set[str]:
+    """Each function that the module defines under a public name."""
+    return {name for name, value in vars(module).items()
+            if inspect.isfunction(value) and value.__module__ == module.__name__ and not name.startswith("_")}
+
+
+def _calls() -> dict:
+    """One call or more of each public function of the plan, on a made-up house: a den and a hall on the ground floor, a
+    loft above the den, a stair in the hall and a floor that the robot reached whole."""
+    rooms = {"Den": {"type": "poly", "floor_id": "main", "points_m": [[0, 0], [4, 0], [4, 4], [0, 4]]},
+             "Hall": {"type": "poly", "floor_id": "main", "points_m": [[4, 0], [8, 0], [8, 4], [4, 4]]},
+             "Loft": {"type": "poly", "floor_id": "upper", "points_m": [[0, 0], [4, 0], [4, 4], [0, 4]]}}
+    pieces = {"a": {"floor_id": "main", "x_m": 7.5, "y_m": 3.5, "rotation": 0,
+                    "recipe": {"kind": "stairs", "width_m": 1.0, "depth_m": 1.0, "params": {"to_floor": "upper"}}}}
+    lanes = [[(x / 2, y / 4) for x in range(17)] for y in range(17)]
+    reached, stairs, dock = P.raster_add_tracks(set(), lanes), P.stairs_of(pieces, "main"), (0.2, 0.2)
+    cells = P.candidates("main", reached, rooms, dock, stairs)
+    survey = P.extend_survey([], cells, [], P.room_areas(reached, rooms, "main"), "first")
+    probe = next(c for c in cells if all((c["x_m"] - s["x_m"]) ** 2 + (c["y_m"] - s["y_m"]) ** 2 > 1 for s in survey))
+    far = max(cells, key=lambda c: (c["x_m"] - probe["x_m"]) ** 2 + (c["y_m"] - probe["y_m"]) ** 2)
+    visits = {survey[0]["id"]: [{"a": 10.0, "ts": 1_790_000_000.0}, {"a": 200.0, "hour": 9}]}
+    ctx = {"floor_id": "main", "rooms_flat": rooms, "room_rw": {"Den": [3, 1]}, "overlap": P.overlap(rooms, "main"),
+           "stairs": stairs, "records_xy": [[1.0, 1.0]], "visits": visits, "utc_offset_s": 3600.0}
+    state = {"scope": "house", "level": "heavy", "now": 1_790_100_000.0, "cleaning_s": 900.0, "forecast_s": 3000.0,
+             "pauses": [], "recent": [], "survey": survey, "visits": visits, "reference": {}, "area": cells, "ctx": ctx}
+    second = {**state, "pauses": [{"x_m": far["x_m"], "y_m": far["y_m"], "stream": "survey", "new": True}]}
+    return {
+        "cell_of": lambda: P.cell_of("main", 1.3, 2.2),
+        "cell_centre": lambda: P.cell_centre("main:2:4"),
+        "raster_add": lambda: P.raster_add(set(), lanes[0]),
+        "raster_add_tracks": lambda: P.raster_add_tracks(set(), lanes),
+        "eligible": lambda: [P.eligible(cid, reached, rooms, dock, stairs) for cid in (probe["id"], "main:0:0", "main:40:40")],
+        "candidates": lambda: P.candidates("main", reached, rooms, dock, stairs),
+        "room_areas": lambda: P.room_areas(reached, rooms, "main"),
+        "overlap": lambda: P.overlap(rooms, "main"),
+        "stairs_of": lambda: P.stairs_of(pieces, "main"),
+        "reference_cell": lambda: P.reference_cell(cells, stairs),
+        "extend_survey": lambda: P.extend_survey(survey[:1], cells, [(2.0, 2.0)], {"Den": 16.0, "Hall": 16.0}, "second"),
+        "value": lambda: [P.value(cell, ctx) for cell in (probe, survey[0])],
+        "budget_ok": lambda: P.budget_ok(105.0, 700.0),
+        "planned": lambda: P.planned(3000.0),
+        "forecast_s": lambda: [P.forecast_s([900.0, 1200.0, 600.0], None), P.forecast_s([], 30.0)],
+        "pick": lambda: [P.pick({**survey[1], "a": 90.0}, state), P.pick({**probe, "a": 90.0}, second)],
+        "recent_xy": lambda: P.recent_xy([{"pauses": [[1.0, 2.0]]}]),
+    }
+
+
+def test_each_function_of_the_plan_gives_its_result_with_no_clock_and_no_file(monkeypatch):
+    """Each time is an argument, so a call with each clock and each file refused gives the result of a plain call."""
+    calls = _calls()
+    assert set(calls) == public_functions(P)
+    plain = {name: call() for name, call in calls.items()}
+    assert plain["candidates"] and plain["stairs_of"] and plain["reference_cell"]
+    assert [p["stream"] for p in plain["pick"]] == ["survey", "probe"]
+    with monkeypatch.context() as patch:
+        refuse_clocks_and_files(patch)
+        refused = {name: call() for name, call in calls.items()}
+    assert refused == plain

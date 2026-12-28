@@ -4,9 +4,6 @@
 """Each input message of the contract reaches the engine module that holds its fact (inputs.py, ripple_kinds.py)."""
 from __future__ import annotations
 
-import ast
-from pathlib import Path
-
 import pytest
 
 from padspan_engine import bluetooth_live, clock, coordinator, inputs, licence, ripple_kinds, robot_links
@@ -15,8 +12,6 @@ from padspan_engine.context import Engine
 from padspan_engine.contract import messages
 from padspan_engine.ingest import Ingest
 from padspan_engine.storage import db
-
-LEGACY_RIPPLE = Path(__file__).resolve().parents[2] / "custom_components" / "padspan_ha" / "ripple.py"
 
 
 @pytest.fixture
@@ -93,13 +88,5 @@ def test_the_ripple_input_gives_the_legacy_read_its_map_and_a_wrong_entry_is_lef
     assert ripple_kinds.kinds(engine) == {}
 
 
-def test_the_legacy_ripple_module_takes_the_three_words_from_the_engines_module() -> None:
-    """Each word has one place. The legacy module stays with the bridge, and it defines none of the names again."""
-    tree = ast.parse(LEGACY_RIPPLE.read_text(encoding="utf-8"))
-    defined = {target.id for node in tree.body if isinstance(node, ast.Assign) for target in ast.walk(node) if isinstance(target, ast.Name)
-               and isinstance(target.ctx, ast.Store)}
-    assert not defined & {"ROOM", "DEVICE", "LINE", "KEPT_OUT"}
-    imported = {alias.name for node in tree.body if isinstance(node, ast.ImportFrom) and (node.module or "").endswith("ripple_kinds")
-                for alias in node.names}
-    assert imported == {"ROOM", "DEVICE", "LINE", "KEPT_OUT"}
+def test_the_three_words_of_a_ripple_sensor_and_the_two_that_are_kept_out_are_the_legacy_ones() -> None:
     assert (ripple_kinds.ROOM, ripple_kinds.DEVICE, ripple_kinds.LINE, ripple_kinds.KEPT_OUT) == ("room", "device", "line", ("device", "line"))

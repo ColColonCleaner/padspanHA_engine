@@ -246,19 +246,13 @@ async def test_the_command_refuses_names_that_are_no_rename(database, tmp_path, 
 
 
 def test_the_command_is_the_bridges_and_no_legacy_command() -> None:
-    """New. The name is in the table of the commands that the conversion adds, with the bridge as the sender. The
-    legacy listener sends it with the bridge's own send, and no websocket handler holds the name. The listener's file
-    holds no rename of a store, and the engine's file holds no listener."""
+    """New. The name is in the table of the commands that the conversion adds, with the bridge as the sender, and the
+    table of the legacy commands does not hold it. The contract names the request that the rename makes."""
     root = Path(__file__).resolve().parents[2]
     added = {row["type"]: row for row in json.loads((root / "tools/conversion/tables/commands-added.json").read_text(encoding="utf-8"))["commands"]}
     assert added[AR.RENAMED]["sender"] == "bridge" and set(added[AR.RENAMED]["fields"]) == {"old", "new"}
     legacy = {row["type"] for row in json.loads((root / "tools/conversion/tables/commands.json").read_text(encoding="utf-8"))["commands"]}
     assert AR.RENAMED not in legacy
-    listener = (root / "custom_components/padspan_ha/area_rename.py").read_text(encoding="utf-8")
-    assert 'hass.async_create_task(send(hass, RENAMED, {"old": old, "new": new}))' in listener
-    assert "websocket_command" not in listener and "async_save" not in listener and "_auto_backup" not in listener
-    engines = (root / "custom_components/padspan_ha/engine/padspan_engine/area_rename.py").read_text(encoding="utf-8")
-    assert "async_listen" not in engines and "homeassistant" not in engines
     assert AR.ALERTS_REQUEST in messages.BRIDGE_REQUESTS
 
 

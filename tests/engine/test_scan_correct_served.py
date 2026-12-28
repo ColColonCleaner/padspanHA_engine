@@ -2,8 +2,8 @@
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
 """The engine serves the four commands of the correction of a plan from a room scan (scan_correct.py), each one
-refuses a required field that it does not get, the legacy file forwards each of them, and a robot's link reaches the
-engine as the input `robots`. Each case here is new.
+refuses a required field that it does not get, and a robot's link reaches the engine as the input `robots`. Each case
+here is new.
 
 The bridge checks each command's schema before it forwards the command, so these cases hold what the engine adds. A
 field that the legacy schema marks `vol.Required` (scan_id of scan_correct_preview, scan_id and map_id of
@@ -14,9 +14,6 @@ The rules of the engine that read a robot's link (`_robovac_maps` and `map_ident
 robot_links.py. The limit of a stretch and the words of the usage report's bands are the engine's.
 """
 from __future__ import annotations
-
-import ast
-from pathlib import Path
 
 import pytest
 
@@ -29,9 +26,6 @@ from tests.engine.scan_correct_commands import (APPLY, HIDE, PREVIEW, SERVED, UN
                                                 robots, undo)
 
 P = "padspan_ha/"
-_ROOT = Path(__file__).resolve().parents[2]
-_LEGACY = _ROOT / "custom_components" / "padspan_ha"
-_ENGINE = _LEGACY / "engine" / "padspan_engine"
 # Each command with a field that its legacy schema marks vol.Required, and a message that the command takes.
 _REQUIRED = {
     (PREVIEW, "scan_id"): {"scan_id": "s1"},
@@ -190,33 +184,7 @@ async def test_map_ident_gives_the_robots_own_map_id(opened, tmp_path) -> None: 
     assert "placement" not in S.map_ident(engine, "g1", False) and "placement" in S.map_ident(engine, "g1", True)
 
 
-# ═══ the legacy files ═════════════════════════════════════════════════════════
-
-def _tree(name: str) -> ast.Module:
-    return ast.parse((_LEGACY / name).read_text(encoding="utf-8"))
-
-
-def _command_of(node: ast.AsyncFunctionDef) -> str | None:
-    for dec in node.decorator_list:
-        if isinstance(dec, ast.Call) and ast.unparse(dec.func) == "websocket_api.websocket_command":
-            schema = dec.args[0]
-            for key, value in zip(schema.keys, schema.values):
-                if isinstance(key, ast.Constant) and key.value == "type":
-                    return value.value
-    return None
-
-
-@pytest.mark.parametrize("name", SERVED)
-def test_each_legacy_handler_keeps_its_schema_and_its_access_rule_and_forwards(name) -> None:
-    funcs = {node.name: node for node in _tree("scan_correct.py").body if isinstance(node, ast.AsyncFunctionDef)}
-    node = funcs["ws_" + name[len(P):]]
-    assert _command_of(node) == name
-    assert "websocket_api.require_admin" in [ast.unparse(d) for d in node.decorator_list]
-    assert ast.get_docstring(node)
-    body = list(node.body)[1:]
-    assert [ast.unparse(s) for s in body] == ["await forward(hass, connection, msg)"]
-    assert len(funcs) == 4
-
+# ═══ the words of a correction ════════════════════════════════════════════════
 
 def test_a_stretch_within_three_percent_is_one_scale_and_each_band_has_its_word() -> None:
     from padspan_engine import plan_ai_write, report

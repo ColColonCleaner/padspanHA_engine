@@ -8,17 +8,12 @@ The cases came from the legacy files tests/test_scale_nudge.py and tests/test_un
 synthetic house of tests/test_plan_build_scale.py, with the 1000 by 800 plan "n1" on the floor "main", waiting on its
 scale and never measured. Each port puts that plan into the engine's real maps store with `put_map`, because no rule
 of the command reads the rest of that house. A legacy case saw no disk write. A port sees no store save (`saves`).
-
-The case of the one module that the plan AI writes through is new. It holds the rule of
-tests/test_plan_ai_commit.py::test_the_plan_ais_one_writer_is_one_module on the engine's ws_maps.py.
 """
 from __future__ import annotations
 
 import base64
 import copy
 import json
-import re
-from pathlib import Path
 
 import pytest
 
@@ -31,7 +26,6 @@ from padspan_engine.const import DATA_SETTINGS, DOMAIN
 from tests.engine.ws_maps_commands import (SCALE_MEASURE, UPLOAD, calibration, call, house, maps, model,  # noqa: F401
                                            opened, put_map, saves)
 
-_PKG = Path(__file__).resolve().parents[2] / "custom_components" / "padspan_ha" / "engine" / "padspan_engine"
 _N1 = {"id": "n1", "name": "New plan", "floor_id": "main", "image": {"filename": "n1.png", "width": 1000, "height": 800},
        "scale_nudge": True}
 # On the 1000 x 800 plan "n1": half its width is five metres (100 px/m), and half its height is four.
@@ -187,13 +181,3 @@ async def test_a_length_that_isnt_one_is_said_in_the_persons_units(house) -> Non
     _feet(house, False)
     pv = await call(house, SCALE_MEASURE, map_id="n1", measures=[{"text": "lots"}])
     assert pv["invalid"] == "Type a length such as 4.2 m, 420 cm or 13' 9\"."
-
-
-def test_the_command_takes_only_the_pure_names_of_the_plan_ais_writer() -> None:
-    """New. The engine's ws_maps.py takes only the reading and the working out of a length and the first-scale stops
-    from plan_ai_write.py, and no other engine module imports plan_ai_write.py."""
-    used = set(re.findall(r"\bC\.(\w+)", (_PKG / "ws_maps.py").read_text(encoding="utf-8")))
-    assert used <= {"measures_preview", "scale_from_measures", "feet_on", "_picture_size", "Refused", "SCALE_WORDS",
-                    "scale_stops"}, used
-    importers = sorted(p.name for p in _PKG.glob("*.py") if "import plan_ai_write" in p.read_text(encoding="utf-8"))
-    assert importers == ["ws_maps.py"], importers

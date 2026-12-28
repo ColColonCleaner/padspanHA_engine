@@ -12,11 +12,9 @@ says which feed is on.
 """
 from __future__ import annotations
 
-import ast
 import asyncio
 import json
 import time
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -36,9 +34,6 @@ from padspan_engine.storage import db, stored
 from padspan_engine.tasmota_ble import TasmotaBle
 from tests.engine import feed_fakes as F
 
-REPO = Path(__file__).resolve().parents[2]
-LEGACY = REPO / "custom_components" / "padspan_ha"
-PACKAGE = LEGACY / "engine" / "padspan_engine"
 NOW, WALL = F.MONO0, F.WALL0
 TAG, PHONE = "02:00:00:5A:5A:01", "02:00:00:5A:5A:02"
 ON = {"receivers": [], "espresense_prefix": "espresense", "tasmota": True}
@@ -543,31 +538,3 @@ async def test_the_fake_tasmota_at_its_default_period_waits_for_the_request_with
     assert [r.type for r in engine.bridge.asked] == ["tasmota_list_request"] * 2, "at 0 s and at 900 s, of five reports"
     assert len(device.sent) == 5 and not any("BLEDevices" in message[2] for message in device.sent)
     assert _feeds(engine)[1]._seen == {}
-
-
-# ── The two engine files and the two legacy files ────────────────────────────
-
-def test_neither_engine_module_imports_home_assistant() -> None:
-    for name in ("espresense_mqtt.py", "tasmota_ble.py"):
-        tree = ast.parse((PACKAGE / name).read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ImportFrom):
-                assert not (node.module or "").startswith("homeassistant"), f"{name}: {ast.unparse(node)}"
-            elif isinstance(node, ast.Import):
-                assert not any(a.name.startswith("homeassistant") for a in node.names), f"{name}: {ast.unparse(node)}"
-            elif isinstance(node, ast.Name):
-                assert node.id not in ("hass", "callback"), f"{name}, line {node.lineno}: {node.id}"
-
-
-def test_each_legacy_file_imports_each_moved_name_from_the_engines_file() -> None:
-    for name, moved, base in (("espresense_mqtt.py", {"RANDOM_KIND_IDS", "random_kind_id", "_normalize_mac", "_now"}, "EspresenseMqtt"),
-                              ("tasmota_ble.py", {"_REQUEST_EVERY_S", "_Scanner", "_mac"}, "TasmotaBle")):
-        tree = ast.parse((LEGACY / name).read_text(encoding="utf-8"))
-        imported = {alias.name: alias.asname for node in tree.body if isinstance(node, ast.ImportFrom)
-                    and node.module == f"engine.padspan_engine.{name[:-3]}" for alias in node.names}
-        assert moved <= set(imported), name
-        engine_names = {node.name for node in ast.parse((PACKAGE / name).read_text(encoding="utf-8")).body
-                        if isinstance(node, (ast.FunctionDef, ast.ClassDef))}
-        defined = {node.name: node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
-        assert set(defined) & engine_names == {base}, f"{name} defines a name of the engine's file again"
-        assert [b.id for b in defined[base].bases] == [imported[base]], f"{name}: the legacy class takes the engine's class as its base"

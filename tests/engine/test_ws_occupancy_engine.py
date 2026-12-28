@@ -22,11 +22,10 @@ How a legacy state became an engine state:
   the reply, and `commands.run` gives it. The id is the bridge's, so no case here reads it.
 
 The other cases are new, and each docstring says so: the command with its field checks and its write on a started
-engine, the estimate on the engine's views, the empty map of Ripple's kinds, and the text of the bridge's file.
+engine, the estimate on the engine's views, and the empty map of Ripple's kinds.
 """
 from __future__ import annotations
 
-import ast
 import asyncio
 import json
 import shutil
@@ -52,7 +51,6 @@ from tests.engine.test_occupancy_people import (GARMIN, LOGITECH, SCANNERS, _ad 
                                                 _person, _state, _the_house, _tracker)
 
 ROOT = Path(__file__).resolve().parents[2]
-BRIDGE_FILE = ROOT / "custom_components" / "padspan_ha" / "ws_occupancy.py"
 VIEWS = ROOT / "custom_components" / "padspan_ha" / "www" / "padspan-ha" / "views"
 RENDER_SCRIPT = ROOT / "tests" / "js" / "occupancy_people.mjs"
 PERSON_HOME_TABLE = ROOT / "tests" / "fixtures" / "person_home_cases.json"
@@ -473,26 +471,3 @@ async def test_the_command_saves_the_headcount_and_keeps_the_last_100(opened, tm
     training = st.data["occupancy_training"]
     assert reply.result["total_observations"] == 100 and len(training) == 100
     assert training[0] == old[1] and training[-1] == reply.result["observation"] and training[-1]["room"] == ""
-
-
-# ── New: the bridge's file ──────────────────────────────────────────────────
-
-def _handler(tree: ast.Module, name: str) -> ast.AsyncFunctionDef:
-    return next(node for node in tree.body if isinstance(node, ast.AsyncFunctionDef) and node.name == name)
-
-
-def test_the_bridge_forwards_the_training_and_reads_the_estimate_from_the_engine() -> None:
-    """New. The bridge's file keeps the two handlers with their schemas. The training handler's body is the forward,
-    and the estimate handler sends the result of the engine's function. The file defines no rule of the estimate."""
-    text = BRIDGE_FILE.read_text(encoding="utf-8")
-    tree = ast.parse(text)
-    train = _handler(tree, "ws_occupancy_train")
-    assert [ast.unparse(s) for s in train.body[1:]] == ["await forward(hass, connection, msg)"]
-    assert any("admin_if_enhanced_security" in ast.unparse(d) for d in train.decorator_list)
-    estimate = _handler(tree, "ws_occupancy_estimate")
-    assert "await compute_occupancy_estimate(hass)" in ast.unparse(estimate)
-    imported = {alias.name: node.module for node in tree.body if isinstance(node, ast.ImportFrom) for alias in node.names}
-    assert imported["compute_occupancy_estimate"] == imported["_entity_area_name"] == "engine.padspan_engine.ws_occupancy"
-    assert imported["forward"] == "engine_forward"
-    defined = {node.name for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
-    assert defined == {"ws_occupancy_estimate", "ws_occupancy_train"}

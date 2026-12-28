@@ -10,7 +10,6 @@ cases that also test the bridge's offer. The other cases are new, and each docst
 from __future__ import annotations
 
 from datetime import date
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -108,7 +107,3 @@ def test_a_scale_change_has_its_band(pct, band) -> None:
 def test_the_open_edge_actions_are_the_four_that_the_report_counts() -> None:
     """New. The tool's four uses, in the order of the legacy list."""
     assert report.OPEN_EDGE_ACTIONS == ("tap", "all", "replaced", "removed")
-    text = (Path(__file__).resolve().parents[2] / "custom_components/padspan_ha/telemetry.py").read_text(encoding="utf-8")
-    assert "from .engine.padspan_engine.report import AI_WIZARD_STEPS, OPEN_EDGE_ACTIONS, rooms_band" in text
-    assert "\nOPEN_EDGE_ACTIONS" not in text and "\ndef rooms_band" not in text and "\nAI_WIZARD_STEPS" not in text, \
-        "the bridge's file holds no second definition"

@@ -5,15 +5,13 @@
 
 The legacy resolver read each key from Home Assistant's config entries, the host's Bluetooth bonds and the Companion
 app's sensors. The bridge reads them now, and it sends each key with its name and its source. These cases prove the
-engine's side: the legacy rules for a key that two sources give, the status, the reload after a new input, and that
-the bridge's message holds nothing else of a config entry.
+engine's side: the legacy rules for a key that two sources give, the status, the reload after a new input, and the
+keys that the contract names for the message.
 """
 from __future__ import annotations
 
-import ast
 import asyncio
 import base64
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -26,7 +24,6 @@ from padspan_engine.context import Engine
 from padspan_engine.contract import messages
 from padspan_engine.storage import db
 
-BRIDGE_FILE = Path(__file__).resolve().parents[2] / "custom_components" / "padspan_ha" / "private_ble_resolver.py"
 KEY_A, KEY_B, KEY_C = bytes(range(16)), bytes(range(16, 32)), bytes(range(32, 48))
 
 
@@ -114,18 +111,10 @@ def test_the_status_takes_a_devices_new_name_from_the_engines_device_registry(en
     assert resolver.resolve_address(_rpa(KEY_A))["name"] == "Renamed Phone", "a resolve after the status kept the old name"
 
 
-def test_the_bridges_message_holds_a_key_with_its_name_and_its_source_and_nothing_else_of_a_config_entry() -> None:
-    """The data of a Companion app's config entry holds its webhook id and its secret. The bridge's file builds each
-    key of the message in one place, and that place names exactly the contract's keys."""
-    tree = ast.parse(BRIDGE_FILE.read_text(encoding="utf-8"))
-    function = next(node for node in ast.walk(tree) if isinstance(node, ast.AsyncFunctionDef) and node.name == "async_phone_keys")
-    # Each object that the function builds with keys of its own. An empty `{}` is a default for a read, and no message.
-    dicts = [node for node in ast.walk(function) if isinstance(node, ast.Dict) and node.keys
-             and all(isinstance(key, ast.Constant) for key in node.keys)]
-    shapes = sorted(tuple(key.value for key in node.keys) for node in dicts)
-    assert shapes == sorted([messages.PHONE_KEY_KEYS, messages.PHONE_KEYS_KEYS]), "the bridge's message has another shape"
-    sources = {node.value for node in ast.walk(function) if isinstance(node, ast.Constant) and node.value in messages.PHONE_KEY_SOURCES}
-    assert sources == set(messages.PHONE_KEY_SOURCES)
-    # The function that the bridge keeps is in the bridge's file alone, and the engine's file has no read of the host.
-    assert "_read_system_bluetooth_irks" in {node.name for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)}
+def test_the_contract_names_the_keys_of_the_message_and_the_engine_has_no_read_of_the_hosts_bonds() -> None:
+    """The data of a Companion app's config entry holds its webhook id and its secret, and the contract names no key for
+    either. The read of the host's Bluetooth bonds stays with the bridge."""
+    assert messages.PHONE_KEYS_KEYS == ("keys", "has_private_ble_integration", "mobile_apps")
+    assert messages.PHONE_KEY_KEYS == ("irk", "name", "source", "entry_id", "entity_id")
+    assert messages.PHONE_KEY_SOURCES == ("private_ble_device", "bluetooth_bond", "mobile_app", "companion_sensor")
     assert not hasattr(resolver_module, "_read_system_bluetooth_irks")

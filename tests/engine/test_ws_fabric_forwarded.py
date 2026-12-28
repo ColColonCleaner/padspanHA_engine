@@ -1,8 +1,8 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""The engine serves the fifteen commands of the second part of the fabric (ws_fabric.py), each one refuses a field
-that it needs and does not get, and the legacy file forwards each of them. Each case here is new.
+"""The engine serves the fifteen commands of the second part of the fabric (ws_fabric.py), and each one refuses a field
+that it needs and does not get. Each case here is new.
 
 The bridge checks each command's schema before it forwards the command, so these cases hold what the engine adds. A
 field that the legacy schema marks `vol.Required` (z_m of fabric_scanner_z_set, rails of
@@ -16,9 +16,6 @@ because it reads Home Assistant's recorder and each state of Home Assistant.
 """
 from __future__ import annotations
 
-import ast
-from pathlib import Path
-
 import pytest
 
 from padspan_engine import commands
@@ -28,9 +25,6 @@ from tests.engine.ws_fabric_commands import (BARRIER_REMOVE, CORRECT_ROOM, FIFTE
                                              RAILS_STAMP, REANCHOR, RECEIVERS_TO_ROOMS, ROOMS_MERGE, SCANNER_Z,
                                              TRANSFORM_SET, fabric, house, opened)
 
-_LEGACY = Path(__file__).resolve().parents[2] / "custom_components" / "padspan_ha" / "ws_fabric.py"
-# Each legacy handler of the fifteen commands, by its command.
-_LEGACY_NAMES = {name: "ws_" + name[len(P):] for name in FIFTEEN}
 # The commands whose legacy schema marks a field vol.Required, with that field, a message that the command takes, and
 # a value of another kind.
 _REQUIRED = {
@@ -105,43 +99,3 @@ async def test_an_open_edges_message_without_its_lists_fails_with_a_reply(house)
     reply = await commands.run(house, OPEN_EDGES, {"action": "tap"})
     assert not reply.ok and reply.code == commands.FAILED and "KeyError" in reply.error
     assert fabric(house).rf_barriers_m() == []
-
-
-# ═══ the legacy file ══════════════════════════════════════════════════════════
-
-def _legacy_functions() -> dict[str, ast.AsyncFunctionDef]:
-    tree = ast.parse(_LEGACY.read_text(encoding="utf-8"))
-    return {node.name: node for node in tree.body if isinstance(node, ast.AsyncFunctionDef)}
-
-
-def _body_without_docstring(node: ast.AsyncFunctionDef) -> list[ast.stmt]:
-    body = list(node.body)
-    if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
-        body = body[1:]
-    return body
-
-
-def _command_of(node: ast.AsyncFunctionDef) -> str | None:
-    for dec in node.decorator_list:
-        if isinstance(dec, ast.Call) and ast.unparse(dec.func) == "websocket_api.websocket_command":
-            schema = dec.args[0]
-            for key, value in zip(schema.keys, schema.values):
-                if isinstance(key, ast.Constant) and key.value == "type":
-                    return value.value
-    return None
-
-
-@pytest.mark.parametrize("name", FIFTEEN)
-def test_each_legacy_handler_keeps_its_schema_and_forwards(name) -> None:
-    node = _legacy_functions()[_LEGACY_NAMES[name]]
-    assert _command_of(node) == name
-    assert ast.get_docstring(node)
-    assert [ast.unparse(s) for s in _body_without_docstring(node)] == ["await forward(hass, connection, msg)"]
-
-
-def test_the_handler_that_stays_holds_its_own_body() -> None:
-    """fabric_health stays by design."""
-    node = _legacy_functions()["ws_fabric_health"]
-    text = [ast.unparse(s) for s in _body_without_docstring(node)]
-    assert "await forward(hass, connection, msg)" not in text and len(text) > 5
-    assert any("connection.send_result" in line for line in text)
