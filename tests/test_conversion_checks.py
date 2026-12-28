@@ -42,6 +42,14 @@ def test_this_test_file_is_in_the_list() -> None:
     assert "tests/test_conversion_checks.py" in paths
 
 
+def test_each_test_file_of_the_conversion_and_of_the_parity_tools_is_in_the_list() -> None:
+    """A test file that the list does not name runs in no whole run and in no workflow run."""
+    paths = {p for check in _load().load_checks()["checks"] for p in check["paths"]}
+    found = sorted(p.relative_to(ROOT).as_posix() for pattern in ("test_conversion_*.py", "test_parity_*.py")
+                   for p in (ROOT / "tests").glob(pattern))
+    assert found and [p for p in found if p not in paths] == []
+
+
 def test_a_command_is_the_interpreter_then_the_args_then_the_paths() -> None:
     checks = {"phase": 1, "checks": [{"name": "unit", "args": ["-m", "pytest", "-q"], "paths": ["tests/a.py", "tests/b.py"]}]}
     assert _load().commands(checks, python="py") == [("unit", ["py", "-m", "pytest", "-q", "tests/a.py", "tests/b.py"])]
