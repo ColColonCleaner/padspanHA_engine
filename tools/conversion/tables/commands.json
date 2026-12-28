@@ -1616,7 +1616,7 @@
    "side": "engine",
    "side_basis": "subject of the file",
    "type": "padspan_ha/object_label_list",
-   "why": "Two screens ask for it once each. No timer repeats it"
+   "why": "Manage asks for it once. The Who's Where card asks for it once, and again after a person tracks a phone there. No timer repeats it"
   },
   {
    "admin": "with Enhanced security",
@@ -2050,7 +2050,7 @@
    "side": "bridge",
    "side_basis": "module table",
    "type": "padspan_ha/power_teams_get",
-   "why": "A card asks for it when it opens, and before a save. No timer repeats it"
+   "why": "A power team's card asks for it when it opens, and before a save. Settings asks for it at the button Show power teams, and after a person takes the Zigbee2MQTT copy of a bulb. No timer repeats it"
   },
   {
    "admin": "always",
@@ -2732,7 +2732,7 @@
    "side": "bridge",
    "side_basis": "module table",
    "type": "padspan_ha/tell_status",
-   "why": "A sheet asks for it when it opens. Part of its answer is the calling user's own messages, and a stream holds no data of one user. No timer repeats it"
+   "why": "A sheet asks for it when it opens, and a person's card on either map asks for it when it opens. Part of its answer is the calling user's own messages, and a stream holds no data of one user. No timer repeats it"
   },
   {
    "admin": "always",
@@ -3124,7 +3124,7 @@
    "side": "bridge",
    "side_basis": "module table",
    "type": "padspan_ha/wled_devices",
-   "why": "It returns each WLED device that Home Assistant knows. The team card asks for it when it opens, and after a change. No timer repeats it"
+   "why": "It returns each WLED device that Home Assistant knows. The team card asks for it each time the Sync tab draws: when a person opens the tab, after a change to a team, and after each write of that person to the device while the tab is open. No timer repeats it"
   },
   {
    "admin": "never",
@@ -3253,7 +3253,7 @@
    "side": "bridge",
    "side_basis": "module table",
    "type": "padspan_ha/wled_teams_get",
-   "why": "The team card asks for it when it opens, and after a change. No timer repeats it"
+   "why": "The team card asks for it each time the Sync tab draws: when a person opens the tab, after a change to a team, and after each write of that person to the device while the tab is open. No timer repeats it"
   },
   {
    "admin": "always",
