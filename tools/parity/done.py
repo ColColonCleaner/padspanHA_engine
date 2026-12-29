@@ -4,7 +4,8 @@
 # Licensed under the GNU General Public License v3.0
 """The progress of the conversion against the parity list (CONVERSION_PLAN.md, section 11).
 
-    python tools/parity/done.py --check    check tools/parity/done.json, and print how many rows are closed
+    python tools/parity/done.py --check         check tools/parity/done.json, and print how many rows are closed
+    python tools/parity/done.py --check FILE    the same for another progress file
 
 tools/parity/done.json names each finished detail of a parity row:
 
@@ -82,10 +83,10 @@ def closed_rows(done: dict, rows: dict[str, dict]) -> list[str]:
 
 def main(argv: list[str], done_path: Path = DONE, list_folder: Path = LIST, root: Path = ROOT) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--check", action="store_true", required=True)
-    parser.parse_args(argv)
+    parser.add_argument("--check", type=Path, nargs="?", const=done_path, required=True, metavar="FILE")
+    args = parser.parse_args(argv)
     rows = load_rows(list_folder)
-    done = json.loads(done_path.read_text(encoding="utf-8"))
+    done = json.loads(args.check.read_text(encoding="utf-8"))
     faults = check(done, rows, root)
     for fault in faults:
         print(f"FAULT {fault}")

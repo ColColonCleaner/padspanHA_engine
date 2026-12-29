@@ -91,11 +91,6 @@ def test_each_role_gets_one_entity_with_the_fields_that_the_engine_makes(databas
                           "counts": {section: 0 for section in house3d_store.SECTIONS}}
 
     _run(tmp_path, database, steps)
-    # The table: each field of the legacy read is in the stream, or the bridge serves it.
-    assert ROW["access"] == "each role" and ROW["side"] == "engine"
-    assert ROW["streams"] == {"each role": ["counts", "data", "enabled", "models", "scan_pieces", "writable"]}
-    assert ROW["by the bridge"]["padspan_ha/house3d_get"]["fields"] == ["robot_map", "robot_pieces"]
-    assert "house3d" not in topics.BY_ROLE and "house3d" not in topics.ADMINISTRATOR_ONLY and topics.NOT_YET == ()
 
 
 async def test_the_file_has_no_owner_token_and_a_guide_is_there_only_when_it_holds_something(database, tmp_path) -> None:

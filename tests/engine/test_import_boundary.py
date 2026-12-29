@@ -1,11 +1,12 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""The engine's folder holds the package and the launcher alone, each name that a running engine shows is PadSpan's, and
-the contract loads the standard library only (CONVERSION_PLAN.md, section 5).
+"""Each name that a running engine shows is PadSpan's, and the contract loads the standard library only
+(CONVERSION_PLAN.md, section 5).
 
 The linter holds that no file of the engine imports `homeassistant` or the integration (pyproject.toml, TID251 and
-TID252). The run that checks `sys.modules` after an engine start sits with the tests of the engine's process.
+TID252). The part engine-folder of tools/conversion/static_checks.py holds that the engine's folder holds the package
+and the launcher alone, each under its name. The run that checks `sys.modules` after an engine start sits with the tests of the engine's process.
 """
 from __future__ import annotations
 
@@ -31,12 +32,6 @@ print(json.dumps(sorted(set(sys.modules) - before)))
 """
 
 
-def test_the_engine_folder_holds_the_package_and_the_launcher_and_nothing_else() -> None:
-    names = sorted(p.name for p in ENGINE.iterdir() if p.name != "__pycache__")
-    assert set(names) <= {"padspan_engine", "run_padspan_engine.py"}, names
-    assert "padspan_engine" in names
-
-
 def test_each_name_that_a_running_engine_shows_carries_padspans_name(capsys) -> None:
     """The engine is PadSpan's engine. A file in Home Assistant's config folder, a line of a process list and a
     command on the frame stream each say whose engine it is (CONVERSION_PLAN.md, section 5)."""
@@ -54,8 +49,7 @@ def test_each_name_that_a_running_engine_shows_carries_padspans_name(capsys) -> 
     process.log("an example line")
     assert capsys.readouterr().err == "padspan_engine: an example line\n"
     assert readers == ["padspan-engine-stdin"]
-    seen = {"the launcher": next(p.name for p in ENGINE.glob("*.py")), "the lock file": process.LOCK_NAME,
-            "the database": db.DATABASE_NAME, "the info command": process.INFO_COMMAND}
+    seen = {"the lock file": process.LOCK_NAME, "the database": db.DATABASE_NAME, "the info command": process.INFO_COMMAND}
     for what, name in seen.items():
         assert "padspan" in name, f"{what} is {name}"
 

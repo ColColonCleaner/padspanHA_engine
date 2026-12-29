@@ -4,8 +4,9 @@
 # Licensed under the GNU General Public License v3.0
 """Write the part of the design tables that the engine needs at run time, as a module of the engine package.
 
-    python tools/conversion/engine_tables.py            write the module
-    python tools/conversion/engine_tables.py --check    change nothing; exit 1 if the module is out of date
+    python tools/conversion/engine_tables.py                 write the module
+    python tools/conversion/engine_tables.py --check         change nothing; exit 1 if the module is out of date
+    python tools/conversion/engine_tables.py --check FILE    the same for a module at another path
 
 The design tables in tools/conversion/tables/ do not ship with the
 integration. The engine's importer needs three facts from them: which legacy
@@ -60,15 +61,15 @@ def text_from_tables() -> str:
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--check", action="store_true", help="change nothing; exit 1 if the module is out of date")
+    parser.add_argument("--check", type=Path, nargs="?", const=TARGET, metavar="FILE", help="change nothing; exit 1 if the module is out of date")
     args = parser.parse_args(argv)
     text = text_from_tables()
-    current = TARGET.read_text(encoding="utf-8") if TARGET.exists() else None
     if args.check:
-        if current != text:
-            print(f"FAIL: {TARGET.relative_to(ROOT).as_posix()} is out of date. Run: python tools/conversion/engine_tables.py")
+        name = args.check.relative_to(ROOT).as_posix() if args.check.is_relative_to(ROOT) else args.check.as_posix()
+        if not args.check.exists() or args.check.read_text(encoding="utf-8") != text:
+            print(f"FAIL: {name} is out of date. Run: python tools/conversion/engine_tables.py")
             return 1
-        print(f"PASS: {TARGET.relative_to(ROOT).as_posix()} equals the design tables")
+        print(f"PASS: {name} equals the design tables")
         return 0
     TARGET.parent.mkdir(parents=True, exist_ok=True)
     TARGET.write_text(text, encoding="utf-8", newline="\n")

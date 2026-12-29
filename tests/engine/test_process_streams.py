@@ -90,20 +90,6 @@ def _run(tmp_path: Path, database, steps) -> Loop:
     return asyncio.run(run())
 
 
-def test_each_topic_of_the_table_is_served_or_is_named_as_not_yet_served() -> None:
-    table = json.loads(TABLE.read_text(encoding="utf-8"))["topics"]
-    of_the_engine = sorted(name for name, row in table.items() if row["side"] == "engine")
-    assert sorted((*topics.TOPICS, *topics.NOT_YET)) == of_the_engine
-    assert not set(topics.TOPICS) & set(topics.NOT_YET)
-    # The table's access rule of each served topic is the engine's: one content for each role, an administrator
-    # alone, or a content for each role.
-    assert not set(topics.ADMINISTRATOR_ONLY) & set(topics.BY_ROLE)
-    for name in topics.TOPICS:
-        expected = ("administrator only" if name in topics.ADMINISTRATOR_ONLY
-                    else "a stream for each role" if name in topics.BY_ROLE else "each role")
-        assert table[name]["access"] == expected, name
-
-
 def test_the_topic_capture_is_for_an_administrator_and_holds_the_status_and_each_session(database, tmp_path) -> None:
     table = json.loads(TABLE.read_text(encoding="utf-8"))["topics"]["capture"]
 
@@ -201,7 +187,6 @@ def test_a_subscribe_that_the_engine_cannot_serve_gets_a_resync_with_its_reason(
     async def steps(loop: Loop) -> None:
         await loop.init()
         loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="no such topic"), stream=1)
-        assert json.loads(TABLE.read_text(encoding="utf-8"))["topics"]["alerts"]["side"] == "bridge"
         loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="alerts"), stream=2)              # a topic that the bridge serves
         loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="maps", client_class="phone"), stream=3)
         loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="maps", role="guest"), stream=4)

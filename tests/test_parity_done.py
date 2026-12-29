@@ -3,8 +3,8 @@
 # Licensed under the GNU General Public License v3.0
 """tools/parity/done.py checks the progress file of the conversion against the parity list.
 
-Each case on the rule builds a small list in a temporary folder. The last case
-checks the committed progress file against the committed list.
+Each case builds a small list in a temporary folder. tools/conversion/checks.json
+runs the check of the committed progress file.
 """
 from __future__ import annotations
 
@@ -101,7 +101,7 @@ def test_the_command_fails_on_a_fault_and_passes_on_a_clean_file(root, capsys) -
     progress.write_text(json.dumps({"P0002": {"2": _entry("one detail", note="n")}}), encoding="utf-8")
     assert done.main(["--check"], done_path=progress, list_folder=folder, root=root) == 1
     assert "FAULT P0002 detail 2" in capsys.readouterr().out
-
-
-def test_the_committed_progress_file_has_no_fault() -> None:
-    assert done.main(["--check"]) == 0
+    # A file that the command names is the one that it checks.
+    other = root / "other.json"
+    other.write_text("{}", encoding="utf-8")
+    assert done.main(["--check", str(other)], done_path=progress, list_folder=folder, root=root) == 0

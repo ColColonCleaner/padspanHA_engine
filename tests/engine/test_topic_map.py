@@ -9,8 +9,6 @@ frame loop with the maps store that the engine's start makes.
 """
 from __future__ import annotations
 
-import json
-
 import pytest
 
 from padspan_engine import topics
@@ -19,7 +17,7 @@ from padspan_engine.context import Engine
 from padspan_engine.contract import messages
 from padspan_engine.contract.frames import Kind
 from padspan_engine.storage import db, stored
-from tests.engine.test_process_streams import TABLE, Loop, _run
+from tests.engine.test_process_streams import Loop, _run
 
 
 @pytest.fixture
@@ -81,14 +79,3 @@ def test_two_streams_with_two_ids_hold_two_maps_and_a_change_or_a_delete_reaches
         assert len(loop.sent(1)) == 2, "the stream of another map got a delta"
 
     _run(tmp_path, database, steps)
-
-
-def test_the_topic_is_in_the_table_with_its_parameter_and_the_access_rule_of_the_read_that_its_state_comes_from() -> None:
-    table = json.loads(TABLE.read_text(encoding="utf-8"))["topics"]
-    commands = json.loads((TABLE.parent / "commands.json").read_text(encoding="utf-8"))["commands"]
-    rule = next(row["admin"] for row in commands if row["type"] == "padspan_ha/maps_list")
-    row = table["map"]
-    assert "map" in topics.TOPICS and "map" not in topics.PREPARE and "map" not in topics.SHARED_STATE
-    assert row["reads"] == {} and row["from"]["padspan_ha/maps_list"]["access"] == rule == "never"
-    assert row["access"] == "each role" and row["side"] == "engine" and row["parameter"] == "id"
-    assert table["movement"]["parameter"] == "device", "the row of movement names its parameter in the same form"

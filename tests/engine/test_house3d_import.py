@@ -19,7 +19,6 @@ imports, declining the preview writes nothing). Held here:
 """
 
 from __future__ import annotations
-import re
 
 import pytest
 from padspan_engine import ws_house3d_import as WI
@@ -70,16 +69,22 @@ def test_a_light_with_no_telling_words_is_a_lamp_and_its_words_still_win():
     assert WI.kind_of({"tag": "light", "name": "Plant", "catalog": "", "category": ""})[0] == "plant"
 
 
-def test_the_table_is_small_and_lowercase_and_every_kind_is_a_padspan_name():
-    for phrase, kind in WI.KIND_PHRASES:
-        assert phrase == phrase.lower() and kind in WI.KIND_WORDS, phrase
-    seen: set[str] = set()
+def _kind_of_name(name):
+    return WI.kind_of({"tag": "pieceOfFurniture", "name": name, "catalog": "", "category": ""})
+
+
+def test_each_word_and_each_pair_of_the_tables_decides_its_kind_as_the_name_of_a_piece():
+    """kind_of matches lowercase letters only, so a word with a capital or a mark never matches. A word under two
+    kinds gives the last one. A pair behind an earlier pair of the same name never decides."""
     for kind, words in WI.KIND_WORDS.items():
-        assert re.fullmatch(r"[a-z_]+", kind) and words, kind
-        for w in words:
-            assert re.fullmatch(r"[a-z]+", w) and w not in seen, w
-            seen.add(w)
-    assert WI.BOX == "other" and len(seen) < 250
+        for word in words:
+            assert _kind_of_name(word) == (kind, word)
+            assert _kind_of_name(word.upper()) == (kind, word)
+    for phrase, kind in WI.KIND_PHRASES:
+        assert _kind_of_name(phrase) == (kind, phrase)
+    # A pair names a kind that a word names too, so no pair brings in a kind of its own.
+    by_word = {_kind_of_name(words[0])[0] for words in WI.KIND_WORDS.values()}
+    assert {_kind_of_name(phrase)[0] for phrase, _kind in WI.KIND_PHRASES} <= by_word
 
 
 @pytest.mark.parametrize("name,elev,height,kind,word", [

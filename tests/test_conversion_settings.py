@@ -3,22 +3,17 @@
 # Licensed under the GNU General Public License v3.0
 """tools/conversion/settings_table.py gives each legacy settings key its owner and its kind.
 
-The cases on the rule use made-up keys and modules. The last cases compare the
-committed table with the source.
+Each case runs the rule on made-up keys and modules. The tool's own `--check`
+compares the committed table with the source, and the part settings-table of
+tools/conversion/static_checks.py holds the rules of the table's rows.
 """
 from __future__ import annotations
 
 import importlib.util
-import json
 from pathlib import Path
-
-import pytest
-
-from tests.legacy_worktree import needs_legacy_worktree
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "tools" / "conversion" / "settings_table.py"
-TABLES = ROOT / "tools" / "conversion" / "tables"
 SIDES = {"solver.py": "engine", "store.py": "split", "lights.py": "bridge", "ws_maps.py": "command", "old.py": "retire"}
 PKG = "custom_components/padspan_ha/"
 
@@ -95,30 +90,3 @@ def test_an_override_changes_the_owner_and_an_extra_key_gets_a_row() -> None:
     assert rows["follow_on"]["owner"] == "engine" and rows["follow_on"]["basis"].startswith("override: ")
     assert rows["stamp_done"] == {"key": "stamp_done", "owner": "engine", "kind": "state", "basis": "extra: a one-time stamp", "readers": {}}
     assert table["counts"] == {"engine choice": 1, "engine state": 1, "bridge choice": 0, "bridge state": 0}
-
-
-@pytest.fixture(scope="module")
-def committed() -> dict:
-    return json.loads((TABLES / "settings.json").read_text(encoding="utf-8"))
-
-
-@needs_legacy_worktree
-def test_the_committed_table_is_current() -> None:
-    assert st.main(["--check", str(TABLES / "settings.json")]) == 0
-
-
-def test_the_committed_table_holds_each_extra_key_and_no_key_twice(committed) -> None:
-    keys = [r["key"] for r in committed["settings"]]
-    assert len(keys) == len(set(keys))
-    extra = json.loads((TABLES / "settings-extra.json").read_text(encoding="utf-8"))
-    assert {e["key"] for e in extra["extra"]} <= set(keys)
-    assert sum(committed["counts"].values()) == len(keys)
-
-
-def test_no_licence_key_goes_to_the_engine(committed) -> None:
-    names = ("license", "licence")
-    assert [r["key"] for r in committed["settings"] if any(n in r["key"] for n in names) and r["owner"] != "bridge"] == []
-    owners = {r["key"]: r["owner"] for r in committed["settings"]}
-    # The licence key, its end, the hash that locks the usage report to it, and the hashes of the refused keys.
-    for key in ("forensics_license_key", "forensics_license_expires", "report_locked_key", "license_refused_keys"):
-        assert owners[key] == "bridge", key

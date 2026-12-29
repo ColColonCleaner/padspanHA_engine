@@ -72,8 +72,6 @@ def test_each_role_gets_the_reads_fields_with_a_revision_in_place_of_the_points(
         assert whole["model"] == {"points": 3, "loo_median_m": 1.2} and whole["auto_points"] == {"beacons": 0, "points": 0}
         # The table's fields of a stream, and the one field that the engine adds for the paged command.
         assert set(whole) - set(table["streams"]["each role"]) == {"points_revision"}
-        assert "points" not in table["streams"]["each role"]
-        assert table["by a command"]["padspan_ha/calibration_get"]["fields"] == ["points"]
         # No frame of a stream holds a calibration point. The points come by the paged command.
         assert all("scanner_readings" not in json.dumps(frame[3]) for frame in loop.sent())
         page = (await commands.run(engine, "padspan_ha/calibration_points", {})).result

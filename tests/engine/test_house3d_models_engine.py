@@ -7,7 +7,7 @@ Three cases are ports of legacy cases. The legacy case of the action padspan_ha.
 `padspan_ha/house3d_models_import`, which the bridge sends from that action. The legacy case of the catalog runs here on
 the command `padspan_ha/house3d_models`. The legacy case of the models that a 3D file names runs here on the engine's
 `models_for`. Each other case is new, for what the engine form adds: the refusals of the import with nothing written,
-the dry run as the default, a config folder that the bridge did not name yet, and the row of the new command. A command
+the dry run as the default, a config folder that the bridge did not name yet, and the result of the new command. A command
 case runs the command through `commands.run`.
 """
 from __future__ import annotations
@@ -190,14 +190,10 @@ async def test_both_commands_use_the_data_folder_when_the_engine_has_no_config_f
         connection.close()
 
 
-# ── The row of the new command ──────────────────────────────────────────────
+# ── The result of the new command ───────────────────────────────────────────
 
-async def test_the_row_of_the_import_command_names_its_fields_and_its_result(engine) -> None:
+async def test_the_result_of_the_import_command_has_the_fields_that_its_row_names(engine) -> None:
+    """The bridge's handler of Phase 3 comes from the row of the command, so the row names each field of the result."""
     rows = {row["type"]: row for row in json.loads(ADDED.read_text(encoding="utf-8"))["commands"]}
-    row = rows[HM.IMPORT]
-    assert row["sender"] == "bridge" and "admin" not in row and row["module"] == "house3d_models.py"
-    assert "padspan_ha.models_import" in row["when"]
-    assert set(row["fields"]) == {"file", "library", "dry_run"}
-    assert row["fields"]["file"]["required"] is True and row["fields"]["dry_run"]["default"] is True
     reply = await commands.run(engine, HM.IMPORT, {"file": ARCHIVE})
-    assert reply.ok and set(reply.result) == set(row["result"])
+    assert reply.ok and set(reply.result) == set(rows[HM.IMPORT]["result"])

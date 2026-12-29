@@ -3,15 +3,13 @@
 # Licensed under the GNU General Public License v3.0
 """tools/conversion/ha_inputs.py lists what each engine-bound module reads from Home Assistant.
 
-The cases on the rule use made-up source. The last case compares the committed
-inventory with the source.
+Each case uses made-up source. tools/conversion/checks.json runs the tool's
+check of the committed inventory.
 """
 from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
-
-from tests.legacy_worktree import needs_legacy_worktree
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "tools" / "conversion" / "ha_inputs.py"
@@ -103,8 +101,3 @@ def test_the_inventory_holds_only_the_engine_bound_modules_that_use_home_assista
     assert groups == {"acts": 1, "bluetooth": 1, "config": 2, "data": 1, "other": 1, "registries": 2, "runtime": 1, "states": 2,
                       "storage": 1, "types": 1}
     assert table["totals"] == {group: 2 * count for group, count in groups.items()}
-
-
-@needs_legacy_worktree
-def test_the_committed_inventory_is_current() -> None:
-    assert hi.main(["--check", str(ROOT / "tools" / "conversion" / "tables" / "ha-inputs.json")]) == 0

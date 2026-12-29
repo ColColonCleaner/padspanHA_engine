@@ -118,7 +118,6 @@ def test_only_robot_points_weigh_in_the_path_loss_fit_the_owners_weights_never_d
 
 
 def test_calibration_keeps_a_spots_group_and_sets_weights_in_one_save():
-    from padspan_engine.calibration_store import CalibrationStore
     cs = _cal_store([])
     cs._model = None
     cs.excluded_sources = lambda: set()
@@ -129,4 +128,3 @@ def test_calibration_keeps_a_spots_group_and_sets_weights_in_one_save():
     assert asyncio.run(cs.async_set_weights({p["id"]: 0.25, "nope": 3.0})) == 1
     assert cs.data["points"][0]["weight"] == 0.25 and cs.data["points"][1]["weight"] == 1.0
     cs.store.async_save.assert_awaited_once()
-    assert CalibrationStore.async_set_weights.__doc__

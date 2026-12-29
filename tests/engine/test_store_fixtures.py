@@ -5,25 +5,21 @@
 
 `tests/engine/fixtures/build_store_files.py` writes the files with the legacy
 store code of the worktree at the starting commit (tools/conversion/legacy.py).
-The last case runs its check against that worktree.
+tools/conversion/checks.json runs its check, which compares each byte.
 """
 from __future__ import annotations
 
 import json
 import shutil
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
 from padspan_engine.storage import db, importer
 from padspan_engine.storage.tables_generated import ENGINE_STORES
-from tests.legacy_worktree import WORKTREE, needs_legacy_worktree
 
 REPO = Path(__file__).resolve().parents[2]
 STORES = REPO / "tests" / "engine" / "fixtures" / "stores"
-BUILDER = REPO / "tests" / "engine" / "fixtures" / "build_store_files.py"
 UPGRADE_FIXTURE = REPO / "tests_ha" / "upgrade_fixtures" / "v0.38.231.json"
 NAMES = sorted(p.name for p in STORES.iterdir() if p.is_file())
 
@@ -40,13 +36,6 @@ def test_each_engine_store_has_a_synthetic_file_here_or_in_the_upgrade_fixture()
     assert set(NAMES) <= set(ENGINE_STORES)
     assert not set(NAMES) & house
     assert set(ENGINE_STORES) - house == set(NAMES)
-
-
-@pytest.mark.parametrize("name", NAMES)
-def test_each_file_has_the_form_of_a_store_file_with_data(name) -> None:
-    document = json.loads((STORES / name).read_text(encoding="utf-8"))
-    assert list(document) == ["version", "minor_version", "key", "data"]
-    assert document["key"] == name and document["data"]
 
 
 @pytest.mark.parametrize("name", NAMES)
@@ -68,10 +57,3 @@ def test_the_files_import_twice_with_no_change(conn, tmp_path) -> None:
     second = {o.name: o.action for o in importer.import_all(conn, folder)}
     assert all(second[name] == importer.UNCHANGED for name in NAMES)
     assert "\n".join(conn.iterdump()) == dump
-
-
-@needs_legacy_worktree
-def test_the_legacy_store_code_of_the_starting_commit_writes_the_same_files() -> None:
-    run = subprocess.run([sys.executable, str(BUILDER), "--worktree", str(WORKTREE), "--check"],
-                         capture_output=True, text=True, timeout=300, check=False)
-    assert run.returncode == 0, run.stdout + run.stderr

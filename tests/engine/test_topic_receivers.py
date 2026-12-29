@@ -10,8 +10,6 @@ tests/engine/test_topic_people.py holds the shared copy of the three topics with
 """
 from __future__ import annotations
 
-import json
-
 import pytest
 
 from padspan_engine import codec, streams, topics
@@ -19,7 +17,6 @@ from padspan_engine import snapshot_builder as SB
 from padspan_engine.const import DOMAIN
 from padspan_engine.context import Engine
 from padspan_engine.storage import db, stored
-from tests.engine.test_process_streams import TABLE
 
 HALL = "02:00:00:5A:5A:F1"
 DEN = "02:00:00:5A:5A:F2"
@@ -92,13 +89,3 @@ async def test_the_state_is_the_same_object_until_the_engine_makes_the_next_copy
     assert second is not first and second == first
     topics.RELEASE[topics.SHARED_STATE["receivers"]](engine)
     assert topics.state(engine, "receivers", "member") == {} and SB.SCREEN_COPY not in engine.data[DOMAIN]
-
-
-def test_the_topic_is_in_the_table_with_the_access_rule_of_the_read_that_its_state_comes_from() -> None:
-    table = json.loads(TABLE.read_text(encoding="utf-8"))["topics"]
-    commands = json.loads((TABLE.parent / "commands.json").read_text(encoding="utf-8"))["commands"]
-    rule = next(row["admin"] for row in commands if row["type"] == "padspan_ha/live_snapshot")
-    row = table["receivers"]
-    assert "receivers" in topics.TOPICS and topics.SHARED_STATE["receivers"] == "devices"
-    assert row["reads"] == {} and row["from"]["padspan_ha/live_snapshot"]["access"] == rule == "never"
-    assert row["access"] == "each role" and row["side"] == "engine"

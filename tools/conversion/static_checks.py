@@ -21,11 +21,34 @@ Each part holds one property:
     moved-hass         no moved module takes or names a hass object
     quiet-sites        the site names of the quietly handled errors are the ones that quiet_errors.py lists, and each
                        handler has its own
-    number-keys        the engine's number keys of the settings are the legacy tuple without the bridge's keys
+    number-keys        the engine's number keys of the settings are the legacy tuple without the bridge's keys, and the
+                       schema of the command settings_set reads each one as a number
+    engine-folder      the engine's folder holds the package and the launcher alone, and the name tables are in the
+                       package's data folder alone
+    module-table       modules.json has one row for each module of closure.json, with its class, its file, a side and
+                       what it needs before it can move
+    store-table        stores.json has one row for each stored name of the starting commit, with an owner and a form
+                       that fit each other
+    command-tables     the rows of the legacy commands and of the added commands are whole, and the engine serves only
+                       commands of its own side, each added one among them
+    topic-table        each read with the fate `topic` is in one topic, no member's stream holds a field of an
+                       administrator, and the engine serves each topic of its side by the table's access rule
+    settings-table     settings.json holds each key once, each extra key too, and gives each licence key to the bridge
+    settings-defaults  the engine's defaults and the bridge's are apart by the owner in settings.json, and together they
+                       are the defaults of the starting commit with no value changed
+    command-schemas    each websocket command of the integration keeps the schema of the starting commit
+    checks-list        checks.json is whole and names each test file of the conversion and of the parity tools
 
-The parts quiet-sites and number-keys import modules of the tree's engine
-package in an interpreter of their own, for the value of a list and for the
-rule that gives a key to the bridge.
+The parts quiet-sites, number-keys, command-tables, topic-table and
+settings-defaults import modules of the tree's engine package in an
+interpreter of their own, for the value of a list and for the rule that gives a
+key to the bridge.
+
+The parts store-table, settings-defaults and command-schemas read the legacy
+build from the worktree of the starting commit, which tools/conversion/legacy.py
+finds beside the tree. Without that worktree each of them gives one fault with
+the command that makes it. A place in that worktree starts with
+`starting-commit/`.
 
 A fault is one line with the part, the file and the line. The last line gives
 the count of what each part examined. A part that examined nothing is a fault.
@@ -37,18 +60,37 @@ from __future__ import annotations
 
 import argparse
 import ast
+import importlib.util
 import json
 import os
 import subprocess
 import symtable
 import sys
+from collections import Counter
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from types import ModuleType
 from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = "tools/conversion/static_checks.py"
 EACH_SIDE = "modules-on-each-side.json"
 WAITING = "imports-waiting.json"
+COMMANDS, ADDED, OVERRIDES = "commands.json", "commands-added.json", "commands-extra.json"
+MODULES, STORES, TOPICS = "modules.json", "stores.json", "topics.json"
+SETTINGS, EXTRA_SETTINGS = "settings.json", "settings-extra.json"
+
+
+def load(name: str, path: Path) -> ModuleType:
+    """Another tool of this repository as a module."""
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+legacy_build = load("conversion_legacy_for_static_checks", Path(__file__).resolve().with_name("legacy.py"))
 
 
 class SiteTables(NamedTuple):
@@ -101,9 +143,87 @@ READ_NUMBER_KEYS = """
 import json, sys
 from padspan_engine import ws_settings
 from padspan_engine.storage.importer import belongs_to_the_bridge
-legacy = json.loads(sys.argv[1])
-print(json.dumps({"engine": list(ws_settings._NUMBER_KEYS), "expected": [k for k in legacy if not belongs_to_the_bridge(k)]}))
+legacy, named = json.loads(sys.argv[1]), json.loads(sys.argv[2])
+print(json.dumps({"engine": list(ws_settings._NUMBER_KEYS), "expected": [k for k in legacy if not belongs_to_the_bridge(k)],
+                  "bridge": [k for k in named if belongs_to_the_bridge(k)]}))
 """
+READ_COMMANDS = """
+import json
+from padspan_engine import commands
+print(json.dumps({"served": sorted(commands.COMMANDS), "reads": sorted(commands.READS)}))
+"""
+READ_TOPICS = """
+import json
+from padspan_engine import topics as t
+print(json.dumps({"served": sorted(t.TOPICS), "not_yet": sorted(t.NOT_YET), "administrator_only": sorted(t.ADMINISTRATOR_ONLY),
+                  "by_role": sorted(t.BY_ROLE), "prepared": sorted(t.PREPARE), "shared": dict(t.SHARED_STATE)}))
+"""
+READ_DEFAULTS = """
+import json
+from padspan_engine import settings_store
+from padspan_engine.storage.tables_generated import BRIDGE_SETTINGS
+print(json.dumps({"engine": list(settings_store.DEFAULT_SETTINGS), "bridge": sorted(BRIDGE_SETTINGS)}))
+"""
+
+# Four number keys of the engine whose text "nan" the schema of settings_set hands to the handler, so the handler has
+# to refuse it. The two forms of a validator that hand the text over: as a float, and as the text itself.
+NAN_REACHES_THE_HANDLER = ("room_change_delay_s", "kalman_q", "atlas_3d_home_idle_s", "occupancy_dwell_min")
+HANDS_NAN_OVER = ("vol.Coerce(float)", "vol.Any(vol.Coerce(float), None)", "vol.Any(int, float, str, None)")
+
+ENGINE_FOLDER = ("padspan_engine", "run_padspan_engine.py")
+NAME_TABLES = ("bt_companies.tsv", "bt_members.tsv", "mac_makers.bin")
+
+# The forms that a store can take, by its owner.
+FORMS_OF_AN_OWNER = {"engine": ("tables", "json_row", "files"), "bridge": ("ha_store", "files"), "split": ("tables",), "none": ("none",)}
+STORE_BASES = ("plan", "rows", "module", "name")
+STORE_KINDS = ("store", "helper", "folder", "title", "per_device")
+SPLIT_STORE = "padspan_ha.settings"
+SIGN_IN_STORE = "padspan_ha.vacuum_auth"
+
+ACCESS_RULES = ("never", "always", "with Enhanced security")
+FIELD_KINDS = ("integer", "number", "text", "boolean", "object", "list")
+# Two commands with no screen that the owner of the product kept as acts.
+KEPT_ACTS = ("padspan_ha/lost_and_found_forget", "padspan_ha/subzone_from_piece")
+# The command that returns the licence key. It stays a command of the bridge and never becomes a topic.
+LICENCE_COMMAND = "padspan_ha/forensics_license_reveal"
+# Each command that the conversion adds, with its sender. A person reads a new row before its name comes here.
+ADDED_COMMANDS = {
+    "padspan_ha/calibration_points": "client",
+    "padspan_ha/house3d_person_removed": "bridge",
+    "padspan_ha/house3d_person_renamed": "bridge",
+    "padspan_ha/area_renamed": "bridge",
+    "padspan_ha/house3d_models_import": "bridge",
+}
+RENAME_COMMAND = "padspan_ha/area_renamed"
+IMPORT_COMMAND = "padspan_ha/house3d_models_import"
+
+# The topics that the plan names first.
+FIRST_TOPICS = ("status", "devices", "maps", "calibration", "house3d", "settings")
+# What the row of a topic holds, where a function of the engine or a client rests on it.
+TOPIC_ROWS = {
+    "status": {"access": "each role", "streams": {"each role": ["entries"]}},
+    "people": {"side": "engine", "access": "each role"},
+    "receivers": {"side": "engine", "access": "each role"},
+    "map": {"side": "engine", "access": "each role", "parameter": "id"},
+    "movement": {"parameter": "device"},
+    "house3d": {"side": "engine", "access": "each role",
+                "streams": {"each role": ["counts", "data", "enabled", "models", "scan_pieces", "writable"]}},
+    "alerts": {"side": "bridge"},
+}
+# The fields of a read that no stream of its topic holds, by the part of the row that names them.
+FIELDS_APART = (
+    ("calibration", "by a command", "padspan_ha/calibration_get", ["points"]),
+    ("house3d", "by the bridge", "padspan_ha/house3d_get", ["robot_map", "robot_pieces"]),
+)
+# A topic that replaces no read, with the read that its state comes from. Any user may call each of these reads.
+FROM_A_READ = {"people": "padspan_ha/live_snapshot", "receivers": "padspan_ha/live_snapshot", "map": "padspan_ha/maps_list"}
+# A topic whose state comes from the state of another topic, and a topic whose function reads its store itself.
+SHARED_WITH = {"people": "devices", "receivers": "devices"}
+READS_ITS_STORE = ("map",)
+
+LICENCE_WORDS = ("license", "licence")
+# The licence key, its end, the hash that locks the usage report to it, and the hashes of the refused keys.
+LICENCE_KEYS = ("forensics_license_key", "forensics_license_expires", "report_locked_key", "license_refused_keys")
 
 
 class PartError(Exception):
@@ -127,15 +247,29 @@ class Tree:
         self.engine = self.legacy / "engine"
         self.package = self.engine / "padspan_engine"
         self.tables = self.root / "tools" / "conversion" / "tables"
+        self._worktree = legacy_build.find(default=self.root.parent / legacy_build.DEFAULT.name)
         self._parsed: dict[Path, ast.Module] = {}
         self._bound: dict[Path, set[str]] = {}
 
+    def starting_commit(self) -> Path:
+        """The integration's folder in the worktree of the starting commit. A part that needs an absent one has one fault."""
+        if self._worktree is None:
+            raise PartError("tools/conversion/legacy.py, line 1: no worktree of the starting commit. From the repository's root, "
+                            f"run: {legacy_build.HOW}")
+        return self._worktree / "custom_components" / "padspan_ha"
+
     def at(self, path: Path, line: int = 1) -> str:
-        """The place of a fault: the file from the tree's root, and the line."""
+        """The place of a fault: the file from the tree's root or from the starting commit's, and the line."""
+        if self._worktree is not None and not path.is_relative_to(self.root):
+            return f"starting-commit/{path.relative_to(self._worktree).as_posix()}, line {line}"
         return f"{path.relative_to(self.root).as_posix()}, line {line}"
 
     def table(self, name: str) -> dict:
         return json.loads((self.tables / name).read_text(encoding="utf-8"))
+
+    def at_table(self, name: str, *needles: str) -> str:
+        """The place in a table of the last text, where each text is searched for after the one before it."""
+        return self.at(self.tables / name, line_of(self.tables / name, *needles))
 
     def parse(self, path: Path) -> ast.Module:
         if path not in self._parsed:
@@ -411,7 +545,7 @@ def quiet_sites(tree: Tree) -> Result:
     faults: list[str] = []
     tables = tree.site_tables
     listed_in = tree.package / "quiet_errors.py"
-    script = "tools/conversion/static_checks.py"
+    script = SCRIPT
     places: dict[str, list[tuple[str, str]]] = {}   # site -> each file from the integration's folder, with the place
     lines = 0
     for path in tree.python_files():
@@ -456,7 +590,19 @@ def quiet_sites(tree: Tree) -> Result:
     return Result(faults, {"counting lines": lines, "listed sites": len(sites)})
 
 
+def settings_schema(tree: Tree, path: Path) -> dict[str, tuple[str, int]]:
+    """Each key of the schema of the handler ws_settings_set, with its validator as text and its line."""
+    for node in tree.parse(path).body:
+        if isinstance(node, ast.AsyncFunctionDef) and node.name == "ws_settings_set":
+            for schema in schemas_of(node):
+                return {key.args[0].value: (ast.unparse(value), key.lineno) for key, value in zip(schema.keys, schema.values)
+                        if isinstance(key, ast.Call)}
+    raise PartError(f"{tree.at(path)}: the file holds no schema of ws_settings_set")
+
+
 def number_keys(tree: Tree) -> Result:
+    """The text "nan" of a number key reaches the handler through the schema, so the engine refuses a number that is not
+    finite for each key of its tuple. A key that the schema reads as no number has no place in the tuple."""
     faults: list[str] = []
     legacy_file, engine_file = tree.legacy / "ws_settings.py", tree.package / "ws_settings.py"
     legacy = next((node.value for node in tree.parse(legacy_file).body if isinstance(node, ast.Assign)
@@ -464,7 +610,8 @@ def number_keys(tree: Tree) -> Result:
     if legacy is None:
         raise PartError(f"{tree.at(legacy_file)}: the file holds no _NUMBER_KEYS")
     keys = ast.literal_eval(legacy)
-    read = tree.run(READ_NUMBER_KEYS, json.dumps(keys))
+    schema = settings_schema(tree, legacy_file)
+    read = tree.run(READ_NUMBER_KEYS, json.dumps(keys), json.dumps(NAN_REACHES_THE_HANDLER))
     engine, expected = read["engine"], read["expected"]
     place = tree.at(engine_file, defined(tree.parse(engine_file)).get("_NUMBER_KEYS", 1))
     faults.extend(f"{place}: _NUMBER_KEYS lacks {key}, an engine key of the legacy tuple" for key in expected if key not in engine)
@@ -473,7 +620,418 @@ def number_keys(tree: Tree) -> Result:
         faults.append(f"{place}: _NUMBER_KEYS does not hold each key once in the legacy order")
     if len(engine) >= len(keys):
         faults.append(f"{place}: _NUMBER_KEYS holds {len(engine)} keys, not fewer than the {len(keys)} of the legacy tuple")
+    faults.extend(f"{place}: _NUMBER_KEYS holds {key}, which the schema of ws_settings_set reads as no number" for key in engine
+                  if not any(word in schema.get(key, ("", 1))[0] for word in ("int", "float")))
+    for key in NAN_REACHES_THE_HANDLER:
+        validator, line = schema.get(key, ("no validator", 1))
+        if validator not in HANDS_NAN_OVER:
+            faults.append(f'{tree.at(legacy_file, line)}: the schema of ws_settings_set does not hand the text "nan" of {key} over: {validator}')
+        if key in read["bridge"]:
+            faults.append(f"{tree.at(legacy_file, line)}: {key} belongs to the bridge, and it is a number key of the engine")
     return Result(faults, {"legacy keys": len(keys), "engine keys": len(engine)})
+
+
+def engine_folder(tree: Tree) -> Result:
+    faults: list[str] = []
+    examined = 0
+    for folder, wanted in ((tree.engine, ENGINE_FOLDER), (tree.package / "data", NAME_TABLES)):
+        names = {p.name for p in folder.iterdir() if p.name != "__pycache__"} if folder.is_dir() else set()
+        examined += len(names)
+        faults.extend(f"{tree.at(folder)}: the folder does not hold {name}" for name in sorted(set(wanted) - names))
+        faults.extend(f"{tree.at(folder / name)}: the folder holds {' and '.join(wanted)} and nothing else" for name in sorted(names - set(wanted)))
+    if (tree.legacy / "data").exists():
+        faults.append(f"{tree.at(tree.legacy / 'data')}: the name tables moved into the engine package with their module")
+    return Result(faults, {"names": examined})
+
+
+def module_table(tree: Tree) -> Result:
+    faults: list[str] = []
+    table, closure = tree.table(MODULES), tree.table("closure.json")["modules"]
+    modules = table["modules"]
+    faults.extend(f"{tree.at_table('closure.json', f'"{name}": {{')}: {MODULES} has no row for {name}" for name in sorted(set(closure) - set(modules)))
+    for name, row in modules.items():
+        place = tree.at_table(MODULES, f'"{name}": {{')
+        if name not in closure:
+            faults.append(f"{place}: closure.json does not hold {name}")
+            continue
+        side, kind = row["side"], row["closure"]
+        if side not in table["sides"]:
+            faults.append(f"{place}: the side of {name} is {side}, which is not in the table's list of sides")
+        # The side of a handler comes from the command table. So its file has the side `command`, the side of its whole
+        # subject, or no place in the rebuild.
+        elif name.startswith("ws_") and side not in ("command", "split", "engine", "bridge", "retire"):
+            faults.append(f"{place}: {name} is a file of command handlers, and its side is {side}")
+        if kind != closure[name]["class"] or row["file"] != closure[name]["file"]:
+            faults.append(f"{place}: the class or the file of {name} is not the one of closure.json")
+        if side in ("engine", "split") and kind != "pure" and not row.get("needs", "").strip():
+            faults.append(f"{place}: {name} goes to the engine and is not pure, and the row does not say what it needs")
+        if "needs" in row and (kind == "pure" or side in ("bridge", "command", "retire")):
+            faults.append(f"{place}: {name} needs no change before a move, and the row says what it needs")
+    if not any(row["side"] == "command" for row in modules.values()):
+        faults.append(f"{tree.at_table(MODULES, '"modules"')}: no module has the side command")
+    return Result(faults, {"modules": len(modules)})
+
+
+def store_table(tree: Tree) -> Result:
+    """An owner is a design choice, so a person writes the table. The names come from the starting commit's source, as
+    tools/parity/inventory.py reads them."""
+    faults: list[str] = []
+    inventory = load("parity_inventory_for_static_checks", ROOT / "tools" / "parity" / "inventory.py")
+    folder = tree.starting_commit()
+    stored = {row["key"]: row for row in inventory.stored_keys({str(p): tree.parse(p) for p in sorted(folder.glob("*.py"))})}
+    table = tree.table(STORES)
+    rows = table["stores"]
+    times = Counter(row["name"] for row in rows)
+    for name in sorted(set(stored) - set(times)):
+        source = Path(stored[name]["modules"][0])
+        faults.append(f"{tree.at(source, line_of(source, f'"{name}"'))}: {STORES} has no row for {name}")
+    for name, count in times.items():
+        if count > 1:
+            faults.append(f"{tree.at_table(STORES, *[f'"name": "{name}"'] * 2)}: {name} has {count} rows")
+        if name not in stored:
+            faults.append(f"{tree.at_table(STORES, f'"name": "{name}"')}: no source file of the starting commit names {name}")
+    for row in rows:
+        name, owner = row["name"], row["owner"]
+        place = tree.at_table(STORES, f'"name": "{name}"')
+        if owner not in table["owners"] or row["form"] not in table["forms"]:
+            faults.append(f"{place}: the owner or the form of {name} is not in the table's own lists")
+        elif row["form"] not in FORMS_OF_AN_OWNER.get(owner, ()):
+            faults.append(f"{place}: the form of {name} is {row['form']}, which does not fit the owner {owner}")
+        if row["basis"] not in STORE_BASES or row["kind"] not in STORE_KINDS:
+            faults.append(f"{place}: the basis or the kind of {name} is not one that {SCRIPT} knows")
+        if not row["holds"].strip():
+            faults.append(f"{place}: the row of {name} does not say what it holds")
+        if name in stored and (row["kind"] == "store") != stored[name]["in_store_call"]:
+            faults.append(f"{place}: the kind of {name} is {row['kind']}, and a Store call of the starting commit "
+                          f"{'holds' if stored[name]['in_store_call'] else 'does not hold'} its name")
+        if (owner == "split") != (name == SPLIT_STORE):
+            faults.append(f"{place}: the owner of {name} is {owner}, and {SPLIT_STORE} is the one store that is split")
+    if not any(row["name"] == SIGN_IN_STORE and row["owner"] == "bridge" for row in rows):
+        faults.append(f"{tree.at_table(STORES, f'"name": "{SIGN_IN_STORE}"')}: {SIGN_IN_STORE} holds sign-in data, so its owner is the bridge")
+    return Result(faults, {"stores": len(rows), "names of the starting commit": len(stored)})
+
+
+def added_command_faults(row: dict) -> Iterator[str]:
+    """What the row of an added command lacks. The command has no legacy handler, so its row holds the schema and the
+    access rule for the bridge's handler. A command that only the bridge sends has no websocket handler and no access
+    rule, and its row says what makes the bridge send it."""
+    if (row["side"], row["fate"]) != ("engine", "command") or row["class"] not in ("read", "act"):
+        yield "its side is engine, its fate is command, and its class is read or act"
+    if row["sender"] == "client" and (row.get("admin") not in ACCESS_RULES or "when" in row):
+        yield "a client sends it, so the row holds an access rule and no `when`"
+    if row["sender"] == "bridge" and ("admin" in row or len(row.get("when", "").split()) < 5 or row["class"] != "act"):
+        yield "the bridge sends it, so it is an act, and the row says when in five words or more and holds no access rule"
+    if len(row["why"].split()) < 10 or not row["result"] or not row["module"].endswith(".py"):
+        yield "the row holds a reason of ten words or more, a result and a module file"
+    for name, field in row["fields"].items():
+        if field["kind"] not in FIELD_KINDS or not isinstance(field["required"], bool) or not field["holds"]:
+            yield f"the field {name} has a known kind, says whether it is required, and says what it holds"
+        elif not field["required"] and "default" not in field:
+            yield f"the field {name} is not required and has no default"
+    if row["type"] == RENAME_COMMAND and set(row["fields"]) != {"old", "new"}:
+        yield "its fields are old and new"
+    if row["type"] == IMPORT_COMMAND:
+        fields = row["fields"]
+        if set(fields) != {"file", "library", "dry_run"} or fields["file"]["required"] is not True or fields["dry_run"].get("default") is not True:
+            yield "its fields are file, library and dry_run, file is required, and dry_run is true by default"
+        if row["module"] != "house3d_models.py" or "padspan_ha.models_import" not in row["when"]:
+            yield "its module is house3d_models.py, and the action padspan_ha.models_import makes the bridge send it"
+
+
+def command_tables(tree: Tree) -> Result:
+    """After a command that is no read, the process makes the state of each open prepared topic again. So a read that
+    the engine's list of reads lacks costs a pass for nothing, and an act in the list leaves a screen with old data."""
+    faults: list[str] = []
+    table, added = tree.table(COMMANDS), tree.table(ADDED)["commands"]
+    rows = {row["type"]: row for row in table["commands"]}
+    for name, count in Counter(row["type"] for row in table["commands"]).items():
+        if count > 1:
+            faults.append(f"{tree.at_table(COMMANDS, *[f'"type": "{name}"'] * 2)}: {name} has {count} rows")
+    if sum(table["counts"].values()) != len(table["commands"]):
+        faults.append(f"{tree.at_table(COMMANDS, '"counts"')}: the counts do not sum to the {len(table['commands'])} commands")
+    for name, row in rows.items():
+        if row["class"] not in ("read", "act") or row["side"] not in ("engine", "bridge"):
+            faults.append(f"{tree.at_table(COMMANDS, f'"type": "{name}"')}: {name} has no class or no side")
+        if ("fate" in row) != (row["class"] == "read"):
+            faults.append(f"{tree.at_table(COMMANDS, f'"type": "{name}"')}: a read has a fate and an act has none, and {name} breaks that")
+    for name in KEPT_ACTS:
+        if rows.get(name, {}).get("class") != "act":
+            faults.append(f"{tree.at_table(COMMANDS, f'"type": "{name}"')}: {name} is an act")
+    licence = rows.get(LICENCE_COMMAND, {})
+    if (licence.get("side"), licence.get("fate")) != ("bridge", "command"):
+        faults.append(f"{tree.at_table(COMMANDS, f'"type": "{LICENCE_COMMAND}"')}: {LICENCE_COMMAND} gives the licence key, so it stays a "
+                      "command of the bridge")
+    for name, change in tree.table(OVERRIDES)["overrides"].items():
+        if not change.get("why", "").strip() or not set(change) <= {"class", "side", "fate", "why"}:
+            faults.append(f"{tree.at_table(OVERRIDES, '"overrides"', f'"{name}"')}: the override of {name} gives its reason, and a class, a "
+                          "side or a fate")
+    senders = [(row["type"], row["sender"]) for row in added]
+    for name, sender in senders:
+        if ADDED_COMMANDS.get(name) != sender:
+            faults.append(f"{tree.at_table(ADDED, f'"type": "{name}"')}: {name} with the sender {sender} is not in ADDED_COMMANDS of {SCRIPT}: read it")
+    faults.extend(f"{tree.at_table(ADDED, '"commands"')}: {name} is in ADDED_COMMANDS of {SCRIPT} and has no row"
+                  for name in ADDED_COMMANDS if name not in dict(senders))
+    if len(senders) > len(dict(senders)):
+        faults.append(f"{tree.at_table(ADDED, '"commands"')}: a command has two rows")
+    served = tree.run(READ_COMMANDS)
+    for row in added:
+        name, place = row["type"], tree.at_table(ADDED, f'"type": "{row["type"]}"')
+        faults.extend(f"{place}: {name}: {what}" for what in added_command_faults(row))
+        if name in rows:
+            faults.append(f"{place}: {name} is a command of the legacy build, so the conversion does not add it")
+        if name not in served["served"]:
+            faults.append(f"{place}: the engine does not serve {name}")
+    known = {**{row["type"]: row for row in added}, **rows}
+    engine_file = tree.package / "commands.py"
+    registry = tree.at(engine_file)
+    reads_at = tree.at(engine_file, defined(tree.parse(engine_file)).get("READS", 1))
+    for name in served["served"]:
+        row = known.get(name)
+        if row is None:
+            faults.append(f"{registry}: the engine serves {name}, which is in neither command table")
+        elif row["side"] != "engine" or row.get("fate") == "topic":
+            faults.append(f"{registry}: the engine serves {name}, which the table gives to the bridge or to a topic")
+        if row is not None and (row["class"] == "read") != (name in served["reads"]):
+            faults.append(f"{reads_at}: the class of {name} is {row['class']}, and READS {'holds' if name in served['reads'] else 'lacks'} it")
+    faults.extend(f"{reads_at}: READS holds {name}, which the engine does not serve" for name in served["reads"] if name not in served["served"])
+    return Result(faults, {"served commands": len(served["served"]), "legacy commands": len(rows), "added commands": len(added)})
+
+
+def topic_table(tree: Tree) -> Result:
+    faults: list[str] = []
+    table = tree.table(TOPICS)
+    topics = table["topics"]
+    commands = {row["type"]: row for row in tree.table(COMMANDS)["commands"]}
+
+    def at(name: str, *needles: str) -> str:
+        return tree.at_table(TOPICS, '"topics": {', f'"{name}": {{', *needles)
+
+    if table["faults"]:
+        faults.append(f"{tree.at_table(TOPICS, '"faults"')}: the table holds {len(table['faults'])} faults of its design")
+    placed = Counter(kind for topic in topics.values() for kind in topic["reads"])
+    wanted = {name for name, row in commands.items() if row.get("fate") == "topic"}
+    faults.extend(f"{tree.at_table(COMMANDS, f'"type": "{name}"')}: {name} has the fate topic, and {placed[name]} topics hold it"
+                  for name in sorted(wanted) if placed[name] != 1)
+    for name, topic in topics.items():
+        faults.extend(f"{at(name, f'"{kind}"')}: the topic {name} replaces {kind}, which has no fate topic in {COMMANDS}"
+                      for kind in topic["reads"] if kind not in wanted)
+        if topic["side"] not in ("engine", "bridge") or not topic["holds"]:
+            faults.append(f"{at(name)}: the topic {name} has one side and says what it holds")
+        if topic["access"] == "a stream for each role":
+            members = {field for read in topic["reads"].values() if read["access"] == "never" for field in read["fields"]
+                       if read.get("field_access", {}).get(field, "never") == "never"}
+            if set(topic["streams"]["member"]) != members:
+                faults.append(f"{at(name, '"member"')}: the member's stream of {name} differs from the fields that a member may read in: "
+                              f"{', '.join(sorted(set(topic['streams']['member']) ^ members))}")
+        for kind, read in topic.get("from", {}).items():
+            if topic["reads"] or read["access"] != commands.get(kind, {}).get("admin"):
+                faults.append(f"{at(name, '"from"')}: the state of {name} comes from {kind}, so it replaces no read and has that read's access rule")
+    faults.extend(f"{tree.at_table(TOPICS, '"topics": {')}: the plan names the topic {name}, and the table lacks it"
+                  for name in FIRST_TOPICS if name not in topics)
+    for name, row in TOPIC_ROWS.items():
+        faults.extend(f"{at(name)}: the {key} of the topic {name} is not {json.dumps(value)}" for key, value in row.items()
+                      if topics.get(name, {}).get(key) != value)
+    for name, key, kind, fields in FIELDS_APART:
+        topic = topics.get(name, {})
+        if topic.get(key, {}).get(kind, {}).get("fields") != fields:
+            faults.append(f"{at(name)}: the topic {name} does not give {', '.join(fields)} of {kind} apart, {key}")
+        for stream in topic.get("streams", {}).values():
+            faults.extend(f"{at(name, '"streams"', f'"{field}"')}: a stream of {name} holds {field}, which goes {key}" for field in fields if field in stream)
+    for name, kind in FROM_A_READ.items():
+        if topics.get(name, {}).get("from", {}).get(kind, {}).get("access") != "never":
+            faults.append(f"{at(name)}: the state of {name} comes from {kind}, which any user may call")
+
+    served = tree.run(READ_TOPICS)
+    engine_file = tree.package / "topics.py"
+    lines = defined(tree.parse(engine_file))
+    of_the_engine = {name for name, topic in topics.items() if topic["side"] == "engine"}
+    faults.extend(f"{at(name)}: the engine does not serve {name}, a topic of its side" for name in sorted(of_the_engine - set(served["served"])))
+    faults.extend(f"{tree.at(engine_file, lines.get('TOPICS', 1))}: the engine serves {name}, which is no topic of its side in {TOPICS}"
+                  for name in served["served"] if name not in of_the_engine)
+    faults.extend(f"{tree.at(engine_file, lines.get('NOT_YET', 1))}: NOT_YET names {name}, and the engine serves each topic of its side now"
+                  for name in served["not_yet"])
+    for name in served["served"]:
+        alone, by_role = name in served["administrator_only"], name in served["by_role"]
+        rule = "administrator only" if alone else "a stream for each role" if by_role else "each role"
+        if alone and by_role or name in topics and topics[name]["access"] != rule:
+            faults.append(f"{tree.at(engine_file, lines.get('BY_ROLE', 1))}: ADMINISTRATOR_ONLY and BY_ROLE give {name} another access rule than {TOPICS}")
+    shared_at = tree.at(engine_file, lines.get("SHARED_STATE", 1))
+    faults.extend(f"{shared_at}: SHARED_STATE does not give {name} the state of {other}" for name, other in SHARED_WITH.items()
+                  if served["shared"].get(name) != other)
+    faults.extend(f"{shared_at}: {name} reads its store itself, so it is not in PREPARE and not in SHARED_STATE" for name in READS_ITS_STORE
+                  if name in served["prepared"] or name in served["shared"])
+    return Result(faults, {"topics": len(topics), "served topics": len(served["served"])})
+
+
+def settings_table(tree: Tree) -> Result:
+    faults: list[str] = []
+    table = tree.table(SETTINGS)
+    owners = {row["key"]: row["owner"] for row in table["settings"]}
+    for key, count in Counter(row["key"] for row in table["settings"]).items():
+        if count > 1:
+            faults.append(f"{tree.at_table(SETTINGS, *[f'"key": "{key}"'] * 2)}: {key} has {count} rows")
+    if sum(table["counts"].values()) != len(table["settings"]):
+        faults.append(f"{tree.at_table(SETTINGS, '"counts"')}: the counts do not sum to the {len(table['settings'])} keys")
+    faults.extend(f"{tree.at_table(EXTRA_SETTINGS, f'"key": "{row["key"]}"')}: {SETTINGS} has no row for the extra key {row['key']}"
+                  for row in tree.table(EXTRA_SETTINGS)["extra"] if row["key"] not in owners)
+    licence = [key for key in owners if any(word in key for word in LICENCE_WORDS)]
+    faults.extend(f"{tree.at_table(SETTINGS, f'"key": "{key}"')}: {key} belongs to the licence, so its owner is the bridge"
+                  for key in sorted({*licence, *LICENCE_KEYS}) if owners.get(key) != "bridge")
+    return Result(faults, {"keys": len(owners), "licence keys": len(licence)})
+
+
+def defaults(tree: Tree, path: Path, name: str) -> dict[str, tuple[str, int]]:
+    """Each key of a dict of defaults in a source file, with its value as source text and its line."""
+    for node in tree.parse(path).body:
+        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.target.id == name and isinstance(node.value, ast.Dict):
+            return {key.value: (ast.unparse(value), key.lineno) for key, value in zip(node.value.keys, node.value.values)
+                    if isinstance(key, ast.Constant)}
+    raise PartError(f"{tree.at(path)}: the file holds no {name}")
+
+
+def settings_defaults(tree: Tree) -> Result:
+    faults: list[str] = []
+    commit_file = tree.starting_commit() / "settings_store.py"
+    engine_file, bridge_file = tree.package / "settings_store.py", tree.legacy / "settings_store.py"
+    owners = {row["key"]: row["owner"] for row in tree.table(SETTINGS)["settings"]}
+    then = defaults(tree, commit_file, "DEFAULT_SETTINGS")
+    engine, bridge = defaults(tree, engine_file, "DEFAULT_SETTINGS"), defaults(tree, bridge_file, "BRIDGE_DEFAULT_SETTINGS")
+    # The keys of the engine's dict come from its import, so a key that no literal holds is examined too.
+    read = tree.run(READ_DEFAULTS)
+    for owner, file, held, keys in (("engine", engine_file, engine, read["engine"]), ("bridge", bridge_file, bridge, list(bridge))):
+        faults.extend(f"{tree.at(file, held.get(key, ('', 1))[1])}: the default of {key} is in the {owner}'s file, and its owner in {SETTINGS} "
+                      f"is {owners.get(key, 'nobody')}" for key in keys if owners.get(key) != owner)
+    for key in read["engine"]:
+        place = tree.at(engine_file, engine.get(key, ("", 1))[1])
+        if key in bridge:
+            faults.append(f"{place}: {key} has a default on each side")
+        if key in read["bridge"]:
+            faults.append(f"{place}: {key} is in BRIDGE_SETTINGS of storage/tables_generated.py")
+    now = {**{key: (*held, engine_file) for key, held in engine.items()}, **{key: (*held, bridge_file) for key, held in bridge.items()}}
+    faults.extend(f"{tree.at(commit_file, line)}: neither side holds the default of {key}" for key, (_text, line) in then.items() if key not in now)
+    for key, (text, line, file) in now.items():
+        if key not in then:
+            faults.append(f"{tree.at(file, line)}: the starting commit has no default of {key}")
+        elif text != then[key][0]:
+            faults.append(f"{tree.at(file, line)}: the default of {key} is {text}, and the starting commit has {then[key][0]}")
+    return Result(faults, {"engine defaults": len(read["engine"]), "bridge defaults": len(bridge), "defaults of the starting commit": len(then)})
+
+
+def imported_from(path: Path, node: ast.ImportFrom) -> Path | None:
+    """The file of the integration's folder that a relative import names, or None for a package and for a file that is
+    absent. A module that moved whole into the engine package keeps its name there, and an integration's file names it
+    at its old place until the bridge's imports take their form in Phase 3. So an absent file is looked for in the
+    engine package."""
+    if not node.level or not node.module:
+        return None
+    base = path.parents[node.level - 1]
+    parts = node.module.split(".")
+    for target in (base.joinpath(*parts).with_suffix(".py"), base.joinpath("engine", "padspan_engine", *parts).with_suffix(".py")):
+        if target.is_file():
+            return target
+    return None
+
+
+def value_lines(tree: Tree, path: Path, name: str, seen: set[tuple[Path, str]]) -> list[str]:
+    """The lines that a module-level name of a file adds to a schema's text: its value, and each name inside it."""
+    if (path, name) in seen:
+        return []
+    seen.add((path, name))
+    assigned: ast.expr | None = None
+    source: tuple[Path, str] | None = None
+    for node in tree.parse(path).body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
+            assigned = node.value
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.target.id == name and node.value is not None:
+            assigned = node.value
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.name == name:
+            return [ast.unparse(node)]
+        elif isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                target = imported_from(path, node)
+                if (alias.asname or alias.name) == name and target is not None:
+                    source = (target, alias.name)
+    if assigned is not None:
+        return [f"{name} = {ast.unparse(assigned)}", *name_lines(tree, path, assigned, seen)]
+    if source is not None:
+        lines = value_lines(tree, source[0], source[1], seen)
+        return [line.replace(f"{source[1]} = ", f"{name} = ", 1) if i == 0 else line for i, line in enumerate(lines)]
+    return []
+
+
+def name_lines(tree: Tree, path: Path, node: ast.AST, seen: set[tuple[Path, str]]) -> list[str]:
+    lines: list[str] = []
+    for name in sorted({n.id for n in ast.walk(node) if isinstance(n, ast.Name)}):
+        lines += value_lines(tree, path, name, seen)
+    return lines
+
+
+def schemas_of(node: ast.AST) -> Iterator[ast.expr]:
+    """The schema of each websocket command that a function handles."""
+    for decorator in getattr(node, "decorator_list", []):
+        if isinstance(decorator, ast.Call) and ast.unparse(decorator.func).endswith("websocket_command") and decorator.args:
+            yield decorator.args[0]
+
+
+def schemas(tree: Tree, folder: Path) -> dict[str, tuple[str, str]]:
+    """{the command's type: its schema's text and its place} for each websocket command in a file of the folder.
+
+    A schema's text is the decorator's first argument as `ast.unparse` gives it, so the layout of the source does not
+    count. Each entry of a dict has its own line, so a fault names only the entries that differ. A name inside a schema that its file assigns at module level adds its value's text, and so does a name inside
+    that value. A name that the file imports from another file of the folder is read in that file, so a constant that
+    moved into the engine package compares by its value. A function or a class adds its own text, and no name inside it.
+    A name from outside the folder, such as `vol` or `str`, adds nothing. The engine package's files hold no such
+    decorator, and a file of it is read only for a name that a schema imports."""
+    out: dict[str, tuple[str, str]] = {}
+    for path in sorted(folder.glob("*.py")):
+        for node in ast.walk(tree.parse(path)):
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            for schema in schemas_of(node):
+                kind = next((value.value for key, value in zip(getattr(schema, "keys", []), getattr(schema, "values", []))
+                             if isinstance(key, ast.Constant) and key.value == "type" and isinstance(value, ast.Constant)), None)
+                name = kind or f"{path.name}:{node.name}"
+                if name in out:
+                    raise PartError(f"{tree.at(path, schema.lineno)}: {name} has two handlers")
+                entries = ([f"{ast.unparse(key)}: {ast.unparse(value)}" for key, value in zip(schema.keys, schema.values)]
+                           if isinstance(schema, ast.Dict) and None not in schema.keys else [ast.unparse(schema)])
+                out[name] = ("\n".join([*entries, *name_lines(tree, path, schema, set())]), tree.at(path, schema.lineno))
+    return out
+
+
+def command_schemas(tree: Tree) -> Result:
+    """The handler of a command moves into the engine package, and its decorator stays in the integration's file: the
+    bridge checks each message against the schema before it forwards the command. So a move does not change a schema."""
+    faults: list[str] = []
+    then, now = schemas(tree, tree.starting_commit()), schemas(tree, tree.legacy)
+    for name, (text, place) in sorted(then.items()):
+        if name not in now:
+            faults.append(f"{place}: no file of the integration's folder holds the command {name}")
+        elif now[name][0] != text:
+            before, after = text.split("\n"), now[name][0].split("\n")
+            faults.append(f"{now[name][1]}: the schema of {name} is not the one of the starting commit. "
+                          f"Then: {' | '.join(line for line in before if line not in after) or 'nothing more'}. "
+                          f"Now: {' | '.join(line for line in after if line not in before) or 'nothing more'}")
+    faults.extend(f"{place}: the starting commit has no command {name}" for name, (_text, place) in sorted(now.items()) if name not in then)
+    return Result(faults, {"commands": len(then)})
+
+
+def checks_list(tree: Tree) -> Result:
+    """A test file that the list does not name runs in no whole run and in no run of the workflow. A path of the list
+    that does not exist ends run_checks.py before its first check, so this part does not look for one."""
+    faults: list[str] = []
+    path = tree.root / "tools" / "conversion" / "checks.json"
+    checks = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(checks["phase"], int) or not checks["checks"]:
+        faults.append(f"{tree.at(path)}: the list names the phase in work as a number and at least one check")
+    faults.extend(f"{tree.at(path, line_of(path, *['"name"'] * number))}: check {number} of the list has a name, arguments and paths"
+                  for number, check in enumerate(checks["checks"], 1) if not (check.get("name") and check.get("args") and check.get("paths")))
+    if checks.get("legacy_worktree") is not True:
+        faults.append(f"{tree.at(path, line_of(path, '"legacy_worktree"'))}: a check of the phase reads the starting commit, so legacy_worktree is true")
+    listed = {name for check in checks["checks"] for name in check.get("paths", [])}
+    found = sorted(p for pattern in ("test_conversion_*.py", "test_parity_*.py") for p in (tree.root / "tests").glob(pattern))
+    faults.extend(f"{tree.at(p)}: checks.json does not name the test file" for p in found if p.relative_to(tree.root).as_posix() not in listed)
+    return Result(faults, {"test files": len(found), "checks": len(checks["checks"])})
 
 
 PARTS: dict[str, Callable[[Tree], Result]] = {
@@ -486,6 +1044,15 @@ PARTS: dict[str, Callable[[Tree], Result]] = {
     "moved-hass": moved_hass,
     "quiet-sites": quiet_sites,
     "number-keys": number_keys,
+    "engine-folder": engine_folder,
+    "module-table": module_table,
+    "store-table": store_table,
+    "command-tables": command_tables,
+    "topic-table": topic_table,
+    "settings-table": settings_table,
+    "settings-defaults": settings_defaults,
+    "command-schemas": command_schemas,
+    "checks-list": checks_list,
 }
 
 

@@ -129,12 +129,12 @@ def taken(validator: str, value: Any) -> bool:
 
 # ── A: a number that is not finite ───────────────────────────────────────────
 
-def test_the_engines_number_keys_are_the_ones_this_file_expects() -> None:
-    """New. The legacy schema reads more than 30 engine keys as numbers, the engine's tuple _NUMBER_KEYS among them,
-    and the text "nan" reaches the handler for most of them."""
+def test_the_cases_of_a_number_hold_the_engines_number_keys() -> None:
+    """New. This file makes its cases from its own read of the legacy schema. A read that finds too few keys gives too
+    few cases, and each case that it gives still passes. So the cases hold more than 30 engine keys, each key of the
+    engine's tuple _NUMBER_KEYS, and four keys whose schema hands the text of a number over."""
     assert len(ENGINE_NUMBER_KEYS) > 30 and set(W._NUMBER_KEYS) <= set(ENGINE_NUMBER_KEYS)
     assert {"room_change_delay_s", "kalman_q", "atlas_3d_home_idle_s", "occupancy_dwell_min"} <= {k for k, _ in NUMBER_CASES}
-    assert not any(belongs_to_the_bridge(k) for k in ENGINE_NUMBER_KEYS)
 
 
 @pytest.mark.parametrize(("key", "text"), NUMBER_CASES)

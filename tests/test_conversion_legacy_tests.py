@@ -20,7 +20,6 @@ sys.path.insert(0, str(TOOLS))
 
 import legacy_tests  # noqa: E402
 
-TABLE = TOOLS / "tables" / "legacy-tests.json"
 LEGACY_A = "def test_one():\n    pass\n\n\nasync def test_two():\n    pass\n\n\ndef helper():\n    pass\n"
 LEGACY_B = "class TestRoom:\n    def test_enter(self):\n        pass\n\n    def other(self):\n        pass\n\n\nclass Helper:\n    def test_no(self):\n        pass\n"
 NEW = "def test_the_room_takes_a_person():\n    pass\n"
@@ -144,10 +143,3 @@ def test_the_check_imports_and_runs_no_legacy_test(worktree: Path, tree: Path, t
     table.write_text('{"tests": {}}', encoding="utf-8")
     assert legacy_tests.main(["--check", str(table)], root=tree, worktree=worktree) == 0
     assert not mark.exists()
-
-
-def test_the_table_of_the_repository_passes_against_the_worktree_of_the_starting_commit(capsys) -> None:
-    found = legacy_tests.legacy().find()
-    if found is None:
-        pytest.skip("no worktree of the starting commit")
-    assert legacy_tests.main(["--check", str(TABLE)], worktree=found) == 0, capsys.readouterr().out

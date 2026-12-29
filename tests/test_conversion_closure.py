@@ -4,8 +4,8 @@
 """tools/conversion/closure.py gives each module of the integration its class for the move into the engine.
 
 Each case builds a small package in a temporary folder, so no case depends on
-what the integration holds today. One case at the end checks the committed
-table against the tree.
+what the integration holds today. tools/conversion/checks.json runs the
+tool's check of the committed table.
 """
 from __future__ import annotations
 
@@ -14,11 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.legacy_worktree import needs_legacy_worktree
-
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "tools" / "conversion" / "closure.py"
-TABLE = ROOT / "tools" / "conversion" / "tables" / "closure.json"
 
 FILES = {
     "__init__.py": "from homeassistant.core import HomeAssistant\nNAME = 1\n",
@@ -143,8 +140,3 @@ def test_check_passes_on_a_current_file_and_fails_on_a_stale_one(tmp_path, capsy
     (package / "more.py").write_text("Y = 2\n", encoding="utf-8")
     assert closure.main(["--check", str(out)], package=package) == 1
     assert "out of date" in capsys.readouterr().out
-
-
-@needs_legacy_worktree
-def test_the_committed_table_is_current() -> None:
-    assert _load().main(["--check", str(TABLE)]) == 0

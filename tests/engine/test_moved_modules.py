@@ -4,10 +4,9 @@
 """The legacy modules that moved into the engine package in Phase 1 (CONVERSION_PLAN.md, section 12), by a run.
 
 A fresh interpreter imports each moved module with the standard library alone,
-the name tables answer from the engine package, and the inventory of the
-bridge's inputs is current with the module table. The place of each moved
-module and the names that it imports are properties of the tree, and
-tools/conversion/static_checks.py holds them.
+and the name tables answer from the engine package. The place of each moved
+module and of each name table, and the names that a module imports, are
+properties of the tree, and tools/conversion/static_checks.py holds them.
 """
 from __future__ import annotations
 
@@ -17,12 +16,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from tests.legacy_worktree import needs_legacy_worktree
-
-REPO =Path(__file__).resolve().parents[2]
-LEGACY_FOLDER = REPO / "custom_components" / "padspan_ha"
-ENGINE = LEGACY_FOLDER / "engine"
-PACKAGE = ENGINE / "padspan_engine"
+REPO = Path(__file__).resolve().parents[2]
+ENGINE = REPO / "custom_components" / "padspan_ha" / "engine"
 TABLES = REPO / "tools" / "conversion" / "tables"
 
 IMPORT_EACH = """
@@ -58,20 +53,9 @@ def test_a_fresh_interpreter_imports_each_moved_module_with_the_standard_library
     assert outside == [], f"an import of a moved module loads {outside}"
 
 
-def test_the_name_tables_moved_with_their_module_and_answer() -> None:
-    assert sorted(p.name for p in (PACKAGE / "data").iterdir()) == ["bt_companies.tsv", "bt_members.tsv", "mac_makers.bin"]
-    assert not (LEGACY_FOLDER / "data").exists()
+def test_the_name_tables_load_from_the_engine_package_and_answer() -> None:
     from padspan_engine import device_tables
     device_tables.load_tables()
     sizes = device_tables.table_sizes()
     assert all(count > 100 for count in sizes.values()), sizes
     assert "Apple" in (device_tables.company(0x004C) or "")
-
-
-@needs_legacy_worktree
-def test_the_inputs_inventory_is_current_with_the_module_table() -> None:
-    """A move changes a module's side in modules.json, and ha-inputs.json lists each module by that side. This file
-    runs at each move, so the inventory cannot stay behind the module table until the whole check list runs."""
-    run = subprocess.run([sys.executable, str(REPO / "tools" / "conversion" / "ha_inputs.py"), "--check", str(TABLES / "ha-inputs.json")],
-                         cwd=REPO, capture_output=True, text=True, check=False)
-    assert run.returncode == 0, run.stdout + run.stderr

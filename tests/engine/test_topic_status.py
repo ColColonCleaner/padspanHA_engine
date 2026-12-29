@@ -9,8 +9,6 @@ the panel repeated it at each poll. The cases run a real frame loop with the sto
 """
 from __future__ import annotations
 
-import json
-
 import pytest
 
 from padspan_engine import topics
@@ -19,7 +17,7 @@ from padspan_engine.contract import messages
 from padspan_engine.contract.frames import Kind
 from padspan_engine.coordinator import status_get
 from padspan_engine.storage import db, stored
-from tests.engine.test_process_streams import TABLE, Loop, _run
+from tests.engine.test_process_streams import Loop, _run
 
 MEMBER = messages.Subscribe(topic="status", client_class="desktop", role="member")
 ADMINISTRATOR = messages.Subscribe(topic="status", client_class="desktop", role="administrator")
@@ -40,8 +38,6 @@ def _entry(payload: dict) -> dict:
 
 
 def test_each_role_gets_the_holders_fields_as_the_legacy_read_gave_its_one_entry(database, tmp_path) -> None:
-    table = json.loads(TABLE.read_text(encoding="utf-8"))["topics"]["status"]
-
     async def steps(loop: Loop) -> None:
         await loop.init()
         engine = loop.process.engine
@@ -54,7 +50,6 @@ def test_each_role_gets_the_holders_fields_as_the_legacy_read_gave_its_one_entry
         (legacy,) = status_get(engine)["entries"]
         assert whole == {name: value for name, value in legacy.items() if value is not None}
         assert whole["status"] == "local_only" and whole["scan_interval"] == 30 and "last_error" not in whole
-        assert table["streams"]["each role"] == ["entries"] and table["access"] == "each role"
 
     _run(tmp_path, database, steps)
 

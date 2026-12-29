@@ -3,13 +3,12 @@
 # Licensed under the GNU General Public License v3.0
 """tools/parity/map_table.py derives the sides and the views of each parity row.
 
-The cases on the rule use made-up rows and tables. The last cases compare the
-committed map with the committed list and tables.
+Each case uses made-up rows and tables. tools/conversion/checks.json runs the
+tool's check of the committed map.
 """
 from __future__ import annotations
 
 import importlib.util
-import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -84,15 +83,3 @@ def test_a_row_with_no_side_is_a_fault_and_the_counts_sum_to_the_rows() -> None:
     assert faults == ["P0002: its files and its commands give no side"]
     assert table["counts"] == {"": 1, "engine": 1, "engine and client": 1}
     assert sum(table["counts"].values()) == len(rows)
-
-
-def test_the_committed_map_is_current() -> None:
-    assert mt.main(["--check", str(ROOT / "tools" / "parity" / "map.json")]) == 0
-
-
-def test_the_committed_map_has_a_side_for_each_row_of_the_list() -> None:
-    table = json.loads((ROOT / "tools" / "parity" / "map.json").read_text(encoding="utf-8"))
-    ids = {row["id"] for page in sorted((ROOT / "tools" / "parity" / "list").glob("*.json"))
-           for row in json.loads(page.read_text(encoding="utf-8"))}
-    assert set(table["rows"]) == ids
-    assert all(entry["sides"] for entry in table["rows"].values())

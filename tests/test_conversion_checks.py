@@ -5,7 +5,9 @@
 
 The workflow and a local run use the same list, tools/conversion/checks.json.
 A list that names a missing path runs nothing, so a moved test file cannot
-drop out of the checks without a failure.
+drop out of the checks without a failure. Each case runs the script on a
+made-up list. The part checks-list of tools/conversion/static_checks.py holds
+the committed list and the workflow.
 """
 from __future__ import annotations
 
@@ -22,32 +24,6 @@ def _load():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
-
-
-def test_the_list_names_a_phase_and_at_least_one_check() -> None:
-    checks = _load().load_checks()
-    assert isinstance(checks["phase"], int)
-    assert checks["checks"], "the phase in work has no check"
-    for check in checks["checks"]:
-        assert check["name"] and check["args"] and check["paths"], check
-
-
-def test_each_listed_path_exists_in_the_tree() -> None:
-    run_checks = _load()
-    assert run_checks.missing_paths(run_checks.load_checks()) == []
-
-
-def test_this_test_file_is_in_the_list() -> None:
-    paths = [p for check in _load().load_checks()["checks"] for p in check["paths"]]
-    assert "tests/test_conversion_checks.py" in paths
-
-
-def test_each_test_file_of_the_conversion_and_of_the_parity_tools_is_in_the_list() -> None:
-    """A test file that the list does not name runs in no whole run and in no workflow run."""
-    paths = {p for check in _load().load_checks()["checks"] for p in check["paths"]}
-    found = sorted(p.relative_to(ROOT).as_posix() for pattern in ("test_conversion_*.py", "test_parity_*.py")
-                   for p in (ROOT / "tests").glob(pattern))
-    assert found and [p for p in found if p not in paths] == []
 
 
 def test_a_command_is_the_interpreter_then_the_args_then_the_paths() -> None:
@@ -89,11 +65,6 @@ def test_a_failing_check_fails_the_run_and_a_passing_one_passes(tmp_path, capsys
     assert "PASS: phase 2, 1 checks, 0 failed" in capsys.readouterr().out
 
 
-def test_the_workflow_runs_the_same_command() -> None:
-    workflow = (ROOT / ".github" / "workflows" / "pytest.yml").read_text(encoding="utf-8")
-    assert "python tools/conversion/run_checks.py" in workflow
-
-
 def test_a_list_that_needs_the_legacy_worktree_runs_nothing_without_it(tmp_path, capsys) -> None:
     (tmp_path / "ok.py").write_text("raise SystemExit(0)\n", encoding="utf-8")
     listed = tmp_path / "checks.json"
@@ -106,11 +77,3 @@ def test_a_list_that_needs_the_legacy_worktree_runs_nothing_without_it(tmp_path,
     assert "no check ran" in out
     assert run_checks.main([], path=listed, root=tmp_path, worktree=tmp_path) == 0
     assert run_checks.main(["--list"], path=listed, root=tmp_path, worktree=None) == 0
-
-
-def test_the_phase_in_work_needs_the_legacy_worktree_and_the_workflow_makes_it() -> None:
-    run_checks = _load()
-    assert run_checks.load_checks().get("legacy_worktree") is True
-    workflow = (ROOT / ".github" / "workflows" / "pytest.yml").read_text(encoding="utf-8")
-    assert run_checks.legacy().HOW in workflow
-    assert "fetch-depth: 0" in workflow

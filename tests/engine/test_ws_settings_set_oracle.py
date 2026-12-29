@@ -209,14 +209,6 @@ def test_each_class_of_the_records_has_its_count() -> None:
     assert replayed == REPLAYED
 
 
-def test_each_effect_of_the_replayed_records_has_a_side() -> None:
-    """Each effect of a replayed record is of a kind that the docstring's table names."""
-    for r in records():
-        if kind(r) == "replayed":
-            for effect in r["effects"]:
-                side(effect)
-
-
 @pytest.fixture
 def engine_house(tmp_path):
     """An engine on its own database with the settings store, and the oracle's stand-ins for each other object."""

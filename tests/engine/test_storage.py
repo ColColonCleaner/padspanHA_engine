@@ -213,9 +213,27 @@ def test_the_originals_are_copied_once_compressed_and_stay_in_place(tmp_path, st
     assert not (data_dir / importer.PRE_IMPORT_FOLDER / "core.config.gz").exists()
 
 
-def test_the_generated_module_equals_the_design_tables() -> None:
+def test_the_tool_writes_the_engines_part_of_made_up_tables_and_its_check_finds_a_stale_module(tmp_path, monkeypatch) -> None:
     spec = importlib.util.spec_from_file_location("engine_tables", ROOT / "tools" / "conversion" / "engine_tables.py")
     tool = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tool)
-    assert tool.main(["--check"]) == 0
-    assert not (BRIDGE_SETTINGS & CHOICE_SETTINGS)
+    stores = [("lamps", "engine", "store"), ("hints", "engine", "helper"), ("notes", "bridge", "store"), ("old", "engine", "file")]
+    settings = [("glow", "engine", "choice"), ("count", "engine", "state"), ("port", "bridge", "choice")]
+    (tmp_path / "stores.json").write_text(json.dumps(
+        {"stores": [{"name": n, "owner": o, "kind": k, "form": "json_row"} for n, o, k in stores]}), encoding="utf-8")
+    (tmp_path / "settings.json").write_text(json.dumps(
+        {"settings": [{"key": n, "owner": o, "kind": k} for n, o, k in settings]}), encoding="utf-8")
+    module = tmp_path / "tables_generated.py"
+    monkeypatch.setattr(tool, "ROOT", tmp_path)
+    monkeypatch.setattr(tool, "TABLES", tmp_path)
+    monkeypatch.setattr(tool, "TARGET", module)
+    assert tool.main(["--check"]) == 1
+    assert tool.main([]) == 0
+    made: dict = {}
+    exec(module.read_text(encoding="utf-8"), made)
+    assert made["ENGINE_STORES"] == {"hints": "json_row", "lamps": "json_row"}
+    assert (made["BRIDGE_SETTINGS"], made["CHOICE_SETTINGS"]) == ({"port"}, {"glow"})
+    assert tool.main(["--check"]) == tool.main(["--check", str(module)]) == 0
+    stale = tmp_path / "stale.py"
+    stale.write_text(module.read_text(encoding="utf-8").replace("glow", "dim"), encoding="utf-8")
+    assert tool.main(["--check", str(stale)]) == 1

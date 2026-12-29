@@ -14,9 +14,7 @@ tests/engine/test_area_rename.py holds the cases of each store's own rename.
 """
 from __future__ import annotations
 
-import json
 import logging
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -245,14 +243,9 @@ async def test_the_command_refuses_names_that_are_no_rename(database, tmp_path, 
     assert engine.bridge.asked == [] and "Den" in dom[DATA_FABRIC].data["floors"]["ground"]["rooms"]
 
 
-def test_the_command_is_the_bridges_and_no_legacy_command() -> None:
-    """New. The name is in the table of the commands that the conversion adds, with the bridge as the sender, and the
-    table of the legacy commands does not hold it. The contract names the request that the rename makes."""
-    root = Path(__file__).resolve().parents[2]
-    added = {row["type"]: row for row in json.loads((root / "tools/conversion/tables/commands-added.json").read_text(encoding="utf-8"))["commands"]}
-    assert added[AR.RENAMED]["sender"] == "bridge" and set(added[AR.RENAMED]["fields"]) == {"old", "new"}
-    legacy = {row["type"] for row in json.loads((root / "tools/conversion/tables/commands.json").read_text(encoding="utf-8"))["commands"]}
-    assert AR.RENAMED not in legacy
+def test_the_contract_names_the_request_that_the_rename_makes() -> None:
+    """New. The engine's caller of the bridge refuses a request type that the contract does not name (bridge_calls.py),
+    and each case above gives the engine a stand-in for that caller."""
     assert AR.ALERTS_REQUEST in messages.BRIDGE_REQUESTS
 
 

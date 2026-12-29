@@ -4,8 +4,12 @@
 # Licensed under the GNU General Public License v3.0
 """Write the contract's schema and the client's types from the message classes (CONVERSION_PLAN.md, section 5).
 
-    python tools/contract/generate.py            write both files
-    python tools/contract/generate.py --check    change nothing; exit 1 if a file is out of date
+    python tools/contract/generate.py                    write both files
+    python tools/contract/generate.py --check            change nothing; exit 1 if a file is out of date
+    python tools/contract/generate.py --check FILE ...   the same, and exit 2 if a FILE is none of the two files
+
+The check always reads both files. A caller names them so that its own list
+shows which files the check covers.
 
 The message classes in padspan_engine/contract/messages.py are the one source.
 This tool writes two files from them:
@@ -138,14 +142,19 @@ def outputs() -> dict[Path, str]:
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--check", action="store_true", help="change nothing; exit 1 if a file is out of date")
+    parser.add_argument("--check", type=Path, nargs="*", metavar="FILE", help="change nothing; exit 1 if a file is out of date")
     args = parser.parse_args(argv)
+    check = args.check is not None
     stale = []
-    for path, text in outputs().items():
+    written = outputs()
+    for path in args.check or []:
+        if path.resolve() not in written:
+            parser.error(f"{path} is no file that this tool writes")
+    for path, text in written.items():
         current = path.read_text(encoding="utf-8") if path.exists() else None
         if current == text:
             continue
-        if args.check:
+        if check:
             stale.append(path)
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -153,7 +162,7 @@ def main(argv: list[str]) -> int:
             print(f"wrote {path.relative_to(ROOT).as_posix()}")
     for path in stale:
         print(f"FAIL: {path.relative_to(ROOT).as_posix()} is out of date. Run: python tools/contract/generate.py")
-    if args.check and not stale:
+    if check and not stale:
         print("PASS: the schema and the client's types equal the message classes")
     return 1 if stale else 0
 

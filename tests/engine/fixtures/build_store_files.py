@@ -8,11 +8,13 @@ made-up data, through a stand-in for Home Assistant's Store class. The clock is
 fixed, so a second run writes the same bytes.
 
     git worktree add --detach ../starting-commit 9c6fc55a6
-    python tests/engine/fixtures/build_store_files.py --worktree ../starting-commit
-    python tests/engine/fixtures/build_store_files.py --worktree ../starting-commit --check
+    python tests/engine/fixtures/build_store_files.py
+    python tests/engine/fixtures/build_store_files.py --check
 
 `--check` writes nothing. It exits 1 when a file in the output folder differs
-from what the legacy code writes now.
+from what the legacy code writes now. tools/conversion/checks.json runs it.
+`--worktree` names another checkout than the one that tools/conversion/legacy.py
+finds.
 
 Every name, address and identifier here is made up.
 """
@@ -21,6 +23,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import importlib
+import importlib.util
 import json
 import sys
 import time
@@ -69,6 +72,15 @@ class RecordingStore:
             if store._delayed is not None:
                 await store.async_save(store._delayed())
         cls.waiting.clear()
+
+
+def found_worktree() -> Path:
+    """The worktree of the starting commit, as each tool of the conversion finds it."""
+    script = Path(__file__).resolve().parents[3] / "tools" / "conversion" / "legacy.py"
+    spec = importlib.util.spec_from_file_location("conversion_legacy", script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.root()
 
 
 def load_legacy(worktree: Path) -> Callable[[str], Any]:
@@ -174,14 +186,15 @@ def file_bytes(document: dict[str, Any]) -> bytes:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--worktree", required=True, type=Path, help="a checkout of the starting commit")
+    parser.add_argument("--worktree", type=Path, help="a checkout of the starting commit")
     parser.add_argument("--out", type=Path, default=OUT)
     parser.add_argument("--check", action="store_true", help="compare with the files in --out, and write nothing")
     args = parser.parse_args(argv)
-    if not (args.worktree / "custom_components" / "padspan_ha" / "const.py").is_file():
-        print(f"{args.worktree} holds no legacy integration", file=sys.stderr)
+    worktree = args.worktree or found_worktree()
+    if not (worktree / "custom_components" / "padspan_ha" / "const.py").is_file():
+        print(f"{worktree} holds no legacy integration", file=sys.stderr)
         return 2
-    documents = asyncio.run(build(load_legacy(args.worktree.resolve())))
+    documents = asyncio.run(build(load_legacy(worktree.resolve())))
     differs = []
     for name, document in documents.items():
         path = args.out / name

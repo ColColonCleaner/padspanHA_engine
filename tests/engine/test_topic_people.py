@@ -12,7 +12,6 @@ topics share one screen's copy, so one poll makes one copy, and the copy stays w
 from __future__ import annotations
 
 import asyncio
-import json
 from types import SimpleNamespace
 
 import pytest
@@ -24,7 +23,7 @@ from padspan_engine.context import Engine
 from padspan_engine.contract import messages
 from padspan_engine.contract.frames import Kind
 from padspan_engine.storage import db, stored
-from tests.engine.test_process_streams import TABLE, Loop, _run
+from tests.engine.test_process_streams import Loop, _run
 from tests.engine.test_topic_devices import RECEIVER, _batch, _deltas, _raw, _with_no_null_field
 
 # The followed addresses as a person saved them, in lower case. The legacy read made the set in upper case.
@@ -175,16 +174,6 @@ def test_the_state_is_the_same_object_until_the_engine_makes_the_next_copy(datab
     assert second is not first and second == first
     topics.RELEASE["devices"](engine)
     assert topics.state(engine, "people", "member") == {} and SB.SCREEN_COPY not in engine.data[DOMAIN]
-
-
-def test_the_topic_is_in_the_table_with_the_access_rule_of_the_read_that_its_state_comes_from() -> None:
-    table = json.loads(TABLE.read_text(encoding="utf-8"))["topics"]
-    commands = json.loads((TABLE.parent / "commands.json").read_text(encoding="utf-8"))["commands"]
-    rule = next(row["admin"] for row in commands if row["type"] == "padspan_ha/live_snapshot")
-    row = table["people"]
-    assert "people" in topics.TOPICS and topics.SHARED_STATE["people"] == "devices"
-    assert row["reads"] == {} and row["from"]["padspan_ha/live_snapshot"]["access"] == rule == "never"
-    assert row["access"] == "each role" and row["side"] == "engine"
 
 
 # The shared copy: a real frame loop with streams of the three topics of the screen's copy.

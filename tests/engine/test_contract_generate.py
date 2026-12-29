@@ -94,8 +94,23 @@ def test_the_list_of_messages_holds_each_message_class_of_the_module() -> None:
     assert len(messages.MESSAGES) == len(set(messages.MESSAGES))
 
 
-def test_the_committed_schema_and_types_equal_the_message_classes() -> None:
-    assert gen.main(["--check"]) == 0
+def test_the_check_passes_on_written_files_names_a_stale_one_and_refuses_a_file_of_no_output(tmp_path, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(gen, "ROOT", tmp_path)
+    monkeypatch.setattr(gen, "SCHEMA", tmp_path / "schema.json")
+    monkeypatch.setattr(gen, "TYPES", tmp_path / "contract.ts")
+    assert gen.main(["--check"]) == 1
+    assert gen.main([]) == 0
+    assert gen.main(["--check", str(gen.SCHEMA), str(gen.TYPES)]) == 0
+    gen.TYPES.write_text("// stale\n", encoding="utf-8")
+    capsys.readouterr()
+    # A stale file fails the check also when the caller names the other file only.
+    assert gen.main(["--check", str(gen.SCHEMA)]) == 1
+    out = capsys.readouterr().out
+    assert "contract.ts is out of date" in out and "schema.json" not in out
+    assert gen.TYPES.read_text(encoding="utf-8") == "// stale\n"
+    with pytest.raises(SystemExit) as refused:
+        gen.main(["--check", str(tmp_path / "other.json")])
+    assert refused.value.code == 2
 
 
 def test_the_committed_schema_names_each_message_each_kind_and_the_frame() -> None:

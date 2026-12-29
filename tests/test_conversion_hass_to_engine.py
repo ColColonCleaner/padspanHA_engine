@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import ast
-import dataclasses
 import importlib.util
 import sys
 from pathlib import Path
@@ -14,6 +13,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "tools" / "conversion" / "hass_to_engine.py"
+ENGINE_DIR = ROOT / "custom_components" / "padspan_ha" / "engine"
 
 SOURCE = '''"""A module that takes hass."""
 from .const import DOMAIN
@@ -73,13 +73,20 @@ def test_a_read_that_the_engine_does_not_give_is_named_for_a_change_by_hand() ->
     _text, _changed, by_hand = tool.rename(SOURCE)
     assert by_hand == [(11, 'the text "hass" may name the attribute, which is `engine` now'),
                        (17, "engine.services is nothing that an Engine gives")]
-    context = (ROOT / "custom_components" / "padspan_ha" / "engine" / "padspan_engine" / "context.py").read_text(encoding="utf-8")
-    tree = ast.parse(context)
-    engine = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "Engine")
-    has = {n.name for n in engine.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
-    has |= {n.target.id for n in engine.body if isinstance(n, ast.AnnAssign)}
-    assert tool.GIVEN <= has, "the tool says that an Engine gives a name that it does not have"
-    assert dataclasses  # the Engine is a dataclass, and its fields are its annotated names
+
+
+def test_an_engine_gives_each_name_that_the_tool_leaves_as_it_is(tmp_path, monkeypatch) -> None:
+    monkeypatch.syspath_prepend(str(ENGINE_DIR))
+    from padspan_engine.context import Engine
+    from padspan_engine.storage import db
+    connection = db.open_database(tmp_path / db.DATABASE_NAME)
+    try:
+        engine = Engine(database=connection, data_dir=tmp_path)
+        # `loop` is a property that raises where no loop runs, so the class answers for it and for each method.
+        missing = {name for name in tool.GIVEN if name not in vars(engine) and not hasattr(type(engine), name)}
+    finally:
+        connection.close()
+    assert tool.GIVEN and missing == set(), "the tool says that an Engine gives a name that it does not have"
 
 
 TYPED = '''from homeassistant.core import HomeAssistant

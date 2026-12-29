@@ -3,24 +3,22 @@
 # Licensed under the GNU General Public License v3.0
 """tools/conversion/topic_table.py gives each legacy read that becomes live data its topic, and each role its fields.
 
-The cases on the rules use made-up handlers and a made-up design. The last
-cases hold the committed table against the design, the command table and the
-legacy handlers.
+Each case runs the rules on made-up handlers and a made-up design. The tool's
+own `--check` compares the committed table with the design, the command table
+and the legacy handlers, and the part topic-table of
+tools/conversion/static_checks.py holds the table against the command table and
+the engine's topics.
 """
 from __future__ import annotations
 
 import importlib.util
-import json
 import sys
 from pathlib import Path
 
 import pytest
 
-from tests.legacy_worktree import needs_legacy_worktree
-
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "tools" / "conversion" / "topic_table.py"
-TABLES = ROOT / "tools" / "conversion" / "tables"
 
 SOURCES = {
     "ws_a": '''
@@ -364,35 +362,3 @@ def test_a_read_with_no_handler_and_a_reply_with_an_open_part_show_in_the_table_
     reads = table["topics"]["things"]["reads"]
     assert reads["padspan_ha/a"]["open"] == ["view(hass)"] and reads["padspan_ha/b"]["open"] == ["no handler found"]
     assert table["counts"]["reads with an open reply"] == 2 and table["counts"]["topics"] == 1 and table["counts"]["reads"] == 2
-
-
-@needs_legacy_worktree
-def test_the_committed_table_is_current_and_the_design_has_no_fault() -> None:
-    assert tool.main(["--check", str(TABLES / "topics.json")]) == 0
-
-
-@pytest.fixture(scope="module")
-def committed() -> dict:
-    return json.loads((TABLES / "topics.json").read_text(encoding="utf-8"))
-
-
-def test_each_read_with_the_fate_topic_is_in_one_topic_and_each_topic_has_one_side(committed) -> None:
-    commands = json.loads((TABLES / "commands.json").read_text(encoding="utf-8"))["commands"]
-    wanted = sorted(row["type"] for row in commands if row.get("fate") == "topic")
-    placed = sorted(kind for topic in committed["topics"].values() for kind in topic["reads"])
-    assert placed == wanted and committed["faults"] == []
-    assert all(topic["side"] in ("engine", "bridge") and topic["holds"] for topic in committed["topics"].values())
-
-
-def test_the_plans_first_topics_are_in_the_table(committed) -> None:
-    for name in ("status", "devices", "maps", "calibration", "house3d", "settings"):
-        assert name in committed["topics"], name
-
-
-def test_no_members_stream_holds_a_field_of_a_read_that_needs_an_administrator(committed) -> None:
-    for name, topic in committed["topics"].items():
-        if topic["access"] != "a stream for each role":
-            continue
-        members = {f for read in topic["reads"].values() if read["access"] == "never" for f in read["fields"]
-                   if read.get("field_access", {}).get(f, "never") == "never"}
-        assert set(topic["streams"]["member"]) == members, name
