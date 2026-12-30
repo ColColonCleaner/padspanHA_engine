@@ -872,7 +872,7 @@ CREATE TABLE floor_barrier_door (
 -- no device.
 --
 -- A join of two devices moves the rows of the device that goes to the device that stays, and then deletes the device that
--- goes. The document `data-model.md` gives the steps. What a delete does is in part 21.
+-- goes. Part 4.5.3 of `docs/04_DATABASE.md` gives the steps. What a delete does is in part 21.
 CREATE TABLE device (
     -- The key of the row.
     id                                         INTEGER PRIMARY KEY AUTOINCREMENT,
