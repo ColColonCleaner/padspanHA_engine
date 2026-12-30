@@ -1,0 +1,185 @@
+# 9. The bridge
+
+The bridge is the part of PadSpan HA that runs inside Home Assistant. It is the only part that touches Home Assistant, and it computes no place. Its work on the event loop is short, because each integration of the home shares that loop.
+
+## 9.1 The care of the engine
+
+### 9.1.1 The start
+
+The setup of the integration ends before the engine is ready, so the engine never holds Home Assistant's start. The bridge starts the process ([3.1.1 The start](./03_ENGINE.md#3.1.1%20The%20start)), sends `INIT`, and then sends the facts from Home Assistant and the first batch.
+
+### 9.1.2 The watchdog
+
+- The engine sends a heartbeat each second. The first one has 60s, because a cold start loads numpy and checks the database.
+- After 5s of silence, the bridge ends the process and starts it again. It waits 1s before the first new start, and each further time doubles the wait, up to 60s.
+- After 5 failures in 10 minutes it stops, and a repair issue names the last lines of the engine's log.
+- An exit code that says that a new start cannot help is no reason for one: another engine holds the lock, or the database cannot be opened. The bridge raises a repair issue at once.
+
+### 9.1.3 The stop
+
+The bridge sends `SHUTDOWN` and waits 10s for the end. Then it asks the system to end the process, and after 5s more it forces it. The engine also ends when its input closes, so it never outlives Home Assistant.
+
+### 9.1.4 A short gap shows nothing
+
+While the engine starts again, each entity keeps its last state for up to 30s. A short restart then fires no automation. After that the entities are `unavailable`, and an action answers with a clear message.
+
+### 9.1.5 The log
+
+The engine writes its log to stderr. The bridge passes each line to Home Assistant's logger with its level, so a person finds one log.
+
+## 9.2 The Bluetooth feed
+
+### 9.2.1 The paths
+
+| Path | Home Assistant | What it gives |
+|---|---|---|
+| The general callback | Each version | Each new address, and each change of an advertisement |
+| The callback for one address | From 2026.10 | Each packet of that address from each receiver |
+| The list of a receiver | Each version | What the receiver holds, with the time at which it heard it |
+| MQTT | Each version, with the switch of a person | The messages of ESPresense and of Tasmota, which the engine reads |
+
+The bridge follows each address that it hears with a callback of its own, and it stops when the engine says that the address is gone. Before 2026.10, the list of each receiver is the feed. The engine takes the same batches in both cases.
+
+### 9.2.2 What the paths leave out
+
+- **Repeat readings of a passive receiver can be held back** since Home Assistant 2026.4. A Shelly is such a receiver. The remedy is a read of its list each 5s. Whether the callback for one address carries these readings is not proven on a real passive receiver ([12.6 What is not proven](./12_RELEASE_AND_UPGRADE.md#12.6%20What%20is%20not%20proven)).
+- **Some packets of Apple devices never reach the callback for one address.** The type of a device can be in such a packet. So the bridge reads each list slowly too, each 30s, for the type alone.
+- **A receiver keeps a device in its list after the device left.** Tasmota does so with its default settings. So a list is no proof that something is there now, and only the receiver's own time counts.
+- **An iBeacon needs its whole payload.** A receiver that cuts the data of the maker with the number `0x004C` makes one beacon look like several devices.
+
+### 9.2.3 The batch
+
+The bridge collects for 100ms and sends one batch, also an empty one. It drops the oldest readings of unknown addresses when the pipe is full, and it counts them. The callbacks do nothing but append to a list.
+
+### 9.2.4 The receivers
+
+- The area of a receiver is the area of its device in Home Assistant. The scanner of a Shelly is a device of its own there, apart from the Shelly. Without an area, it takes the Shelly's.
+- A receiver with no area gives no room. A phone beside it then lands in the room of the next receiver, which is wrong and not empty. So the screen names each receiver with no area before anything else.
+- The home's own Bluetooth adapter is a receiver like each other one, in the room of the machine.
+
+## 9.3 What Home Assistant sees
+
+The entities, events and actions are a promise. Automations of people hang on them, so a name, a unique id, an attribute or a field of an event changes only with a new major version and a note.
+
+### 9.3.1 Entities
+
+- **Only a device with a name gets entities.** A home hears thousands of unnamed ones.
+- **The bridge finds an entity by its unique id,** and never by its entity id, because a person can rename that. The unique id holds the `id` of the device in the database.
+- **An entity writes its state only when the state or an attribute changed.**
+- **An attribute that changes with each solve stays out of the recorder,** such as the level, the age, the confidence and the reason of a room. It stays on the entity for a template.
+- **The state of a tracker is the room's name exactly as Home Assistant writes the area,** because automations compare the text. `not_home` means unheard for the away time. `unknown` means that it has no room yet. These are three different answers.
+- **A distance is empty while the receiver does not hear the device.** A frozen number would be wrong.
+- **A new kind of entity appears at once** for each device when a person turns it on, with no reload.
+
+A person entity can still show `home` and no room, when it has another tracker such as GPS. Home Assistant prefers that one. The screen says so beside the person.
+
+### 9.3.2 Events
+
+- An event goes out for a named or followed device alone.
+- **The first solve after a start fires nothing.** The first room is no move, and a device that is there did not arrive.
+- **A limit never loses the last move.** Two changes of room of one device have at least 30s between their events. When a move was held back, one event at the end names the room where the device is then, and the room that the last event named.
+
+### 9.3.3 Actions
+
+An action of the engine has 5s for its answer, and an action that writes says what it did. An act that writes a whole house has a dry run as its default, which names each change and makes none.
+
+### 9.3.4 Assist
+
+Home Assistant answers a question for a person with the state of the person, which can come from GPS. So PadSpan has an intent of its own for the room. It matches a name that starts with the spoken one, and it says `probably` when the confidence is low.
+
+## 9.4 Who may do what
+
+- **The bridge decides, for each command and each topic.** The screen hides a button as a help, and that protects nothing. A wall screen is signed in as somebody, and each person who passes has the rights of that user.
+- **A command has one of three rules:** always for an administrator, for an administrator while `Enhanced security` is on, or for each user. A test names each command with its rule, and a command with no rule fails it.
+- **`Enhanced security` is on in a new install.** An upgraded home keeps what it had until an administrator chooses.
+- **Each user can switch a light and set a receiver's room.** The second one is open on purpose, because a wrong room is the most common fault, and the person in the room sees it.
+- **`Administrators only` hides the panels, and not the entities.** The text of the switch says so.
+
+### 9.4.1 What never reaches a browser
+
+A phone's key, the licence key, the sign-in data of a robot vacuum, and the token of an outside service. A phone's key lets its holder follow the phone anywhere. In a report for support, the bridge puts a number in its place, and one phone has the same number in the whole report.
+
+### 9.4.2 An image and a file
+
+- An image of a floorplan goes only to a signed-in user, by a link that ends. It never lies in a folder that Home Assistant serves with no sign-in, such as `www`.
+- An uploaded file has a limit on its size, and its type is checked by its content.
+- An archive with a path that leaves its folder is refused whole.
+
+## 9.5 Acts on real things
+
+### 9.5.1 For each act
+
+- **A person's hand wins.** A light that a person turned off stays off until each person left the room. A colour that a person chose stays until the light is turned on again. A robot vacuum that somebody else commanded is left alone for that clean.
+- **One act, one time.** A thing that happens each day, such as the morning message, is marked as done before it goes out. A restart then never does it two times.
+- **No reading is no `off`.** `unavailable` and `unknown` never end an alarm, never mean `dry` and never mean `closed`.
+- **A setting that the bridge takes over on another device** is kept with its old value, and the bridge gives it back at the end. The sync of a WLED light is such a setting.
+- **What the bridge makes in Home Assistant** is on a list: a script, a helper, an entry of Private BLE Device. The list is there to remove each one.
+
+### 9.5.2 Lights
+
+- A light goes on only when a person comes in. It goes off only in a room in which a tracked person was, so nobody without a tag sits in the dark.
+- The vote for a room takes 20s to 40s, which is too slow for a light. So the newest reading together with a motion sensor of that room is enough. A sensor alone turns on nothing.
+- A sensor for light that cannot be read counts as dark.
+- `Room off` never touches a lock, a cover, a thermostat or a plug, and a preset never holds a lock.
+
+### 9.5.3 Doors and locks
+
+- A tap never turns a lock, and an unlock asks first.
+- `All shades` never moves a garage door or a gate. A cover with no device class is known by its name or by its link to a door, so the bridge checks both.
+- The code of an alarm panel is passed on and never stored. A refusal shows in Home Assistant's own words.
+
+### 9.5.4 Alarms
+
+- **An alarm holds** until a person resets it, or for 2 days. A short burst of wet is a real leak.
+- **Rain is no leak.** Some weather integrations report rain with the device class `moisture`, which a leak sensor has too. The bridge has a list of them, and an administrator can move each sensor in both directions.
+- One message goes out when the alarm starts and one when it ends, however often the sensor changes.
+- An alarm depends on this integration. The screen says that an automation of Home Assistant on the sensor itself is the safer way.
+- An alarm and the unlock of a door never depend on a licence.
+
+### 9.5.5 Messages
+
+- The bridge sends only to a target that somebody picked, or to the one that the screen named for `Auto-detect`. It never takes another one when that one fails.
+- A link in a message names a thing by its `id`, because the message leaves the home. A Bluetooth address never goes into it.
+- When Home Assistant refuses a message with a link, the bridge sends it again without the link.
+- An announcement goes only to a speaker that can give the music back, or to one that is silent.
+- **Home Assistant's recorder keeps the words of each message** as long as its events, which is 10 days by default. PadSpan cannot prevent that, and the screen says so.
+- Each user has a limit, because each person at a wall screen can send.
+
+### 9.5.6 Robot vacuums
+
+- **The map can change.** A robot can lose its map and make a new one that lies turned. Before each use the bridge checks that the map is still the one that was lined up. A map that the robot did not save is never lined up.
+- **A room is its number and its name.** When one of them does not fit, the whole clean is refused, and never a part of it. Home Assistant leaves such a room out with no word.
+- **An order that the robot took is no start.** The bridge looks after a minute whether it cleans.
+- **A robot that the bridge paused never stays paused:** the bridge lets it go on before an unload, before Home Assistant stops, and at a low battery.
+- **A run starts on the charging dock with 40% or more,** and it ends below 20%.
+- **A place through a maker's cloud is old when it arrives.** An arrival counts only with a new sample.
+- **Some robots clean a small square at each stop, and some speak aloud at the volume 0.** A person learns that before the first run, and says yes to it.
+
+## 9.6 The network
+
+- The bridge makes each call to the outside, and the engine makes none. The list of calls is in the documents for the user, with what each one sends and how to turn it off.
+- A daily check starts at a random time after the start, so not each home asks at one moment.
+- The report on use is off until an administrator turns it on and saw its content. Before each send, the bridge checks each value. When one looks like an address, a key or an entity id, it sends nothing.
+- No read by an AI starts by itself, because it costs money, and a floorplan carries what is printed on it. A result never changes the calibration or a barrier.
+
+## 9.7 The config flow and the repairs
+
+- **The config flow imports as little as it can.** An import error in any module of the integration shows as `Config flow could not be loaded`, with no cause.
+- **There is one entry.** It holds no setting that the database holds.
+- **A repair issue** exists for: an engine that does not stay up, a database that failed its check, an import that stopped, a write that did not arrive, a disk with little space, a network share, and files of two versions. Each one names the cause and the next step, and it goes away by itself when the cause does.
+
+## 9.8 Two versions at one time
+
+An update puts new files on the disk while the old code runs, and a browser can hold an old client. The bridge serves the topic `build` also with no engine. It holds three numbers: the version on the disk, the version that runs, and the client's build.
+
+| The difference | What the screen says |
+|---|---|
+| The disk is newer than what runs | Restart Home Assistant |
+| The bridge is newer than the client | Reload this page. A wall screen does it by itself when nobody touched it for two minutes |
+| The bridge and the engine speak two contract versions | The files are not from one version. Install it again |
+
+Two copies of the integration in `custom_components` also cause this, and the message names that case.
+
+## 9.9 Next to Bermuda
+
+Bermuda reads the same receivers at the same time, and both work. The bridge never writes to Bermuda's devices and entities, and a test holds that. Its devices can show up a second time, so a switch leaves them out.
