@@ -1,42 +1,7 @@
-# Pinned test dependencies for the PadSpan HA unit suite.
-#
-# The suite stubs the entire `homeassistant` package tree (tests/conftest.py),
-# so Home Assistant itself is NOT required.  Only pytest + the third-party
-# libraries the tested modules import directly are needed.
+# The packages that the tests and the checks need. The tests need no Home Assistant.
 pytest==9.2.0
-pytest-asyncio==1.5.0
-# Runs the generated Bright tree's copy of the suite on every core
-# (scripts/bright_build.run_suite, which falls back to one process without it).
-pytest-xdist==3.9.0
-voluptuous==0.16.0
-# The IRK resolver's AES path (private_ble_resolver._address_matches_irk).
-# It imports cryptography inside a try/except ImportError and returns False on
-# failure, so without this the IRK and telemetry tests fail as "key does not
-# match" rather than as a missing library.
-cryptography==51.0.1
-# URL building in ws_wled.py (_url — IPv6 hosts, safe paths). Home Assistant
-# always ships it (aiohttp depends on it); the stubbed suite needs it pinned.
-yarl==1.25.1
-# The config-flow translation test reads services.yaml (Home Assistant ships PyYAML).
-pyyaml==6.0.5
-# The stairs-from-plans command (ws_house3d_stairs.py) reads and shrinks each
-# placed plan with Pillow, which Home Assistant always ships; the stubbed suite
-# needs it pinned (tests/test_house3d_stairs.py).
-pillow==13.0.0
-# dwell_analytics.py buckets days with zoneinfo.ZoneInfo. Windows has no system
-# time-zone database, so without this even ZoneInfo("UTC") raises and every
-# tests/test_dwell_analytics.py test fails there (Linux CI reads /usr/share/zoneinfo).
-tzdata==2026.6
-# The linter of the Python. The table [tool.ruff.lint] of pyproject.toml names each rule, and
-# tools/conversion/run_checks.py runs the linter with it.
-ruff==0.17.8
-# The fingerprint match and its accuracy check (calibration_store.fp_distances, T0389). Home Assistant ships
-# numpy (its package constraints pin it), and manifest.json declares it for the integration.
-numpy==2.5.4
-# The engine's payload codec (padspan_engine/codec.py) uses orjson where it is present, as it is in every Home
-# Assistant, and the standard library's json where it is not. Home Assistant core pins this version. With it, the
-# engine's tests run the library that Home Assistant runs, and tests/engine/test_codec.py runs each case with both.
+# Home Assistant ships orjson, and the engine's payload codec uses it where it is present. With it here,
+# tests/engine/test_codec.py runs each case with both libraries.
 orjson==3.13.0
-# tools/robot_shape_check.py reads Home Assistant over its websocket with it;
-# tests/test_robot_shape_check.py runs it against a local websockets server.
-websockets==17.4
+# The linter. The table [tool.ruff.lint] of pyproject.toml names each rule.
+ruff==0.17.8

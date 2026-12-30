@@ -1,48 +1,32 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""The engine's process serves a stream of a topic as frames (process.py, streams.py, topics.py)."""
+"""The engine's process serves commands and the streams of a topic as frames, on made-up commands and topics
+(process.py, streams.py, command_registry.py)."""
 from __future__ import annotations
 
 import asyncio
 import io
-import json
 import queue
-from pathlib import Path
 
-import pytest
-
-from padspan_engine import codec, topics
-from padspan_engine.const import DATA_CAPTURE, DATA_LOST_AND_FOUND, DATA_MAPS, DATA_MOVEMENT, DOMAIN
-from padspan_engine.contract import CONTRACT_VERSION, frames, messages
+from padspan_engine import codec
+from padspan_engine.command_registry import CommandError, CommandRegistry, field_of
+from padspan_engine.contract import frames, messages
 from padspan_engine.contract.frames import Frame, Kind
 from padspan_engine.process import EXIT_OK, EngineProcess
-from padspan_engine.storage import db, stored
 
 WAIT_S = 20.0
 SCALE = 0.1                         # a desktop window of 25ms and a wall window of 100ms
-TABLE = Path(__file__).resolve().parents[2] / "tools" / "conversion" / "tables" / "topics.json"
-KEYS = "ble:02:00:00:5A:5A:41"
 STREAM_KINDS = (Kind.SNAPSHOT, Kind.DELTA, Kind.RESYNC)
 
 
-@pytest.fixture
-def database(tmp_path):
-    connection = db.open_database(tmp_path / "data" / db.DATABASE_NAME)
-    yield connection
-    stored.Store.waiting.clear()
-    connection.close()
-
-
 class Loop:
-    """A real frame loop with short windows, the frames that a test puts in, and the stream frames that came out."""
+    """A real frame loop with short windows, the frames that a test puts in, and the frames that came out."""
 
-    def __init__(self, tmp_path: Path, database) -> None:
+    def __init__(self, topics=None, commands: CommandRegistry | None = None) -> None:
         self.pieces: queue.Queue = queue.Queue()
         self.sink = io.BytesIO()
-        self.tmp_path = tmp_path
-        self.process = EngineProcess(self.pieces.get, self.sink, heartbeat_s=60.0, database=database, data_dir=tmp_path / "data",
-                                     window_scale=SCALE)
+        self.process = EngineProcess(self.pieces.get, self.sink, heartbeat_s=60.0, topics=topics, commands=commands, window_scale=SCALE)
 
     def put(self, kind: int, message=None, stream: int = 0) -> None:
         payload = codec.dumps(messages.to_dict(message)) if message is not None else b""
@@ -50,16 +34,14 @@ class Loop:
 
     def sent(self, stream: int | None = None) -> list[tuple[str, int, int, dict]]:
         """Each stream frame so far, as its kind's name, its stream, its seq and its decoded payload."""
-        found = []
-        for frame in frames.Decoder().feed(self.sink.getvalue()):
-            if frame.kind in STREAM_KINDS and (stream is None or frame.stream == stream):
-                found.append((Kind(frame.kind).name, frame.stream, frame.seq, codec.loads(frame.payload)))
-        return found
+        return [(Kind(frame.kind).name, frame.stream, frame.seq, codec.loads(frame.payload))
+                for frame in frames.Decoder().feed(self.sink.getvalue())
+                if frame.kind in STREAM_KINDS and (stream is None or frame.stream == stream)]
 
-    def replies(self, stream: int) -> list[dict]:
-        """Each reply so far to the command frame of one stream number, as its decoded payload."""
-        return [codec.loads(frame.payload) for frame in frames.Decoder().feed(self.sink.getvalue())
-                if frame.kind == Kind.REPLY and frame.stream == stream]
+    def replies(self) -> dict[int, messages.Reply]:
+        """Each reply so far by its request number."""
+        return {frame.stream: messages.from_dict(messages.Reply, codec.loads(frame.payload))
+                for frame in frames.Decoder().feed(self.sink.getvalue()) if frame.kind == Kind.REPLY}
 
     async def until(self, what):
         for _ in range(int(WAIT_S / 0.02)):
@@ -69,192 +51,216 @@ class Loop:
             await asyncio.sleep(0.02)
         raise AssertionError("the process did not get there in time")
 
-    async def init(self) -> None:
-        (self.tmp_path / "config" / ".storage").mkdir(parents=True, exist_ok=True)
-        self.put(Kind.INIT, messages.Init(config_dir=str(self.tmp_path / "config"), data_dir=str(self.tmp_path / "data"),
-                                          contract_version=CONTRACT_VERSION))
-        await self.until(lambda: self.process.started is not None)
 
-
-def _run(tmp_path: Path, database, steps) -> Loop:
+def _run(loop_of, steps, after=None) -> Loop:
+    """Runs the steps against a real frame loop. `after` looks at the process once it stopped, before the test's own loop ends:
+    that loop cancels each task that is left, so a later look cannot tell who ended a task."""
     async def run() -> Loop:
-        loop = Loop(tmp_path, database)
+        loop = loop_of()
         running = asyncio.create_task(loop.process.run())
         try:
             await steps(loop)
         finally:
             loop.pieces.put(b"")                                    # the end of stdin
             assert await asyncio.wait_for(running, WAIT_S) == EXIT_OK
+        if after is not None:
+            after(loop)
         return loop
 
     return asyncio.run(run())
 
 
-def test_the_topic_capture_is_for_an_administrator_and_holds_the_status_and_each_session(database, tmp_path) -> None:
-    table = json.loads(TABLE.read_text(encoding="utf-8"))["topics"]["capture"]
+def test_a_subscribe_gets_the_snapshot_and_each_window_with_a_change_gets_one_delta() -> None:
+    tags = {}
+    subscribe = messages.Subscribe(topic="tags", client_class="desktop", role="member")
 
     async def steps(loop: Loop) -> None:
-        await loop.init()
-        engine = loop.process.engine
-        capture = engine.data[DOMAIN][DATA_CAPTURE]
-        # A frame is no proof of the role: the engine refuses a member, as the bridge does before it.
-        with pytest.raises(PermissionError):
-            topics.state(engine, "capture", "member")
-        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="capture", role="member"), stream=1)
-        refused = await loop.until(lambda: loop.sent(1))
-        assert [(kind, payload["reason"]) for kind, _s, _q, payload in refused] == [("RESYNC", "not_allowed")] and loop.process.streams == {}
-
-        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="capture", role="administrator"), stream=2)
-        first = (await loop.until(lambda: loop.sent(2)))[0]
-        status = first[3]["entities"]["status"]
-        assert first[0] == "SNAPSHOT" and list(first[3]["entities"]) == ["status"]
-        assert (status["recording"], status["enabled"], status["session_id"]) == (False, False, "")
-        # The entity `status` and the sessions hold the fields that the topic table gives the stream.
-        assert set(status) | {"sessions"} == set(table["streams"]["administrator"])
-
-        session = capture.start_session({"t": "hdr", "sv": 1, "ver": "test", "dm": "sample", "poll_s": 5.0, "vw": 2, "vt": 2},
-                                        minutes=5, sources=["example_receiver"], source_to_area={"example_receiver": "Office"},
-                                        source_to_floor={"example_receiver": "main"})
-        recording = (await loop.until(lambda: len(loop.sent(2)) == 2 and loop.sent(2)))[1]
-        changed = recording[3]["upserts"]["status"]
-        assert recording[0] == "DELTA" and (changed["recording"], changed["session_id"]) == (True, session)
-        assert "enabled" not in changed, "a field that did not change is in the delta"
-        await capture.async_stop("manual")
-        await loop.until(lambda: any(f"session:{session}" in payload.get("upserts", {}) for _k, _s, _q, payload in loop.sent(2)))
-        stopped = loop.sent(2)[-1][3]["upserts"]
-        assert stopped["status"]["recording"] is False and stopped[f"session:{session}"]["stop_reason"] == "manual"
-
-    _run(tmp_path, database, steps)
-
-
-def test_a_subscribe_gets_the_snapshot_and_each_window_with_a_change_gets_one_delta(database, tmp_path) -> None:
-    subscribe = messages.Subscribe(topic="lost_and_found", client_class="desktop", role="member")
-
-    async def steps(loop: Loop) -> None:
-        # Before the engine's start, the engine has no store to read.
+        epoch = loop.process.epoch
         loop.put(Kind.SUBSCRIBE, subscribe, stream=7)
-        early = await loop.until(lambda: loop.sent(7))
-        assert early == [("RESYNC", 7, 0, {"reason": "not_ready", "epoch": loop.process.epoch, "event": "resync"})]
-        await loop.init()
-        loop.put(Kind.SUBSCRIBE, subscribe, stream=7)
-        first = (await loop.until(lambda: len(loop.sent(7)) == 2 and loop.sent(7)))[1]
+        first = (await loop.until(lambda: loop.sent(7)))[0]
         # The frame's header carries the stream's number and the seq, and the payload carries the seq too.
-        assert first == ("SNAPSHOT", 7, 0, {"seq": 0, "epoch": loop.process.epoch, "entities": {}, "event": "snapshot"})
-
-        records = loop.process.engine.data[DOMAIN][DATA_LOST_AND_FOUND].records
-        records[KEYS] = {"room": "Hall", "ts": 1_790_000_000.0, "label": "Example keys"}
+        assert first == ("SNAPSHOT", 7, 0, {"seq": 0, "epoch": epoch, "entities": {}, "event": "snapshot"})
+        tags["1"] = {"room": "Hall", "name": "Example keys"}
+        delta = (await loop.until(lambda: len(loop.sent(7)) == 2 and loop.sent(7)))[1]
+        assert delta == ("DELTA", 7, 1, {"seq": 1, "epoch": epoch, "removals": [], "event": "delta",
+                                         "upserts": {"1": {"room": "Hall", "name": "Example keys"}}})
+        # A change that the topic makes in place: the delta holds the changed field alone.
+        tags["1"]["room"] = "Kitchen"
         delta = (await loop.until(lambda: len(loop.sent(7)) == 3 and loop.sent(7)))[2]
-        assert delta == ("DELTA", 7, 1, {"seq": 1, "epoch": loop.process.epoch, "removals": [], "event": "delta",
-                                         "upserts": {KEYS: {"room": "Hall", "ts": 1_790_000_000.0, "label": "Example keys"}}})
-        # A change that the store makes in place: the delta holds the changed field alone.
-        records[KEYS]["room"] = "Kitchen"
-        delta = (await loop.until(lambda: len(loop.sent(7)) == 4 and loop.sent(7)))[3]
-        assert (delta[0], delta[2], delta[3]["upserts"]) == ("DELTA", 2, {KEYS: {"room": "Kitchen"}})
+        assert (delta[0], delta[2], delta[3]["upserts"]) == ("DELTA", 2, {"1": {"room": "Kitchen"}})
         # Ten windows with no change send nothing.
         await asyncio.sleep(0.25 * SCALE * 10)
-        assert len(loop.sent(7)) == 4
+        assert len(loop.sent(7)) == 3
 
         # A later client of the open stream gets the whole state at the stream's seq.
         loop.put(Kind.SUBSCRIBE, subscribe, stream=7)
-        whole = (await loop.until(lambda: len(loop.sent(7)) == 5 and loop.sent(7)))[4]
-        assert (whole[0], whole[2]) == ("SNAPSHOT", 2)
-        assert whole[3]["entities"] == {KEYS: {"room": "Kitchen", "ts": 1_790_000_000.0, "label": "Example keys"}}
-        # A client that comes back with its last seq gets the delta that it missed, with the same bytes' content.
-        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="lost_and_found", role="member", since_seq=1, epoch=loop.process.epoch),
-                 stream=7)
-        missed = (await loop.until(lambda: len(loop.sent(7)) == 6 and loop.sent(7)))[5]
-        assert missed == delta
+        whole = (await loop.until(lambda: len(loop.sent(7)) == 4 and loop.sent(7)))[3]
+        assert (whole[0], whole[2], whole[3]["entities"]) == ("SNAPSHOT", 2, {"1": {"room": "Kitchen", "name": "Example keys"}})
+        # A client that comes back with its last seq gets the delta that it missed.
+        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="tags", since_seq=1, epoch=epoch), stream=7)
+        assert (await loop.until(lambda: len(loop.sent(7)) == 5 and loop.sent(7)))[4] == delta
         # A client of another engine start takes a new snapshot.
-        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="lost_and_found", role="member", since_seq=1, epoch=loop.process.epoch - 1),
-                 stream=7)
-        other = (await loop.until(lambda: len(loop.sent(7)) == 7 and loop.sent(7)))[6]
+        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="tags", since_seq=1, epoch=epoch - 1), stream=7)
+        other = (await loop.until(lambda: len(loop.sent(7)) == 6 and loop.sent(7)))[5]
         assert (other[0], other[3]["reason"]) == ("RESYNC", "epoch")
-        assert loop.process.info()["streams"] == {"7": {"topic": "lost_and_found", "client_class": "desktop", "role": "member",
-                                                        "seq": 2}}
+        assert loop.process.info()["streams"] == {"7": {"topic": "tags", "client_class": "desktop", "role": "member", "seq": 2}}
 
         # After the unsubscribe, a change sends no frame, and the number is free.
         loop.put(Kind.UNSUBSCRIBE, stream=7)
         await loop.until(lambda: 7 not in loop.process.streams)
-        records[KEYS]["room"] = "Den"
+        tags["1"]["room"] = "Den"
         await asyncio.sleep(0.25 * SCALE * 10)
-        assert len(loop.sent(7)) == 7 and loop.process.info()["streams"] == {}
+        assert len(loop.sent(7)) == 6 and loop.process.info()["streams"] == {}
 
-    loop = _run(tmp_path, database, steps)
-    assert loop.process._window_tasks == {}, "a window's task outlived the process"
+    def after(_loop: Loop) -> None:
+        left = [task.get_name() for task in asyncio.all_tasks() if task.get_name().startswith("padspan-engine-")]
+        assert left == [], "a window's task outlived the process"
 
-
-def test_a_subscribe_that_the_engine_cannot_serve_gets_a_resync_with_its_reason(database, tmp_path) -> None:
-    async def steps(loop: Loop) -> None:
-        await loop.init()
-        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="no such topic"), stream=1)
-        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="alerts"), stream=2)              # a topic that the bridge serves
-        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="maps", client_class="phone"), stream=3)
-        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="maps", role="guest"), stream=4)
-        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="maps"), stream=0)                # the number of no stream
-        loop.pieces.put(frames.encode(Frame(Kind.SUBSCRIBE, 5, 0, b"{not json")))
-        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="maps"), stream=6)
-        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="lost_and_found"), stream=6)      # another topic on the same number
-        # A client that is ahead of the stream, with the right epoch.
-        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="maps", since_seq=9, epoch=loop.process.epoch), stream=6)
-        sent = await loop.until(lambda: len(loop.sent()) == 9 and loop.sent())
-        assert [(kind, stream, payload.get("reason")) for kind, stream, _seq, payload in sent] == [
-            ("RESYNC", 1, "unknown_topic"), ("RESYNC", 2, "unknown_topic"), ("RESYNC", 3, "bad_request"), ("RESYNC", 4, "bad_request"),
-            ("RESYNC", 0, "bad_request"), ("RESYNC", 5, "bad_request"), ("SNAPSHOT", 6, None), ("RESYNC", 6, "bad_request"),
-            ("RESYNC", 6, "behind")]
-        assert set(reason for _k, _s, reason in [(k, s, p.get("reason")) for k, s, _q, p in sent] if reason) <= set(messages.RESYNC_REASONS)
-        assert sorted(loop.process.streams) == [6]
-
-    _run(tmp_path, database, steps)
+    _run(lambda: Loop({"tags": lambda _role, _params: tags}), steps, after)
 
 
-def test_the_topic_movement_is_one_stream_for_each_device_with_that_devices_last_60_room_changes(database, tmp_path) -> None:
-    other = "ble:02:00:00:5A:5A:42"
+def test_a_topic_with_a_parameter_has_a_stream_for_each_value_and_each_class_has_its_window() -> None:
+    walks = {"1": {"100.0": {"to": "Den"}}, "2": {}}
 
     async def steps(loop: Loop) -> None:
-        await loop.init()
-        engine = loop.process.engine
-        movement = engine.data[DOMAIN][DATA_MOVEMENT]
-        # 70 changes of one device and 2 of another, with made-up times. Two changes of the first share one time.
-        movement.entries = [{"device": KEYS, "label": "Example keys", "from": "Hall", "to": "Den", "ts": 1000.0 + min(n, 68)}
-                            for n in range(70)]
-        movement.entries += [{"device": other, "label": "Example tag", "from": "Den", "to": "Hall", "ts": 5000.0 + n} for n in range(2)]
-        found = topics.state(engine, "movement", "member", {"device": KEYS})
-        assert len(found) == topics.MOVEMENT_LIMIT == 60
-        assert list(found)[0] == "1010.0" and list(found)[-2:] == ["1068.0", "1068.0#2"]
-        assert all(entry["device"] == KEYS for entry in found.values())
-        assert topics.state(engine, "movement", "member", {}) == {} and topics.state(engine, "movement", "member", {"device": "none"}) == {}
-        # The parameter is part of the stream: each device has its own stream and its own seq.
-        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="movement", params={"device": KEYS}), stream=1)
-        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="movement", params={"device": other}), stream=2)
-        first = await loop.until(lambda: len(loop.sent()) == 2 and loop.sent())
-        assert [(kind, stream, len(payload["entities"])) for kind, stream, _seq, payload in first] == [("SNAPSHOT", 1, 60), ("SNAPSHOT", 2, 2)]
-        movement.entries.append({"device": other, "label": "Example tag", "from": "Hall", "to": "Loft", "ts": 6000.0})
-        await loop.until(lambda: len(loop.sent()) == 3)
-        kind, stream, seq, payload = loop.sent()[2]
-        assert (kind, stream, seq, list(payload["upserts"])) == ("DELTA", 2, 1, ["6000.0"]) and payload["upserts"]["6000.0"]["to"] == "Loft"
-        # A subscribe on the first stream's number with another device does not fit that stream.
-        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="movement", params={"device": other}), stream=1)
-        await loop.until(lambda: len(loop.sent()) == 4)
-        assert (loop.sent()[3][0], loop.sent()[3][3]["reason"]) == ("RESYNC", "bad_request")
-
-    _run(tmp_path, database, steps)
-
-
-def test_the_topic_maps_gives_each_map_under_its_id_and_a_wall_stream_gets_its_delta_too(database, tmp_path) -> None:
-    async def steps(loop: Loop) -> None:
-        await loop.init()
-        maps = loop.process.engine.data[DOMAIN][DATA_MAPS]
-        maps.data = {"maps": [{"id": "m1", "name": "Example plan", "floor_id": "main", "receivers": []}, {"name": "no id"}]}
-        assert topics.state(loop.process.engine, "maps", "member") == {"m1": maps.data["maps"][0]}
-        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="maps", client_class="desktop"), stream=1)
-        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="maps", client_class="wall"), stream=2)
+        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="walk", params={"device": "1"}), stream=1)
+        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="walk", params={"device": "2"}, client_class="wall"), stream=2)
         await loop.until(lambda: len(loop.sent()) == 2)
-        assert [(kind, payload["entities"]["m1"]["name"]) for kind, _s, _q, payload in loop.sent()] == [
-            ("SNAPSHOT", "Example plan"), ("SNAPSHOT", "Example plan")]
-        maps.data["maps"][0]["receivers"].append({"id": "rx_hall"})
-        await loop.until(lambda: len(loop.sent()) == 4)
-        for number in (1, 2):
-            kind, _stream, seq, payload = loop.sent(number)[1]
-            assert (kind, seq, payload["upserts"]) == ("DELTA", 1, {"m1": {"receivers": [{"id": "rx_hall"}]}})
+        assert [(kind, stream, payload["entities"]) for kind, stream, _seq, payload in loop.sent()] == [
+            ("SNAPSHOT", 1, walks["1"]), ("SNAPSHOT", 2, {})]
+        walks["2"]["200.0"] = {"to": "Hall"}
+        await loop.until(lambda: len(loop.sent()) == 3)
+        assert loop.sent()[2][:3] == ("DELTA", 2, 1) and loop.sent()[2][3]["upserts"] == {"200.0": {"to": "Hall"}}
+        # A subscribe on the first stream's number with another device does not fit that stream.
+        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="walk", params={"device": "2"}), stream=1)
+        await loop.until(lambda: len(loop.sent(1)) == 2)
+        assert (loop.sent(1)[1][0], loop.sent(1)[1][3]["reason"]) == ("RESYNC", "bad_request")
 
-    _run(tmp_path, database, steps)
+    _run(lambda: Loop({"walk": lambda _role, params: walks[params["device"]]}), steps)
+
+
+def test_a_subscribe_that_the_engine_cannot_serve_gets_a_resync_with_its_reason() -> None:
+    def secrets(role: str, _params: dict) -> dict:
+        if role != "administrator":
+            raise PermissionError(role)
+        return {}
+
+    def broken(_role: str, _params: dict) -> dict:
+        raise RuntimeError("no state now")
+
+    async def steps(loop: Loop) -> None:
+        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="no such topic"), stream=1)
+        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="secrets"), stream=2)
+        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="tags", client_class="phone"), stream=3)
+        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="tags", role="guest"), stream=4)
+        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="tags"), stream=0)                # the number of no stream
+        loop.pieces.put(frames.encode(Frame(Kind.SUBSCRIBE, 5, 0, b"{not json")))
+        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="broken"), stream=6)
+        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="tags"), stream=7)
+        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="secrets"), stream=7)             # another topic on the same number
+        # A client that is ahead of the stream, with the right epoch.
+        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="tags", since_seq=9, epoch=loop.process.epoch), stream=7)
+        sent = await loop.until(lambda: len(loop.sent()) == 10 and loop.sent())
+        reasons = [(kind, stream, payload.get("reason")) for kind, stream, _seq, payload in sent]
+        assert reasons == [
+            ("RESYNC", 1, "unknown_topic"), ("RESYNC", 2, "not_allowed"), ("RESYNC", 3, "bad_request"), ("RESYNC", 4, "bad_request"),
+            ("RESYNC", 0, "bad_request"), ("RESYNC", 5, "bad_request"), ("RESYNC", 6, "not_ready"), ("SNAPSHOT", 7, None),
+            ("RESYNC", 7, "bad_request"), ("RESYNC", 7, "behind")]
+        assert {reason for _kind, _stream, reason in reasons if reason} <= set(messages.RESYNC_REASONS)
+        assert sorted(loop.process.streams) == [7] and loop.process.counts["stream_faults"] == 1
+
+    _run(lambda: Loop({"tags": lambda _role, _params: {}, "secrets": secrets, "broken": broken}), steps)
+
+
+def test_a_topic_that_fails_in_a_window_costs_no_other_stream_its_delta() -> None:
+    tags, faulty = {}, [False]
+
+    def sometimes(_role: str, _params: dict) -> dict:
+        if faulty[0]:
+            raise RuntimeError("no state now")
+        return {"1": {"on": True}}
+
+    async def steps(loop: Loop) -> None:
+        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="sometimes"), stream=1)
+        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="tags"), stream=2)
+        await loop.until(lambda: len(loop.sent()) == 2)
+        faulty[0] = True
+        await loop.until(lambda: loop.process.counts["stream_faults"] >= 1)
+        tags["1"] = {"room": "Hall"}
+        assert (await loop.until(lambda: len(loop.sent(2)) == 2 and loop.sent(2)))[1][3]["upserts"] == tags
+        # The stream of the topic that failed is open still, with the state that its clients hold.
+        assert len(loop.sent(1)) == 1 and sorted(loop.process.streams) == [1, 2]
+
+    _run(lambda: Loop({"tags": lambda _role, _params: tags, "sometimes": sometimes}), steps)
+
+
+def test_a_command_runs_as_a_task_and_each_way_to_end_it_gives_its_reply() -> None:
+    gate = asyncio.Event()
+
+    async def slow(_data):
+        await gate.wait()
+        return {"slow": True}
+
+    async def double(data):
+        return {"twice": 2 * field_of(data, "number", int)}
+
+    async def refuse(data):
+        raise CommandError("not_found", f"{data['room']} is no room.", translation_key="room_not_found",
+                           translation_placeholders={"room": data["room"]})
+
+    async def fail(_data):
+        raise RuntimeError("a fault")
+
+    async def no_json(_data):
+        return {"when": object()}
+
+    commands = CommandRegistry()
+    for name, handler in (("slow", slow), ("double", double), ("refuse", refuse), ("fail", fail), ("no_json", no_json)):
+        commands.register(f"padspan_ha/{name}", handler)
+
+    async def steps(loop: Loop) -> None:
+        def ask(name: str, request: int, **data) -> None:
+            loop.put(Kind.COMMAND, messages.Command(type=f"padspan_ha/{name}", data=data), stream=request)
+
+        ask("slow", 1)
+        ask("double", 2, number=21)
+        ask("double", 3, number=True)
+        ask("refuse", 4, room="Attic")
+        ask("fail", 5)
+        ask("no_json", 6)
+        replies = await loop.until(lambda: len(loop.replies()) == 5 and loop.replies())
+        assert 1 not in replies, "a command that waits held no other command"
+        assert replies[2] == messages.Reply(ok=True, result={"twice": 42})
+        assert (replies[3].ok, replies[3].code) == (False, "invalid_format") and "number" in replies[3].error
+        assert replies[4] == messages.Reply(ok=False, error="Attic is no room.", code="not_found", translation_key="room_not_found",
+                                            translation_placeholders={"room": "Attic"})
+        assert (replies[5].ok, replies[5].code, replies[5].error) == (False, "failed", "RuntimeError: a fault")
+        assert (replies[6].ok, replies[6].code) == (False, "failed")
+        gate.set()
+        assert (await loop.until(lambda: loop.replies().get(1))).result == {"slow": True}
+
+    _run(lambda: Loop(commands=commands), steps)
+
+
+def test_a_command_that_still_runs_ends_with_the_engine() -> None:
+    ended = []
+
+    async def endless(_data):
+        try:
+            await asyncio.Event().wait()
+        finally:
+            ended.append(True)
+
+    commands = CommandRegistry()
+    commands.register("padspan_ha/endless", endless)
+
+    async def steps(loop: Loop) -> None:
+        loop.put(Kind.COMMAND, messages.Command(type="padspan_ha/endless"), stream=1)
+        await loop.until(lambda: loop.process.counts["commands"] == 1)
+        await asyncio.sleep(0)                  # the task starts
+
+    def after(loop: Loop) -> None:
+        assert ended == [True], "the command outlived the engine"
+        assert loop.replies() == {}
+
+    _run(lambda: Loop(commands=commands), steps, after)

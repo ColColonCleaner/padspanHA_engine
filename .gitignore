@@ -1,36 +1,16 @@
 __pycache__/
 *.pyc
 .pytest_cache/
-# Each test file's time from the last run, for the next run's longest-first order (tests/run_log.py)
-.test-durations.json
+.ruff_cache/
+.mypy_cache/
 .DS_Store
 .claude/
 *.tmp
-*_preview.html
-bermuda_vs_padspan_comparison.txt
-# Raw local screen captures — curated doc assets in images/ are added by name
-Screenshot *.png
-# Local pre-deploy store backups — never publish
+# A database of the engine, its lock and its two files of the write-ahead log hold the data of a home.
+*.db
+*.db-shm
+*.db-wal
+padspan_engine.lock
+# A copy of an installation's data holds the names and the addresses of a home.
+.storage/
 backups/
-# Working notes containing LAN addresses and deploy commands — never publish
-docs/fabric-independence-plan-*.md
-docs/fabric-simplification-pass*.md
-# The release zip: built by scripts/release.py and attached to the GitHub
-# release, which is where HACS downloads it. Never committed.
-dist/padspan_ha.zip
-# The generated PadSpan Bright edition — built by scripts/release.py, lives in ITS repo
-dist/padspan_bright.zip
-dist/bright/
-
-# Intermediate frames for scripts/make_demo_montage.py — the MP4/GIF are committed, these are not
-build/
-
-# Test output: harness logs and screenshots, and the live check's screenshots
-# of a real house (tools/test_all.py, tools/ha_live_check.py) — never publish
-tools/test_runs/
-tools/live_out/
-tools/live_aboard_harness/out/
-
-# The public demo: built by tools/demo/build.py, checked by tools/demo/check_render.py
-tools/demo/dist/
-tools/demo/out/

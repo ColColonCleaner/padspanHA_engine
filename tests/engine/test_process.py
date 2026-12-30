@@ -11,11 +11,10 @@ from __future__ import annotations
 
 import json
 import queue
-import sqlite3
+import shutil
 import subprocess
 import sys
 import threading
-import time
 from pathlib import Path
 
 import pytest
@@ -23,7 +22,6 @@ import pytest
 from padspan_engine import codec, process
 from padspan_engine.contract import CONTRACT_VERSION, frames, messages
 from padspan_engine.contract.frames import Frame, Kind
-from padspan_engine.storage import db, snapshots
 
 LAUNCHER = Path(__file__).resolve().parents[2] / "custom_components" / "padspan_ha" / "engine" / "run_padspan_engine.py"
 WAIT_S = 20
@@ -32,8 +30,8 @@ WAIT_S = 20
 class Child:
     """A running engine, with its frames in a queue."""
 
-    def __init__(self, data_dir: Path, *extra: str) -> None:
-        self.proc = subprocess.Popen([sys.executable, "-E", str(LAUNCHER), "--data-dir", str(data_dir), "--heartbeat-s", "0.05", *extra],
+    def __init__(self, data_dir: Path, *extra: str, launcher: Path = LAUNCHER) -> None:
+        self.proc = subprocess.Popen([sys.executable, "-E", str(launcher), "--data-dir", str(data_dir), "--heartbeat-s", "0.05", *extra],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.frames: queue.Queue[Frame | None] = queue.Queue()
         self.errors: list[str] = []
@@ -97,8 +95,8 @@ class Child:
 def start(tmp_path):
     children: list[Child] = []
 
-    def _start(*extra: str, data_dir: Path | None = None) -> Child:
-        child = Child(data_dir or tmp_path / "data", *extra)
+    def _start(*extra: str, launcher: Path = LAUNCHER) -> Child:
+        child = Child(tmp_path / "data", *extra, launcher=launcher)
         children.append(child)
         return child
 
@@ -187,100 +185,6 @@ def test_an_init_frame_is_kept(start, tmp_path) -> None:
     assert child.reply(1).result["init"] is True
 
 
-def test_the_engine_takes_home_assistants_own_settings_from_init_and_from_each_later_change(start, tmp_path) -> None:
-    child = start()
-    init = messages.Init(config_dir=str(tmp_path), data_dir=str(tmp_path / "data"), contract_version=CONTRACT_VERSION,
-                         time_zone="Europe/Berlin", unit_system="metric", language="de", latitude=10.0, longitude=20.0)
-    child.send(Kind.INIT, codec.dumps(messages.to_dict(init)))
-    child.command(process.INFO_COMMAND, request=1)
-    assert child.reply(1).result["home"] == {"time_zone": "Europe/Berlin", "unit_system": "metric", "language": "de",
-                                             "latitude": 10.0, "longitude": 20.0}
-    # A change of one setting: the others stay.
-    child.send(Kind.INPUT, codec.dumps({"kind": "home", "data": {"time_zone": "America/Chicago"}}))
-    child.command(process.INFO_COMMAND, request=2)
-    home = child.reply(2).result["home"]
-    assert (home["time_zone"], home["language"], home["latitude"]) == ("America/Chicago", "de", 10.0)
-
-
-def _start_with_storage(start, config: Path, data_dir: Path, request: int) -> dict:
-    """One start of the engine on a config folder: its report on the stored data, then a clean stop."""
-    child = start(data_dir=data_dir)
-    child.next(Kind.HELLO)
-    init = messages.Init(config_dir=str(config), data_dir=str(data_dir), contract_version=CONTRACT_VERSION)
-    child.send(Kind.INIT, codec.dumps(messages.to_dict(init)))
-    child.command(process.INFO_COMMAND, request=request)
-    told = child.reply(request).result["storage"]
-    child.send(Kind.SHUTDOWN)
-    assert child.exit_code() == process.EXIT_OK
-    return told
-
-
-def _dump(data_dir: Path) -> str:
-    conn = sqlite3.connect(data_dir / "padspan.db")
-    try:
-        return "\n".join(conn.iterdump())
-    finally:
-        conn.close()
-
-
-def test_the_engine_opens_its_database_at_its_start_and_says_so_before_any_init(start, tmp_path) -> None:
-    child = start()
-    child.command(process.INFO_COMMAND, request=1)
-    assert child.reply(1).result["storage"] is None
-    assert (tmp_path / "data" / "padspan.db").is_file()
-
-
-def test_the_first_start_takes_the_legacy_data_and_reports_it(start, synthetic_config, tmp_path) -> None:
-    told = _start_with_storage(start, synthetic_config, tmp_path / "data", 1)
-    assert len(told["imported"]) == 23 and told["failed"] == [] and told["changed"] == [] and told["healthy"] is True
-    assert "padspan_ha.calibration" in told["imported"] and told["originals_copied"] > 20
-
-
-def test_ten_restarts_and_a_second_import_leave_the_database_unchanged(start, synthetic_config, tmp_path) -> None:
-    data_dir = tmp_path / "data"
-    first = _start_with_storage(start, synthetic_config, data_dir, 1)
-    dump = _dump(data_dir)
-    for n in range(2, 12):
-        told = _start_with_storage(start, synthetic_config, data_dir, n)
-        assert told["imported"] == [] and told["unchanged"] == len(first["imported"]), f"start {n}"
-        assert told["database_id"] == first["database_id"] and told["originals_copied"] == 0
-        assert _dump(data_dir) == dump, f"the database changed at start {n}"
-
-
-def test_a_database_file_that_is_no_database_stops_the_engine_with_exit_code_4(start, tmp_path) -> None:
-    data_dir = tmp_path / "data"
-    data_dir.mkdir()
-    (data_dir / "padspan.db").write_bytes(b"this is no database file, and it is longer than a page header" * 40)
-    child = start(data_dir=data_dir)
-    assert child.exit_code() == process.EXIT_DATABASE
-    assert "does not open" in child.stderr()
-
-
-def test_a_bad_database_with_a_snapshot_comes_back_and_the_engine_says_so(start, tmp_path) -> None:
-    data_dir = tmp_path / "data"
-    path = data_dir / db.DATABASE_NAME
-    db.open_database(path).close()
-    good = snapshots.write(path, data_dir / snapshots.FOLDER, "auto")
-    path.write_bytes(b"this is no database file, and it is longer than a page header" * 40)
-    child = start(data_dir=data_dir)
-    child.next(Kind.HELLO)
-    child.command(process.INFO_COMMAND, request=1)
-    result = child.reply(1).result
-    recovery = result["recovery"]
-    assert recovery["restored_from"] == good.name and recovery["skipped"] == [] and "not a database" in recovery["fault"]
-    assert (data_dir / recovery["bad_file"]).read_bytes().startswith(b"this is no database file")
-    assert result["storage"] is None, "no init came, so the engine imported nothing"
-    child.send(Kind.SHUTDOWN)
-    assert child.exit_code() == process.EXIT_OK
-    assert f"came back from the snapshot {good.name}" in child.stderr()
-    # The database that came back passes the check.
-    restored = sqlite3.connect(path)
-    try:
-        assert restored.execute("PRAGMA quick_check").fetchall() == [("ok",)]
-    finally:
-        restored.close()
-
-
 def test_an_unknown_command_gets_a_reply_that_says_so(start) -> None:
     child = start()
     child.command("padspan_ha/no_such_command", request=7)
@@ -308,129 +212,6 @@ def test_a_kind_that_the_engine_does_not_know_is_counted_and_breaks_nothing(star
     counts = child.reply(2).result["counts"]
     assert counts["unknown_kinds"] == 1
     assert counts["not_handled_yet"] == 1
-
-
-def test_an_input_frame_reaches_its_view_in_the_engine_process(start) -> None:
-    child = start()
-    child.command(process.INFO_COMMAND, request=1)
-    assert child.reply(1).result["views"] == {"areas": 0, "floors": 0, "states": 0, "devices": 0, "entities": 0, "config_entries": 0}
-    child.send(Kind.INPUT, codec.dumps({"kind": "areas", "data": {
-        "areas": [{"id": "hall", "name": "Hall", "floor_id": "ground"}, {"id": "den", "name": "Den"}],
-        "floors": [{"floor_id": "ground", "name": "Ground", "level": 0}]}}))
-    child.send(Kind.INPUT, codec.dumps({"kind": "entity_states", "data": {"states": [{"entity_id": "person.example_owner", "state": "home"}]}}))
-    child.send(Kind.INPUT, codec.dumps({"kind": "devices", "data": {"devices": [{"id": "dev-1", "name": "hall-proxy", "area_id": "hall"}]}}))
-    child.send(Kind.INPUT, codec.dumps({"kind": "entities", "data": {"entities": [
-        {"entity_id": "sensor.hall_proxy_uptime", "device_id": "dev-1"}, {"entity_id": "binary_sensor.den_motion", "area_id": "den"}]}}))
-    child.send(Kind.INPUT, codec.dumps({"kind": "ripple", "data": {"kinds": {"binary_sensor.den_motion": "room"}}}))
-    child.send(Kind.INPUT, codec.dumps({"kind": "features", "data": {"tier": "free", "addons": []}}))
-    # A kind that the contract does not hold, and a payload that is no Input.
-    child.send(Kind.INPUT, codec.dumps({"kind": "from a newer bridge", "data": {}}))
-    child.send(Kind.INPUT, b"{not json")
-    child.command(process.INFO_COMMAND, request=2)
-    result = child.reply(2).result
-    assert result["views"] == {"areas": 2, "floors": 1, "states": 1, "devices": 1, "entities": 2, "config_entries": 0}
-    assert (result["counts"]["inputs"], result["counts"]["not_handled_yet"], result["counts"]["bad_payloads"]) == (6, 1, 1)
-    # A later message of a kind is whole: the den is gone.
-    child.send(Kind.INPUT, codec.dumps({"kind": "areas", "data": {"areas": [{"id": "hall", "name": "Hall"}]}}))
-    child.command(process.INFO_COMMAND, request=3)
-    assert child.reply(3).result["views"] == {"areas": 1, "floors": 0, "states": 1, "devices": 1, "entities": 2, "config_entries": 0}
-
-
-def test_after_init_the_engine_makes_its_stores_and_its_feed_and_a_batch_reaches_the_feed(start, tmp_path) -> None:
-    child = start()
-    batch = {"now": 100.0, "wall": 1_790_000_000.0, "records": [
-        [messages.PATH_CALLBACK, "02:00:00:5A:5A:01", "02:00:00:5A:5A:F1", -60, 99.5,
-         {"name": "", "manufacturer_data": {"65535": "0102"}, "service_data": {}, "service_uuids": [], "connectable": False}]]}
-    # Before INIT the engine has no feed: a batch is counted, and it breaks nothing.
-    child.send(Kind.BATCH, codec.dumps(batch))
-    child.command(process.INFO_COMMAND, request=1)
-    before = child.reply(1).result
-    assert before["started"] is None and (before["counts"]["batches"], before["counts"]["not_handled_yet"]) == (0, 1)
-    (tmp_path / "config" / ".storage").mkdir(parents=True)
-    init = messages.Init(config_dir=str(tmp_path / "config"), data_dir=str(tmp_path / "data"), contract_version=CONTRACT_VERSION)
-    child.send(Kind.INIT, codec.dumps(messages.to_dict(init)))
-    # The frames after INIT wait until the start is done, so each one finds the feed.
-    child.send(Kind.INPUT, codec.dumps({"kind": "receivers", "data": {"receivers": [], "callbacks": True, "per_address": False}}))
-    child.send(Kind.BATCH, codec.dumps(batch))
-    child.send(Kind.BATCH, b"{not json")
-    child.command(process.INFO_COMMAND, request=2)
-    result = child.reply(2).result
-    assert result["started"] == {"ready": ["settings", "maps", "model", "objects", "movement", "lost_and_found", "forensics", "adaptive", "calibration",
-                                           "traceback", "device_registry", "capture", "coordinator", "bluetooth_live",
-                                           "presence_coordinator"],
-                                 "failed": {},
-                                 "ingest": {"records": 1, "unknown_paths": 0, "content_missing": 0, "mqtt": 0, "mqtt_off": 0,
-                                            "mqtt_unknown": 0}}
-    assert (result["counts"]["batches"], result["counts"]["inputs"], result["counts"]["bad_payloads"]) == (1, 1, 1)
-    # The start loaded each store's module, and still no module of Home Assistant.
-    assert "padspan_engine" in result["modules"] and "homeassistant" not in result["modules"] and "custom_components" not in result["modules"]
-    # A second INIT makes nothing again: the feed keeps its record.
-    child.send(Kind.INIT, codec.dumps(messages.to_dict(init)))
-    child.command(process.INFO_COMMAND, request=3)
-    assert child.reply(3).result["started"]["ingest"]["records"] == 1
-    child.send(Kind.SHUTDOWN)
-    assert child.exit_code() == process.EXIT_OK
-
-
-def test_after_init_the_solver_polls_in_the_engine_process_and_stops_with_it(start, tmp_path) -> None:
-    """The real process: the feed takes a batch, the snapshot build gives the solver its input, and the solver's tick
-    runs a poll. No bridge answers here, so the test reads the tick's counts from the info command."""
-    child = start()
-    child.command(process.INFO_COMMAND, request=1)
-    assert child.reply(1).result["polls"] == {"done": 0, "failed": 0, "last_s": None, "told": 0, "devices": None,
-                                              "waits_for_batch": True}
-    (tmp_path / "config" / ".storage").mkdir(parents=True)
-    init = messages.Init(config_dir=str(tmp_path / "config"), data_dir=str(tmp_path / "data"), contract_version=CONTRACT_VERSION)
-    child.send(Kind.INIT, codec.dumps(messages.to_dict(init)))
-    child.send(Kind.INPUT, codec.dumps({"kind": "receivers", "data": {"receivers": [], "callbacks": True, "per_address": False}}))
-    # The solver's first poll waits for the bridge's first batch: a poll of an empty house takes each device as gone.
-    time.sleep(1.5)
-    child.command(process.INFO_COMMAND, request=100)
-    waiting = child.reply(100).result
-    assert waiting["polls"]["done"] == 0 and waiting["polls"]["waits_for_batch"] is True
-    assert "presence_coordinator" in waiting["started"]["ready"]
-    child.send(Kind.BATCH, codec.dumps({"now": 100.0, "wall": 1_790_000_000.0, "records": [
-        [messages.PATH_CALLBACK, "02:00:00:5A:5A:01", "02:00:00:5A:5A:F1", -60, 99.5,
-         {"name": "", "manufacturer_data": {"65535": "0102"}, "service_data": {}, "service_uuids": [], "connectable": False}]]}))
-    polls = {}
-    for request in range(2, 60):
-        child.command(process.INFO_COMMAND, request=request)
-        result = child.reply(request).result
-        polls = result["polls"]
-        # The first poll runs after the batch's frame, so it holds the device that the batch named.
-        if polls["done"] >= 1 and polls["devices"] == 1:
-            break
-        time.sleep(0.25)
-    assert polls["done"] >= 1 and polls["failed"] == 0 and polls["devices"] == 1, child.stderr()
-    assert isinstance(polls["last_s"], float) and result["started"]["ingest"]["records"] == 1
-    # Each poll's POLL frame went in the same step as the poll's count.
-    assert polls["told"] == polls["done"], child.stderr()
-    assert "presence_coordinator" in result["started"]["ready"] and result["started"]["failed"] == {}
-    assert "homeassistant" not in result["modules"]
-    child.send(Kind.SHUTDOWN)
-    assert child.exit_code() == process.EXIT_OK
-
-
-def test_the_models_sync_runs_in_the_process_once_the_bridge_sent_the_devices_and_the_areas(start, tmp_path) -> None:
-    child = start()
-    (tmp_path / "config" / ".storage").mkdir(parents=True)
-    init = messages.Init(config_dir=str(tmp_path / "config"), data_dir=str(tmp_path / "data"), contract_version=CONTRACT_VERSION)
-    child.send(Kind.INIT, codec.dumps(messages.to_dict(init)))
-    child.send(Kind.INPUT, codec.dumps({"kind": "devices", "data": {"devices": [
-        {"id": "d1", "name": "kitchen-proxy", "area_id": "kitchen", "identifiers": [["esphome", "kitchen-proxy"]]}]}}))
-    child.command(process.INFO_COMMAND, request=1)
-    assert child.reply(1).result["model_synced"] is False          # devices, and no area yet
-    child.send(Kind.INPUT, codec.dumps({"kind": "areas", "data": {"areas": [{"id": "kitchen", "name": "Kitchen"}]}}))
-    synced = False
-    for request in range(2, 40):
-        child.command(process.INFO_COMMAND, request=request)
-        synced = child.reply(request).result["model_synced"]
-        if synced:
-            break
-        time.sleep(0.1)
-    assert synced is True, child.stderr()
-    child.send(Kind.SHUTDOWN)
-    assert child.exit_code() == process.EXIT_OK
 
 
 def test_bytes_that_break_the_wire_format_stop_the_engine_with_exit_code_2(start) -> None:
@@ -475,6 +256,21 @@ def test_the_launcher_adds_each_entry_of_the_bridges_sys_path(tmp_path) -> None:
         process.EXIT_OK, [str(folder / f"{name}.py") for name, folder in modules.items()]]
     # Without the argument, Python finds neither module.
     assert _found() == [process.EXIT_OK, [None, None]]
+
+
+def test_no_module_of_the_engines_folder_hides_a_module_of_the_standard_library(start, tmp_path) -> None:
+    """The launcher and the engine import `json` and `queue`. A copy of the engine's folder holds a file of each name
+    that raises, and the engine in that copy still starts and answers."""
+    copy = tmp_path / "engine"
+    shutil.copytree(LAUNCHER.parent, copy, ignore=shutil.ignore_patterns("__pycache__"))
+    for name in ("json", "queue"):
+        (copy / f"{name}.py").write_text("raise RuntimeError('this file hid a module of Python')\n", encoding="utf-8")
+    child = start(launcher=copy / LAUNCHER.name)
+    child.next(Kind.HELLO)
+    child.command(process.INFO_COMMAND, request=1)
+    assert child.reply(1).ok
+    child.send(Kind.SHUTDOWN)
+    assert child.exit_code() == process.EXIT_OK
 
 
 def test_the_launcher_reads_the_sys_path_argument_in_both_forms_and_survives_a_broken_one() -> None:

@@ -1,6 +1,2 @@
-# Shell scripts run on Linux (5810 cron): never check them out with CRLF.
-*.sh text eol=lf
-# Generated tables: never touch their bytes.
-*.bin binary
-# The synthetic store files: a test compares their bytes with what the legacy store code writes.
-tests/engine/fixtures/stores/* -text
+# Each text file has LF on each machine, in the repository and in the working copy.
+* text=auto eol=lf

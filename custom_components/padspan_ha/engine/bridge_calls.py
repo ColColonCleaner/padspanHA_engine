@@ -1,13 +1,13 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""An engine rule asks the bridge for an act on Home Assistant, and it waits for the answer (CONVERSION_PLAN.md, section 7).
+"""The engine asks the bridge for an act on Home Assistant, and it waits for the answer (CONVERSION_PLAN.md, section 7).
 
-A legacy rule that acts on Home Assistant and reads the answer, such as the
-send of a guest stay's notice, called Home Assistant in its own lines. In the
-engine the rule keeps its decision, and the act goes to the bridge:
+The engine decides, and the bridge acts, because only the bridge holds Home
+Assistant's objects. A rule of the engine that needs the result of an act
+asks for it:
 
-    result = await engine.bridge.ask("guest_notify", {...})
+    result = await bridge.ask("<type>", {...})
 
 The request waits in `outbox` until the engine's process sends it as a REQUEST
 frame with its number. The bridge's RESULT frame with the same number ends the
@@ -16,7 +16,8 @@ as not done, and the rule goes on.
 
 A replay and a test have no bridge. They set `handler`, a function that takes
 the type and the data and gives the result at once, and `asked` holds each
-request in its order as the record of what the rules asked.
+request in its order as the record of what the rules asked. With no `handler`,
+`asked` stays empty, so a running engine keeps no record that grows.
 """
 from __future__ import annotations
 
@@ -46,9 +47,9 @@ class BridgeCalls:
             self.counts["refused"] += 1
             return messages.Result(ok=False, error=f"the contract names no request {request_type}")
         request = messages.Request(type=request_type, data=dict(data or {}))
-        self.asked.append(request)
         self.counts["asked"] += 1
         if self.handler is not None:
+            self.asked.append(request)
             try:
                 return self.handler(request.type, request.data)
             except Exception as err:  # noqa: BLE001 - a stand-in's fault is an act that did not go

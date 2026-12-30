@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from padspan_engine.contract import CONTRACT_VERSION, frames, messages
+from padspan_engine.contract import messages
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "tools" / "contract" / "generate.py"
@@ -94,6 +94,10 @@ def test_the_list_of_messages_holds_each_message_class_of_the_module() -> None:
     assert len(messages.MESSAGES) == len(set(messages.MESSAGES))
 
 
+def test_the_committed_files_equal_the_message_classes() -> None:
+    assert gen.main(["--check"]) == 0, "run python tools/contract/generate.py"
+
+
 def test_the_check_passes_on_written_files_names_a_stale_one_and_refuses_a_file_of_no_output(tmp_path, monkeypatch, capsys) -> None:
     monkeypatch.setattr(gen, "ROOT", tmp_path)
     monkeypatch.setattr(gen, "SCHEMA", tmp_path / "schema.json")
@@ -111,14 +115,6 @@ def test_the_check_passes_on_written_files_names_a_stale_one_and_refuses_a_file_
     with pytest.raises(SystemExit) as refused:
         gen.main(["--check", str(tmp_path / "other.json")])
     assert refused.value.code == 2
-
-
-def test_the_committed_schema_names_each_message_each_kind_and_the_frame() -> None:
-    document = json.loads(gen.SCHEMA.read_text(encoding="utf-8"))
-    assert set(document["$defs"]) == {cls.__name__ for cls in messages.MESSAGES}
-    assert document["contract_version"] == CONTRACT_VERSION
-    assert document["kinds"] == {kind.name: int(kind) for kind in frames.Kind}
-    assert document["frame"] == {"LENGTH_BYTES": 4, "HEADER_BYTES": 16, "MAX_FRAME_BYTES": 16 * 1024 * 1024}
 
 
 def test_each_stream_event_names_itself_and_carries_the_epoch() -> None:

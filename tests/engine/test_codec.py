@@ -87,9 +87,3 @@ def test_each_library_reads_what_the_other_wrote() -> None:
         read_by_json = codec.loads(with_orjson)
     assert read_by_orjson == read_by_json == {"devices": [{"key": "ble:02:00:00:5A:5A:41", "rssi": -60.5, "rooms": ["Hall"],
                                                           "1": None, "nan": None}]}
-
-
-def test_the_test_run_says_which_library_it_has() -> None:
-    """A run with no orjson tests one library of two. This case records which one a run had, in its name's place
-    in the report: it passes with either, and the skipped cases above show the gap."""
-    assert codec.orjson is None or hasattr(codec.orjson, "OPT_NON_STR_KEYS")
