@@ -1,0 +1,82 @@
+# PadSpan HA — BLE Room-Presence Tracking for Home Assistant
+# Copyright (C) 2026 Garry Broeckling
+# Licensed under the GNU General Public License v3.0
+"""tools/schema/check_forms.py finds each form that a database script leaves, on small made-up scripts."""
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parents[2] / "tools" / "schema" / "check_forms.py"
+
+
+def _load():
+    spec = importlib.util.spec_from_file_location("schema_check_forms", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+check = _load()
+SOUND = """-- The tags. `heard_ms` says when.
+CREATE TABLE tag (
+    -- The number of the row.
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- When a receiver heard the tag. NULL: never.
+    heard_ms INTEGER,
+    -- What the tag is.
+    tag_type TEXT NOT NULL CHECK (tag_type IN ('key', 'bag'))
+) STRICT;
+"""
+
+
+def _with(column: str) -> str:
+    """The sound script with one more column."""
+    return SOUND.replace("    -- What the tag is.\n", f"    {column}\n    -- What the tag is.\n")
+
+
+@pytest.mark.parametrize("script", [
+    pytest.param(SOUND, id="each column says it"),
+    pytest.param(_with("-- The x. NULL: no place.\n    x_m REAL,\n    -- The y.\n    y_m REAL,").replace(
+        "'bag'))\n", "'bag')),\n    CONSTRAINT tag_place CHECK ((x_m IS NULL) = (y_m IS NULL))\n"), id="one of two columns that are NULL together says it"),
+    pytest.param(_with("-- ---- the place. NULL: none.\n    -- The x.\n    x_m REAL,\n    -- The y.\n    y_m REAL,"), id="the group's heading says it"),
+    pytest.param(_with("-- The room.\n    room TEXT,").replace("says when.", "says when. NULL in a column: not known."), id="the table's comment says it"),
+    pytest.param(_with("-- Whose. It is no foreign key: another system owns it.\n    person_id INTEGER NOT NULL,"), id="a number with a reason for no link"),
+    pytest.param(SOUND + "\n-- The words. A row is long, so the table keeps its rowid.\nCREATE TABLE word (\n    -- The word.\n    word TEXT PRIMARY KEY\n) STRICT;\n",
+                 id="a table with a reason for its rowid"),
+])
+def test_a_script_that_keeps_each_form_has_no_finding(script) -> None:
+    assert check.findings(script) == []
+
+
+@pytest.mark.parametrize(("script", "finding"), [
+    (_with("room TEXT NOT NULL,"), "no comment: tag.room"),
+    (_with("-- The room.\n    room TEXT,"), "no meaning for NULL: tag.room"),
+    (_with("-- The room. NULL: none.\n    room TEXT NOT NULL,"), "a meaning for NULL in a column that never holds it: tag.room"),
+    (_with("-- How often.\n    heard_count INTEGER NOT NULL,"), "no rule for _count: tag.heard_count"),
+    (_with("-- When.\n    lost_ms TEXT NOT NULL,"), "a time that is no INTEGER: tag.lost_ms"),
+    (_with("-- How far.\n    distance_m INTEGER NOT NULL,"), "a unit that is no REAL: tag.distance_m"),
+    (_with("-- Whose.\n    person_id INTEGER NOT NULL,"), "a number that names a row with no link: tag.person_id"),
+    (SOUND.replace(" CHECK (tag_type IN ('key', 'bag'))", ""), "a type with no rule: tag.tag_type"),
+    (SOUND.replace("    id INTEGER PRIMARY KEY AUTOINCREMENT,", "    id INTEGER PRIMARY KEY,"), "an id with no AUTOINCREMENT: tag"),
+    (SOUND + "CREATE TABLE word (\n    -- The word.\n    word TEXT PRIMARY KEY\n) STRICT;\n", "a key of another kind and no WITHOUT ROWID: word"),
+    # A table whose text the tool does not find in its own form, and a fault in the first of two tables.
+    (SOUND + "CREATE TABLE word (word INTEGER PRIMARY KEY) STRICT;\n", "a table that the tool cannot read: word"),
+    (_with("room TEXT NOT NULL,") + "\n-- The rooms.\nCREATE TABLE room (\n    -- The key.\n    id INTEGER PRIMARY KEY AUTOINCREMENT\n) STRICT;\n",
+     "no comment: tag.room"),
+    (SOUND.replace("`heard_ms`", "`seen_ms`"), "a name in a comment that does not exist: line 1: seen_ms"),
+    (SOUND.replace("says when.", "says when." + " x" * 60), "a long comment line: line 1"),
+])
+def test_each_form_that_a_script_leaves_is_one_finding(script, finding) -> None:
+    assert check.findings(script) == [finding]
+
+
+def test_the_tool_exits_with_1_for_a_finding_and_with_0_for_none(tmp_path, capsys) -> None:
+    script = tmp_path / "made_up.sql"
+    script.write_text(SOUND, encoding="utf-8")
+    assert check.main([str(script)]) == 0
+    script.write_text(_with("room TEXT NOT NULL,"), encoding="utf-8")
+    assert check.main([str(script)]) == 1
+    assert "no comment: tag.room" in capsys.readouterr().out

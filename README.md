@@ -18,8 +18,10 @@ PadSpan HA shows a home on its floor plan in Home Assistant, and it says which r
 | Folder | Content |
 |---|---|
 | `custom_components/padspan_ha/engine/` | The engine: its launcher, its process, the frames and the messages between the parts |
+| `custom_components/padspan_ha/engine/storage/` | The script of the engine's database. It is a proposal, and no code uses it yet |
 | `client/src/` | The message types of the client, which a tool writes |
 | `tools/contract/` | The tool that writes the message schema and the client's types |
+| `tools/schema/` | The check of the forms that the database script promises |
 | `tests/engine/` | The tests of the engine |
 
 ## Run the tests
@@ -31,6 +33,7 @@ python -m pip install -r requirements_test.txt
 python -m pytest
 python -m ruff check
 python tools/contract/generate.py --check
+python tools/schema/check_forms.py
 ```
 
 ## License

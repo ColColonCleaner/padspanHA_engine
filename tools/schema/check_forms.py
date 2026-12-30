@@ -1,0 +1,145 @@
+#!/usr/bin/env python
+# PadSpan HA — BLE Room-Presence Tracking for Home Assistant
+# Copyright (C) 2026 Garry Broeckling
+# Licensed under the GNU General Public License v3.0
+"""Check that the database script keeps the forms that its own head promises.
+
+    python tools/schema/check_forms.py          check custom_components/padspan_ha/engine/storage/schema.sql
+    python tools/schema/check_forms.py FILE     check another script
+
+The tool loads the script into a database in memory and reads its comments.
+It prints one line for each finding, and it exits with 1 when it has one. The
+forms are:
+
+    a comment for each column, with the meaning of NULL where a column can hold NULL. The heading of a group and
+    the comment of the table can say it for several columns. Where a table rule makes columns NULL together, one says
+    it for all of them
+    a rule for each count, each percentage, each colour and each type
+    an INTEGER of milliseconds for each time, and a REAL for each length and each signal strength
+    a foreign key for each number that names a row, or a comment that says why there is none
+    AUTOINCREMENT for each `id`, and WITHOUT ROWID for each table with another key, or a comment that says why the
+    table keeps its rowid
+    a comment names only a table, a column or a word that exists, and it fits in 125 characters
+"""
+from __future__ import annotations
+
+import re
+import sqlite3
+import sys
+from pathlib import Path
+
+SCHEMA = Path(__file__).resolve().parents[2] / "custom_components" / "padspan_ha" / "engine" / "storage" / "schema.sql"
+COMMENT_WIDTH = 125
+# What the rule of a column with one of these endings holds.
+RULED_ENDINGS = {"_count": "CHECK", "_percent": "CHECK", "_colour": "GLOB '#"}
+TABLES = "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+
+
+def _null_together(body: str) -> dict[str, set[str]]:
+    """For each column that a rule of the table makes NULL with others: all of them, itself included."""
+    groups: dict[str, set[str]] = {}
+    for one, other in re.findall(r"\((\w+) IS NULL\) = \((\w+) IS NULL\)", body):
+        joined = groups.get(one, {one}) | groups.get(other, {other})
+        groups.update(dict.fromkeys(joined, joined))
+    return groups
+
+
+def _column_findings(db: sqlite3.Connection, table: str, above: str, body: str) -> list[str]:
+    """The findings in the columns of one table, from its comment and from the text between its brackets."""
+    together = _null_together(body)
+    says_null: set[str] = set()                 # the columns whose comment or group says what NULL means
+    silent: list[str] = []                      # the columns that can hold NULL and do not say it themselves
+    found: list[str] = []
+    # name, type, NOT NULL, default, place in the key, hidden: a generated column has a value above 0 in the last one
+    info = {row[1]: row for row in db.execute(f"PRAGMA table_xinfo({table})")}
+    linked = {row[3] for row in db.execute(f"PRAGMA foreign_key_list({table})")}
+    lines = body.split("\n")
+    comment: list[str] = []
+    group = ""                                  # the heading of a group of columns, which can say what NULL means for each one
+    for at, line in enumerate(text.strip() for text in lines):
+        if line.startswith("-- ----"):
+            if at == 0 or not lines[at - 1].strip().startswith("-- ----"):
+                group = ""
+            group += " " + line
+            comment = []
+            continue
+        if line.startswith("--"):
+            comment.append(line[2:].strip())
+            continue
+        said, comment = " ".join(comment), []
+        match = re.match(r"([a-z]\w*)\s+(INTEGER|TEXT|REAL|BLOB|ANY)\b(.*)", line)
+        if not match or match.group(1) not in info:
+            continue
+        name, kind, rest = match.groups()
+        _at, _name, _type, not_null, _default, in_key, hidden = info[name]
+        generated = hidden != 0
+        nullable = not (not_null or in_key or generated or "PRIMARY KEY" in rest)
+        if not said:
+            found.append(f"no comment: {table}.{name}")
+        if "NULL" in said + group:
+            says_null.add(name)
+        elif nullable and name != "drawn_on_floorplan_id":      # the head of the script says it for this link
+            silent.append(name)
+        if not nullable and not generated and re.search(r"\bNULL: ", said):
+            found.append(f"a meaning for NULL in a column that never holds it: {table}.{name}")
+        for ending, need in RULED_ENDINGS.items():
+            if name.endswith(ending) or name == ending[1:]:
+                rule = " ".join([rest, *(row for row in lines if f"{table}_{name}_" in row)])
+                if need not in rule:
+                    found.append(f"no rule for {ending}: {table}.{name}")
+        if name.endswith("_ms") and kind != "INTEGER":
+            found.append(f"a time that is no INTEGER: {table}.{name}")
+        if name.endswith(("_m", "_db", "_dbm")) and kind != "REAL" and name != "transmit_power_dbm":
+            found.append(f"a unit that is no REAL: {table}.{name}")
+        if name.endswith("_id") and kind == "INTEGER" and name not in linked and "no foreign key" not in said:
+            found.append(f"a number that names a row with no link: {table}.{name}")
+        if kind == "TEXT" and name.endswith("_type") and name not in linked and not any(word in rest for word in ("IN (", "_form", "_limit")):
+            found.append(f"a type with no rule: {table}.{name}")
+    if "NULL in a column:" not in above:
+        found += [f"no meaning for NULL: {table}.{name}" for name in silent if not together.get(name, set()) & says_null]
+    if re.search(r"^    id +INTEGER PRIMARY KEY,", body, re.M):
+        found.append(f"an id with no AUTOINCREMENT: {table}")
+    return found
+
+
+def findings(text: str) -> list[str]:
+    """Each place where the script leaves a form, in the order of the alphabet."""
+    db = sqlite3.connect(":memory:")
+    db.execute("PRAGMA foreign_keys = ON")
+    db.executescript(text)
+    found: list[str] = []
+    comments: dict[str, str] = {}
+    for above, table, body in re.findall(r"((?:^--[^\n]*\n)*)^CREATE TABLE (\w+) \(\n(.*?)^\)", text, re.M | re.S):
+        comments[table] = " ".join(line.lstrip("- ") for line in above.split("\n"))
+        found += _column_findings(db, table, comments[table], body)
+    tables = db.execute(TABLES).fetchall()
+    found += [f"a table that the tool cannot read: {name}" for name, _sql in tables if name not in comments]
+    known = {row[0] for row in db.execute("SELECT name FROM sqlite_master")}
+    for name, sql in tables:
+        columns = db.execute(f"PRAGMA table_xinfo({name})").fetchall()
+        known.update(row[1] for row in columns)
+        key = [row for row in columns if row[5]]
+        if not (len(key) == 1 and key[0][2] == "INTEGER") and "WITHOUT ROWID" not in sql.rsplit(")", 1)[1] and "rowid" not in comments.get(name, ""):
+            found.append(f"a key of another kind and no WITHOUT ROWID: {name}")
+    for number, line in enumerate(text.split("\n"), 1):
+        if not line.strip().startswith("--"):
+            continue
+        for word in re.findall(r"`([a-z][a-z0-9]*(?:_[a-z0-9]+)+)`", line):
+            if word not in known and f"'{word}'" not in text:
+                found.append(f"a name in a comment that does not exist: line {number}: {word}")
+        if len(line) > COMMENT_WIDTH:
+            found.append(f"a long comment line: line {number}")
+    return sorted(found)
+
+
+def main(argv: list[str]) -> int:
+    path = Path(argv[0]) if argv else SCHEMA
+    found = findings(path.read_text(encoding="utf-8"))
+    for line in found:
+        print(line)
+    print(f"{'FAIL' if found else 'PASS'}: {path.name} has {len(found)} findings")
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
