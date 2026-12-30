@@ -1,0 +1,75 @@
+# PadSpan HA — BLE Room-Presence Tracking for Home Assistant
+# Copyright (C) 2026 Garry Broeckling
+# Licensed under the GNU General Public License v3.0
+"""tools/docs/check_docs.py finds each wrong number and each dead link, on small made-up documents."""
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parents[2] / "tools" / "docs" / "check_docs.py"
+
+
+def _load():
+    spec = importlib.util.spec_from_file_location("docs_check", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+check = _load()
+ONE = "# 1. The house\n\nText.\n\n## 1.1 The rooms\n\n### 1.1.1 The kitchen\n\n### 1.1.2 The hall\n\n## 1.2 The floors\n\n### 1.2.1 The `ground` floor\n"
+
+
+@pytest.fixture
+def found(tmp_path):
+    """The findings for a set of files, given by their names below the root."""
+    def _found(**files: str) -> list[str]:
+        (tmp_path / "docs").mkdir()
+        for name, text in files.items():
+            folder = tmp_path if name in ("README", "CONVERSION_PLAN") else tmp_path / "docs"
+            (folder / f"{name}.md").write_text(text, encoding="utf-8")
+        return check.findings(tmp_path)
+
+    return _found
+
+
+def test_a_set_with_right_numbers_and_links_has_no_finding(found) -> None:
+    two = ("# 2. The garden\n\nRead [1.1.2 The hall](./01_HOUSE.md#1.1.2%20The%20hall), [the house](./01_HOUSE.md), [2.1](#2.1%20The%20shed) and "
+           "[a page](https://example.org/x#y).\n\n```text\n# no header\n[no link](./nothing.md)\n```\n\nThe form is `[label](./nothing.md)`.\n\n## 2.1 The shed\n")
+    plan = "# The plan\n\n## Phase 1\n\nSee [1.2 The floors](./docs/01_HOUSE.md#1.2%20The%20floors) and [Phase 1](#Phase%201).\n"
+    assert found(**{"01_HOUSE": ONE, "02_GARDEN": two, "CONVERSION_PLAN": plan}) == []
+
+
+@pytest.mark.parametrize(("text", "finding"), [
+    (ONE.replace("## 1.2 ", "## 1.3 "), "docs/01_HOUSE.md:11: the number of the header is 1.2: 1.3 The floors"),
+    (ONE.replace("### 1.1.2 ", "### 1.1.1 "), "docs/01_HOUSE.md:9: the number of the header is 1.1.2: 1.1.1 The hall"),
+    (ONE.replace("### 1.2.1 ", "### "), "docs/01_HOUSE.md:13: the number of the header is 1.2.1: The `ground` floor"),
+    (ONE.replace("# 1. ", "# 2. ", 1), "docs/01_HOUSE.md:1: the number of the header is 1: 2. The house"),
+    (ONE + "\n# 1. Again\n", "docs/01_HOUSE.md:15: a document has one header of level 1"),
+    (ONE + "\n##### 1.2.1.1.1 Too deep\n", "docs/01_HOUSE.md:15: a header of level 5 stands below one of level 3"),
+    (ONE + "\n[gone](./02_GARDEN.md)\n", "docs/01_HOUSE.md:15: no such file: ./02_GARDEN.md"),
+    (ONE + "\n[1.4](#1.4%20The%20roof)\n", "docs/01_HOUSE.md:15: no such header: #1.4%20The%20roof"),
+    (ONE + "\n[the floors](#1.2%20The%20floors)\n", "docs/01_HOUSE.md:15: the label names the number 1.2: [the floors]"),
+    # The number of a header below it is not the number of the header.
+    (ONE + "\n[1.2.1](#1.2%20The%20floors)\n", "docs/01_HOUSE.md:15: the label names the number 1.2: [1.2.1]"),
+    ("No header.\n", "docs/01_HOUSE.md: a design document has headers"),
+])
+def test_each_rule_that_a_document_leaves_is_one_finding(found, text, finding) -> None:
+    assert found(**{"01_HOUSE": text}) == [finding]
+
+
+def test_two_documents_with_one_number_and_a_file_with_no_number_are_findings(found) -> None:
+    assert found(**{"01_HOUSE": ONE, "01_HOME": ONE, "NOTES": "# Notes\n"}) == [
+        "docs/01_HOUSE.md: 01_HOME.md has the same number", "docs/NOTES.md: a design document has a name such as 01_ARCHITECTURE.md"]
+
+
+def test_a_folder_with_no_document_is_a_finding(found) -> None:
+    assert found() == ["docs/: the tool found no document to check"]
+
+
+def test_a_dead_link_of_the_plan_and_of_the_readme_is_a_finding(found) -> None:
+    assert found(**{"01_HOUSE": ONE, "CONVERSION_PLAN": "[1.9](./docs/01_HOUSE.md#1.9%20The%20attic)\n", "README": "[plan](./PLAN.md)\n"}) == [
+        "CONVERSION_PLAN.md:1: no such header: ./docs/01_HOUSE.md#1.9%20The%20attic", "README.md:1: no such file: ./PLAN.md"]

@@ -1,0 +1,150 @@
+#!/usr/bin/env python
+# PadSpan HA — BLE Room-Presence Tracking for Home Assistant
+# Copyright (C) 2026 Garry Broeckling
+# Licensed under the GNU General Public License v3.0
+"""Check the numbers and the links of the design documents.
+
+    python tools/docs/check_docs.py          check docs/, CONVERSION_PLAN.md and README.md
+    python tools/docs/check_docs.py ROOT     check the same files below another folder
+
+A design document is a file `NN_TITLE.md` in `docs/`. The tool prints one line
+for each finding, and it exits with 1 when it has one. The rules are:
+
+    the one header of level 1 has the document's number, such as `# 3. The engine`
+    each other header has a number that starts with the document's number and has one part for each level, such as
+    `### 3.28.11 The title` at level 3, and the numbers count up from 1 with no gap
+    a link to a file names a file that exists, by a path from the linking file
+    a link to a header gives the header's text with `%20` for each space, and the header exists
+    the label of a link to a numbered header holds the number, because a reader on GitHub finds the header by it
+
+A fenced block and inline code are no text of the document, so the tool skips
+them.
+"""
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+from urllib.parse import unquote
+
+ROOT = Path(__file__).resolve().parents[2]
+DOCUMENT = re.compile(r"(\d\d)_[A-Z0-9_]+\.md")
+HEADER = re.compile(r"(#{1,6}) +(.*?) *$")
+NUMBERED = re.compile(r"(\d+(?:\.\d+)*)\.? +(\S.*)")
+LINK = re.compile(r"\[([^\]]*)\]\(([^)\s]+)\)")
+
+
+def _lines(text: str) -> list[tuple[int, str]]:
+    """Each line outside a fenced block with its number, with the inline code taken out."""
+    found: list[tuple[int, str]] = []
+    fence = ""
+    for number, line in enumerate(text.split("\n"), 1):
+        mark = re.match(r" *(`{3,}|~{3,})", line)
+        if fence:
+            if mark and mark.group(1).startswith(fence):
+                fence = ""
+            continue
+        if mark:
+            fence = mark.group(1)
+            continue
+        found.append((number, re.sub(r"`[^`]*`", "", line)))
+    return found
+
+
+def headers(text: str) -> list[tuple[int, int, str]]:
+    """Each header with its line, its level and its text. The text keeps its inline code."""
+    raw = text.split("\n")
+    return [(number, len(match.group(1)), match.group(2)) for number, line in _lines(text)
+            if line.startswith("#") and (match := HEADER.match(raw[number - 1]))]
+
+
+def _number_findings(name: str, own: int, text: str) -> list[str]:
+    """The headers of one design document whose number is not the next one."""
+    found: list[str] = []
+    counts: list[int] = []                  # the number of the last header at each level
+    for line, level, title in headers(text):
+        match = NUMBERED.fullmatch(title)
+        if not counts:
+            counts = [own]
+            wanted = f"{own}"
+            if level != 1:
+                found.append(f"{name}:{line}: the first header has the level 1")
+        elif level == 1:
+            found.append(f"{name}:{line}: a document has one header of level 1")
+            continue
+        elif level > len(counts) + 1:
+            found.append(f"{name}:{line}: a header of level {level} stands below one of level {len(counts)}")
+            continue
+        else:
+            counts = counts[:level]
+            counts = [*counts[:level - 1], counts[level - 1] + 1] if len(counts) == level else [*counts, 1]
+            wanted = ".".join(str(count) for count in counts)
+        if match is None or match.group(1) != wanted:
+            found.append(f"{name}:{line}: the number of the header is {wanted}: {title}")
+    if not counts:
+        found.append(f"{name}: a design document has headers")
+    return found
+
+
+def _link_findings(root: Path, path: Path, texts: dict[Path, str]) -> list[str]:
+    """The links of one file that lead nowhere, or whose label lacks the header's number."""
+    name = path.relative_to(root).as_posix()
+    found: list[str] = []
+    for line, text in _lines(texts[path]):
+        for label, target in LINK.findall(text):
+            if re.match(r"[a-z][a-z0-9+.-]*:", target):         # an address on the web
+                continue
+            file, _, fragment = target.partition("#")
+            other = (path.parent / unquote(file)).resolve() if file else path
+            if not other.exists():
+                found.append(f"{name}:{line}: no such file: {target}")
+                continue
+            if not fragment:
+                continue
+            if other not in texts:
+                texts[other] = other.read_text(encoding="utf-8")
+            title = unquote(fragment)
+            if title not in {header for _line, _level, header in headers(texts[other])}:
+                found.append(f"{name}:{line}: no such header: {target}")
+                continue
+            match = NUMBERED.fullmatch(title)
+            if match and not re.search(rf"(?<![\d.]){re.escape(match.group(1))}(?![\d]|\.\d)", label):
+                found.append(f"{name}:{line}: the label names the number {match.group(1)}: [{label}]")
+    return found
+
+
+def findings(root: Path) -> list[str]:
+    """Each place where a document leaves a rule, in the order of the files."""
+    root = root.resolve()
+    documents = sorted((root / "docs").glob("*.md"))
+    texts = {path: path.read_text(encoding="utf-8") for path in [*documents, *(root / name for name in ("CONVERSION_PLAN.md", "README.md"))]
+             if path.exists()}
+    found = [] if documents else ["docs/: the tool found no document to check"]
+    numbers: dict[int, str] = {}
+    for path in documents:
+        match = DOCUMENT.fullmatch(path.name)
+        if match is None:
+            found.append(f"docs/{path.name}: a design document has a name such as 01_ARCHITECTURE.md")
+            continue
+        own = int(match.group(1))
+        if own in numbers:
+            found.append(f"docs/{path.name}: {numbers[own]} has the same number")
+        numbers[own] = path.name
+        found += _number_findings(f"docs/{path.name}", own, texts[path])
+    for path in list(texts):
+        found += _link_findings(root, path, texts)
+    return found
+
+
+def main(argv: list[str]) -> int:
+    root = Path(argv[0]) if argv else ROOT
+    count = len(list((root / "docs").glob("*.md")))
+    found = findings(root)
+    for line in found:
+        print(line)
+    print(f"{'FAIL' if found else 'PASS'}: {count} design documents, {len(found)} findings")
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
