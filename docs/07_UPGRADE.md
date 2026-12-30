@@ -36,7 +36,7 @@ An upgrade takes a home from one version of PadSpan HA to a newer one, with all 
 
 Some files are not for the engine:
 
-- The stores of a feature of the bridge stay with the bridge, such as the licence and the sign-in data of a robot vacuum.
+- The stores of a feature of the bridge stay with the bridge, such as the licence and the sign-in data of a robovac.
 - The settings are one file with keys for both parts. The engine takes its own keys. The licence key and each key of the bridge go to the bridge, and never into the database.
 - A file `padspan_ha.<name>.unreadable.<time>` was set aside because nothing could read it. The report names it, and the upgrade does not use it.
 
@@ -127,7 +127,7 @@ A test holds the rule for each store: each record of the file is a row, or it is
 - Each point gets one sender. A point of a device that is gone gets a sender with no device, one for each key, because the strength of a sender comes from its points.
 - **A point that came by itself from a pinned beacon keeps its mark `automatic`.** Nothing can prove today that the beacon was at its place then. So a person can find these points and remove them together.
 - The last result of the calibration test is left out. A person runs the test again.
-- A point of a robot vacuum names its clean, so its undo still works.
+- A point of a robovac names its clean, so its undo still works.
 
 ## 7.9 History
 

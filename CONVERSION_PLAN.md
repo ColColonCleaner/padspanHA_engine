@@ -44,7 +44,7 @@ Before somebody writes a feature, they read three things: its rows on the list o
 
 - **A feature that works is built.** By the list, 719 of the 735 do.
 - **A feature that is claimed and does not work is not built,** apart from the ones in the table below.
-- **7 features cannot be shown from the code alone.** They are built as the pre-engine code has them, with no promise: the wake lock of a wall screen, the night dimming on a Fully Kiosk tablet, three makes of robot vacuums, the identification by a tap on an NFC tag, the link of a phone by an NFC scan, the blueprints, and the import from ESPresense Companion.
+- **7 features cannot be shown from the code alone.** They are built as the pre-engine code has them, with no promise: the wake lock of a wall screen, the night dimming on a Fully Kiosk tablet, three makes of robovacs, the identification by a tap on an NFC tag, the link of a phone by an NFC scan, the blueprints, and the import from ESPresense Companion.
 - **A feature leaves the list only by the owner's decision.**
 
 | Feature that does not work in the pre-engine version | Decision |
@@ -100,8 +100,8 @@ Home Assistant
 
 A feature that computes from readings belongs to the engine, with its data. A feature that acts on Home Assistant or calls the network belongs to the bridge. A feature that does both splits there: the engine decides, and the bridge acts. Each fact has one owner and one stored form. [1.3 Which part owns a feature](./docs/01_ARCHITECTURE.md#1.3%20Which%20part%20owns%20a%20feature) gives the cases.
 
-- **The engine** owns the feed's content, the identity of devices, the solver, the calibration, the house and its floorplans, the 3D house, the presence and the guests, the history, the captures, the learning from robot vacuums, the rules for reading floorplans with an AI, and the settings of these.
-- **The bridge** owns the care of the engine, the feed from Home Assistant, the entities, the events and the actions, the rights of users, the lights and WLED, the control of robot vacuums, the vacation mode, the energy, the alarms, the messages to people, the door openers, the licence, and each call to the outside.
+- **The engine** owns the feed's content, the identity of devices, the solver, the calibration, the house and its floorplans, the 3D house, the presence and the guests, the history, the captures, the learning from robovacs, the rules for reading floorplans with an AI, and the settings of these.
+- **The bridge** owns the care of the engine, the feed from Home Assistant, the entities, the events and the actions, the rights of users, the lights and WLED, the control of robovacs, the vacation mode, the energy, the alarms, the messages to people, the door openers, the licence, and each call to the outside.
 - **The client** owns the screens, and it computes no place.
 
 ### 5.2 The contract
@@ -114,13 +114,13 @@ The bridge starts it with Home Assistant's own Python and a short environment. I
 
 ### 5.4 The data
 
-One SQLite file holds everything, also the images of the floorplans. Each place is stored in metres in one frame of the house. A report names an address, and the address names its device, so the engine can learn later whose it was. The history is in rows, and the guests, the robot vacuums and the statistics read them ([4.4 The tables](./docs/04_DATABASE.md#4.4%20The%20tables)). One thread writes, in batches, because an SD card wears out ([4.7 How much the engine writes](./docs/04_DATABASE.md#4.7%20How%20much%20the%20engine%20writes)). [5. The rules for SQLite](./docs/05_SQLITE_RULES.md) hold for each statement.
+One SQLite file holds everything, also the images of the floorplans. Each place is stored in metres in one frame of the house. A report names an address, and the address names its device, so the engine can learn later whose it was. The history is in rows, and the guests, the robovacs and the statistics read them ([4.4 The tables](./docs/04_DATABASE.md#4.4%20The%20tables)). One thread writes, in batches, because an SD card wears out ([4.7 How much the engine writes](./docs/04_DATABASE.md#4.7%20How%20much%20the%20engine%20writes)). [5. The rules for SQLite](./docs/05_SQLITE_RULES.md) hold for each statement.
 
 The engine makes a snapshot each 30 minutes and before a risky act. It checks the file at each start, and it goes back to the newest good snapshot by itself ([8.5 The check at the start](./docs/08_BACKUP_AND_RECOVERY.md#8.5%20The%20check%20at%20the%20start)). A backup of Home Assistant holds a whole copy while the engine goes on ([8.3 The backup of Home Assistant](./docs/08_BACKUP_AND_RECOVERY.md#8.3%20The%20backup%20of%20Home%20Assistant)).
 
 ### 5.5 The bridge
 
-It feeds the engine with a callback for each address, or with the lists of the receivers before Home Assistant 2026.10 ([9.2 The Bluetooth feed](./docs/09_BRIDGE.md#9.2%20The%20Bluetooth%20feed)). The entities, events and actions keep their names and fields, because automations of people hang on them ([9.3 What Home Assistant sees](./docs/09_BRIDGE.md#9.3%20What%20Home%20Assistant%20sees)). It checks the rights for each command. [9.5 Acts on real things](./docs/09_BRIDGE.md#9.5%20Acts%20on%20real%20things) holds the rules for a light, a lock, an alarm and a robot.
+It feeds the engine with a callback for each address, or with the lists of the receivers before Home Assistant 2026.10 ([9.2 The Bluetooth feed](./docs/09_BRIDGE.md#9.2%20The%20Bluetooth%20feed)). The entities, events and actions keep their names and fields, because automations of people hang on them ([9.3 What Home Assistant sees](./docs/09_BRIDGE.md#9.3%20What%20Home%20Assistant%20sees)). It checks the rights for each command. [9.5 Acts on real things](./docs/09_BRIDGE.md#9.5%20Acts%20on%20real%20things) holds the rules for a light, a lock, an alarm and a robovac.
 
 ### 5.6 The client
 
@@ -171,7 +171,7 @@ In this order, because each step stands on the one before it:
 6. The calibration, the models, their test on unseen places, and the learning.
 7. The presence: home and away, guests, lost things, and the count of people.
 8. The history, the retention, the captures and their replay.
-9. The data of robot vacuums, of the 3D house, and of the reading of floorplans.
+9. The data of robovacs, of the 3D house, and of the reading of floorplans.
 10. Each topic and each command of the engine.
 
 **The gate:** each module has its tests. On the made-up walks of the pre-engine version, at an interval of 5s, the solver gives the same rooms, floors and events, and each place within 1mm. A rule that changed on purpose, such as D13 and D14, is judged by its accuracy ([11.4.3 The comparison with the pre-engine version](./docs/11_TESTS.md#11.4.3%20The%20comparison%20with%20the%20pre-engine%20version)). 99 of 100 solves take less than 200ms on a machine with 2 cores. Each row of the list that the engine carries alone is done.
@@ -183,7 +183,7 @@ In this order, because each step stands on the one before it:
 3. The relay of commands and streams, with the rights and the flow control.
 4. The entities, the events, the actions and Assist, with the ids of an upgraded home.
 5. The hook of the backup.
-6. Each feature that acts: the lights that follow people, the power teams, WLED, the vacation mode, the energy, the alarms, the messages, the door openers and the robot vacuums.
+6. Each feature that acts: the lights that follow people, the power teams, WLED, the vacation mode, the energy, the alarms, the messages, the door openers and the robovacs.
 7. The licence and each other call to the outside.
 
 **The gate:** each module has its tests with a fake engine. Each action, event and entity equals the one of the pre-engine version in its name and its fields. A test names the rule of access of each command. The check `hassfest` passes. Each row that the bridge carries, alone or with the engine, is done.

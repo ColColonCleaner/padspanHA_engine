@@ -119,7 +119,7 @@ The tracker of a lent tag and the event of a stay hold the guest's name, because
 
 ### 9.4.1 What never reaches a browser
 
-A phone's key, the licence key, the sign-in data of a robot vacuum, and the token of an outside service. A phone's key lets its holder follow the phone anywhere. In a report for support, the bridge puts a number in its place, and one phone has the same number in the whole report.
+A phone's key, the licence key, the sign-in data of a robovac, and the token of an outside service. A phone's key lets its holder follow the phone anywhere. In a report for support, the bridge puts a number in its place, and one phone has the same number in the whole report.
 
 ### 9.4.2 An image and a file
 
@@ -131,7 +131,7 @@ A phone's key, the licence key, the sign-in data of a robot vacuum, and the toke
 
 ### 9.5.1 For each act
 
-- **A person's hand wins.** A light that a person turned off stays off until each person left the room. A colour that a person chose stays until the light is turned on again. A robot vacuum that somebody else commanded is left alone for that clean.
+- **A person's hand wins.** A light that a person turned off stays off until each person left the room. A colour that a person chose stays until the light is turned on again. A robovac that somebody else commanded is left alone for that clean.
 - **One act, one time.** A thing that happens each day, such as the morning message, is marked as done before it goes out. A restart then never does it two times.
 - **No reading is no `off`.** `unavailable` and `unknown` never end an alarm, never mean `dry` and never mean `closed`.
 - **A setting that the bridge takes over on another device** is kept with its old value, and the bridge gives it back at the end. The sync of a WLED light is such a setting.
@@ -173,19 +173,19 @@ A phone's key, the licence key, the sign-in data of a robot vacuum, and the toke
 - **Home Assistant's recorder keeps the words of each message** as long as its events, which is 10 days by default. PadSpan cannot prevent that, and the screen says so.
 - Each user has a limit, because each person at a wall screen can send.
 
-### 9.5.6 Robot vacuums
+### 9.5.6 Robovacs
 
-- **The map can change.** A robot can lose its map and make a new one that lies turned. Before each use the bridge checks that the map is still the one that was lined up. A map that the robot did not save is never lined up.
+- **The map can change.** A robovac can lose its map and make a new one that lies turned. Before each use the bridge checks that the map is still the one that was lined up. A map that the robovac did not save is never lined up.
 - **A room is its number and its name.** When one of them does not fit, the whole clean is refused, and never a part of it. Home Assistant leaves such a room out with no word.
-- **An order that the robot took is no start.** The bridge looks after a minute whether it cleans.
-- **A robot that the bridge paused never stays paused:** the bridge lets it go on before an unload, before Home Assistant stops, and at a low battery.
+- **An order that the robovac took is no start.** The bridge looks after a minute whether it cleans.
+- **A robovac that the bridge paused never stays paused:** the bridge lets it go on before an unload, before Home Assistant stops, and at a low battery.
 - **A run starts on the charging dock with 40% or more,** and it ends below 20%.
 - **A place through a maker's cloud is old when it arrives.** An arrival counts only with a new sample.
-- **Some robots clean a small square at each stop, and some speak aloud at the volume 0.** A person learns that before the first run, and says yes to it.
-- **An entity that is disabled stays disabled.** The rooms of some robots need a camera with map data that is off by default. The screen names it, and a person turns it on.
-- **A robot takes a limited number of zones in one order:** four, and five for a Roborock. Home Assistant's integration for Shark takes a room's name only in title case.
-- **A robot that stopped with an error goes home at most two times** by the bridge's order. After that it needs a hand, and the screen says so.
-- **After its first pause, the bridge looks whether the same clean goes on.** Some robots start a new one. The bridge then ends such pauses for that home.
+- **Some robovacs clean a small square at each stop, and some speak aloud at the volume 0.** A person learns that before the first run, and says yes to it.
+- **An entity that is disabled stays disabled.** The rooms of some robovacs need a camera with map data that is off by default. The screen names it, and a person turns it on.
+- **A robovac takes a limited number of zones in one order:** four, and five for a Roborock. Home Assistant's integration for Shark takes a room's name only in title case.
+- **A robovac that stopped with an error goes home at most two times** by the bridge's order. After that it needs a hand, and the screen says so.
+- **After its first pause, the bridge looks whether the same clean goes on.** Some robovacs start a new one. The bridge then ends such pauses for that home.
 
 ### 9.5.7 Music
 

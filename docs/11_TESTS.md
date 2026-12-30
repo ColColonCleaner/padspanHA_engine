@@ -82,7 +82,7 @@ Two readings from one spot are nearly equal, so a random split tests a reading a
 - **The first 5s after a mark do not count.** A person marks the room at its door.
 - **Two cases have two scores:** a person who stays, and the 40s after a change of room. A filter helps the first and harms the second.
 - One walk is one person, one device and one afternoon. A decision needs walks of several days.
-- The score of a tag on a robot vacuum, 10cm above the floor and at rest, says little about a phone in a pocket.
+- The score of a tag on a robovac, 10cm above the floor and at rest, says little about a phone in a pocket.
 
 ### 11.4.3 The comparison with the pre-engine version
 

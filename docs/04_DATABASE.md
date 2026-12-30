@@ -93,13 +93,13 @@ Each entity that PadSpan uses is a row of `entity`, and each other table links t
 | `history_room_span` | When was a device in which room |
 | `history_heard_span` | When did the home hear an address, and by which receivers |
 
-The guests, the robot vacuums and the statistics read these tables and keep no copy.
+The guests, the robovacs and the statistics read these tables and keep no copy.
 
 A capture is the one exception. It is a recording, so it owns its devices, addresses, reports and answers in the `capture_` tables. No retention, no delete and no join changes it.
 
-### 4.4.6 Robot vacuums
+### 4.4.6 Robovacs
 
-A tag on a robot vacuum is a device like each other one. The robot knows its place on its own map. So each time that it stands still gives a known place with a measured signal. `robovac_clean` holds a clean, and `robovac_standstill` holds each such place. The levels and the solver's answers are the tag's rows in the common history.
+A tag on a robovac is a device like each other one. The robovac knows its place on its own map. So each time that it stands still gives a known place with a measured signal. `robovac_clean` holds a clean, and `robovac_standstill` holds each such place. The levels and the solver's answers are the tag's rows in the common history.
 
 ### 4.4.7 Settings
 
@@ -119,7 +119,7 @@ Such an act is a row of `undo_act`, and `undo_act_change` holds each value from 
 
 A join moves the rows of the thing that goes to the thing that stays, in one transaction.
 
-- **Two devices:** the identifiers, the calibration points, the history, the automations and the marks move. The name of the device that stays wins. The engine refuses the join of two devices that each have a guest at that time, and of the tags of two robot vacuums.
+- **Two devices:** the identifiers, the calibration points, the history, the automations and the marks move. The name of the device that stays wins. The engine refuses the join of two devices that each have a guest at that time, and of the tags of two robovacs.
 - **Two rooms:** each link names the room that stays. The room that goes is retired, and its learned values go, because the engine learns again.
 - **Two entities:** where Home Assistant gives one entity the id of another, the links move to one row.
 
@@ -171,7 +171,7 @@ Each row names the form in the script and the other choice.
 | The question | In the script | The other choice |
 |---|---|---|
 | A round room | A ring of 32 corners, as each other outline | A centre and a radius, with columns, rules and triggers for circles alone |
-| The link of a robot vacuum to a floorplan, and its runs through rooms | With the bridge | In the database, where a run and a clean are one kind of thing |
+| The link of a robovac to a floorplan, and its runs through rooms | With the bridge | In the database, where a run and a clean are one kind of thing |
 | The e-mail address and the notify target of an alert | In the database, so an alert goes with its device | With the bridge |
 | The ended stay of a guest | It goes with the device of the tag | A stored summary that outlives the device |
 | Which reports the history keeps | Rows for each known and each followed device | Each report of each address, which is about 173 million rows each day for 500 addresses |

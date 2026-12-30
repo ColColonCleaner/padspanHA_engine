@@ -153,7 +153,7 @@ An error in one part shows at its place, with a button to try again, and the oth
 
 ## 10.8 What a person must confirm
 
-A question comes before an act that a stray tap could start and that is hard to take back: the unlock of a door, arming and disarming an alarm, `Full house` for a robot vacuum, the end of an alarm, and the end of the vacation mode. An act that can be taken back asks nothing and offers `Undo`.
+A question comes before an act that a stray tap could start and that is hard to take back: the unlock of a door, arming and disarming an alarm, `Full house` for a robovac, the end of an alarm, and the end of the vacation mode. An act that can be taken back asks nothing and offers `Undo`.
 
 **The safe answer stands where the first button was.** A second tap by accident then changes nothing.
 

@@ -195,7 +195,7 @@ The engine counts people and never devices.
 
 ### 3.5.1 A point
 
-A calibration point is a known place with the levels that each receiver heard there. It comes from a person who stands at a place, from a device with a fixed place, or from a robot vacuum that stands still.
+A calibration point is a known place with the levels that each receiver heard there. It comes from a person who stands at a place, from a device with a fixed place, or from a robovac that stands still.
 
 - A point needs at least two receivers, and enough samples from each one. A point with one receiver fits many places, and it pulls other devices to its own.
 - The engine keeps the count and the spread of the samples, so a poor point counts less.
@@ -205,7 +205,7 @@ A calibration point is a known place with the levels that each receiver heard th
 - **A receiver that moved makes the points near it wrong.** So the engine knows since when each receiver has its place, and it names the points from before. It looks at the receivers first and at the points second, because a moved receiver makes good points look bad.
 - **A receiver in the wrong room shows in the points.** When most of the spots that it hears best lie in one other room, the engine asks. It never changes the area itself. A room with no points cannot be told from the next one, so the engine asks only when the receiver's own room has some.
 - **A device that moves gets no fixed place,** also when a person ticks it. A phone with a key and a followed tag are such devices.
-- **A point that a person deleted never comes back** by a later rule, by a new choice for the points of a robot vacuum, or by the undo of another act.
+- **A point that a person deleted never comes back** by a later rule, by a new choice for the points of a robovac, or by the undo of another act.
 
 ### 3.5.2 A test holds out whole places
 
@@ -219,13 +219,13 @@ A barrier has a loss in dB. The usual published value of a wall is too high here
 
 A floor has a loss too. It starts at 10dB, and the engine learns the value for each pair of floors. It does not learn the loss of a wall.
 
-### 3.5.4 A tag on a robot vacuum
+### 3.5.4 A tag on a robovac
 
-A robot vacuum knows its own place, so each standstill gives a known place with a measured signal.
+A robovac knows its own place, so each standstill gives a known place with a measured signal.
 
-- **The tag can fall off.** It is then still heard, and each later reading is wrong. Nobody is asked, because nobody answers. The engine sees it: the levels stay as they are while the robot goes on. It leaves out what came after the last standstill that is proven, and it keeps the ones before.
+- **The tag can fall off.** It is then still heard, and each later reading is wrong. Nobody is asked, because nobody answers. The engine sees it: the levels stay as they are while the robovac goes on. It leaves out what came after the last standstill that is proven, and it keeps the ones before.
 - **A margin in dB alone proves no change,** because each home has its own spread. The rule compares with the spread that the engine measured at that spot, on three receivers or more.
-- **A robot that moved in its standstill** gives no point.
+- **A robovac that moved in its standstill** gives no point.
 - **A person chooses how much these points count.** They never change a point of a person, and each clean can be taken back whole.
 - **One stop in four goes to a spot that nothing learns from.** Only these spots give an honest score.
 - **A correction that the engine learned for a room** ends at once when a receiver, a barrier or the radio model changes.
@@ -233,7 +233,7 @@ A robot vacuum knows its own place, so each standstill gives a known place with 
 
 ### 3.5.5 The daily check
 
-One time each day, the engine compares its answers with things whose place is known: the tag on a robot vacuum at its dock and at its standstills, and the calibration spots, each one left out of its own test. An administrator sees how often the floor and the room were right, and at most one thing to do. The check moves nothing.
+One time each day, the engine compares its answers with things whose place is known: the tag on a robovac at its dock and at its standstills, and the calibration spots, each one left out of its own test. An administrator sees how often the floor and the room were right, and at most one thing to do. The check moves nothing.
 
 The engine also learns from rooms of which it is sure. Such learning can learn an error. So it stops in a room where the daily check finds it often wrong, and it starts again when the two agree.
 
@@ -289,17 +289,17 @@ A home with no floorplan gets one box for each area when a person asks for it. P
 - **Two rooms can fit a scan equally well.** The engine then asks which one it is.
 - What the engine does not use is on a list that the person sees.
 
-### 3.9.5 The map of a robot vacuum
+### 3.9.5 The map of a robovac
 
-- **Only a map that the robot saved is lined up.** A map that it did not save is made again at each run, and it can lie turned. The robot saves a map when it gets back to its dock by itself.
-- **The engine lines a map up by itself only when it is sure:** the fit is good, nearly all of the robot's floor lies inside the rooms, and no other floor fits nearly as well. In each other case a person looks and says yes.
+- **Only a map that the robovac saved is lined up.** A map that it did not save is made again at each run, and it can lie turned. The robovac saves a map when it gets back to its dock by itself.
+- **The engine lines a map up by itself only when it is sure:** the fit is good, nearly all of the robovac's floor lies inside the rooms, and no other floor fits nearly as well. In each other case a person looks and says yes.
 
-### 3.9.6 What a robot's map says about furniture and floors
+### 3.9.6 What a robovac's map says about furniture and floors
 
 - A shape counts as furniture only when two maps after different cleans show it. A chair can stand out for one day.
 - A carpet below 0.3m² is a speck of the sensor. A carpet is a fitted one only when it covers 85% of its room.
-- A robot that names one floor type for each room often gives only its default, and the screen says so.
-- A robot measures a doorway narrower than it is, so the 3D house draws it at least as wide as a door.
+- A robovac that names one floor type for each room often gives only its default, and the screen says so.
+- A robovac measures a doorway narrower than it is, so the 3D house draws it at least as wide as a door.
 - **A floor type that a person chose never changes by a machine's reading.**
 
 ### 3.9.7 A proposal that waits for a person

@@ -84,7 +84,7 @@ Two copies of one fact drift apart, and nothing reports it, because each copy is
 These data never reach the engine:
 
 - the licence key and its state
-- the address and the sign-in data of a robot vacuum
+- the address and the sign-in data of a robovac
 - the access keys of a cloud service
 - the data of a config entry of another integration, apart from the few facts that the contract names
 
@@ -104,10 +104,11 @@ One word names one thing on a screen, in a log line, in a command, in the databa
 | **solve interval** | The time from the start of one solve to the start of the next one |
 | **live state** | What the engine knows now and holds in memory |
 | **floorplan** | An image of one floor |
-| **map** | A robot vacuum's own saved map, and nothing else |
+| **robovac** | A vacuum cleaner that drives by itself, of any maker |
+| **map** | A robovac's own saved map, and nothing else |
 | **barrier** | A line on a floor on which something stands, such as a wall or a door, or that takes signal strength |
 | **subzone** | An area inside a room, or on a floor with no room |
-| **standstill** | A time in which a robot vacuum stood at one place |
+| **standstill** | A time in which a robovac stood at one place |
 | **snapshot** | A copy of the database. The first event of a stream is also a snapshot, and the text then says `the snapshot of a stream` |
 | **pre-engine version** | PadSpan HA up to the version that has no engine process and no database |
 | **upgrade** | The move of a home and its data from one version to a newer one |

@@ -96,7 +96,7 @@ CASES = [
     # The floorplans.
     ("floorplan_placed_width_m_limit", "UPDATE floorplan SET placed_width_m = -1 WHERE id = 1"),
     ("floorplan_placed_height_m_limit", "UPDATE floorplan SET placed_height_m = 0 WHERE id = 1"),
-    ("floorplan_floorplan_type_words", "UPDATE floorplan SET floorplan_type = 'robot_map' WHERE id = 1"),
+    ("floorplan_floorplan_type_words", "UPDATE floorplan SET floorplan_type = 'mower_map' WHERE id = 1"),
     ("floorplan_starter_house_makes_blank", "UPDATE floorplan SET made_by = 'starter_house' WHERE id = 1"),
     ("floorplan_image_limit", "UPDATE floorplan SET image = x'' WHERE id = 1"),
     ("floorplan_extension_adds_a_margin", "INSERT INTO floorplan_extension VALUES (1, 0, 0, 0, 0)"),
