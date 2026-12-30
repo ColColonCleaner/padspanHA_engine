@@ -176,7 +176,7 @@ Each row names the form in the script and the other choice.
 | The ended stay of a guest | It goes with the device of the tag | A stored summary that outlives the device |
 | Which reports the history keeps | Rows for each known and each followed device | Each report of each address, which is about 173 million rows each day for 500 addresses |
 | How long the history stays | A setting. 7 days for the reports and 30 days for the places are proposed | Another time |
-| How long a capture stays | Until a person deletes it | A time that is a setting. The application before used 14 days, and a capture holds addresses and rooms |
+| How long a capture stays | Until a person deletes it | A time that is a setting. The pre-engine version used 14 days, and a capture holds addresses and rooms |
 | The images of the floorplans | In the database, so each snapshot holds them | As files beside it |
 | What a snapshot holds | Everything apart from the large history and the captures | A whole copy one time each day, with no second step at a restore |
 | The lowest SQLite version | 3.45.3, from the container of Home Assistant 2024.8 | 3.40.1 with no `UPSERT`, or 3.53.0, which needs Home Assistant 2026.7 |

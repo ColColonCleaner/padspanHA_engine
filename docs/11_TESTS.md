@@ -47,7 +47,7 @@ They run on three versions: 2024.8 as the oldest one, the last one before 2026.1
 - A user who is no administrator is refused.
 - A client stops reading, and its connection stays open.
 - Hostile values arrive at each command.
-- A home of the application before is upgraded, and each entity keeps its id.
+- A home of the pre-engine version is upgraded, and each entity keeps its id.
 
 ### 11.2.2 The tests of the screens
 
@@ -55,7 +55,7 @@ A control works when a press has the effect that its name promises. A test looks
 
 A crawler finds each control by itself, so a new control with no test shows up. It also reports a wait that does not end after 10s, an error on the console, a request that failed, and a text such as `undefined` or `NaN`.
 
-Most faults that reached a user before had passed each test and one read of the code. Nobody had used the thing. So a person uses each new screen before it counts as done.
+A green test and a read of the code do not show how a screen is in use. So a person uses each new screen before it counts as done.
 
 ## 11.3 Fakes that behave like the real thing
 
@@ -84,12 +84,12 @@ Two readings from one spot are nearly equal, so a random split tests a reading a
 - One walk is one person, one device and one afternoon. A decision needs walks of several days.
 - The score of a tag on a robot vacuum, 10cm above the floor and at rest, says little about a phone in a pocket.
 
-### 11.4.3 The comparison with the application before
+### 11.4.3 The comparison with the pre-engine version
 
 The code of the solver is new, and its answers are not. Two comparisons hold that:
 
-1. **The same input gives the same answer.** The old application has a harness that runs its solver on made-up walks through a made-up house and records each solve. The rebuilt solver gets the same input at the same interval of 5s. It gives the same room and floor, the same events, and each position within 1mm.
-2. **A rule that changes on purpose is judged by its accuracy.** Such a rule is the solve each second, or the age limit of 10s. The first comparison then names the rule and leaves it out. Both applications get one recording with known places, and the rebuilt one must be right at least as often, with an error in metres that is no larger.
+1. **The same input gives the same answer.** The pre-engine version has a harness that runs its solver on made-up walks through a made-up house and records each solve. The rebuilt solver gets the same input at the same interval of 5s. It gives the same room and floor, the same events, and each position within 1mm.
+2. **A rule that changes on purpose is judged by its accuracy.** Such a rule is the solve each second, or the age limit of 10s. The first comparison then names the rule and leaves it out. Both versions get one recording with known places, and the rebuilt one must be right at least as often, with an error in metres that is no larger.
 
 The second comparison also runs on the owner's machine with the recording of a real home.
 
@@ -112,18 +112,18 @@ The machine has 2 cores and 4 threads, which is the class of a small server for 
 | Measure | Target |
 |---|---|
 | The time of a solve, for 99 of 100 solves | Below 200ms |
-| PadSpan's share of the time of Home Assistant's event loop | At most 25% of what the application before took |
-| Bytes to one open screen each minute | At most 5% of the application before |
-| The processor of a wall screen | At most 50% of the application before |
-| Rows for Home Assistant's recorder each hour | No more than the application before |
-| Memory of Home Assistant and the engine together | At most 125% of Home Assistant with the application before |
+| PadSpan's share of the time of Home Assistant's event loop | At most 25% of what the pre-engine version took |
+| Bytes to one open screen each minute | At most 5% of the pre-engine version |
+| The processor of a wall screen | At most 50% of the pre-engine version |
+| Rows for Home Assistant's recorder each hour | No more than the pre-engine version |
+| Memory of Home Assistant and the engine together | At most 125% of Home Assistant with the pre-engine version |
 | A run of 24 hours with the first case | No restart of the engine |
 
 No measurement stands behind these targets yet. A target that a measurement shows to be wrong changes with that measurement beside it.
 
 ## 11.7 The look
 
-The rebuilt screens look like the ones before. Both applications draw the same made-up house, with animations off and a fixed clock, on a desktop, a phone and a wall screen, in both skins. The tolerance comes from two pictures of the same old screen, so the noise of the method is the measure. Each difference on purpose is on a list, and a person looks at each screen.
+The rebuilt screens look like the ones of the pre-engine version. Both versions draw the same made-up house, with animations off and a fixed clock, on a desktop, a phone and a wall screen, in both skins. The tolerance comes from two pictures of the same screen, so the noise of the method is the measure. Each difference on purpose is on a list, and a person looks at each screen.
 
 ## 11.8 A test on a real home
 

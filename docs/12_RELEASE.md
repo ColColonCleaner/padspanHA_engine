@@ -1,10 +1,10 @@
-# 12. Release and upgrade
+# 12. The release
 
-This document says how PadSpan HA reaches a home, how a home of the application before moves to it, and how a person goes back.
+This document says how PadSpan HA reaches a home, what a release holds, and what is not proven yet. [7. The upgrade](./07_UPGRADE.md) says how a home that has PadSpan HA moves to a newer version.
 
 ## 12.1 What an install copies
 
-An install copies `custom_components/padspan_ha/` and nothing else. No install runs a build and none compiles. The only package with compiled code is numpy, which the application before needed too.
+An install copies `custom_components/padspan_ha/` and nothing else. No install runs a build and none compiles. The only package with compiled code is numpy, which the pre-engine version needs too.
 
 | Way | For |
 |---|---|
@@ -30,45 +30,13 @@ A beta goes only to a person who asked for one.
 
 ### 12.2.1 A default that changes
 
-A new default reaches a home only where nobody chose a value. The engine writes a row of `setting` only when somebody sets it, and never for a default, so the engine sees the difference. A change of a default needs no mark of a migration then.
+A new default reaches a home only where nobody chose a value. The engine writes a row of `setting` only when somebody sets it, and never for a default, so the engine sees the difference. A change of a default needs no mark that it ran.
 
-## 12.3 The upgrade from the application before
-
-### 12.3.1 What a person does
-
-They make a backup of Home Assistant, update as always, and restart Home Assistant.
-
-### 12.3.2 What happens
-
-1. The engine finds no database and finds the old files.
-2. It copies them, and imports them in one transaction ([7. The import from the application before](./07_LEGACY_IMPORT.md)).
-3. The bridge gives each entity its new unique id. The entity ids, their history and the automations stay.
-4. The screen shows one time what the import left out or changed.
-
-### 12.3.3 What stays the same
-
-- each entity id, and each event and action with its fields
-- each address of a screen that a bookmark or a wall screen holds
-- the choices that a browser holds
-- the name of each command that acts, where the thing that it acts on has the same word
-
-### 12.3.4 What changes
-
-- A room, a floor and a device have an `id`, so a command names them by it and not by a name.
-- The solver runs each second. A home whose stored interval is the old default of 5s gets the new one at the import, because the old file cannot say whether somebody chose it. Each other value stays.
-- Live data comes by a stream. The commands that a screen repeated before are gone.
-
-## 12.4 The way back
-
-A person restores the backup of Home Assistant from before the update. That brings the old code, the old files and the registry of the entities back together.
-
-The old files also stay on the disk. But the old code with the new registry finds its entities under unknown unique ids, and makes new ones beside them. So a copy of the old code alone is not the way back.
-
-## 12.5 A fresh install
+## 12.3 A fresh install
 
 The engine makes an empty database. The screen shows the sample house until the first receiver is heard. `Enhanced security` is on.
 
-## 12.6 What is not proven
+## 12.4 What is not proven
 
 Each line is a claim that the design rests on and that nobody saw on a real install yet.
 
@@ -83,14 +51,14 @@ Each line is a claim that the design rests on and that nobody saw on a real inst
 | The writes of the engine are small enough for an SD card | A day on such a machine, with the bytes counted |
 | The database keeps its speed with 30 days of history of a real home | A copy of a real home |
 
-## 12.7 Risks
+## 12.5 Risks
 
 | Risk | What bounds it |
 |---|---|
 | The rebuild is large | The order by layers in [CONVERSION_PLAN.md](../CONVERSION_PLAN.md), with a gate after each phase. Progress counts finished features, and never lines |
 | The parts meet late | One contract with generated types on both sides, and a phase of its own that ends only when the parts work together |
-| A feature of the old application gets lost | The list of the features. A feature leaves it only by the owner's decision |
+| A feature of the pre-engine version gets lost | The list of the features. A feature leaves it only by the owner's decision |
 | A child process is unusual in an integration | Home Assistant's own integration for go2rtc does it too. The process tests kill it in each state |
-| The accuracy is worse than before | The comparison of [11.4.3 The comparison with the application before](./11_TESTS.md#11.4.3%20The%20comparison%20with%20the%20application%20before), before anybody installs it |
-| A home loses data at the upgrade | The import in one transaction, old files that stay, and the backup |
-| The schema is wrong for a real home | A run of the import on a private copy, before the first release |
+| The accuracy is lower than in the pre-engine version | The comparison of [11.4.3 The comparison with the pre-engine version](./11_TESTS.md#11.4.3%20The%20comparison%20with%20the%20pre-engine%20version), before anybody installs it |
+| A home loses data at the upgrade | One transaction, store files that stay, and the backup |
+| The schema is wrong for a real home | A run of the upgrade on a private copy, before the first release |

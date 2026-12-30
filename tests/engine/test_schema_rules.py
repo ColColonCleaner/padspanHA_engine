@@ -45,7 +45,7 @@ BASE = [
     "INSERT INTO identifier_ibeacon_device (identifier_ibeacon_id, device_id, first_heard_ms, last_heard_ms) VALUES (1, 1, 1, 1), (2, 2, 1, 1)",
     "INSERT INTO undo_act (id, act_type, acted_ms) VALUES (1, 'floorplan_correction', 1), (2, 'point_move', 1)",
     "INSERT INTO floorplan_correction (floorplan_id, undo_act_id) VALUES (1, 1)",
-    "INSERT INTO legacy_store_import VALUES ('padspan_ha.made_up', '" + "0" * 64 + "', 'imported', 1)",
+    "INSERT INTO upgrade_store_file VALUES ('padspan_ha.made_up', '" + "0" * 64 + "', 'whole', 1)",
     f"INSERT INTO accuracy_score_day (day_start_ms, known_place_type, check_count, correct_floor_count, room_check_count, correct_room_count) VALUES ({T}, 'dock', 5, 5, 4, 3)",
     "INSERT INTO calibration_radio_model (id, radio_model_type, test_outcome, input_digest, created_ms) VALUES (1, 'lines', 'kept', 'x', 1)",
     "INSERT INTO calibration_floor_weight (id, test_outcome, test_spot_count, test_usual_correct_count, test_learnt_correct_count) VALUES (1, 'kept', 9, 5, 5)",
@@ -211,8 +211,8 @@ CASES = [
     # The ingest rules.
     ("ingest_rule_mask_has_reason", "INSERT INTO ingest_rule (list_position, matched_property, matched_value) VALUES (0, 'name', 'A')"),
     ("ingest_rule_matched_value_form", "INSERT INTO ingest_rule (list_position, matched_property, matched_value, drop_reason) VALUES (0, 'name', 'A ', 'x')"),
-    # The import and the relay wizard.
-    ("legacy_store_import_omission_reason_limit", "INSERT INTO legacy_store_import_omission VALUES ('padspan_ha.made_up', 0, 'room_outline', NULL, '')"),
+    # The upgrade and the relay wizard.
+    ("upgrade_omission_reason_limit", "INSERT INTO upgrade_omission VALUES ('padspan_ha.made_up', 0, 'room_outline', NULL, '')"),
     ("relay_build_build_type_words", "INSERT INTO relay_build VALUES (1, 2, 'Gate', 'gate')"),
     ("relay_build_part_part_type_words", "INSERT INTO relay_build VALUES (1, 2, 'Gate', 'momentary_opener')", "INSERT INTO relay_build_part VALUES (1, 'relay', 'a')"),
     # The 3D house and the client.

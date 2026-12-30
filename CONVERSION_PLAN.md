@@ -18,10 +18,10 @@ This file says how PadSpan HA becomes an engine in its own process, a thin integ
 
 ## 2. Words
 
-- **The application before** is PadSpan HA as this repository held it at the commit `9c6fc55a6`. It is release v0.38.364 of `gbroeckling/padspanHA` with a cleanup of its names and its shared parts. The comparison in each phase is with it.
+- **The pre-engine version** is PadSpan HA as this repository held it at the commit `9c6fc55a6`. It is release v0.38.364 of `gbroeckling/padspanHA` with a cleanup of its names and its shared parts. The comparison in each phase is with it.
 - **Upstream** is the project `gbroeckling/padspanHA`, and **the developer** is its author.
 - **The owner** is the person who owns this repository and decides each open point.
-- **The list of the features** holds 735 features of the application before, with 4,656 details. It is in the history of this repository, at [tools/parity/list in the commit 282cd86e3](https://github.com/ColColonCleaner/padspanHA_engine/tree/282cd86e3/tools/parity/list). Each row has an ID such as `P0018`, what a person does or sees, whether it works, and its details.
+- **The list of the features** holds 735 features of the pre-engine version, with 4,656 details. It is in the history of this repository, at [tools/parity/list in the commit 282cd86e3](https://github.com/ColColonCleaner/padspanHA_engine/tree/282cd86e3/tools/parity/list). Each row has an ID such as `P0018`, what a person does or sees, whether it works, and its details.
 - [1.4 The words](./docs/01_ARCHITECTURE.md#1.4%20The%20words) holds the words of the product.
 
 ## 3. Goals
@@ -29,25 +29,25 @@ This file says how PadSpan HA becomes an engine in its own process, a thin integ
 1. **The same product with a better structure.** Each feature that works before works after, with the same look, on each install type.
 2. **Home Assistant stays responsive.** The heavy work leaves its event loop and runs in a process of its own.
 3. **Screens update in place.** They take changes as a stream. No screen polls, and none builds its content again at each update.
-4. **The data is safe.** It lies in one SQLite database with snapshots, and each backup of Home Assistant holds it. The import leaves the old files as they are.
+4. **The data is safe.** It lies in one SQLite database with snapshots, and each backup of Home Assistant holds it. The upgrade leaves the store files as they are.
 5. **The developer can accept the result.** Each feature that his service needs stays, such as the licence. The code keeps the rules of his repository, with these departures: the client is Svelte 5 with a build, the work happens on `main` of this repository, and a test of a change on a running Home Assistant comes in the last two phases.
 
 ## 4. What is taken along, and what is not
 
 ### 4.1 Features and not code
 
-**Each feature is written new for the new design.** No file of the application before moves into this repository. Its code is a reference for what a feature does, and git keeps it. Its way to do a thing is not a reason to do it so again: an inefficient structure gets a better one.
+**Each feature is written new for the new design.** No file of the pre-engine version moves into this repository. Its code is the reference for what a feature does, and git keeps it. How a feature works inside follows the new design, because an engine with its own database allows other ways.
 
-Before somebody writes a feature, they read three things: its rows on the list of the features, the old code that carries it, and its part of the design documents. The documents hold the problems that the first developer already solved, so nobody meets them again.
+Before somebody writes a feature, they read three things: its rows on the list of the features, the pre-engine code that carries it, and its part of the design documents. The documents hold the problems that the first developer already solved, so nobody meets them again.
 
 ### 4.2 Which features
 
 - **A feature that works is built.** By the list, 719 of the 735 do.
 - **A feature that is claimed and does not work is not built,** apart from the ones in the table below.
-- **7 features cannot be shown from the code alone.** They are built as the old code has them, with no promise: the wake lock of a wall screen, the night dimming on a Fully Kiosk tablet, three makes of robot vacuums, the identification by a tap on an NFC tag, the link of a phone by an NFC scan, the blueprints, and the import from ESPresense Companion.
+- **7 features cannot be shown from the code alone.** They are built as the pre-engine code has them, with no promise: the wake lock of a wall screen, the night dimming on a Fully Kiosk tablet, three makes of robot vacuums, the identification by a tap on an NFC tag, the link of a phone by an NFC scan, the blueprints, and the import from ESPresense Companion.
 - **A feature leaves the list only by the owner's decision.**
 
-| Feature that does not work before | Decision |
+| Feature that does not work in the pre-engine version | Decision |
 |---|---|
 | `Reset room color settings` clears nothing | Built, and it clears each room's colour |
 | The list of tag IDs shows another ID than the event sends | Built, and both are the same |
@@ -70,7 +70,7 @@ Before somebody writes a feature, they read three things: its rows on the list o
 | D5 | The skins | Both stay |
 | D6 | Features that call the developer's servers | Each one stays, in the bridge |
 | D7 | Timers | Each one ends with the integration |
-| D8 | Old repairs at the start | None. The import takes the newest old form alone |
+| D8 | One-time repairs at the start | None. The upgrade takes the files of the last pre-engine version |
 | D9 | The names of commands | A command that acts keeps its name. A read that a screen repeated becomes a stream, and a read of a dropped view goes |
 | D10 | Which addresses are followed | Each one that the home hears, as before |
 | D11 | The settings store | Choices, states and learned data are apart |
@@ -124,13 +124,13 @@ It feeds the engine with a callback for each address, or with the lists of the r
 
 ### 5.6 The client
 
-One custom element, with its logic in plain TypeScript and its drawing in Svelte. A store for each topic holds the entities, and one changed field changes one text. It draws each view, theme, skin and language of the application before, and each old address opens its screen. [10. The client](./docs/10_CLIENT.md) gives the rules.
+One custom element, with its logic in plain TypeScript and its drawing in Svelte. A store for each topic holds the entities, and one changed field changes one text. It draws each view, theme, skin and language of the pre-engine version, and each address of its screens still works. [10. The client](./docs/10_CLIENT.md) gives the rules.
 
 ## 6. Rules of the work
 
-- **Nothing runs between the phases.** The parts do not fit together until phase 5, and that is normal. So no code exists only to keep an old part alive: no adapter, no second path and no stage in the storage.
+- **Nothing runs between the phases.** The parts do not fit together until phase 5, and that is normal. So no code exists only to keep a pre-engine part alive: no adapter, no second path and no stage in the storage.
 - **The tests follow the phase.** Unit tests come with the code. Tests on a real Home Assistant and on a real screen start in phase 5, when there is something to run. No gate does work that a later phase undoes.
-- **A test runs the product's code.** None reads source text ([11.1 What a test is](./docs/11_TESTS.md#11.1%20What%20a%20test%20is)). No test of the application before goes forward in its form. Its case does, as a new test.
+- **A test runs the product's code.** None reads source text ([11.1 What a test is](./docs/11_TESTS.md#11.1%20What%20a%20test%20is)). No test of the pre-engine version goes forward in its form. Its case does, as a new test.
 - **No test calls the developer's servers.** Each such call goes to a fake.
 - **No data of a real home enters the repository.** This holds for a name, an address, a room and a capture.
 - **One name for one thing,** in the code, on the screen and in the log.
@@ -145,7 +145,7 @@ A phase starts when the gate of the phase before it passed. The work goes on by 
 
 ### 7.1 Phase 0, the preparation: done
 
-The cleanup of the application before, the list of its features, the decisions in 4.3, and the targets for the performance.
+The cleanup of the pre-engine version, the list of its features, the decisions in 4.3, and the targets for the performance.
 
 ### 7.2 Phase 1, the core: in work
 
@@ -154,10 +154,10 @@ The cleanup of the application before, the list of its features, the decisions i
 3. The script of the database, and the owner's word on it. **Waits for the owner.**
 4. The code around the database: the one writer, the settings of a connection, the batches, the migrations, the care of the file ([5.3 The connections](./docs/05_SQLITE_RULES.md#5.3%20The%20connections), [5.6 Migrations](./docs/05_SQLITE_RULES.md#5.6%20Migrations)).
 5. The snapshots, the check at the start and the restore.
-6. The import of each old store, with made-up files ([7. The import from the application before](./docs/07_LEGACY_IMPORT.md)).
+6. The upgrade from the pre-engine version, for each of its stores, with made-up files ([7. The upgrade](./docs/07_UPGRADE.md)).
 7. The record of the finished features: a file that names, for each detail of each row, the test that proves it. A check fails when that test does not exist.
 
-**The gate:** the owner accepted the schema. Each old record of a made-up home and of a private copy of a real one is a row or is on the list of what was left out. A stop in the middle of an import or of a write leaves a whole file. Ten restarts change nothing. The engine imports no `homeassistant`.
+**The gate:** the owner accepted the schema. Each record of a made-up home and of a private copy of a real one is a row or is on the list of what was left out. A stop in the middle of an upgrade or of a write leaves a whole file. Ten restarts change nothing. The engine imports no `homeassistant`.
 
 ### 7.3 Phase 2, the engine
 
@@ -174,7 +174,7 @@ In this order, because each step stands on the one before it:
 9. The data of robot vacuums, of the 3D house, and of the reading of floorplans.
 10. Each topic and each command of the engine.
 
-**The gate:** each module has its tests. On the made-up walks of the application before, at an interval of 5s, the solver gives the same rooms, floors and events, and each place within 1mm. A rule that changed on purpose, such as D13 and D14, is judged by its accuracy ([11.4.3 The comparison with the application before](./docs/11_TESTS.md#11.4.3%20The%20comparison%20with%20the%20application%20before)). 99 of 100 solves take less than 200ms on a machine with 2 cores. Each row of the list that the engine carries alone is done.
+**The gate:** each module has its tests. On the made-up walks of the pre-engine version, at an interval of 5s, the solver gives the same rooms, floors and events, and each place within 1mm. A rule that changed on purpose, such as D13 and D14, is judged by its accuracy ([11.4.3 The comparison with the pre-engine version](./docs/11_TESTS.md#11.4.3%20The%20comparison%20with%20the%20pre-engine%20version)). 99 of 100 solves take less than 200ms on a machine with 2 cores. Each row of the list that the engine carries alone is done.
 
 ### 7.4 Phase 3, the bridge
 
@@ -186,7 +186,7 @@ In this order, because each step stands on the one before it:
 6. Each feature that acts: the lights that follow people, the power teams, WLED, the vacation mode, the energy, the alarms, the messages, the door openers and the robot vacuums.
 7. The licence and each other call to the outside.
 
-**The gate:** each module has its tests with a fake engine. Each action, event and entity equals the old one in its name and its fields. A test names the rule of access of each command. The check `hassfest` passes. Each row that the bridge carries, alone or with the engine, is done.
+**The gate:** each module has its tests with a fake engine. Each action, event and entity equals the one of the pre-engine version in its name and its fields. A test names the rule of access of each command. The check `hassfest` passes. Each row that the bridge carries, alone or with the engine, is done.
 
 ### 7.5 Phase 4, the client
 
@@ -198,7 +198,7 @@ In this order, because each step stands on the one before it:
 6. The 3D house: the scene, the edit tools, the libraries.
 7. Settings and Manage. Traceback, Forensics and Guests. Energy, Wi-Fi coverage, the licence, and the rest.
 
-**The gate:** the type check and the linter pass. Each store, each rule of a stream and each state of a component has a test on a mounted page. Each row of a view is done, and a person used the view. Each old address opens its screen.
+**The gate:** the type check and the linter pass. Each store, each rule of a stream and each state of a component has a test on a mounted page. Each row of a view is done, and a person used the view. Each address of a pre-engine screen opens its screen.
 
 ### 7.6 Phase 5, the parts together
 
@@ -208,7 +208,7 @@ The three parts run together for the first time, on machines that can be thrown 
 
 - The workflow tests pass on three versions of Home Assistant.
 - Each control on the screen has a test that sees its effect at both ends.
-- Each view looks like the old one, apart from a signed list of differences.
+- Each view looks like the one of the pre-engine version, apart from a signed list of differences.
 - An upgrade from each made-up home and from a private copy of a real one keeps each entity, each setting and each automation.
 - The whole product runs for 24 hours with a large made-up home, and the engine does not restart for a fault.
 - The targets of [11.6 The load](./docs/11_TESTS.md#11.6%20The%20load) hold, or the owner changed one with a measurement beside it.
@@ -216,7 +216,7 @@ The three parts run together for the first time, on machines that can be thrown 
 
 ### 7.7 Phase 6, on real homes
 
-The owner installs it, on a test instance first and in a house after it. For 14 days the engine does not restart for a fault, the entities keep their unique ids, and a recording of one day gives the same rooms and events in both applications, apart from the rules that changed on purpose. The way back is the backup of Home Assistant from before the install ([12.4 The way back](./docs/12_RELEASE_AND_UPGRADE.md#12.4%20The%20way%20back)).
+The owner installs it, on a test instance first and in a house after it. For 14 days the engine does not restart for a fault, the entities keep their unique ids, and a recording of one day gives the same rooms and events in both applications, apart from the rules that changed on purpose. The way back is the backup of Home Assistant from before the install ([7.11 The way back](./docs/07_UPGRADE.md#7.11%20The%20way%20back)).
 
 Whether and how the result goes to the developer is the owner's decision after this phase.
 
@@ -234,7 +234,7 @@ The owner decides each of these. The first two wait before other work can start.
 
 ## 9. What nobody proved yet
 
-[12.6 What is not proven](./docs/12_RELEASE_AND_UPGRADE.md#12.6%20What%20is%20not%20proven) lists each claim that the design rests on, with what would prove it. The three with the largest effect are these:
+[12.4 What is not proven](./docs/12_RELEASE.md#12.4%20What%20is%20not%20proven) lists each claim that the design rests on, with what would prove it. The three with the largest effect are these:
 
 - the callback for one address carries each reading of a passive receiver, such as a Shelly
 - the engine starts and stops on each install type

@@ -65,7 +65,7 @@ A home next to a busy street hears tens of thousands of devices that nobody foll
 - the addresses that no device owns
 - the devices that nobody identified
 
-A limit drops the address that the home heard longest ago, and it never drops a thing that a person named, followed, placed or lent. Each drop is counted. The switch `Low-memory mode` lowers the limits for a machine with 2GB. A new limit needs a measurement on a real install first, because a guess was wrong by a factor of 40 before.
+A limit drops the address that the home heard longest ago, and it never drops a thing that a person named, followed, placed or lent. Each drop is counted. The switch `Low-memory mode` lowers the limits for a machine with 2GB. A new limit needs a measurement on a real install first, because a guess can be wrong by a factor of 40.
 
 ## 3.3 Which device sent it
 
@@ -228,4 +228,4 @@ A model fit, a test of the calibration and the geometry of an import take second
 - The engine runs at a lower priority than Home Assistant.
 - It reads its own memory each 10s. Above a limit it drops the unidentified devices that it heard longest ago.
 - The setting `CPU Mode` with the value `Dedicated core` binds the engine to one core, where the platform allows it. With the two other values the engine runs on each core.
-- An SD card wears out by writes. A store that wrote its whole history each 15s wrote up to 30GB each day. So the engine adds rows in batches, and it never writes a whole history again ([4.7 How much the engine writes](./04_DATABASE.md#4.7%20How%20much%20the%20engine%20writes)).
+- An SD card wears out by writes. A whole history of 5MB that is written each 15s is up to 30GB each day. So the engine adds rows in batches, and it never writes a whole history again ([4.7 How much the engine writes](./04_DATABASE.md#4.7%20How%20much%20the%20engine%20writes)).

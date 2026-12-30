@@ -42,7 +42,7 @@ The bridge follows each address that it hears with a callback of its own, and it
 
 ### 9.2.2 What the paths leave out
 
-- **Repeat readings of a passive receiver can be held back** since Home Assistant 2026.4. A Shelly is such a receiver. The remedy is a read of its list each 5s. The interval is a setting: 0 in a new install, which turns the read off, and 5s in an upgraded home that never chose one. A second switch holds it at 5s for a home that needs it. Whether the callback for one address carries these readings is not proven on a real passive receiver ([12.6 What is not proven](./12_RELEASE_AND_UPGRADE.md#12.6%20What%20is%20not%20proven)).
+- **Repeat readings of a passive receiver can be held back** since Home Assistant 2026.4. A Shelly is such a receiver. The remedy is a read of its list each 5s. The interval is a setting: 0 in a new install, which turns the read off, and 5s in an upgraded home that never chose one. A second switch holds it at 5s for a home that needs it. Whether the callback for one address carries these readings is not proven on a real passive receiver ([12.4 What is not proven](./12_RELEASE.md#12.4%20What%20is%20not%20proven)).
 - **Some packets of Apple devices never reach the callback for one address.** The type of a device can be in such a packet. So the bridge reads each list slowly too, each 30s, for the type alone.
 - **A receiver keeps a device in its list after the device left.** Tasmota does so with its default settings. So a list is no proof that something is there now, and only the receiver's own time counts.
 - **An iBeacon needs its whole payload.** A receiver that cuts the data of the maker with the number `0x004C` makes one beacon look like several devices.
@@ -167,7 +167,7 @@ A phone's key, the licence key, the sign-in data of a robot vacuum, and the toke
 
 - **The config flow imports as little as it can.** An import error in any module of the integration shows as `Config flow could not be loaded`, with no cause.
 - **There is one entry.** It holds no setting that the database holds.
-- **A repair issue** exists for: an engine that does not stay up, a database that failed its check, an import that stopped, a write that did not arrive, a disk with little space, a network share, and files of two versions. Each one names the cause and the next step, and it goes away by itself when the cause does.
+- **A repair issue** exists for: an engine that does not stay up, a database that failed its check, an upgrade that stopped, a write that did not arrive, a disk with little space, a network share, and files of two versions. Each one names the cause and the next step, and it goes away by itself when the cause does.
 
 ## 9.8 Two versions at one time
 

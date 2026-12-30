@@ -1,0 +1,163 @@
+# 7. The upgrade
+
+An upgrade takes a home from one version of PadSpan HA to a newer one, with all of its data. Between two versions with an engine, it runs the steps of [5.6 Migrations](./05_SQLITE_RULES.md#5.6%20Migrations). This document describes the other case: the upgrade from **the pre-engine version**, which keeps its data in store files of Home Assistant and has no database.
+
+> [!NOTE]
+> No code for this upgrade exists yet, and no store file of a real home went through the schema. The rules here follow the schema, so they change with it.
+
+## 7.1 What a person sees
+
+1. They make a backup of Home Assistant, update as always, and restart Home Assistant.
+2. The engine finds store files and no database. It reads the files one time and fills the database.
+3. The bridge gives each entity its new unique id. Each entity id stays, with its history and its automations.
+4. The screen shows one time what the upgrade left out or changed.
+
+### 7.1.1 What stays the same
+
+- each entity id, and each event and action with its fields
+- each address of a screen that a bookmark or a wall screen holds
+- the choices that a browser holds
+- the name of each command that acts, where the thing that it acts on has the same word
+
+### 7.1.2 What changes
+
+- A room, a floor and a device have an `id`, so a command names them by it and not by a name.
+- The solver runs each second. A home whose stored interval is 5s, the default of the pre-engine version, gets the new default. The store file cannot say whether somebody chose the 5s. Each other value stays.
+- Live data comes by a stream, in place of the commands that a screen repeated.
+
+## 7.2 What the engine reads
+
+| What | Where, below Home Assistant's config folder |
+|---|---|
+| The stores, one JSON file for each | `.storage/padspan_ha.<name>` |
+| The recorded paths of the devices | `.storage/padspan_ha.traceback_segments/` |
+| The captures | `.storage/padspan_ha.capture_sessions/` |
+| The images of the floorplans | `padspan_ha/maps/`, and `www/padspan_ha/maps/` in a home that never ran the version 0.38.143 or a later one |
+
+Some files are not for the engine:
+
+- The stores of a feature of the bridge stay with the bridge, such as the licence and the sign-in data of a robot vacuum.
+- The settings are one file with keys for both parts. The engine takes its own keys. The licence key and each key of the bridge go to the bridge, and never into the database.
+- A file `padspan_ha.<name>.unreadable.<time>` was set aside because nothing could read it. The report names it, and the upgrade does not use it.
+
+## 7.3 The rules of the run
+
+### 7.3.1 One time, whole, into an empty database
+
+The upgrade runs in one transaction into a database with no row. A stop in the middle leaves an empty database, and the next start begins again. It never adds to a home that already has rows.
+
+### 7.3.2 The store files stay as they are
+
+The engine opens the files to read, and it changes and deletes none. First it puts a compressed copy of each file that it takes into `padspan_ha/pre-upgrade/`, because a person who goes back for a day changes the files. The copy of the settings holds the engine's keys alone, so no licence key and no sign-in data gets into the engine's folder. A factory reset removes both ([8.7 The factory reset](./08_BACKUP_AND_RECOVERY.md#8.7%20The%20factory%20reset)).
+
+### 7.3.3 A later start never goes back to them
+
+`upgrade_store_file` holds one row for each file, with its hash. After a finished upgrade, no start reads a store file into the database. A file that changed since then gets one line in the log and a repair issue, and it stays unread.
+
+### 7.3.4 One form of the files
+
+The upgrade takes the files as the last pre-engine version writes them. A file of an earlier one stops the upgrade with a message: start the last pre-engine version one time, and then upgrade again. That version brings its own files up to date.
+
+### 7.3.5 A failure changes nothing
+
+The engine reads each file before it writes the first row. When one cannot be read, or when the upgrade has a fault, the database stays empty, the files are whole, and a repair issue names the file and the reason. A home that starts without its rooms would look like a lost home.
+
+A person then has two ways. They repair the file, such as from a backup, and the upgrade starts again. Or they say that it goes on without the file: its row then has the result `unreadable`.
+
+### 7.3.6 Nothing goes in silence
+
+`upgrade_omission` holds each record that the upgrade left out or changed, with a sentence for a person. The screen shows this list one time, and Settings keeps it. A person must not find a moved floorplan by accident.
+
+A test holds the rule for each store: each record of the file is a row, or it is on that list.
+
+## 7.4 General rules for a value
+
+- A value in a wrong form gets the form of the schema where that is possible, such as an address with no colons. Where it is not, the upgrade makes no row and lists the value.
+- A number outside its range goes to the end of the range. A word that no list knows becomes `not known` or the default, and the report names it.
+- A setting that no code reads is left out.
+- A mark that a step of an earlier upgrade ran is no setting. The engine reads it where a rule here needs it, and it stores none.
+- **A place that a person measured wins over a place that a program guessed.**
+
+## 7.5 The house
+
+### 7.5.1 Floors and rooms
+
+- **A floor** is known by the id of Home Assistant's floor, or by a word of PadSpan's own. The bridge sends the list of Home Assistant's floors before the upgrade starts. An area with no floor is normal in a home with one floor.
+- **A floor with no storey number** gets a guess from its height and its name, and the screen asks for the real number. The number decides how much signal a floor takes.
+- **The height of a floor that a person set** stays. Home Assistant has no such value.
+- **A room** has its name as its key in the store files. The upgrade makes one row for each room and links it to the area of Home Assistant with that name. Each other row then names the room by its `id`.
+- **A name that no area has** comes from a rename while PadSpan was not running, or from a record of the past. With a floor beside it, it becomes a retired room. With none, the record goes to the report.
+- **Two rooms with one name** never become one.
+- **A home that uses no areas** has the layout source `Standalone`. Its rooms have no area, and the bridge asks for them later.
+
+### 7.5.2 Floorplans
+
+- The bytes of the image go into the database. A floorplan with a missing file keeps its size and has no image.
+- A floorplan with no scale gets a provisional place over the rooms of its floor.
+- A mirrored floorplan gets the same place as a turn and a shear, because each length in the schema is above 0.
+- A correction of a floorplan becomes an act that a person can take back.
+
+### 7.5.3 Drawings
+
+- **A room with a drawing on several floorplans** has one outline in the house. The report names each drawing that differs from it.
+- **A round room or subzone** becomes a ring of 32 corners.
+- **A colour** in another form than `#rrggbb` becomes `none set`, and the report names it.
+- **A placeholder box** for a room that nobody drew stays marked as one with `starter_house`, so the drawing step stays open for it.
+
+## 7.6 Devices and receivers
+
+- A device with a name or a mark from a person becomes a known device. Each other one becomes an address with no device, or a device that nobody identified.
+- A proof with no time gets the time at which the address was first heard.
+- One iBeacon identity on several devices gets one row, and a link to each of them.
+- A receiver with several marks for `out of use` takes `lost` first.
+- An alert with no switch and no target gets no row.
+
+## 7.7 Entities, rules and the 3D house
+
+- Each entity id makes one row of `entity`, or finds it.
+- An automation that can never run is left out and listed: one with an unknown trigger or action, or with no device and no name.
+- A rule with several values becomes one rule for each value, in the same order.
+- A run of lights with no direction or no points gets no row, because no screen draws it.
+
+## 7.8 Calibration
+
+- Each point gets one sender. A point of a device that is gone gets a sender with no device, one for each key, because the strength of a sender comes from its points.
+- **A point that came by itself from a pinned beacon keeps its mark `automatic`.** Nothing can prove today that the beacon was at its place then. So a person can find these points and remove them together.
+- The last result of the calibration test is left out. A person runs the test again.
+- A point of a robot vacuum names its clean, so its undo still works.
+
+## 7.9 History
+
+- Two changes of room that follow each other become one span.
+- A record of the past can name a room that no longer exists. 7.5.1 says what happens to it.
+- The stay of a guest becomes a row. The time in each room is one sum with no start and no end, so it goes to the report.
+
+## 7.10 The bridge's part
+
+1. The engine writes into `upgrade_key` which key became which `id`.
+2. The bridge reads it one time and gives each entity of PadSpan its new unique id in Home Assistant's registry. The entity id stays, and so do the name, the history and the automations.
+3. The bridge writes the new ids into its own stores.
+4. It tells the engine that it is done, and the engine empties the table.
+
+A stop between two of these steps does no harm, because each step can run again.
+
+## 7.11 The way back
+
+A person restores the backup of Home Assistant from before the upgrade. That brings back the code, the store files and the registry of the entities together.
+
+The store files also stay on the disk. But the entities have their new unique ids in the registry by then. So the pre-engine version alone, with no restore, would make a second entity beside each one.
+
+## 7.12 The import from PadSpan Bright
+
+PadSpan Bright is another product, the edition with lights alone, so its data comes by an import and not by an upgrade. A home that has it can bring its house along: the floors, rooms, walls, lights, floorplans, settings and the 3D house. The import uses the rules for a value and for the house above, and these three:
+
+- It runs only into an empty house. Where the house has a floor, a room or a floorplan, the screen offers nothing.
+- A snapshot of the database comes first.
+- It changes no file of PadSpan Bright.
+
+## 7.13 The tests
+
+- Each store has a made-up file with each case of its rules. A script writes these files, and no file holds data of a real home.
+- A test stops the engine in the middle of the upgrade and finds an empty database.
+- A second start changes nothing.
+- A run on a private copy of a real home happens on the owner's machine alone. Its output names the store, the kind of difference and the count, and never a value.

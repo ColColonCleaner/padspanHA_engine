@@ -12,12 +12,12 @@ A number such as 1.3.2 names one header in the whole set, because its first figu
 | `04_DATABASE.md` | The one SQLite database |
 | `05_SQLITE_RULES.md` | The rules for the schema and for the code that uses SQLite |
 | `06_LIVE_STATE.md` | What the engine holds in memory, and what changes it |
-| `07_LEGACY_IMPORT.md` | How the data of the application before this one enters the database |
+| `07_UPGRADE.md` | How a home and its data move to a newer version, and the way back |
 | `08_BACKUP_AND_RECOVERY.md` | Snapshots, backups, a restore and a reset |
 | `09_BRIDGE.md` | The integration in Home Assistant |
 | `10_CLIENT.md` | The screens |
 | `11_TESTS.md` | What a test proves, and each kind of test |
-| `12_RELEASE_AND_UPGRADE.md` | The install, the upgrade and the way back |
+| `12_RELEASE.md` | The install, a release, and what is not proven yet |
 
 ## 1.1 What PadSpan HA does
 
@@ -25,7 +25,7 @@ PadSpan HA is a custom integration for Home Assistant. It shows a home on its fl
 
 ### 1.1.1 The goals of the rebuild
 
-1. **The same product with a better structure.** Each feature that works in the application before it works here, with the same look.
+1. **The same product with a better structure.** Each feature that works in the pre-engine version it works here, with the same look.
 2. **Home Assistant stays responsive.** The heavy work runs in a process of its own, and not on the event loop of Home Assistant.
 3. **A screen updates in place.** It takes a stream of changes, and it changes only what changed. No screen polls, and no screen destroys its content and builds it again.
 4. **The data is safe.** The engine's data is in one SQLite database with automatic snapshots, and it is part of each Home Assistant backup.
@@ -33,7 +33,7 @@ PadSpan HA is a custom integration for Home Assistant. It shows a home on its fl
 
 ### 1.1.2 What the rebuild does not promise
 
-A feature that the application before claims and that does not work gets no build, unless the owner of this repository decides to build it. The commands between the screens and the integration are internal. They change with the product, and no automation should call them. The entities, the events and the actions are the stable surface ([9.3 What Home Assistant sees](./09_BRIDGE.md#9.3%20What%20Home%20Assistant%20sees)).
+A feature that the pre-engine version claims and that does not work gets no build, unless the owner of this repository decides to build it. The commands between the screens and the integration are internal. They change with the product, and no automation should call them. The entities, the events and the actions are the stable surface ([9.3 What Home Assistant sees](./09_BRIDGE.md#9.3%20What%20Home%20Assistant%20sees)).
 
 ## 1.2 The three parts
 
@@ -109,6 +109,9 @@ One word names one thing on a screen, in a log line, in a command, in the databa
 | **subzone** | An area inside a room, or on a floor with no room |
 | **standstill** | A time in which a robot vacuum stood at one place |
 | **snapshot** | A copy of the database. The first event of a stream is also a snapshot, and the text then says `the snapshot of a stream` |
+| **pre-engine version** | PadSpan HA up to the version that has no engine process and no database |
+| **upgrade** | The move of a home and its data from one version to a newer one |
+| **import** | Data from a file of another program or another product, such as a room scan |
 | **topic** | One kind of live data that a screen can subscribe to |
 | **stream** | One topic for one class of clients and one role |
 

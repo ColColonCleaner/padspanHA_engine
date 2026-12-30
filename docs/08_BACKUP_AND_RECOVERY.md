@@ -19,8 +19,7 @@ Everything lies in `padspan_ha/` below Home Assistant's config folder, because e
 ### 8.2.1 When
 
 - Each 30 minutes, when something changed that the snapshot holds.
-- After an import.
-- Before a migration of the database.
+- Before an upgrade that changes the database, and after it.
 - Before an act that can lose something, such as the join of two rooms.
 
 ### 8.2.2 What a snapshot holds
@@ -100,16 +99,16 @@ A disk can be full or read-only. A command says `saved` only after its commit, s
 - A backup is a whole snapshot with a name, and beside it the few stores of the bridge that it needs.
 - **The engine keeps the 3 newest that a person made, and the 3 newest that it made before a risky act.** The two counts are apart, so an automatic one never pushes out a person's.
 - The names of guests and the captures are not in it.
-- A backup of the application before this one can still be restored. It goes through the rules of [7. The import from the application before](./07_LEGACY_IMPORT.md).
+- A backup of the pre-engine version can still be restored. It goes through the rules of [7. The upgrade](./07_UPGRADE.md).
 
 ## 8.7 The factory reset
 
 A person takes a factory reset for a new start, and sometimes for an uninstall. The screen says the difference: the reset leaves PadSpan HA installed, and it changes nothing in Home Assistant.
 
 - An administrator types `FACTORY RESET` before the button works.
-- **It erases** the database, the snapshots, PadSpan's own backups, the captures, the old files of the application before, and their copy in `pre-import`. A person who resets asks for the data to go.
+- **It erases** the database, the snapshots, PadSpan's own backups, the captures, the store files of the pre-engine version, and their copy in `pre-upgrade`. A person who resets asks for the data to go.
 - **It keeps** the licence key, the sign-up as a tester, the furniture that a person shared, and the routine that the vacation mode learned. When the vacation mode is on, the reset turns it off, and the screen says so.
-- The old files go too, so no later start can bring the old data back.
+- The store files go too, so no later start can bring their data back.
 
 ## 8.8 Another machine
 

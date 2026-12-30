@@ -22,7 +22,7 @@
 --   19. The settings
 --   20. The robovacs
 --   21. The delete of a device
---   22. The import from the legacy build
+--   22. The upgrade from the pre-engine version
 --
 -- Rules that hold in each table:
 --
@@ -465,7 +465,7 @@ CREATE TABLE floorplan (
     -- The time of the last change to the row. The list of floorplans shows it.
     updated_ms               INTEGER NOT NULL,
     -- ---- the image. It is the last column, so a read of the other columns never reads it.
-    -- The image, as the bytes of a PNG file of 20MB at most. NULL: the import found no image for the floorplan.
+    -- The image, as the bytes of a PNG file of 20MB at most. NULL: the upgrade found no image for the floorplan.
     image                    BLOB CONSTRAINT floorplan_image_limit CHECK (length(image) BETWEEN 1 AND 20971520),
     CONSTRAINT floorplan_starter_house_makes_blank CHECK (made_by <> 'starter_house' OR floorplan_type = 'blank'),
     -- The parent key of each thing on the floorplan: the thing is on the floorplan's floor.
@@ -2258,7 +2258,7 @@ CREATE TABLE learning_room_fingerprint (
     rssi_standard_deviation_db REAL NOT NULL CONSTRAINT learning_room_fingerprint_rssi_standard_deviation_db_limit CHECK (rssi_standard_deviation_db >= 0),
     -- The count of levels that the mean and the spread stand for.
     sample_count               INTEGER NOT NULL CONSTRAINT learning_room_fingerprint_sample_count_limit CHECK (sample_count >= 1),
-    -- The time of the last change to the row. NULL: the import found no time for it.
+    -- The time of the last change to the row. NULL: the upgrade found no time for it.
     updated_ms                 INTEGER,
     PRIMARY KEY (room_id, receiver_id)
 ) STRICT, WITHOUT ROWID;
@@ -3154,51 +3154,51 @@ CREATE TRIGGER device_delete BEFORE DELETE ON device BEGIN
     DELETE FROM presence_automation WHERE device_id = OLD.id AND device_name_to_match IS NULL;
 END;
 
--- ====================================================================== 22. The import from the legacy build
--- These three tables serve the import alone. A later version of the schema drops them.
+-- ====================================================================== 22. The upgrade from the pre-engine version
+-- The pre-engine version of PadSpan HA kept its data in store files of Home Assistant. The upgrade reads them one time and
+-- fills this database. These three tables serve that upgrade alone, and a later version of the schema drops them.
 
--- One row for each store file of the legacy build that the importer read.
+-- One row for each store file of the pre-engine version that the upgrade read.
 --
--- The import runs one time, in one transaction, into a database with no other row. After a stop halfway the database
--- is empty, and the next start begins again. The importer never reads a file again that has a row here.
-CREATE TABLE legacy_store_import (
+-- The upgrade runs one time, in one transaction, into a database with no other row. After a stop halfway the database
+-- is empty, and the next start begins again. The upgrade never reads a file again that has a row here.
+CREATE TABLE upgrade_store_file (
     -- The name of the store file, such as `padspan_ha.fabric`.
     store_file_name TEXT PRIMARY KEY,
     -- The SHA-256 hash of the file's bytes, as 64 hexadecimal digits.
-    sha256          TEXT NOT NULL CONSTRAINT legacy_store_import_sha256_form CHECK (length(sha256) = 64 AND sha256 NOT GLOB '*[^0-9a-f]*'),
-    -- 'imported': each record of the file has its rows. 'imported_with_omissions': the importer left out some
-    -- records, which are rows of `legacy_store_import_omission`. 'unreadable': the importer could not read the file,
-    -- and made no row.
-    result          TEXT NOT NULL CONSTRAINT legacy_store_import_result_words CHECK (result IN ('imported', 'imported_with_omissions', 'unreadable')),
-    -- The time at which the importer read the file.
-    imported_ms     INTEGER NOT NULL
+    sha256          TEXT NOT NULL CONSTRAINT upgrade_store_file_sha256_form CHECK (length(sha256) = 64 AND sha256 NOT GLOB '*[^0-9a-f]*'),
+    -- 'whole': each record of the file has its rows. 'with_omissions': the upgrade left out or changed some records,
+    -- which are rows of `upgrade_omission`. 'unreadable': nothing could read the file, and it made no row.
+    result          TEXT NOT NULL CONSTRAINT upgrade_store_file_result_words CHECK (result IN ('whole', 'with_omissions', 'unreadable')),
+    -- The time at which the upgrade read the file.
+    read_ms         INTEGER NOT NULL
 ) STRICT, WITHOUT ROWID;
 
--- A record that the importer left out, changed or could not place. These rows are the importer's report, and a screen
+-- A record that the upgrade left out, changed or could not place. These rows are the report of the upgrade, and a screen
 -- shows them.
-CREATE TABLE legacy_store_import_omission (
+CREATE TABLE upgrade_omission (
     -- The store file that held the record.
-    store_file_name TEXT NOT NULL REFERENCES legacy_store_import (store_file_name) ON DELETE CASCADE,
+    store_file_name TEXT NOT NULL REFERENCES upgrade_store_file (store_file_name) ON DELETE CASCADE,
     -- The number of the omission in its file, from 0.
-    omission_number INTEGER NOT NULL CONSTRAINT legacy_store_import_omission_omission_number_limit CHECK (omission_number >= 0),
-    -- The kind of record, by the importer's word, such as 'room_outline'.
-    record_type     TEXT NOT NULL CONSTRAINT legacy_store_import_omission_record_type_limit CHECK (length(record_type) BETWEEN 1 AND 60),
-    -- The key that the record had in the store. NULL: it had none.
-    legacy_key      TEXT,
-    -- What the importer did with the record and why, as a sentence for a person.
-    reason          TEXT NOT NULL CONSTRAINT legacy_store_import_omission_reason_limit CHECK (length(reason) BETWEEN 1 AND 500),
+    omission_number INTEGER NOT NULL CONSTRAINT upgrade_omission_omission_number_limit CHECK (omission_number >= 0),
+    -- The kind of record, by the engine's word, such as 'room_outline'.
+    record_type     TEXT NOT NULL CONSTRAINT upgrade_omission_record_type_limit CHECK (length(record_type) BETWEEN 1 AND 60),
+    -- The key that the record had in the store file. NULL: it had none.
+    pre_engine_key  TEXT,
+    -- What the upgrade did with the record and why, as a sentence for a person.
+    reason          TEXT NOT NULL CONSTRAINT upgrade_omission_reason_limit CHECK (length(reason) BETWEEN 1 AND 500),
     PRIMARY KEY (store_file_name, omission_number)
 ) STRICT, WITHOUT ROWID;
 
--- The row that a thing of the legacy stores became. The bridge needs it one time after the import: it gives each entity
--- of a device or a subzone its new unique id in Home Assistant, and it writes the new ids into its own stores of the
--- robovacs. When the bridge says that it did so, the engine deletes each row.
-CREATE TABLE legacy_store_key (
+-- The row that a thing of the pre-engine version became. The bridge needs it one time after the upgrade: it gives each
+-- entity of a device or a subzone its new unique id in Home Assistant, and it writes the new ids into its own stores of
+-- the robovacs. When the bridge says that it did so, the engine deletes each row.
+CREATE TABLE upgrade_key (
     -- The table that holds the new row, by its name in this schema.
-    table_name   TEXT NOT NULL,
-    -- The key of the thing in the legacy stores, such as a device's key.
-    legacy_key   TEXT NOT NULL,
+    table_name     TEXT NOT NULL,
+    -- The key that the thing had in the pre-engine version, such as a device's key.
+    pre_engine_key TEXT NOT NULL,
     -- The `id` of the new row. It is no foreign key, because it names a row of several tables.
-    table_row_id INTEGER NOT NULL,
-    PRIMARY KEY (table_name, legacy_key)
+    table_row_id   INTEGER NOT NULL,
+    PRIMARY KEY (table_name, pre_engine_key)
 ) STRICT, WITHOUT ROWID;
