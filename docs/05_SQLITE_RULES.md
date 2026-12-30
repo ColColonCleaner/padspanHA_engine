@@ -1,0 +1,203 @@
+# 5. The rules for SQLite
+
+These rules hold for the database script and for each part of the engine that opens the database. A rule has its reason beside it. Where the reason is SQLite's own behaviour, a link names the page. Where it is a measurement, the text says `measured`.
+
+The first rule stands above the others: a clean and readable schema comes before a raw performance number ([4.1 The aims](./04_DATABASE.md#4.1%20The%20aims)). A slow query first gets an index, another form or a larger batch. A table changes its form for speed only when a measurement names the person or the process that notices the difference.
+
+## 5.1 The versions
+
+### 5.1.1 The versions that the engine meets
+
+Home Assistant's container brings the SQLite library, and the engine takes what it finds.
+
+| Home Assistant | SQLite in its container |
+|---|---|
+| 2024.8, the oldest release that PadSpan HA supports | 3.45.3 |
+| From 2026.7 | 3.53 or later |
+
+The lowest version that the engine accepts is an open decision ([4.10 Open decisions](./04_DATABASE.md#4.10%20Open%20decisions)). The rules here hold for 3.45.3. The engine reads the version at its start, logs it, and shows it in the diagnostics.
+
+### 5.1.2 What a version changes
+
+| From | What it gives |
+|---|---|
+| 3.45.2 | A repair for a fault in which an `UPSERT` puts an index out of step with its table |
+| 3.46.0 | `PRAGMA optimize` limits its own work |
+| 3.51.3 | A repair for a fault that can damage a database when two connections write or run a checkpoint at the same instant. The versions 3.50.7 and 3.44.6 have it too |
+| 3.53.0 | `ALTER TABLE` can add and drop a named `CHECK` and a `NOT NULL` |
+
+The source is SQLite's [release history](https://www.sqlite.org/changes.html), and its [page on the write-ahead log](https://www.sqlite.org/wal.html) for the two older repairs. The version 3.52.0 was withdrawn, so a test for `3.51.3 or later` does not prove that it holds the repair.
+
+## 5.2 The form of a table
+
+### 5.2.1 Keys
+
+- **Each table is `STRICT`.** SQLite then refuses a value of a wrong type. One column has the type `ANY`, the value of a setting.
+- **A thing that other rows name has `id INTEGER PRIMARY KEY AUTOINCREMENT`.** Each link has one form then, and an id never comes back ([4.5.1 An id never comes back](./04_DATABASE.md#4.5.1%20An%20id%20never%20comes%20back)).
+- **A small table with a key of several columns is `WITHOUT ROWID`.** The option changes only how SQLite stores the rows. So the meaning gives the key, and never the option.
+- **The key of a history table has the thing first and the time second.** The time first writes fewer pages, but the delete of one address then reads the whole table. So the size of the batch bounds the writes, and not the key.
+
+### 5.2.2 Values
+
+| Kind of value | Its form |
+|---|---|
+| A time | An `INTEGER` in Unix milliseconds, in UTC, and the column ends with `_ms`. No column holds a time as text |
+| A length or a level | A `REAL` in metres or in dBm. No key and no join uses one |
+| A word from a fixed list | Text with a `CHECK` that names each word |
+| A value that is always read and written whole | One JSON text with a `json_valid` rule |
+
+A list of rows, a stored total, a shortened name and a code number in place of a word are not allowed for speed alone.
+
+### 5.2.3 Rules in the schema
+
+- **Each column that always has a value is `NOT NULL`.** In each other column, NULL means one thing, and the comment says which.
+- **A `CHECK` passes when its result is NULL.** So a rule over several columns names each NULL case itself ([the page on CREATE TABLE](https://www.sqlite.org/lang_createtable.html)).
+- **A `CHECK` that can change has a name.** Later versions drop it by its name, and an error names it.
+- **SQLite tests a `UNIQUE` after each row, and not at the end of the statement.** So the position in a list has none. Two rows can hold one number, and the smaller key is then first.
+
+### 5.2.4 Links
+
+- **`CASCADE`** is for a row that is a part of its parent. **`SET NULL`** is for a row that stays true without it. **`RESTRICT`** is for a parent that must stay.
+- **`SET NULL` can change what a history row says,** such as from `in a room that is gone` to `in no room`. So a room, a floor and a receiver are never deleted.
+- **A link of several columns needs a rule that all of them are NULL or none.** SQLite skips the test when one of them is NULL ([the page on foreign keys](https://www.sqlite.org/foreignkeys.html)).
+- **The columns of a link have an index where a delete searches a large table.** A small table has none. The index is a partial one where most rows hold NULL.
+
+### 5.2.5 Indexes
+
+- Each index names the query, the retention or the link that it serves.
+- The columns with an equal test come first, and the column with a range comes last.
+- No index repeats the first columns of another one, unless it is a `UNIQUE` that holds a rule.
+- No index stands on a column with two or three values. A partial index serves the rare value.
+- No index holds a computed floating-point value, because another processor or version can compute another one ([the page on stale indexes](https://www.sqlite.org/staleexpridx.html)).
+
+### 5.2.6 Triggers
+
+A trigger is work that a reader of the table does not see. So it does only what no `CHECK`, `UNIQUE` or link can state. It is an `AFTER` trigger, unless a link acts first and the trigger must run ahead of it. A table has one trigger at most for its delete, because SQLite gives several ones no order. The text of an error is one fixed string that names the rule.
+
+## 5.3 The connections
+
+### 5.3.1 One connection writes
+
+One thread holds the one connection that writes. The same connection runs each checkpoint. This rule meets the condition of the damage in 5.1.2 on each version, because that fault needs two connections. Each reader has a connection of its own, in its own thread, with `query_only` on.
+
+At the stop, the readers close first and the writer last, because the last close runs a checkpoint.
+
+### 5.3.2 The settings of each connection
+
+One function opens each connection, sets each value and reads it back. SQLite ignores an unknown pragma with no error, so only the value that comes back proves the setting.
+
+| Setting | Value | Why |
+|---|---|---|
+| `foreign_keys` | `ON` | It is off by default, and it does nothing inside a transaction |
+| `journal_mode` | `WAL` | A reader never holds the writer. The answer is the old mode when the change fails |
+| `synchronous` | `FULL`, as a proposal | A commit then outlives a power loss, at the price of one sync for each commit. With `NORMAL` the file stays whole too, but the last transactions can be lost ([4.10 Open decisions](./04_DATABASE.md#4.10%20Open%20decisions)) |
+| `busy_timeout` | Some seconds | Only one writer can run at a time |
+| `trusted_schema` | `OFF` | A file from elsewhere can hold a trigger that calls a function |
+| `mmap_size` | `0` | An error of the disk on a mapped file ends the process |
+| `secure_delete` | `FAST` | The container's library has it on, and that wrote almost two times the pages in a large delete (measured) |
+| `cache_size`, `page_size`, `wal_autocheckpoint` | The defaults | No measurement asks for another value |
+
+### 5.3.3 The place of the file
+
+The file lies on a disk of the same machine. The write-ahead log does not work on a network share. Where `WAL` fails, the engine uses the rollback journal, always with `synchronous=FULL`, and the bridge raises a repair issue.
+
+### 5.3.4 Nothing else opens the live file
+
+- **No code opens the live file with Python's file functions.** On Linux, the close of such a file drops each lock that SQLite holds in that process ([how to corrupt a database](https://www.sqlite.org/howtocorrupt.html)).
+- **No code deletes or moves the `-wal` file alone.** It can hold transactions that are not in the database yet.
+- **No connection crosses into a child process.** A job gets data or the path of a finished copy.
+
+## 5.4 Reading and writing
+
+### 5.4.1 Transactions
+
+- **Python opens each connection with `autocommit=True`,** and the code runs `BEGIN IMMEDIATE`, `COMMIT` and `ROLLBACK` as SQL. With `autocommit=False`, Python holds a transaction open at all times, and `foreign_keys` then has no effect (measured).
+- **A transaction that writes starts with `BEGIN IMMEDIATE`,** also when it reads first. A plain `BEGIN` can fail in its middle.
+- **After an error, the code runs `ROLLBACK`** and ignores an error from it. The state is then known.
+- **A reply says `saved` only after the `COMMIT`.**
+
+### 5.4.2 Writes
+
+- The history goes in batches, and each batch is one transaction. The time between two batches decides how much the disk writes ([4.7 How much the engine writes](./04_DATABASE.md#4.7%20How%20much%20the%20engine%20writes)).
+- **No code uses `INSERT OR REPLACE`.** It deletes the old row, so each part of that row goes with it. `INSERT ... ON CONFLICT DO UPDATE` changes the row in place.
+- A list gets a new order in one `UPDATE`.
+
+### 5.4.3 Reads
+
+- **A reader finishes each cursor before it does other work.** A checkpoint cannot pass a reader that is open, and the log then grows without a limit.
+- **A long result comes in pages,** each one as a short read.
+- **A page of history takes its limit first and joins the names after it.** Another project measured 3.9s before that change and 5ms after it ([knx-telegram-store](https://github.com/XKNX/knx-telegram-store/blob/v0.16.0/docs/design_and_implementation.md)).
+- **No code changes a table while the same connection still reads it.** The result is undefined.
+
+### 5.4.4 Old rows
+
+A delete of old rows takes a limited number in each transaction, by keys that an index gives. SQLite uses the free pages again, so the file reaches a steady size. No `VACUUM` runs for it.
+
+## 5.5 Care of the file
+
+| When | What the writer does |
+|---|---|
+| At the open | `PRAGMA optimize=0x10002`, so the planner knows the tables. Below 3.46.0 it sets `analysis_limit` first |
+| Each day | `PRAGMA optimize` |
+| After the daily delete, a migration or a copy | `PRAGMA wal_checkpoint(TRUNCATE)`, and it reads the first column of the answer. 1 means that a reader stopped it |
+| On a finished copy | `quick_check`, before the copy gets its final name |
+| After a migration and after a restore | `integrity_check` and `foreign_key_check`. Neither one does the work of the other |
+
+A copy of the live file comes from SQLite itself, by its backup function in one step or by `VACUUM INTO`. A backup in many small steps starts again at each write from another connection. [8. Backup and recovery](./08_BACKUP_AND_RECOVERY.md) says when the engine makes a copy and what it holds.
+
+## 5.6 Migrations
+
+### 5.6.1 The order of each step
+
+1. The engine reads `application_id` and `user_version`. It refuses a file with another id, or with a higher number than its own.
+2. It tests the free space, makes a copy of the file and checks the copy.
+3. It runs one step for each version. A step is one transaction, and it sets the new `user_version` inside it. A `ROLLBACK` takes the number back too (measured).
+4. It runs the checks of 5.5.
+
+A new column comes first, and a later step fills it in small parts that can go on after a stop. A migration is done when nothing reads the old form. That the new form works is not enough.
+
+### 5.6.2 What a direct change can do
+
+| Change | From version |
+|---|---|
+| Rename a table or a column, or add a column | Each one that the engine meets |
+| Drop a column that no key, link, index, rule or trigger names | Each one that the engine meets |
+| Add or drop a named `CHECK` or a `NOT NULL` | 3.53.0 |
+
+Each other change copies the table, by the steps of [SQLite's page on ALTER TABLE](https://www.sqlite.org/lang_altertable.html).
+
+### 5.6.3 A copy of a table
+
+SQLite's own steps are not enough for this schema. A run of them on each table showed two more needs: a trigger of another table that names the table stops the rename, and a deleted id comes back after the copy (measured). So the steps are these:
+
+1. Set `foreign_keys` to `OFF` before the `BEGIN`, and read the value back. Inside a transaction the pragma does nothing, and the drop of the table then deletes each row that hangs on it. `foreign_key_check` finds no fault afterwards (measured).
+2. Start the transaction. Save the text of the table's indexes, the text of each trigger in the schema, and the table's row in `sqlite_sequence`. Drop each trigger.
+3. Make the new table under a new name, and copy the rows.
+4. Drop the old table, and rename the new one. Never rename the old one first, because each link to it then follows the rename.
+5. Write the counter back, and make each index and each trigger again.
+6. Run `foreign_key_check`, and compare the number of rows of each table that links to it with the number before.
+7. Set `user_version`, commit, and set `foreign_keys` to `ON`.
+
+### 5.6.4 The tests of a step
+
+Each step runs on the oldest and on the newest SQLite version that the engine accepts. The test starts from a database of the old version with rows in each table that the step touches.
+
+## 5.7 A file from elsewhere
+
+A restore can bring a file that another machine wrote or that somebody changed. The engine works on a copy of it:
+
+1. Open it with `trusted_schema=OFF`, `cell_size_check=ON` and `mmap_size=0`.
+2. Run `integrity_check`, and refuse the file at any error.
+3. Read `application_id` and `user_version`, and refuse an unknown value.
+4. Compare its tables, indexes and triggers with the script of that version, and refuse a difference.
+5. Run `foreign_key_check`.
+
+## 5.8 The checks of the script
+
+| Check | What it proves |
+|---|---|
+| `tests/engine/test_schema_rules.py` | Each named rule refuses a wrong row and takes a right one |
+| `tests/engine/test_schema_behaviour.py` | What each trigger does, and what goes with a deleted row |
+| `tools/schema/check_forms.py` | The form of each table and column: the names, the units, the comments and the rules of 5.2 |
+
+A change of the script changes its tests in the same commit.

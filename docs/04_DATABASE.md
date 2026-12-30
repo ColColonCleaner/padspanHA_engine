@@ -180,5 +180,6 @@ Each row names the form in the script and the other choice.
 | What a snapshot holds | Everything apart from the large history and the captures | A whole copy one time each day, with no second step at a restore |
 | The lowest SQLite version | 3.45.3, from the container of Home Assistant 2024.8 | 3.40.1 with no `UPSERT`, or 3.53.0, which needs Home Assistant 2026.7 |
 | The time between two writes of the history | Not in the script. 300s is proposed, and 10s for the current places | 10s to 60s, with the amounts of 4.7 |
+| What a power loss may take | Not in the script. `synchronous=FULL` is proposed, because the engine commits a few times each minute, and a person's last change then stays | `NORMAL`, with no sync at each commit. A person's last change can then be lost |
 
 The radius of a place's confidence has its columns. The method that computes it is not designed.
