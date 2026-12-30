@@ -109,6 +109,8 @@ The engine makes the input of a solve in one step at its start, and nothing chan
 
 A reading counts while it is at most 10s old. The limit is a time and not a number of solves, so another solve interval changes nothing. The filter of a receiver's level takes each reading one time.
 
+A source that sends more seldom than this limit cannot hold a room, such as a sensor that sends only on an event. The screen names such a source. A Tasmota receiver is on the edge: it sends its list each 10s at the fastest, so its readings reach the limit before the next list comes. The pre-engine version took readings of up to 15s. The limit for such a receiver is an open decision of [CONVERSION_PLAN.md](../CONVERSION_PLAN.md).
+
 ### 3.4.2 The steps
 
 1. **Smooth** each receiver's level over time, for each device.
@@ -171,6 +173,24 @@ A receiver with no area gives no room. The engine still names the devices that o
 - **A steel door** takes signal only while it is shut. Its sensor must say the same for some seconds before the loss changes, or a loose contact moves people between rooms.
 - **A receiver on an outside wall hears the street.** It has a lowest level of its own. The levels below it stay out of the solve and out of the count of people, and each list still shows them.
 
+### 3.4.10 The health of a receiver
+
+Most wrong rooms come from a receiver that is silent or that has the wrong area, and not from the solver.
+
+- **A receiver is silent** when nothing came from it for 10 minutes.
+- **A receiver can be online and hear far less than usual.** The rooms near it are then wrong, and the check for silence does not find it. So the engine compares the count of its messages with its own usual count, while the other receivers are fine. A restart of the receiver often helps.
+- **A figure on the reliability of a receiver** says how often it agrees with the others. The solver does not use it.
+- A receiver that a person marked as lost or switched off starts no warning. After 3 days, an administrator sees one line about a receiver that is switched off and still works, because people forget it. Nothing turns it on by itself.
+
+### 3.4.11 The count of people
+
+The engine counts people and never devices.
+
+- **A known person is a person entity of Home Assistant that is home.** Two such entities with one tracker are one person.
+- **A person who is home and has no room can be the one with a phone that nobody claimed.** So the engine takes the two as one person, and it does not count them twice.
+- **A room with a sensor for occupancy and nobody placed in it** raises the possible range, and not the count, unless nobody is known at all.
+- **A motion sensor that stays on for more than an hour is stuck,** and it does not count.
+
 ## 3.5 Calibration
 
 ### 3.5.1 A point
@@ -183,7 +203,9 @@ A calibration point is a known place with the levels that each receiver heard th
 - **Each sender has a strength of its own.** One level of a strong tag and of a weak tag means two distances.
 - **Many points at one spot count as one look at that spot.** A beacon that lay there for a day would outweigh the rest of the home.
 - **A receiver that moved makes the points near it wrong.** So the engine knows since when each receiver has its place, and it names the points from before. It looks at the receivers first and at the points second, because a moved receiver makes good points look bad.
-- **A receiver in the wrong room shows in the points.** When most of the spots that it hears best lie in one other room, the engine asks. It never changes the area itself.
+- **A receiver in the wrong room shows in the points.** When most of the spots that it hears best lie in one other room, the engine asks. It never changes the area itself. A room with no points cannot be told from the next one, so the engine asks only when the receiver's own room has some.
+- **A device that moves gets no fixed place,** also when a person ticks it. A phone with a key and a followed tag are such devices.
+- **A point that a person deleted never comes back** by a later rule, by a new choice for the points of a robot vacuum, or by the undo of another act.
 
 ### 3.5.2 A test holds out whole places
 
@@ -207,6 +229,13 @@ A robot vacuum knows its own place, so each standstill gives a known place with 
 - **A person chooses how much these points count.** They never change a point of a person, and each clean can be taken back whole.
 - **One stop in four goes to a spot that nothing learns from.** Only these spots give an honest score.
 - **A correction that the engine learned for a room** ends at once when a receiver, a barrier or the radio model changes.
+- **One sign that a receiver stands wrong is no proof,** because a wall that is not drawn gives the same sign. So the engine names a receiver only when two of three independent checks agree, or one is very strong.
+
+### 3.5.5 The daily check
+
+One time each day, the engine compares its answers with things whose place is known: the tag on a robot vacuum at its dock and at its standstills, and the calibration spots, each one left out of its own test. An administrator sees how often the floor and the room were right, and at most one thing to do. The check moves nothing.
+
+The engine also learns from rooms of which it is sure. Such learning can learn an error. So it stops in a room where the daily check finds it often wrong, and it starts again when the two agree.
 
 ## 3.6 Captures
 
@@ -229,3 +258,76 @@ A model fit, a test of the calibration and the geometry of an import take second
 - It reads its own memory each 10s. Above a limit it drops the unidentified devices that it heard longest ago.
 - The setting `CPU Mode` with the value `Dedicated core` binds the engine to one core, where the platform allows it. With the two other values the engine runs on each core.
 - An SD card wears out by writes. A whole history of 5MB that is written each 15s is up to 30GB each day. So the engine adds rows in batches, and it never writes a whole history again ([4.7 How much the engine writes](./04_DATABASE.md#4.7%20How%20much%20the%20engine%20writes)).
+
+## 3.9 The house
+
+### 3.9.1 Floors and rooms
+
+- **A room is an area of Home Assistant,** and a floor is one of its floors. A home with one floor often has none there, and that is normal. The engine follows a rename and a move by the id of the area.
+- **The bridge compares the areas at each start,** because a rename can happen while PadSpan does not run. A list that follows events alone misses it.
+- **An equal name never joins two rooms.** Only a person joins them.
+- **The order of the floors decides the loss of the signal between them.** Home Assistant can give a floor a level. Where it has none, the engine guesses from the name, and the screen asks for the level.
+- **A tall room has a ceiling height of its own.** It does not change the height of its floor. A gallery inside a hall is a floor of its own with its own base.
+- **An outdoor room is one by its kind of space,** and not by the name of its floor. A list of names holds one language.
+
+### 3.9.2 The starter house
+
+A home with no floorplan gets one box for each area when a person asks for it. People and devices show in the boxes at once. Each box stays marked as a box. So the setup still asks for the drawing, and a real outline takes its place. A box that a person changed is theirs, and nothing replaces it.
+
+### 3.9.3 A floorplan
+
+- **An image can be stretched.** One known length gives the scale, and a second one across it proves that both directions agree. Where they do not, each direction has a scale of its own.
+- **The house in metres is the truth.** An image is a help for drawing. When a floorplan that was measured goes, its rooms and its calibration points stay ([4.3 Places](./04_DATABASE.md#4.3%20Places)).
+- **A line-up moves an image alone,** and never a room, a receiver or a point that has its place already.
+- The engine refuses a line-up that puts more than half of the floorplan's calibration points outside the map.
+
+### 3.9.4 A file from another program
+
+- **A file can have no unit, or the wrong one.** An Easy Floorplan file has none, and the header of a DXF file can say metres while the drawing is in feet. So the engine compares the size with a plausible house, and it asks before it draws.
+- **A DXF file of a room scan is read by its layers.** The walls have a layer of their own that holds most of the lines. A reader of all lines would take the dimensions and the furniture for walls. In an architect's sheet, the wall layer is a small part, and the file is read as any other drawing.
+- **A room in a file is an outline, and never a new room.** A person gives each outline to an area.
+- **Two rooms can fit a scan equally well.** The engine then asks which one it is.
+- What the engine does not use is on a list that the person sees.
+
+### 3.9.5 The map of a robot vacuum
+
+- **Only a map that the robot saved is lined up.** A map that it did not save is made again at each run, and it can lie turned. The robot saves a map when it gets back to its dock by itself.
+- **The engine lines a map up by itself only when it is sure:** the fit is good, nearly all of the robot's floor lies inside the rooms, and no other floor fits nearly as well. In each other case a person looks and says yes.
+
+### 3.9.6 What a robot's map says about furniture and floors
+
+- A shape counts as furniture only when two maps after different cleans show it. A chair can stand out for one day.
+- A carpet below 0.3m² is a speck of the sensor. A carpet is a fitted one only when it covers 85% of its room.
+- A robot that names one floor type for each room often gives only its default, and the screen says so.
+- A robot measures a doorway narrower than it is, so the 3D house draws it at least as wide as a door.
+- **A floor type that a person chose never changes by a machine's reading.**
+
+### 3.9.7 A proposal that waits for a person
+
+A line-up, an outline from an AI and a set of doors from a file are proposals. A person looks at them, and minutes or days can pass.
+
+- **The house can change in the meantime.** So a proposal holds what it was made from, and a save stops when that changed.
+- **A door that exists already is offered as a correction,** and never as a second door.
+- **An outline that leaves half of a room's calibration points outside is not chosen in advance.** The person sees the count for each room.
+- **The undo of a whole session leaves later changes alone** ([4.5.2 An act that a person can take back](./04_DATABASE.md#4.5.2%20An%20act%20that%20a%20person%20can%20take%20back)).
+
+## 3.10 Guests
+
+A person can lend a tag to a guest for a stay.
+
+- **The guest's name belongs to the stay, and not to the tag.** The entity of the tag stays the same from guest to guest, so an automation goes on.
+- **A guest who passes a doorway was not in the room.** The alert for a room that is off limits needs half a minute in it.
+- **While the stay runs, the tag's own alert is quiet,** and the stay sends its own.
+- **A person forgets to end a stay.** It ends by itself after a week in which nobody heard the tag.
+- The name of a guest is in no report on use and in no backup of PadSpan. An administrator alone sees it on a map while `Enhanced security` is on.
+- **A beacon does not warn the one who carries it,** and tracking a person without their consent is against the law in many countries. So the screen asks the person to tell their guest.
+- An AirTag is no guest tag. The guest's phone warns of it, and it plays a sound away from its owner.
+
+## 3.11 The record of each device nearby
+
+A home can record which devices its receivers heard, so that a person can search it after a break-in. It records neighbours and people who pass by too.
+
+- It is off until an administrator turns it on and confirms it.
+- **Its time limit also works after it is off,** and one button deletes all of it.
+- A search that reaches back before the start of the recording says so.
+- Most phones change their address, and an address can be faked. So a result is a lead and no proof.

@@ -231,6 +231,7 @@ The owner decides each of these. The first two wait before other work can start.
 1. The script of the database, with the open points in [4.10 Open decisions](./docs/04_DATABASE.md#4.10%20Open%20decisions).
 2. The form of the live state, with the points in [6.9 Open decisions](./docs/06_LIVE_STATE.md#6.9%20Open%20decisions).
 3. The method behind the radius of a place's confidence. The percentage stays the default, and a person can switch to the radius.
+4. The age limit of a reading from a slow receiver. D14 sets 10s for each reading, and a Tasmota receiver sends its list each 10s at the fastest. So its readings reach the limit before the next list comes, and its rooms can come and go. Three ways exist: 10s for each receiver, which leaves this gap, 15s for each receiver, as in the pre-engine version, or 10s with a longer limit for a receiver that reports more seldom ([3.4.1 What a solve works with](./docs/03_ENGINE.md#3.4.1%20What%20a%20solve%20works%20with)).
 
 ## 9. What nobody proved yet
 

@@ -119,3 +119,6 @@ A person takes a factory reset for a new start, and sometimes for an uninstall. 
 ## 8.9 After an uninstall
 
 Home Assistant does not delete the files of an integration that it removes. So the folder `padspan_ha/` stays, and an install that comes later finds the home again. The screen for the uninstall names each path that stays, and what PadSpan made in Home Assistant that goes only by a person's hand.
+
+- **The order counts.** A person removes PadSpan HA and restarts Home Assistant before they delete the folder. While PadSpan runs, it writes its files again.
+- **PadSpan's own backups lie in that folder,** so they go with it. A person who wants the home back later makes a backup of Home Assistant first.

@@ -26,7 +26,9 @@ The archive of a release has no folder of its own inside. Its `manifest.json` mu
 3. The version is in one place, and each part reads it from there: the manifest, the engine, the client.
 4. A note says what changed for a person, and what a person must do.
 
-A beta goes only to a person who asked for one.
+A beta goes only to a person who asked for one. The entity that asks for it is disabled at first, in HACS and in the Marketplace. So the text for testers says that they enable it before they switch it on.
+
+The lists in the manual for the user, such as the entities, the events, the actions and the settings with their defaults, come from the code by a tool. A list by hand contradicts the code after some releases.
 
 ### 12.2.1 A default that changes
 

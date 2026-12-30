@@ -25,7 +25,7 @@ PadSpan HA is a custom integration for Home Assistant. It shows a home on its fl
 
 ### 1.1.1 The goals of the rebuild
 
-1. **The same product with a better structure.** Each feature that works in the pre-engine version it works here, with the same look.
+1. **The same product with a better structure.** Each feature that works in the pre-engine version works here, with the same look.
 2. **Home Assistant stays responsive.** The heavy work runs in a process of its own, and not on the event loop of Home Assistant.
 3. **A screen updates in place.** It takes a stream of changes, and it changes only what changed. No screen polls, and no screen destroys its content and builds it again.
 4. **The data is safe.** The engine's data is in one SQLite database with automatic snapshots, and it is part of each Home Assistant backup.

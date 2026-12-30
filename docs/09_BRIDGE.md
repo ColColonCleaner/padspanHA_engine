@@ -45,6 +45,7 @@ The bridge follows each address that it hears with a callback of its own, and it
 - **Repeat readings of a passive receiver can be held back** since Home Assistant 2026.4. A Shelly is such a receiver. The remedy is a read of its list each 5s. The interval is a setting: 0 in a new install, which turns the read off, and 5s in an upgraded home that never chose one. A second switch holds it at 5s for a home that needs it. Whether the callback for one address carries these readings is not proven on a real passive receiver ([12.4 What is not proven](./12_RELEASE.md#12.4%20What%20is%20not%20proven)).
 - **Some packets of Apple devices never reach the callback for one address.** The type of a device can be in such a packet. So the bridge reads each list slowly too, each 30s, for the type alone.
 - **A receiver keeps a device in its list after the device left.** Tasmota does so with its default settings. So a list is no proof that something is there now, and only the receiver's own time counts.
+- **A Tasmota receiver needs three commands in its console:** `TelePeriod 10`, `BLEMaxAge 30` and `BLEAddrFilter 1`. Without the first one it reports each 300s, and without the last one it never reports a device that changes its address. 10s is the shortest period that Tasmota takes ([its commands](https://tasmota.github.io/docs/Commands/)).
 - **An iBeacon needs its whole payload.** A receiver that cuts the data of the maker with the number `0x004C` makes one beacon look like several devices.
 
 ### 9.2.3 The batch
@@ -56,6 +57,17 @@ The bridge collects for 100ms and sends one batch, also an empty one. It drops t
 - The area of a receiver is the area of its device in Home Assistant. The scanner of a Shelly is a device of its own there, apart from the Shelly. Without an area, it takes the Shelly's.
 - A receiver with no area gives no room. A phone beside it then lands in the room of the next receiver, which is wrong and not empty. So the screen names each receiver with no area before anything else.
 - The home's own Bluetooth adapter is a receiver like each other one, in the room of the machine.
+
+### 9.2.5 Phones and watches
+
+A phone changes its address each few minutes. It says who it is by a beacon of the Companion app, or somebody gives Home Assistant its key.
+
+- **Home Assistant takes a key only while it hears the phone.** So the bridge listens first, for up to 30s, and it says what to do in place of Home Assistant's own message: wake the phone and hold it near a receiver.
+- **A key comes in four forms:** 32 hexadecimal digits, the same with colons, base64 that ends with `=`, and each of them with `irk:` in front.
+- **A key that somebody adds in Home Assistant itself counts at once.** The bridge follows the entries of Private BLE Device by their events, and it asks no list on a timer.
+- **A watch has a key of its own,** apart from the key of its phone. A watch with a fixed address needs none.
+- **The beacon of the Companion app starts on its weakest level,** so a receiver hears it only from nearby. The bridge reads the level and names the change. The beacon can also be off in two places, in the app and as a disabled entity of Home Assistant, and the two need different steps.
+- **Android can stop the app to save its battery.** The phone then goes silent after a time, and the screen names this cause.
 
 ## 9.3 What Home Assistant sees
 
@@ -85,7 +97,17 @@ An action of the engine has 5s for its answer, and an action that writes says wh
 
 ### 9.3.4 Assist
 
-Home Assistant answers a question for a person with the state of the person, which can come from GPS. So PadSpan has an intent of its own for the room. It matches a name that starts with the spoken one, and it says `probably` when the confidence is low.
+Home Assistant answers a question for a person with the state of the person, which can come from GPS. So PadSpan has an intent of its own for the room. It matches a name that starts with the spoken one, and it says `probably` when the confidence is low. Where several names match, it takes the device that was heard last. The intent answers only after a person added its sentences to Home Assistant.
+
+### 9.3.5 MQTT and tags
+
+- **PadSpan can publish each named device over MQTT.** The topic holds the device's name, and the broker keeps the last message. After a rename, the bridge clears the message of the former topic.
+- **PadSpan can report a change of room as the scan of a tag.** Each such tag then enters Home Assistant's list of tags and stays there.
+- Both are off until a person turns them on.
+
+### 9.3.6 The name of a guest
+
+The tracker of a lent tag and the event of a stay hold the guest's name, because automations use it. Home Assistant's recorder keeps an event, and `Forget` in PadSpan cannot remove it there. So the attributes with a name stay out of the recorder, and the screen says how long the recorder keeps the event.
 
 ## 9.4 Who may do what
 
@@ -121,6 +143,11 @@ A phone's key, the licence key, the sign-in data of a robot vacuum, and the toke
 - The vote for a room takes 20s to 40s, which is too slow for a light. So the newest reading together with a motion sensor of that room is enough. A sensor alone turns on nothing.
 - A sensor for light that cannot be read counts as dark.
 - `Room off` never touches a lock, a cover, a thermostat or a plug, and a preset never holds a lock.
+- A tag that stays at one place, such as keys, keeps a room lit. So a person can leave each device out.
+- **A smart bulb behind a wall switch goes dark with the switch** and comes back in the wrong colour. A power team makes the switch and its bulbs one light. It sets the bulbs again when the power is back, and it names a bulb that did not answer.
+- **A smart bulb needs the whole wave of a dimmer.** So the dimmer goes back to full, and the level that a person set at the wall becomes the brightness of the bulbs.
+- **A wake-up leaves a light alone that is on already.**
+- **A motion sensor says nothing true for some minutes after a start of Home Assistant,** because its last change is then the time of the start.
 
 ### 9.5.3 Doors and locks
 
@@ -135,6 +162,7 @@ A phone's key, the licence key, the sign-in data of a robot vacuum, and the toke
 - One message goes out when the alarm starts and one when it ends, however often the sensor changes.
 - An alarm depends on this integration. The screen says that an automation of Home Assistant on the sensor itself is the safer way.
 - An alarm and the unlock of a door never depend on a licence.
+- **The end of a test of the emergency lights can end a real emergency.** When an automation for an emergency ran since the test started, the end of the test switches nothing off. A look at whether it still runs is not enough, because such an automation often ends at once.
 
 ### 9.5.5 Messages
 
@@ -154,6 +182,38 @@ A phone's key, the licence key, the sign-in data of a robot vacuum, and the toke
 - **A run starts on the charging dock with 40% or more,** and it ends below 20%.
 - **A place through a maker's cloud is old when it arrives.** An arrival counts only with a new sample.
 - **Some robots clean a small square at each stop, and some speak aloud at the volume 0.** A person learns that before the first run, and says yes to it.
+- **An entity that is disabled stays disabled.** The rooms of some robots need a camera with map data that is off by default. The screen names it, and a person turns it on.
+- **A robot takes a limited number of zones in one order:** four, and five for a Roborock. Home Assistant's integration for Shark takes a room's name only in title case.
+- **A robot that stopped with an error goes home at most two times** by the bridge's order. After that it needs a hand, and the screen says so.
+- **After its first pause, the bridge looks whether the same clean goes on.** Some robots start a new one. The bridge then ends such pauses for that home.
+
+### 9.5.7 Music
+
+- **Some players cannot be turned off.** The bridge then takes the first act that the player has: pause, stop, mute.
+- **Some players step their volume and take no level,** and the `On` of some rooms can start a TV. So the screen offers only what a player can do.
+- **A limit of the volume holds at each place that sets it,** because the bridge applies it, and not one control.
+- **Home Assistant does not know the room of a zone in a whole-house system.** The bridge guesses one time, from the area and the name. A second guess would bring back a player that a person took off. A link to a player that Home Assistant does not show now stays, because it may load later.
+
+### 9.5.8 Rain
+
+Three facts decide whether it rains: a rain sensor, the weather entity and a warning.
+
+- **Dew and frost make a sensor wet on a clear morning.** So a sensor with the states on and off does not count while the weather entity says `sunny`, `clear-night` or `partlycloudy`. A sensor with a rate or an amount always counts, because what it caught fell.
+- **A sensor can go silent while it is wet, or stay wet.** It counts no more when nothing came from its device for 3 hours, or when it says wet for more than 3 hours against the weather entity.
+- **A sensor alone proves no heavy rain.** That needs a warning or the state `pouring`.
+- A gap of up to 2 minutes changes nothing on the screen.
+
+### 9.5.9 The vacation mode
+
+- **It learns from the days before the trip.** When a person turns it on again within 3 weeks, it goes on with that routine. Otherwise it would learn from an empty house.
+- **It needs a history of the lights.** The screen says so at the moment when a person turns it on, and not after they left.
+- Exact times look like a timer, so each time moves a little.
+- When somebody turns it off, a message says who did it, when and from where.
+- A restore of a backup leaves it as it is.
+
+### 9.5.10 A cover or a lock from relays
+
+The relay to open and the relay to close must be two different ones, and the form checks it. A cover with no sensor has no real position. The bridge computes one from its orders, and the screen calls it an estimate.
 
 ## 9.6 The network
 
@@ -162,6 +222,17 @@ A phone's key, the licence key, the sign-in data of a robot vacuum, and the toke
 - The report on use is off until an administrator turns it on and saw its content. Before each send, the bridge checks each value. When one looks like an address, a key or an entity id, it sends nothing.
 - The engine holds the rules and the sessions of the reading of floorplans by an AI. The bridge makes each call to the AI Task that a person chose, and it counts the cost as an estimate.
 - No read by an AI starts by itself, because it costs money, and a floorplan carries what is printed on it. A result never changes the calibration or a barrier.
+
+### 9.6.1 A read by an AI
+
+- **It needs Home Assistant 2025.8,** and PadSpan HA runs from 2024.8. So the feature has a check of its own.
+- **A small read with no plan comes first.** An account with no credit then shows before a person measured their plan.
+- **An AI Task can hide which model it uses,** so the bridge takes a model only by its full name. Home Assistant does not pass on what a read used, so each cost is an estimate and says so.
+- An image reaches the AI Task through Home Assistant's media folder. The bridge removes it when the call ends, and it says so when that folder is read only.
+- **Rooms are matched by their place on the plan,** and never by the names printed on it.
+- Two reads of one plan show where the AI is not sure. Only what both found is chosen in advance, and a third read can decide.
+- A photo of a person needs the yes of that person first.
+- What a read found before it failed or ran out of time is kept.
 
 ## 9.7 The config flow and the repairs
 
@@ -184,3 +255,15 @@ Two copies of the integration in `custom_components` also cause this, and the me
 ## 9.9 Next to Bermuda
 
 Bermuda reads the same receivers at the same time, and both work. The bridge never writes to Bermuda's devices and entities, and a test holds that. Its devices can show up a second time, so a switch leaves them out.
+
+## 9.10 The licence
+
+The bridge holds the key and asks the developer's server one time each day. The engine gets the list of the open features alone.
+
+- **The end of a licence deletes nothing.** What a person set up stays, and it comes back whole with a new key. A key works for 14 days after its date.
+- **No answer is no refusal.** A home with no internet keeps its features. Only an answer that names a refund or a block ends them.
+- **A right that this version does not know opens nothing.** A key with a newer add-on asks for an update, and it never counts as the full licence.
+- **A trial keeps an add-on key aside and puts it back at its end.** When a person enters another key in the trial, the bridge asks before it drops the one that it kept.
+- **A former name of a right stays valid.** `Forensics` was sold alone before, and it opens all of `Presence insights`.
+- The trial needs the report on use. The screen says before the start that nobody can turn the report off until the trial ends.
+- A feature that is closed names what opens it. An offer goes to an administrator alone, and never to a wall screen.

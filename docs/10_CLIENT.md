@@ -103,6 +103,11 @@ An error in one part shows at its place, with a button to try again, and the oth
 - **There is one map of the house.** A room that a person draws is in the house at once, with no second step.
 - A floorplan needs one known length before a place on it counts. The screen asks for a long wall, because a small slip counts less on it, and a second length across it finds a stretched picture.
 - A half-drawn house still lists each device, also one in a room that nobody drew.
+- **A person puts a receiver on the map from the list of those that the home hears.** A click on the map makes none, because a receiver that nobody hears does nothing.
+- **A receiver that PadSpan put in the middle of its room has a guessed place.** The screen marks it until a person moves it or confirms it. The same holds for receivers that all have the default height of 2.4m.
+- **A person leaves the browser during a guide,** such as for an app that scans the room. The guide keeps its step for two hours.
+- **A step that needs an administrator says so before the work,** and not after it.
+- **A mode with fewer screens names the ones that it hides,** because a person takes a missing tab for a fault.
 
 ## 10.5 Maps
 
@@ -115,6 +120,11 @@ An error in one part shows at its place, with a button to try again, and the oth
 - **Things that lie on each other** show as a list under the pointer.
 - **An outdoor device** has a place beside the house.
 - **A map is a model and its drawing.** A change of one light changes one node.
+- **One quantity has one scale of colour on each map,** so 23°C never looks hot on one screen and right on the next one.
+- **A coloured map does not blend across a wall.** Each room takes its own sensors.
+- **No zoom, no filter and no tool hides an alarm.**
+- **The part of a marker that takes a tap is the part that the eye sees.**
+- **Less motion takes the movement away and not the information.** Rain still shows on a device with that setting.
 - A person looks at each drawing before it counts as done. A program that reads the page does not see that a turned room lies in the wrong corner.
 
 ## 10.6 The 3D house
@@ -124,6 +134,9 @@ An error in one part shows at its place, with a button to try again, and the oth
 - **It can fail at each time:** no WebGL 2, a slow graphics chip, or a restart of the graphics while the page is open. The flat map then takes its place, the button says why, and a person can try again.
 - A slow chip first gets a softer picture while the camera moves, then fewer pixels, then the low quality, then the flat map.
 - A room that moves takes its doors and windows along. The message counts the ones that could not follow.
+- **A camera that flies to an event leaves a person's view alone.** It stays when somebody touched the screen in the last 20s or has a card or an edit open. What a device was at the first look is no event.
+- A person who changes rooms goes through the door between the two, and not through the wall.
+- A thing whose entity is gone stays at its place and says `Unlinked`. The figure of a person who is gone from Home Assistant goes too.
 
 ## 10.7 Wall screens
 
@@ -133,12 +146,16 @@ An error in one part shows at its place, with a button to try again, and the oth
 - Most TVs cannot turn their picture, so the page turns itself, in both directions.
 - An OLED screen burns in, so the picture moves by some pixels every few minutes.
 - A timer that changes the view waits while somebody uses the screen, has a card open or edits.
-- It shows no offer, no setup and no trial.
+- It shows no offer, no setup and no trial, and no card that waits for a tap.
+- **A page cannot hide the header of Home Assistant for itself.** That needs an add-on or a kiosk browser. The page can hide the sidebar in that browser, and it then offers a way to bring it back.
+- **The brightness of the screen itself** is open to a page only in Fully Kiosk, with `Enable JavaScript Interface` on. The page gives the brightness back when it ends.
 - What belongs to one screen stays in that browser, such as its zoom. It never changes the home's setup.
 
 ## 10.8 What a person must confirm
 
 A question comes before an act that a stray tap could start and that is hard to take back: the unlock of a door, arming and disarming an alarm, `Full house` for a robot vacuum, the end of an alarm, and the end of the vacation mode. An act that can be taken back asks nothing and offers `Undo`.
+
+**The safe answer stands where the first button was.** A second tap by accident then changes nothing.
 
 The delete of an area removes it in Home Assistant itself, and each device in it then has no area. So the screen asks two times and says that.
 
@@ -146,6 +163,7 @@ The delete of an area removes it in Home Assistant itself, and each device in it
 
 - A shared clip of a past day holds no name of a device, no address, no level, no name of a floor, no image and no date. The screen lists what it hides before the save. The browser records it in real time, so the tab must stay in front.
 - A report for support names rooms, devices and addresses, and issues are public. The screen says so before the copy.
+- A piece of furniture that a person shares holds its shape, its colours and what they typed. A text that looks like an email address, a phone number or a link is refused.
 - A cover of an album loads from the music service straight into the browser. The document on privacy names that.
 
 ## 10.10 The limits

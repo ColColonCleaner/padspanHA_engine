@@ -102,6 +102,7 @@ A test holds the rule for each store: each record of the file is a row, or it is
 - **A room with a drawing on several floorplans** has one outline in the house. The report names each drawing that differs from it.
 - **A round room or subzone** becomes a ring of 32 corners.
 - **A colour** in another form than `#rrggbb` becomes `none set`, and the report names it.
+- **A door or a window** can stand in two store files, one for the map and one for the 3D house. The upgrade makes one row for it. Where two lie on one line and have one type, they are one, and the entity comes from the map and the look from the 3D house.
 - **A placeholder box** for a room that nobody drew stays marked as one with `starter_house`, so the drawing step stays open for it.
 
 ## 7.6 Devices and receivers
@@ -115,6 +116,8 @@ A test holds the rule for each store: each record of the file is a row, or it is
 ## 7.7 Entities, rules and the 3D house
 
 - Each entity id makes one row of `entity`, or finds it.
+- An entity that a setting names must still fit the rule for that setting, such as a sensor for weather warnings that is no leak sensor. One that does not fit goes to the report.
+- **A device of Home Assistant can hold entities of PadSpan and of another integration.** Before Home Assistant 2026.8, two integrations that gave one Bluetooth address got one device. It stays one after the upgrade. So the bridge finds its entities by their unique id, and it never takes such a device as its own.
 - An automation that can never run is left out and listed: one with an unknown trigger or action, or with no device and no name.
 - A rule with several values becomes one rule for each value, in the same order.
 - A run of lights with no direction or no points gets no row, because no screen draws it.
