@@ -105,7 +105,9 @@ One word names one thing on a screen, in a log line, in a command, in the databa
 | **live state** | What the engine knows now and holds in memory |
 | **floorplan** | An image of one floor |
 | **robovac** | A vacuum cleaner that drives by itself, of any maker |
-| **map** | A robovac's own saved map, and nothing else |
+| **map** | A robovac's own map, and nothing else |
+| **segment** | An area of a robovac's map that the robovac cleans as one. It can be a part of a room, or more than one |
+| **outing** | One way of a robovac from its start to its end: a clean, a mapping pass, or a room location run |
 | **barrier** | A line on a floor on which something stands, such as a wall or a door, or that takes signal strength |
 | **subzone** | An area inside a room, or on a floor with no room |
 | **standstill** | A time in which a robovac stood at one place |

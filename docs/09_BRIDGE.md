@@ -175,10 +175,18 @@ A phone's key, the licence key, the sign-in data of a robovac, and the token of 
 
 ### 9.5.6 Robovacs
 
-- **The map can change.** A robovac can lose its map and make a new one that lies turned. Before each use the bridge checks that the map is still the one that was lined up. A map that the robovac did not save is never lined up.
-- **A room is its number and its name.** When one of them does not fit, the whole clean is refused, and never a part of it. Home Assistant leaves such a room out with no word.
+The bridge has one driver for each make. A driver has the form that Valetudo, the open software for robovacs, gives each maker, and it turns its make's own words into Valetudo's:
+
+- the status, with one of the values `error`, `docked`, `idle`, `returning`, `cleaning`, `paused`, `manual_control` and `moving`, and a flag such as `segment`, `zone`, `target` or `mapping`
+- the map in cm, with its origin at the top left corner and y down, with its layers, its segments and the things on it
+- the names of the capabilities, such as `GoToLocationCapability` or `MapSegmentationCapability`
+
+The driver of a robovac with Valetudo passes all of this on as it comes. The engine decides where a run goes, when a pause comes and what a map means, and the driver acts. A command names a capability, and a screen shows a control only where the robovac has its capability. The bridge stores the address and the sign-in data of a robovac, and nothing else about it.
+
+- **The map can change.** A robovac can lose its map and make a new one that lies turned. Before each use the engine checks that the map is still the one that was lined up. A map that the robovac did not save is lined up for that outing alone.
+- **A segment is its number, its name and its size.** When one of them says that it is another area now, the whole clean is refused, and never a part of it. Home Assistant leaves such a room out with no word.
 - **An order that the robovac took is no start.** The bridge looks after a minute whether it cleans.
-- **A robovac that the bridge paused never stays paused:** the bridge lets it go on before an unload, before Home Assistant stops, and at a low battery.
+- **A robovac that the bridge paused never stays paused:** the bridge lets it go on before an unload, before Home Assistant stops, and at a low battery. Each order to pause has an end time, and at that time the bridge lets the robovac go on by itself, also when the engine does not answer. After a restart, the engine says which pause was its own.
 - **A run starts on the charging dock with 40% or more,** and it ends below 20%.
 - **A place through a maker's cloud is old when it arrives.** An arrival counts only with a new sample.
 - **Some robovacs clean a small square at each stop, and some speak aloud at the volume 0.** A person learns that before the first run, and says yes to it.

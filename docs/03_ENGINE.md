@@ -226,7 +226,7 @@ A robovac knows its own place, so each standstill gives a known place with a mea
 - **The tag can fall off.** It is then still heard, and each later reading is wrong. Nobody is asked, because nobody answers. The engine sees it: the levels stay as they are while the robovac goes on. It leaves out what came after the last standstill that is proven, and it keeps the ones before.
 - **A margin in dB alone proves no change,** because each home has its own spread. The rule compares with the spread that the engine measured at that spot, on three receivers or more.
 - **A robovac that moved in its standstill** gives no point.
-- **A person chooses how much these points count.** They never change a point of a person, and each clean can be taken back whole.
+- **A person chooses how much these points count.** They never change a point of a person, and each outing can be taken back whole.
 - **One stop in four goes to a spot that nothing learns from.** Only these spots give an honest score.
 - **A correction that the engine learned for a room** ends at once when a receiver, a barrier or the radio model changes.
 - **One sign that a receiver stands wrong is no proof,** because a wall that is not drawn gives the same sign. So the engine names a receiver only when two of three independent checks agree, or one is very strong.
@@ -291,6 +291,12 @@ A home with no floorplan gets one box for each area when a person asks for it. P
 
 ### 3.9.5 The map of a robovac
 
+The engine knows one kind of robovac, with the words and the units of Valetudo, the open software for robovacs. The bridge's driver for each make turns its own words into these ([9.5.6 Robovacs](./09_BRIDGE.md#9.5.6%20Robovacs)). A map is in cm, with its origin at the top left corner and y down. It has layers of the types `floor`, `wall` and `segment`, and points, lines and areas such as the dock or a carpet.
+
+- **A line-up is three numbers:** the place of the map's origin in the house, and a turn. The robovac's laser measures real lengths, so a map has no scale of its own.
+- **A new line-up never changes what was recorded.** Each standstill names the line-up that gave its place.
+- **A segment is no room.** A person can split a room into two segments, or a segment can hold two rooms. So the engine keeps the link from a segment to its room apart from both.
+- **A segment that was split, joined or made again is another segment,** also when it has the number of the old one. A preset that names the old one is out of date, and a person corrects it.
 - **Only a map that the robovac saved is lined up.** A map that it did not save is made again at each run, and it can lie turned. The robovac saves a map when it gets back to its dock by itself.
 - **The engine lines a map up by itself only when it is sure:** the fit is good, nearly all of the robovac's floor lies inside the rooms, and no other floor fits nearly as well. In each other case a person looks and says yes.
 

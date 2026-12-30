@@ -32,10 +32,13 @@ BASE = [
     "INSERT INTO person (id, entity_id) VALUES (1, 5)",
     "INSERT INTO floor_barrier (id, floor_id, list_position, name, barrier_type) VALUES (1, 1, 0, 'Wall', 'wall'), (2, 1, 1, 'Door', 'door'), (3, 1, 2, 'Window', 'window')",
     "INSERT INTO calibration_point (id, x_m, y_m, collected_ms) VALUES (1, 1, 1, 1)",
-    "INSERT INTO robovac (id, bridge_robovac_id, tag_device_id) VALUES (1, '1', 3)",
-    f"INSERT INTO robovac_clean (id, robovac_id, start_ms, end_ms, end_reason, started_by) VALUES (1, 1, {T}, {T + 9}, 'docked', 'padspan')",
-    f"INSERT INTO robovac_standstill (id, robovac_id, robovac_clean_id, standstill_type, written_ms) VALUES (1, 1, 1, 'pause', {T})",
-    "INSERT INTO robovac_room_run_place (id) VALUES (1)",
+    "INSERT INTO robovac (id, list_position, tag_device_id) VALUES (1, 0, 3)",
+    f"INSERT INTO robovac_map (id, robovac_id, vendor_map_id, created_ms) VALUES (1, 1, '7', {T})",
+    "INSERT INTO robovac_segment (id, robovac_map_id, vendor_segment_id) VALUES (1, 1, '16')",
+    "INSERT INTO robovac_preset (id, robovac_id, name, list_position) VALUES (1, 1, 'Made-up preset', 0)",
+    f"INSERT INTO robovac_outing (id, robovac_id, outing_type, start_ms, end_ms, end_reason, started_by) VALUES (1, 1, 'full', {T}, {T + 9}, 'docked', 'padspan')",
+    f"INSERT INTO robovac_standstill (id, robovac_id, robovac_outing_id, standstill_type, written_ms) VALUES (1, 1, 1, 'pause', {T})",
+    "INSERT INTO robovac_repeat_place (id, robovac_map_id) VALUES (1, 1)",
     f"INSERT INTO robovac_room_offset_batch (id, created_ms, newest_standstill_ms, standstill_count, standstills_digest) VALUES (1, {T}, {T}, 3, 'x')",
     f"INSERT INTO capture_session (id, start_ms, device_selection, engine_version, data_mode, solver_input_version, solver_input) VALUES (1, {T}, 'all', '0', 'live', 1, '{{}}')",
     f"INSERT INTO capture_truth_span (id, capture_session_id, start_ms, room_id) VALUES (1, 1, {T}, 1)",
@@ -55,8 +58,11 @@ BASE = [
 ]
 CHANGE = "INSERT INTO undo_act_change (undo_act_id, change_number"
 SOLVE = "INSERT INTO capture_device_location (capture_device_id, solved_ms"
-CLEAN = "INSERT INTO robovac_clean (robovac_id, start_ms, end_ms, end_reason, started_by"
-STILL = "INSERT INTO robovac_standstill (robovac_id, robovac_clean_id, written_ms, standstill_type"
+OUTING = "INSERT INTO robovac_outing (robovac_id, start_ms, end_ms, end_reason, started_by"
+STILL = "INSERT INTO robovac_standstill (robovac_id, robovac_outing_id, written_ms, standstill_type"
+LINE_UP = "INSERT INTO robovac_map_placement (robovac_map_id, floor_id, placed_origin_x_m, placed_origin_y_m, placed_rotation_radians, placed_by, placed_ms"
+WIFI = "INSERT INTO robovac_wifi_report (robovac_id, measured_ms, connection_state, robovac_standstill_id, floor_id, x_m, y_m) VALUES (1, 1, 'connected', "
+ANSWER = "INSERT INTO robovac_finding_answer (answered_ms, answer, finding_type"
 OFFSET = "INSERT INTO robovac_room_offset (robovac_room_offset_batch_id, room_id, standstill_count, cell_count, clean_count, median_error_m, offset_status"
 POINT = "INSERT INTO calibration_point (x_m, y_m, collected_ms, created_by, "
 STAY = "INSERT INTO guest_stay (device_id, name, start_ms, end_ms, end_reason) VALUES "
@@ -67,7 +73,8 @@ MEASURE = ("INSERT INTO floorplan_reference_measurement (floorplan_id, measureme
            " second_point_x_fraction, second_point_y_fraction, distance_m) VALUES ")
 REAL = "UPDATE floorplan SET placement_is_provisional = 0 WHERE id = 1"
 NAMES = {"floor": 80, "room": 100, "floorplan": 120, "floor_barrier": 200, "device": 48, "receiver": 120, "entity": 120,
-         "calibration_point": 200, "capture_session": 60, "subzone": 40, "house3d_piece": 60, "guest_stay": 60}
+         "calibration_point": 200, "capture_session": 60, "subzone": 40, "house3d_piece": 60, "guest_stay": 60, "robovac": 40,
+         "robovac_segment": 100, "robovac_preset": 40}
 
 # (the rule's or the trigger's name, the statements)
 CASES = [
@@ -162,11 +169,10 @@ CASES = [
     ("entity_media_player_volume_limit_limit", "UPDATE entity SET media_player_volume_limit = 0.05 WHERE id = 1"),
     ("entity_media_source_states_something", "INSERT INTO entity_media_source (entity_id, source_name) VALUES (1, 'Radio')"),
     # The calibration.
-    ("calibration_point_one_owner", POINT + "robovac_clean_id, bridge_room_run_id) VALUES (1, 1, 1, 'robovac', 1, 'run')"),
-    ("calibration_point_standstill_needs_clean", POINT + "robovac_standstill_id) VALUES (1, 1, 1, 'robovac', 1)"),
+    ("calibration_point_standstill_needs_outing", POINT + "robovac_standstill_id) VALUES (1, 1, 1, 'robovac', 1)"),
     ("calibration_point_automatic_needs_sender", "INSERT INTO calibration_point (x_m, y_m, collected_ms, created_by) VALUES (1, 1, 1, 'automatic')"),
-    ("calibration_point_robovac_facts_need_robovac", POINT + "robovac_room_run_place_id) VALUES (1, 1, 1, 'person', 1)"),
-    ("calibration_point_robovac_facts_need_robovac", POINT + "robovac_clean_id) VALUES (1, 1, 1, 'person', 1)"),
+    ("calibration_point_robovac_facts_need_robovac", POINT + "robovac_repeat_place_id) VALUES (1, 1, 1, 'person', 1)"),
+    ("calibration_point_robovac_facts_need_robovac", POINT + "robovac_outing_id) VALUES (1, 1, 1, 'person', 1)"),
     ("calibration_point_floorplan_needs_floor", POINT + "drawn_on_floorplan_id) VALUES (1, 1, 1, 'person', 1)"),
     ("calibration_radio_model_test_counts", "UPDATE calibration_radio_model SET test_room_spot_count = 9"),
     ("calibration_radio_model_test_counts", "UPDATE calibration_radio_model SET test_previous_correct_room_count = 9"),
@@ -222,18 +228,45 @@ CASES = [
     ("house3d_director_subject_names_one_thing", "INSERT INTO house3d_director_subject (list_position, person_id, device_id) VALUES (0, 1, 1)"),
     ("client_tip_states_something", "INSERT INTO client_tip (tip_word) VALUES ('guest_tags')"),
     # The robovacs.
-    ("robovac_insert_needs_tag_type", "INSERT INTO robovac (bridge_robovac_id, tag_device_id) VALUES ('2', 2)"),
+    ("robovac_insert_needs_tag_type", "INSERT INTO robovac (list_position, tag_device_id) VALUES (1, 2)"),
     ("robovac_update_needs_tag_type", "UPDATE robovac SET tag_device_id = 2 WHERE id = 1"),
     ("device_of_robovac_keeps_tag_type", "UPDATE device SET device_type = 'phone' WHERE id = 3"),
-    ("robovac_clean_end_has_reason", CLEAN + ") VALUES (1, 5, 6, NULL, 'padspan')"),
-    ("robovac_clean_ends_after_its_start", CLEAN + ") VALUES (1, 5, 4, 'idle', 'padspan')"),
-    ("robovac_clean_points_removal_complete", CLEAN + ", calibration_points_removed_ms) VALUES (1, 5, 6, 'idle', 'padspan', 1)"),
+    ("robovac_program_on_has_no_off_reason", "UPDATE robovac SET beacon_program_on = 1, beacon_program_off_reason = 'first_pause' WHERE id = 1"),
+    ("robovac_map_backup_complete", "UPDATE robovac_map SET vendor_backup_id = 'x' WHERE id = 1"),
+    ("robovac_map_placement_placed_by_words", LINE_UP + ") VALUES (1, 1, 0, 0, 0, 'guess', 5)"),
+    ("robovac_map_placement_fit_complete", LINE_UP + ", fit_score) VALUES (1, 1, 0, 0, 0, 'automatic', 5, 0.9)"),
+    ("robovac_map_placement_ends_after_its_start", LINE_UP + ", ended_ms) VALUES (1, 1, 0, 0, 0, 'person', 5, 4)"),
+    ("robovac_preset_room_names_one_thing", "INSERT INTO robovac_preset_room (robovac_preset_id, room_number) VALUES (1, 0)"),
+    ("robovac_preset_room_names_one_thing", "INSERT INTO robovac_preset_room VALUES (1, 0, 1, 1)"),
+    ("robovac_outing_room_names_one_thing", "INSERT INTO robovac_outing_room (robovac_outing_id, room_number) VALUES (1, 0)"),
+    ("robovac_outing_outing_type_words", OUTING + ", outing_type) VALUES (1, 5, 6, 'idle', 'padspan', 'job')"),
+    ("robovac_outing_end_has_reason", OUTING + ") VALUES (1, 5, 6, NULL, 'padspan')"),
+    ("robovac_outing_ends_after_its_start", OUTING + ") VALUES (1, 5, 4, 'idle', 'padspan')"),
+    ("robovac_outing_failure_has_code", OUTING + ") VALUES (1, 5, 6, 'failed', 'padspan')"),
+    ("robovac_outing_failure_has_code", OUTING + ", failure_code) VALUES (1, 5, NULL, NULL, 'padspan', 'unreachable')"),
+    ("robovac_outing_run_has_targets", OUTING + ", outing_type) VALUES (1, 5, 6, 'finished', 'padspan', 'target')"),
+    ("robovac_outing_run_has_targets", OUTING + ", outing_type, target_count, unreached_target_count) VALUES (1, 5, 6, 'docked', 'padspan', 'full', 3, 0)"),
+    ("robovac_outing_run_has_targets", OUTING + ", target_count, unreached_target_count) VALUES (1, 5, 6, 'docked', 'padspan', 3, 0)"),
+    ("robovac_outing_unreached_target_count_limit", OUTING + ", outing_type, target_count, unreached_target_count) VALUES (1, 5, 6, 'finished', 'padspan', 'target', 3, 4)"),
+    ("robovac_outing_pause_needs_running_outing", OUTING + ", pause_ordered_ms) VALUES (1, 5, 6, 'idle', 'padspan', 5)"),
+    ("robovac_outing_points_removal_complete", OUTING + ", calibration_points_removed_ms) VALUES (1, 5, 6, 'idle', 'padspan', 1)"),
+    ("robovac_outing_error_stop_command_has_time", "INSERT INTO robovac_outing_error_stop (robovac_outing_id, stopped_ms, home_command_count, outcome) VALUES (1, 5, 1, 'going')"),
+    ("robovac_wifi_report_has_one_place", WIFI + "NULL, NULL, NULL, NULL)"),
+    ("robovac_wifi_report_has_one_place", WIFI + "1, 1, 2, 2)"),
+    ("robovac_wifi_report_place_complete", WIFI + "NULL, NULL, 2, 2)"),
+    ("robovac_finding_answer_names_its_receiver", ANSWER + ") VALUES (1, 'ignore', 'receiver_silent')"),
+    ("robovac_finding_answer_names_its_door", ANSWER + ") VALUES (1, 'ignore', 'unused_door')"),
+    ("robovac_finding_answer_names_its_rooms", ANSWER + ", room_id) VALUES (1, 'ignore', 'open_space', 1)"),
+    ("robovac_finding_answer_names_its_rooms", ANSWER + ") VALUES (1, 'ignore', 'points_in_other_room')"),
+    ("robovac_finding_answer_names_its_place", ANSWER + ", x_m, y_m) VALUES (1, 'ignore', 'floor_past_room', 1, 1)"),
+    ("robovac_finding_answer_names_its_place", ANSWER + ", room_id, other_room_id) VALUES (1, 'wall', 'doorway', 1, 2)"),
+    ("robovac_finding_answer_fits_the_question", ANSWER + ", receiver_id) VALUES (1, 'wall', 'receiver_weak', 1)"),
     ("robovac_standstill_place_complete", STILL + ", x_m) VALUES (1, 1, 5, 'still', 1)"),
     ("robovac_standstill_times_in_order", STILL + ", start_ms) VALUES (1, 1, 5, 'still', 6)"),
     ("robovac_standstill_times_in_order", STILL + ", start_ms, end_ms) VALUES (1, 1, 5, 'still', 4, 3)"),
-    ("robovac_standstill_pause_facts_need_pause", STILL + ", place_choice_reason) VALUES (1, 1, 5, 'still', 'probe')"),
+    ("robovac_standstill_place_choice_needs_pause", STILL + ", place_choice_reason) VALUES (1, 1, 5, 'still', 'probe')"),
     ("robovac_standstill_alarm_and_dock", STILL + ", tag_fell_off_alarm) VALUES (1, 1, 5, 'still', 0)"),
-    ("robovac_standstill_no_clean_only_at_dock", STILL + ") VALUES (1, NULL, 5, 'still')"),
+    ("robovac_standstill_no_outing_only_at_dock", STILL + ") VALUES (1, NULL, 5, 'still')"),
     ("robovac_room_offset_offset_and_status", OFFSET + ", unlimited_offset_m, cell_disagreement_m) VALUES (1, 1, 1, 1, 1, 0.5, 'applied', 1, 1)"),
     ("robovac_room_offset_unlimited_offset_and_status", OFFSET + ", unlimited_offset_m) VALUES (1, 1, 1, 1, 1, 0.5, 'close', 1)"),
     ("robovac_room_offset_limit_needs_offset", OFFSET + ", unlimited_offset_m, cell_disagreement_m, offset_limited) VALUES (1, 1, 1, 1, 1, 0.5, 'close', 1, 1, 1)"),

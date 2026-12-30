@@ -100,7 +100,7 @@ A test holds the rule for each store: each record of the file is a row, or it is
 ### 7.5.3 Drawings
 
 - **A room with a drawing on several floorplans** has one outline in the house. The report names each drawing that differs from it.
-- **A round room or subzone** becomes a ring of 32 corners.
+- **A round room or subzone** becomes two corners: its centre, and a point on the circle. Its wall has one colour. Where a person gave parts of a round wall colours of their own, the wall takes the colour of the room, and the report names it.
 - **A colour** in another form than `#rrggbb` becomes `none set`, and the report names it.
 - **A door or a window** can stand in two store files, one for the map and one for the 3D house. The upgrade makes one row for it. Where two lie on one line and have one type, they are one, and the entity comes from the map and the look from the 3D house.
 - **A placeholder box** for a room that nobody drew stays marked as one with `starter_house`, so the drawing step stays open for it.
@@ -127,7 +127,21 @@ A test holds the rule for each store: each record of the file is a row, or it is
 - Each point gets one sender. A point of a device that is gone gets a sender with no device, one for each key, because the strength of a sender comes from its points.
 - **A point that came by itself from a pinned beacon keeps its mark `automatic`.** Nothing can prove today that the beacon was at its place then. So a person can find these points and remove them together.
 - The last result of the calibration test is left out. A person runs the test again.
-- A point of a robovac names its clean, so its undo still works.
+- A point of a robovac names its outing, so its undo still works.
+
+### 7.8.1 Robovacs
+
+The pre-engine version keeps one store for each robovac, and its records of the cleans apart from it.
+
+- **A link to a floorplan** becomes a map with one line-up. Its six numbers become a place and a turn. Where they also hold another scale or a slant, the report says so, and the screen asks for a new line-up.
+- **A direction in a robovac's own axes** becomes one in the house, through the same link.
+- **A room location run and a clean** each become an outing. The stops of a run become standstills of the type `target`.
+- **A preset names rooms by their names.** Each name finds its room, and a name that finds none goes to the report with the preset.
+- **A rename or a delete of a room did not reach these stores.** So each name in them can be out of date, and the upgrade treats none as proof.
+- **The switch for the room offsets** was one for each robovac, and one that was on was enough. It becomes one setting of the home, and it is on where one of them was.
+- **A candidate for a calibration point that waited for a person** is left out. The robovac gives it again when it next stands there.
+- **The furniture shapes** are left out. The engine finds them again after two outings.
+- The address and the sign-in data go to the bridge's own store, under the new `id`.
 
 ## 7.9 History
 

@@ -226,11 +226,100 @@ def test_a_row_that_another_row_needs_stays_as_it_is(db, statement) -> None:
 
 def test_a_robovac_in_use_keeps_its_tag_and_a_retired_one_can_lose_it(db) -> None:
     db.execute("UPDATE device SET device_type = 'robovac_tag' WHERE id = 2")
-    db.execute("INSERT INTO robovac (id, bridge_robovac_id, tag_device_id) VALUES (1, '1', 2)")
+    db.execute("INSERT INTO robovac (id, list_position, tag_device_id) VALUES (1, 0, 2)")
     assert refused(db, "DELETE FROM device WHERE id = 2") == "a robovac in use keeps its tag: take the tag from the robovac first"
     db.execute("UPDATE robovac SET retired_ms = 9 WHERE id = 1")
     db.execute("DELETE FROM device WHERE id = 2")
     assert row(db, "SELECT tag_device_id, retired_ms FROM robovac") == (None, 9)
+
+
+# -- a robovac -----------------------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def mapped(measured):
+    """A robovac whose map is the image of floorplan 1, with an earlier line-up, a line-up in use, a preset and an outing."""
+    measured.executescript("""
+        INSERT INTO robovac (id, list_position, entity_id) VALUES (1, 0, 3);
+        INSERT INTO robovac_map (id, robovac_id, vendor_map_id, floorplan_id, created_ms) VALUES (1, 1, '7', 1, 1);
+        INSERT INTO robovac_map_placement (id, robovac_map_id, floor_id, placed_origin_x_m, placed_origin_y_m, placed_rotation_radians, placed_by, placed_ms, ended_ms)
+            VALUES (1, 1, 1, 0, 0, 0, 'person', 1, 5), (2, 1, 1, 1, 1, 0, 'automatic', 5, NULL);
+        INSERT INTO robovac_map_read (robovac_map_id, read_ms, map_data) VALUES (1, 1, '{}');
+        INSERT INTO robovac_segment (id, robovac_map_id, vendor_segment_id, room_id) VALUES (1, 1, '16', 1);
+        INSERT INTO robovac_preset (id, robovac_id, name, list_position) VALUES (1, 1, 'Made-up preset', 0);
+        INSERT INTO robovac_preset_room VALUES (1, 0, NULL, 1), (1, 1, 2, NULL);
+        INSERT INTO robovac_outing (id, robovac_id, robovac_preset_id, outing_type, start_ms, started_by) VALUES (1, 1, 1, 'segment', 6, 'padspan');
+        INSERT INTO robovac_outing_room VALUES (1, 0, NULL, 1), (1, 1, 2, NULL);
+        INSERT INTO robovac_standstill (id, robovac_id, robovac_outing_id, standstill_type, written_ms, robovac_map_placement_id, floor_id, x_m, y_m)
+            VALUES (1, 1, 1, 'pause', 8, 2, 1, 1.2, -0.3);
+        INSERT INTO robovac_reached_cell VALUES (1, 0, 0, 1), (1, 0, 1, NULL);""")
+    return measured
+
+
+def test_a_robovacs_map_keeps_its_line_up_without_its_floorplan(mapped) -> None:
+    mapped.execute(DELETE_FLOORPLAN)
+    assert row(mapped, "SELECT floorplan_id, retired_ms FROM robovac_map") == (None, None)
+    assert row(mapped, "SELECT id, placed_origin_x_m FROM robovac_map_placement WHERE ended_ms IS NULL") == (2, 1.0)
+
+
+def test_a_map_has_one_line_up_at_a_time_and_the_undo_opens_the_one_before(mapped) -> None:
+    reopen = "UPDATE robovac_map_placement SET ended_ms = NULL WHERE id = 1"
+    assert refused(mapped, reopen) == "UNIQUE constraint failed: robovac_map_placement.robovac_map_id"
+    mapped.execute("UPDATE robovac_map_placement SET ended_ms = 9 WHERE id = 2")
+    mapped.execute(reopen)
+    # The standstill still says which line-up gave its place, so that line-up cannot go.
+    assert row(mapped, "SELECT robovac_map_placement_id FROM robovac_standstill") == (2,)
+    assert refused(mapped, "DELETE FROM robovac_map_placement WHERE id = 2") == "FOREIGN KEY constraint failed"
+
+
+def test_a_segment_that_changed_leaves_its_preset_out_of_date(mapped) -> None:
+    new = "INSERT INTO robovac_segment (robovac_map_id, vendor_segment_id) VALUES (1, '16')"
+    assert refused(mapped, new) == "UNIQUE constraint failed: robovac_segment.robovac_map_id, robovac_segment.vendor_segment_id"
+    mapped.execute("UPDATE robovac_segment SET retired_ms = 9 WHERE id = 1")
+    mapped.execute(new)
+    assert row(mapped, "SELECT count(*) FROM robovac_preset_room p JOIN robovac_segment s ON s.id = p.robovac_segment_id WHERE s.retired_ms IS NOT NULL") == (1,)
+
+
+def test_a_preset_that_goes_leaves_the_rooms_of_its_outings(mapped) -> None:
+    mapped.execute("DELETE FROM robovac_preset")
+    assert row(mapped, "SELECT count(*) FROM robovac_preset_room") == (0,)
+    assert row(mapped, "SELECT robovac_preset_id, (SELECT count(*) FROM robovac_outing_room) FROM robovac_outing") == (None, 2)
+
+
+def test_a_robovac_has_one_running_outing(mapped) -> None:
+    start = "INSERT INTO robovac_outing (robovac_id, outing_type, start_ms, started_by) VALUES (1, 'full', 9, 'outside')"
+    assert refused(mapped, start) == "UNIQUE constraint failed: robovac_outing.robovac_id"
+    mapped.execute("UPDATE robovac_outing SET end_ms = 9, end_reason = 'docked' WHERE id = 1")
+    mapped.execute(start)
+
+
+def test_the_cell_of_a_standstill_is_the_square_that_holds_its_place(mapped) -> None:
+    assert row(mapped, "SELECT half_metre_cell_x_index, half_metre_cell_y_index FROM robovac_standstill") == (2, -1)
+
+
+def test_an_answer_about_a_door_outlives_its_act_and_the_old_barrier_does_not(mapped) -> None:
+    mapped.executescript("""
+        INSERT INTO undo_act (id, act_type, acted_ms) VALUES (1, 'robovac_finding_answer', 9);
+        UPDATE floor_barrier SET set_aside_undo_act_id = 1 WHERE id = 2;
+        INSERT INTO robovac_finding_answer (finding_type, room_id, other_room_id, floor_id, x_m, y_m, answer, answered_ms, undo_act_id)
+            VALUES ('doorway', 1, 2, 1, 1, 1, 'door_open', 9, 1);""")
+    mapped.execute("DELETE FROM undo_act WHERE id = 1")
+    assert mapped.execute("SELECT id FROM floor_barrier").fetchall() == [(1,)]
+    assert row(mapped, "SELECT answer, undo_act_id FROM robovac_finding_answer") == ("door_open", None)
+
+
+# -- the other rules -----------------------------------------------------------------------------------------------------
+
+def test_a_capture_that_goes_takes_each_of_its_rows(identified) -> None:
+    identified.executescript("""
+        INSERT INTO capture_device_address (id, capture_device_id, address_or_espresense_id, start_ms) VALUES (1, 1, '5A:5A:5A:00:00:01', 1);
+        INSERT INTO capture_rssi_report (capture_device_address_id, reported_ms, receiver_id, rssi_dbm) VALUES (1, 1, 1, -60);
+        INSERT INTO capture_device_location (capture_device_id, solved_ms) VALUES (1, 1);
+        INSERT INTO capture_input_change VALUES (1, 1, '{}');
+        INSERT INTO capture_truth_span (capture_session_id, capture_device_id, start_ms, room_id) VALUES (1, 1, 1, 1);""")
+    tables = [name for (name,) in identified.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'capture@_%' ESCAPE '@'")]
+    assert all(row(identified, f"SELECT count(*) FROM {table}") == (1,) for table in tables)
+    identified.execute("DELETE FROM capture_session")
+    assert {table: row(identified, f"SELECT count(*) FROM {table}") for table in tables} == {table: (0,) for table in tables}
 
 
 def test_two_texts_that_differ_by_the_letter_case_alone_are_one_ingest_rule(db) -> None:

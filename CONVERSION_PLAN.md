@@ -100,8 +100,8 @@ Home Assistant
 
 A feature that computes from readings belongs to the engine, with its data. A feature that acts on Home Assistant or calls the network belongs to the bridge. A feature that does both splits there: the engine decides, and the bridge acts. Each fact has one owner and one stored form. [1.3 Which part owns a feature](./docs/01_ARCHITECTURE.md#1.3%20Which%20part%20owns%20a%20feature) gives the cases.
 
-- **The engine** owns the feed's content, the identity of devices, the solver, the calibration, the house and its floorplans, the 3D house, the presence and the guests, the history, the captures, the learning from robovacs, the rules for reading floorplans with an AI, and the settings of these.
-- **The bridge** owns the care of the engine, the feed from Home Assistant, the entities, the events and the actions, the rights of users, the lights and WLED, the control of robovacs, the vacation mode, the energy, the alarms, the messages to people, the door openers, the licence, and each call to the outside.
+- **The engine** owns the feed's content, the identity of devices, the solver, the calibration, the house and its floorplans, the 3D house, the presence and the guests, the history, the captures, the maps and the outings of robovacs with what they teach, the rules for reading floorplans with an AI, and the settings of these.
+- **The bridge** owns the care of the engine, the feed from Home Assistant, the entities, the events and the actions, the rights of users, the lights and WLED, the drivers of robovacs, the vacation mode, the energy, the alarms, the messages to people, the door openers, the licence, and each call to the outside.
 - **The client** owns the screens, and it computes no place.
 
 ### 5.2 The contract

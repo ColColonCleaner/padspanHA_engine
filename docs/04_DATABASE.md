@@ -20,7 +20,7 @@ A slower form that is clearer wins while the third aim holds.
 
 | Word | What it names |
 |---|---|
-| **outline** | The closed line round a room or a subzone. A **corner** is a point of it |
+| **outline** | The closed line round a room or a subzone. A **corner** is a point of it. An outline with exactly two corners is a circle: its centre, and a point on it |
 | **wall** | One straight side of a room |
 | **barrier** | A line on a floor on which something stands, such as a door, or a built wall that weakens a signal |
 | **entity** | An entity of Home Assistant |
@@ -31,6 +31,8 @@ A slower form that is clearer wins while the third aim holds.
 | **alert** | A message that goes to a person when a device moves |
 | **notice** | A text on a screen that a person can dismiss |
 | **span** | A time with a start and an end |
+| **outing** | One way of a robovac from its start to its end: a clean, a mapping pass, or a room location run |
+| **segment** | An area of a robovac's map that the robovac cleans as one |
 
 The names follow four rules:
 
@@ -46,6 +48,7 @@ The house has one frame, in metres. Each place in the house is stored in that fr
 - A thing that a person drew on a floorplan names the floorplan and its floor. When the floorplan moves or gets another floor, the thing goes with it.
 - A floorplan that nobody measured has a provisional place. No solve reads a thing on it. When such a floorplan goes, the places on it go too. When a measured one goes, each thing keeps its place and loses the link alone.
 - A height counts from the floor of the thing. The base of a floor counts from the zero level of the house.
+- A round room or subzone has two corners in place of three or more: the centre of the circle, and a point on it. No other outline can have two, because a closed line with two corners has no area. One function of the engine gives the outline to each reader, and it makes the circle there. A person moves the circle by its centre, and sets its size by the other point.
 
 ## 4.4 The tables
 
@@ -95,11 +98,26 @@ Each entity that PadSpan uses is a row of `entity`, and each other table links t
 
 The guests, the robovacs and the statistics read these tables and keep no copy.
 
-A capture is the one exception. It is a recording, so it owns its devices, addresses, reports and answers in the `capture_` tables. No retention, no delete and no join changes it.
+A capture is the one exception. It is a recording, so it owns its devices, addresses, reports and answers in the `capture_` tables. The delete or the join of a device changes nothing in it, and it goes as a whole.
 
 ### 4.4.6 Robovacs
 
-A tag on a robovac is a device like each other one. The robovac knows its place on its own map. So each time that it stands still gives a known place with a measured signal. `robovac_clean` holds a clean, and `robovac_standstill` holds each such place. The levels and the solver's answers are the tag's rows in the common history.
+A tag on a robovac is a device like each other one. The robovac knows its place on its own map. So each time that it stands still gives a known place with a measured signal. The levels and the solver's answers are the tag's rows in the common history.
+
+| What it holds | Tables |
+|---|---|
+| The robovac, with each choice of a person, and the alarm that its tag fell off | `robovac`, `robovac_tag_alarm` |
+| Its maps, their line-ups in the house, the maps as it gave them, and their segments | `robovac_map`, `robovac_map_placement`, `robovac_map_read`, `robovac_segment` |
+| The cleaning presets | `robovac_preset`, `robovac_preset_room` |
+| Its outings: the rooms, the way, the accuracy before and after, and a stop by an error | `robovac_outing`, `robovac_outing_room`, `robovac_outing_track`, `robovac_outing_accuracy`, `robovac_outing_error_stop` |
+| The places where it stood, and its own Wi-Fi level | `robovac_standstill`, `robovac_wifi_report` |
+| What the engine learned of a floor from it | `robovac_reached_cell`, `robovac_survey_spot`, `robovac_repeat_place`, `robovac_room_offset_batch`, `robovac_room_offset` |
+| What a person answered to its findings | `robovac_finding_answer` |
+
+- **The model is Valetudo's.** Its words name the type of an outing, the status and the layers of a map. So no row names a make.
+- **A map and its line-up are two things.** A robovac can keep several maps, and one map can be lined up again. A segment belongs to the map, and a standstill names the line-up that gave its place.
+- **A clean and a room location run are one kind of thing,** an outing. A run is an outing of the type `target`.
+- **The map in the form of Valetudo is one value.** The engine reads it whole, as it reads an image. It finds the furniture again in the newest reads, so no table holds a shape.
 
 ### 4.4.7 Settings
 
@@ -129,7 +147,7 @@ A part of a thing goes with it, such as the corners of a subzone. A fact that st
 
 ## 4.6 Values that stay one text
 
-A value is one JSON text only where the engine always reads and writes it whole, and it names no other row. The main ones are the parameters of a 3D recipe, the saved state of a light in a preset, the input of a line-up, and the solver's own input and state in a capture. Each other fact has a column.
+A value is one JSON text only where the engine always reads and writes it whole, and it names no other row. The main ones are the parameters of a 3D recipe, the saved state of a light in a preset, the input of a line-up, the map as a robovac gave it, and the solver's own input and state in a capture. Each other fact has a column.
 
 ## 4.7 How much the engine writes
 
@@ -156,7 +174,7 @@ A write of each device's current place takes 6ms for 2,000 devices. The path of 
 | An address with no device | When the home did not hear it for a time. The live state decides it, and not the column in the database ([6.2 The rules](./06_LIVE_STATE.md#6.2%20The%20rules)) |
 | A device that nobody identified | The same |
 | A device that a person named, followed or placed | Never by itself |
-| A capture | When a person deletes it |
+| A capture | When a person deletes it, or some days after its end. The number of days is a setting, 14 at first, because a capture holds where persons were |
 
 A delete of old rows goes in small steps, so no long transaction holds the one writer.
 
@@ -170,13 +188,10 @@ Each row names the form in the script and the other choice.
 
 | The question | In the script | The other choice |
 |---|---|---|
-| A round room | A ring of 32 corners, as each other outline | A centre and a radius, with columns, rules and triggers for circles alone |
-| The link of a robovac to a floorplan, and its runs through rooms | With the bridge | In the database, where a run and a clean are one kind of thing |
 | The e-mail address and the notify target of an alert | In the database, so an alert goes with its device | With the bridge |
 | The ended stay of a guest | It goes with the device of the tag | A stored summary that outlives the device |
 | Which reports the history keeps | Rows for each known and each followed device | Each report of each address, which is about 173 million rows each day for 500 addresses |
 | How long the history stays | A setting. 7 days for the reports and 30 days for the places are proposed | Another time |
-| How long a capture stays | Until a person deletes it | A time that is a setting. The pre-engine version used 14 days, and a capture holds addresses and rooms |
 | The images of the floorplans | In the database, so each snapshot holds them | As files beside it |
 | What a snapshot holds | Everything apart from the large history and the captures | A whole copy one time each day, with no second step at a restore |
 | The lowest SQLite version | 3.45.3, from the container of Home Assistant 2024.8 | 3.40.1 with no `UPSERT`, or 3.53.0, which needs Home Assistant 2026.7 |

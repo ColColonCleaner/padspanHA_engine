@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 15. This one script makes each table, each index and each trigger.
+-- The PadSpan engine's database, schema version 16. This one script makes each table, each index and each trigger.
 --
 -- The parts of the script, in order:
 --    1. The acts that a person can take back
@@ -45,10 +45,12 @@
 --       report       one item of a feed: what one receiver heard of one address at one time
 --       level        the strength of a signal
 --       visit        one sender at one spot, in the radio model
+--       outing       one way of a robovac from its start to its end: a clean, a mapping pass or a room location run
 --       standstill   a time in which a robovac stood at one place
 --       offset       a value that the engine adds to a level or to an answer
 --       correction   the fit of a floorplan to a room scan, and nothing else
---       map          a robovac's own saved map, and nothing else
+--       map          a robovac's own map, and nothing else
+--       segment      an area of a robovac's map that the robovac cleans as one
 --       alert        a message that goes to a person when a device moves
 --       notice       a text on a screen that a person can dismiss
 --       tip          a notice about a feature of PadSpan or about its accuracy, which the client's own list names
@@ -65,8 +67,8 @@
 --     file takes rows away too. So at a restore, the engine raises each counter in `sqlite_sequence` to the counter of
 --     the file that it replaces, or by a large step where nothing can read that file. Home Assistant, the bridge and a
 --     client then never find another thing under an `id` that they hold. A table with one row has the key 1.
---     An id that another system makes is TEXT in a column with that system's name, such as `home_assistant_area_id`. It
---     is no foreign key, because the other system owns it.
+--     An id that another system makes is TEXT in a column with that system's name, such as `home_assistant_area_id`, or
+--     with `vendor_` where the maker of a robovac made it. It is no foreign key, because the other system owns it.
 --     `name` is the text that a screen shows for a thing. It can change. No row and no client uses it as a key. It has 1
 --     character or more, up to the limit of its table, and a thing that a person gave no name has NULL. A floor and a room
 --     always have a name: where a person gave none, the engine writes the name that Home Assistant gives, and keeps the
@@ -107,8 +109,8 @@
 --     A length is a REAL in metres (`_m`), in each table. The engine rounds a length that it computes to 0.001m.
 --     A place on a floorplan's image is a REAL from 0 to 1, a fraction of the image's width or height
 --     (`_fraction`). x counts from the left edge and y from the top edge.
---     An angle is a REAL in degrees (`_degrees`). The turn and the shear of a floorplan's placement alone are in
---     radians (`_radians`), because the engine computes each place on the floorplan through them.
+--     An angle is a REAL in degrees (`_degrees`). The turn and the shear in the placement of a floorplan, and the turn of a
+--     robovac's map, are in radians (`_radians`), because the engine computes each place on it through them.
 --     A duration that a person sets is in seconds (`_s`). A duration that the engine measures is an INTEGER in
 --     milliseconds (`_ms`), as a time is.
 --     A signal level that a receiver measured is a REAL in dBm (`_dbm`). The engine rounds a mean and a median to
@@ -121,13 +123,18 @@
 --     A `list_position` is an order alone. Two rows can hold one number, and the row with the smaller key is then first.
 --     An `outline_position` and a `line_position` are the place of a point in its outline or its line, from 0. The engine
 --     writes the points of a line whole.
+--     An outline has three corners or more, or exactly two. An outline with two is a circle: the corner at the position 0
+--     is its centre, and the corner at the position 1 is a point on the circle. No other outline can have two corners,
+--     because a closed line with two corners has no area. One function of the engine gives the outline of a room or a
+--     subzone to each reader, and it makes the circle there. A move of the centre moves both corners.
 --
 --   Rows that stay.
---     The engine never deletes a row of `floor`, `room`, `receiver`, `robovac`, `robovac_clean` or `robovac_standstill`
---     that another row names. It sets `retired_ms` in the first four, because the history and the calibration name the
---     row. So a link to one of them refuses the delete. The exceptions are a part of the row, such as a wall of a room,
---     and a result that the engine computes again, such as a cell that a robovac reached. They go with it. A choice that
---     the engine keeps, such as a survey spot, is no such result, so it refuses the delete.
+--     The engine never deletes a row of `floor`, `room`, `receiver`, `robovac`, `robovac_map`, `robovac_map_placement`,
+--     `robovac_segment`, `robovac_outing` or `robovac_standstill` that another row names. It sets `retired_ms` where the
+--     table has it, because the history and the calibration name the row. So a link to one of them refuses the delete.
+--     The exceptions are a part of the row, such as a wall of a room, and a result that the engine computes again, such as
+--     a cell that a robovac reached. They go with it. A choice that the engine keeps, such as a survey spot, is no such
+--     result, so it refuses the delete.
 --     A link to a retired floor or room counts as no floor or no room, until the row comes back. A list of rooms is
 --     the exception, such as the rooms of an alert: a retired room stays in its list and matches nothing. So a list
 --     never becomes empty by it, because an empty list stands for each room.
@@ -135,9 +142,10 @@
 --
 --   What an undo needs.
 --     An act that a person can take back is a row of `undo_act`. Part 1 gives the form. A row that such an act removed
---     stays, with a link to the act in `set_aside_undo_act_id`, and each reader skips it. Two acts have a form of their
---     own, because an undo needs other facts there: the extension of an image (`floorplan_extension`), and a batch of
---     room offsets, where the person goes back to the batch before (`robovac_room_offset_batch`).
+--     stays, with a link to the act in `set_aside_undo_act_id`, and each reader skips it. Three acts have a form of their
+--     own, because an undo needs other facts there: the extension of an image (`floorplan_extension`), a batch of
+--     room offsets, where the person goes back to the batch before (`robovac_room_offset_batch`), and the line-up of a
+--     robovac's map, where the person goes back to the line-up before (`robovac_map_placement`).
 --
 --   Rules in the schema.
 --     A word list, a limit and a rule over several columns are a CHECK with a name. An error gives the name, and
@@ -150,8 +158,8 @@
 -- ====================================================================== 1. The acts that a person can take back
 
 -- One act of a person that the person can take back. The undo writes back what the act changed, and then the row goes. The
--- engine keeps the newest 20 acts of the Cleanup card, the newest act of the setup, and the correction of each floorplan.
--- An older act goes, and with it each row that the act set aside.
+-- engine keeps the newest 20 acts of the Cleanup card, the newest 10 answers to what the robovac found, the newest act of
+-- the setup, and the correction of each floorplan. An older act goes, and with it each row that the act set aside.
 CREATE TABLE undo_act (
     -- The key of the row.
     id       INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -159,9 +167,11 @@ CREATE TABLE undo_act (
     -- floorplan (`floorplan_correction`). 'receiver_setup': put each receiver into its room, in the setup. The others are
     -- acts of the Cleanup card. 'receiver_move': moved a receiver to the place that the robovac's standstills give.
     -- 'receiver_levels_set_aside': set the older levels of a receiver aside. 'point_weight': counted calibration points
-    -- less. 'point_move': moved them. 'point_removal': deleted them.
+    -- less. 'point_move': moved them. 'point_removal': deleted them. 'robovac_finding_answer': answered a question about a
+    -- way between two rooms, and the answer changed the barriers there (`robovac_finding_answer`).
     act_type TEXT NOT NULL CONSTRAINT undo_act_act_type_words CHECK (act_type IN ('floorplan_correction', 'receiver_setup', 'receiver_move',
-                                     'receiver_levels_set_aside', 'point_weight', 'point_move', 'point_removal')),
+                                     'receiver_levels_set_aside', 'point_weight', 'point_move', 'point_removal',
+                                     'robovac_finding_answer')),
     -- The time of the act.
     acted_ms INTEGER NOT NULL
 ) STRICT;
@@ -170,6 +180,10 @@ CREATE TABLE undo_act (
 -- left it, and it skips a place that a person changed since. An outline and a line go back whole or not at all: where one
 -- point of it changed since, the undo skips each point of it. A wall that it makes again takes the room's colour. A row
 -- goes with its thing, because a thing that went has nothing to put back.
+--
+-- An answer to a finding of a robovac changes no barrier in place. It sets the old barrier aside and makes new ones. A new
+-- one has a change for each of its points with no place before, and the undo deletes it whole. The undo is refused while a
+-- later act set such a new barrier aside, and the screen names that act.
 CREATE TABLE undo_act_change (
     -- The act.
     undo_act_id                 INTEGER NOT NULL REFERENCES undo_act (id) ON DELETE CASCADE,
@@ -284,11 +298,6 @@ CREATE TABLE floor (
     -- ---- the look in the 3D house
     -- The colour of the floor's outside walls. NULL: the default colour.
     house3d_outside_wall_colour TEXT CONSTRAINT floor_house3d_outside_wall_colour_form CHECK (house3d_outside_wall_colour GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
-    -- ---- what the robovacs' Beacon program keeps for the floor
-    -- The robovac's own saved map from which the seeded cells of `robovac_reached_cell` came. The robovac's
-    -- maker gives the id. This column is the one place of that fact, and the bridge's link keeps no copy. NULL: no cell of
-    -- the floor is seeded.
-    seeded_from_robovac_map_id  TEXT,
     -- ---- the life of the row
     -- The time at which the floor left the house. NULL: the floor is in use.
     retired_ms                  INTEGER
@@ -296,7 +305,7 @@ CREATE TABLE floor (
 
 -- One room of the house: a named area of one floor. A room has one outline at most, in the house, in metres. Each
 -- floorplan of the floor shows that outline through its own place in the house. The room has its walls in `room_wall`, and
--- the corners of those walls are the outline. A round room has a ring of 32 walls.
+-- the corners of those walls are the outline.
 CREATE TABLE room (
     -- The key of the row.
     id                     INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -358,7 +367,9 @@ CREATE UNIQUE INDEX room_name ON room (name) WHERE retired_ms IS NULL;
 
 -- One wall of a room: the straight side from this row's corner to the corner of the next wall round the outline. The last
 -- wall ends at the corner of the first one. So the corners of a room's walls, in the order of `outline_position`, are the
--- room's outline in the house. The engine writes three walls or more for a room with an outline.
+-- room's outline in the house. The engine writes three walls or more for a room with an outline, or exactly two rows for a
+-- round room: the centre of the circle, and a point on it. The colour of the first row is then that of the whole round wall,
+-- and the second row has none.
 --
 -- A wall is a row with its own id, so a change to one wall changes no other wall. A new corner in a wall makes
 -- one new row, and each other wall keeps its id and its colour. The engine writes a changed outline wall by
@@ -399,8 +410,9 @@ CREATE INDEX room_wall_by_room ON room_wall (room_id, outline_position);
 -- save.
 --
 -- What a robovac recorded never moves with a floorplan: its calibration points, its standstills, its track, and the cells
--- and the survey spots of the floor. Those places come from the robovac's own map through its link, in metres that its
--- own laser measured, and not from a click on this image. A new line-up of its map counts from then on.
+-- and the survey spots of the floor. Those places come from the robovac's own map through its line-up, in metres that its
+-- own laser measured, and not from a click on this image. Where the image is that of a robovac's map, the map gets a new
+-- line-up with the floorplan (`robovac_map_placement`), which counts from then on.
 --
 -- When a person gives a floorplan another floor, each thing on it goes to that floor through its link. A subzone in a room
 -- that stays behind first loses its room. A floorplan with things on it always has a floor.
@@ -745,7 +757,8 @@ CREATE TABLE floorplan_correction_room (
 -- A correction is for one room.
 CREATE UNIQUE INDEX floorplan_correction_room_primary ON floorplan_correction_room (corrected_floorplan_id) WHERE is_primary = 1;
 
--- The line-up that the person made by hand for a correction. A correction with no row: the fit lined the scan up.
+-- The line-up that the person made by hand for a correction. A correction with no row: the fit lined the scan up. The
+-- line-up is out of date where the `placed_ms` or the `image_updated_ms` of the reference floorplan is after the act.
 CREATE TABLE floorplan_correction_alignment (
     -- The correction, by the floorplan that it changed.
     corrected_floorplan_id INTEGER PRIMARY KEY REFERENCES floorplan_correction (floorplan_id) ON DELETE CASCADE,
@@ -755,11 +768,7 @@ CREATE TABLE floorplan_correction_alignment (
     alignment_method       TEXT NOT NULL CONSTRAINT floorplan_correction_alignment_alignment_method_words CHECK (alignment_method IN ('points', 'overlay')),
     -- The tie points or the overlay that the person set. The card opens the line-up again from it, and the
     -- engine reads no value inside.
-    alignment_input        TEXT NOT NULL CHECK (json_valid(alignment_input)),
-    -- The robovac's own saved map behind that floorplan at the line-up. Another map id today says that the
-    -- line-up is out of date. So does a `placed_ms` or an `image_updated_ms` of that floorplan after the act. NULL: no
-    -- robovac's map is behind it.
-    robovac_map_id         TEXT CONSTRAINT floorplan_correction_alignment_robovac_map_id_limit CHECK (length(robovac_map_id) BETWEEN 1 AND 40)
+    alignment_input        TEXT NOT NULL CHECK (json_valid(alignment_input))
 ) STRICT;
 
 -- ====================================================================== 4. The barriers of a floor
@@ -809,6 +818,10 @@ CREATE TABLE floor_barrier (
     -- ---- the look in the 3D house
     -- The railing that the 3D house draws on an open edge. NULL: the barrier is no open edge, or nobody chose.
     house3d_railing_type  TEXT CONSTRAINT floor_barrier_house3d_railing_type_words CHECK (house3d_railing_type IN ('glass', 'none')),
+    -- ---- the undo
+    -- The answer to a finding of a robovac that took other barriers in place of this one. Each reader skips the barrier. The
+    -- undo empties the link, and the barrier goes for good with the act. NULL: the barrier stands.
+    set_aside_undo_act_id INTEGER REFERENCES undo_act (id) ON DELETE CASCADE,
     CONSTRAINT floor_barrier_inverted_needs_entity CHECK (state_entity_inverted = 0 OR state_entity_id IS NOT NULL),
     CONSTRAINT floor_barrier_open_edge_is_empty CHECK (barrier_type <> 'open_edge' OR (material IS NULL AND attenuation_db = 0)),
     CONSTRAINT floor_barrier_railing_needs_open_edge CHECK (house3d_railing_type IS NULL OR barrier_type = 'open_edge'),
@@ -1589,14 +1602,15 @@ CREATE TABLE calibration_sender (
     rssi_at_1m_dbm REAL
 ) STRICT;
 
--- A place where a robovac stands on each room run. Its calibration points share one weight: a fit divides the weight of
--- each one by the count of points of the place that nobody set aside. The bridge's records of the room runs hold the `id`.
-CREATE TABLE robovac_room_run_place (
+-- A place where a robovac stood in more than one outing. Its calibration points share one weight, so the place counts as
+-- one point: a fit divides the weight of each point by the count of points of the place that nobody set aside. The engine
+-- deletes a place with no point.
+CREATE TABLE robovac_repeat_place (
     -- The key of the row.
-    id           INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The floorplan that the robovac's map was linked to. A new point joins the place only on the same floorplan. NULL:
-    -- that floorplan went, and no point joins the place any more.
-    floorplan_id INTEGER REFERENCES floorplan (id) ON DELETE SET NULL
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- The robovac's map on which the robovac stood. A new point joins the place only on the same map, because another map
+    -- can put the same spot some centimetres away.
+    robovac_map_id INTEGER NOT NULL REFERENCES robovac_map (id) ON DELETE RESTRICT
 ) STRICT;
 
 -- A calibration point: one known place in the house, with the signal level that each receiver measured for a
@@ -1640,15 +1654,13 @@ CREATE TABLE calibration_point (
     -- How much the point counts in a fit, against a usual point with the weight 1.
     weight                      REAL NOT NULL DEFAULT 1 CONSTRAINT calibration_point_weight_limit CHECK (weight > 0 AND weight <= 10),
     -- ---- what a robovac's point belongs to
-    -- The place where the robovac stood on a room run. NULL: the point is from no room run.
-    robovac_room_run_place_id   INTEGER REFERENCES robovac_room_run_place (id) ON DELETE RESTRICT,
-    -- The bridge's id of the room run that owns the point. NULL: no room run owns it.
-    bridge_room_run_id          TEXT CONSTRAINT calibration_point_bridge_room_run_id_limit CHECK (length(bridge_room_run_id) BETWEEN 1 AND 40),
-    -- The clean of the robovacs' Beacon program that owns the point. To take the points of a clean out, the engine deletes
-    -- the points of that owner. NULL: no clean owns the point.
-    robovac_clean_id            INTEGER REFERENCES robovac_clean (id) ON DELETE RESTRICT,
-    -- The standstill that gave a clean's point. A standstill gives one point at most. NULL: not known, or the point is from
-    -- no clean.
+    -- The place that the point shares with points of other outings. NULL: the robovac stood there one time.
+    robovac_repeat_place_id     INTEGER REFERENCES robovac_repeat_place (id) ON DELETE RESTRICT,
+    -- The outing that owns the point. To take the points of an outing out, the engine deletes the points of that owner.
+    -- NULL: no outing owns the point.
+    robovac_outing_id           INTEGER REFERENCES robovac_outing (id) ON DELETE RESTRICT,
+    -- The standstill that gave the point. A standstill gives one point at most. NULL: not known, or the point is from no
+    -- outing.
     robovac_standstill_id       INTEGER,
     -- ---- the Cleanup card
     -- The count of findings against the point when a person answered that it is right. The card lists the point again only
@@ -1657,30 +1669,27 @@ CREATE TABLE calibration_point (
     -- The act of a person that deleted the point. Each fit, each match, each list and each count skips such a point. The
     -- undo empties the link, and the point goes for good with the act. NULL: the point counts.
     set_aside_undo_act_id       INTEGER REFERENCES undo_act (id) ON DELETE CASCADE,
-    CONSTRAINT calibration_point_one_owner CHECK (robovac_clean_id IS NULL OR bridge_room_run_id IS NULL),
-    CONSTRAINT calibration_point_standstill_needs_clean CHECK (robovac_standstill_id IS NULL OR robovac_clean_id IS NOT NULL),
+    CONSTRAINT calibration_point_standstill_needs_outing CHECK (robovac_standstill_id IS NULL OR robovac_outing_id IS NOT NULL),
     CONSTRAINT calibration_point_automatic_needs_sender CHECK (created_by <> 'automatic' OR calibration_sender_id IS NOT NULL),
     CONSTRAINT calibration_point_robovac_facts_need_robovac
-        CHECK (created_by = 'robovac'
-               OR (robovac_clean_id IS NULL AND bridge_room_run_id IS NULL AND robovac_room_run_place_id IS NULL)),
+        CHECK (created_by = 'robovac' OR (robovac_outing_id IS NULL AND robovac_repeat_place_id IS NULL)),
     CONSTRAINT calibration_point_floorplan_needs_floor CHECK (drawn_on_floorplan_id IS NULL OR floor_id IS NOT NULL),
     FOREIGN KEY (drawn_on_floorplan_id, floor_id) REFERENCES floorplan (id, floor_id) ON UPDATE CASCADE,
-    FOREIGN KEY (robovac_standstill_id, robovac_clean_id) REFERENCES robovac_standstill (id, robovac_clean_id) ON DELETE RESTRICT
+    FOREIGN KEY (robovac_standstill_id, robovac_outing_id) REFERENCES robovac_standstill (id, robovac_outing_id) ON DELETE RESTRICT
 ) STRICT;
 -- The points of a floor and of a room.
 CREATE INDEX calibration_point_by_floor ON calibration_point (floor_id);
 CREATE INDEX calibration_point_by_room ON calibration_point (room_id);
 -- The points of a sender, and the automatic ones among them.
 CREATE INDEX calibration_point_by_sender ON calibration_point (calibration_sender_id, created_by);
--- The points of a floorplan, a place of the room runs, a room run, a clean and an act. Most points hold NULL in each of
--- these columns.
+-- The points of a floorplan, of a place where a robovac stood again, of an outing and of an act. Most points hold NULL in
+-- each of these columns.
 CREATE INDEX calibration_point_by_floorplan ON calibration_point (drawn_on_floorplan_id) WHERE drawn_on_floorplan_id IS NOT NULL;
-CREATE INDEX calibration_point_by_room_run_place ON calibration_point (robovac_room_run_place_id) WHERE robovac_room_run_place_id IS NOT NULL;
-CREATE INDEX calibration_point_by_room_run ON calibration_point (bridge_room_run_id) WHERE bridge_room_run_id IS NOT NULL;
-CREATE INDEX calibration_point_by_clean ON calibration_point (robovac_clean_id) WHERE robovac_clean_id IS NOT NULL;
+CREATE INDEX calibration_point_by_repeat_place ON calibration_point (robovac_repeat_place_id) WHERE robovac_repeat_place_id IS NOT NULL;
+CREATE INDEX calibration_point_by_outing ON calibration_point (robovac_outing_id) WHERE robovac_outing_id IS NOT NULL;
 CREATE INDEX calibration_point_by_set_aside_act ON calibration_point (set_aside_undo_act_id) WHERE set_aside_undo_act_id IS NOT NULL;
 -- A standstill gives one point at most.
-CREATE UNIQUE INDEX calibration_point_by_standstill ON calibration_point (robovac_standstill_id, robovac_clean_id)
+CREATE UNIQUE INDEX calibration_point_by_standstill ON calibration_point (robovac_standstill_id, robovac_outing_id)
     WHERE robovac_standstill_id IS NOT NULL;
 
 -- What one receiver measured at one calibration point. A receiver with rows here is retired and not deleted.
@@ -1835,7 +1844,7 @@ CREATE TABLE calibration_floor_weight (
 --
 --   The rows                      Their limit                        What stays longer, and what holds it
 --   ---------------------------   --------------------------------   ------------------------------------------------
---   history_rssi_report           a setting, 7 days at first         The signal of the newest 40 cleans, and the signal in
+--   history_rssi_report           a setting, 7 days at first         The signal of the newest 40 outings, and the signal in
 --                                                                    each standstill of a robovac for 24 months.
 --   history_device_location       a setting, 30 days at first        The answers in each standstill of a robovac for 24
 --                                                                    months, for the device of the standstill's address.
@@ -1843,20 +1852,24 @@ CREATE TABLE calibration_floor_weight (
 --                                                                    span with a room of each known or followed device.
 --   history_heard_span            a setting, 14 days at first        Nothing. Its receivers go with it by CASCADE.
 --   identifier_address with no    a setting, 1 day at first          An address with a row in `history_heard_span`, in
---   device and no guess                                              `robovac_clean` or in `robovac_standstill`: RESTRICT.
+--   device and no guess                                              `robovac_outing` or in `robovac_standstill`: RESTRICT.
 --   identifier_address with a     the limit of the reports           The device's newest address, an address with the
 --   device or a guess                                                proof 'first', 'person' or 'public', and an address
 --                                                                    that a row of the line above holds.
 --   device that nobody knows,     the limit of the strangers         Nothing. A capture keeps its own rows.
 --   follows or ignores
 --   guest_stay that ended         a setting                          Nothing.
---   robovac_clean_track           24 months                          Nothing.
+--   capture_session that ended    a setting, 14 days at first        Nothing. Each of its rows goes with it by CASCADE.
+--   robovac_outing_track          24 months                          Nothing.
+--   robovac_map_read              the newest 6 of a map              The first one of each line-up.
+--   robovac_wifi_report           the newest 2000 from standstills   Nothing.
+--                                 and the newest 5000 others
 --   accuracy_score_day            366 days, and 30 days for its      Nothing.
 --                                 rooms
 --
--- `robovac_clean` and `robovac_standstill` stay for good. A capture stays until a person deletes it, and nothing here
--- depends on it. For a row that stays longer by its time, the engine gives the delete the protected spans, because no
--- link can hold them. A standstill with no levels counts as a standstill of its cell, and it counts in no score.
+-- `robovac_outing` and `robovac_standstill` stay for good. For a row that stays longer by its time, the engine gives the
+-- delete the protected spans, because no link can hold them. A standstill with no levels counts as a standstill of its cell,
+-- and it counts in no score.
 --
 -- The engine deletes old rows in steps, because one device or one address can have some hundred thousand.
 --
@@ -1875,7 +1888,7 @@ CREATE TABLE calibration_floor_weight (
 --
 -- How many rows the engine writes, for each address and each receiver:
 --   - one row for each 10s, for the addresses of a device that is known or followed. A setting holds the 10s.
---   - one row for each second, for the tag of a robovac in a clean and in a standstill on the dock. A calibration point
+--   - one row for each second, for the tag of a robovac in an outing and in a standstill on the dock. A calibration point
 --     from the standstill takes its mean, its spread and its count from these rows and their `advertisement_count`.
 -- A capture writes its own rows, in `capture_rssi_report`.
 --
@@ -1904,7 +1917,7 @@ CREATE TABLE history_rssi_report (
 --
 -- Each row is the solver's answer to at least one new level of the device, so a solve with no new level writes no row.
 -- The other kinds of place have their own tables: the pin of a device is in `device_pin`, a robovac's own place is
--- in `robovac_clean_track` and `robovac_standstill`, and a capture has its own answers in `capture_device_location`.
+-- in `robovac_outing_track` and `robovac_standstill`, and a capture has its own answers in `capture_device_location`.
 --
 -- A device that is away has no row: the end of its rows says when it left. The engine writes no row where the solver
 -- gave no floor, no room and no place.
@@ -2014,8 +2027,9 @@ CREATE TABLE history_heard_span_receiver (
 -- a person named, or each known device and each followed device.
 --
 -- A capture owns each of its rows: the devices, their addresses, the reports, the solver's answers and a person's
--- statements. So no retention, no delete and no join of two devices changes a recording, and the history keeps its usual
--- rows while a capture runs. The delete of a capture removes each of its rows.
+-- statements. So the retention of the history, a delete and a join of two devices change no recording, and the history keeps
+-- its usual rows while a capture runs. A capture goes whole: when a person deletes it, or when it ended more days ago than a
+-- setting says, 14 at first. The rows hold where persons were, so they do not stay by themselves.
 CREATE TABLE capture_session (
     -- The key of the row.
     id                          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -2049,8 +2063,8 @@ CREATE TABLE capture_session (
     -- the solver sees it: each receiver's place, room, floor and signal offset, each room's centre, the floors' limits and
     -- heights, the barriers and the lines of the receivers. A person can change the house after the capture, so a replay
     -- loads this value whole. The form belongs to the solver's version, and no query reads inside. This value, the
-    -- solver's inner state in `capture_device` and a change in `capture_input_change` are the JSON values of the schema
-    -- whose parts the engine's code reads. Each is the solver's own state.
+    -- solver's inner state in `capture_device`, a change in `capture_input_change` and a map in `robovac_map_read` are the
+    -- JSON values of the schema whose parts the engine's code reads. Each has one owner, which writes and reads it whole.
     solver_input                TEXT NOT NULL CHECK (json_valid(solver_input)),
     CONSTRAINT capture_session_end_has_reason CHECK ((end_ms IS NULL) = (end_reason IS NULL)),
     CONSTRAINT capture_session_ends_after_its_start CHECK (end_ms IS NULL OR end_ms >= start_ms)
@@ -2315,8 +2329,7 @@ CREATE TABLE learning_room_neighbour (
 -- ====================================================================== 14. The subzones
 
 -- A subzone: a small area on a floor, such as a desk, with a rule for when a device is in it. The engine tests
--- a device against the floor and the outline. The outline is the subzone's corners in `subzone_corner`. A round subzone
--- has a ring of 32 corners.
+-- a device against the floor and the outline. The outline is the subzone's corners in `subzone_corner`.
 CREATE TABLE subzone (
     -- The key of the row.
     id                    INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -2348,7 +2361,8 @@ CREATE TABLE subzone (
 ) STRICT;
 
 -- One corner of a subzone's outline. Nothing names one corner of a subzone, so a corner has no id of its own,
--- and its key is its place in the order round the outline. A subzone has 64 corners at most.
+-- and its key is its place in the order round the outline. A subzone has 64 corners at most. A round one has two rows: the
+-- centre of the circle, and a point on it.
 CREATE TABLE subzone_corner (
     -- The subzone.
     subzone_id       INTEGER NOT NULL REFERENCES subzone (id) ON DELETE CASCADE,
@@ -2735,42 +2749,84 @@ CREATE TABLE client_document (
 -- compares the solver's answer for the tag with that place.
 --
 -- The levels that the receivers measured for the tag are rows of `history_rssi_report`, and the solver's answers for
--- the tag are rows of `history_device_location`. So a clean and a standstill have no copy of them: a query reads the
+-- the tag are rows of `history_device_location`. So an outing and a standstill have no copy of them: a query reads the
 -- rows of the tag inside the span.
 --
--- The bridge drives the robovac and keeps the driver's own store: the robovac's network address, its sign-in
--- data, its link to a floorplan, its presets, its room runs and the program's switches. The engine keeps
--- those facts in memory, from the bridge's input `robovacs`, and no table here holds the link, the slider or a
--- switch. The input gives for each robovac: the bridge's id, the address of the tag, the link (the floorplan and the
--- floor by their `id`, the robovac's own saved map, the dock and a print of the link's transform), the slider's setting for
--- calibration points, and the driver's kind. It gives for the house: whether the solver applies the room offsets.
+-- The model is that of Valetudo, the open software for robovacs. The bridge has one driver for each make. A driver turns
+-- the words, the units and the axes of its make into Valetudo's, so no row here knows a make. A map is in cm, with its
+-- origin at the top left corner and its y down. The bridge alone keeps the network address and the sign-in data of a
+-- robovac, under the `id` of its row. Each other fact is here, and also each choice of a person.
 --
--- Two facts of the input have a copy here, because rows name them: the bridge's id in
--- `robovac.bridge_robovac_id`, and the tag in `robovac.tag_device_id`. The engine writes both from the input, and
--- the input wins.
+-- What the live state in memory holds has no column: where the robovac is now, its status, its battery, its error, and what
+-- it can do. Two settings hold for the house: whether the solver applies the room offsets, and whether a robovac's
+-- readings decide the floor of a room.
 
 -- A robovac. It is no Bluetooth device. The tag on it is a device of the type 'robovac_tag', and the robovac names it.
 -- The standstills name the robovac and not the tag, so a new tag on the robovac keeps each earlier standstill.
 --
--- A robovac that leaves the house keeps its row, with `retired_ms`, because its standstills stay the house's.
--- The bridge can give its id to a new robovac, and the new robovac is a new row. So a standstill names its robovac
--- for good. A clean of a retired robovac stays the owner of its calibration points.
+-- A robovac that leaves the house keeps its row, with `retired_ms`, because its standstills stay the house's. An outing of
+-- a retired robovac stays the owner of its calibration points.
 CREATE TABLE robovac (
-    -- The key of the row.
-    id                INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The bridge's id of the robovac, '1' to '5'. The bridge makes it, and it can give the id of a robovac that
-    -- left to a new robovac. So the id is unique among the robovacs in use alone.
-    bridge_robovac_id TEXT NOT NULL CONSTRAINT robovac_bridge_robovac_id_limit CHECK (length(bridge_robovac_id) BETWEEN 1 AND 8),
-    -- The tag on the robovac now. Each robovac in use has its own tag. A clean and a standstill name the tag's
+    -- The key of the row. The bridge keeps the address and the sign-in data under it.
+    id                                      INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- The tag on the robovac now. Each robovac in use has its own tag. An outing and a standstill name the tag's
     -- address, so a join of two devices changes neither. NULL: nobody set a tag, or the robovac left and the tag's device
     -- went.
-    tag_device_id     INTEGER REFERENCES device (id) ON DELETE SET NULL,
+    tag_device_id                           INTEGER REFERENCES device (id) ON DELETE SET NULL,
+    -- The robovac's entity in Home Assistant, of the domain 'vacuum'. NULL: the bridge reaches the robovac at its own
+    -- address alone.
+    entity_id                               INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
+    -- The name that a person gave the robovac. NULL: a person gave none.
+    name                                    TEXT CONSTRAINT robovac_name_limit CHECK (length(name) BETWEEN 1 AND 40),
+    -- The place of the robovac in the list of robovacs.
+    list_position                           INTEGER NOT NULL,
+    -- ---- what a person chose for the robovac
+    -- 1: the screens show the robovac on the house, and the engine follows it on its map.
+    follows_map                             INTEGER NOT NULL DEFAULT 1 CHECK (follows_map IN (0, 1)),
+    -- What each clean that PadSpan starts does. NULL: what the robovac did last.
+    new_clean_operation_mode                TEXT CONSTRAINT robovac_new_clean_operation_mode_words CHECK (new_clean_operation_mode IN ('vacuum', 'mop', 'vacuum_and_mop')),
+    -- 1: after an error, the bridge sends the robovac home in each clean. 0: in a clean that PadSpan started alone.
+    sends_home_in_outside_cleans            INTEGER NOT NULL DEFAULT 0 CHECK (sends_home_in_outside_cleans IN (0, 1)),
+    -- 1: the engine keeps the robovac's own Wi-Fi level while it drives, and not at its standstills alone.
+    collects_wifi_while_driving             INTEGER NOT NULL DEFAULT 0 CHECK (collects_wifi_while_driving IN (0, 1)),
+    -- 1: nobody tried a room location run with this make, and a person agreed to try it. The mark goes with a new driver.
+    untried_runs_accepted                   INTEGER NOT NULL DEFAULT 0 CHECK (untried_runs_accepted IN (0, 1)),
+    -- 1: the same for a clean by the areas of Home Assistant.
+    untried_area_cleans_accepted            INTEGER NOT NULL DEFAULT 0 CHECK (untried_area_cleans_accepted IN (0, 1)),
+    -- ---- the calibration points from the standstills
+    -- The slider: how many standstills give a point, and how much a point counts. NULL: a person did not choose yet, and no
+    -- standstill gives a point.
+    calibration_points_slider_setting       TEXT CONSTRAINT robovac_calibration_points_slider_setting_words CHECK (calibration_points_slider_setting IN ('off', 'light', 'medium', 'heavy')),
+    -- The setting to which the undo goes back, after a person applied the slider to the earlier runs. NULL: nothing to undo.
+    calibration_points_setting_before_apply TEXT CONSTRAINT robovac_calibration_points_setting_before_apply_words CHECK (calibration_points_setting_before_apply IN ('off', 'light', 'medium', 'heavy')),
+    -- 1: each place where the robovac stands by itself waits as a candidate for a point, until a person accepts it.
+    collects_candidate_points               INTEGER NOT NULL DEFAULT 0 CHECK (collects_candidate_points IN (0, 1)),
+    -- ---- the Beacon program, which stops the robovac in a clean to measure the tag
+    -- 1: the program is on.
+    beacon_program_on                       INTEGER NOT NULL DEFAULT 0 CHECK (beacon_program_on IN (0, 1)),
+    -- Why the engine switched the program off. 'first_pause': the clean did not go on after the first pause.
+    -- 'not_resumed': the robovac did not go on after two pauses in a row. NULL: the engine did not switch it off.
+    beacon_program_off_reason               TEXT CONSTRAINT robovac_beacon_program_off_reason_words CHECK (beacon_program_off_reason IN ('first_pause', 'not_resumed')),
+    -- 1: one pause showed that the same clean goes on after it.
+    beacon_program_pause_proven             INTEGER NOT NULL DEFAULT 0 CHECK (beacon_program_pause_proven IN (0, 1)),
+    -- 1: a mapping pass did not go on after a pause, so the program makes no more pause in one.
+    beacon_program_avoids_mapping           INTEGER NOT NULL DEFAULT 0 CHECK (beacon_program_avoids_mapping IN (0, 1)),
+    -- The count of pauses in a row after which the robovac did not go on. At 2, the engine switches the program off.
+    beacon_program_resume_failure_count     INTEGER NOT NULL DEFAULT 0 CONSTRAINT robovac_beacon_program_resume_failure_count_limit CHECK (beacon_program_resume_failure_count BETWEEN 0 AND 2),
+    -- 1: a person allows a pause also in a clean that the robovac's own app or timer started.
+    beacon_program_in_outside_cleans        INTEGER NOT NULL DEFAULT 0 CHECK (beacon_program_in_outside_cleans IN (0, 1)),
+    -- 1: a person allows a pause also while the robovac mops.
+    beacon_program_in_mop_cleans            INTEGER NOT NULL DEFAULT 0 CHECK (beacon_program_in_mop_cleans IN (0, 1)),
+    -- 1: a person asked for no pause in the next clean. The engine clears it at that clean's start.
+    beacon_program_skips_next_clean         INTEGER NOT NULL DEFAULT 0 CHECK (beacon_program_skips_next_clean IN (0, 1)),
+    -- ---- the life of the row
     -- The time at which the robovac left the house. NULL: the robovac is in use.
-    retired_ms        INTEGER
+    retired_ms                              INTEGER,
+    CONSTRAINT robovac_program_on_has_no_off_reason CHECK (beacon_program_on = 0 OR beacon_program_off_reason IS NULL)
 ) STRICT;
--- No two robovacs in use have one id of the bridge, and no two have one tag.
-CREATE UNIQUE INDEX robovac_bridge_robovac_id ON robovac (bridge_robovac_id) WHERE retired_ms IS NULL;
+-- No two robovacs in use have one tag, and no two are one entity.
 CREATE UNIQUE INDEX robovac_tag_in_use ON robovac (tag_device_id) WHERE retired_ms IS NULL AND tag_device_id IS NOT NULL;
+CREATE UNIQUE INDEX robovac_entity_in_use ON robovac (entity_id) WHERE retired_ms IS NULL AND entity_id IS NOT NULL;
 -- The tag of a robovac in use is a device of the type 'robovac_tag', at each write of the robovac and of the device. The
 -- engine writes the type first. A delete of such a device is refused, in part 21.
 CREATE TRIGGER robovac_insert_needs_tag_type AFTER INSERT ON robovac
@@ -2788,58 +2844,239 @@ WHEN NEW.device_type IS NOT 'robovac_tag' AND EXISTS (SELECT 1 FROM robovac WHER
     SELECT RAISE(ABORT, 'the tag of a robovac has the type robovac_tag');
 END;
 
--- One clean of a robovac, from its start to its end. A clean that runs has no end, and a robovac has one such
--- clean at most. After a stop of the engine, the row of the clean that ran says where the work stopped.
+-- The alarm that the tag fell off a robovac, while it stands. The Beacon program makes no pause until an outing shows that
+-- the tag is back on, or a person says so. Then the row goes.
+CREATE TABLE robovac_tag_alarm (
+    -- The robovac.
+    robovac_id             INTEGER PRIMARY KEY REFERENCES robovac (id) ON DELETE CASCADE,
+    -- The time from which the alarm stands.
+    raised_ms              INTEGER NOT NULL,
+    -- What showed the fall. 'driving': the levels stayed as they were while the robovac drove on. 'standstills': they were
+    -- equal at standstills far from each other. 'dock': they were far from the usual levels at the dock.
+    detected_by            TEXT NOT NULL CONSTRAINT robovac_tag_alarm_detected_by_words CHECK (detected_by IN ('driving', 'standstills', 'dock')),
+    -- The room near which the tag last moved with the robovac. NULL: not known.
+    room_id                INTEGER REFERENCES room (id) ON DELETE RESTRICT,
+    -- The newest outing for which PadSpan told a person of the alarm. It tells one time for each outing. NULL: it told
+    -- nobody yet.
+    told_robovac_outing_id INTEGER REFERENCES robovac_outing (id) ON DELETE RESTRICT
+) STRICT;
+
+-- ------------------------------------------------------- the maps of a robovac
+
+-- One map that a robovac keeps. A robovac can keep several, such as one for each floor. The live state knows which one it
+-- shows now. A robovac that loses its map and makes a new one gets a new row, and the row of the lost map is retired. A
+-- map that the robovac did not save yet is one too, because a mapping pass drives on it.
+CREATE TABLE robovac_map (
+    -- The key of the row.
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- The robovac.
+    robovac_id       INTEGER NOT NULL REFERENCES robovac (id) ON DELETE RESTRICT,
+    -- The maker's id of the map, as text. Valetudo's word for it is `vendorMapId`. NULL: the robovac gives none, or it did
+    -- not save the map yet.
+    vendor_map_id    TEXT CONSTRAINT robovac_map_vendor_map_id_limit CHECK (length(vendor_map_id) BETWEEN 1 AND 40),
+    -- 1: the robovac saved the map. 0: it makes the map again at its next outing, so nobody can line it up for good.
+    saved_by_robovac INTEGER NOT NULL DEFAULT 1 CHECK (saved_by_robovac IN (0, 1)),
+    -- The floorplan of the type 'robovac_map' whose image is this map. When a person moves that floorplan, the engine makes
+    -- a new line-up from its new place. NULL: no floorplan shows the map, or that floorplan went. The line-up then stays.
+    floorplan_id     INTEGER UNIQUE REFERENCES floorplan (id) ON DELETE SET NULL,
+    -- ---- the backup of the map that the robovac itself keeps, and from which a person can restore the map. NULL in both
+    -- ---- columns: PadSpan ordered none.
+    -- The backup's id, by the driver.
+    vendor_backup_id TEXT CONSTRAINT robovac_map_vendor_backup_id_limit CHECK (length(vendor_backup_id) BETWEEN 1 AND 120),
+    -- The time of the backup.
+    backed_up_ms     INTEGER,
+    -- ---- the life of the row
+    -- The time at which the engine first saw the map.
+    created_ms       INTEGER NOT NULL,
+    -- The time from which the robovac no longer has the map. NULL: the robovac has it.
+    retired_ms       INTEGER,
+    CONSTRAINT robovac_map_backup_complete CHECK ((vendor_backup_id IS NULL) = (backed_up_ms IS NULL))
+) STRICT;
+-- A robovac has one map with one id.
+CREATE UNIQUE INDEX robovac_map_vendor_map ON robovac_map (robovac_id, vendor_map_id) WHERE retired_ms IS NULL AND vendor_map_id IS NOT NULL;
+
+-- One line-up of a map: its place in the house, from one time to another. The robovac's own laser measured the map, so its
+-- lengths are real, and the place is three numbers. The place of a point of the map, in metres from the map's origin, is
+-- turned by `placed_rotation_radians` and then moved by the two others.
 --
--- The tag's signal in the clean is the rows of the tag's address in `history_rssi_report` inside the span,
--- and the solver's answers in the clean are the rows of `history_device_location` of that address's device. The head of
+-- A new line-up is a new row, and it ends the one before. So each standstill says for good which line-up gave its place, and
+-- the undo of an automatic line-up ends the row and opens the one before it again.
+CREATE TABLE robovac_map_placement (
+    -- The key of the row.
+    id                      INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- The map.
+    robovac_map_id          INTEGER NOT NULL REFERENCES robovac_map (id) ON DELETE RESTRICT,
+    -- The floor that the map shows.
+    floor_id                INTEGER NOT NULL REFERENCES floor (id) ON DELETE RESTRICT,
+    -- ---- the place of the map in the house
+    -- The x of the map's origin.
+    placed_origin_x_m       REAL NOT NULL,
+    -- The y of the map's origin.
+    placed_origin_y_m       REAL NOT NULL,
+    -- The turn of the map.
+    placed_rotation_radians REAL NOT NULL,
+    -- What made the line-up. 'person': a person made it, or looked at it and agreed. 'automatic': the engine was sure of the
+    -- fit. 'dock': the engine laid a new map on the dock and the heading of the map before. 'floorplan': a person moved the
+    -- map's floorplan.
+    placed_by               TEXT NOT NULL CONSTRAINT robovac_map_placement_placed_by_words CHECK (placed_by IN ('person', 'automatic', 'dock', 'floorplan')),
+    -- ---- how good the fit was, for the person who looks at it. NULL in both columns: the engine fitted nothing.
+    -- The score of the fit, from 0 to 1.
+    fit_score               REAL CONSTRAINT robovac_map_placement_fit_score_limit CHECK (fit_score BETWEEN 0 AND 1),
+    -- The part of the map's floor that lies inside a room, from 0 to 1.
+    floor_in_rooms_fraction REAL CONSTRAINT robovac_map_placement_floor_in_rooms_fraction_limit CHECK (floor_in_rooms_fraction BETWEEN 0 AND 1),
+    -- ---- from when to when the line-up held
+    -- The time of the line-up.
+    placed_ms               INTEGER NOT NULL,
+    -- The time at which another line-up took its place, or a person took it back. NULL: the line-up holds.
+    ended_ms                INTEGER,
+    CONSTRAINT robovac_map_placement_fit_complete CHECK ((fit_score IS NULL) = (floor_in_rooms_fraction IS NULL)),
+    CONSTRAINT robovac_map_placement_ends_after_its_start CHECK (ended_ms >= placed_ms)
+) STRICT;
+-- A map has one line-up at a time.
+CREATE UNIQUE INDEX robovac_map_placement_in_use ON robovac_map_placement (robovac_map_id) WHERE ended_ms IS NULL;
+
+-- A map as the robovac gave it at one time. The engine reads it after a clean and writes a row where the map differs from
+-- the newest one. It keeps the first read of each line-up, because the check of a changed map compares with it, and the
+-- newest 6 reads of a map. A shape in two of them is a piece of furniture, and not a chair that stood out for one day.
+-- The table keeps its rowid, because a row holds a whole map.
+CREATE TABLE robovac_map_read (
+    -- The map.
+    robovac_map_id INTEGER NOT NULL REFERENCES robovac_map (id) ON DELETE CASCADE,
+    -- The time of the read.
+    read_ms        INTEGER NOT NULL,
+    -- The map in the form of Valetudo's own map: the size, the size of a pixel, the layers 'floor', 'wall' and 'segment' as
+    -- runs of pixels, and the points, lines and areas on it, such as the dock, a carpet and an obstacle. The engine loads it
+    -- whole, as it loads an image, and no query reads inside.
+    map_data       TEXT NOT NULL CHECK (json_valid(map_data)),
+    PRIMARY KEY (robovac_map_id, read_ms)
+) STRICT;
+
+-- A segment of a map: an area that the robovac cleans as one. A person calls it a room, but it can be a part of a room of
+-- PadSpan, or more than one. The engine keeps the row while the segment is the same area. Where a segment was split or
+-- joined, or its area changed much, the row is retired and a new row stands for the new area, also under the same id. So a
+-- preset with a retired segment is out of date, and no robovac cleans another room than the person meant.
+CREATE TABLE robovac_segment (
+    -- The key of the row.
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- The map.
+    robovac_map_id    INTEGER NOT NULL REFERENCES robovac_map (id) ON DELETE RESTRICT,
+    -- The robovac's own id of the segment, as text. A command to clean the segment names it.
+    vendor_segment_id TEXT NOT NULL CONSTRAINT robovac_segment_vendor_segment_id_limit CHECK (length(vendor_segment_id) BETWEEN 1 AND 40),
+    -- The name that the robovac has for the segment. NULL: it has none.
+    name              TEXT CONSTRAINT robovac_segment_name_limit CHECK (length(name) BETWEEN 1 AND 100),
+    -- The size of the segment, by the newest read. NULL: the robovac gives none.
+    area_m2           REAL CONSTRAINT robovac_segment_area_m2_limit CHECK (area_m2 >= 0),
+    -- The room of PadSpan that the segment is, by the map's line-up or by its name. NULL: no room fits.
+    room_id           INTEGER REFERENCES room (id) ON DELETE RESTRICT,
+    -- The time from which the map no longer has the segment. NULL: the map has it.
+    retired_ms        INTEGER
+) STRICT;
+-- A map has one segment with one id.
+CREATE UNIQUE INDEX robovac_segment_in_use ON robovac_segment (robovac_map_id, vendor_segment_id) WHERE retired_ms IS NULL;
+
+-- ------------------------------------------------------- the cleaning presets
+
+-- A cleaning preset of a robovac: rooms that a person put together under one name. A robovac has 12 at most.
+CREATE TABLE robovac_preset (
+    -- The key of the row.
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- The robovac.
+    robovac_id    INTEGER NOT NULL REFERENCES robovac (id) ON DELETE CASCADE,
+    -- The name of the preset.
+    name          TEXT NOT NULL CONSTRAINT robovac_preset_name_limit CHECK (length(name) BETWEEN 1 AND 40),
+    -- The place of the preset in the robovac's list.
+    list_position INTEGER NOT NULL
+) STRICT;
+-- The presets of a robovac.
+CREATE INDEX robovac_preset_by_robovac ON robovac_preset (robovac_id, list_position);
+
+-- One room of a preset: a room of PadSpan, or a segment of the robovac's map. A room of PadSpan outlives a new map, and
+-- the robovac cleans it as its segment, as a zone, or as an area of Home Assistant. A retired room or segment stays in
+-- the preset, and the robovac then refuses the whole preset until a person corrects it.
+CREATE TABLE robovac_preset_room (
+    -- The preset.
+    robovac_preset_id  INTEGER NOT NULL REFERENCES robovac_preset (id) ON DELETE CASCADE,
+    -- The number of the room in the preset's order, from 0.
+    room_number        INTEGER NOT NULL CONSTRAINT robovac_preset_room_room_number_limit CHECK (room_number BETWEEN 0 AND 39),
+    -- The room of PadSpan. NULL: the row names a segment.
+    room_id            INTEGER REFERENCES room (id) ON DELETE RESTRICT,
+    -- The segment of the robovac's map. NULL: the row names a room of PadSpan.
+    robovac_segment_id INTEGER REFERENCES robovac_segment (id) ON DELETE RESTRICT,
+    PRIMARY KEY (robovac_preset_id, room_number),
+    CONSTRAINT robovac_preset_room_names_one_thing CHECK ((room_id IS NULL) <> (robovac_segment_id IS NULL))
+) STRICT, WITHOUT ROWID;
+
+-- ------------------------------------------------------- the outings of a robovac
+
+-- One outing of a robovac, from its start to its end: a clean, a mapping pass, or a room location run, which sends the
+-- robovac to one target after the other to measure the tag there. A robovac has one outing that runs at most, and that
+-- row has no end. After a stop of the engine, it says where the work stopped.
+--
+-- The tag's signal in the outing is the rows of the tag's address in `history_rssi_report` inside the span,
+-- and the solver's answers in the outing are the rows of `history_device_location` of that address's device. The head of
 -- part 11 says how long they stay. When a person deletes the tag's device, the solver's answers go with it, and the
 -- standstills then count in no score, as they do after their 24 months.
 --
--- A clean and a standstill stay for good, because a calibration point names them, and the count of a robovac's
+-- An outing and a standstill stay for good, because a calibration point names them, and the count of a robovac's
 -- standstills and of a cell's standstills is a query of them.
 --
--- The driver's own words for the clean, such as its mode and its rooms, are in the store of the bridge.
---
--- The forecast of a clean's length compares the cleans of one kind, and it leaves out a clean that a
+-- The forecast of an outing's length compares the outings of one type with the same preset, and it leaves out one that a
 -- restart ended.
-CREATE TABLE robovac_clean (
+CREATE TABLE robovac_outing (
     -- The key of the row.
     id                                INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The robovac that cleaned.
+    -- The robovac.
     robovac_id                        INTEGER NOT NULL REFERENCES robovac (id) ON DELETE RESTRICT,
-    -- The address of the tag that was on the robovac in this clean. The address gives the tag's device. So the
-    -- signal of the clean stays findable when a person deletes that device. NULL: the address is not known.
+    -- The address of the tag that was on the robovac in this outing. The address gives the tag's device. So the
+    -- signal of the outing stays findable when a person deletes that device. NULL: the address is not known.
     tag_identifier_address_id         INTEGER REFERENCES identifier_address (id) ON DELETE RESTRICT,
-    -- The floor that the robovac cleaned. NULL: not known.
+    -- The floor of the outing. NULL: not known.
     floor_id                          INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
+    -- The preset that the outing ran. NULL: it ran none, or that preset went.
+    robovac_preset_id                 INTEGER REFERENCES robovac_preset (id) ON DELETE SET NULL,
+    -- ---- what the outing was for
+    -- The type, by Valetudo's words. 'full': a clean of each place that the robovac reaches. 'segment', 'zone' and 'spot': a
+    -- clean of segments, of rectangles, or of a small area round one place. 'target': a room location run, which goes to
+    -- one target after the other. 'mapping': the robovac made a new map. NULL: not known.
+    outing_type                       TEXT CONSTRAINT robovac_outing_outing_type_words CHECK (outing_type IN ('full', 'segment', 'zone', 'spot', 'target', 'mapping')),
+    -- 'padspan': a command of PadSpan started the outing. 'outside': the robovac's own app or timer did.
+    started_by                        TEXT NOT NULL CONSTRAINT robovac_outing_started_by_words CHECK (started_by IN ('padspan', 'outside')),
+    -- What the robovac did in a clean, by Valetudo's words. NULL: not known, or the outing was no clean.
+    operation_mode                    TEXT CONSTRAINT robovac_outing_operation_mode_words CHECK (operation_mode IN ('vacuum', 'mop', 'vacuum_and_mop', 'vacuum_then_mop')),
     -- ---- the span
     -- The time of the start.
     start_ms                          INTEGER NOT NULL,
-    -- The time of the end. NULL: the clean runs.
+    -- The time of the end. NULL: the outing runs.
     end_ms                            INTEGER,
-    -- Why the engine closed the clean. 'docked': the robovac went back to its dock. 'idle': its job ended away from the
-    -- dock. 'run': a room run of PadSpan began, which has records of its own. 'off': a person switched the program off.
-    -- 'restart': the engine restarted while the clean ran. 'unload': the engine's own stop ended it. NULL: the
-    -- clean runs.
-    end_reason                        TEXT CONSTRAINT robovac_clean_end_reason_words CHECK (end_reason IN ('docked', 'idle', 'run', 'off', 'unload', 'restart')),
+    -- Why the outing ended:
+    --   'docked': the robovac went back to its dock. 'idle': its work ended away from the dock.
+    --   'finished': the run went to each of its targets.
+    --   'person': a person ended it. 'taken_over': a person or another program sent the robovac a command in a run.
+    --   'low_battery': the battery was too low. 'time_limit': the run took too long.
+    --   'tag_off': the tag came off the robovac in a run. 'failed': `failure_code` says why.
+    --   'unload': the engine's own stop ended it. 'restart': the engine restarted while it ran.
+    --   'record_cut': the pre-engine version ended its record before the clean's end. The upgrade alone writes it.
+    -- NULL: the outing runs.
+    end_reason                        TEXT CONSTRAINT robovac_outing_end_reason_words CHECK (end_reason IN ('docked', 'idle', 'finished', 'person', 'taken_over', 'low_battery', 'time_limit',
+                                                                                                            'tag_off', 'failed', 'unload', 'restart', 'record_cut')),
+    -- What failed, by the driver's word, such as `unreachable`. NULL: the outing did not fail.
+    failure_code                      TEXT CONSTRAINT robovac_outing_failure_code_limit CHECK (length(failure_code) BETWEEN 1 AND 40),
+    -- 1: the robovac took no order to go home at the end of a run, so a person must send it.
+    home_command_failed               INTEGER NOT NULL DEFAULT 0 CHECK (home_command_failed IN (0, 1)),
     -- The time in which the robovac cleaned.
-    cleaning_duration_ms              INTEGER NOT NULL DEFAULT 0 CONSTRAINT robovac_clean_cleaning_duration_ms_limit CHECK (cleaning_duration_ms >= 0),
+    cleaning_duration_ms              INTEGER NOT NULL DEFAULT 0 CONSTRAINT robovac_outing_cleaning_duration_ms_limit CHECK (cleaning_duration_ms >= 0),
     -- The time of the pauses inside that time.
-    pause_duration_ms                 INTEGER NOT NULL DEFAULT 0 CONSTRAINT robovac_clean_pause_duration_ms_limit CHECK (pause_duration_ms >= 0),
-    -- ---- the kind of clean
-    -- 'padspan': a command of PadSpan started the clean. 'outside': the robovac's own app or timer did.
-    started_by                        TEXT NOT NULL CONSTRAINT robovac_clean_started_by_words CHECK (started_by IN ('padspan', 'outside')),
-    -- How PadSpan started the clean, by the bridge's word, such as `card`. With the preset, it is the kind of
-    -- clean that the forecast of a clean's length compares. NULL: PadSpan did not start it.
-    start_method                      TEXT CONSTRAINT robovac_clean_start_method_limit CHECK (length(start_method) BETWEEN 1 AND 40),
-    -- The bridge's id of the preset that the clean ran. NULL: the clean ran no preset.
-    bridge_preset_id                  TEXT CONSTRAINT robovac_clean_bridge_preset_id_limit CHECK (length(bridge_preset_id) BETWEEN 1 AND 80),
-    -- ---- the robovac's own map against the floorplan
-    -- 'ok': the robovac's map still fits the floorplan. 'moved': it does not, and no standstill of the clean
-    -- counts. NULL: the engine made no check.
-    robovac_map_alignment             TEXT CONSTRAINT robovac_clean_robovac_map_alignment_words CHECK (robovac_map_alignment IN ('ok', 'moved')),
-    -- ---- the pauses that the program makes for its standstills
+    pause_duration_ms                 INTEGER NOT NULL DEFAULT 0 CONSTRAINT robovac_outing_pause_duration_ms_limit CHECK (pause_duration_ms >= 0),
+    -- ---- a room location run. NULL in both columns: the outing is no such run.
+    -- The count of targets that the run planned.
+    target_count                      INTEGER CONSTRAINT robovac_outing_target_count_limit CHECK (target_count >= 0),
+    -- The count of targets that the robovac did not reach.
+    unreached_target_count            INTEGER CONSTRAINT robovac_outing_unreached_target_count_limit CHECK (unreached_target_count BETWEEN 0 AND target_count),
+    -- ---- the robovac's map against the house
+    -- 'ok': the map still fits its line-up. 'moved': it does not, and no standstill of the outing counts. NULL: the engine
+    -- made no check.
+    robovac_map_alignment             TEXT CONSTRAINT robovac_outing_robovac_map_alignment_words CHECK (robovac_map_alignment IN ('ok', 'moved')),
+    -- ---- the pauses that the Beacon program makes for its standstills in a clean
     -- The first reason for which the program made no pause, or no further pause, in the clean:
     --   'outside': the robovac's own app or timer started the clean, and a person allows no pause then.
     --   'mop': the robovac mops, and a person allows no pause then.
@@ -2849,68 +3086,136 @@ CREATE TABLE robovac_clean (
     --   'not_heard': no receiver heard the tag.
     --   'owner': a person or another program took the robovac over.
     --   'error': the robovac has an error.
-    --   'frame': the robovac's map does not fit the floorplan.
+    --   'frame': the robovac's map does not fit its line-up.
     --   'resume_failed': the robovac did not go on after a pause.
     --   'no_pause': the robovac did not stop for a pause.
-    --   'no_pause_resume': the robovac's driver cannot pause and resume, or does not give the area and the time.
+    --   'no_pause_resume': the robovac cannot pause and resume, or does not give the area and the time.
     --   'off': the program was off.
     --   'learning': the program knows no floor of the robovac yet, and learns it in this clean.
     -- NULL: nothing stopped the pauses.
-    no_pause_reason                   TEXT CONSTRAINT robovac_clean_no_pause_reason_words CHECK (no_pause_reason IN ('outside', 'mop', 'bypassed', 'short', 'tag_off', 'not_heard', 'owner',
-                                      'error', 'frame', 'resume_failed', 'no_pause', 'off', 'no_pause_resume',
-                                      'learning')),
+    no_pause_reason                   TEXT CONSTRAINT robovac_outing_no_pause_reason_words CHECK (no_pause_reason IN ('outside', 'mop', 'bypassed', 'short', 'tag_off', 'not_heard', 'owner',
+                                                                                                                      'error', 'frame', 'resume_failed', 'no_pause', 'off', 'no_pause_resume', 'learning')),
+    -- The time of a pause that waits for its end. After a restart, the engine sees by it that it paused the robovac itself,
+    -- and it lets the robovac go on. NULL: the engine holds no pause.
+    pause_ordered_ms                  INTEGER,
     -- ---- the tag
-    -- 1: the clean showed that the tag came off the robovac, or a person said so. Then a standstill counts only with the
+    -- 1: the outing showed that the tag came off the robovac, or a person said so. Then a standstill counts only with the
     -- word 'proven'.
     tag_came_off                      INTEGER NOT NULL DEFAULT 0 CHECK (tag_came_off IN (0, 1)),
-    -- The version of the tag rules that judged the clean. A later version can judge it again, and the new
-    -- judgement changes this row and the words of its standstills. A look at the earlier cleans that finds nothing to
+    -- The version of the tag rules that judged the outing. A later version can judge it again, and the new
+    -- judgement changes this row and the words of its standstills. A look at the earlier outings that finds nothing to
     -- add writes the version of today to each of them. NULL: no version judged it.
     tag_rules_version                 INTEGER,
-    -- ---- the calibration points from the clean's standstills
-    -- The slider's setting at the last add of points. NULL: the clean gave no point yet.
-    calibration_points_slider_setting TEXT CONSTRAINT robovac_clean_calibration_points_slider_setting_words CHECK (calibration_points_slider_setting IN ('light', 'medium', 'heavy')),
-    -- The time of the program's last decision about the clean's points. NULL: no decision yet.
+    -- ---- the calibration points from the outing's standstills
+    -- The slider's setting at the last add of points. NULL: the outing gave no point yet.
+    calibration_points_slider_setting TEXT CONSTRAINT robovac_outing_calibration_points_slider_setting_words CHECK (calibration_points_slider_setting IN ('light', 'medium', 'heavy')),
+    -- The time of the engine's last decision about the outing's points. NULL: no decision yet.
     calibration_points_decided_ms     INTEGER,
-    -- The time at which a person took the clean's points out. A clean whose points a person took out gives no
-    -- point again. NULL: nobody took them out.
+    -- The time at which a person took the outing's points out. Such an outing gives no point again. NULL: nobody took them
+    -- out.
     calibration_points_removed_ms     INTEGER,
     -- The count of points that went then.
-    calibration_points_removed_count  INTEGER CONSTRAINT robovac_clean_calibration_points_removed_count_limit CHECK (calibration_points_removed_count >= 0),
-    -- 1: a look found no more standstill of this clean that can become a point.
+    calibration_points_removed_count  INTEGER CONSTRAINT robovac_outing_calibration_points_removed_count_limit CHECK (calibration_points_removed_count >= 0),
+    -- 1: a look found no more standstill of this outing that can become a point.
     no_more_calibration_points        INTEGER NOT NULL DEFAULT 0 CHECK (no_more_calibration_points IN (0, 1)),
-    -- The parent key of a standstill: the standstill's robovac is then its clean's robovac.
+    -- The parent key of a standstill: the standstill's robovac is then its outing's robovac.
     UNIQUE (id, robovac_id),
-    CONSTRAINT robovac_clean_end_has_reason CHECK ((end_ms IS NULL) = (end_reason IS NULL)),
-    CONSTRAINT robovac_clean_ends_after_its_start CHECK (end_ms IS NULL OR end_ms >= start_ms),
-    CONSTRAINT robovac_clean_points_removal_complete
+    CONSTRAINT robovac_outing_end_has_reason CHECK ((end_ms IS NULL) = (end_reason IS NULL)),
+    CONSTRAINT robovac_outing_ends_after_its_start CHECK (end_ms IS NULL OR end_ms >= start_ms),
+    CONSTRAINT robovac_outing_failure_has_code CHECK ((end_reason IS 'failed') = (failure_code IS NOT NULL)),
+    CONSTRAINT robovac_outing_run_has_targets
+        CHECK ((outing_type IS 'target') = (target_count IS NOT NULL) AND (target_count IS NULL) = (unreached_target_count IS NULL)),
+    CONSTRAINT robovac_outing_pause_needs_running_outing CHECK (pause_ordered_ms IS NULL OR end_ms IS NULL),
+    CONSTRAINT robovac_outing_points_removal_complete
         CHECK ((calibration_points_removed_ms IS NULL) = (calibration_points_removed_count IS NULL))
 ) STRICT;
--- The cleans of a robovac and of a floor, in the order of time.
-CREATE INDEX robovac_clean_by_robovac ON robovac_clean (robovac_id, start_ms);
-CREATE INDEX robovac_clean_by_floor ON robovac_clean (floor_id, start_ms) WHERE floor_id IS NOT NULL;
--- The cleans of an address, for the delete of the address, which the link refuses.
-CREATE INDEX robovac_clean_by_tag_address ON robovac_clean (tag_identifier_address_id) WHERE tag_identifier_address_id IS NOT NULL;
--- A robovac has one running clean at most.
-CREATE UNIQUE INDEX robovac_clean_running ON robovac_clean (robovac_id) WHERE end_ms IS NULL;
+-- The outings of a robovac and of a floor, in the order of time.
+CREATE INDEX robovac_outing_by_robovac ON robovac_outing (robovac_id, start_ms);
+CREATE INDEX robovac_outing_by_floor ON robovac_outing (floor_id, start_ms) WHERE floor_id IS NOT NULL;
+-- The outings of an address, for the delete of the address, which the link refuses, and the outings of a preset.
+CREATE INDEX robovac_outing_by_tag_address ON robovac_outing (tag_identifier_address_id) WHERE tag_identifier_address_id IS NOT NULL;
+CREATE INDEX robovac_outing_by_preset ON robovac_outing (robovac_preset_id) WHERE robovac_preset_id IS NOT NULL;
+-- A robovac has one running outing at most.
+CREATE UNIQUE INDEX robovac_outing_running ON robovac_outing (robovac_id) WHERE end_ms IS NULL;
 
--- The robovac's own place during a clean, one row for each 2s at most and 4000 rows at most. The check of the
--- robovac's map against the floorplan and the reached cells of a floor read it. A mapping run that a person
--- lines up again deletes its rows so far, because they are in the frame before.
-CREATE TABLE robovac_clean_track (
-    -- The clean.
-    robovac_clean_id INTEGER NOT NULL REFERENCES robovac_clean (id) ON DELETE CASCADE,
-    -- The time at which the robovac was at the place.
-    positioned_ms    INTEGER NOT NULL,
-    -- The x of the robovac's place in the house.
-    x_m              REAL NOT NULL,
-    -- The y of the robovac's place in the house.
-    y_m              REAL NOT NULL,
-    PRIMARY KEY (robovac_clean_id, positioned_ms)
+-- One room for which PadSpan sent the robovac out: a room of PadSpan, or a segment of the robovac's map. The preset can
+-- change later, so the outing has its own rows. An outing with no row: each room that the robovac reaches, or the
+-- robovac's own app started it.
+CREATE TABLE robovac_outing_room (
+    -- The outing.
+    robovac_outing_id  INTEGER NOT NULL REFERENCES robovac_outing (id) ON DELETE CASCADE,
+    -- The number of the room in the order in which PadSpan sent it, from 0.
+    room_number        INTEGER NOT NULL CONSTRAINT robovac_outing_room_room_number_limit CHECK (room_number >= 0),
+    -- The room of PadSpan. NULL: the row names a segment.
+    room_id            INTEGER REFERENCES room (id) ON DELETE RESTRICT,
+    -- The segment of the robovac's map. NULL: the row names a room of PadSpan.
+    robovac_segment_id INTEGER REFERENCES robovac_segment (id) ON DELETE RESTRICT,
+    PRIMARY KEY (robovac_outing_id, room_number),
+    CONSTRAINT robovac_outing_room_names_one_thing CHECK ((room_id IS NULL) <> (robovac_segment_id IS NULL))
 ) STRICT, WITHOUT ROWID;
 
--- One standstill of a robovac: a time in which it stood at one place, and the program measured the tag there. A standstill
--- at night has no clean.
+-- The robovac's own place during an outing, one row for each 2s at most and 4000 rows at most. The check of the
+-- robovac's map against its line-up, the reached cells of a floor and the questions about doors read it. A mapping pass
+-- whose map is lined up again deletes its rows so far, because they are from the line-up before.
+CREATE TABLE robovac_outing_track (
+    -- The outing.
+    robovac_outing_id INTEGER NOT NULL REFERENCES robovac_outing (id) ON DELETE CASCADE,
+    -- The time at which the robovac was at the place.
+    positioned_ms     INTEGER NOT NULL,
+    -- The x of the robovac's place in the house.
+    x_m               REAL NOT NULL,
+    -- The y of the robovac's place in the house.
+    y_m               REAL NOT NULL,
+    PRIMARY KEY (robovac_outing_id, positioned_ms)
+) STRICT, WITHOUT ROWID;
+
+-- The accuracy at a person's own test spots before a room location run and after it, so that a person sees what the run
+-- changed. The points change later, so no query can give the two values again.
+CREATE TABLE robovac_outing_accuracy (
+    -- The run.
+    robovac_outing_id  INTEGER NOT NULL REFERENCES robovac_outing (id) ON DELETE CASCADE,
+    -- When the engine tested: before the run, or after its points were in the calibration.
+    test_moment        TEXT NOT NULL CONSTRAINT robovac_outing_accuracy_test_moment_words CHECK (test_moment IN ('before', 'after')),
+    -- The way to find a place that the test judged, as in `calibration_accuracy_test`.
+    test_method        TEXT NOT NULL CONSTRAINT robovac_outing_accuracy_test_method_words CHECK (test_method IN ('nearest_points', 'trained_model')),
+    -- The count of test spots.
+    test_spot_count    INTEGER NOT NULL CONSTRAINT robovac_outing_accuracy_test_spot_count_limit CHECK (test_spot_count >= 1),
+    -- The count of those spots whose room was right.
+    correct_room_count INTEGER NOT NULL CONSTRAINT robovac_outing_accuracy_correct_room_count_limit CHECK (correct_room_count BETWEEN 0 AND test_spot_count),
+    -- The median distance between the place that the method gave and the spot. NULL: it gave no place.
+    median_error_m     REAL CONSTRAINT robovac_outing_accuracy_median_error_m_limit CHECK (median_error_m >= 0),
+    PRIMARY KEY (robovac_outing_id, test_moment, test_method)
+) STRICT, WITHOUT ROWID;
+
+-- The last stop of a robovac by an error in an outing, and what the bridge did about it: it sends the robovac home two times
+-- at most. The screens say it until the next outing. The bridge reads the row again after a restart, so it never
+-- sends a third order.
+CREATE TABLE robovac_outing_error_stop (
+    -- The outing.
+    robovac_outing_id  INTEGER PRIMARY KEY REFERENCES robovac_outing (id) ON DELETE CASCADE,
+    -- The time at which the robovac stopped.
+    stopped_ms         INTEGER NOT NULL,
+    -- The room in which it stopped. NULL: not known.
+    room_id            INTEGER REFERENCES room (id) ON DELETE RESTRICT,
+    -- The error in the robovac's own words. NULL: it gave none.
+    error_text         TEXT CONSTRAINT robovac_outing_error_stop_error_text_limit CHECK (length(error_text) BETWEEN 1 AND 200),
+    -- The count of orders to go home.
+    home_command_count INTEGER NOT NULL DEFAULT 0 CONSTRAINT robovac_outing_error_stop_home_command_count_limit CHECK (home_command_count BETWEEN 0 AND 2),
+    -- The time of the last such order. NULL: none.
+    home_commanded_ms  INTEGER,
+    -- What came of it:
+    --   'waiting': the error can go by itself, or the last order still has time.
+    --   'left_to_person': a person has the robovac, so the bridge sends nothing.
+    --   'cannot': the robovac takes no such order. 'not_sent': the order did not reach the robovac.
+    --   'no_move': the robovac did not move after the last order. 'going': it is on its way.
+    --   'stopped_again': it stopped again on its way. 'home': it is back at its dock.
+    outcome            TEXT NOT NULL CONSTRAINT robovac_outing_error_stop_outcome_words CHECK (outcome IN ('waiting', 'left_to_person', 'cannot', 'not_sent', 'no_move', 'going',
+                                                                                                           'stopped_again', 'home')),
+    CONSTRAINT robovac_outing_error_stop_command_has_time CHECK ((home_command_count = 0) = (home_commanded_ms IS NULL))
+) STRICT;
+
+-- One standstill of a robovac: a time in which it stood at one place, and the engine measured the tag there. A standstill
+-- at night has no outing.
 --
 -- The checks of a standstill, such as three receivers with enough packets, follow from its columns and its levels, so the
 -- engine computes them, with the limits of today for an old standstill too. The cell near the stairs where the program
@@ -2919,18 +3224,19 @@ CREATE TABLE robovac_clean_track (
 --
 -- The place is the mean of the robovac's own positions during the standstill. The cell is the square of 0.5m
 -- that holds the place, and the two cell columns are computed from the place. The program asks how often and
--- from which heading a cell was measured, and the index on the cell answers it. A standstill with a place, in a clean that
--- a restart did not end, counts one time for its cell.
+-- from which heading a cell was measured, and the index on the cell answers it. A standstill with a place, in an outing
+-- that a restart did not end, counts one time for its cell.
 CREATE TABLE robovac_standstill (
     -- The key of the row.
     id                         INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The robovac that stood still.
     robovac_id                 INTEGER NOT NULL REFERENCES robovac (id) ON DELETE RESTRICT,
-    -- The clean of the standstill. NULL: it was on the dock at night.
-    robovac_clean_id           INTEGER,
+    -- The outing of the standstill. NULL: it was on the dock at night.
+    robovac_outing_id          INTEGER,
     -- 'pause': the program stopped the robovac for 90s in a clean. 'still': the robovac stood still by itself in
-    -- a clean. 'dock': the robovac stood on its dock, at night or after a clean.
-    standstill_type            TEXT NOT NULL CONSTRAINT robovac_standstill_standstill_type_words CHECK (standstill_type IN ('pause', 'still', 'dock')),
+    -- an outing. 'target': the robovac stood at a target of a room location run. 'dock': it stood on its dock, at night or
+    -- after a clean.
+    standstill_type            TEXT NOT NULL CONSTRAINT robovac_standstill_standstill_type_words CHECK (standstill_type IN ('pause', 'still', 'target', 'dock')),
     -- The address of the tag that the receivers heard. NULL: the address is not known.
     tag_identifier_address_id  INTEGER REFERENCES identifier_address (id) ON DELETE RESTRICT,
     -- ---- the span
@@ -2943,6 +3249,8 @@ CREATE TABLE robovac_standstill (
     -- The time at which the engine wrote the row, after the end. It orders the standstills.
     written_ms                 INTEGER NOT NULL,
     -- ---- the place
+    -- The line-up of the robovac's map that gave the place. NULL: not known.
+    robovac_map_placement_id   INTEGER REFERENCES robovac_map_placement (id) ON DELETE RESTRICT,
     -- The floor of the place. NULL: not known.
     floor_id                   INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
     -- The room at the place at that time. NULL: the place was in no room.
@@ -2961,26 +3269,21 @@ CREATE TABLE robovac_standstill (
     position_spread_m          REAL CONSTRAINT robovac_standstill_position_spread_m_limit CHECK (position_spread_m >= 0),
     -- The distance from the first position to the last. NULL: the robovac gave no position.
     position_drift_m           REAL CONSTRAINT robovac_standstill_position_drift_m_limit CHECK (position_drift_m >= 0),
-    -- The robovac's heading at the first position, in the frame of the robovac's own map. NULL: the robovac gave none.
+    -- The robovac's heading in the house at the first position, from the x axis to the y axis. NULL: the robovac gave none.
     heading_degrees            REAL,
     -- The distance from the place to the dock of that time. NULL: the dock or the place is not known.
     dock_distance_m            REAL CONSTRAINT robovac_standstill_dock_distance_m_limit CHECK (dock_distance_m >= 0),
-    -- ---- the link that gave the place. A clean on another link gives no point to an earlier clean's spots.
-    -- The floorplan of the link. NULL: not known, or that floorplan went.
-    floorplan_id               INTEGER REFERENCES floorplan (id) ON DELETE SET NULL,
-    -- A print of the link's transform. NULL: not known.
-    link_transform_digest      TEXT,
-    -- The fit of the robovac's map to the floorplan at the time of the standstill: 'ok' or 'moved'. The check at
-    -- the end of the clean can still change the clean's own value, and the scores read the clean's value. A standstill on
+    -- The fit of the robovac's map to its line-up at the time of the standstill: 'ok' or 'moved'. The check at
+    -- the end of the outing can still change the outing's own value, and the scores read the outing's value. A standstill on
     -- the dock has this value alone. NULL: the engine made no check.
     robovac_map_alignment      TEXT CONSTRAINT robovac_standstill_robovac_map_alignment_words CHECK (robovac_map_alignment IN ('ok', 'moved')),
-    -- ---- a pause
+    -- ---- a pause, and a target
     -- Why the program chose the place of a pause. 'probe': no pause was in its cell yet. 'revisit': earlier pauses were in
     -- the cell, and the robovac now has another heading. 'reference': the cell near the stairs, each 14 days. 'survey':
     -- a cell of `robovac_survey_spot`. Such a standstill never becomes a calibration point, so that the scores have places
     -- that the calibration never saw. NULL: no pause.
     place_choice_reason        TEXT CONSTRAINT robovac_standstill_place_choice_reason_words CHECK (place_choice_reason IN ('survey', 'probe', 'revisit', 'reference')),
-    -- Why the pause ended early, or measured nothing:
+    -- Why the standstill ended early, or measured nothing:
     --   'skip': a person ended this pause.
     --   'bypass': a person asked for no more pause in this clean.
     --   'off': a person switched the program off.
@@ -2995,49 +3298,83 @@ CREATE TABLE robovac_standstill (
     --   'restart': the engine restarted. 'unload': the engine's own stop ended the pause.
     -- NULL: the pause ran to its end.
     early_end_reason           TEXT CONSTRAINT robovac_standstill_early_end_reason_words CHECK (early_end_reason IN ('skip', 'bypass', 'off', 'owner', 'landed_on_return', 'late_pause', 'battery',
-                                    'error', 'addon', 'moved', 'not_paused', 'restart', 'unload', 'link_off',
-                                    'no_resume')),
-    -- The robovac's status at the start, by the driver's word. NULL: the driver gave none.
-    robovac_status_at_start    TEXT CONSTRAINT robovac_standstill_robovac_status_at_start_limit CHECK (length(robovac_status_at_start) BETWEEN 1 AND 60),
-    -- The robovac's status at the end, by the driver's word. NULL: the driver gave none.
-    robovac_status_at_end      TEXT CONSTRAINT robovac_standstill_robovac_status_at_end_limit CHECK (length(robovac_status_at_end) BETWEEN 1 AND 60),
+                                                                                                                     'error', 'addon', 'moved', 'not_paused', 'restart', 'unload', 'link_off',
+                                                                                                                     'no_resume')),
+    -- The robovac's status at the start, by Valetudo's word. NULL: not known.
+    robovac_status_at_start    TEXT CONSTRAINT robovac_standstill_robovac_status_at_start_words CHECK (robovac_status_at_start IN ('error', 'docked', 'idle', 'returning', 'cleaning',
+                                                                                                                                   'paused', 'manual_control', 'moving')),
+    -- The robovac's status at the end, by Valetudo's word. NULL: not known.
+    robovac_status_at_end      TEXT CONSTRAINT robovac_standstill_robovac_status_at_end_words CHECK (robovac_status_at_end IN ('error', 'docked', 'idle', 'returning', 'cleaning',
+                                                                                                                               'paused', 'manual_control', 'moving')),
     -- ---- a standstill on the dock
     -- 1: the alarm that the tag fell off stood at that time. NULL: the standstill is not on the dock.
     tag_fell_off_alarm         INTEGER CHECK (tag_fell_off_alarm IN (0, 1)),
-    -- ---- what the program decided
+    -- ---- what the engine decided
     -- The tag rules' word. 'proven': the tag was on the robovac. 'left_out': the rules have
     -- evidence against it. NULL: the rules gave no word.
     tag_judgement              TEXT CONSTRAINT robovac_standstill_tag_judgement_words CHECK (tag_judgement IN ('proven', 'left_out')),
-    -- What the program decided for a calibration point. The program decides a standstill once. 'added': it gave a point. The
-    -- point can be gone since, and `calibration_point.robovac_standstill_id` says which points stand now. 'covered': the
-    -- slider's rule found the place covered, and the standstill gave no point. NULL: no decision yet. Why a standstill
-    -- cannot become a point now, such as too few receivers, follows from its other columns and its levels, so the engine
-    -- computes it.
-    calibration_point_decision TEXT CONSTRAINT robovac_standstill_calibration_point_decision_words CHECK (calibration_point_decision IN ('added', 'covered')),
-    -- The parent key of a calibration point's exact link: the point's clean is then its standstill's clean.
-    UNIQUE (id, robovac_clean_id),
-    FOREIGN KEY (robovac_clean_id, robovac_id) REFERENCES robovac_clean (id, robovac_id) ON DELETE RESTRICT,
+    -- What became of the standstill as a calibration point. The engine decides a standstill once:
+    --   'added': it gave a point. `calibration_point.robovac_standstill_id` says which points stand now. Where a person
+    --     deleted the point, the standstill never gives one again.
+    --   'covered': the slider's rule found the place covered, and the standstill gave no point.
+    --   'waiting': it is a candidate, until a person decides. 'refused': a person refused the candidate.
+    -- NULL: no decision yet, or a person applied another setting of the slider, and the engine decides again. Why a
+    -- standstill cannot become a point now, such as too few receivers, follows from its other columns and its levels, so the
+    -- engine computes it.
+    calibration_point_decision TEXT CONSTRAINT robovac_standstill_calibration_point_decision_words CHECK (calibration_point_decision IN ('added', 'covered', 'waiting', 'refused')),
+    -- The parent key of a calibration point's exact link: the point's outing is then its standstill's outing.
+    UNIQUE (id, robovac_outing_id),
+    FOREIGN KEY (robovac_outing_id, robovac_id) REFERENCES robovac_outing (id, robovac_id) ON DELETE RESTRICT,
     CONSTRAINT robovac_standstill_place_complete CHECK ((x_m IS NULL) = (y_m IS NULL)),
     CONSTRAINT robovac_standstill_times_in_order
         CHECK ((start_ms IS NULL OR written_ms >= start_ms)
                AND (end_ms IS NULL OR (written_ms >= end_ms AND (start_ms IS NULL OR end_ms >= start_ms)))),
-    CONSTRAINT robovac_standstill_pause_facts_need_pause
-        CHECK (standstill_type = 'pause' OR place_choice_reason IS NULL),
+    CONSTRAINT robovac_standstill_place_choice_needs_pause CHECK (standstill_type = 'pause' OR place_choice_reason IS NULL),
     CONSTRAINT robovac_standstill_alarm_and_dock CHECK ((standstill_type = 'dock') = (tag_fell_off_alarm IS NOT NULL)),
-    CONSTRAINT robovac_standstill_no_clean_only_at_dock CHECK (robovac_clean_id IS NOT NULL OR standstill_type = 'dock')
+    CONSTRAINT robovac_standstill_no_outing_only_at_dock CHECK (robovac_outing_id IS NOT NULL OR standstill_type = 'dock')
 ) STRICT;
--- The standstills of a clean and of a robovac, and the standstills of a cell.
-CREATE INDEX robovac_standstill_by_clean ON robovac_standstill (robovac_clean_id, robovac_id);
+-- The standstills of an outing and of a robovac, and the standstills of a cell.
+CREATE INDEX robovac_standstill_by_outing ON robovac_standstill (robovac_outing_id, robovac_id);
 CREATE INDEX robovac_standstill_by_robovac ON robovac_standstill (robovac_id, written_ms);
 CREATE INDEX robovac_standstill_by_cell ON robovac_standstill (floor_id, half_metre_cell_x_index, half_metre_cell_y_index);
--- The two indexes serve the delete of a floorplan, which sets the link to NULL, and of an address, which the link refuses.
-CREATE INDEX robovac_standstill_by_floorplan ON robovac_standstill (floorplan_id) WHERE floorplan_id IS NOT NULL;
+-- The standstills of an address, for the delete of the address, which the link refuses.
 CREATE INDEX robovac_standstill_by_tag_address ON robovac_standstill (tag_identifier_address_id) WHERE tag_identifier_address_id IS NOT NULL;
 
--- --------------------------------------------- what the program knows of a floor
+-- One measurement of the robovac's own Wi-Fi level, for the map of the Wi-Fi coverage and for other integrations. PadSpan
+-- decides nothing from it. A level from a standstill counts ten times as much there as one from a robovac that drives. The
+-- engine keeps the newest 2000 levels from standstills and the newest 5000 others.
+CREATE TABLE robovac_wifi_report (
+    -- The robovac.
+    robovac_id            INTEGER NOT NULL REFERENCES robovac (id) ON DELETE CASCADE,
+    -- The time of the measurement. For a standstill, the middle of its span.
+    measured_ms           INTEGER NOT NULL,
+    -- The standstill, which gives the floor and the place. NULL: the robovac was driving, and the three columns below give
+    -- them.
+    robovac_standstill_id INTEGER UNIQUE REFERENCES robovac_standstill (id) ON DELETE RESTRICT,
+    -- The floor of the place. NULL: the standstill gives it.
+    floor_id              INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
+    -- The x of the place in the house. NULL: the standstill gives it.
+    x_m                   REAL,
+    -- The y of the place in the house.
+    y_m                   REAL,
+    -- ---- what the robovac said
+    -- Whether the robovac had a connection, by Valetudo's word.
+    connection_state      TEXT NOT NULL CONSTRAINT robovac_wifi_report_connection_state_words CHECK (connection_state IN ('connected', 'not_connected', 'unknown')),
+    -- The level at which the robovac heard the access point. For a standstill, the median of several. NULL: it gave none.
+    rssi_dbm              REAL CONSTRAINT robovac_wifi_report_rssi_dbm_limit CHECK (rssi_dbm BETWEEN -127 AND 20),
+    -- The address of the access point's radio, in lower case, as Wi-Fi names it. NULL: the robovac gave none.
+    access_point_bssid    TEXT CONSTRAINT robovac_wifi_report_access_point_bssid_limit CHECK (length(access_point_bssid) = 17),
+    -- The frequency band. NULL: the robovac gave none.
+    frequency_band        TEXT CONSTRAINT robovac_wifi_report_frequency_band_words CHECK (frequency_band IN ('2.4ghz', '5ghz')),
+    PRIMARY KEY (robovac_id, measured_ms),
+    CONSTRAINT robovac_wifi_report_place_complete CHECK ((x_m IS NULL) = (y_m IS NULL) AND (x_m IS NULL) = (floor_id IS NULL)),
+    CONSTRAINT robovac_wifi_report_has_one_place CHECK ((robovac_standstill_id IS NULL) = (x_m IS NOT NULL))
+) STRICT, WITHOUT ROWID;
 
--- A square of 0.25m of a floor that a robovac reached. The undo of an automatic line-up deletes the seeded
--- cells of the floor. A move of a floorplan moves no cell and no survey spot, as the comment of `floorplan` says.
+-- ------------------------------------------------------- what the engine knows of a floor by the robovacs
+
+-- A square of 0.25m of a floor that a robovac reached. The undo of an automatic line-up deletes the cells that came
+-- from its map. A move of a floorplan moves no cell and no survey spot, as the comment of `floorplan` says.
 CREATE TABLE robovac_reached_cell (
     -- The floor.
     floor_id                   INTEGER NOT NULL REFERENCES floor (id) ON DELETE CASCADE,
@@ -3045,8 +3382,8 @@ CREATE TABLE robovac_reached_cell (
     quarter_metre_cell_x_index INTEGER NOT NULL,
     -- The row of the cell in that grid.
     quarter_metre_cell_y_index INTEGER NOT NULL,
-    -- 1: the cell came from the robovac's own saved map, and no clean reached it yet.
-    seeded_from_robovac_map    INTEGER NOT NULL DEFAULT 0 CHECK (seeded_from_robovac_map IN (0, 1)),
+    -- The robovac's map from which the cell came. NULL: an outing reached the cell itself.
+    seeded_from_robovac_map_id INTEGER REFERENCES robovac_map (id) ON DELETE CASCADE,
     PRIMARY KEY (floor_id, quarter_metre_cell_x_index, quarter_metre_cell_y_index)
 ) STRICT, WITHOUT ROWID;
 
@@ -3063,6 +3400,60 @@ CREATE TABLE robovac_survey_spot (
     PRIMARY KEY (floor_id, half_metre_cell_x_index, half_metre_cell_y_index)
 ) STRICT, WITHOUT ROWID;
 
+-- What a person answered to a finding of the list `What the robovac found`. The engine finds the list again from the
+-- outings, the standstills and the house, and it leaves out each finding with an answer here. A finding is the same one when
+-- its type and the things that it names are the same, and its place is at most 1m away. The list's findings about the place
+-- of a receiver and about a wrong calibration point are those of the Cleanup card, with their answers in `receiver` and in
+-- `calibration_point`.
+CREATE TABLE robovac_finding_answer (
+    -- The key of the row.
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- What the engine found:
+    --   'receiver_weak': a receiver hears far less than its distance lets expect. 'receiver_weak_side': on one side alone.
+    --   'receiver_silent': a receiver hears nothing near its place. 'receiver_few_packets': it hears few of the packets.
+    --   'floor_without_room': the robovac drives where no room is. 'floor_past_room': it drives just past a room's edge.
+    --   'points_in_other_room': calibration points say another room than the one that is drawn at their place.
+    --   'doorway': the robovac goes from one room to the other at one place. 'open_space': it does so along a long line.
+    --   'unused_door': the robovac cleans both rooms of a door and never goes through it.
+    finding_type     TEXT NOT NULL CONSTRAINT robovac_finding_answer_finding_type_words CHECK (finding_type IN ('receiver_weak', 'receiver_weak_side', 'receiver_silent',
+                                                                                                                'receiver_few_packets', 'floor_without_room', 'floor_past_room',
+                                                                                                                'points_in_other_room', 'doorway', 'open_space', 'unused_door')),
+    -- ---- the things that the finding names
+    -- The receiver. NULL: the finding is about none.
+    receiver_id      INTEGER REFERENCES receiver (id) ON DELETE CASCADE,
+    -- The first room. For calibration points, the room that they say. NULL: the finding names no two rooms.
+    room_id          INTEGER REFERENCES room (id) ON DELETE RESTRICT,
+    -- The second room. For calibration points, the room that is drawn. Of two rooms with a way between them, it is the one
+    -- with the larger `id`. NULL: the finding names no two rooms.
+    other_room_id    INTEGER REFERENCES room (id) ON DELETE RESTRICT,
+    -- The door that the robovac never uses. NULL: the finding is about none.
+    floor_barrier_id INTEGER REFERENCES floor_barrier (id) ON DELETE CASCADE,
+    -- The floor of the place. NULL: the finding has no place of its own.
+    floor_id         INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
+    -- The x of the place in the house. NULL: the finding has no place of its own.
+    x_m              REAL,
+    -- The y of the place in the house.
+    y_m              REAL,
+    -- ---- the answer
+    -- 'ignore': the finding never comes back. 'later': it comes back after 7 days. The others answer the question about a
+    -- way between two rooms: a door that is open or closed there, no wall, two rooms that are one, or a wall.
+    answer           TEXT NOT NULL CONSTRAINT robovac_finding_answer_answer_words CHECK (answer IN ('ignore', 'later', 'door_open', 'door_closed', 'open_space', 'merge', 'wall')),
+    -- The time of the answer.
+    answered_ms      INTEGER NOT NULL,
+    -- The act by which the answer changed the barriers. The undo deletes this row too. NULL: the answer changed nothing, or
+    -- a person can no longer take it back.
+    undo_act_id      INTEGER UNIQUE REFERENCES undo_act (id) ON DELETE SET NULL,
+    CONSTRAINT robovac_finding_answer_names_its_receiver CHECK ((finding_type LIKE 'receiver@_%' ESCAPE '@') = (receiver_id IS NOT NULL)),
+    CONSTRAINT robovac_finding_answer_names_its_door CHECK ((finding_type = 'unused_door') = (floor_barrier_id IS NOT NULL)),
+    CONSTRAINT robovac_finding_answer_names_its_rooms
+        CHECK ((finding_type IN ('points_in_other_room', 'doorway', 'open_space')) = (room_id IS NOT NULL) AND (room_id IS NULL) = (other_room_id IS NULL)),
+    CONSTRAINT robovac_finding_answer_names_its_place
+        CHECK ((finding_type IN ('floor_without_room', 'floor_past_room', 'doorway')) = (x_m IS NOT NULL)
+               AND (x_m IS NULL) = (y_m IS NULL) AND (x_m IS NULL) = (floor_id IS NULL)),
+    CONSTRAINT robovac_finding_answer_fits_the_question
+        CHECK (answer IN ('ignore', 'later') OR finding_type IN ('doorway', 'open_space', 'unused_door'))
+) STRICT;
+
 -- ------------------------------------------------------- the room offsets
 
 -- From the standstills, the engine computes for each room how far the solver's answer is from the robovac's place
@@ -3073,7 +3464,7 @@ CREATE TABLE robovac_survey_spot (
 -- batches of the newest 5 undos. An archived batch still stops a new batch from the same standstills.
 -- The batch in use is the newest one that is not rolled back and not archived.
 --
--- The solver applies the batch in use only while the bridge's input says that the room offsets are on. It applies
+-- The solver applies the batch in use only while a setting of the house says that the room offsets are on. It applies
 -- no offset in a room where the batches made the later answers worse. The engine computes those rooms from the
 -- standstills and the batches, at its start and after each clean.
 CREATE TABLE robovac_room_offset_batch (
@@ -3191,8 +3582,8 @@ CREATE TABLE upgrade_omission (
 ) STRICT, WITHOUT ROWID;
 
 -- The row that a thing of the pre-engine version became. The bridge needs it one time after the upgrade: it gives each
--- entity of a device or a subzone its new unique id in Home Assistant, and it writes the new ids into its own stores of
--- the robovacs. When the bridge says that it did so, the engine deletes each row.
+-- entity of a device or a subzone its new unique id in Home Assistant, and it keeps the address and the sign-in data of a
+-- robovac under the new `id`. When the bridge says that it did so, the engine deletes each row.
 CREATE TABLE upgrade_key (
     -- The table that holds the new row, by its name in this schema.
     table_name     TEXT NOT NULL,
