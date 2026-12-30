@@ -87,7 +87,8 @@ Each line is a claim that the design rests on and that nobody saw on a real inst
 
 | Risk | What bounds it |
 |---|---|
-| The rebuild is large | One feature after another, each one finished with its tests and its place on the list of the features |
+| The rebuild is large | The order by layers in [CONVERSION_PLAN.md](../CONVERSION_PLAN.md), with a gate after each phase. Progress counts finished features, and never lines |
+| The parts meet late | One contract with generated types on both sides, and a phase of its own that ends only when the parts work together |
 | A feature of the old application gets lost | The list of the features. A feature leaves it only by the owner's decision |
 | A child process is unusual in an integration | Home Assistant's own integration for go2rtc does it too. The process tests kill it in each state |
 | The accuracy is worse than before | The comparison of [11.4.3 The comparison with the application before](./11_TESTS.md#11.4.3%20The%20comparison%20with%20the%20application%20before), before anybody installs it |

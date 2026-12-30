@@ -86,6 +86,11 @@ A proof goes into the database ([4.4.2 Devices and identifiers](./04_DATABASE.md
 
 The engine also guesses, such as when a new address appears at the place and time at which another one went silent. The screen shows a guess as a guess. No calibration uses it, and a proof ends it. A person can refuse a guess, and the engine does not make it again.
 
+- **A changed address** is the same device only when four things fit: the kind of the device, the end of the old address, the start of the new one at that moment, and the place. Two tags that lie together and change at once stay apart. A tag that changed out of range comes back as a new device.
+- **One iBeacon identity can be several beacons,** because a pack can ship with one. The engine makes them apart when it hears two addresses with it at the same time for ten minutes, or when a person names two of them.
+- **A phone and its watch** are two devices and one person. The count of people joins two devices that each receiver hears at nearly the same strength.
+- **Keys at home are no person.** The count leaves out each device that nobody carries as their phone, watch or tag. A nameless phone counts only when two or more receivers hear it well, because a neighbour's phone comes through the wall.
+
 ### 3.3.3 Is an address in use
 
 Whether one device rotates or two devices send one identity depends on one question: does the old address still send? The engine measures that. An address is in use when the home heard it send again after the other one appeared.
@@ -144,7 +149,27 @@ With too few calibration points, or with no outdoor floor, the rule does nothing
 
 ### 3.4.7 The answer names its reason
 
-For each device the engine keeps why it is in its room: the receivers, their levels, the method and the rule that held or changed the answer. A person asks for it, and a report on a wrong room holds it.
+For each device the engine keeps why it is in its room: the receivers, their levels, the method and the rule that held or changed the answer. A person asks for it, and a report on a wrong room holds it. The engine also keeps the inputs of the last minutes, because a person reports a wrong room after the device moved on.
+
+### 3.4.8 What the receivers allow
+
+| The home has | The engine can say |
+|---|---|
+| One receiver with an area | Home or away. A room would be a promise that it cannot keep |
+| Receivers in two areas or more | The room of the receiver that hears the device best. This needs no floorplan and no scale |
+| Three receivers or more with a place on one floor | A place between them, and so a room with no receiver of its own |
+
+A receiver with no area gives no room. The engine still names the devices that only such a receiver hears.
+
+### 3.4.9 What moves a device and what holds it
+
+- **A new room needs a lead that lasts.** The default is 40s, and a clear move needs half of that. Two rooms can be some dB apart, and a receiver with a printed antenna then changes the answer at random.
+- **A device that nobody hears keeps its last room** until the away time is over. The engine never solves it again from old readings, because it would drift to another room or floor.
+- **A gap on the screen is another setting than the solve.** A room can stay on the screen through a gap, and that never changes the vote.
+- **A thing that nobody carries** can keep its room for up to 48 hours. Keys on a table do not leave because they are silent.
+- **Beside an open stairwell,** a receiver upstairs can hear a room below better than the receiver there. So the floor changes only when the loudest receiver of the other floor leads by 8dB for some seconds, and it goes back when that lead is below 4dB.
+- **A steel door** takes signal only while it is shut. Its sensor must say the same for some seconds before the loss changes, or a loose contact moves people between rooms.
+- **A receiver on an outside wall hears the street.** It has a lowest level of its own. The levels below it stay out of the solve and out of the count of people, and each list still shows them.
 
 ## 3.5 Calibration
 
@@ -154,17 +179,34 @@ A calibration point is a known place with the levels that each receiver heard th
 
 - A point needs at least two receivers, and enough samples from each one. A point with one receiver fits many places, and it pulls other devices to its own.
 - The engine keeps the count and the spread of the samples, so a poor point counts less.
-- An automatic point names the device that made it. When a person takes the device's fixed place away, the engine can take back exactly these points.
+- An automatic point names the device that made it. When a person takes the device's fixed place away, the engine can take back exactly these points. These points are off in a new install, because nothing proves that the device still lies at its place.
+- **Each sender has a strength of its own.** One level of a strong tag and of a weak tag means two distances.
+- **Many points at one spot count as one look at that spot.** A beacon that lay there for a day would outweigh the rest of the home.
+- **A receiver that moved makes the points near it wrong.** So the engine knows since when each receiver has its place, and it names the points from before. It looks at the receivers first and at the points second, because a moved receiver makes good points look bad.
+- **A receiver in the wrong room shows in the points.** When most of the spots that it hears best lie in one other room, the engine asks. It never changes the area itself.
 
 ### 3.5.2 A test holds out whole places
 
 Two readings from one spot are nearly the same. A test that leaves out single readings then finds their twins, and it looks almost perfect. So a test leaves out a whole spot, a whole visit or a whole walk. The score stands beside a simple one: the room of the strongest receiver.
 
-A learned model replaces the one before it only when its score on the places that it did not see is better.
+A learned model replaces the one before it only when its score on the places that it did not see is better. A home with too few points keeps what it had. The screen shows this one score, and never a kinder one beside it.
 
 ### 3.5.3 Barriers
 
 A barrier has a loss in dB. The usual published value of a wall is too high here, because the signal also goes round the wall through doors. So the defaults are lower. Metal lath under old plaster is the case in the other direction: it blocks as metal does.
+
+A floor has a loss too. It starts at 10dB, and the engine learns the value for each pair of floors. It does not learn the loss of a wall.
+
+### 3.5.4 A tag on a robot vacuum
+
+A robot vacuum knows its own place, so each standstill gives a known place with a measured signal.
+
+- **The tag can fall off.** It is then still heard, and each later reading is wrong. Nobody is asked, because nobody answers. The engine sees it: the levels stay as they are while the robot goes on. It leaves out what came after the last standstill that is proven, and it keeps the ones before.
+- **A margin in dB alone proves no change,** because each home has its own spread. The rule compares with the spread that the engine measured at that spot, on three receivers or more.
+- **A robot that moved in its standstill** gives no point.
+- **A person chooses how much these points count.** They never change a point of a person, and each clean can be taken back whole.
+- **One stop in four goes to a spot that nothing learns from.** Only these spots give an honest score.
+- **A correction that the engine learned for a room** ends at once when a receiver, a barrier or the radio model changes.
 
 ## 3.6 Captures
 

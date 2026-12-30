@@ -28,7 +28,7 @@ The import runs in one transaction into a database with no row. A stop in the mi
 
 ### 7.2.2 The old files stay as they are
 
-The engine opens them to read, and it changes and deletes none. Before the import it also puts a compressed copy of each one into `padspan_ha/pre-import/`, because a person who goes back for a day changes the originals. A factory reset removes both ([8.7 The factory reset](./08_BACKUP_AND_RECOVERY.md#8.7%20The%20factory%20reset)).
+The engine opens them to read, and it changes and deletes none. Before the import it also puts a compressed copy of each file that it imports into `padspan_ha/pre-import/`, because a person who goes back for a day changes the originals. The copy of the settings holds the engine's keys alone, so no licence key and no sign-in data gets into the engine's folder. A factory reset removes both ([8.7 The factory reset](./08_BACKUP_AND_RECOVERY.md#8.7%20The%20factory%20reset)).
 
 ### 7.2.3 A later start never brings old data back
 

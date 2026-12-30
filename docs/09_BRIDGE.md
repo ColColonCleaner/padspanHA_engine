@@ -42,7 +42,7 @@ The bridge follows each address that it hears with a callback of its own, and it
 
 ### 9.2.2 What the paths leave out
 
-- **Repeat readings of a passive receiver can be held back** since Home Assistant 2026.4. A Shelly is such a receiver. The remedy is a read of its list each 5s. Whether the callback for one address carries these readings is not proven on a real passive receiver ([12.6 What is not proven](./12_RELEASE_AND_UPGRADE.md#12.6%20What%20is%20not%20proven)).
+- **Repeat readings of a passive receiver can be held back** since Home Assistant 2026.4. A Shelly is such a receiver. The remedy is a read of its list each 5s. The interval is a setting: 0 in a new install, which turns the read off, and 5s in an upgraded home that never chose one. A second switch holds it at 5s for a home that needs it. Whether the callback for one address carries these readings is not proven on a real passive receiver ([12.6 What is not proven](./12_RELEASE_AND_UPGRADE.md#12.6%20What%20is%20not%20proven)).
 - **Some packets of Apple devices never reach the callback for one address.** The type of a device can be in such a packet. So the bridge reads each list slowly too, each 30s, for the type alone.
 - **A receiver keeps a device in its list after the device left.** Tasmota does so with its default settings. So a list is no proof that something is there now, and only the receiver's own time counts.
 - **An iBeacon needs its whole payload.** A receiver that cuts the data of the maker with the number `0x004C` makes one beacon look like several devices.
@@ -160,6 +160,7 @@ A phone's key, the licence key, the sign-in data of a robot vacuum, and the toke
 - The bridge makes each call to the outside, and the engine makes none. The list of calls is in the documents for the user, with what each one sends and how to turn it off.
 - A daily check starts at a random time after the start, so not each home asks at one moment.
 - The report on use is off until an administrator turns it on and saw its content. Before each send, the bridge checks each value. When one looks like an address, a key or an entity id, it sends nothing.
+- The engine holds the rules and the sessions of the reading of floorplans by an AI. The bridge makes each call to the AI Task that a person chose, and it counts the cost as an estimate.
 - No read by an AI starts by itself, because it costs money, and a floorplan carries what is printed on it. A result never changes the calibration or a barrier.
 
 ## 9.7 The config flow and the repairs

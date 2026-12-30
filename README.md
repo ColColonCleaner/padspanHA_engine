@@ -11,7 +11,8 @@ PadSpan HA shows a home on its floor plan in Home Assistant, and it says which r
 
 ## Where to read
 
-- [CONVERSION_PLAN.md](./CONVERSION_PLAN.md) is the plan of the rebuild.
+- [CONVERSION_PLAN.md](./CONVERSION_PLAN.md) gives the parts of the rebuild, their order, and the state of the work.
+- [docs/01_ARCHITECTURE.md](./docs/01_ARCHITECTURE.md) is the first of twelve design documents, and it lists the others. They describe the target.
 
 ## What is here
 
@@ -22,6 +23,8 @@ PadSpan HA shows a home on its floor plan in Home Assistant, and it says which r
 | `client/src/` | The message types of the client, which a tool writes |
 | `tools/contract/` | The tool that writes the message schema and the client's types |
 | `tools/schema/` | The check of the forms that the database script promises |
+| `tools/docs/` | The check of the numbers and the links in the design documents |
+| `docs/` | The design documents |
 | `tests/engine/` | The tests of the engine |
 
 ## Run the tests
@@ -34,6 +37,7 @@ python -m pytest
 python -m ruff check
 python tools/contract/generate.py --check
 python tools/schema/check_forms.py
+python tools/docs/check_docs.py
 ```
 
 ## License
