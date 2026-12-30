@@ -1,4 +1,0 @@
-{
- "about": "The fate of each legacy test (CONVERSION_PLAN.md, section 2). tools/conversion/legacy_tests.py reads this table and runs no test. A key is a legacy test file, a test class or one test of the starting commit. A row holds `fate`: `test` with `test`, `lint` with `rule`, or `gone` with `why`.",
- "tests": {}
-}
