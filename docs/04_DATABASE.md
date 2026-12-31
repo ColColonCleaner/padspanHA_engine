@@ -213,8 +213,8 @@ The engine's code does the rest, each kind of row by its name. A kind that the c
 **Why the engine's code does it, and no trigger:**
 
 - **A row that a link or a trigger deletes tells the engine nothing.** But the live state holds a copy of many rows, and Home Assistant holds an entity for a device and for a subzone. So each delete is one function of the engine. It gets the ids of the deleted rows from the statement itself (`RETURNING`), makes the parts of the live state new, and tells the bridge what to remove.
-- **SQLite runs inside the engine,** so a statement costs no message to a server ([SQLite's page on many small queries](https://www.sqlite.org/np1queryprob.html)). On one workstation, a delete of 2,000 devices took 478ms with links and a trigger, and 153ms with one statement for each table.
-- **The engine can delete a long history in steps.** A device with 260,000 places held the writer for 736ms in one transaction. In steps of 5,000 rows, the longest one took 27ms.
+- **SQLite runs inside the engine,** so a statement costs no message to a server ([SQLite's page on many small queries](https://www.sqlite.org/np1queryprob.html)). On the machine of 4.7, a delete of 2,000 devices took 268ms with links and a trigger, and 91ms with one statement for each table. A person notices neither, so the speed is no reason to leave the work to a trigger.
+- **The engine can delete a long history in steps.** A device with 260,000 places held the writer for 512ms in one transaction. In steps of 5,000 rows, the longest one took 33ms.
 
 The database keeps the rules. It refuses a delete that would lose something, and one transaction makes the rest whole or not at all. The few triggers hold a rule between rows of the identifiers, and one for the kind of an entity.
 
