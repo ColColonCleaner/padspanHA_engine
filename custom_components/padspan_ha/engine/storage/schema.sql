@@ -210,11 +210,12 @@
 --     So whoever looks at a row sees it at once. The history of part 1 says what an update changed. It holds the
 --     configuration alone, and the retention deletes its old acts.
 --     The four are facts of the row. A fact of the thing has a column of its own: the time of a measurement, and the way in
---     which a thing was created (`creation_method`). A row that the upgrade creates has the time that the old file gives for
---     the thing, or else the time of the upgrade, and the author is the upgrade.
---     A create that forgets them is an error, because none of the four has a default. No update can forget them: a TEMP
---     trigger sets the last two after each update, also after one by a foreign key. An undo that creates a deleted row again
---     gives it the time and the author of its first create, and the undo is its last update.
+--     which a thing was created (`creation_method`). Where such a time can never differ from the time of the row, no column
+--     repeats it: the comment of the table then says which time it is, as for a notification to a person. A row that the
+--     upgrade creates has the time that the old file gives for the thing, or else the time of the upgrade, and the author is
+--     the upgrade. A create that forgets them is an error, because none of the four has a default. No update can forget
+--     them: a TEMP trigger sets the last two after each update, also after one by a foreign key. An undo that creates a
+--     deleted row again gives it the time and the author of its first create, and the undo is its last update.
 --     Nine tables lack the four. In `author`, `config_act`, `config_change` and `config_change_value`, the act itself is who
 --     and when. These five hold one row for each measurement or each solve: `history_rssi_report`,
 --     `history_device_location`, `capture_rssi_report`, `capture_device_location` and `robovac_outing_track`. The engine
@@ -3451,13 +3452,11 @@ CREATE TABLE accuracy_daily_statistic (
         CHECK (correct_floor_count <= check_count AND room_check_count <= check_count AND correct_room_count <= room_check_count)
 ) STRICT, WITHOUT ROWID;
 
--- A count of the persons in the house that a person confirmed, beside the engine's estimate at
--- that time. The engine computes the error of its estimate from the two. It keeps the newest 100 rows.
+-- A count of the persons in the house that a person confirmed, beside the engine's estimate at that time. The engine creates
+-- the row at the count. It computes the error of its estimate from the two, and it keeps the newest 100 rows.
 CREATE TABLE accuracy_occupancy_check (
     -- The key of the row.
     id                     INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The time of the count.
-    counted_ms             INTEGER NOT NULL,
     -- The count of persons that a person confirmed.
     confirmed_person_count INTEGER NOT NULL CONSTRAINT accuracy_occupancy_check_confirmed_person_count_limit CHECK (confirmed_person_count >= 0),
     -- The engine's estimate of the count at that time. NULL: the engine had none.
@@ -3744,16 +3743,15 @@ CREATE TABLE guest_stay_off_limits_room (
     PRIMARY KEY (guest_stay_id, room_id)
 ) STRICT, WITHOUT ROWID;
 
--- A notification that the engine asked the bridge to send, about one time of the guest in a room. The message that the
--- engine ended a stay by itself is no row here: `guest_stay` holds that end with its reason.
+-- A notification that the engine asked the bridge to send, about one time of the guest in a room. The engine creates the
+-- row when it asks. The message that the engine ended a stay by itself is no row here: `guest_stay` holds that end with its
+-- reason.
 CREATE TABLE guest_stay_notification (
     -- The time in a room that gave the notification. For a departure, the last one before it.
     guest_stay_room_id   INTEGER NOT NULL REFERENCES guest_stay_room (id) ON DELETE CASCADE,
     -- 'arrival': the guest arrived at the house. 'departure': the guest left the house, and the stay runs on.
     -- 'off_limits_room': the guest was in a room that is off limits for 30s.
     notification_type    TEXT NOT NULL CONSTRAINT guest_stay_notification_notification_type_words CHECK (notification_type IN ('arrival', 'departure', 'off_limits_room')),
-    -- The time at which the engine asked the bridge to send it.
-    sent_ms              INTEGER NOT NULL,
     created_ms           INTEGER NOT NULL,
     created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms           INTEGER NOT NULL,
@@ -3797,14 +3795,13 @@ CREATE TABLE presence_automation (
 -- The 3D house draws the floors, the rooms, the building elements and each other thing from the same places as the flat
 -- view, the solver and the rules. The tables here hold the furniture and what only the picture in three dimensions has.
 
--- A furniture library that a person imported from a file.
+-- A furniture library that a person imported from a file. Nothing but an import updates the row, so `updated_ms` is the time
+-- of the last import.
 CREATE TABLE house3d_model_library (
     -- The key of the row.
     id                   INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The name of the library. A new import of a library with this name updates this row and its models.
     name                 TEXT NOT NULL UNIQUE CONSTRAINT house3d_model_library_name_limit CHECK (length(name) BETWEEN 1 AND 120),
-    -- The time of the last import.
-    imported_ms          INTEGER NOT NULL,
     created_ms           INTEGER NOT NULL,
     created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms           INTEGER NOT NULL,
@@ -4703,7 +4700,8 @@ CREATE TABLE robovac_outing_accuracy (
 ) STRICT, WITHOUT ROWID;
 
 -- One standstill of a robovac: a time in which it stood at one place, and the engine measured the tag there. A standstill
--- at night has no outing. `recorded_ms` orders the standstills.
+-- at night has no outing. The engine creates the row at the end of the standstill, so `created_ms` orders the standstills,
+-- also one with no start or no end.
 --
 -- The engine computes the checks of a standstill, such as three receivers with enough packets, from its columns and its
 -- levels, with the limits of today for an old standstill too. It computes from the map the cell near the stairs where the
@@ -4804,8 +4802,6 @@ CREATE TABLE robovac_standstill (
     -- NULL: no decision yet, or a person applied another setting of the slider, and the engine decides again. The engine
     -- computes from the other columns and the levels why a standstill cannot become a point now, such as too few receivers.
     calibration_point_decision TEXT CONSTRAINT robovac_standstill_calibration_point_decision_words CHECK (calibration_point_decision IN ('created', 'covered')),
-    -- The time at which the engine recorded the standstill, after its end.
-    recorded_ms                INTEGER NOT NULL,
     created_ms                 INTEGER NOT NULL,
     created_by_author_id       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                 INTEGER NOT NULL,
@@ -4820,8 +4816,7 @@ CREATE TABLE robovac_standstill (
     CONSTRAINT robovac_standstill_place_complete CHECK ((map_x_m IS NULL) = (map_y_m IS NULL)),
     CONSTRAINT robovac_standstill_place_needs_map CHECK (map_x_m IS NULL OR robovac_map_id IS NOT NULL),
     CONSTRAINT robovac_standstill_times_in_order
-        CHECK ((start_ms IS NULL OR recorded_ms >= start_ms)
-               AND (end_ms IS NULL OR (recorded_ms >= end_ms AND (start_ms IS NULL OR end_ms >= start_ms)))),
+        CHECK (start_ms IS NULL OR end_ms IS NULL OR end_ms >= start_ms),
     CONSTRAINT robovac_standstill_place_choice_needs_pause CHECK (standstill_type = 'pause' OR place_choice_reason IS NULL),
     CONSTRAINT robovac_standstill_alarm_and_dock CHECK ((standstill_type = 'dock') = (tag_fell_off_alarm IS NOT NULL)),
     CONSTRAINT robovac_standstill_no_outing_only_at_dock CHECK (robovac_outing_id IS NOT NULL OR standstill_type = 'dock'),
@@ -4829,7 +4824,7 @@ CREATE TABLE robovac_standstill (
 ) STRICT;
 -- The standstills of an outing and of a robovac, and the standstills of a cell.
 CREATE INDEX robovac_standstill_by_outing ON robovac_standstill (robovac_outing_id, robovac_id);
-CREATE INDEX robovac_standstill_by_robovac ON robovac_standstill (robovac_id, recorded_ms);
+CREATE INDEX robovac_standstill_by_robovac ON robovac_standstill (robovac_id, created_ms);
 CREATE INDEX robovac_standstill_by_cell ON robovac_standstill (robovac_map_id, half_meter_cell_x_index, half_meter_cell_y_index);
 -- The standstills of an address, for the delete of the address, which the foreign key refuses.
 CREATE INDEX robovac_standstill_by_tag_address ON robovac_standstill (tag_identifier_address_id) WHERE tag_identifier_address_id IS NOT NULL;

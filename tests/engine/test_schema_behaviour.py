@@ -447,7 +447,7 @@ def test_the_report_of_an_ended_stay_outlives_its_tag_and_the_history(db) -> Non
         INSERT INTO guest_stay_off_limits_room (guest_stay_id, room_id) VALUES (1, 3);
         INSERT INTO guest_stay_room (id, guest_stay_id, room_id, start_ms, end_ms, start_reason)
             VALUES (1, 1, 1, 10, 20, 'arrival'), (2, 1, 3, 20, 24, 'room_change'), (3, 1, 1, 60, 75, 'arrival');
-        INSERT INTO guest_stay_notification (guest_stay_room_id, notification_type, sent_ms) VALUES (1, 'arrival', 10), (2, 'off_limits_room', 23), (2, 'departure', 29);
+        INSERT INTO guest_stay_notification (guest_stay_room_id, notification_type, created_ms) VALUES (1, 'arrival', 10), (2, 'off_limits_room', 23), (2, 'departure', 29);
         DELETE FROM device WHERE id = 1;""")
     # The rows give the whole report: the first arrival, the last departure, each time out and back, and the time in each room.
     assert row(db, "SELECT device_id, (SELECT min(start_ms) FROM guest_stay_room), (SELECT max(end_ms) FROM guest_stay_room) FROM guest_stay") == (None, 10, 75)
@@ -608,7 +608,7 @@ def test_a_tag_of_a_robovac_goes_after_the_engine_took_it_off(db) -> None:
 
 
 def test_a_model_that_a_piece_shows_stays_and_its_files_go_with_it(db) -> None:
-    db.executescript("INSERT INTO house3d_model_library (id, name, imported_ms) VALUES (1, 'Made-up library', 1);"
+    db.executescript("INSERT INTO house3d_model_library (id, name) VALUES (1, 'Made-up library');"
                      "INSERT INTO house3d_model (id, house3d_model_library_id, library_model_id, name, width_m, depth_m, height_m) VALUES (1, 1, 'sofa', 'Sofa', 2, 1, 1);"
                      "INSERT INTO house3d_recipe (house3d_piece_id, recipe_type, width_m, depth_m, height_m, house3d_model_id) VALUES (1, 'model', 2, 1, 1, 1);")
     file = "INSERT INTO house3d_model_file (house3d_model_id, file_path, file_type, file_sha256) VALUES (1, '{}', '{}', '" + "0" * 64 + "')"
@@ -638,7 +638,7 @@ def mapped(measured):
         INSERT INTO robovac_preset (id, robovac_id, name, list_position) VALUES (1, 1, 'Made-up preset', 0);
         INSERT INTO robovac_preset_room (robovac_preset_id, robovac_id, list_position, room_id, robovac_segment_id) VALUES (1, 1, 0, NULL, 1), (1, 1, 1, 2, NULL);
         INSERT INTO robovac_outing (id, robovac_id, robovac_map_id, robovac_preset_id, outing_type, start_ms, started_by) VALUES (1, 1, 1, 1, 'segment', 6, 'padspan');
-        INSERT INTO robovac_standstill (id, robovac_id, robovac_outing_id, standstill_type, recorded_ms, robovac_map_id, map_x_m, map_y_m) VALUES (1, 1, 1, 'pause', 8, 1, 1.2, -0.3);
+        INSERT INTO robovac_standstill (id, robovac_id, robovac_outing_id, standstill_type, robovac_map_id, map_x_m, map_y_m) VALUES (1, 1, 1, 'pause', 1, 1.2, -0.3);
         INSERT INTO robovac (id, list_position, network_address) VALUES (2, 1, 'two.made.up');
         INSERT INTO robovac_map (id, robovac_id, maker_map_id) VALUES (2, 2, '1'), (3, 1, '8');""")
     return measured

@@ -38,7 +38,7 @@ BASE = [
     "INSERT INTO robovac_segment (id, robovac_map_id, robovac_id, maker_segment_id) VALUES (1, 1, 1, '16')",
     "INSERT INTO robovac_preset (id, robovac_id, name, list_position) VALUES (1, 1, 'Made-up preset', 0)",
     f"INSERT INTO robovac_outing (id, robovac_id, outing_type, start_ms, end_ms, end_reason, started_by) VALUES (1, 1, 'full', {T}, {T + 9}, 'docked', 'padspan')",
-    f"INSERT INTO robovac_standstill (id, robovac_id, robovac_outing_id, standstill_type, recorded_ms) VALUES (1, 1, 1, 'pause', {T})",
+    "INSERT INTO robovac_standstill (id, robovac_id, robovac_outing_id, standstill_type) VALUES (1, 1, 1, 'pause')",
     f"INSERT INTO robovac_room_offset_batch (id, newest_standstill_ms, standstill_count, standstills_digest) VALUES (1, {T}, 3, '{DIGEST}')",
     f"INSERT INTO capture_session (id, start_ms, device_selection, engine_version, data_mode, solver_input_version, solver_input) VALUES (1, {T}, 'known', '0', 'live', 1, '{{}}')",
     f"INSERT INTO capture_statement (id, capture_session_id, start_ms, room_id) VALUES (1, 1, {T}, 1)",
@@ -67,7 +67,7 @@ BASE = [
     "INSERT INTO house_scene_light (house_scene_id, entity_id, turned_on, brightness_fraction, color_mode) VALUES (1, 2, 1, 0.5, 'brightness')",
     "INSERT INTO entity (id, home_assistant_entity_id) VALUES (6, 'fan.made_up')",
     "INSERT INTO house_scene_fan (house_scene_id, entity_id, turned_on, speed_fraction) VALUES (1, 6, 1, 0.5)",
-    "INSERT INTO house3d_model_library (id, name, imported_ms) VALUES (1, 'Made-up library', 1)",
+    "INSERT INTO house3d_model_library (id, name) VALUES (1, 'Made-up library')",
     "INSERT INTO house3d_model (id, house3d_model_library_id, library_model_id, name, width_m, depth_m, height_m) VALUES (1, 1, 'sofa', 'Sofa', 2, 1, 1)",
     f"INSERT INTO house3d_model_file (house3d_model_id, file_path, file_type, file_sha256) VALUES (1, 'sofa/sofa.obj', 'form', '{DIGEST}')",
 ]
@@ -75,7 +75,7 @@ CHANGE = "INSERT INTO config_change (config_act_id, table_name, row_key, change_
 VALUE = "INSERT INTO config_change_value VALUES "
 SOLVE = "INSERT INTO capture_device_location (capture_device_id, solved_ms"
 OUTING = "INSERT INTO robovac_outing (robovac_id, start_ms, end_ms, end_reason, started_by"
-STILL = "INSERT INTO robovac_standstill (robovac_id, robovac_outing_id, recorded_ms, standstill_type"
+STILL = "INSERT INTO robovac_standstill (robovac_id, robovac_outing_id, standstill_type"
 LINE_UP = "INSERT INTO robovac_map_placement (robovac_map_id, floor_id, placed_origin_x_m, placed_origin_y_m, placed_origin_z_m, placed_rotation_degrees, lined_up_by, placed_ms"
 WIFI = "INSERT INTO robovac_wifi_level (robovac_id, measured_ms, connection_state, robovac_standstill_id, robovac_map_id, map_x_m, map_y_m) VALUES (1, 1, 'connected', "
 PLAYER = "INSERT INTO entity_media_player (entity_id"
@@ -377,7 +377,7 @@ CASES = [
     ("presence_automation_entity_domain_words", "UPDATE presence_automation SET entity_id = 4, entity_domain = 'lock' WHERE id = 1"),
     ("presence_automation_scene_turns_on_alone", "UPDATE presence_automation SET entity_id = 3, entity_domain = 'scene' WHERE id = 1",
      "UPDATE presence_automation SET entity_action = 'turn_off' WHERE id = 1"),
-    ("guest_stay_notification_notification_type_words", GUEST_ROOM + "1, 2, 'arrival')", "INSERT INTO guest_stay_notification (guest_stay_room_id, notification_type, sent_ms) VALUES (1, 'stay_end', 5)"),
+    ("guest_stay_notification_notification_type_words", GUEST_ROOM + "1, 2, 'arrival')", "INSERT INTO guest_stay_notification (guest_stay_room_id, notification_type) VALUES (1, 'stay_end')"),
     ("entity_keeps_its_domain", "UPDATE entity SET home_assistant_entity_id = 'lock.other' WHERE id = 2"),
     ("entity_keeps_its_domain", "UPDATE entity SET home_assistant_entity_id = 'sensor.made_up' WHERE id = 5"),
     # The ingest rules.
@@ -436,7 +436,7 @@ CASES = [
     ("robovac_network_address_form", "UPDATE robovac SET network_address = 'user@robovac' WHERE id = 1"),
     ("robovac_entity_domain_words", "UPDATE robovac SET entity_domain = 'light' WHERE id = 1"),
     ("robovac_outing_line_up_check_words", OUTING + ", line_up_check) VALUES (1, 5, 6, 'idle', 'padspan', 'ok')"),
-    ("robovac_standstill_place_needs_map", STILL + ", map_x_m, map_y_m) VALUES (1, 1, 5, 'still', 1, 1)"),
+    ("robovac_standstill_place_needs_map", STILL + ", map_x_m, map_y_m) VALUES (1, 1, 'still', 1, 1)"),
     ("robovac_error_stop_outcome_words", "INSERT INTO robovac_error_stop (robovac_id, stopped_ms, outcome) VALUES (1, 5, 'going')"),
     ("robovac_wifi_level_access_point_bssid_form",
      "INSERT INTO robovac_wifi_level (robovac_id, measured_ms, connection_state, robovac_standstill_id, access_point_bssid) VALUES (1, 1, 'connected', 1, '5a:5a:5a:00:00:0f')"),
@@ -453,13 +453,12 @@ CASES = [
     ("accuracy_finding_answer_has_its_place", ANSWER + ", room_id, other_room_id) VALUES (1, 'built_wall', 'doorway', 1, 2)"),
     *[("accuracy_finding_answer_fits_the_question", ANSWER + f", receiver_id) VALUES (1, '{answer}', '{finding}', 1)") for answer, finding in (
         ("built_wall", "receiver_weak"), ("right", "receiver_weak"), ("built_wall", "receiver_misplaced"))],
-    ("robovac_standstill_place_complete", STILL + ", robovac_map_id, map_x_m) VALUES (1, 1, 5, 'still', 1, 1)"),
-    ("robovac_standstill_times_in_order", STILL + ", start_ms) VALUES (1, 1, 5, 'still', 6)"),
-    ("robovac_standstill_times_in_order", STILL + ", start_ms, end_ms) VALUES (1, 1, 5, 'still', 4, 3)"),
-    ("robovac_standstill_place_choice_needs_pause", STILL + ", place_choice_reason) VALUES (1, 1, 5, 'still', 'probe')"),
-    ("robovac_standstill_check_needs_no_outing", STILL + ", line_up_check) VALUES (1, 1, 5, 'still', 'fits')"),
-    ("robovac_standstill_alarm_and_dock", STILL + ", tag_fell_off_alarm) VALUES (1, 1, 5, 'still', 0)"),
-    ("robovac_standstill_no_outing_only_at_dock", STILL + ") VALUES (1, NULL, 5, 'still')"),
+    ("robovac_standstill_place_complete", STILL + ", robovac_map_id, map_x_m) VALUES (1, 1, 'still', 1, 1)"),
+    ("robovac_standstill_times_in_order", STILL + ", start_ms, end_ms) VALUES (1, 1, 'still', 4, 3)"),
+    ("robovac_standstill_place_choice_needs_pause", STILL + ", place_choice_reason) VALUES (1, 1, 'still', 'probe')"),
+    ("robovac_standstill_check_needs_no_outing", STILL + ", line_up_check) VALUES (1, 1, 'still', 'fits')"),
+    ("robovac_standstill_alarm_and_dock", STILL + ", tag_fell_off_alarm) VALUES (1, 1, 'still', 0)"),
+    ("robovac_standstill_no_outing_only_at_dock", STILL + ") VALUES (1, NULL, 'still')"),
     ("robovac_room_offset_offset_and_status", OFFSET + ", unlimited_offset_m, cell_disagreement_m) VALUES (1, 1, 1, 1, 1, 0.5, 'ready', 1, 1)"),
     ("robovac_room_offset_unlimited_offset_and_status", OFFSET + ", unlimited_offset_m) VALUES (1, 1, 1, 1, 1, 0.5, 'close', 1)"),
     ("robovac_room_offset_batch_standstills_digest_form", "UPDATE robovac_room_offset_batch SET standstills_digest = 'x' WHERE id = 1"),
