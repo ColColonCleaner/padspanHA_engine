@@ -19,7 +19,7 @@ def new_database(*, as_written: bool = False) -> sqlite3.Connection:
     """
     text = SCHEMA.read_text(encoding="utf-8")
     if not as_written:
-        text = re.sub(r"^(    (?:created|updated)(?:_ms|_by_author_id) +INTEGER NOT NULL)", r"\1 DEFAULT 1", text, flags=re.M)
+        text = re.sub(r"^(    (?:created|updated)(?:_ms|_by) +INTEGER NOT NULL)", r"\1 DEFAULT 1", text, flags=re.M)
         text += "INSERT INTO author (id, author_type, home_assistant_user_id, name) VALUES (1, 'person', 'made-up-user', 'Made-up person');"
     db = sqlite3.connect(":memory:", isolation_level=None)
     db.execute("PRAGMA foreign_keys = ON")

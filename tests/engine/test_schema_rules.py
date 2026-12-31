@@ -28,7 +28,7 @@ BASE = [
     "UPDATE device SET guest_tag = 1 WHERE id = 1",
     f"INSERT INTO identifier_address (id, address, first_heard_ms, last_heard_ms) VALUES (1, '5A:5A:5A:00:00:11', {T}, {T}), (2, '5A:5A:5A:00:00:12', {T}, {T})",
     "INSERT INTO receiver (id, feed_source_id) VALUES (1, 'made-up-1'), (2, 'made-up-2')",
-    "INSERT INTO house3d_piece (id, placed_floor_id, creation_method, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 'build', 1, 1, 0)",
+    "INSERT INTO furniture_piece (id, placed_floor_id, creation_method, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 'build', 1, 1, 0)",
     "INSERT INTO entity (id, home_assistant_entity_id) VALUES (1, 'media_player.made_up'), (2, 'light.made_up'), (3, 'scene.made_up'), (4, 'lock.made_up'), (5, 'person.made_up')",
     "INSERT INTO person (id, entity_id) VALUES (1, 5)",
     "INSERT INTO building_element (id, floor_id, list_position, name, building_element_type, bottom_z_m, top_z_m) VALUES (1, 1, 0, 'Wall', 'built_wall', NULL, NULL), (2, 1, 1, 'Door', 'door', NULL, 2.1), (3, 1, 2, 'Window', 'window', 0.9, 2.1)",
@@ -61,15 +61,15 @@ BASE = [
     "INSERT INTO light_group (id, name, light_day_curve_id) VALUES (1, 'Made-up group', 1)",
     "INSERT INTO light_wled_group (id, name) VALUES (1, 'Made-up group')",
     "INSERT INTO light_wled (id, mac_address, controlled_by) VALUES (1, '5A:5A:5A:00:00:21', 'wled_sync')",
-    "INSERT INTO flat_view_preset (id, name, list_position, theme_on, theme, lights_fitted_to_room, brightness_lines_shown, beacons_shown, marker_codes_hidden,"
+    "INSERT INTO viewer_preset (id, name, list_position, theme_on, theme, lights_fitted_to_room, brightness_lines_shown, beacons_shown, marker_codes_hidden,"
     " unchanged_lights_hidden, glow_on, glow_style, glow_reach_fraction, glow_edge_smoothness, glow_faintness_fraction) VALUES (1, 'Made-up preset', 0, 1, 'classic', 0, 0, 1, 0, 0, 1, 'halo', 0.5, -0.2, 0)",
     "INSERT INTO house_scene (id, name, list_position) VALUES (1, 'Made-up scene', 0)",
     "INSERT INTO house_scene_light (house_scene_id, entity_id, turned_on, brightness_fraction, color_mode) VALUES (1, 2, 1, 0.5, 'brightness')",
     "INSERT INTO entity (id, home_assistant_entity_id) VALUES (6, 'fan.made_up')",
     "INSERT INTO house_scene_fan (house_scene_id, entity_id, turned_on, speed_fraction) VALUES (1, 6, 1, 0.5)",
-    "INSERT INTO house3d_model_library (id, name) VALUES (1, 'Made-up library')",
-    "INSERT INTO house3d_model (id, house3d_model_library_id, library_model_id, name, width_m, depth_m, height_m) VALUES (1, 1, 'sofa', 'Sofa', 2, 1, 1)",
-    f"INSERT INTO house3d_model_file (house3d_model_id, file_path, file_type, file_sha256) VALUES (1, 'sofa/sofa.obj', 'form', '{DIGEST}')",
+    "INSERT INTO furniture_model_library (id, name) VALUES (1, 'Made-up library')",
+    "INSERT INTO furniture_model (id, furniture_model_library_id, library_model_id, name, width_m, depth_m, height_m) VALUES (1, 1, 'sofa', 'Sofa', 2, 1, 1)",
+    f"INSERT INTO furniture_model_file (furniture_model_id, file_path, file_type, file_sha256) VALUES (1, 'sofa/sofa.obj', 'form', '{DIGEST}')",
 ]
 CHANGE = "INSERT INTO config_change (config_act_id, table_name, row_key, change_type) VALUES "
 VALUE = "INSERT INTO config_change_value VALUES "
@@ -85,7 +85,7 @@ OFFSET = "INSERT INTO robovac_room_offset (robovac_room_offset_batch_id, room_id
 POINT = "INSERT INTO calibration_point (x_m, y_m, measured_ms, creation_method, "
 STAY = "INSERT INTO guest_stay (device_id, name, start_ms, end_ms, end_reason) VALUES "
 GUEST_ROOM = "INSERT INTO guest_stay_room (id, guest_stay_id, room_id, start_ms, end_ms, start_reason) VALUES (1, 1, 1, "
-RECIPE = "INSERT INTO house3d_recipe (recipe_type, width_m, depth_m, height_m"
+RECIPE = "INSERT INTO viewer_recipe (recipe_type, width_m, depth_m, height_m"
 RULE = "INSERT INTO presence_automation (device_id, trigger_event, entity_action, entity_id, entity_domain) VALUES "
 GROUP = "UPDATE light_group SET "
 CURVE = "UPDATE light_day_curve SET "
@@ -100,14 +100,14 @@ MEASURE = ("INSERT INTO floorplan_known_length (floorplan_id, measurement_number
            " second_point_x_fraction, second_point_y_fraction, distance_m) VALUES ")
 REAL = "UPDATE floorplan SET placement_is_provisional = 0 WHERE id = 1"
 NAMES = {"author": 255, "floor": 80, "room": 100, "floorplan": 120, "building_element": 200, "device": 48, "receiver": 120, "entity": 120,
-         "capture_session": 60, "subzone": 40, "house3d_piece": 60, "guest_stay": 60, "robovac": 40,
-         "robovac_segment": 100, "robovac_preset": 40, "light_group": 60, "light_day_curve": 60, "light_wled_group": 60, "flat_view_preset": 60,
-         "house3d_model_library": 120, "house3d_model": 200}
+         "capture_session": 60, "subzone": 40, "furniture_piece": 60, "guest_stay": 60, "robovac": 40,
+         "robovac_segment": 100, "robovac_preset": 40, "light_group": 60, "light_day_curve": 60, "light_wled_group": 60, "viewer_preset": 60,
+         "furniture_model_library": 120, "furniture_model": 200}
 
 # (the rule's or the trigger's name, the statements)
 CASES = [
     ("receiver_feed_source_id_limit", "UPDATE receiver SET feed_source_id = '' WHERE id = 1"),
-    ("house3d_model_library_model_id_limit", "UPDATE house3d_model SET library_model_id = '' WHERE id = 1"),
+    ("furniture_model_library_model_id_limit", "UPDATE furniture_model SET library_model_id = '' WHERE id = 1"),
     *[(f"{t}_name_limit", f"UPDATE {t} SET name = '{v}' WHERE id = 1") for t, n in NAMES.items() for v in ("", "a" * (n + 1))],
     # The history of the configuration.
     ("author_author_type_words", "INSERT INTO author (author_type) VALUES ('robot')"),
@@ -127,7 +127,7 @@ CASES = [
     ("room_top_above_bottom", "UPDATE room SET bottom_z_m = 0.3, top_z_m = 0.3 WHERE id = 1"),
     ("room_corner_wall_color_form", "INSERT INTO room_corner (room_id, outline_position, x_m, y_m, wall_color) VALUES (1, 0, 0, 0, '#5B6B7A')"),
     ("room_corner_outline_position_limit", "INSERT INTO room_corner (room_id, outline_position, x_m, y_m) VALUES (1, -1, 0, 0)"),
-    ("room_flat_view_color_form", "UPDATE room SET flat_view_color = 'red' WHERE id = 1"),
+    ("room_color_form", "UPDATE room SET color = 'red' WHERE id = 1"),
     ("floor_home_assistant_floor_id_limit", "UPDATE floor SET home_assistant_floor_id = '' WHERE id = 1"),
     ("room_home_assistant_area_id_limit", "UPDATE room SET home_assistant_area_id = '' WHERE id = 1"),
     ("room_enclosure_type_words", "UPDATE room SET enclosure_type = 'garage' WHERE id = 1"),
@@ -166,7 +166,7 @@ CASES = [
     ("floorplan_ai_suggestion_without_session_is_wrong", PROPOSAL + ", answer" + SEEN + "'door', 'right')"),
     ("floorplan_ai_suggestion_reference_fits_type", PROPOSAL + ", floorplan_ai_session_id" + SEEN + "'floor', 1)"),
     *[("floorplan_ai_suggestion_reference_fits_type", PROPOSAL + f", floorplan_ai_session_id, {link}" + SEEN + "'door', 1, 1)") for link in (
-        "floor_id", "room_id", "entity_id", "house3d_piece_id")],
+        "floor_id", "room_id", "entity_id", "furniture_piece_id")],
     *[("floorplan_ai_suggestion_proposal_fits_type", PROPOSAL + f", floorplan_ai_session_id{column}" + SEEN + f"'{kind}', 1{value})") for kind, column, value in (
         ("known_length", "", ""), ("light", "", ""), ("door", ", length_m", ", 2"), ("window", ", door_type", ", 'hinged'"), ("door", ", printed_room_name", ", 'Hall'"),
         ("door", ", railing_sides", ", 'both'"), ("door", ", light_fixture_type", ", 'pendant'"))],
@@ -194,14 +194,15 @@ CASES = [
     ("house_scene_light_entity_domain_words", "UPDATE house_scene_light SET entity_id = 4, entity_domain = 'lock'"),
     ("house_scene_fan_entity_domain_words", "UPDATE house_scene_fan SET entity_id = 4, entity_domain = 'lock'"),
     ("house_scene_fan_off_has_no_state", "UPDATE house_scene_fan SET turned_on = 0"),
-    *[("flat_view_preset_layout_complete", f"UPDATE flat_view_preset SET {facts}") for facts in ("floor_id = 1", "zoom = 1", "zoom = 1, floor_shift_pixels = 0")],
-    ("house3d_recipe_color_color_position_limit", "INSERT INTO house3d_recipe_color (house3d_recipe_id, color_position, color) VALUES (1, 6, '#5b6b7a')"),
-    ("house3d_recipe_color_color_form", "INSERT INTO house3d_recipe_color (house3d_recipe_id, color_position, color) VALUES (1, 0, 'red')"),
+    *[("viewer_preset_view_complete", f"UPDATE viewer_preset SET {facts}") for facts in ("floor_id = 1", "zoom = 1", "projection = 'perspective'", "camera_tilt_degrees = 90, zoom = 1")],
+    ("viewer_preset_projection_words", "UPDATE viewer_preset SET projection = 'isometric'"),
+    ("viewer_recipe_color_color_position_limit", "INSERT INTO viewer_recipe_color (viewer_recipe_id, color_position, color) VALUES (1, 6, '#5b6b7a')"),
+    ("viewer_recipe_color_color_form", "INSERT INTO viewer_recipe_color (viewer_recipe_id, color_position, color) VALUES (1, 0, 'red')"),
     # The building elements.
     ("building_element_door_inverted_needs_entity", "INSERT INTO building_element_door (building_element_id, state_entity_inverted) VALUES (2, 1)"),
-    ("building_element_window_inverted_needs_entity", "INSERT INTO building_element_window (building_element_id, lock_entity_id, state_entity_inverted) VALUES (3, 4, 1)"),
+    ("building_element_window_inverted_needs_entity", "INSERT INTO building_element_window (building_element_id, lock_id, state_entity_inverted) VALUES (3, 4, 1)"),
     ("building_element_window_has_an_entity", "INSERT INTO building_element_window (building_element_id) VALUES (3)"),
-    ("building_element_window_building_element_type_words", "INSERT INTO building_element_window (building_element_id, building_element_type, lock_entity_id) VALUES (2, 'door', 4)"),
+    ("building_element_window_building_element_type_words", "INSERT INTO building_element_window (building_element_id, building_element_type, lock_id) VALUES (2, 'door', 4)"),
     ("building_element_open_edge_building_element_type_words", "INSERT INTO building_element_open_edge (building_element_id, building_element_type, railing_type) VALUES (1, 'built_wall', 'glass')"),
     ("building_element_open_edge_railing_type_words", "INSERT INTO building_element_open_edge (building_element_id, railing_type) VALUES (1, 'wood')"),
     ("building_element_open_edge_is_empty", "UPDATE building_element SET building_element_type = 'open_edge', material = 'brick' WHERE id = 1"),
@@ -212,7 +213,7 @@ CASES = [
     ("building_element_point_opening_has_two_ends", "INSERT INTO building_element_point (building_element_id, building_element_type, line_position, x_m, y_m) VALUES (2, 'door', 2, 0, 0)"),
     ("building_element_point_opening_has_two_ends", "INSERT INTO building_element_point (building_element_id, building_element_type, line_position, x_m, y_m) VALUES (1, 'built_wall', 2, 0, 0)",
      "UPDATE building_element SET building_element_type = 'door', top_z_m = 2.1 WHERE id = 1"),
-    ("building_element_door_house3d_shown_state_words", "INSERT INTO building_element_door (building_element_id, house3d_shown_state) VALUES (2, 'shut')"),
+    ("building_element_door_shown_state_words", "INSERT INTO building_element_door (building_element_id, shown_state) VALUES (2, 'shut')"),
     ("building_element_window_has_bottom", "UPDATE building_element SET bottom_z_m = NULL WHERE id = 3"),
     ("building_element_bottom_needs_wall_or_window", "UPDATE building_element SET bottom_z_m = 0.9 WHERE id = 2"),
     *[("building_element_opening_has_top", f"UPDATE building_element SET top_z_m = NULL WHERE id = {number}") for number in (2, 3)],
@@ -228,8 +229,8 @@ CASES = [
     *[("device_place_complete", f"UPDATE device SET {place} WHERE id = 2") for place in ("placed_x_m = 1", "placed_floor_id = 1, placed_x_m = 1, placed_y_m = 1")],
     ("device_provisional_needs_place", "UPDATE device SET placed_z_is_provisional = 1 WHERE id = 2"),
     ("device_followed_is_not_ignored", "UPDATE device SET followed = 1, ignored = 1 WHERE id = 2"),
-    ("device_merged_into_another_one", "UPDATE device SET merged_into_device_id = 2 WHERE id = 2"),
-    *[("device_merged_holds_no_choice", f"UPDATE device SET {fact}, merged_into_device_id = 1 WHERE id = 2") for fact in (
+    ("device_merged_into_another_one", "UPDATE device SET merged_into = 2 WHERE id = 2"),
+    *[("device_merged_holds_no_choice", f"UPDATE device SET {fact}, merged_into = 1 WHERE id = 2") for fact in (
         "name = 'Keys'", "followed = 1", "ignored = 1", "stationary = 1", "guest_tag = 1", "switches_room_lights = 0", "alone_in_beacon_report = 1",
         "rssi_at_1m_dbm = -59", "expected_room_id = 1", "person_id = 1", "last_room_cleared_ms = 1", "phone_key_notice_dismissed = 1",
         "placed_floor_id = 1, placed_x_m = 1, placed_y_m = 1, placed_z_m = 1")],
@@ -254,7 +255,7 @@ CASES = [
     # The receivers, and the places and the levels.
     *[(f"{table}_placed_z_m_limit", f"UPDATE {table} SET placed_z_m = {v}, {others} WHERE id = 1") for table, others in (
         ("receiver", "placed_floor_id = 1, placed_x_m = 1, placed_y_m = 1"), ("device", "placed_floor_id = 1, placed_x_m = 1, placed_y_m = 1"), ("entity", "placed_floor_id = 1, placed_x_m = 1, placed_y_m = 1"),
-        ("house3d_piece", "placed_x_m = 1")) for v in (-101, 601)],
+        ("furniture_piece", "placed_x_m = 1")) for v in (-101, 601)],
     ("calibration_point_z_m_limit", "UPDATE calibration_point SET floor_id = 1, z_m = 601 WHERE id = 1"),
     *[("calibration_point_z_needs_floor", f"UPDATE calibration_point SET {fact} WHERE id = 1") for fact in ("z_m = 1", "floor_id = 1")],
     ("calibration_point_provisional_needs_z", "UPDATE calibration_point SET z_is_provisional = 1 WHERE id = 1"),
@@ -290,12 +291,12 @@ CASES = [
     ("light_room_rule_off_delay_s_limit", "UPDATE light_room_rule SET off_delay_s = 29"),
     ("light_room_rule_turns_on_when_words", "UPDATE light_room_rule SET turns_on_when = 'never'"),
     ("light_room_rule_illuminance_complete", "UPDATE light_room_rule SET turns_on_when = 'below_illuminance_limit'"),
-    ("light_room_rule_illuminance_complete", "UPDATE light_room_rule SET turns_on_when = 'below_illuminance_limit', light_sensor_entity_id = 2"),
-    ("light_room_rule_illuminance_complete", "UPDATE light_room_rule SET light_sensor_entity_id = 2, illuminance_limit_lux = 5"),
+    ("light_room_rule_illuminance_complete", "UPDATE light_room_rule SET turns_on_when = 'below_illuminance_limit', light_sensor_id = 2"),
+    ("light_room_rule_illuminance_complete", "UPDATE light_room_rule SET light_sensor_id = 2, illuminance_limit_lux = 5"),
     ("light_room_rule_quiet_hours_complete", "UPDATE light_room_rule SET quiet_hours_end_minute_of_day = 5"),
     ("light_room_rule_entity_entity_domain_words", "INSERT INTO light_room_rule_entity (room_id, entity_id, entity_domain) VALUES (1, 4, 'lock')"),
-    ("light_group_wall_control_entity_domain_words", GROUP + "wall_control_entity_id = 4, wall_control_entity_domain = 'lock'"),
-    ("light_group_wall_control_entity_complete", GROUP + "wall_control_entity_id = 2"),
+    ("light_group_wall_control_domain_words", GROUP + "wall_control_id = 4, wall_control_domain = 'lock'"),
+    ("light_group_wall_control_complete", GROUP + "wall_control_id = 2"),
     ("light_group_wall_control_off_needs_entity", GROUP + "off_action = 'wall_control_off'"),
     ("light_day_curve_brightness_in_order", CURVE + "night_brightness_fraction = 0.5, day_brightness_fraction = 0.4"),
     ("light_day_curve_color_in_order", CURVE + "sunrise_sunset_color_temperature_kelvin = 5000, midday_color_temperature_kelvin = 4000"),
@@ -311,7 +312,7 @@ CASES = [
     ("light_day_curve_end_limits_in_order",
      "INSERT INTO light_day_curve_end (light_day_curve_id, sun_event, earliest_minute_of_day, latest_minute_of_day) VALUES (1, 'sunrise', 500, 400)"),
     ("light_group_member_entity_domain_words", GROUP_MEMBER + ", entity_domain) VALUES (1, 4, 'bulb', 'lock')"),
-    ("light_group_member_wall_control_needs_role", GROUP_MEMBER + ", wall_control_entity_id) VALUES (1, 2, 'bulb', 2)"),
+    ("light_group_member_wall_control_needs_role", GROUP_MEMBER + ", wall_control_id) VALUES (1, 2, 'bulb', 2)"),
     *[(f"light_group_{timer}_{column}_limit", f"INSERT INTO light_group_{timer} (light_group_id, {column}) VALUES (1, {v})") for timer, column, v in (
         ("wake_up", "fade_s", 5401), ("wake_up", "color_temperature_kelvin", 1499), ("wake_up", "light_stays_s", 0), ("wake_up", "brightness_fraction", 0),
         ("bedtime", "fade_s", 7201))],
@@ -387,22 +388,22 @@ CASES = [
     ("relay_build_build_type_words", BUILD + ") VALUES (1, 2, 'Gate', 'gate')"),
     ("relay_build_part_part_type_words", BUILD + ") VALUES (1, 2, 'Gate', 'momentary_opener')", "INSERT INTO relay_build_part (relay_build_id, part_type, home_assistant_id) VALUES (1, 'relay', 'a')"),
     # The 3D house and the client.
-    ("house3d_piece_stair_goes_to_another_floor", "UPDATE house3d_piece SET stair_to_floor_id = 1 WHERE id = 1"),
-    *[(f"house3d_recipe_{size}_limit", RECIPE + f", device_id) VALUES ('x', {', '.join('0' if size == s else '1' for s in ('width_m', 'depth_m', 'height_m'))}, 1)")
+    ("furniture_piece_stair_goes_to_another_floor", "UPDATE furniture_piece SET stair_to_floor_id = 1 WHERE id = 1"),
+    *[(f"viewer_recipe_{size}_limit", RECIPE + f", device_id) VALUES ('x', {', '.join('0' if size == s else '1' for s in ('width_m', 'depth_m', 'height_m'))}, 1)")
       for size in ("width_m", "depth_m", "height_m")],
-    *[(f"house3d_model_{size}_limit", f"UPDATE house3d_model SET {size} = 0 WHERE id = 1") for size in ("width_m", "depth_m", "height_m")],
-    ("house3d_model_file_file_path_limit", "UPDATE house3d_model_file SET file_path = ''"),
-    ("house3d_model_file_file_type_words", "UPDATE house3d_model_file SET file_type = 'licence'"),
-    ("house3d_model_file_file_sha256_form", "UPDATE house3d_model_file SET file_sha256 = 'x'"),
-    ("house3d_recipe_shared_library_submission_id_limit", RECIPE + ", device_id, shared_library_submission_id) VALUES ('x', 1, 1, 1, 1, '')"),
-    ("house3d_recipe_height_or_stairs", "INSERT INTO house3d_recipe (recipe_type, width_m, depth_m, house3d_piece_id) VALUES ('sofa', 1, 1, 1)"),
-    ("house3d_recipe_height_or_stairs", "INSERT INTO house3d_recipe (recipe_type, width_m, depth_m, device_id) VALUES ('stairs', 1, 1, 1)"),
-    ("house3d_recipe_provisional_needs_height", "INSERT INTO house3d_recipe (recipe_type, width_m, depth_m, house3d_piece_id, height_is_provisional) VALUES ('stairs', 1, 1, 1, 1)"),
-    ("house3d_recipe_file_piece_complete", RECIPE + ", house3d_piece_id, file_piece_number) VALUES ('x', 1, 1, 1, 1, 1)"),
-    ("house3d_recipe_has_one_owner", RECIPE + ") VALUES ('x', 1, 1, 1)"),
-    ("house3d_recipe_has_one_owner", RECIPE + ", device_id, receiver_id) VALUES ('x', 1, 1, 1, 1, 1)"),
-    ("house3d_director_subject_references_one_thing", "INSERT INTO house3d_director_subject (list_position, person_id, device_id) VALUES (0, 1, 1)"),
-    ("house3d_director_subject_trigger_event_words", "INSERT INTO house3d_director_subject (list_position, person_id, trigger_event) VALUES (0, 1, 'departure')"),
+    *[(f"furniture_model_{size}_limit", f"UPDATE furniture_model SET {size} = 0 WHERE id = 1") for size in ("width_m", "depth_m", "height_m")],
+    ("furniture_model_file_file_path_limit", "UPDATE furniture_model_file SET file_path = ''"),
+    ("furniture_model_file_file_type_words", "UPDATE furniture_model_file SET file_type = 'licence'"),
+    ("furniture_model_file_file_sha256_form", "UPDATE furniture_model_file SET file_sha256 = 'x'"),
+    ("viewer_recipe_shared_library_submission_id_limit", RECIPE + ", device_id, shared_library_submission_id) VALUES ('x', 1, 1, 1, 1, '')"),
+    ("viewer_recipe_height_or_stairs", "INSERT INTO viewer_recipe (recipe_type, width_m, depth_m, furniture_piece_id) VALUES ('sofa', 1, 1, 1)"),
+    ("viewer_recipe_height_or_stairs", "INSERT INTO viewer_recipe (recipe_type, width_m, depth_m, device_id) VALUES ('stairs', 1, 1, 1)"),
+    ("viewer_recipe_provisional_needs_height", "INSERT INTO viewer_recipe (recipe_type, width_m, depth_m, furniture_piece_id, height_is_provisional) VALUES ('stairs', 1, 1, 1, 1)"),
+    ("viewer_recipe_file_piece_complete", RECIPE + ", furniture_piece_id, file_piece_number) VALUES ('x', 1, 1, 1, 1, 1)"),
+    ("viewer_recipe_has_one_owner", RECIPE + ") VALUES ('x', 1, 1, 1)"),
+    ("viewer_recipe_has_one_owner", RECIPE + ", device_id, receiver_id) VALUES ('x', 1, 1, 1, 1, 1)"),
+    ("viewer_director_subject_references_one_thing", "INSERT INTO viewer_director_subject (list_position, person_id, device_id) VALUES (0, 1, 1)"),
+    ("viewer_director_subject_trigger_event_words", "INSERT INTO viewer_director_subject (list_position, person_id, trigger_event) VALUES (0, 1, 'departure')"),
     *[("client_tip_tip_id_form", f"INSERT INTO client_tip (tip_id, dismissed) VALUES ('{v}', 1)") for v in ("", "Guest tags")],
     ("client_tip_states_something", "INSERT INTO client_tip (tip_id) VALUES ('guest_tags')"),
     ("client_tip_shown_complete", "INSERT INTO client_tip (tip_id, first_shown_ms) VALUES ('guest_tags', 5)"),
@@ -517,16 +518,16 @@ def test_each_json_text_is_in_the_list_of_the_scripts_head(house) -> None:
     assert found == {
         ("config_change", "row_key"), ("floorplan_ai_read", "ai_answer"), ("light_wled", "original_sync_settings"), ("light_wled_state", "saved_state"),
         ("light_wled_state", "led_setup"), ("robovac_map_read", "map_data"), ("capture_session", "solver_input"), ("capture_device", "solver_state"),
-        ("capture_input_change", "changed_solver_input"), ("house3d_recipe", "parameters"), ("house3d_recipe", "details")}
+        ("capture_input_change", "changed_solver_input"), ("viewer_recipe", "parameters"), ("viewer_recipe", "details")}
 
 
 def test_an_id_or_a_path_of_another_system_is_never_too_long(house) -> None:
     # A cut id is another id, and nothing proves how long one of them can be.
     house.execute("SAVEPOINT one_case")
     long = "a" * 5000
-    for table, column in (("house3d_model_file", "file_path"), ("house3d_model", "library_model_id"), ("receiver", "feed_source_id"), ("robovac_map", "maker_map_id"),
+    for table, column in (("furniture_model_file", "file_path"), ("furniture_model", "library_model_id"), ("receiver", "feed_source_id"), ("robovac_map", "maker_map_id"),
                           ("room", "home_assistant_area_id"), ("robovac_segment", "maker_segment_id")):
-        key = "house3d_model_id" if column == "file_path" else "id"
+        key = "furniture_model_id" if column == "file_path" else "id"
         house.execute(f"UPDATE {table} SET {column} = ? WHERE {key} = 1", (long,))
         assert house.execute(f"SELECT {column} FROM {table} WHERE {key} = 1").fetchone() == (long,)
     house.execute("ROLLBACK TO one_case")

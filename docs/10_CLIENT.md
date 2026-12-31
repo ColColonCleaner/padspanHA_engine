@@ -1,6 +1,6 @@
 # 10. The client
 
-The client is every screen of PadSpan HA. It takes a stream of changes and changes only what changed. It is written in TypeScript and Svelte 5, and it computes no place: the engine places, and the client draws.
+The client is the part of PadSpan HA that runs in the browser: all of its screens. The engine sends it a message each time a value changes, and the client then redraws the one element that shows this value. The engine computes the place of each device, and the client only draws it. It is written in TypeScript and Svelte 5.
 
 ## 10.1 The form
 
@@ -113,7 +113,7 @@ An error in one part shows at its place, with a button to try again, and the oth
 - **A step that needs an administrator says so before the work,** and not after it.
 - **A mode with fewer screens names the ones that it hides,** because a person takes a missing tab for a fault.
 
-## 10.5 Maps
+## 10.5 The viewer
 
 - **The client draws the place that the engine gives.** So each screen shows the same place.
 - **Two screens that draw one thing use one module for it.** With two modules, two correct changes of one attribute can undo each other.

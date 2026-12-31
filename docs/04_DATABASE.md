@@ -35,7 +35,9 @@ The other words:
 | **place** | Where a thing is in the house, in three dimensions: its x, its y and its z |
 | **placement** | The place, the size and the rotation of a floorplan or of a robovac's map in the house |
 | **position** | The number of a thing in an order, such as in a list. It is never where a thing is |
-| **flat view** | The house from above on a screen, with the marks of its things. The client computes it from the places |
+| **viewer** | The one picture of the house on a screen. A person moves its camera: straight above the house for the plan, at an angle, or into a room ([10.5 The viewer](./10_CLIENT.md#10.5%20The%20viewer)) |
+| **layer** | A group of things that the viewer draws or leaves out, such as the furniture or the floorplans |
+| **marker** | A flat sign that the viewer shows at the place of a thing |
 | **width, depth and height** | The size of a thing: its two sides seen from above, and how high it is |
 | **volume** | A floor, a room, a subzone or a building element: its outline or its line, with a bottom and a top |
 | **outline** | The closed line round a room or a subzone, as seen from above. A **corner** is a point of it. An outline with exactly two corners is a circle: its center, and a point on it |
@@ -67,11 +69,11 @@ The other words:
 | **segment** | An area of a robovac's map that the robovac cleans as one |
 | **group** | Several lights that work as one light |
 | **scene** | The states of lights and fans that a person saved under one name |
-| **preset** | Other things that a person saved under one name: rooms for a robovac to clean, or how the flat view looks |
+| **preset** | Other things that a person saved under one name: rooms for a robovac to clean, or how the viewer looks |
 | **strip** | A light that is a line of lights: a strip of LEDs or a string of bulbs |
-| **piece** | A piece of furniture, a set of stairs or a model that stands in the 3D house |
-| **recipe** | What the client needs to draw one thing in the 3D house: its type, its size and its colors |
-| **director** | The part of the 3D house that moves the camera by itself |
+| **piece** | A piece of furniture, a set of stairs or a model that stands in the house |
+| **recipe** | What the client needs to draw the form of one thing: its type, its size and its colors |
+| **director** | The part of the viewer that moves its camera by itself |
 | **automation** | An action that an event starts. A presence automation is PadSpan's own, and it is not in Home Assistant's list of automations |
 | **wall control** | A dimmer or a switch on the wall that feeds smart bulbs |
 | **power** | An electrical power in watts, or the transmit power of a sender in dBm. It is never the supply of a light |
@@ -115,11 +117,12 @@ The names follow five rules:
 - A column's name spells each word whole, and it ends with its unit where it has one, such as `_ms`, `_m` or `_dbm`.
 - `id` is the one key of a row, and no update changes it. `name` is a text for a person, and nothing uses it as a key.
 - An id of another system has that system's name in its column, such as `home_assistant_area_id`.
-- A name starts with `flat_view_` or `house3d_` only where the fact is about that picture. What a thing is, how large it is and where it is hold for the whole application.
+- **A foreign key says the relation, and not the table again.** `created_by` references an `author`, and its foreign key says so. A plain reference has the parent's name with `_id`, such as `room_id`.
+- A table starts with `viewer_` only where its facts are about the picture. What a thing is, how large it is and where it is hold for the whole application.
 
 ## 4.3 Places
 
-**The house has three dimensions, and so does each place.** It has one frame, in meters: an x, a y and a z that goes up. The z is 0 at the surface of the ground floor, unless a person gave that floor another one. Each thing has one place in the frame, stored one time. The solver, the calibration, the rules, the flat view and the 3D house all read that one. The flat view is the same house without its z, so no column holds a place for one view alone.
+**The house has three dimensions, and so does each place.** It has one frame, in meters: an x, a y and a z that goes up. The z is 0 at the surface of the ground floor, unless a person gave that floor another one. Each thing has one place in the frame, stored one time. The solver, the calibration, the rules and the viewer all read that one.
 
 Two kinds of place are stored where something measured them, and the engine computes the place in the house from them:
 
@@ -160,9 +163,9 @@ These rules hold for the places in the house:
 | Built walls, doors, windows, doorways and open edges | `building_element`, `building_element_point`, and one table for what a door, a window or an open edge alone has: `building_element_door`, `building_element_window`, `building_element_open_edge` |
 | Subzones | `subzone`, `subzone_corner` |
 | Receivers | `receiver` |
-| The one floor that the flat view shows, where a person chose one | A column of `floor` |
-| The 3D house | `house3d_piece`, `house3d_recipe` with `house3d_recipe_color`, and the three tables of the camera |
-| Imported furniture libraries | `house3d_model_library`, `house3d_model`, `house3d_model_rotation`, `house3d_model_file` |
+| The one floor that the viewer shows, where a person chose one | A column of `floor` |
+| The furniture, the form of each thing that has one, and what the director follows | `furniture_piece`, `viewer_recipe` with `viewer_recipe_color`, and the three tables of the camera |
+| Imported furniture libraries | `furniture_model_library`, `furniture_model`, `furniture_model_rotation`, `furniture_model_file` |
 
 - **A room in a file is an outline, and no room of the house.** `floorplan_file_room` holds the outline's name in the file and the room that it represents. A correction of a floorplan compares the two.
 - **The size of an image is at the image.** `floorplan_image` holds its width and its height in pixels, also where the file is missing. The floorplan holds the size of the area that the image shows in the house.
@@ -285,7 +288,7 @@ Each change of what a person or an AI set up is in one history. It holds the act
 - **The undo of one older act keeps later work.** The engine does not update a row that a later act updated in the same columns, and the screen lists it.
 - **The engine retires a new thing that a measured history references,** such as a room in which a device was. It does not delete it.
 - **A foreign key to a row that no undo creates again follows its own delete rule.** The engine clears it, or it does not create the row, or it refuses the undo.
-- **A row says by itself who created it and who updated it last.** Each table has `created_ms`, `created_by_author_id`, `updated_ms` and `updated_by_author_id`, so a reader needs no search in the history. Nine tables lack them: `author`, the three tables of the history, whose act says it, and the five tables with one row for each measurement or solve. The engine alone creates those five and updates none, each row has its time, and the columns would make `history_rssi_report` 60% larger.
+- **A row says by itself who created it and who updated it last.** Each table has `created_ms`, `created_by`, `updated_ms` and `updated_by`, so a reader needs no search in the history. Nine tables lack them: `author`, the three tables of the history, whose act says it, and the five tables with one row for each measurement or solve. The engine alone creates those five and updates none, each row has its time, and the columns would make `history_rssi_report` 60% larger.
 - **Some undos wait for another one.** The engine refuses to undo the first measurement of a floorplan while a later calibration point references the floorplan, because the point's meters rest on it. The screen lists what stands in the way.
 
 Each table is in one of three lists in part 1 of the script, and a test holds that:
@@ -302,9 +305,9 @@ The history can hold an e-mail address of a notification rule. So the support re
 
 A merge is one transaction, and a person chooses the thing that the engine keeps. What holds from now on goes to the kept thing. What was true at a time stays with the other one, and the engine keeps its row. So an undo of the merge separates the two again and loses nothing.
 
-- **Two devices:** the kept device gets the identifiers, the calibration points, the presence automations and the marks. It keeps its own name where it has one. The other row stays as a merged device: `device.merged_into_device_id` references the kept one, and the row holds nothing that a person set. No screen lists it. The engine refuses the merge of a device with a guest into another one, because a stay has no undo. The person then keeps that device, or ends the stay first. It also refuses the merge of the tags of two robovacs.
+- **Two devices:** the kept device gets the identifiers, the calibration points, the presence automations and the marks. It keeps its own name where it has one. The other row stays as a merged device: `device.merged_into` references the kept one, and the row holds nothing that a person set. No screen lists it. The engine refuses the merge of a device with a guest into another one, because a stay has no undo. The person then keeps that device, or ends the stay first. It also refuses the merge of the tags of two robovacs.
   - **The history, the captures and the ended stays** keep the merged device, because they were measured under it. A reader of a device's history takes the rows of both. Where both have a row at one time, the row of the kept device counts, so no device is in two rooms at one time.
-  - **What a device has one time,** such as its place, its form in the 3D house and its notification rule: the kept device gets it where it has none. It gets the rooms of a notification rule only with that rule, because a rule with no room watches each room.
+  - **What a device has one time,** such as its place, its form and its notification rule: the kept device gets it where it has none. It gets the rooms of a notification rule only with that rule, because a rule with no room watches each room.
   - **A phone key** goes to the kept device. No act records a key, so an undo leaves it there. The screen says so before the merge.
   - **The retention deletes a merged device** when the act of the merge is older than the limit of the acts and no row references the device.
 - **Two rooms:** the outline of the kept room goes round both, and the engine retires the other room. Three things happen to the rows that reference the retired one.
@@ -333,14 +336,14 @@ The database keeps the rules. It refuses a delete that would lose something, and
 
 | The delete | What the engine's code does first | What the foreign keys also delete |
 |---|---|---|
-| A device | It clears the device in its addresses, and keeps the addresses with their signal. It deletes each device that was merged into it, the notification rule, the phone keys, the presence automations, the form in the 3D house, the choice of a user on the Locate screen, the history and the automatic calibration points | The other identifiers, the guesses and the refusals |
+| A device | It clears the device in its addresses, and keeps the addresses with their signal. It deletes each device that was merged into it, the notification rule, the phone keys, the presence automations, its form in the viewer, the choice of a user on the Locate screen, the history and the automatic calibration points | The other identifiers, the guesses and the refusals |
 | A device that nobody identified | It clears the addresses and deletes the history. Its code names no table with a person's work | The same |
 | A measured floorplan | Nothing. Each thing on it keeps its place | The known lengths, what a file gave, and what an AI read. The engine keeps the image while an undo can need it |
 | A floorplan that nobody measured | It deletes each outline and each place that is on it and on no other one, because nobody measured them | The same |
 | An act that is older than the limit of the history | Nothing | Its changes with their values |
 | An address | It deletes the reports | What the address sent last, a guess and a question |
 | A room that no row references | It deletes the last test of the calibration where an answer references the room | The corners, and the offsets from a robovac |
-| A person | It deletes the line in the list of the camera | The person's figure in the 3D house. The devices stay, with no person |
+| A person | It deletes the line in the list of the camera | The person's figure. The devices stay, with no person |
 
 - **The engine deletes the history first, in small steps,** because one device can have some hundred thousand rows, and each other write would wait. The rest is one transaction. After a stop in the middle, the thing still exists.
 - **The screen lists what the engine will delete** before a person deletes a thing ([10.8 What a person must confirm](./10_CLIENT.md#10.8%20What%20a%20person%20must%20confirm)), and the engine creates a snapshot first.
@@ -352,8 +355,8 @@ A fact has a column, and a list has rows. The database then checks each value, a
 
 | The value | As a JSON text | As columns |
 |---|---|---|
-| A preset of the flat view | 490 bytes | 68 bytes |
-| A person's figure in the 3D house | 270 bytes | 98 bytes |
+| A preset of the viewer | 490 bytes | 68 bytes |
+| A person's figure | 270 bytes | 98 bytes |
 | A light in a scene | 84 bytes | 32 bytes |
 
 A column holds a JSON text only where somebody else owns the form of the value, each reader reads it whole, and no query reads inside. A test holds the list, so a new one needs a reason here:
@@ -364,7 +367,7 @@ A column holds a JSON text only where somebody else owns the form of the value, 
 | The map of a robovac | Valetudo owns the form. The engine reads the map whole, as it reads an image |
 | The answer of an AI | It is what the AI said. The engine creates the questions and the suggestions from it, and those have columns |
 | The solver's input and state in a capture | The form belongs to the version of the solver that wrote them. A replay needs the whole value |
-| The parameters of a 3D recipe, and the sheet that describes a piece | Each of the 40 types of a thing has other parameters, and the client's builders own them. The shared library owns the fields of the sheet. With one row for each parameter, they need 98 bytes in place of 41 |
+| The parameters of a recipe, and the sheet that describes a piece | Each of the 40 types of a thing has other parameters, and the client's builders own them. The shared library owns the fields of the sheet. With one row for each parameter, they need 98 bytes in place of 41 |
 | The key of a changed row in the history of the configuration | Each table has other key columns. One row for each part of a key needs 34 bytes in place of 8 |
 
 ### 4.6.1 A text for a person

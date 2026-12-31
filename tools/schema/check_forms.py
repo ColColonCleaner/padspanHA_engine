@@ -14,6 +14,7 @@ forms are:
     a comment for each column, with the meaning of NULL where a column can hold NULL. The heading of a group and
     the comment of the table can say it for several columns. Where a table rule makes columns NULL together, one says
     it for all of them
+    a comment for each rule and each key of a table, and for each index and each trigger
     a rule for each count, each share, each color and each type
     a REAL from 0 to 1 for each share, in a column that ends in `_fraction`, and no column with a percentage. A place on
     an image has no rule, because its heading says what it is
@@ -41,7 +42,7 @@ OLD_WORDS = "made|gone|links?|linked|removes|removed|(?<!to )remove"      # "to 
 # What the rule of a column with one of these endings holds.
 RULED_ENDINGS = {"_count": "CHECK", "_fraction": "BETWEEN 0", "_color": "GLOB '#"}
 # Who created a row and when, and who updated it last.
-WHO_AND_WHEN = ("created_ms", "created_by_author_id", "updated_ms", "updated_by_author_id")
+WHO_AND_WHEN = ("created_ms", "created_by", "updated_ms", "updated_by")
 HEAD_NAMES_THEM = "Four columns say it in each table"
 TABLES = "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
 
@@ -88,6 +89,8 @@ def _column_findings(db: sqlite3.Connection, table: str, above: str, body: str, 
             comment.append(line[2:].strip())
             continue
         said, comment = " ".join(comment), []
+        if not said and (rule := re.match(r"(?:CONSTRAINT (\w+)|(PRIMARY KEY|UNIQUE|FOREIGN KEY) (\(.*?\)))", line)):
+            found.append(f"no comment: {rule[1] or f'{table}: {rule[2]} {rule[3]}'}")
         match = re.match(r"([a-z]\w*)\s+(INTEGER|TEXT|REAL|BLOB|ANY)\b(.*)", line)
         if not match or match.group(1) not in info:
             continue
@@ -101,7 +104,7 @@ def _column_findings(db: sqlite3.Connection, table: str, above: str, body: str, 
             found.append(f"no comment: {table}.{name}")
         if "NULL" in said + group:
             says_null.add(name)
-        elif nullable and name != "drawn_on_floorplan_id":      # the head of the script says it for this column
+        elif nullable:
             silent.append(name)
         if not nullable and not generated and re.search(r"\bNULL: ", said):
             found.append(f"a meaning for NULL in a column that never holds it: {table}.{name}")
@@ -141,6 +144,7 @@ def findings(text: str) -> list[str]:
     tables = db.execute(TABLES).fetchall()
     found += [f"a table that the tool cannot read: {name}" for name, _sql in tables if name not in comments]
     found += _who_and_when_findings(db, text, [name for name, _sql in tables])
+    found += [f"no comment: {name}" for above, name in re.findall(r"^(.*)\nCREATE (?:UNIQUE )?(?:INDEX|TRIGGER) (\w+)", text, re.M) if not above.startswith("--")]
     known = {row[0] for row in db.execute("SELECT name FROM sqlite_master")}
     for name, sql in tables:
         columns = db.execute(f"PRAGMA table_xinfo({name})").fetchall()

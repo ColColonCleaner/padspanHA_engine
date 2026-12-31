@@ -16,7 +16,7 @@ from contextlib import contextmanager
 from schema_db import SCHEMA
 
 # Who updated a row last, and when. The act says both, so no change of the two is in the history.
-LAST_UPDATE = ("updated_ms", "updated_by_author_id")
+LAST_UPDATE = ("updated_ms", "updated_by")
 OTHER_ROW_IS_THERE = {"SQLITE_CONSTRAINT_UNIQUE", "SQLITE_CONSTRAINT_PRIMARYKEY", "SQLITE_CONSTRAINT_ROWID"}
 
 
@@ -88,9 +88,9 @@ def _stamp(db: sqlite3.Connection, table: str) -> None:
         return
     where = " AND ".join(f"{c} = NEW.{c}" for c in key)
     db.execute(f"CREATE TEMP TRIGGER last_update_{table} AFTER UPDATE ON main.{table}"
-               " WHEN NOT EXISTS (SELECT 1 FROM open_write WHERE author_id = NEW.updated_by_author_id AND now_ms = NEW.updated_ms) BEGIN"
+               " WHEN NOT EXISTS (SELECT 1 FROM open_write WHERE author_id = NEW.updated_by AND now_ms = NEW.updated_ms) BEGIN"
                " SELECT RAISE(ABORT, 'an update needs an author') WHERE NOT EXISTS (SELECT 1 FROM open_write);"
-               f" UPDATE {table} SET (updated_ms, updated_by_author_id) = (SELECT now_ms, author_id FROM open_write) WHERE {where}; END")
+               f" UPDATE {table} SET (updated_ms, updated_by) = (SELECT now_ms, author_id FROM open_write) WHERE {where}; END")
 
 
 @contextmanager
@@ -118,7 +118,7 @@ def write(db: sqlite3.Connection, *, author: int, now: int):
 def act(db: sqlite3.Connection, word: str, *, first: int | None = None, undoes: int | None = None, author: int = 1, now: int = 1):
     """One act in one transaction."""
     with _transaction(db):
-        number = db.execute("INSERT INTO config_act (first_config_act_id, undoes_config_act_id, act_type, author_id, acted_ms)"
+        number = db.execute("INSERT INTO config_act (first_act_id, undoes_act_id, act_type, author_id, acted_ms)"
                             " VALUES (?, ?, ?, ?, ?)", (first, undoes, word, author, now)).lastrowid
         db.execute("INSERT INTO open_write VALUES (?, ?, ?)", (author, now, number))
         yield number

@@ -27,7 +27,7 @@ DELETED = {
     ),
     "floorplan_file": "floorplan_file_omitted_part.floorplan_id floorplan_file_piece.floorplan_id floorplan_file_room.floorplan_id floorplan_file_wall_end.floorplan_id",
     "floorplan_file_room": "floorplan_file_room_corner.floorplan_id+file_room_number",
-    "floorplan_file_piece": "house3d_recipe.file_floorplan_id+file_piece_number",
+    "floorplan_file_piece": "viewer_recipe.file_floorplan_id+file_piece_number",
     "floorplan_ai_session": "floorplan_ai_question.floorplan_ai_session_id floorplan_ai_read.floorplan_ai_session_id",
     "floorplan_ai_question": "floorplan_ai_question_point.floorplan_ai_session_id+question_number",
     "floorplan_ai_suggestion": (
@@ -46,7 +46,7 @@ DELETED = {
     "identifier_address": "identifier_address_guess.identifier_address_id identifier_address_payload.identifier_address_id identifier_address_question.identifier_address_id",
     "identifier_ibeacon": "identifier_ibeacon_device.identifier_ibeacon_id",
     "receiver": "accuracy_finding_answer.receiver_id calibration_radio_receiver_line.receiver_id",
-    "person": "person_house3d_figure.person_id",
+    "person": "person_figure.person_id",
     "entity_light_strip": "entity_light_strip_point.entity_id",
     "house_scene": "house_scene_fan.house_scene_id house_scene_light.house_scene_id",
     "light_room_rule": "light_room_rule_entity.room_id",
@@ -71,10 +71,10 @@ DELETED = {
     "guest_stay": "guest_stay_earlier_total.guest_stay_id guest_stay_off_limits_room.guest_stay_id guest_stay_room.guest_stay_id",
     "guest_stay_room": "guest_stay_notification.guest_stay_room_id",
     "guest_stay_earlier_total": "guest_stay_earlier_total_room.guest_stay_id",
-    "house3d_model": "house3d_model_file.house3d_model_id house3d_model_rotation.house3d_model_id",
-    "house3d_piece": "house3d_recipe.house3d_piece_id",
-    "house3d_recipe": "house3d_recipe_color.house3d_recipe_id",
-    "house3d_director_subject": "house3d_director_subject_room.house3d_director_subject_id",
+    "furniture_model": "furniture_model_file.furniture_model_id furniture_model_rotation.furniture_model_id",
+    "furniture_piece": "viewer_recipe.furniture_piece_id",
+    "viewer_recipe": "viewer_recipe_color.viewer_recipe_id",
+    "viewer_director_subject": "viewer_director_subject_room.viewer_director_subject_id",
     "robovac": "robovac_error_stop.robovac_id robovac_preset.robovac_id robovac_tag_alarm.robovac_id robovac_wifi_level.robovac_id",
     "robovac_map": "robovac_map_read.robovac_map_id",
     "robovac_preset": "robovac_preset_room.robovac_preset_id+robovac_id",
@@ -85,7 +85,7 @@ DELETED = {
 
 # For each table: the foreign keys that a delete of its row clears. Each such row is true without the reference.
 CLEARED = {
-    "config_act": "config_act.first_config_act_id config_act.undoes_config_act_id floorplan_ai_session.first_config_act_id",
+    "config_act": "config_act.first_act_id config_act.undoes_act_id floorplan_ai_session.first_act_id",
     "room": "robovac_error_stop.room_id robovac_tag_alarm.room_id",
     "floorplan": "robovac_map.floorplan_id+floorplan_type",
     "floorplan_ai_session": "floorplan_ai_suggestion.floorplan_ai_session_id",
@@ -93,7 +93,7 @@ CLEARED = {
     "device": "calibration_sender.device_id capture_device.device_id guest_stay.device_id receiver.device_id",
     "entity": "floorplan_ai_suggestion.entity_id",
     "person": "device.person_id",
-    "house3d_piece": "floorplan_ai_suggestion.house3d_piece_id subzone.house3d_piece_id",
+    "furniture_piece": "floorplan_ai_suggestion.furniture_piece_id subzone.furniture_piece_id",
     "robovac_preset": "robovac_outing.robovac_preset_id",
 }
 

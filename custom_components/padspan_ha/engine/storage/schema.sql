@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 24. This one script creates each table, each index and each trigger.
+-- The PadSpan engine's database, schema version 25. This one script creates each table, each index and each trigger.
 --
 -- The parts of the script, in order:
 --    1. The authors, and the history of the configuration for each undo
@@ -18,7 +18,7 @@
 --   14. The subzones
 --   15. The guests
 --   16. The presence automations
---   17. The 3D house
+--   17. The furniture, and what the viewer shows
 --   18. The settings
 --   19. The robovacs
 --   20. The upgrade from the pre-engine version
@@ -46,10 +46,12 @@
 --     The other words:
 --       floorplan    an image of one floor
 --       place        where a thing is in the house, in three dimensions: its x, its y and its z
---       flat view    the house from above on a screen, with the markers of its things. The client computes it from the
---                    places
---       marker       what the flat view or a floorplan's image shows at the place of a thing. A `mark` is another thing: a
---                    fact that is 0 or 1
+--       viewer       the one picture of the house on a screen. One renderer draws one scene, and a person moves its camera:
+--                    straight above the house for the plan, at an angle, or into a room. The camera is orthographic, as in a
+--                    CAD program, or it has a perspective. No table and no column belongs to one of these views alone
+--       layer        a group of things that the viewer draws or leaves out, such as the furniture or the floorplans
+--       marker       a flat sign that the viewer or a floorplan's image shows at the place of a thing. A `mark` is another
+--                    thing: a fact that is 0 or 1
 --       position     the number of a thing in an order, such as in a list or along a line. It is never where a thing is
 --       placement    the place, the size and the rotation of a floorplan or of a robovac's map in the house
 --       width, depth and height   the size of a thing: its two sides seen from above, and how high it is
@@ -75,17 +77,17 @@
 --       segment      an area of a robovac's map that the robovac cleans as one
 --       group        several lights that work as one light, as in Home Assistant
 --       scene        the states of lights and fans that a person saved under one name (`house_scene`)
---       preset       other things that a person saved under one name: rooms to clean (`robovac_preset`), or how the flat
---                    view looks (`flat_view_preset`). Valetudo's word `preset`, for a setting such as the fan speed, stands
+--       preset       other things that a person saved under one name: rooms to clean (`robovac_preset`), or how the
+--                    viewer looks (`viewer_preset`). Valetudo's word `preset`, for a setting such as the fan speed, stands
 --                    nowhere here. The `preset_mode` of a fan is Home Assistant's own word
 --       automation   an action that an event starts. A `presence_automation` is PadSpan's own, and it is not in Home
 --                    Assistant's list of automations
 --       wall control a dimmer or a switch on the wall that feeds smart bulbs
 --       strip        a light that is a line of lights: a strip of LEDs or a string of bulbs (`entity_light_strip`)
---       piece        a piece of furniture, a set of stairs or a model that stands in the 3D house (`house3d_piece`)
---       recipe       what the client's builder needs to draw one thing in the 3D house: its type, its size and its colors
---                    (`house3d_recipe`)
---       director     the part of the 3D house that moves the camera by itself
+--       piece        a piece of furniture, a set of stairs or a model that stands in the house (`furniture_piece`)
+--       recipe       what the client's builder needs to draw the form of one thing: its type, its size and its colors
+--                    (`viewer_recipe`)
+--       director     the part of the viewer that moves its camera by itself
 --       power        an electrical power in watts, or the transmit power of a sender in dBm. It is never the supply of a
 --                    light
 --       tag          a device that moves with a person, a guest or a robovac
@@ -148,7 +150,11 @@
 --     It has 1 character or more, up to the limit of its table, and a thing that a person gave no name has NULL. A floor and
 --     a room always have a name. One that stands for a floor or an area of Home Assistant has the name from there, and a
 --     person changes it there. The row holds it for the time before Home Assistant answers and after it deleted the area.
---     A relation between two rows is a foreign key. No query matches two tables by a name.
+--     A relation between two rows is a foreign key. No query matches two tables by a name. A foreign key has the name of
+--     its parent with `_id`, such as `room_id`. Where the row has another relation to the parent, the name says that
+--     relation and not the table again, because the foreign key names the table: `created_by`, `merged_into`,
+--     `wall_control_id`. The table stays in the name where the relation alone would mislead, such as `tag_device_id`,
+--     because a tag id is something else in Home Assistant.
 --
 --   Home Assistant's entities.
 --     Each entity that PadSpan uses is a row of `entity`, and each other table references that row. When Home Assistant
@@ -161,10 +167,9 @@
 --   Places.
 --     The house has three dimensions and one frame, in meters: an x, a y and a z that goes up. The z is 0 at the surface of
 --     the ground floor, unless a person gave that floor another one. Each thing has one place in the frame, stored one
---     time, and each part of the application reads that one: the solver, the calibration, the rules, the flat view and the
---     3D house. The flat view is the same house without its z. No column holds a place for one view alone. The same holds
---     for what a thing is and how large it is, such as the type of a lamp. A name starts with `flat_view_` or `house3d_`
---     only where the fact is about that picture and not about the thing.
+--     time, and each part of the application reads that one: the solver, the calibration, the rules and the
+--     viewer. The same holds for what a thing is and how large it is, such as the type of a lamp. A table starts with
+--     `viewer_` only where its facts are about the picture and not about the thing.
 --     A point has all three numbers, or it has no place. A row that is a place itself, such as a calibration point, has
 --     `x_m`, `y_m` and `z_m`. A thing that has a place among its other facts has `placed_x_m`, `placed_y_m` and
 --     `placed_z_m`. Where nobody gave the height of a thing, the engine takes the usual one for its type and sets a mark
@@ -178,9 +183,14 @@
 --     When the bottom of a floor or of a room gets another z, the engine moves each thing on it by the same difference, in
 --     the same transaction. A thing that gets another floor moves by the difference of the two surfaces. When the top of a
 --     floor moves, a room with a top of its own keeps it.
---     The floor of a thing says to which storey a thing belongs, and so on which flat view it is and how many floors a
---     signal crosses. It is no second form of the z: a lamp under a gallery hangs higher than the gallery's surface and
---     belongs to the hall.
+--     These tables have a z that moves with its floor:
+--       room building_element subzone device receiver entity entity_light_strip_point furniture_piece calibration_point
+--       accuracy_finding_answer robovac_map_placement
+--     And these keep the z of their time, because they say what was true then:
+--       history_device_location capture_device_location capture_statement
+--     The floor of a thing says to which storey a thing belongs, and so with which storey the viewer draws it and how many
+--     floors a signal crosses. It is no second form of the z: a lamp under a gallery hangs higher than the gallery's surface
+--     and belongs to the hall.
 --     Two kinds of place are stored where something measured them, and the engine computes the house's place from them:
 --       - a place on an image, as a fraction of it: the two ends of a known length, what a file gave, what an AI proposed
 --       - a place on a robovac's own map, in meters from the map's origin (`map_x_m` and `map_y_m`): what the robovac
@@ -207,9 +217,9 @@
 --   Who created a row and when, and who updated it last.
 --     Four columns say it in each table, and their comment is here alone:
 --       created_ms            the time at which the row was created
---       created_by_author_id   the `author` that created it
+--       created_by   the `author` that created it
 --       updated_ms            the time of the last update of the row. Before the first one, it is the time of the create
---       updated_by_author_id   the `author` of that update, and before the first one the author of the create
+--       updated_by   the `author` of that update, and before the first one the author of the create
 --     So whoever looks at a row sees it at once. The history of part 1 says what an update changed. It holds the
 --     configuration alone, and the retention deletes its old acts.
 --     The four are facts of the row. A fact of the thing has a column of its own: the time of a measurement, and the way in
@@ -226,7 +236,8 @@
 --
 --   Descriptions.
 --     Each table and each column has a comment directly above it, except the four columns of who and when. It says what the
---     row and the column mean.
+--     row and the column mean. Each rule, each key of several columns, each index and each trigger has one too. It says
+--     why the rule holds, or what the index is for.
 --     A column that can be NULL says what NULL means. Where columns are NULL together, the first one of them or the
 --     group's line says it, such as the x of a place for its y.
 --
@@ -270,7 +281,7 @@
 --         map of a robovac in `robovac_map_read`
 --       - the solver's own input and state in `capture_session`, `capture_input_change` and `capture_device`. Their form
 --         belongs to the version of the solver that wrote them
---       - `parameters` and `details` in `house3d_recipe`. Each of the 40 types of a thing has other parameters, the client's
+--       - `parameters` and `details` in `viewer_recipe`. Each of the 40 types of a thing has other parameters, the client's
 --         builders own them, and the shared library owns the fields of the sheet
 --       - the key of a changed row in `config_change`, because each table has other key columns
 --     A switch is an INTEGER of 0 or 1.
@@ -345,7 +356,9 @@ CREATE TABLE author (
     -- The name of that user, as Home Assistant gives it. The engine updates it when the user gets another one, and keeps it
     -- when Home Assistant deletes the user. NULL: no user is known, or the user has no name.
     name                   TEXT CONSTRAINT author_name_limit CHECK (length(name) BETWEEN 1 AND 255),
+    -- Home Assistant gives the name of a user alone.
     CONSTRAINT author_name_needs_user CHECK (name IS NULL OR home_assistant_user_id IS NOT NULL),
+    -- No user stands behind the engine and the upgrade.
     CONSTRAINT author_engine_has_no_user CHECK (home_assistant_user_id IS NULL OR author_type NOT IN ('engine', 'upgrade'))
 ) STRICT;
 -- One row for each type with each user, and one row for each type with no user.
@@ -359,7 +372,7 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 -- in the tables below, from the columns that each table has. So this script holds none of them, and no path in the code can
 -- forget a change. A trigger also runs for a row that a foreign key deletes or updates. The triggers write into the open
 -- act: the engine opens one act for each command, and the whole command is one transaction. They record no change of
--- `updated_ms` and `updated_by_author_id`, because the act has both.
+-- `updated_ms` and `updated_by`, because the act has both.
 --
 -- How an undo works. It reads the changes of the act from the last to the first. It deletes each row that the act created,
 -- creates each row that the act deleted, and updates each other row to its values from before. It computes nothing. An undo
@@ -383,15 +396,15 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --     floorplan_file_room
 --     floorplan_file_room_corner floorplan_file_wall_end floorplan_file_piece building_element building_element_point
 --     building_element_door building_element_window building_element_open_edge device_notification_rule
---     device_notification_rule_room receiver person person_house3d_figure entity entity_media_player entity_media_source
+--     device_notification_rule_room receiver person person_figure entity entity_media_player entity_media_source
 --     entity_light_strip entity_light_strip_point entity_house_job house_scene
 --     house_scene_light house_scene_fan
 --     light_room_rule light_room_rule_entity light_day_curve light_day_curve_end light_group light_group_member
 --     light_group_wake_up light_group_wake_up_weekday light_group_bedtime
 --     light_group_bedtime_weekday light_wled_group light_wled relay_build relay_build_part subzone subzone_corner
---     presence_automation identifier_ingest_rule house3d_piece house3d_recipe house3d_recipe_color
---     house3d_director_subject
---     house3d_director_subject_room house3d_director_alarm flat_view_preset robovac_map_placement
+--     presence_automation identifier_ingest_rule furniture_piece viewer_recipe viewer_recipe_color
+--     viewer_director_subject
+--     viewer_director_subject_room viewer_director_alarm viewer_preset robovac_map_placement
 --     robovac_preset robovac_preset_room accuracy_finding_answer
 --
 --   recorded with an act: the engine creates and updates these rows by itself too, and that is no change of the
@@ -413,7 +426,7 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --     capture_device capture_device_address capture_rssi_report capture_device_location capture_input_change
 --     capture_statement accuracy_daily_statistic accuracy_occupancy_check guest_stay guest_stay_room
 --     guest_stay_earlier_total guest_stay_earlier_total_room guest_stay_off_limits_room guest_stay_notification
---     house3d_model_library house3d_model house3d_model_rotation house3d_model_file client_tip robovac_tag_alarm
+--     furniture_model_library furniture_model furniture_model_rotation furniture_model_file client_tip robovac_tag_alarm
 --     robovac_error_stop
 --     robovac_map_read robovac_outing robovac_outing_track robovac_outing_accuracy robovac_standstill robovac_wifi_level
 --     robovac_survey_spot robovac_room_offset_batch robovac_room_offset upgrade_store_file upgrade_note upgrade_key
@@ -422,25 +435,26 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 -- has no row.
 CREATE TABLE config_act (
     -- The key of the row. A later act has a higher one.
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The first act of the group that the act belongs to, such as the first save in a session of an AI. A person can undo
     -- the whole group at one time. NULL: the act is the first one of its group, or it belongs to no group.
-    first_config_act_id  INTEGER REFERENCES config_act (id) ON DELETE SET NULL,
+    first_act_id  INTEGER REFERENCES config_act (id) ON DELETE SET NULL,
     -- The act that this one undoes. For an undo to a point in time, the oldest act of those. NULL: the act is no undo, or
     -- the retention deleted that act.
-    undoes_config_act_id INTEGER REFERENCES config_act (id) ON DELETE SET NULL,
+    undoes_act_id INTEGER REFERENCES config_act (id) ON DELETE SET NULL,
     -- What the act did, such as 'floorplan_move'. It is the id of the sentence that a screen shows. A later version adds
     -- acts, so the list is open.
-    act_type             TEXT NOT NULL CONSTRAINT config_act_act_type_limit CHECK (length(act_type) BETWEEN 1 AND 60),
+    act_type      TEXT NOT NULL CONSTRAINT config_act_act_type_limit CHECK (length(act_type) BETWEEN 1 AND 60),
     -- Who did it. For a rule of the engine, such as the line-up of a robovac's new map, it is the engine. For an act of the
     -- pre-engine version, with its undo, it is the upgrade.
-    author_id            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    author_id     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- The time of the act.
-    acted_ms             INTEGER NOT NULL
+    acted_ms      INTEGER NOT NULL
 ) STRICT;
 -- The acts of a group, and the undo of an act.
-CREATE INDEX config_act_by_first_act ON config_act (first_config_act_id) WHERE first_config_act_id IS NOT NULL;
-CREATE INDEX config_act_by_undone_act ON config_act (undoes_config_act_id) WHERE undoes_config_act_id IS NOT NULL;
+CREATE INDEX config_act_by_first_act ON config_act (first_act_id) WHERE first_act_id IS NOT NULL;
+-- The acts that undid an act, so that a screen can say it beside the act.
+CREATE INDEX config_act_by_undone_act ON config_act (undoes_act_id) WHERE undoes_act_id IS NOT NULL;
 -- The retention deletes the acts before its limit.
 CREATE INDEX config_act_by_time ON config_act (acted_ms);
 
@@ -461,6 +475,7 @@ CREATE TABLE config_change (
 ) STRICT;
 -- The changes of an act, and the history of one thing.
 CREATE INDEX config_change_by_act ON config_change (config_act_id);
+-- The changes of one row, for the history of one thing.
 CREATE INDEX config_change_by_row ON config_change (table_name, row_key);
 
 -- One column of such a row: its value before the act and its value after it. Both are here, so an undo reads one row and
@@ -477,7 +492,9 @@ CREATE TABLE config_change_value (
     before_value     ANY,
     -- The value after the act. NULL: the column is NULL, or the act deleted the row.
     after_value      ANY,
+    -- A change has one row for each column.
     PRIMARY KEY (config_change_id, column_name),
+    -- A value that stayed the same has no row.
     CONSTRAINT config_change_value_states_a_change CHECK (before_value IS NOT after_value)
 ) STRICT, WITHOUT ROWID;
 
@@ -511,20 +528,21 @@ CREATE TABLE floor (
     -- ---- how the views draw the floor
     -- The color of the floor's outside walls. NULL: the default color.
     outside_wall_color      TEXT CONSTRAINT floor_outside_wall_color_form CHECK (outside_wall_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
-    -- 1: a person chose that the flat view shows this floor alone. One floor at most has it. No floor has it: the flat view
-    -- shows each one.
-    flat_view_shown_alone   INTEGER NOT NULL DEFAULT 0 CHECK (flat_view_shown_alone IN (0, 1)),
+    -- 1: a person chose that the viewer shows this floor alone. One floor at most has it. No floor has it: the viewer shows
+    -- each one.
+    shown_alone             INTEGER NOT NULL DEFAULT 0 CHECK (shown_alone IN (0, 1)),
     -- ---- the life of the row
     -- The time at which the engine retired the floor. NULL: the floor is in use.
     retired_ms              INTEGER,
     created_ms              INTEGER NOT NULL,
-    created_by_author_id    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms              INTEGER NOT NULL,
-    updated_by_author_id    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A storey ends above its own surface.
     CONSTRAINT floor_top_above_bottom CHECK (top_z_m > bottom_z_m)
 ) STRICT;
 -- One floor at most is shown alone.
-CREATE UNIQUE INDEX floor_flat_view_shown_alone ON floor (flat_view_shown_alone) WHERE flat_view_shown_alone = 1;
+CREATE UNIQUE INDEX floor_shown_alone ON floor (shown_alone) WHERE shown_alone = 1;
 -- One floor in use represents a floor of Home Assistant. Home Assistant computes the id from the name, so a new floor with
 -- the name of a deleted one gets its id, as at a room.
 CREATE UNIQUE INDEX floor_home_assistant_floor ON floor (home_assistant_floor_id) WHERE retired_ms IS NULL;
@@ -579,10 +597,10 @@ CREATE TABLE room (
     -- 'indoor', 'open' (a deck or a patio under the sky) or 'covered' (a roof over it and open sides), as a person set it.
     -- NULL: nobody set it, and the engine computes it at each read, from the name and from the rooms of the floor above.
     enclosure_type         TEXT CONSTRAINT room_enclosure_type_words CHECK (enclosure_type IN ('indoor', 'open', 'covered')),
-    -- ---- how the views draw the room
-    -- The color of the room on the flat view, which tells the rooms apart. NULL: the client computes one from the room's
-    -- `id`.
-    flat_view_color        TEXT CONSTRAINT room_flat_view_color_form CHECK (flat_view_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
+    -- ---- how the viewer draws the room
+    -- The color that tells the room apart from the others, in the layer of the room colors. NULL: the client computes one
+    -- from the room's `id`.
+    color                  TEXT CONSTRAINT room_color_form CHECK (color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
     -- The material of the room's floor, indoors and outdoors: 'wood', 'light_wood', 'tile', 'stone', 'carpet', 'concrete',
     -- 'pavers_2ft' for gray tiles of 2ft by 2ft, or a word of a later version of the client, as a person set it. NULL:
     -- nobody set it. The room then has the material that a robovac's newest map gives for its segment, or else the usual
@@ -597,11 +615,14 @@ CREATE TABLE room (
     -- retired it. The row keeps its outline, and a person can reactivate it or delete it. NULL: the room is in use.
     retired_ms             INTEGER,
     created_ms             INTEGER NOT NULL,
-    created_by_author_id   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by             INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms             INTEGER NOT NULL,
-    updated_by_author_id   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by             INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- Nobody can draw a room before it is on a floor.
     CONSTRAINT room_outline_needs_floor CHECK (outline_source IS NULL OR floor_id IS NOT NULL),
+    -- A person types a height above or below the storey, so a room with no floor has no z.
     CONSTRAINT room_z_needs_floor CHECK (floor_id IS NOT NULL OR (bottom_z_m IS NULL AND top_z_m IS NULL)),
+    -- The ceiling is above the floor.
     CONSTRAINT room_top_above_bottom CHECK (bottom_z_m IS NULL OR top_z_m IS NULL OR top_z_m > bottom_z_m)
 ) STRICT;
 -- No two rooms in the house have one name. Upper and lower case are different letters here. A retired room keeps its name
@@ -612,7 +633,9 @@ CREATE TABLE room (
 -- deleted one gets its id too, and it can be another place. So the engine creates a new room for it, and the screen offers
 -- the retired one. Neither an equal name nor an equal id decides, and a person does.
 CREATE UNIQUE INDEX room_name ON room (name) WHERE retired_ms IS NULL;
+-- One room in use represents an area of Home Assistant.
 CREATE UNIQUE INDEX room_home_assistant_area ON room (home_assistant_area_id) WHERE retired_ms IS NULL;
+-- One room in use represents a room of ESPresense.
 CREATE UNIQUE INDEX room_espresense_room ON room (espresense_room_id) WHERE retired_ms IS NULL;
 
 -- One corner of a room's outline. The corners in the order of `outline_position` are the outline in the house, and it
@@ -625,22 +648,22 @@ CREATE UNIQUE INDEX room_espresense_room ON room (espresense_room_id) WHERE reti
 -- keeps its id and its color.
 CREATE TABLE room_corner (
     -- The key of the row.
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The room.
-    room_id              INTEGER NOT NULL REFERENCES room (id) ON DELETE CASCADE,
+    room_id          INTEGER NOT NULL REFERENCES room (id) ON DELETE CASCADE,
     -- The position of the corner in the order round the outline, from 0.
-    outline_position     INTEGER NOT NULL CONSTRAINT room_corner_outline_position_limit CHECK (outline_position >= 0),
+    outline_position INTEGER NOT NULL CONSTRAINT room_corner_outline_position_limit CHECK (outline_position >= 0),
     -- The x of the corner's place in the house.
-    x_m                  REAL NOT NULL,
+    x_m              REAL NOT NULL,
     -- The y of the corner's place in the house.
-    y_m                  REAL NOT NULL,
+    y_m              REAL NOT NULL,
     -- The color of the face in the room of the wall that starts at this corner. On the point of a round room, it is the
     -- color of the whole round wall, and the center has none. NULL: `room.wall_color`.
-    wall_color           TEXT CONSTRAINT room_corner_wall_color_form CHECK (wall_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    wall_color       TEXT CONSTRAINT room_corner_wall_color_form CHECK (wall_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
+    created_ms       INTEGER NOT NULL,
+    created_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms       INTEGER NOT NULL,
+    updated_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 -- The corners of a room, in their order. No two corners have one position.
 CREATE UNIQUE INDEX room_corner_by_room ON room_corner (room_id, outline_position);
@@ -678,7 +701,7 @@ CREATE UNIQUE INDEX room_corner_by_room ON room_corner (room_id, outline_positio
 --   - After the delete of a measured floorplan, each thing keeps its place.
 --   - With a floorplan of a provisional placement, the engine deletes each outline and each place that is on it and on no
 --     other floorplan, because nobody measured them, and no row would then say so. It deletes a thing
---     that is nothing but its place whole: a building element, a subzone, a strip of lights and a piece of the 3D house. A
+--     that is nothing but its place whole: a building element, a subzone, a strip of lights and a piece of furniture. A
 --     receiver, a device and an entity keep their row and lose their place.
 -- Then the engine deletes the floorplan. The delete also deletes its parts: its known lengths, its file and what an AI read
 -- on it. The engine keeps its image while an undo can create the floorplan again.
@@ -732,11 +755,12 @@ CREATE TABLE floorplan (
     -- the suggestions of an AI. No thing in the house moves.
     floorplan_image_id       INTEGER NOT NULL UNIQUE REFERENCES floorplan_image (id) ON DELETE RESTRICT,
     created_ms               INTEGER NOT NULL,
-    created_by_author_id     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms               INTEGER NOT NULL,
-    updated_by_author_id     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- The parent key of `floorplan_file`.
     UNIQUE (id, floorplan_type),
+    -- A person can confirm a measured scale alone, and no guess.
     CONSTRAINT floorplan_confirmed_scale_is_measured CHECK (scale_confirmed = 0 OR placement_is_provisional = 0),
     -- The parent key of a known length, which needs a measured placement.
     UNIQUE (id, placement_is_provisional)
@@ -747,18 +771,18 @@ CREATE TABLE floorplan (
 -- references it, so that an undo finds the image. Then it deletes it.
 CREATE TABLE floorplan_image (
     -- The key of the row.
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The width of the image.
-    width_pixels         INTEGER NOT NULL CONSTRAINT floorplan_image_width_pixels_limit CHECK (width_pixels > 0),
+    width_pixels  INTEGER NOT NULL CONSTRAINT floorplan_image_width_pixels_limit CHECK (width_pixels > 0),
     -- The height of the image.
-    height_pixels        INTEGER NOT NULL CONSTRAINT floorplan_image_height_pixels_limit CHECK (height_pixels > 0),
+    height_pixels INTEGER NOT NULL CONSTRAINT floorplan_image_height_pixels_limit CHECK (height_pixels > 0),
     -- The image, as the bytes of a PNG file of 20MB at most. NULL: the upgrade found the size of the image and no file. The
     -- size gives the proportions of the floorplan, so the things on it keep their places.
-    image                BLOB CONSTRAINT floorplan_image_image_limit CHECK (length(image) BETWEEN 1 AND 20971520),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    image         BLOB CONSTRAINT floorplan_image_image_limit CHECK (length(image) BETWEEN 1 AND 20971520),
+    created_ms    INTEGER NOT NULL,
+    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms    INTEGER NOT NULL,
+    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
 -- A known length that a person or a tool marked between two points of the image. The size of the floorplan in the house
@@ -790,11 +814,14 @@ CREATE TABLE floorplan_known_length (
     -- room scan, `blank` for a blank floor and `ai` for a session of the AI, so the list is open.
     measured_by              TEXT NOT NULL DEFAULT 'person' CONSTRAINT floorplan_known_length_measured_by_limit CHECK (length(measured_by) BETWEEN 1 AND 40),
     created_ms               INTEGER NOT NULL,
-    created_by_author_id     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms               INTEGER NOT NULL,
-    updated_by_author_id     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The measurements of a floorplan have the numbers from 1.
     PRIMARY KEY (floorplan_id, measurement_number),
+    -- It holds the mark of the floorplan too, so a guessed placement never has a measurement.
     FOREIGN KEY (floorplan_id, placement_is_provisional) REFERENCES floorplan (id, placement_is_provisional) ON DELETE CASCADE,
+    -- A length between a point and the same point gives no scale.
     CONSTRAINT floorplan_known_length_has_two_points
         CHECK (first_point_x_fraction <> second_point_x_fraction OR first_point_y_fraction <> second_point_y_fraction)
 ) STRICT, WITHOUT ROWID;
@@ -811,25 +838,27 @@ CREATE TABLE floorplan_file (
     -- 1: the import cannot tell whether a room scan needs a rotation of 90 degrees.
     quarter_turn_uncertain INTEGER NOT NULL DEFAULT 0 CHECK (quarter_turn_uncertain IN (0, 1)),
     created_ms             INTEGER NOT NULL,
-    created_by_author_id   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by             INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms             INTEGER NOT NULL,
-    updated_by_author_id   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by             INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- It holds the type too, so only a floorplan from a file has such a row.
     FOREIGN KEY (floorplan_id, floorplan_type) REFERENCES floorplan (id, floorplan_type) ON DELETE CASCADE
 ) STRICT;
 
 -- The count of the parts of one type that the import omitted from the file. The floorplan's screen says it.
 CREATE TABLE floorplan_file_omitted_part (
     -- The floorplan from the file.
-    floorplan_id         INTEGER NOT NULL REFERENCES floorplan_file (floorplan_id) ON DELETE CASCADE,
+    floorplan_id INTEGER NOT NULL REFERENCES floorplan_file (floorplan_id) ON DELETE CASCADE,
     -- What the parts are. 'small_shape' and 'thin_shape': too small or too thin for a room. 'other_design': another design
     -- in the same file. 'extra_room': a room after the 60th. 'unreadable': a part with a fault.
-    part_type            TEXT NOT NULL CONSTRAINT floorplan_file_omitted_part_part_type_words CHECK (part_type IN ('device', 'furniture', 'annotation', 'small_shape', 'thin_shape', 'curve', 'other_design', 'extra_room', 'unreadable', 'other')),
+    part_type    TEXT NOT NULL CONSTRAINT floorplan_file_omitted_part_part_type_words CHECK (part_type IN ('device', 'furniture', 'annotation', 'small_shape', 'thin_shape', 'curve', 'other_design', 'extra_room', 'unreadable', 'other')),
     -- How many the import omitted.
-    part_count           INTEGER NOT NULL CONSTRAINT floorplan_file_omitted_part_part_count_limit CHECK (part_count >= 1),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    part_count   INTEGER NOT NULL CONSTRAINT floorplan_file_omitted_part_part_count_limit CHECK (part_count >= 1),
+    created_ms   INTEGER NOT NULL,
+    created_by   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms   INTEGER NOT NULL,
+    updated_by   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- One count for each type of part.
     PRIMARY KEY (floorplan_id, part_type)
 ) STRICT, WITHOUT ROWID;
 
@@ -837,38 +866,41 @@ CREATE TABLE floorplan_file_omitted_part (
 -- compares the room here with the outline of the room of the house that it represents.
 CREATE TABLE floorplan_file_room (
     -- The floorplan from the file.
-    floorplan_id         INTEGER NOT NULL REFERENCES floorplan_file (floorplan_id) ON DELETE CASCADE,
+    floorplan_id     INTEGER NOT NULL REFERENCES floorplan_file (floorplan_id) ON DELETE CASCADE,
     -- The number of the room in the file's order, from 0.
-    file_room_number     INTEGER NOT NULL CONSTRAINT floorplan_file_room_file_room_number_limit CHECK (file_room_number BETWEEN 0 AND 59),
+    file_room_number INTEGER NOT NULL CONSTRAINT floorplan_file_room_file_room_number_limit CHECK (file_room_number BETWEEN 0 AND 59),
     -- The name that the file gives the room. NULL: the file gives none.
-    file_room_name       TEXT CONSTRAINT floorplan_file_room_file_room_name_limit CHECK (length(file_room_name) BETWEEN 1 AND 200),
+    file_room_name   TEXT CONSTRAINT floorplan_file_room_file_room_name_limit CHECK (length(file_room_name) BETWEEN 1 AND 200),
     -- The room of the house that it represents, as a person assigned it. NULL: nobody did, and the engine computes at each
     -- read into which room the shape fits.
-    room_id              INTEGER REFERENCES room (id) ON DELETE RESTRICT,
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    room_id          INTEGER REFERENCES room (id) ON DELETE RESTRICT,
+    created_ms       INTEGER NOT NULL,
+    created_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms       INTEGER NOT NULL,
+    updated_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The rooms of a file have the numbers of their order in it.
     PRIMARY KEY (floorplan_id, file_room_number)
 ) STRICT, WITHOUT ROWID;
 
 -- One corner of the outline of a room that the file gave, on the floorplan's image.
 CREATE TABLE floorplan_file_room_corner (
     -- The floorplan from the file.
-    floorplan_id         INTEGER NOT NULL,
+    floorplan_id     INTEGER NOT NULL,
     -- The number of the room in the file.
-    file_room_number     INTEGER NOT NULL,
+    file_room_number INTEGER NOT NULL,
     -- The position of the corner in the order round the outline, from 0.
-    outline_position     INTEGER NOT NULL CONSTRAINT floorplan_file_room_corner_outline_position_limit CHECK (outline_position >= 0),
+    outline_position INTEGER NOT NULL CONSTRAINT floorplan_file_room_corner_outline_position_limit CHECK (outline_position >= 0),
     -- The x of the corner's place on the image.
-    x_fraction           REAL NOT NULL,
+    x_fraction       REAL NOT NULL,
     -- The y of the corner's place on the image.
-    y_fraction           REAL NOT NULL,
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    y_fraction       REAL NOT NULL,
+    created_ms       INTEGER NOT NULL,
+    created_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms       INTEGER NOT NULL,
+    updated_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A room of a file has one corner at each position.
     PRIMARY KEY (floorplan_id, file_room_number, outline_position),
+    -- The corner is a part of its room in the file.
     FOREIGN KEY (floorplan_id, file_room_number) REFERENCES floorplan_file_room (floorplan_id, file_room_number) ON DELETE CASCADE
 ) STRICT, WITHOUT ROWID;
 
@@ -876,39 +908,41 @@ CREATE TABLE floorplan_file_room_corner (
 -- 3000 walls at most, and so 6000 of these.
 CREATE TABLE floorplan_file_wall_end (
     -- The floorplan from the file.
-    floorplan_id         INTEGER NOT NULL REFERENCES floorplan_file (floorplan_id) ON DELETE CASCADE,
+    floorplan_id    INTEGER NOT NULL REFERENCES floorplan_file (floorplan_id) ON DELETE CASCADE,
     -- The number of the wall end in the file's order, from 0.
-    wall_end_number      INTEGER NOT NULL CONSTRAINT floorplan_file_wall_end_wall_end_number_limit CHECK (wall_end_number BETWEEN 0 AND 5999),
+    wall_end_number INTEGER NOT NULL CONSTRAINT floorplan_file_wall_end_wall_end_number_limit CHECK (wall_end_number BETWEEN 0 AND 5999),
     -- The x of the wall end's place on the image.
-    x_fraction           REAL NOT NULL,
+    x_fraction      REAL NOT NULL,
     -- The y of the wall end's place on the image.
-    y_fraction           REAL NOT NULL,
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    y_fraction      REAL NOT NULL,
+    created_ms      INTEGER NOT NULL,
+    created_by      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms      INTEGER NOT NULL,
+    updated_by      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The ends of a file's walls have the numbers of their order.
     PRIMARY KEY (floorplan_id, wall_end_number)
 ) STRICT, WITHOUT ROWID;
 
--- A piece of furniture that a room scan saw, before a person places it in the 3D house. Its form is its row of
--- `house3d_recipe`.
+-- A piece of furniture that a room scan saw, before a person places it in the house. Its form is its row of
+-- `viewer_recipe`.
 CREATE TABLE floorplan_file_piece (
     -- The floorplan from the file.
-    floorplan_id         INTEGER NOT NULL REFERENCES floorplan_file (floorplan_id) ON DELETE CASCADE,
+    floorplan_id      INTEGER NOT NULL REFERENCES floorplan_file (floorplan_id) ON DELETE CASCADE,
     -- The number of the piece in the file's order, from 0.
-    file_piece_number    INTEGER NOT NULL CONSTRAINT floorplan_file_piece_file_piece_number_limit CHECK (file_piece_number >= 0),
+    file_piece_number INTEGER NOT NULL CONSTRAINT floorplan_file_piece_file_piece_number_limit CHECK (file_piece_number >= 0),
     -- The name that the file gives the piece. NULL: the file gives none.
-    file_piece_name      TEXT CONSTRAINT floorplan_file_piece_file_piece_name_limit CHECK (length(file_piece_name) BETWEEN 1 AND 200),
+    file_piece_name   TEXT CONSTRAINT floorplan_file_piece_file_piece_name_limit CHECK (length(file_piece_name) BETWEEN 1 AND 200),
     -- The x of the piece's place on the image.
-    x_fraction           REAL NOT NULL,
+    x_fraction        REAL NOT NULL,
     -- The y of the piece's place on the image.
-    y_fraction           REAL NOT NULL,
+    y_fraction        REAL NOT NULL,
     -- The rotation of the piece.
-    rotation_degrees     REAL NOT NULL DEFAULT 0,
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    rotation_degrees  REAL NOT NULL DEFAULT 0,
+    created_ms        INTEGER NOT NULL,
+    created_by        INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms        INTEGER NOT NULL,
+    updated_by        INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The pieces of a file have the numbers of their order in it.
     PRIMARY KEY (floorplan_id, file_piece_number)
 ) STRICT, WITHOUT ROWID;
 
@@ -920,28 +954,31 @@ CREATE TABLE floorplan_file_piece (
 -- of the configuration, so a person can undo the whole session.
 CREATE TABLE floorplan_ai_session (
     -- The key of the row.
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
     -- What the AI looks for. 'scale': a printed measure. 'line_up': the places of several floorplans of one floor.
     -- 'rooms': the outlines of the rooms, with their doors and windows. 'stairs_and_lights': stairs and light symbols.
-    session_type         TEXT NOT NULL CONSTRAINT floorplan_ai_session_session_type_words CHECK (session_type IN ('scale', 'line_up', 'rooms', 'stairs_and_lights')),
+    session_type        TEXT NOT NULL CONSTRAINT floorplan_ai_session_session_type_words CHECK (session_type IN ('scale', 'line_up', 'rooms', 'stairs_and_lights')),
     -- The first act of the session in the history of the configuration. The undo of its group undoes the session. NULL: a
     -- person accepted nothing yet, or the retention deleted the act.
-    first_config_act_id  INTEGER REFERENCES config_act (id) ON DELETE SET NULL,
+    first_act_id        INTEGER REFERENCES config_act (id) ON DELETE SET NULL,
     -- 1: the session waits until a person measures the scale of its floorplan again.
-    waits_for_new_scale  INTEGER NOT NULL DEFAULT 0 CHECK (waits_for_new_scale IN (0, 1)),
+    waits_for_new_scale INTEGER NOT NULL DEFAULT 0 CHECK (waits_for_new_scale IN (0, 1)),
     -- The start of the session.
-    start_ms             INTEGER NOT NULL,
+    start_ms            INTEGER NOT NULL,
     -- The end of the session. NULL: it is open, and it waits for the AI or for a person.
-    end_ms               INTEGER,
+    end_ms              INTEGER,
     -- Why it ended. 'finished': a person answered each suggestion. 'closed': a person closed it before that. 'failed': the
     -- AI gave no answer that PadSpan can use. The history of the configuration says whether a person undid the session.
-    end_reason           TEXT CONSTRAINT floorplan_ai_session_end_reason_words CHECK (end_reason IN ('finished', 'closed', 'failed')),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    end_reason          TEXT CONSTRAINT floorplan_ai_session_end_reason_words CHECK (end_reason IN ('finished', 'closed', 'failed')),
+    created_ms          INTEGER NOT NULL,
+    created_by          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms          INTEGER NOT NULL,
+    updated_by          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A session that ended says why, and a running one has no reason.
     CONSTRAINT floorplan_ai_session_end_has_reason CHECK ((end_ms IS NULL) = (end_reason IS NULL)),
+    -- No session ends before its start.
     CONSTRAINT floorplan_ai_session_ends_after_its_start CHECK (end_ms IS NULL OR end_ms >= start_ms),
+    -- An ended session waits for nothing.
     CONSTRAINT floorplan_ai_session_wait_needs_open_session CHECK (waits_for_new_scale = 0 OR end_ms IS NULL)
 ) STRICT;
 
@@ -973,16 +1010,22 @@ CREATE TABLE floorplan_ai_question (
     -- 1: the two floorplans did not fit at the corners that the person gave, so the session asks for them again.
     corners_did_not_fit     INTEGER NOT NULL DEFAULT 0 CHECK (corners_did_not_fit IN (0, 1)),
     created_ms              INTEGER NOT NULL,
-    created_by_author_id    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms              INTEGER NOT NULL,
-    updated_by_author_id    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The questions of a session have the numbers from 1.
     PRIMARY KEY (floorplan_ai_session_id, question_number),
+    -- A question about equal corners names the other floorplan. A question about a printed length has its text and the
+    -- length that the AI read.
     CONSTRAINT floorplan_ai_question_facts_fit_type
         CHECK ((other_floorplan_id IS NOT NULL) = (question_type = 'same_corners') AND (printed_text IS NOT NULL) = (question_type = 'printed_length')
                AND (printed_text IS NULL) = (read_length_m IS NULL)),
+    -- Corners answer the question about equal corners alone. A person can skip each question.
     CONSTRAINT floorplan_ai_question_answer_fits_type
         CHECK (answer IS NULL OR answer = 'skipped' OR (answer = 'corners') = (question_type = 'same_corners')),
+    -- A typed length and the answer 'other_length' stand together.
     CONSTRAINT floorplan_ai_question_typed_length_needs_answer CHECK ((typed_length_m IS NOT NULL) = (ifnull(answer, '') = 'other_length')),
+    -- Only corners that a person gave can fail to fit.
     CONSTRAINT floorplan_ai_question_fit_needs_corners CHECK (corners_did_not_fit = 0 OR ifnull(answer, '') = 'corners')
 ) STRICT, WITHOUT ROWID;
 -- The questions about a floorplan, for its delete.
@@ -1002,10 +1045,12 @@ CREATE TABLE floorplan_ai_question_point (
     -- The y of the point.
     y_fraction              REAL NOT NULL,
     created_ms              INTEGER NOT NULL,
-    created_by_author_id    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms              INTEGER NOT NULL,
-    updated_by_author_id    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The points of a question have the numbers of their order.
     PRIMARY KEY (floorplan_ai_session_id, question_number, point_number),
+    -- The point is a part of its question.
     FOREIGN KEY (floorplan_ai_session_id, question_number) REFERENCES floorplan_ai_question (floorplan_ai_session_id, question_number) ON DELETE CASCADE
 ) STRICT, WITHOUT ROWID;
 
@@ -1029,10 +1074,12 @@ CREATE TABLE floorplan_ai_read (
     -- so the list is open. NULL: the AI gave one, or the read runs.
     failure_code            TEXT CONSTRAINT floorplan_ai_read_failure_code_limit CHECK (length(failure_code) BETWEEN 1 AND 40),
     created_ms              INTEGER NOT NULL,
-    created_by_author_id    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms              INTEGER NOT NULL,
-    updated_by_author_id    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The reads of a session have the numbers of their order.
     PRIMARY KEY (floorplan_ai_session_id, read_number),
+    -- A read that ended has the answer of the AI or a failure, and never both. A running one has neither.
     CONSTRAINT floorplan_ai_read_ends_with_answer_or_failure
         CHECK ((end_ms IS NOT NULL) = ((ai_answer IS NOT NULL) + (failure_code IS NOT NULL) = 1) AND (ai_answer IS NULL OR failure_code IS NULL))
 ) STRICT, WITHOUT ROWID;
@@ -1088,10 +1135,10 @@ CREATE TABLE floorplan_ai_suggestion (
     -- type.
     entity_id               INTEGER REFERENCES entity (id) ON DELETE SET NULL,
     -- The suggested stairs that a railing stands beside. It has no answer of its own while a person calls the stairs wrong.
-    -- NULL: the stairs were in the 3D house before, or the engine deleted that suggestion, or another type.
+    -- NULL: the stairs were in the house before, or the engine deleted that suggestion, or another type.
     stairs_suggestion_id    INTEGER REFERENCES floorplan_ai_suggestion (id) ON DELETE SET NULL,
-    -- The stairs in the 3D house, for stairs and for a railing. NULL: none are there yet, or another type.
-    house3d_piece_id        INTEGER REFERENCES house3d_piece (id) ON DELETE SET NULL,
+    -- The stairs in the house, for stairs and for a railing. NULL: none are there yet, or another type.
+    furniture_piece_id      INTEGER REFERENCES furniture_piece (id) ON DELETE SET NULL,
     -- ---- the person's answer
     -- 'new': the person accepted it as a new thing. 'change': the person accepted it for a thing that exists. 'right': the
     -- thing that exists is right already. 'wrong': the AI is wrong. 'later': the person decides later. 'no_room': a printed
@@ -1104,20 +1151,27 @@ CREATE TABLE floorplan_ai_suggestion (
     wrong_reason            TEXT CONSTRAINT floorplan_ai_suggestion_wrong_reason_words CHECK (wrong_reason IN ('wrong_place', 'nothing_there', 'already_there', 'wrong_type',
                                      'wrong_match', 'wrong_scale', 'wrong_floor', 'cannot_tell')),
     created_ms              INTEGER NOT NULL,
-    created_by_author_id    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms              INTEGER NOT NULL,
-    updated_by_author_id    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A screen names a suggestion by its number in the session.
     UNIQUE (floorplan_ai_session_id, suggestion_number),
+    -- A marker has both numbers, or the suggestion has no marker.
     CONSTRAINT floorplan_ai_suggestion_place_complete CHECK ((x_fraction IS NULL) = (y_fraction IS NULL)),
+    -- The engine keeps a suggestion longer than its session for one reason: a person called it wrong, and no session
+    -- proposes it again.
     CONSTRAINT floorplan_ai_suggestion_without_session_is_wrong CHECK (floorplan_ai_session_id IS NOT NULL OR ifnull(answer, '') = 'wrong'),
+    -- Each reference belongs to its own type of suggestion, such as a room to a proposed room.
     CONSTRAINT floorplan_ai_suggestion_reference_fits_type
         CHECK ((floor_id IS NOT NULL) = (suggestion_type = 'floor') AND (room_id IS NULL OR suggestion_type = 'room')
-               AND (entity_id IS NULL OR suggestion_type = 'light') AND (house3d_piece_id IS NULL OR suggestion_type IN ('stairs', 'railing'))
+               AND (entity_id IS NULL OR suggestion_type = 'light') AND (furniture_piece_id IS NULL OR suggestion_type IN ('stairs', 'railing'))
                AND (stairs_suggestion_id IS NULL OR suggestion_type = 'railing')),
+    -- Each proposed fact belongs to its own type of suggestion, such as a length to a known length.
     CONSTRAINT floorplan_ai_suggestion_proposal_fits_type
         CHECK ((length_m IS NOT NULL) = (suggestion_type = 'known_length') AND (printed_room_name IS NULL OR suggestion_type = 'room')
                AND (door_type IS NULL OR suggestion_type = 'door') AND (railing_sides IS NULL OR suggestion_type = 'railing')
                AND (light_fixture_type IS NOT NULL) = (suggestion_type = 'light')),
+    -- Only a wrong suggestion has a reason.
     CONSTRAINT floorplan_ai_suggestion_reason_needs_wrong CHECK (wrong_reason IS NULL OR ifnull(answer, '') = 'wrong'),
     -- The parent key of the two tables for one type.
     UNIQUE (id, suggestion_type)
@@ -1136,9 +1190,10 @@ CREATE TABLE floorplan_ai_suggestion_point (
     -- The y of the point.
     y_fraction                 REAL NOT NULL,
     created_ms                 INTEGER NOT NULL,
-    created_by_author_id       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                 INTEGER NOT NULL,
-    updated_by_author_id       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A suggestion has one point at each position.
     PRIMARY KEY (floorplan_ai_suggestion_id, line_position)
 ) STRICT, WITHOUT ROWID;
 
@@ -1162,9 +1217,10 @@ CREATE TABLE floorplan_ai_suggestion_placement (
     -- The shear.
     placed_shear_degrees       REAL NOT NULL,
     created_ms                 INTEGER NOT NULL,
-    created_by_author_id       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                 INTEGER NOT NULL,
-    updated_by_author_id       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- It holds the type too, so only a proposed placement has such a row.
     FOREIGN KEY (floorplan_ai_suggestion_id, suggestion_type) REFERENCES floorplan_ai_suggestion (id, suggestion_type) ON DELETE CASCADE
 ) STRICT;
 
@@ -1186,9 +1242,10 @@ CREATE TABLE floorplan_ai_suggestion_stairs (
     -- The way in which the stairs go from this floor. NULL: the image does not say it.
     direction                  TEXT CONSTRAINT floorplan_ai_suggestion_stairs_direction_words CHECK (direction IN ('up', 'down')),
     created_ms                 INTEGER NOT NULL,
-    created_by_author_id       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                 INTEGER NOT NULL,
-    updated_by_author_id       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- It holds the type too, so only proposed stairs have such a row.
     FOREIGN KEY (floorplan_ai_suggestion_id, suggestion_type) REFERENCES floorplan_ai_suggestion (id, suggestion_type) ON DELETE CASCADE
 ) STRICT;
 
@@ -1196,8 +1253,7 @@ CREATE TABLE floorplan_ai_suggestion_stairs (
 
 -- A building element: a built wall, a door, a window, a doorway or an open edge. It is an upright surface in the house: its
 -- line as seen from above, from its bottom to its top. So a window begins at its sill, and nothing of it is on the floor. A
--- person draws an element in one of two places. The mapping page draws what weakens a radio signal, and the 3D house draws
--- its doors and windows. One door is one row in both. This table holds what each type has. What one type alone has is in
+-- person draws each one in the viewer. This table holds what each type has. What one type alone has is in
 -- `building_element_door`, `building_element_window` or `building_element_open_edge`. The solver
 -- computes a weaker signal for each building element that the straight way from the device to the receiver goes through, and
 -- not for one that it passes above or below. A building element is not a wall of a room: a person draws it apart from the
@@ -1228,7 +1284,7 @@ CREATE TABLE building_element (
     -- or nothing stands there.
     material                TEXT CONSTRAINT building_element_material_form CHECK (length(material) BETWEEN 1 AND 24 AND material GLOB '[a-z]*' AND material NOT GLOB '*[^a-z_]*'),
     -- How much weaker a signal is after it crossed the building element. It is 0 for an open edge. A doorway, and a door or
-    -- a window that a person drew in the 3D house, have 0 until a person gives a value.
+    -- a window that a person drew for its look alone, have 0 until a person gives a value.
     attenuation_db          REAL NOT NULL DEFAULT 0 CONSTRAINT building_element_attenuation_db_limit CHECK (attenuation_db BETWEEN 0 AND 30),
     -- ---- the bottom and the top
     -- The z of the bottom, for a window's sill or for a built wall that does not start at the floor. NULL: the surface of
@@ -1242,15 +1298,22 @@ CREATE TABLE building_element (
     -- 1: nobody gave the height of the opening, and the engine took the usual one.
     top_z_is_provisional    INTEGER NOT NULL DEFAULT 0 CHECK (top_z_is_provisional IN (0, 1)),
     created_ms              INTEGER NOT NULL,
-    created_by_author_id    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms              INTEGER NOT NULL,
-    updated_by_author_id    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- Nothing stands at an open edge, so it has no material and weakens no signal.
     CONSTRAINT building_element_open_edge_is_empty CHECK (building_element_type <> 'open_edge' OR (material IS NULL AND attenuation_db = 0)),
+    -- A window has a sill. Where nobody gave its height, the engine took the usual one.
     CONSTRAINT building_element_window_has_bottom CHECK (building_element_type <> 'window' OR bottom_z_m IS NOT NULL),
+    -- A door, a doorway and an open edge start at the floor.
     CONSTRAINT building_element_bottom_needs_wall_or_window CHECK (bottom_z_m IS NULL OR building_element_type IN ('built_wall', 'window')),
+    -- A door, a window and a doorway end below the ceiling, so each one has a top.
     CONSTRAINT building_element_opening_has_top CHECK (building_element_type IN ('built_wall', 'open_edge') OR top_z_m IS NOT NULL),
+    -- Nothing stands at an open edge, so it has no top.
     CONSTRAINT building_element_open_edge_has_no_top CHECK (building_element_type <> 'open_edge' OR top_z_m IS NULL),
+    -- The top is above the bottom.
     CONSTRAINT building_element_top_above_bottom CHECK (bottom_z_m IS NULL OR top_z_m IS NULL OR top_z_m > bottom_z_m),
+    -- A mark for a usual height needs the z that the engine computed from it.
     CONSTRAINT building_element_provisional_needs_z
         CHECK ((bottom_z_is_provisional = 0 OR bottom_z_m IS NOT NULL) AND (top_z_is_provisional = 0 OR top_z_m IS NOT NULL)),
     -- The parent key of the points and of the three tables for one type.
@@ -1274,21 +1337,23 @@ CREATE TABLE building_element_point (
     -- The y of the point's place in the house.
     y_m                   REAL NOT NULL,
     created_ms            INTEGER NOT NULL,
-    created_by_author_id  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms            INTEGER NOT NULL,
-    updated_by_author_id  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- It holds the type too, and it follows a change of the type.
     FOREIGN KEY (building_element_id, building_element_type) REFERENCES building_element (id, building_element_type) ON DELETE CASCADE ON UPDATE CASCADE,
+    -- A built wall alone can have a corner in its line. Each other element has its two ends.
     CONSTRAINT building_element_point_opening_has_two_ends CHECK (building_element_type = 'built_wall' OR line_position <= 1)
 ) STRICT;
 -- The points of a building element, in their order. No two points have one position.
 CREATE UNIQUE INDEX building_element_point_by_element ON building_element_point (building_element_id, line_position);
 
 -- What holds for a door alone: its entities, its style, and how it opens. A door with no row: nobody set such a fact. NULL
--- in a column of the style: the 3D house guesses that fact. Before a door becomes another type of element, the engine
+-- in a column of the style: the viewer guesses that fact. Before a door becomes another type of element, the engine
 -- deletes the row. A door that stands open and has an entity is still a door, and no doorway.
 --
 -- 'In' is the side of the door with an indoor room. Where each side has one, or neither side has, it is the right side of
--- the line on the flat view, from its first point to its second one. 'Left' and 'right' count for a person who stands on
+-- the line as seen from above, from its first point to its second one. 'Left' and 'right' count for a person who stands on
 -- the other side and looks in.
 CREATE TABLE building_element_door (
     -- The door.
@@ -1296,17 +1361,17 @@ CREATE TABLE building_element_door (
     -- The type of that building element. The one value refuses a row for a building element of another type.
     building_element_type TEXT NOT NULL DEFAULT 'door' CONSTRAINT building_element_door_building_element_type_words CHECK (building_element_type IN ('door')),
     -- ---- the entities of the door
-    -- The entity that says whether the door is open, such as a contact sensor or a cover. The solver and the 3D house both
+    -- The entity that says whether the door is open, such as a contact sensor or a cover. The solver and the viewer both
     -- follow it. NULL: none.
     state_entity_id       INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
     -- 1: that entity reads the other way round, so its state for open means that the door is closed.
     state_entity_inverted INTEGER NOT NULL DEFAULT 0 CHECK (state_entity_inverted IN (0, 1)),
     -- The entity that opens the door, such as the cover of a garage door. The room's controls treat it as an opener, as
     -- they do an entity with `entity.opens_a_door`. NULL: none.
-    opener_entity_id      INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
+    opener_id             INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
     -- The entity of the lock. NULL: none.
-    lock_entity_id        INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
-    -- ---- the style, which the 3D house draws. NULL in a column: the 3D house guesses that fact.
+    lock_id               INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
+    -- ---- the style, which the viewer draws. NULL in a column: the viewer guesses that fact.
     -- What type of door it is.
     door_type             TEXT CONSTRAINT building_element_door_door_type_words CHECK (door_type IN ('hinged', 'double', 'sliding', 'barn', 'pocket', 'bifold', 'overhead', 'rollup', 'tiltup', 'gate')),
     -- The side of the door that has the hinges.
@@ -1323,13 +1388,15 @@ CREATE TABLE building_element_door (
     glazed                INTEGER CHECK (glazed IN (0, 1)),
     -- The color of the door.
     color                 TEXT CONSTRAINT building_element_door_color_form CHECK (color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
-    -- How the 3D house shows a door with no entity for its state.
-    house3d_shown_state   TEXT CONSTRAINT building_element_door_house3d_shown_state_words CHECK (house3d_shown_state IN ('open', 'ajar', 'closed')),
+    -- How the viewer shows a door with no entity for its state.
+    shown_state           TEXT CONSTRAINT building_element_door_shown_state_words CHECK (shown_state IN ('open', 'ajar', 'closed')),
     created_ms            INTEGER NOT NULL,
-    created_by_author_id  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms            INTEGER NOT NULL,
-    updated_by_author_id  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The mark turns the state of an entity round, so it needs the entity.
     CONSTRAINT building_element_door_inverted_needs_entity CHECK (state_entity_inverted = 0 OR state_entity_id IS NOT NULL),
+    -- It holds the type too, so only a door has such a row.
     FOREIGN KEY (building_element_id, building_element_type) REFERENCES building_element (id, building_element_type) ON DELETE CASCADE
 ) STRICT;
 
@@ -1341,22 +1408,25 @@ CREATE TABLE building_element_window (
     -- The type of that building element. The one value refuses a row for a building element of another type.
     building_element_type TEXT NOT NULL DEFAULT 'window' CONSTRAINT building_element_window_building_element_type_words CHECK (building_element_type IN ('window')),
     -- ---- the entities of the window
-    -- The entity that says whether the window is open, such as a contact sensor or a cover. The solver and the 3D house both
+    -- The entity that says whether the window is open, such as a contact sensor or a cover. The solver and the viewer both
     -- follow it. NULL: none.
     state_entity_id       INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
     -- 1: that entity reads the other way round, so its state for open means that the window is closed.
     state_entity_inverted INTEGER NOT NULL DEFAULT 0 CHECK (state_entity_inverted IN (0, 1)),
     -- The entity that opens the window, such as the cover of a roof window. The room's controls treat it as an opener, as
     -- they do an entity with `entity.opens_a_door`. NULL: none.
-    opener_entity_id      INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
+    opener_id             INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
     -- The entity of the lock. NULL: none.
-    lock_entity_id        INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
+    lock_id               INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
     created_ms            INTEGER NOT NULL,
-    created_by_author_id  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms            INTEGER NOT NULL,
-    updated_by_author_id  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    CONSTRAINT building_element_window_has_an_entity CHECK (state_entity_id IS NOT NULL OR opener_entity_id IS NOT NULL OR lock_entity_id IS NOT NULL),
+    updated_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A window with no entity needs no row.
+    CONSTRAINT building_element_window_has_an_entity CHECK (state_entity_id IS NOT NULL OR opener_id IS NOT NULL OR lock_id IS NOT NULL),
+    -- The mark turns the state of an entity round, so it needs the entity.
     CONSTRAINT building_element_window_inverted_needs_entity CHECK (state_entity_inverted = 0 OR state_entity_id IS NOT NULL),
+    -- It holds the type too, so only a window has such a row.
     FOREIGN KEY (building_element_id, building_element_type) REFERENCES building_element (id, building_element_type) ON DELETE CASCADE
 ) STRICT;
 
@@ -1369,9 +1439,10 @@ CREATE TABLE building_element_open_edge (
     -- The railing on it.
     railing_type          TEXT NOT NULL CONSTRAINT building_element_open_edge_railing_type_words CHECK (railing_type IN ('glass', 'none')),
     created_ms            INTEGER NOT NULL,
-    created_by_author_id  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms            INTEGER NOT NULL,
-    updated_by_author_id  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- It holds the type too, so only an open edge has such a row.
     FOREIGN KEY (building_element_id, building_element_type) REFERENCES building_element (id, building_element_type) ON DELETE CASCADE
 ) STRICT;
 
@@ -1396,7 +1467,7 @@ CREATE TABLE building_element_open_edge (
 --     when the act of the merge is older than the limit of the acts and no row references the device any more.
 --   - A person deletes a device. The screen lists what the engine will delete, and the engine creates a copy of the
 --     database. Then the engine deletes the notification rule, the phone keys, the presence automations, the recipe, the
---     history and the line in the list of the 3D camera. It deletes the automatic calibration points of the device, because
+--     history and the line in the list of the director. It deletes the automatic calibration points of the device, because
 --     they are its own measurement of a stationary beacon. It also deletes each device that was merged into this one.
 -- Each of the two refuses the device of a running stay and the tag of a robovac in use, until a person ends the stay or
 -- takes the tag off. Each one clears the device and its proof in the addresses, and keeps the addresses with their signal.
@@ -1413,7 +1484,7 @@ CREATE TABLE device (
     device_type                                TEXT CONSTRAINT device_device_type_form CHECK (length(device_type) BETWEEN 1 AND 40 AND device_type NOT GLOB '*[^a-z0-9_]*'),
     -- The device that the engine kept when a person merged the two. It is never a merged device itself: at a merge of the
     -- kept device into a third one, the engine updates this column to the third one. NULL: the device was not merged.
-    merged_into_device_id                      INTEGER REFERENCES device (id) ON DELETE RESTRICT,
+    merged_into                                INTEGER REFERENCES device (id) ON DELETE RESTRICT,
     -- ---- what the device is called
     -- The name that a person gave. NULL: a person gave none, and the screens show the name that the device sends.
     name                                       TEXT CONSTRAINT device_name_limit CHECK (length(name) BETWEEN 1 AND 48),
@@ -1486,29 +1557,36 @@ CREATE TABLE device (
     -- new addresses: the device's guesses, its refusals and its open question.
     phone_key_notice_dismissed                 INTEGER NOT NULL DEFAULT 0 CHECK (phone_key_notice_dismissed IN (0, 1)),
     created_ms                                 INTEGER NOT NULL,
-    created_by_author_id                       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by                                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                                 INTEGER NOT NULL,
-    updated_by_author_id                       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by                                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- Nobody can follow a device and ignore it.
     CONSTRAINT device_followed_is_not_ignored CHECK (followed = 0 OR ignored = 0),
-    CONSTRAINT device_merged_into_another_one CHECK (merged_into_device_id <> id),
+    -- No device is merged into itself.
+    CONSTRAINT device_merged_into_another_one CHECK (merged_into <> id),
+    -- What a person set belongs to the kept device, so the merged row holds none of it.
     CONSTRAINT device_merged_holds_no_choice
-        CHECK (merged_into_device_id IS NULL
+        CHECK (merged_into IS NULL
                OR (name IS NULL AND followed = 0 AND ignored = 0 AND stationary = 0 AND guest_tag = 0 AND switches_room_lights = 1
                    AND alone_in_beacon_report = 0 AND placed_floor_id IS NULL AND rssi_at_1m_dbm IS NULL AND person_id IS NULL
                    AND expected_room_id IS NULL AND last_room_cleared_ms IS NULL AND phone_key_notice_dismissed = 0)),
     -- The parent key of a stay that runs.
     UNIQUE (id, guest_tag),
+    -- A place has a floor and all three numbers, or the device has no place.
     CONSTRAINT device_place_complete
         CHECK ((placed_x_m IS NULL) = (placed_floor_id IS NULL) AND (placed_y_m IS NULL) = (placed_floor_id IS NULL)
                AND (placed_z_m IS NULL) = (placed_floor_id IS NULL)),
+    -- A mark for a usual height needs a place.
     CONSTRAINT device_provisional_needs_place CHECK (placed_z_is_provisional = 0 OR placed_floor_id IS NOT NULL),
+    -- A device that a person carries moves, and it is no guest's.
     CONSTRAINT device_of_a_person_can_move CHECK (person_id IS NULL OR (stationary = 0 AND guest_tag = 0)),
+    -- A device with a place is in the room that holds the place.
     CONSTRAINT device_with_a_place_has_no_expected_room CHECK (placed_floor_id IS NULL OR expected_room_id IS NULL)
 ) STRICT;
 -- The devices of a person, for the person's place and for the delete of the person.
 CREATE INDEX device_by_person ON device (person_id) WHERE person_id IS NOT NULL;
 -- The devices that were merged into a device, for each reader of its history.
-CREATE INDEX device_by_kept_device ON device (merged_into_device_id) WHERE merged_into_device_id IS NOT NULL;
+CREATE INDEX device_by_kept_device ON device (merged_into) WHERE merged_into IS NOT NULL;
 
 -- The devices that a person or a rule of the engine did something about: a fact in the device's own row, or a row of
 -- another table that refuses the delete of the device. The engine keeps these devices and their history. It lists each
@@ -1522,10 +1600,10 @@ WHERE name IS NOT NULL OR followed = 1 OR ignored = 1 OR stationary = 1 OR guest
    OR phone_key_notice_dismissed = 1 OR person_id IS NOT NULL
    OR id IN (SELECT device_id FROM device_notification_rule UNION ALL SELECT device_id FROM identifier_phone_key
              UNION ALL SELECT device_id FROM presence_automation
-             UNION ALL SELECT device_id FROM house3d_recipe UNION ALL SELECT device_id FROM house3d_director_subject
+             UNION ALL SELECT device_id FROM viewer_recipe UNION ALL SELECT device_id FROM viewer_director_subject
              UNION ALL SELECT device_id FROM client_locate_device UNION ALL SELECT tag_device_id FROM robovac
              UNION ALL SELECT device_id FROM guest_stay WHERE end_ms IS NULL
-             UNION ALL SELECT merged_into_device_id FROM device WHERE merged_into_device_id IS NOT NULL);
+             UNION ALL SELECT merged_into FROM device WHERE merged_into IS NOT NULL);
 
 -- The rule for the notifications of a device: when a message goes to a person because the device moved, and where it goes. A
 -- device with no row sends none. While a guest has the device in a running stay, this rule is quiet, and the stay has its
@@ -1547,22 +1625,23 @@ CREATE TABLE device_notification_rule (
     -- The action of Home Assistant that sends it, by its name, such as `notify.mobile_app_phone`. NULL: none.
     home_assistant_notify_action TEXT CONSTRAINT device_notification_rule_home_assistant_notify_action_limit CHECK (length(home_assistant_notify_action) >= 1),
     created_ms                   INTEGER NOT NULL,
-    created_by_author_id         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by                   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                   INTEGER NOT NULL,
-    updated_by_author_id         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    updated_by                   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
 -- A room that the rule watches. A rule with no row here watches each room. A retired room is still in the list and matches
 -- nothing, so a rule for that room alone is silent and never starts to watch each room.
 CREATE TABLE device_notification_rule_room (
     -- The device that has the rule.
-    device_id            INTEGER NOT NULL REFERENCES device_notification_rule (device_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    device_id  INTEGER NOT NULL REFERENCES device_notification_rule (device_id) ON DELETE CASCADE ON UPDATE CASCADE,
     -- A room that the rule watches.
-    room_id              INTEGER NOT NULL REFERENCES room (id) ON DELETE RESTRICT,
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    room_id    INTEGER NOT NULL REFERENCES room (id) ON DELETE RESTRICT,
+    created_ms INTEGER NOT NULL,
+    created_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms INTEGER NOT NULL,
+    updated_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A room is in the list of a rule one time.
     PRIMARY KEY (device_id, room_id)
 ) STRICT, WITHOUT ROWID;
 
@@ -1617,12 +1696,15 @@ CREATE TABLE identifier_address (
     -- column at a slow rate.
     last_heard_ms            INTEGER NOT NULL,
     created_ms               INTEGER NOT NULL,
-    created_by_author_id     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms               INTEGER NOT NULL,
-    updated_by_author_id     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A receiver hears a Bluetooth address, or ESPresense gives an id of its own.
     CONSTRAINT identifier_address_has_a_key CHECK (address IS NOT NULL OR espresense_id IS NOT NULL),
+    -- An address of a device says what proved it and when. An address with no device has no proof.
     CONSTRAINT identifier_address_proof_complete
         CHECK ((device_id IS NULL) = (device_proof IS NULL) AND (device_id IS NULL) = (device_proven_ms IS NULL)),
+    -- A proof by a public address needs the time at which the engine knew that the address is public.
     CONSTRAINT identifier_address_public_proof_has_time CHECK (device_proof IS NOT 'public' OR public_address_proven_ms IS NOT NULL)
 ) STRICT;
 -- A row with no Bluetooth address has its ESPresense id as its key.
@@ -1650,9 +1732,10 @@ CREATE TABLE identifier_address_guess (
     -- tag did not say it.
     tag_near_owner        INTEGER CHECK (tag_near_owner IN (0, 1)),
     created_ms            INTEGER NOT NULL,
-    created_by_author_id  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms            INTEGER NOT NULL,
-    updated_by_author_id  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- Only a tag of Apple's Find My network sends whether its owner is near.
     CONSTRAINT identifier_address_guess_near_owner_is_findmy CHECK (tag_near_owner IS NULL OR guess_rule = 'findmy')
 ) STRICT;
 -- The guesses for a device, in their order.
@@ -1662,6 +1745,7 @@ CREATE TRIGGER identifier_address_proof_deletes_guess AFTER UPDATE OF device_id 
 WHEN NEW.device_id IS NOT NULL BEGIN
     DELETE FROM identifier_address_guess WHERE identifier_address_id = NEW.id;
 END;
+-- An address with a proof needs no guess.
 CREATE TRIGGER identifier_address_guess_needs_no_proof AFTER INSERT ON identifier_address_guess
 WHEN (SELECT device_id FROM identifier_address WHERE id = NEW.identifier_address_id) IS NOT NULL BEGIN
     SELECT RAISE(ABORT, 'a proven address needs no guess');
@@ -1680,10 +1764,12 @@ CREATE TABLE identifier_address_payload (
     -- The bytes of the data. NULL: a service UUID.
     payload_data           BLOB,
     created_ms             INTEGER NOT NULL,
-    created_by_author_id   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by             INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms             INTEGER NOT NULL,
-    updated_by_author_id   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by             INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- An address has one row for each part of its last advertisement.
     PRIMARY KEY (identifier_address_id, payload_type, company_number_or_uuid),
+    -- A service UUID is all that such a part says. Each other part has data.
     CONSTRAINT identifier_address_payload_uuid_has_no_data
         CHECK ((payload_type = 'service_uuid') = (payload_data IS NULL))
 ) STRICT, WITHOUT ROWID;
@@ -1695,13 +1781,14 @@ CREATE INDEX identifier_address_payload_by_company_number_or_uuid ON identifier_
 -- newest 64 refusals of each device.
 CREATE TABLE identifier_address_refusal (
     -- The device that the address was refused for.
-    device_id            INTEGER NOT NULL REFERENCES device (id) ON DELETE CASCADE,
+    device_id  INTEGER NOT NULL REFERENCES device (id) ON DELETE CASCADE,
     -- The refused Bluetooth address.
-    address              TEXT NOT NULL CONSTRAINT identifier_address_refusal_address_form CHECK (address GLOB '[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]'),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    address    TEXT NOT NULL CONSTRAINT identifier_address_refusal_address_form CHECK (address GLOB '[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]'),
+    created_ms INTEGER NOT NULL,
+    created_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms INTEGER NOT NULL,
+    updated_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A person refuses an address for a device one time.
     PRIMARY KEY (device_id, address)
 ) STRICT, WITHOUT ROWID;
 
@@ -1718,9 +1805,9 @@ CREATE TABLE identifier_address_question (
     -- device went silent, with the device's name or data.
     question_reason       TEXT NOT NULL CONSTRAINT identifier_address_question_question_reason_words CHECK (question_reason IN ('gap', 'place', 'weak')),
     created_ms            INTEGER NOT NULL,
-    created_by_author_id  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms            INTEGER NOT NULL,
-    updated_by_author_id  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    updated_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 -- The question about an address, for the delete of the address.
 CREATE INDEX identifier_address_question_by_address ON identifier_address_question (identifier_address_id);
@@ -1730,24 +1817,26 @@ CREATE INDEX identifier_address_question_by_address ON identifier_address_questi
 -- identity, and the devices are rows of `identifier_ibeacon_device`.
 CREATE TABLE identifier_ibeacon (
     -- The key of the row.
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The identity's UUID.
-    uuid                 TEXT NOT NULL CONSTRAINT identifier_ibeacon_uuid_form CHECK (uuid GLOB '????????-????-????-????-????????????' AND replace(uuid, '-', '') NOT GLOB '*[^0-9a-f]*' AND length(replace(uuid, '-', '')) = 32),
+    uuid            TEXT NOT NULL CONSTRAINT identifier_ibeacon_uuid_form CHECK (uuid GLOB '????????-????-????-????-????????????' AND replace(uuid, '-', '') NOT GLOB '*[^0-9a-f]*' AND length(replace(uuid, '-', '')) = 32),
     -- The identity's major number.
-    major                INTEGER NOT NULL CONSTRAINT identifier_ibeacon_major_limit CHECK (major BETWEEN 0 AND 65535),
+    major           INTEGER NOT NULL CONSTRAINT identifier_ibeacon_major_limit CHECK (major BETWEEN 0 AND 65535),
     -- The identity's minor number.
-    minor                INTEGER NOT NULL CONSTRAINT identifier_ibeacon_minor_limit CHECK (minor BETWEEN 0 AND 65535),
+    minor           INTEGER NOT NULL CONSTRAINT identifier_ibeacon_minor_limit CHECK (minor BETWEEN 0 AND 65535),
     -- ---- the proof that several devices send the identity. NULL in both columns: no such proof.
     -- The time of the proof.
-    shared_since_ms      INTEGER,
+    shared_since_ms INTEGER,
     -- 'in_use_at_one_time': two addresses sent the identity at one time. 'named_as_two_things': a person gave two
     -- of the addresses two names.
-    shared_reason        TEXT CONSTRAINT identifier_ibeacon_shared_reason_words CHECK (shared_reason IN ('in_use_at_one_time', 'named_as_two_things')),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    shared_reason   TEXT CONSTRAINT identifier_ibeacon_shared_reason_words CHECK (shared_reason IN ('in_use_at_one_time', 'named_as_two_things')),
+    created_ms      INTEGER NOT NULL,
+    created_by      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms      INTEGER NOT NULL,
+    updated_by      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The three parts together are the identity.
     UNIQUE (uuid, major, minor),
+    -- An iBeacon identity that several things share says since when and by what the engine knows it.
     CONSTRAINT identifier_ibeacon_proof_complete CHECK ((shared_since_ms IS NULL) = (shared_reason IS NULL))
 ) STRICT;
 
@@ -1771,9 +1860,10 @@ CREATE TABLE identifier_ibeacon_device (
     -- keeps that address, and the engine sets the mark at a new device.
     takes_changing_addresses INTEGER NOT NULL DEFAULT 0 CHECK (takes_changing_addresses IN (0, 1)),
     created_ms               INTEGER NOT NULL,
-    created_by_author_id     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms               INTEGER NOT NULL,
-    updated_by_author_id     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- Several devices can send one identity, and each has one row for it.
     PRIMARY KEY (identifier_ibeacon_id, device_id)
 ) STRICT, WITHOUT ROWID;
 -- One device at most takes the changing addresses of an identity.
@@ -1796,17 +1886,18 @@ END;
 -- An Eddystone UID. One UID is one device.
 CREATE TABLE identifier_eddystone (
     -- The key of the row.
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The UID's namespace: 20 hexadecimal digits.
-    namespace            TEXT NOT NULL CONSTRAINT identifier_eddystone_namespace_form CHECK (length(namespace) = 20 AND namespace NOT GLOB '*[^0-9a-f]*'),
+    namespace  TEXT NOT NULL CONSTRAINT identifier_eddystone_namespace_form CHECK (length(namespace) = 20 AND namespace NOT GLOB '*[^0-9a-f]*'),
     -- The UID's instance: 12 hexadecimal digits.
-    instance             TEXT NOT NULL CONSTRAINT identifier_eddystone_instance_form CHECK (length(instance) = 12 AND instance NOT GLOB '*[^0-9a-f]*'),
+    instance   TEXT NOT NULL CONSTRAINT identifier_eddystone_instance_form CHECK (length(instance) = 12 AND instance NOT GLOB '*[^0-9a-f]*'),
     -- The device that sends the UID.
-    device_id            INTEGER NOT NULL REFERENCES device (id) ON DELETE CASCADE,
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    device_id  INTEGER NOT NULL REFERENCES device (id) ON DELETE CASCADE,
+    created_ms INTEGER NOT NULL,
+    created_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms INTEGER NOT NULL,
+    updated_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The two parts together are the UID.
     UNIQUE (namespace, instance)
 ) STRICT;
 -- The UIDs of a device.
@@ -1835,9 +1926,10 @@ CREATE TABLE identifier_phone_key (
     -- counts. NULL: the key is tied to none, or the time of the tie is not known.
     home_assistant_device_tied_ms INTEGER,
     created_ms                    INTEGER NOT NULL,
-    created_by_author_id          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by                    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                    INTEGER NOT NULL,
-    updated_by_author_id          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by                    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The time of a tie needs the device to which the key is tied.
     CONSTRAINT identifier_phone_key_tie_needs_device
         CHECK (home_assistant_device_id IS NOT NULL OR home_assistant_device_tied_ms IS NULL)
 ) STRICT;
@@ -1847,13 +1939,13 @@ CREATE INDEX identifier_phone_key_by_device ON identifier_phone_key (device_id);
 -- A Home Assistant entity that represents the device, such as a device tracker. An entity represents one device at most.
 CREATE TABLE identifier_entity (
     -- The entity.
-    entity_id            INTEGER PRIMARY KEY REFERENCES entity (id) ON DELETE RESTRICT,
+    entity_id  INTEGER PRIMARY KEY REFERENCES entity (id) ON DELETE RESTRICT,
     -- The device that the entity represents.
-    device_id            INTEGER NOT NULL REFERENCES device (id) ON DELETE CASCADE,
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    device_id  INTEGER NOT NULL REFERENCES device (id) ON DELETE CASCADE,
+    created_ms INTEGER NOT NULL,
+    created_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms INTEGER NOT NULL,
+    updated_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 -- The entities of a device.
 CREATE INDEX identifier_entity_by_device ON identifier_entity (device_id);
@@ -1882,9 +1974,9 @@ CREATE TABLE identifier_ingest_rule (
     -- advertisements.
     discard_reason       TEXT CONSTRAINT identifier_ingest_rule_discard_reason_limit CHECK (length(discard_reason) BETWEEN 1 AND 60),
     created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- One value has one rule.
     UNIQUE (matched_property, matched_value)
 ) STRICT;
@@ -1953,23 +2045,27 @@ CREATE TABLE receiver (
     -- disabled.
     retired_ms                INTEGER,
     created_ms                INTEGER NOT NULL,
-    created_by_author_id      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by                INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                INTEGER NOT NULL,
-    updated_by_author_id      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by                INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A place has a floor and all three numbers, or the receiver has no place.
     CONSTRAINT receiver_place_complete
         CHECK ((placed_x_m IS NULL) = (placed_floor_id IS NULL) AND (placed_y_m IS NULL) = (placed_floor_id IS NULL)
                AND (placed_z_m IS NULL) = (placed_floor_id IS NULL)),
+    -- A mark for a guessed place needs the place.
     CONSTRAINT receiver_provisional_needs_place
         CHECK (placed_floor_id IS NOT NULL OR (placed_x_y_is_provisional = 0 AND placed_z_is_provisional = 0)),
+    -- A disabled receiver says why and since when.
     CONSTRAINT receiver_disabled_complete CHECK ((disabled_reason IS NULL) = (disabled_since_ms IS NULL)),
+    -- Only a disabled receiver has a notice that a person can dismiss.
     CONSTRAINT receiver_enabled_has_no_notice CHECK (disabled_reason IS NOT NULL OR disabled_notice_dismissed = 0)
 ) STRICT;
 
 -- ====================================================================== 8. The persons
 
--- A person of Home Assistant that PadSpan knows: someone who carries devices, and who can have a figure in the 3D house.
+-- A person of Home Assistant that PadSpan knows: someone who carries devices, and who can have a figure in the viewer.
 -- When Home Assistant deletes the person, the engine keeps the row until somebody deletes it in PadSpan. It deletes the
--- figure at once (`person_house3d_figure`). The delete of the row clears the person of each device.
+-- figure at once (`person_figure`). The delete of the row clears the person of each device.
 --
 -- Where the person is has no column, because the engine computes it from the person's devices (`device.person_id`). A person
 -- with a phone, a watch and a tag can leave some of them behind. So the place comes from the device that moved last, and not
@@ -1977,62 +2073,62 @@ CREATE TABLE receiver (
 -- `docs/03_ENGINE.md` gives the rule.
 CREATE TABLE person (
     -- The key of the row.
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The person's entity in Home Assistant, of the domain `person`.
-    entity_id            INTEGER NOT NULL UNIQUE REFERENCES entity (id) ON DELETE RESTRICT,
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    entity_id  INTEGER NOT NULL UNIQUE REFERENCES entity (id) ON DELETE RESTRICT,
+    created_ms INTEGER NOT NULL,
+    created_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms INTEGER NOT NULL,
+    updated_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
--- The figure that the 3D house shows for a person. A person with no row has none.
-CREATE TABLE person_house3d_figure (
+-- The figure that the viewer shows for a person. A person with no row has none.
+CREATE TABLE person_figure (
     -- The person.
-    person_id            INTEGER PRIMARY KEY REFERENCES person (id) ON DELETE CASCADE,
+    person_id       INTEGER PRIMARY KEY REFERENCES person (id) ON DELETE CASCADE,
     -- How the figure was created: from a photo, or by hand in the editor.
-    creation_method      TEXT NOT NULL CONSTRAINT person_house3d_figure_creation_method_words CHECK (creation_method IN ('photo', 'build')),
+    creation_method TEXT NOT NULL CONSTRAINT person_figure_creation_method_words CHECK (creation_method IN ('photo', 'build')),
     -- How the client draws the figure.
-    figure_style         TEXT NOT NULL CONSTRAINT person_house3d_figure_figure_style_words CHECK (figure_style IN ('simple', 'lifelike')),
+    figure_style    TEXT NOT NULL CONSTRAINT person_figure_figure_style_words CHECK (figure_style IN ('simple', 'lifelike')),
     -- The height of the figure.
-    height_m             REAL NOT NULL CONSTRAINT person_house3d_figure_height_m_limit CHECK (height_m BETWEEN 1 AND 2.1),
+    height_m        REAL NOT NULL CONSTRAINT person_figure_height_m_limit CHECK (height_m BETWEEN 1 AND 2.1),
     -- The build of the body.
-    body_build           TEXT NOT NULL CONSTRAINT person_house3d_figure_body_build_words CHECK (body_build IN ('slim', 'medium', 'broad')),
+    body_build      TEXT NOT NULL CONSTRAINT person_figure_body_build_words CHECK (body_build IN ('slim', 'medium', 'broad')),
     -- The hair.
-    hair_style           TEXT NOT NULL CONSTRAINT person_house3d_figure_hair_style_words CHECK (hair_style IN ('none', 'short', 'long', 'bun', 'ponytail', 'curly')),
+    hair_style      TEXT NOT NULL CONSTRAINT person_figure_hair_style_words CHECK (hair_style IN ('none', 'short', 'long', 'bun', 'ponytail', 'curly')),
     -- 1: the figure has a beard.
-    has_beard            INTEGER NOT NULL CHECK (has_beard IN (0, 1)),
+    has_beard       INTEGER NOT NULL CHECK (has_beard IN (0, 1)),
     -- 1: the figure has glasses.
-    has_glasses          INTEGER NOT NULL CHECK (has_glasses IN (0, 1)),
+    has_glasses     INTEGER NOT NULL CHECK (has_glasses IN (0, 1)),
     -- 1: the figure has a cap.
-    has_cap              INTEGER NOT NULL CHECK (has_cap IN (0, 1)),
+    has_cap         INTEGER NOT NULL CHECK (has_cap IN (0, 1)),
     -- The clothes of the upper body.
-    top_type             TEXT NOT NULL CONSTRAINT person_house3d_figure_top_type_words CHECK (top_type IN ('short_sleeves', 'long_sleeves', 'hoodie', 'jacket')),
+    top_type        TEXT NOT NULL CONSTRAINT person_figure_top_type_words CHECK (top_type IN ('short_sleeves', 'long_sleeves', 'hoodie', 'jacket')),
     -- The clothes of the legs.
-    bottom_type          TEXT NOT NULL CONSTRAINT person_house3d_figure_bottom_type_words CHECK (bottom_type IN ('trousers', 'shorts', 'skirt')),
+    bottom_type     TEXT NOT NULL CONSTRAINT person_figure_bottom_type_words CHECK (bottom_type IN ('trousers', 'shorts', 'skirt')),
     -- The color of the hair.
-    hair_color           TEXT NOT NULL CONSTRAINT person_house3d_figure_hair_color_form CHECK (hair_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
+    hair_color      TEXT NOT NULL CONSTRAINT person_figure_hair_color_form CHECK (hair_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
     -- The color of the skin.
-    skin_color           TEXT NOT NULL CONSTRAINT person_house3d_figure_skin_color_form CHECK (skin_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
+    skin_color      TEXT NOT NULL CONSTRAINT person_figure_skin_color_form CHECK (skin_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
     -- The color of the eyes.
-    eye_color            TEXT NOT NULL CONSTRAINT person_house3d_figure_eye_color_form CHECK (eye_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
+    eye_color       TEXT NOT NULL CONSTRAINT person_figure_eye_color_form CHECK (eye_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
     -- The color of the clothes of the upper body.
-    top_color            TEXT NOT NULL CONSTRAINT person_house3d_figure_top_color_form CHECK (top_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
+    top_color       TEXT NOT NULL CONSTRAINT person_figure_top_color_form CHECK (top_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
     -- The color of the clothes of the legs.
-    bottom_color         TEXT NOT NULL CONSTRAINT person_house3d_figure_bottom_color_form CHECK (bottom_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
+    bottom_color    TEXT NOT NULL CONSTRAINT person_figure_bottom_color_form CHECK (bottom_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
     -- The color of the shoes.
-    shoe_color           TEXT NOT NULL CONSTRAINT person_house3d_figure_shoe_color_form CHECK (shoe_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    shoe_color      TEXT NOT NULL CONSTRAINT person_figure_shoe_color_form CHECK (shoe_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
+    created_ms      INTEGER NOT NULL,
+    created_by      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms      INTEGER NOT NULL,
+    updated_by      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
 -- ====================================================================== 9. The Home Assistant entities
 
 -- A Home Assistant entity that PadSpan uses: one that a person configured here, such as a lamp with a place, or one that
 -- another row references, such as the sensor of a door. The row holds what a person can store for each entity: its place in
--- the house, its rotation and its size, what type of light it is, its marker on the flat view, and the choices for the lists
+-- the house, its rotation and its size, what type of light it is, its marker, and the choices for the lists
 -- and the controls. What only a media player has is in `entity_media_player`. The room of the entity is the room that holds
 -- its place.
 --
@@ -2042,81 +2138,89 @@ CREATE TABLE person_house3d_figure (
 -- the two rows into the one that gets the id.
 CREATE TABLE entity (
     -- The key of the row.
-    id                        INTEGER PRIMARY KEY AUTOINCREMENT,
+    id                       INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The entity's id in Home Assistant: its domain, a dot and its own part, such as `light.desk`.
-    home_assistant_entity_id  TEXT NOT NULL UNIQUE CONSTRAINT entity_home_assistant_entity_id_form CHECK (home_assistant_entity_id GLOB '?*.?*' AND length(home_assistant_entity_id) <= 255),
+    home_assistant_entity_id TEXT NOT NULL UNIQUE CONSTRAINT entity_home_assistant_entity_id_form CHECK (home_assistant_entity_id GLOB '?*.?*' AND length(home_assistant_entity_id) <= 255),
     -- The domain of that id: the part before the dot, such as `light`. SQLite computes it.
-    domain                    TEXT NOT NULL GENERATED ALWAYS AS (substr(home_assistant_entity_id, 1, instr(home_assistant_entity_id, '.') - 1)) STORED,
+    domain                   TEXT NOT NULL GENERATED ALWAYS AS (substr(home_assistant_entity_id, 1, instr(home_assistant_entity_id, '.') - 1)) STORED,
     -- The label of the entity's marker, as a person set it. NULL: a person set none.
-    name                      TEXT CONSTRAINT entity_name_limit CHECK (length(name) BETWEEN 1 AND 120),
-    -- ---- the place in the house. An entity that a piece of furniture shows (`house3d_piece`) is where the piece is, and a
-    -- ---- light that is a strip is where its points are (`entity_light_strip`). The engine then clears the place here.
+    name                     TEXT CONSTRAINT entity_name_limit CHECK (length(name) BETWEEN 1 AND 120),
+    -- ---- the place in the house. An entity that a piece of furniture shows (`furniture_piece`) is where the piece is, and
+    -- ---- a light that is a strip is where its points are (`entity_light_strip`). The engine then clears the place here.
     -- The floor of the entity. NULL in the floor, the x, the y and the z: the entity has no place, or no place of its own.
-    placed_floor_id           INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
+    placed_floor_id          INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
     -- The x of the place in the house.
-    placed_x_m                REAL,
+    placed_x_m               REAL,
     -- The y of the place in the house.
-    placed_y_m                REAL,
+    placed_y_m               REAL,
     -- The z of the place in the house.
-    placed_z_m                REAL CONSTRAINT entity_placed_z_m_limit CHECK (placed_z_m BETWEEN -100 AND 600),
+    placed_z_m               REAL CONSTRAINT entity_placed_z_m_limit CHECK (placed_z_m BETWEEN -100 AND 600),
     -- 1: nobody gave the height, and the engine took the usual one for the type of entity.
-    placed_z_is_provisional   INTEGER NOT NULL DEFAULT 0 CHECK (placed_z_is_provisional IN (0, 1)),
-    -- The rotation of the thing. The flat view and the 3D house draw it.
-    placed_rotation_degrees   REAL NOT NULL DEFAULT 0,
-    -- ---- what the thing is, and its real size. The flat view and the 3D house draw both.
+    placed_z_is_provisional  INTEGER NOT NULL DEFAULT 0 CHECK (placed_z_is_provisional IN (0, 1)),
+    -- The rotation of the thing.
+    placed_rotation_degrees  REAL NOT NULL DEFAULT 0,
+    -- ---- what the thing is, and its real size
     -- What type of light it is, by the client's word, such as `pendant`, `sconce`, `chandelier` or `fan`. The engine keeps
     -- a word that a version of the client does not know, so the list is open. NULL: the client guesses.
-    light_fixture_type        TEXT CONSTRAINT entity_light_fixture_type_limit CHECK (length(light_fixture_type) BETWEEN 1 AND 40),
-    -- The width of the thing. Where a person chose a form for the thing (`house3d_recipe`), the size is in that row, and
+    light_fixture_type       TEXT CONSTRAINT entity_light_fixture_type_limit CHECK (length(light_fixture_type) BETWEEN 1 AND 40),
+    -- The width of the thing. Where a person chose a form for the thing (`viewer_recipe`), the size is in that row, and
     -- the engine clears the two columns here. NULL: the usual size of its type.
-    width_m                   REAL CONSTRAINT entity_width_m_limit CHECK (width_m > 0),
+    width_m                  REAL CONSTRAINT entity_width_m_limit CHECK (width_m > 0),
     -- The depth of the thing. NULL: the usual size of its type.
-    depth_m                   REAL CONSTRAINT entity_depth_m_limit CHECK (depth_m > 0),
-    -- ---- the marker on the flat view
+    depth_m                  REAL CONSTRAINT entity_depth_m_limit CHECK (depth_m > 0),
+    -- ---- the marker
     -- The shape of the marker that a person set. NULL: the client computes the shape from the entity and from its type of
     -- light.
-    flat_view_marker_shape    TEXT CONSTRAINT entity_flat_view_marker_shape_words CHECK (flat_view_marker_shape IN ('hex', 'circle', 'bar', 'line', 'square', 'triangle',
+    marker_shape             TEXT CONSTRAINT entity_marker_shape_words CHECK (marker_shape IN ('hex', 'circle', 'bar', 'line', 'square', 'triangle',
                                          'diamond', 'perimeter', 'motion', 'temperature', 'humidity', 'air_quality', 'lock', 'door',
                                          'flood', 'smoke_alarm', 'wifi_access_point')),
     -- The color of the marker. NULL: the default color.
-    flat_view_marker_color    TEXT CONSTRAINT entity_flat_view_marker_color_form CHECK (flat_view_marker_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
+    marker_color             TEXT CONSTRAINT entity_marker_color_form CHECK (marker_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
     -- The distance from the room's walls to a marker with the shape `perimeter`. At 0, the marker is on the wall line. NULL:
     -- the default distance.
-    flat_view_marker_margin_m REAL CONSTRAINT entity_flat_view_marker_margin_m_limit CHECK (flat_view_marker_margin_m >= 0),
-    -- 1: a person hid the entity's marker on the flat view alone. The lists, the counts and the 3D house still have it.
-    flat_view_marker_hidden   INTEGER NOT NULL DEFAULT 0 CHECK (flat_view_marker_hidden IN (0, 1)),
+    marker_margin_m          REAL CONSTRAINT entity_marker_margin_m_limit CHECK (marker_margin_m >= 0),
+    -- 1: a person hid the entity's marker. The lists and the counts still have the entity, and so does the viewer where it
+    -- draws the form of the thing.
+    marker_hidden            INTEGER NOT NULL DEFAULT 0 CHECK (marker_hidden IN (0, 1)),
     -- ---- the choices for the lists and the controls
     -- Whether the entity counts as a part of the house. 'excluded': no screen that shows the house draws or counts it.
     -- 'included': a person decided that it belongs there. NULL: nobody decided. The screens treat it as included, and the
     -- list of the entities shows it as undecided.
-    house_listing             TEXT CONSTRAINT entity_house_listing_words CHECK (house_listing IN ('excluded', 'included')),
+    house_listing            TEXT CONSTRAINT entity_house_listing_words CHECK (house_listing IN ('excluded', 'included')),
     -- How a light is controlled, as a person set it, where what the entity shows is wrong: as a WLED light, as a partition
     -- of a larger light, as a plain light, or as the light of a fan. NULL: none set.
-    light_control_type        TEXT CONSTRAINT entity_light_control_type_words CHECK (light_control_type IN ('wled', 'partition', 'plain', 'fan')),
+    light_control_type       TEXT CONSTRAINT entity_light_control_type_words CHECK (light_control_type IN ('wled', 'partition', 'plain', 'fan')),
     -- 1: a person marked the entity as one that opens a door or a window, because nothing in Home Assistant says so. The
     -- editor of a door then offers it as the opener, and the room's controls treat it as one, also with no door drawn.
-    opens_a_door              INTEGER NOT NULL DEFAULT 0 CHECK (opens_a_door IN (0, 1)),
+    opens_a_door             INTEGER NOT NULL DEFAULT 0 CHECK (opens_a_door IN (0, 1)),
     -- 'excluded': a person said that this moisture sensor is no leak sensor, such as a rain sensor. 'included': it is one
     -- in any case. NULL: nobody decided, and the bridge does not count the rain sensors that it knows.
-    leak_sensor_listing       TEXT CONSTRAINT entity_leak_sensor_listing_words CHECK (leak_sensor_listing IN ('excluded', 'included')),
+    leak_sensor_listing      TEXT CONSTRAINT entity_leak_sensor_listing_words CHECK (leak_sensor_listing IN ('excluded', 'included')),
     -- 1: a person said that the metered device of this power sensor always runs, such as a fridge. Its power does not count
     -- for an empty room.
-    always_on_power           INTEGER NOT NULL DEFAULT 0 CHECK (always_on_power IN (0, 1)),
+    always_on_power          INTEGER NOT NULL DEFAULT 0 CHECK (always_on_power IN (0, 1)),
     -- 1: a person chose that the vacation mode leaves this light on through the evening. Ten lights at most.
-    vacation_evening_light    INTEGER NOT NULL DEFAULT 0 CHECK (vacation_evening_light IN (0, 1)),
-    created_ms                INTEGER NOT NULL,
-    created_by_author_id      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms                INTEGER NOT NULL,
-    updated_by_author_id      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    vacation_evening_light   INTEGER NOT NULL DEFAULT 0 CHECK (vacation_evening_light IN (0, 1)),
+    created_ms               INTEGER NOT NULL,
+    created_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms               INTEGER NOT NULL,
+    updated_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A place has a floor and all three numbers, or the entity has no place of its own.
     CONSTRAINT entity_place_complete
         CHECK ((placed_x_m IS NULL) = (placed_floor_id IS NULL) AND (placed_y_m IS NULL) = (placed_floor_id IS NULL)
                AND (placed_z_m IS NULL) = (placed_floor_id IS NULL)),
+    -- A mark for a usual height needs a place.
     CONSTRAINT entity_provisional_needs_place CHECK (placed_z_is_provisional = 0 OR placed_floor_id IS NOT NULL),
+    -- Only a light has a type of lamp and a way of control.
     CONSTRAINT entity_light_facts_need_light CHECK ((light_control_type IS NULL AND light_fixture_type IS NULL) OR domain = 'light'),
+    -- Only an entity of these domains can open a door.
     CONSTRAINT entity_opener_domain
         CHECK (opens_a_door = 0 OR domain IN ('cover', 'switch', 'button', 'script')),
+    -- Home Assistant has each leak sensor in this domain.
     CONSTRAINT entity_leak_sensor_needs_binary_sensor CHECK (leak_sensor_listing IS NULL OR domain = 'binary_sensor'),
+    -- Home Assistant has each measured power in this domain.
     CONSTRAINT entity_always_on_power_needs_sensor CHECK (always_on_power = 0 OR domain = 'sensor'),
+    -- The vacation mode switches lights and switches alone.
     CONSTRAINT entity_vacation_evening_light_domain CHECK (vacation_evening_light = 0 OR domain IN ('light', 'switch')),
     -- The parent key of a foreign key that lists its domains.
     UNIQUE (id, domain)
@@ -2147,12 +2251,16 @@ CREATE TABLE entity_media_player (
     -- The highest volume that the room's controls set. 1 is the full volume. NULL: no limit.
     volume_limit_fraction REAL CONSTRAINT entity_media_player_volume_limit_fraction_limit CHECK (volume_limit_fraction BETWEEN 0.1 AND 1),
     created_ms            INTEGER NOT NULL,
-    created_by_author_id  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms            INTEGER NOT NULL,
-    updated_by_author_id  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A player in a room has its position there.
     CONSTRAINT entity_media_player_room_complete CHECK ((room_id IS NULL) = (list_position IS NULL)),
+    -- The row holds a room that a person chose, and no guess of the engine.
     CONSTRAINT entity_media_player_room_is_chosen CHECK (room_id IS NULL OR room_chosen = 1),
+    -- A player about which nobody set anything needs no row.
     CONSTRAINT entity_media_player_states_something CHECK (room_chosen = 1 OR volume_limit_fraction IS NOT NULL),
+    -- It holds the domain too, so only a media player has such a row.
     FOREIGN KEY (entity_id, entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT
 ) STRICT;
 
@@ -2160,20 +2268,22 @@ CREATE TABLE entity_media_player (
 -- not show it. A source with no row has its own name and comes after each source with a position.
 CREATE TABLE entity_media_source (
     -- The media player.
-    entity_id            INTEGER NOT NULL REFERENCES entity (id) ON DELETE RESTRICT,
+    entity_id     INTEGER NOT NULL REFERENCES entity (id) ON DELETE RESTRICT,
     -- The name of the source, as the media player gives it.
-    source_name          TEXT NOT NULL CONSTRAINT entity_media_source_source_name_limit CHECK (length(source_name) >= 1),
+    source_name   TEXT NOT NULL CONSTRAINT entity_media_source_source_name_limit CHECK (length(source_name) >= 1),
     -- The name that a person gave the source, which the room's controls show. NULL: the source's own name.
-    name                 TEXT CONSTRAINT entity_media_source_name_limit CHECK (length(name) BETWEEN 1 AND 60),
+    name          TEXT CONSTRAINT entity_media_source_name_limit CHECK (length(name) BETWEEN 1 AND 60),
     -- The position of the source in the list. NULL: after each source with a position.
-    list_position        INTEGER,
+    list_position INTEGER,
     -- 1: the room's controls do not show the source.
-    hidden               INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1)),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    hidden        INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1)),
+    created_ms    INTEGER NOT NULL,
+    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms    INTEGER NOT NULL,
+    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A player names each source one time.
     PRIMARY KEY (entity_id, source_name),
+    -- A source about which nobody set anything needs no row.
     CONSTRAINT entity_media_source_states_something
         CHECK (name IS NOT NULL OR list_position IS NOT NULL OR hidden = 1)
 ) STRICT, WITHOUT ROWID;
@@ -2183,47 +2293,47 @@ CREATE TABLE entity_media_source (
 -- draws its line by a guess.
 CREATE TABLE entity_light_strip (
     -- The light.
-    entity_id            INTEGER PRIMARY KEY REFERENCES entity (id) ON DELETE RESTRICT,
+    entity_id          INTEGER PRIMARY KEY REFERENCES entity (id) ON DELETE RESTRICT,
     -- The floor of the strip.
-    floor_id             INTEGER NOT NULL REFERENCES floor (id) ON DELETE RESTRICT,
+    floor_id           INTEGER NOT NULL REFERENCES floor (id) ON DELETE RESTRICT,
     -- The piece of furniture that the strip follows. When a person moves or rotates the piece, the engine moves each point
     -- of the strip with it. Before the engine deletes a piece, it clears this column, and the points keep their places.
     -- NULL: the strip follows no piece.
-    house3d_piece_id     INTEGER REFERENCES house3d_piece (id) ON DELETE RESTRICT,
+    furniture_piece_id INTEGER REFERENCES furniture_piece (id) ON DELETE RESTRICT,
     -- The way that the lights shine: up, down, into the room or at the wall.
-    shine_direction      TEXT NOT NULL CONSTRAINT entity_light_strip_shine_direction_words CHECK (shine_direction IN ('up', 'down', 'room', 'wall')),
+    shine_direction    TEXT NOT NULL CONSTRAINT entity_light_strip_shine_direction_words CHECK (shine_direction IN ('up', 'down', 'room', 'wall')),
     -- 1: the strip closes from the last point to the first one.
-    closed_loop          INTEGER NOT NULL DEFAULT 0 CHECK (closed_loop IN (0, 1)),
+    closed_loop        INTEGER NOT NULL DEFAULT 0 CHECK (closed_loop IN (0, 1)),
     -- How far a string of bulbs hangs down between two points. NULL: the strip does not hang.
-    sag_m                REAL CONSTRAINT entity_light_strip_sag_m_limit CHECK (sag_m BETWEEN 0 AND 1.5),
+    sag_m              REAL CONSTRAINT entity_light_strip_sag_m_limit CHECK (sag_m BETWEEN 0 AND 1.5),
     -- The distance between two bulbs of a string. NULL: the strip has no single bulbs.
-    spacing_m            REAL CONSTRAINT entity_light_strip_spacing_m_limit CHECK (spacing_m BETWEEN 0.15 AND 2),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    spacing_m          REAL CONSTRAINT entity_light_strip_spacing_m_limit CHECK (spacing_m BETWEEN 0.15 AND 2),
+    created_ms         INTEGER NOT NULL,
+    created_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms         INTEGER NOT NULL,
+    updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
 -- One point of a strip.
 CREATE TABLE entity_light_strip_point (
     -- The key of the row.
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The strip's light.
-    entity_id            INTEGER NOT NULL REFERENCES entity_light_strip (entity_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    entity_id          INTEGER NOT NULL REFERENCES entity_light_strip (entity_id) ON DELETE CASCADE ON UPDATE CASCADE,
     -- The position of the point along the strip, from 0.
-    line_position        INTEGER NOT NULL CONSTRAINT entity_light_strip_point_line_position_limit CHECK (line_position BETWEEN 0 AND 63),
+    line_position      INTEGER NOT NULL CONSTRAINT entity_light_strip_point_line_position_limit CHECK (line_position BETWEEN 0 AND 63),
     -- The x of the point's place in the house.
-    x_m                  REAL NOT NULL,
+    x_m                REAL NOT NULL,
     -- The y of the point's place in the house.
-    y_m                  REAL NOT NULL,
+    y_m                REAL NOT NULL,
     -- The z of the point's place in the house.
-    z_m                  REAL NOT NULL CONSTRAINT entity_light_strip_point_z_m_limit CHECK (z_m BETWEEN -100 AND 600),
+    z_m                REAL NOT NULL CONSTRAINT entity_light_strip_point_z_m_limit CHECK (z_m BETWEEN -100 AND 600),
     -- 1: the stretch from this point to the next point is wire with no light.
-    wire_to_next_point   INTEGER NOT NULL DEFAULT 0 CHECK (wire_to_next_point IN (0, 1)),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    wire_to_next_point INTEGER NOT NULL DEFAULT 0 CHECK (wire_to_next_point IN (0, 1)),
+    created_ms         INTEGER NOT NULL,
+    created_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms         INTEGER NOT NULL,
+    updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 -- The points of a strip, in their order. No two points have one position.
 CREATE UNIQUE INDEX entity_light_strip_point_by_strip ON entity_light_strip_point (entity_id, line_position);
@@ -2231,7 +2341,7 @@ CREATE UNIQUE INDEX entity_light_strip_point_by_strip ON entity_light_strip_poin
 -- The entity of Home Assistant that does one job for the whole house. For some functions PadSpan needs one entity of its
 -- kind, and a home can have several, such as three weather entities. So a person picks one in the settings, and PadSpan
 -- uses that one at each place. Where nobody picked one, the job has no row, and the line of the job says what happens:
---   'rain_sensor': says whether it is wet outside, for the rain on the flat view and in the 3D house. No row: the
+--   'rain_sensor': says whether it is wet outside, for the rain in the viewer. No row: the
 --     entity of the job 'weather' says it.
 --   'weather': says whether it rains or snows. No row: the first entity of the domain `weather`.
 --   'weather_warning': says that an official warning is active. No row: the bridge looks for the sensor of an
@@ -2245,19 +2355,21 @@ CREATE UNIQUE INDEX entity_light_strip_point_by_strip ON entity_light_strip_poin
 -- A value in `setting` could hold neither. And a new job is a new word in the list, with no new column.
 CREATE TABLE entity_house_job (
     -- The job.
-    house_job            TEXT PRIMARY KEY CONSTRAINT entity_house_job_house_job_words CHECK (house_job IN ('rain_sensor', 'weather', 'weather_warning', 'spoken_message_voice', 'picture_reader', 'second_picture_reader')),
+    house_job     TEXT PRIMARY KEY CONSTRAINT entity_house_job_house_job_words CHECK (house_job IN ('rain_sensor', 'weather', 'weather_warning', 'spoken_message_voice', 'picture_reader', 'second_picture_reader')),
     -- The entity that a person picked for it.
-    entity_id            INTEGER NOT NULL,
+    entity_id     INTEGER NOT NULL,
     -- The domain of that entity. The rule below says which domains can do which job, so that a light is never the voice.
-    entity_domain        TEXT NOT NULL,
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    entity_domain TEXT NOT NULL,
+    created_ms    INTEGER NOT NULL,
+    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms    INTEGER NOT NULL,
+    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- Each job takes entities of the domains that can do it.
     CONSTRAINT entity_house_job_domain_fits_job
         CHECK ((house_job IN ('rain_sensor', 'weather_warning') AND entity_domain IN ('binary_sensor', 'sensor'))
                OR (house_job = 'weather' AND entity_domain = 'weather') OR (house_job = 'spoken_message_voice' AND entity_domain = 'tts')
                OR (house_job IN ('picture_reader', 'second_picture_reader') AND entity_domain = 'ai_task')),
+    -- It holds the domain too, so the check above can compare it with the job.
     FOREIGN KEY (entity_id, entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT
 ) STRICT, WITHOUT ROWID;
 
@@ -2266,15 +2378,15 @@ CREATE TABLE entity_house_job (
 -- states are in `house_scene_light` and `house_scene_fan`.
 CREATE TABLE house_scene (
     -- The key of the row.
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The name that a person gave the scene.
-    name                 TEXT NOT NULL CONSTRAINT house_scene_name_limit CHECK (length(name) BETWEEN 1 AND 60),
+    name          TEXT NOT NULL CONSTRAINT house_scene_name_limit CHECK (length(name) BETWEEN 1 AND 60),
     -- The position of the scene in the list.
-    list_position        INTEGER NOT NULL,
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    list_position INTEGER NOT NULL,
+    created_ms    INTEGER NOT NULL,
+    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms    INTEGER NOT NULL,
+    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
 -- The state of one light in a scene. The names are the ones of Home Assistant's light, and the bridge gives each share in
@@ -2318,16 +2430,21 @@ CREATE TABLE house_scene_light (
     -- The warm white of that light.
     warm_white               INTEGER CONSTRAINT house_scene_light_warm_white_limit CHECK (warm_white BETWEEN 0 AND 255),
     created_ms               INTEGER NOT NULL,
-    created_by_author_id     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms               INTEGER NOT NULL,
-    updated_by_author_id     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A light is in a scene one time.
     PRIMARY KEY (house_scene_id, entity_id),
+    -- It holds the domain too, so a scene switches no other entity as a light.
     FOREIGN KEY (entity_id, entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT,
+    -- A light that is off has no brightness, no effect and no color.
     CONSTRAINT house_scene_light_off_has_no_state
         CHECK (turned_on = 1 OR (brightness_fraction IS NULL AND effect IS NULL AND color_mode IS NULL)),
+    -- A color in one form has all numbers of that form.
     CONSTRAINT house_scene_light_color_complete
         CHECK ((hue_degrees IS NULL) = (saturation_fraction IS NULL) AND (chromaticity_x IS NULL) = (chromaticity_y IS NULL)
                AND (red IS NULL) = (green IS NULL) AND (green IS NULL) = (blue IS NULL) AND (cold_white IS NULL) = (warm_white IS NULL)),
+    -- The row holds the color in the one form that its mode names.
     CONSTRAINT house_scene_light_color_fits_mode
         CHECK ((color_temperature_kelvin IS NOT NULL) = (ifnull(color_mode, '') = 'color_temp')
                AND (hue_degrees IS NOT NULL) = (ifnull(color_mode, '') = 'hs')
@@ -2340,27 +2457,30 @@ CREATE TABLE house_scene_light (
 -- The state of one fan in a scene, by the names of Home Assistant's fan.
 CREATE TABLE house_scene_fan (
     -- The scene.
-    house_scene_id       INTEGER NOT NULL REFERENCES house_scene (id) ON DELETE CASCADE,
+    house_scene_id INTEGER NOT NULL REFERENCES house_scene (id) ON DELETE CASCADE,
     -- The fan.
-    entity_id            INTEGER NOT NULL,
+    entity_id      INTEGER NOT NULL,
     -- The domain of that entity. The one value refuses an entity of another domain.
-    entity_domain        TEXT NOT NULL DEFAULT 'fan' CONSTRAINT house_scene_fan_entity_domain_words CHECK (entity_domain IN ('fan')),
+    entity_domain  TEXT NOT NULL DEFAULT 'fan' CONSTRAINT house_scene_fan_entity_domain_words CHECK (entity_domain IN ('fan')),
     -- 1: the fan is on.
-    turned_on            INTEGER NOT NULL CHECK (turned_on IN (0, 1)),
+    turned_on      INTEGER NOT NULL CHECK (turned_on IN (0, 1)),
     -- The speed, where 1 is the highest one. NULL: the fan is off, or it has one speed.
-    speed_fraction       REAL CONSTRAINT house_scene_fan_speed_fraction_limit CHECK (speed_fraction BETWEEN 0 AND 1),
+    speed_fraction REAL CONSTRAINT house_scene_fan_speed_fraction_limit CHECK (speed_fraction BETWEEN 0 AND 1),
     -- The mode of the fan, by the fan's own word, such as `auto`. NULL: none.
-    preset_mode          TEXT CONSTRAINT house_scene_fan_preset_mode_limit CHECK (length(preset_mode) >= 1),
+    preset_mode    TEXT CONSTRAINT house_scene_fan_preset_mode_limit CHECK (length(preset_mode) >= 1),
     -- 1: the fan turns from side to side. NULL: the fan is off, or it cannot do that.
-    oscillating          INTEGER CHECK (oscillating IN (0, 1)),
+    oscillating    INTEGER CHECK (oscillating IN (0, 1)),
     -- The direction in which the blades turn. NULL: the fan is off, or it has one direction.
-    direction            TEXT CONSTRAINT house_scene_fan_direction_words CHECK (direction IN ('forward', 'reverse')),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    direction      TEXT CONSTRAINT house_scene_fan_direction_words CHECK (direction IN ('forward', 'reverse')),
+    created_ms     INTEGER NOT NULL,
+    created_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms     INTEGER NOT NULL,
+    updated_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A fan is in a scene one time.
     PRIMARY KEY (house_scene_id, entity_id),
+    -- It holds the domain too, so a scene switches no other entity as a fan.
     FOREIGN KEY (entity_id, entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT,
+    -- A fan that is off has no speed, no preset and no direction.
     CONSTRAINT house_scene_fan_off_has_no_state
         CHECK (turned_on = 1 OR (speed_fraction IS NULL AND preset_mode IS NULL AND oscillating IS NULL AND direction IS NULL))
 ) STRICT, WITHOUT ROWID;
@@ -2381,7 +2501,7 @@ CREATE TABLE light_room_rule (
     -- When PadSpan turns the lights on: always, after sunset alone, or while the light sensor is below its limit.
     turns_on_when                   TEXT NOT NULL DEFAULT 'always' CONSTRAINT light_room_rule_turns_on_when_words CHECK (turns_on_when IN ('always', 'after_sunset', 'below_illuminance_limit')),
     -- The light sensor, of the domain 'sensor'. NULL: the rule uses none.
-    light_sensor_entity_id          INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
+    light_sensor_id                 INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
     -- The illuminance at that sensor below which PadSpan turns the lights on.
     illuminance_limit_lux           REAL CONSTRAINT light_room_rule_illuminance_limit_lux_limit CHECK (illuminance_limit_lux > 0),
     -- The start of the hours in which PadSpan turns no light on, as minutes after midnight in local time. The span can pass
@@ -2390,11 +2510,13 @@ CREATE TABLE light_room_rule (
     -- The end of these hours, as minutes after midnight in local time.
     quiet_hours_end_minute_of_day   INTEGER CONSTRAINT light_room_rule_quiet_hours_end_minute_of_day_limit CHECK (quiet_hours_end_minute_of_day BETWEEN 0 AND 1439),
     created_ms                      INTEGER NOT NULL,
-    created_by_author_id            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by                      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                      INTEGER NOT NULL,
-    updated_by_author_id            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by                      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A rule by the light in the room names its sensor and its limit.
     CONSTRAINT light_room_rule_illuminance_complete
-        CHECK ((turns_on_when = 'below_illuminance_limit') = (light_sensor_entity_id IS NOT NULL) AND (light_sensor_entity_id IS NULL) = (illuminance_limit_lux IS NULL)),
+        CHECK ((turns_on_when = 'below_illuminance_limit') = (light_sensor_id IS NOT NULL) AND (light_sensor_id IS NULL) = (illuminance_limit_lux IS NULL)),
+    -- Quiet hours have a start and an end.
     CONSTRAINT light_room_rule_quiet_hours_complete CHECK ((quiet_hours_start_minute_of_day IS NULL) = (quiet_hours_end_minute_of_day IS NULL))
 ) STRICT;
 
@@ -2402,17 +2524,19 @@ CREATE TABLE light_room_rule (
 -- opening between them. PadSpan then turns it off when both rooms are empty.
 CREATE TABLE light_room_rule_entity (
     -- The room of the rule.
-    room_id              INTEGER NOT NULL REFERENCES light_room_rule (room_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    room_id       INTEGER NOT NULL REFERENCES light_room_rule (room_id) ON DELETE CASCADE ON UPDATE CASCADE,
     -- The entity.
-    entity_id            INTEGER NOT NULL,
+    entity_id     INTEGER NOT NULL,
     -- The domain of that entity. The rule turns a light or a switch on and off. With a motion sensor, it turns the light on
     -- sooner.
-    entity_domain        TEXT NOT NULL CONSTRAINT light_room_rule_entity_entity_domain_words CHECK (entity_domain IN ('light', 'switch', 'binary_sensor')),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    entity_domain TEXT NOT NULL CONSTRAINT light_room_rule_entity_entity_domain_words CHECK (entity_domain IN ('light', 'switch', 'binary_sensor')),
+    created_ms    INTEGER NOT NULL,
+    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms    INTEGER NOT NULL,
+    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- An entity is in the rule of a room one time.
     PRIMARY KEY (room_id, entity_id),
+    -- It holds the domain too, so the rule switches no other type of entity.
     FOREIGN KEY (entity_id, entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT
 ) STRICT, WITHOUT ROWID;
 
@@ -2440,10 +2564,12 @@ CREATE TABLE light_day_curve (
     -- The color temperature.
     dim_warm_color_temperature_kelvin       INTEGER NOT NULL DEFAULT 2000 CONSTRAINT light_day_curve_dim_warm_color_temperature_kelvin_limit CHECK (dim_warm_color_temperature_kelvin BETWEEN 1500 AND 9000),
     created_ms                              INTEGER NOT NULL,
-    created_by_author_id                    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by                              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                              INTEGER NOT NULL,
-    updated_by_author_id                    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by                              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The night is not brighter than the day.
     CONSTRAINT light_day_curve_brightness_in_order CHECK (night_brightness_fraction <= day_brightness_fraction),
+    -- The light at sunrise and at sunset is not colder than at midday.
     CONSTRAINT light_day_curve_color_in_order CHECK (sunrise_sunset_color_temperature_kelvin <= midday_color_temperature_kelvin)
 ) STRICT;
 
@@ -2462,14 +2588,18 @@ CREATE TABLE light_day_curve_end (
     -- The latest time that counts. NULL: no limit.
     latest_minute_of_day   INTEGER CONSTRAINT light_day_curve_end_latest_minute_of_day_limit CHECK (latest_minute_of_day BETWEEN 0 AND 1439),
     created_ms             INTEGER NOT NULL,
-    created_by_author_id   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by             INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms             INTEGER NOT NULL,
-    updated_by_author_id   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by             INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A curve has one row for the sunrise and one for the sunset.
     PRIMARY KEY (light_day_curve_id, sun_event),
+    -- A fixed time follows no sun, so it has no offset and no limits.
     CONSTRAINT light_day_curve_end_fixed_time_stands_alone
         CHECK (fixed_minute_of_day IS NULL OR (offset_s = 0 AND earliest_minute_of_day IS NULL AND latest_minute_of_day IS NULL)),
+    -- An end that follows the sun with no change needs no row.
     CONSTRAINT light_day_curve_end_states_something
         CHECK (fixed_minute_of_day IS NOT NULL OR offset_s <> 0 OR earliest_minute_of_day IS NOT NULL OR latest_minute_of_day IS NOT NULL),
+    -- The earliest time is not after the latest one.
     CONSTRAINT light_day_curve_end_limits_in_order
         CHECK (earliest_minute_of_day IS NULL OR latest_minute_of_day IS NULL OR earliest_minute_of_day <= latest_minute_of_day)
 ) STRICT, WITHOUT ROWID;
@@ -2482,9 +2612,9 @@ CREATE TABLE light_group (
     -- The name of the group.
     name                            TEXT NOT NULL CONSTRAINT light_group_name_limit CHECK (length(name) BETWEEN 1 AND 60),
     -- The wall control: the dimmer or the switch that feeds the bulbs. NULL: none feeds them.
-    wall_control_entity_id          INTEGER,
+    wall_control_id                 INTEGER,
     -- The domain of that entity.
-    wall_control_entity_domain      TEXT CONSTRAINT light_group_wall_control_entity_domain_words CHECK (wall_control_entity_domain IN ('light', 'switch')),
+    wall_control_domain             TEXT CONSTRAINT light_group_wall_control_domain_words CHECK (wall_control_domain IN ('light', 'switch')),
     -- What off does. 'bulbs_off': it turns the bulbs off. 'wall_control_off': it turns the wall control off.
     off_action                      TEXT NOT NULL DEFAULT 'bulbs_off' CONSTRAINT light_group_off_action_words CHECK (off_action IN ('bulbs_off', 'wall_control_off')),
     -- 1: the lights with the role 'color_only' also follow the brightness of the day.
@@ -2508,35 +2638,41 @@ CREATE TABLE light_group (
     -- The end of the hours.
     night_light_end_minute_of_day   INTEGER CONSTRAINT light_group_night_light_end_minute_of_day_limit CHECK (night_light_end_minute_of_day BETWEEN 0 AND 1439),
     created_ms                      INTEGER NOT NULL,
-    created_by_author_id            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by                      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                      INTEGER NOT NULL,
-    updated_by_author_id            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    CONSTRAINT light_group_wall_control_entity_complete CHECK ((wall_control_entity_id IS NULL) = (wall_control_entity_domain IS NULL)),
-    CONSTRAINT light_group_wall_control_off_needs_entity CHECK (off_action <> 'wall_control_off' OR wall_control_entity_id IS NOT NULL),
+    updated_by                      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A wall control has its entity and that entity's domain.
+    CONSTRAINT light_group_wall_control_complete CHECK ((wall_control_id IS NULL) = (wall_control_domain IS NULL)),
+    -- A group can switch off at the wall only with a wall control.
+    CONSTRAINT light_group_wall_control_off_needs_entity CHECK (off_action <> 'wall_control_off' OR wall_control_id IS NOT NULL),
+    -- The hours of the night light have a start and an end.
     CONSTRAINT light_group_night_light_complete CHECK ((night_light_start_minute_of_day IS NULL) = (night_light_end_minute_of_day IS NULL)),
-    FOREIGN KEY (wall_control_entity_id, wall_control_entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT
+    -- It holds the domain too, so the group switches a light or a switch alone.
+    FOREIGN KEY (wall_control_id, wall_control_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT
 ) STRICT;
 
 -- A member of a light group. A light is in one group at most.
 CREATE TABLE light_group_member (
     -- The light.
-    entity_id              INTEGER PRIMARY KEY,
+    entity_id       INTEGER PRIMARY KEY,
     -- The domain of that entity. The one value refuses each other one.
-    entity_domain          TEXT NOT NULL DEFAULT 'light' CONSTRAINT light_group_member_entity_domain_words CHECK (entity_domain IN ('light')),
+    entity_domain   TEXT NOT NULL DEFAULT 'light' CONSTRAINT light_group_member_entity_domain_words CHECK (entity_domain IN ('light')),
     -- The group.
-    light_group_id         INTEGER NOT NULL REFERENCES light_group (id) ON DELETE CASCADE,
+    light_group_id  INTEGER NOT NULL REFERENCES light_group (id) ON DELETE CASCADE,
     -- 'bulb': the group feeds the light and switches it. 'color_only': the light stands beside the group. It shares the
     -- color, and it keeps its own on and off.
-    member_role            TEXT NOT NULL CONSTRAINT light_group_member_member_role_words CHECK (member_role IN ('bulb', 'color_only')),
+    member_role     TEXT NOT NULL CONSTRAINT light_group_member_member_role_words CHECK (member_role IN ('bulb', 'color_only')),
     -- ---- a light with the role 'color_only' alone
     -- The wall control that feeds the light. PadSpan reads it alone, to know when the light can answer again. NULL: none, or
     -- the light is a bulb of the group.
-    wall_control_entity_id INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
-    created_ms             INTEGER NOT NULL,
-    created_by_author_id   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms             INTEGER NOT NULL,
-    updated_by_author_id   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    CONSTRAINT light_group_member_wall_control_needs_role CHECK (member_role = 'color_only' OR wall_control_entity_id IS NULL),
+    wall_control_id INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
+    created_ms      INTEGER NOT NULL,
+    created_by      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms      INTEGER NOT NULL,
+    updated_by      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A lamp behind the group's wall control has none of its own. A lamp that shares the color alone can have one.
+    CONSTRAINT light_group_member_wall_control_needs_role CHECK (member_role = 'color_only' OR wall_control_id IS NULL),
+    -- It holds the domain too, so a group has lights alone.
     FOREIGN KEY (entity_id, entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT
 ) STRICT;
 
@@ -2557,72 +2693,74 @@ CREATE TABLE light_group_wake_up (
     -- The start of the local day whose wake-up a person skipped. A day that is over counts for nothing. NULL: none.
     skipped_day_start_ms     INTEGER,
     created_ms               INTEGER NOT NULL,
-    created_by_author_id     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms               INTEGER NOT NULL,
-    updated_by_author_id     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    updated_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
 -- The time of a wake-up on one day of the week. A day with no row has none.
 CREATE TABLE light_group_wake_up_weekday (
     -- The group of the wake-up.
-    light_group_id       INTEGER NOT NULL REFERENCES light_group_wake_up (light_group_id) ON DELETE CASCADE,
+    light_group_id INTEGER NOT NULL REFERENCES light_group_wake_up (light_group_id) ON DELETE CASCADE,
     -- The day of the week, from 0 for Monday to 6 for Sunday.
-    weekday              INTEGER NOT NULL CONSTRAINT light_group_wake_up_weekday_weekday_limit CHECK (weekday BETWEEN 0 AND 6),
+    weekday        INTEGER NOT NULL CONSTRAINT light_group_wake_up_weekday_weekday_limit CHECK (weekday BETWEEN 0 AND 6),
     -- The time at which the light is full, as minutes after midnight in local time.
-    minute_of_day        INTEGER NOT NULL CONSTRAINT light_group_wake_up_weekday_minute_of_day_limit CHECK (minute_of_day BETWEEN 0 AND 1439),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    minute_of_day  INTEGER NOT NULL CONSTRAINT light_group_wake_up_weekday_minute_of_day_limit CHECK (minute_of_day BETWEEN 0 AND 1439),
+    created_ms     INTEGER NOT NULL,
+    created_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms     INTEGER NOT NULL,
+    updated_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A wake-up has one time on each day of the week.
     PRIMARY KEY (light_group_id, weekday)
 ) STRICT, WITHOUT ROWID;
 
 -- The bedtime of a group: a group that is on fades to its dim and warm setting. A group with no row has none.
 CREATE TABLE light_group_bedtime (
     -- The group.
-    light_group_id       INTEGER PRIMARY KEY REFERENCES light_group (id) ON DELETE CASCADE,
+    light_group_id INTEGER PRIMARY KEY REFERENCES light_group (id) ON DELETE CASCADE,
     -- 0: a person switched the bedtime off, and it keeps its times.
-    enabled              INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+    enabled        INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
     -- How long the group fades, from the time of the bedtime.
-    fade_s               INTEGER NOT NULL DEFAULT 1800 CONSTRAINT light_group_bedtime_fade_s_limit CHECK (fade_s BETWEEN 60 AND 7200),
+    fade_s         INTEGER NOT NULL DEFAULT 1800 CONSTRAINT light_group_bedtime_fade_s_limit CHECK (fade_s BETWEEN 60 AND 7200),
     -- 1: the group turns off at the end of the fade. 0: it keeps the dim and warm setting.
-    turns_off            INTEGER NOT NULL DEFAULT 1 CHECK (turns_off IN (0, 1)),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    turns_off      INTEGER NOT NULL DEFAULT 1 CHECK (turns_off IN (0, 1)),
+    created_ms     INTEGER NOT NULL,
+    created_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms     INTEGER NOT NULL,
+    updated_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
 -- The time of a bedtime on one day of the week. A day with no row has none.
 CREATE TABLE light_group_bedtime_weekday (
     -- The group of the bedtime.
-    light_group_id       INTEGER NOT NULL REFERENCES light_group_bedtime (light_group_id) ON DELETE CASCADE,
+    light_group_id INTEGER NOT NULL REFERENCES light_group_bedtime (light_group_id) ON DELETE CASCADE,
     -- The day of the week, from 0 for Monday to 6 for Sunday.
-    weekday              INTEGER NOT NULL CONSTRAINT light_group_bedtime_weekday_weekday_limit CHECK (weekday BETWEEN 0 AND 6),
+    weekday        INTEGER NOT NULL CONSTRAINT light_group_bedtime_weekday_weekday_limit CHECK (weekday BETWEEN 0 AND 6),
     -- The time at which the fade starts, as minutes after midnight in local time.
-    minute_of_day        INTEGER NOT NULL CONSTRAINT light_group_bedtime_weekday_minute_of_day_limit CHECK (minute_of_day BETWEEN 0 AND 1439),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    minute_of_day  INTEGER NOT NULL CONSTRAINT light_group_bedtime_weekday_minute_of_day_limit CHECK (minute_of_day BETWEEN 0 AND 1439),
+    created_ms     INTEGER NOT NULL,
+    created_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms     INTEGER NOT NULL,
+    updated_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A bedtime has one time on each day of the week.
     PRIMARY KEY (light_group_id, weekday)
 ) STRICT, WITHOUT ROWID;
 
 -- WLED lights that act as one light.
 CREATE TABLE light_wled_group (
     -- The key of the row.
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The name of the group.
-    name                 TEXT NOT NULL CONSTRAINT light_wled_group_name_limit CHECK (length(name) BETWEEN 1 AND 60),
+    name          TEXT NOT NULL CONSTRAINT light_wled_group_name_limit CHECK (length(name) BETWEEN 1 AND 60),
     -- What controls the group and keeps its lights equal: PadSpan, or the sync of WLED itself. SQLite computes it from the
     -- sync group.
-    controlled_by        TEXT NOT NULL GENERATED ALWAYS AS (CASE WHEN sync_group IS NULL THEN 'padspan' ELSE 'wled_sync' END) VIRTUAL,
+    controlled_by TEXT NOT NULL GENERATED ALWAYS AS (CASE WHEN sync_group IS NULL THEN 'padspan' ELSE 'wled_sync' END) VIRTUAL,
     -- The sync group of WLED that is this group's own. NULL: PadSpan controls the group, so it needs none.
-    sync_group           INTEGER UNIQUE CONSTRAINT light_wled_group_sync_group_limit CHECK (sync_group BETWEEN 1 AND 8),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    sync_group    INTEGER UNIQUE CONSTRAINT light_wled_group_sync_group_limit CHECK (sync_group BETWEEN 1 AND 8),
+    created_ms    INTEGER NOT NULL,
+    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms    INTEGER NOT NULL,
+    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
 -- A WLED light: one controller with its LEDs. Home Assistant can have several light entities for it, one for each segment,
@@ -2651,11 +2789,14 @@ CREATE TABLE light_wled (
     -- 1: PadSpan sets the light's newest state again when something else turns the light on, such as a voice command.
     sets_state_again       INTEGER NOT NULL DEFAULT 1 CHECK (sets_state_again IN (0, 1)),
     created_ms             INTEGER NOT NULL,
-    created_by_author_id   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by             INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms             INTEGER NOT NULL,
-    updated_by_author_id   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by             INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- PadSpan can leave a setting in the light only after it changed one.
     CONSTRAINT light_wled_kept_sync_needs_change CHECK (keeps_stored_sync = 0 OR original_sync_settings IS NOT NULL),
+    -- The group says what controls its lights, and a light in no group says it itself.
     CONSTRAINT light_wled_controlled_by_fits_group CHECK ((light_wled_group_id IS NULL) = (controlled_by IS NOT NULL)),
+    -- Only a light in a group can lead.
     CONSTRAINT light_wled_leader_needs_group CHECK (leads_group = 0 OR light_wled_group_id IS NOT NULL)
 ) STRICT;
 -- One light leads a group at most.
@@ -2665,18 +2806,19 @@ CREATE UNIQUE INDEX light_wled_leader ON light_wled (light_wled_group_id) WHERE 
 -- before it again. The engine deletes each older one.
 CREATE TABLE light_wled_state (
     -- The light.
-    light_wled_id        INTEGER NOT NULL REFERENCES light_wled (id) ON DELETE CASCADE,
+    light_wled_id INTEGER NOT NULL REFERENCES light_wled (id) ON DELETE CASCADE,
     -- The time at which PadSpan set the state.
-    set_ms               INTEGER NOT NULL,
+    set_ms        INTEGER NOT NULL,
     -- The state: each part of the light with its color, its white, its effect, its brightness and its fade, as WLED gives
     -- them. The bridge reads it whole.
-    saved_state          TEXT NOT NULL CHECK (json_valid(saved_state)),
+    saved_state   TEXT NOT NULL CHECK (json_valid(saved_state)),
     -- The LED setup of the light at that time, as WLED gives it. The bridge compares the light with it one time each day.
-    led_setup            TEXT NOT NULL CHECK (json_valid(led_setup)),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    led_setup     TEXT NOT NULL CHECK (json_valid(led_setup)),
+    created_ms    INTEGER NOT NULL,
+    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms    INTEGER NOT NULL,
+    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The states of a light, in the order of time.
     PRIMARY KEY (light_wled_id, set_ms)
 ) STRICT, WITHOUT ROWID;
 
@@ -2688,33 +2830,34 @@ CREATE TABLE light_wled_state (
 -- are not here too, because a person can change them there.
 CREATE TABLE relay_build (
     -- The key of the row.
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The entity that the wizard created and that a person uses, such as a cover or a script. It is of one build alone.
-    entity_id            INTEGER NOT NULL UNIQUE REFERENCES entity (id) ON DELETE RESTRICT,
+    entity_id  INTEGER NOT NULL UNIQUE REFERENCES entity (id) ON DELETE RESTRICT,
     -- The name that a person gave it.
-    name                 TEXT NOT NULL CONSTRAINT relay_build_name_limit CHECK (length(name) BETWEEN 1 AND 120),
+    name       TEXT NOT NULL CONSTRAINT relay_build_name_limit CHECK (length(name) BETWEEN 1 AND 120),
     -- 'momentary_opener': a pulse opens and closes, as at a garage door. 'two_direction_opener': one relay for each
     -- direction, as at a blind. 'momentary_lock': an electric door strike. 'relay_light': a light behind a relay.
-    build_type           TEXT NOT NULL CONSTRAINT relay_build_build_type_words CHECK (build_type IN ('momentary_opener', 'two_direction_opener', 'momentary_lock', 'relay_light')),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    build_type TEXT NOT NULL CONSTRAINT relay_build_build_type_words CHECK (build_type IN ('momentary_opener', 'two_direction_opener', 'momentary_lock', 'relay_light')),
+    created_ms INTEGER NOT NULL,
+    created_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms INTEGER NOT NULL,
+    updated_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
 -- A thing that the wizard created in Home Assistant for a build. A person deletes it with the build.
 CREATE TABLE relay_build_part (
     -- The build.
-    relay_build_id       INTEGER NOT NULL REFERENCES relay_build (id) ON DELETE CASCADE,
+    relay_build_id    INTEGER NOT NULL REFERENCES relay_build (id) ON DELETE CASCADE,
     -- 'script', 'automation' and 'helper': the id of its configuration. 'template_entry': the id of the configuration
     -- entry that holds the template entity.
-    part_type            TEXT NOT NULL CONSTRAINT relay_build_part_part_type_words CHECK (part_type IN ('script', 'automation', 'helper', 'template_entry')),
+    part_type         TEXT NOT NULL CONSTRAINT relay_build_part_part_type_words CHECK (part_type IN ('script', 'automation', 'helper', 'template_entry')),
     -- The id in Home Assistant. It is no entity's id, so it is the same when a person gives the entity another id.
-    home_assistant_id    TEXT NOT NULL CONSTRAINT relay_build_part_home_assistant_id_limit CHECK (length(home_assistant_id) >= 1),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    home_assistant_id TEXT NOT NULL CONSTRAINT relay_build_part_home_assistant_id_limit CHECK (length(home_assistant_id) >= 1),
+    created_ms        INTEGER NOT NULL,
+    created_by        INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms        INTEGER NOT NULL,
+    updated_by        INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A build has each part one time.
     PRIMARY KEY (relay_build_id, part_type, home_assistant_id)
 ) STRICT, WITHOUT ROWID;
 
@@ -2725,13 +2868,13 @@ CREATE TABLE relay_build_part (
 -- deletes a sender with no device and no point.
 CREATE TABLE calibration_sender (
     -- The key of the row.
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The device that sends. NULL: the device was deleted.
-    device_id            INTEGER UNIQUE REFERENCES device (id) ON DELETE SET NULL,
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    device_id  INTEGER UNIQUE REFERENCES device (id) ON DELETE SET NULL,
+    created_ms INTEGER NOT NULL,
+    created_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms INTEGER NOT NULL,
+    updated_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
 -- A calibration point: one known place in the house, with the signal level that each receiver measured for a
@@ -2786,15 +2929,22 @@ CREATE TABLE calibration_point (
     -- outing.
     robovac_standstill_id INTEGER,
     created_ms            INTEGER NOT NULL,
-    created_by_author_id  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms            INTEGER NOT NULL,
-    updated_by_author_id  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The height of a sender counts only where the floor is known.
     CONSTRAINT calibration_point_z_needs_floor CHECK ((z_m IS NULL) = (floor_id IS NULL)),
+    -- A mark for a usual height needs the z that the engine computed from it.
     CONSTRAINT calibration_point_provisional_needs_z CHECK (z_is_provisional = 0 OR z_m IS NOT NULL),
+    -- A standstill that gave a point was in an outing.
     CONSTRAINT calibration_point_standstill_needs_outing CHECK (robovac_standstill_id IS NULL OR robovac_outing_id IS NOT NULL),
+    -- A person starts a walk by saying the room.
     CONSTRAINT calibration_point_walk_needs_room CHECK (creation_method <> 'room_walk' OR stated_room_id IS NOT NULL),
+    -- The engine measures such a point from one beacon, so it knows the sender.
     CONSTRAINT calibration_point_automatic_needs_sender CHECK (creation_method <> 'automatic' OR calibration_sender_id IS NOT NULL),
+    -- Only the points of a robovac belong to an outing.
     CONSTRAINT calibration_point_outing_needs_robovac CHECK (robovac_outing_id IS NULL OR creation_method = 'robovac'),
+    -- It holds the outing too, so a point and its standstill have one outing.
     FOREIGN KEY (robovac_standstill_id, robovac_outing_id) REFERENCES robovac_standstill (id, robovac_outing_id) ON DELETE RESTRICT
 ) STRICT;
 -- The points of the last walk through a room.
@@ -2825,9 +2975,10 @@ CREATE TABLE calibration_receiver_level (
     -- The count of those levels.
     sample_count               INTEGER NOT NULL CONSTRAINT calibration_receiver_level_sample_count_limit CHECK (sample_count >= 1),
     created_ms                 INTEGER NOT NULL,
-    created_by_author_id       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                 INTEGER NOT NULL,
-    updated_by_author_id       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A point has one level for each receiver.
     PRIMARY KEY (calibration_point_id, receiver_id)
 ) STRICT, WITHOUT ROWID;
 -- The rows of a receiver, for the delete of its calibration.
@@ -2844,9 +2995,9 @@ CREATE TABLE calibration_radio_sender_level (
     -- The level of the sender at a distance of 1m.
     rssi_at_1m_dbm             REAL NOT NULL,
     created_ms                 INTEGER NOT NULL,
-    created_by_author_id       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                 INTEGER NOT NULL,
-    updated_by_author_id       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    updated_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
 -- The line of one receiver in the radio model in use: the level at 1m and the loss for each decade of distance. Where the
@@ -2867,9 +3018,9 @@ CREATE TABLE calibration_radio_receiver_line (
     -- How well the line fits the visits: the coefficient of determination, R squared. NULL: not computed.
     r_squared                  REAL,
     created_ms                 INTEGER NOT NULL,
-    created_by_author_id       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                 INTEGER NOT NULL,
-    updated_by_author_id       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    updated_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
 -- The Calibration page's test of the points: the test holds out each calibration point one time, and computes its place
@@ -2889,9 +3040,10 @@ CREATE TABLE calibration_accuracy_test (
     -- The count of those spots whose room was right.
     before_walk_correct_room_count INTEGER CONSTRAINT calibration_accuracy_test_before_walk_correct_room_count_limit CHECK (before_walk_correct_room_count BETWEEN 0 AND before_walk_test_spot_count),
     created_ms                     INTEGER NOT NULL,
-    created_by_author_id           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by                     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                     INTEGER NOT NULL,
-    updated_by_author_id           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by                     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The result from before a walk has both counts, or no walk was tested.
     CONSTRAINT calibration_accuracy_test_before_walk_complete CHECK ((before_walk_test_spot_count IS NULL) = (before_walk_correct_room_count IS NULL))
 ) STRICT;
 
@@ -2909,9 +3061,10 @@ CREATE TABLE calibration_accuracy_test_point (
     -- The distance in three dimensions between the place that the way gave and the point's own place. NULL: it gave none.
     error_m                      REAL CONSTRAINT calibration_accuracy_test_point_error_m_limit CHECK (error_m >= 0),
     created_ms                   INTEGER NOT NULL,
-    created_by_author_id         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by                   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                   INTEGER NOT NULL,
-    updated_by_author_id         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by                   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The test judges each point one time with each method.
     PRIMARY KEY (calibration_point_id, test_method)
 ) STRICT, WITHOUT ROWID;
 
@@ -2975,14 +3128,17 @@ CREATE TABLE calibration_radio_model (
     -- The learned weight of the nearest calibration point.
     nearest_point_weight             REAL CONSTRAINT calibration_radio_model_nearest_point_weight_limit CHECK (nearest_point_weight >= 0),
     created_ms                       INTEGER NOT NULL,
-    created_by_author_id             INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by                       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                       INTEGER NOT NULL,
-    updated_by_author_id             INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by                       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The test of the floors has its outcome and its three counts, or it did not run.
     CONSTRAINT calibration_radio_model_floor_test_complete
         CHECK ((floor_test_outcome IS NULL) = (floor_test_spot_count IS NULL) AND (floor_test_spot_count IS NULL) = (floor_test_usual_correct_count IS NULL)
                AND (floor_test_usual_correct_count IS NULL) = (floor_test_learned_correct_count IS NULL)),
+    -- The solver uses the three weights together.
     CONSTRAINT calibration_radio_model_weights_complete
         CHECK ((strongest_receivers_weight IS NULL) = (radio_fit_weight IS NULL) AND (radio_fit_weight IS NULL) = (nearest_point_weight IS NULL)),
+    -- Better weights are in use, so the row holds them.
     CONSTRAINT calibration_radio_model_better_floor_needs_weights CHECK (ifnull(floor_test_outcome, '') <> 'better' OR radio_fit_weight IS NOT NULL)
 ) STRICT;
 
@@ -3070,6 +3226,7 @@ CREATE TABLE history_rssi_report (
     -- ESPresense alone: the distance that the node computed. The solver uses it in place of its own. NULL: the
     -- receiver gave no distance.
     espresense_distance_m REAL CONSTRAINT history_rssi_report_espresense_distance_m_limit CHECK (espresense_distance_m >= 0),
+    -- The levels of an address, in the order of time.
     PRIMARY KEY (identifier_address_id, reported_ms, receiver_id)
 ) STRICT, WITHOUT ROWID;
 
@@ -3129,10 +3286,15 @@ CREATE TABLE history_device_location (
     before_room_offset_x_m   REAL,
     -- The y of the place before a room offset moved it.
     before_room_offset_y_m   REAL,
+    -- The locations of a device, in the order of time.
     PRIMARY KEY (device_id, solved_ms),
+    -- A place has all three numbers, or the solver gave none.
     CONSTRAINT history_device_location_place_complete CHECK ((x_m IS NULL) = (y_m IS NULL) AND (x_m IS NULL) = (z_m IS NULL)),
+    -- A solve with no floor, no room and no place needs no row.
     CONSTRAINT history_device_location_has_an_answer CHECK (floor_id IS NOT NULL OR room_id IS NOT NULL OR x_m IS NOT NULL),
+    -- An offset moves the x and the y together.
     CONSTRAINT history_device_location_before_offset_complete CHECK ((before_room_offset_x_m IS NULL) = (before_room_offset_y_m IS NULL)),
+    -- The strongest receiver and its level stand together.
     CONSTRAINT history_device_location_strongest_receiver_complete
         CHECK ((strongest_receiver_id IS NULL) = (strongest_rssi_dbm IS NULL))
 ) STRICT, WITHOUT ROWID;
@@ -3158,24 +3320,26 @@ CREATE TABLE history_device_location (
 -- reader of the two then takes the span of the kept device, and of the other one the times in which the kept one has none.
 CREATE TABLE history_room_span (
     -- The device.
-    device_id            INTEGER NOT NULL REFERENCES device (id) ON DELETE RESTRICT,
+    device_id    INTEGER NOT NULL REFERENCES device (id) ON DELETE RESTRICT,
     -- The time from which the device was in the room.
-    start_ms             INTEGER NOT NULL,
+    start_ms     INTEGER NOT NULL,
     -- The last time at which the engine knew the device there. The live state in memory knows it at each moment, and the
     -- engine updates the column at a slow rate and at the end of the span.
-    end_ms               INTEGER NOT NULL,
+    end_ms       INTEGER NOT NULL,
     -- The room. NULL: the device was in the house, and the solver gave no room.
-    room_id              INTEGER REFERENCES room (id) ON DELETE RESTRICT,
+    room_id      INTEGER REFERENCES room (id) ON DELETE RESTRICT,
     -- Why the span starts. 'arrival': the device arrived at the house. 'room_change': it was in the room of the span
     -- before. 'engine_start': the engine stood still between the span before and this one, and the device was in the house
     -- at the engine's stop and again at its first solves. The time between the two is no departure, and it counts for no
     -- room. The upgrade gives this word to the last room of a device whose arrival the old file does not hold.
-    start_reason         TEXT NOT NULL CONSTRAINT history_room_span_start_reason_words CHECK (start_reason IN ('arrival', 'room_change', 'engine_start')),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    start_reason TEXT NOT NULL CONSTRAINT history_room_span_start_reason_words CHECK (start_reason IN ('arrival', 'room_change', 'engine_start')),
+    created_ms   INTEGER NOT NULL,
+    created_by   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms   INTEGER NOT NULL,
+    updated_by   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The spans of a device, in the order of time.
     PRIMARY KEY (device_id, start_ms),
+    -- No span ends before its start.
     CONSTRAINT history_room_span_ends_after_its_start CHECK (end_ms >= start_ms)
 ) STRICT, WITHOUT ROWID;
 -- The spans of each device in a time: the log of the changes, and the retention.
@@ -3195,10 +3359,12 @@ CREATE TABLE history_heard_span (
     -- The strongest level in the span, at whichever receiver. NULL: no advertisement in the span had a level.
     strongest_rssi_dbm    REAL CONSTRAINT history_heard_span_strongest_rssi_dbm_limit CHECK (strongest_rssi_dbm > -127 AND strongest_rssi_dbm <= 20),
     created_ms            INTEGER NOT NULL,
-    created_by_author_id  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms            INTEGER NOT NULL,
-    updated_by_author_id  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The spans of an address, in the order of time.
     PRIMARY KEY (identifier_address_id, start_ms),
+    -- No span ends before its start.
     CONSTRAINT history_heard_span_ends_after_its_start CHECK (end_ms >= start_ms)
 ) STRICT, WITHOUT ROWID;
 -- The retention deletes each span that ended before its limit, and a search reads each span that ended after a start time.
@@ -3214,10 +3380,12 @@ CREATE TABLE history_heard_span_receiver (
     -- The receiver.
     receiver_id           INTEGER NOT NULL REFERENCES receiver (id) ON DELETE RESTRICT,
     created_ms            INTEGER NOT NULL,
-    created_by_author_id  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms            INTEGER NOT NULL,
-    updated_by_author_id  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A receiver is in a span one time.
     PRIMARY KEY (identifier_address_id, start_ms, receiver_id),
+    -- The row is a part of its span.
     FOREIGN KEY (identifier_address_id, start_ms) REFERENCES history_heard_span (identifier_address_id, start_ms) ON DELETE CASCADE
 ) STRICT, WITHOUT ROWID;
 
@@ -3266,10 +3434,12 @@ CREATE TABLE capture_session (
     -- no query reads inside.
     solver_input                  TEXT NOT NULL CHECK (json_valid(solver_input)),
     created_ms                    INTEGER NOT NULL,
-    created_by_author_id          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by                    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                    INTEGER NOT NULL,
-    updated_by_author_id          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by                    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A capture that ended says why, and a running one has no reason.
     CONSTRAINT capture_session_end_has_reason CHECK ((end_ms IS NULL) = (end_reason IS NULL)),
+    -- No capture ends before its start.
     CONSTRAINT capture_session_ends_after_its_start CHECK (end_ms IS NULL OR end_ms >= start_ms)
 ) STRICT;
 -- One capture runs at most. After a stop of the engine, the engine ends the open capture as 'engine_restart'
@@ -3279,27 +3449,28 @@ CREATE UNIQUE INDEX capture_session_one_running ON capture_session ((end_ms IS N
 -- A device as a capture recorded it.
 CREATE TABLE capture_device (
     -- The key of the row.
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The capture.
-    capture_session_id   INTEGER NOT NULL REFERENCES capture_session (id) ON DELETE CASCADE,
+    capture_session_id INTEGER NOT NULL REFERENCES capture_session (id) ON DELETE CASCADE,
     -- The device in the house. A merge changes nothing here: the device of the row then references the kept one. NULL: the
     -- device was deleted, and the capture keeps its recording.
-    device_id            INTEGER REFERENCES device (id) ON DELETE SET NULL,
+    device_id          INTEGER REFERENCES device (id) ON DELETE SET NULL,
     -- The name of the device at the start of the capture, as `device.name` or the device itself gave it. It is never the
     -- name of a guest, because a capture outlives the stay. NULL: it had none.
-    device_name          TEXT CONSTRAINT capture_device_device_name_limit CHECK (length(device_name) BETWEEN 1 AND 248),
+    device_name        TEXT CONSTRAINT capture_device_device_name_limit CHECK (length(device_name) BETWEEN 1 AND 248),
     -- The solver's inner state for the device after its first solve in the capture, which a replay starts from. NULL:
     -- the capture has no solve for the device.
-    solver_state         TEXT CHECK (solver_state IS NULL OR json_valid(solver_state)),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    solver_state       TEXT CHECK (solver_state IS NULL OR json_valid(solver_state)),
+    created_ms         INTEGER NOT NULL,
+    created_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms         INTEGER NOT NULL,
+    updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- The parent key of a person's statement: its device is a device of its capture.
     UNIQUE (id, capture_session_id)
 ) STRICT;
 -- The devices of a capture, and the captures of a device, for the delete of the device.
 CREATE INDEX capture_device_by_session ON capture_device (capture_session_id);
+-- The captures of a device, for its delete.
 CREATE INDEX capture_device_by_device ON capture_device (device_id) WHERE device_id IS NOT NULL;
 
 -- An address that was a device's address in a capture, by a proof or by a guess. The solver uses the highest level over the
@@ -3317,10 +3488,12 @@ CREATE TABLE capture_device_address (
     -- The time until which it was the device's address. NULL: until the end of the capture.
     end_ms                   INTEGER,
     created_ms               INTEGER NOT NULL,
-    created_by_author_id     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms               INTEGER NOT NULL,
-    updated_by_author_id     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A device of a capture can have an address again after another one.
     UNIQUE (capture_device_id, address_or_espresense_id, start_ms),
+    -- No span ends before its start.
     CONSTRAINT capture_device_address_ends_after_its_start CHECK (end_ms IS NULL OR end_ms >= start_ms)
 ) STRICT;
 
@@ -3338,6 +3511,7 @@ CREATE TABLE capture_rssi_report (
     rssi_dbm                  REAL NOT NULL CONSTRAINT capture_rssi_report_rssi_dbm_limit CHECK (rssi_dbm > -127 AND rssi_dbm <= 20 AND rssi_dbm <> 0),
     -- ESPresense alone: the distance that the node computed. NULL: the receiver gave no distance.
     espresense_distance_m     REAL CONSTRAINT capture_rssi_report_espresense_distance_m_limit CHECK (espresense_distance_m >= 0),
+    -- The levels of an address in a capture, in the order of time.
     PRIMARY KEY (capture_device_address_id, reported_ms, receiver_id)
 ) STRICT, WITHOUT ROWID;
 
@@ -3364,7 +3538,9 @@ CREATE TABLE capture_device_location (
     -- The radius of the smallest sphere round the place that holds the device with a stated confidence. NULL: the solver
     -- gave no place.
     confidence_radius_m      REAL CONSTRAINT capture_device_location_confidence_radius_m_limit CHECK (confidence_radius_m >= 0),
+    -- The locations of a device in a capture, in the order of time.
     PRIMARY KEY (capture_device_id, solved_ms),
+    -- A place has all three numbers, or the solver gave none.
     CONSTRAINT capture_device_location_place_complete CHECK ((x_m IS NULL) = (y_m IS NULL) AND (x_m IS NULL) = (z_m IS NULL))
 ) STRICT, WITHOUT ROWID;
 
@@ -3379,9 +3555,10 @@ CREATE TABLE capture_input_change (
     -- The parts of `capture_session.solver_input` that changed, each with its whole new value, in the same form.
     changed_solver_input TEXT NOT NULL CHECK (json_valid(changed_solver_input)),
     created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The changes in a capture, in the order of time.
     PRIMARY KEY (capture_session_id, changed_ms)
 ) STRICT;
 
@@ -3390,38 +3567,43 @@ CREATE TABLE capture_input_change (
 -- solver's answers against the spans.
 CREATE TABLE capture_statement (
     -- The key of the row.
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The capture.
-    capture_session_id   INTEGER NOT NULL REFERENCES capture_session (id) ON DELETE CASCADE,
+    capture_session_id INTEGER NOT NULL REFERENCES capture_session (id) ON DELETE CASCADE,
     -- The device of the capture that the statement is for. A statement for several devices is a row for each one. NULL:
     -- each device of the capture.
-    capture_device_id    INTEGER,
+    capture_device_id  INTEGER,
     -- The time from which the statement holds.
-    start_ms             INTEGER NOT NULL,
+    start_ms           INTEGER NOT NULL,
     -- The time at which the person ended the statement or created another one. NULL: the statement holds until the end of
     -- the capture.
-    end_ms               INTEGER,
+    end_ms             INTEGER,
     -- The room that the device was in.
-    room_id              INTEGER NOT NULL REFERENCES room (id) ON DELETE RESTRICT,
+    room_id            INTEGER NOT NULL REFERENCES room (id) ON DELETE RESTRICT,
     -- The x of the place in the house that the person gave. NULL in the x, the y and the z: the person gave a room alone.
-    x_m                  REAL,
+    x_m                REAL,
     -- The y of that place.
-    y_m                  REAL,
+    y_m                REAL,
     -- The z of that place.
-    z_m                  REAL,
+    z_m                REAL,
     -- 1: the person gave no height, and the engine took the one that the house has for a carried device.
-    z_is_provisional     INTEGER NOT NULL DEFAULT 0 CHECK (z_is_provisional IN (0, 1)),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    z_is_provisional   INTEGER NOT NULL DEFAULT 0 CHECK (z_is_provisional IN (0, 1)),
+    created_ms         INTEGER NOT NULL,
+    created_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms         INTEGER NOT NULL,
+    updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- It holds the capture too, so a statement names a device of its own capture.
     FOREIGN KEY (capture_device_id, capture_session_id) REFERENCES capture_device (id, capture_session_id) ON DELETE CASCADE,
+    -- A place has all three numbers, or the person gave a room alone.
     CONSTRAINT capture_statement_place_complete CHECK ((x_m IS NULL) = (y_m IS NULL) AND (x_m IS NULL) = (z_m IS NULL)),
+    -- A mark for a usual height needs the z that the engine computed from it.
     CONSTRAINT capture_statement_provisional_needs_z CHECK (z_is_provisional = 0 OR z_m IS NOT NULL),
+    -- No statement ends before its start.
     CONSTRAINT capture_statement_ends_after_its_start CHECK (end_ms IS NULL OR end_ms >= start_ms)
 ) STRICT;
 -- The spans of a capture in the order of time, and the spans of a device of the capture.
 CREATE INDEX capture_statement_by_session ON capture_statement (capture_session_id, start_ms);
+-- The spans of one device in a capture.
 CREATE INDEX capture_statement_by_device ON capture_statement (capture_device_id, capture_session_id) WHERE capture_device_id IS NOT NULL;
 
 -- ====================================================================== 13. The accuracy
@@ -3433,28 +3615,30 @@ CREATE INDEX capture_statement_by_device ON capture_statement (capture_device_id
 -- days, and long-term statistics for good.
 CREATE TABLE accuracy_daily_statistic (
     -- The day: the time of its start, at midnight in Home Assistant's time zone.
-    day_start_ms         INTEGER NOT NULL,
+    day_start_ms        INTEGER NOT NULL,
     -- How the engine knows the places. 'dock': a robovac is on its dock. 'clean': a robovac stands still in a clean. The
     -- standstill holds the place, and `history_device_location` holds the solver's answer. 'spot': the calibration points of
     -- a person, each held out one time in the day's own test. No other row holds the answers of that test. The test that a
     -- person starts on the Calibration page has rows of its own (`calibration_accuracy_test_point`).
-    known_place_type     TEXT NOT NULL CONSTRAINT accuracy_daily_statistic_known_place_type_words CHECK (known_place_type IN ('dock', 'clean', 'spot')),
+    known_place_type    TEXT NOT NULL CONSTRAINT accuracy_daily_statistic_known_place_type_words CHECK (known_place_type IN ('dock', 'clean', 'spot')),
     -- The count of checks: one solver's answer against one known place.
-    check_count          INTEGER NOT NULL CONSTRAINT accuracy_daily_statistic_check_count_limit CHECK (check_count >= 1),
+    check_count         INTEGER NOT NULL CONSTRAINT accuracy_daily_statistic_check_count_limit CHECK (check_count >= 1),
     -- The count of checks with the right floor.
-    correct_floor_count  INTEGER NOT NULL CONSTRAINT accuracy_daily_statistic_correct_floor_count_limit CHECK (correct_floor_count >= 0),
+    correct_floor_count INTEGER NOT NULL CONSTRAINT accuracy_daily_statistic_correct_floor_count_limit CHECK (correct_floor_count >= 0),
     -- The count of checks at a place inside a room with an outline.
-    room_check_count     INTEGER NOT NULL CONSTRAINT accuracy_daily_statistic_room_check_count_limit CHECK (room_check_count >= 0),
+    room_check_count    INTEGER NOT NULL CONSTRAINT accuracy_daily_statistic_room_check_count_limit CHECK (room_check_count >= 0),
     -- The count of those checks with the right room.
-    correct_room_count   INTEGER NOT NULL CONSTRAINT accuracy_daily_statistic_correct_room_count_limit CHECK (correct_room_count >= 0),
+    correct_room_count  INTEGER NOT NULL CONSTRAINT accuracy_daily_statistic_correct_room_count_limit CHECK (correct_room_count >= 0),
     -- The median distance in three dimensions between the solver's place and the known place. NULL: no check gave a
     -- distance.
-    median_error_m       REAL CONSTRAINT accuracy_daily_statistic_median_error_m_limit CHECK (median_error_m >= 0),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    median_error_m      REAL CONSTRAINT accuracy_daily_statistic_median_error_m_limit CHECK (median_error_m >= 0),
+    created_ms          INTEGER NOT NULL,
+    created_by          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms          INTEGER NOT NULL,
+    updated_by          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- One row for each day and each type of known place.
     PRIMARY KEY (known_place_type, day_start_ms),
+    -- No count of right answers is larger than the count of the checks.
     CONSTRAINT accuracy_daily_statistic_counts
         CHECK (correct_floor_count <= check_count AND room_check_count <= check_count AND correct_room_count <= room_check_count)
 ) STRICT, WITHOUT ROWID;
@@ -3469,9 +3653,9 @@ CREATE TABLE accuracy_occupancy_check (
     -- The engine's estimate of the count at that time. NULL: the engine had none.
     estimated_person_count INTEGER CONSTRAINT accuracy_occupancy_check_estimated_person_count_limit CHECK (estimated_person_count >= 0),
     created_ms             INTEGER NOT NULL,
-    created_by_author_id   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by             INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms             INTEGER NOT NULL,
-    updated_by_author_id   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    updated_by             INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
 -- What a person answered to a finding: a thing in the calibration or in the drawn house that does not fit what a robovac
@@ -3529,24 +3713,32 @@ CREATE TABLE accuracy_finding_answer (
     -- The time of the answer.
     answered_ms          INTEGER NOT NULL,
     created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A finding about a receiver names it, and no other finding does.
     CONSTRAINT accuracy_finding_answer_references_its_receiver CHECK ((finding_type LIKE 'receiver@_%' ESCAPE '@') = (receiver_id IS NOT NULL)),
+    -- A finding about one calibration point names it, with the count of contradictions.
     CONSTRAINT accuracy_finding_answer_references_its_point
         CHECK ((finding_type = 'point_contradicted') = (calibration_point_id IS NOT NULL) AND (calibration_point_id IS NULL) = (contradiction_count IS NULL)),
+    -- A finding about an unused door names the door.
     CONSTRAINT accuracy_finding_answer_references_its_door CHECK ((finding_type = 'unused_door') = (building_element_id IS NOT NULL)),
+    -- A finding about two rooms names both.
     CONSTRAINT accuracy_finding_answer_references_its_rooms
         CHECK ((finding_type IN ('points_in_other_room', 'doorway', 'open_edge')) = (room_id IS NOT NULL) AND (room_id IS NULL) = (other_room_id IS NULL)),
+    -- A finding about a place in the house has it whole, with its floor.
     CONSTRAINT accuracy_finding_answer_has_its_place
         CHECK ((finding_type IN ('floor_without_room', 'floor_past_room', 'doorway')) = (x_m IS NOT NULL)
                AND (x_m IS NULL) = (y_m IS NULL) AND (x_m IS NULL) = (z_m IS NULL) AND (x_m IS NULL) = (floor_id IS NULL)),
+    -- A person can ignore each finding or answer later. 'right' answers the findings about a receiver or a point. The other
+    -- answers are about the way between two rooms.
     CONSTRAINT accuracy_finding_answer_fits_the_question
         CHECK (answer IN ('ignore', 'later') OR (answer = 'right') = (finding_type IN ('receiver_misplaced', 'receiver_changed', 'point_contradicted'))
                AND (answer = 'right' OR finding_type IN ('doorway', 'open_edge', 'unused_door')))
 ) STRICT;
 -- The answers about a receiver and about a calibration point, for the delete of the thing.
 CREATE INDEX accuracy_finding_answer_by_receiver ON accuracy_finding_answer (receiver_id) WHERE receiver_id IS NOT NULL;
+-- The answers about a calibration point, for the delete of the point.
 CREATE INDEX accuracy_finding_answer_by_point ON accuracy_finding_answer (calibration_point_id) WHERE calibration_point_id IS NOT NULL;
 
 -- ====================================================================== 14. The subzones
@@ -3557,33 +3749,34 @@ CREATE INDEX accuracy_finding_answer_by_point ON accuracy_finding_answer (calibr
 -- outline, as the room of an entity is the one that holds its place.
 CREATE TABLE subzone (
     -- The key of the row.
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The floor that the subzone is on.
-    floor_id             INTEGER NOT NULL REFERENCES floor (id) ON DELETE RESTRICT,
+    floor_id           INTEGER NOT NULL REFERENCES floor (id) ON DELETE RESTRICT,
     -- The name that a person gave the subzone.
-    name                 TEXT NOT NULL CONSTRAINT subzone_name_limit CHECK (length(name) BETWEEN 1 AND 40),
+    name               TEXT NOT NULL CONSTRAINT subzone_name_limit CHECK (length(name) BETWEEN 1 AND 40),
     -- ---- the bottom and the top
     -- The z of the bottom. NULL: the surface of the floor there.
-    bottom_z_m           REAL CONSTRAINT subzone_bottom_z_m_limit CHECK (bottom_z_m BETWEEN -50 AND 600),
+    bottom_z_m         REAL CONSTRAINT subzone_bottom_z_m_limit CHECK (bottom_z_m BETWEEN -50 AND 600),
     -- The z of the top. NULL: the ceiling there.
-    top_z_m              REAL CONSTRAINT subzone_top_z_m_limit CHECK (top_z_m BETWEEN -50 AND 600),
+    top_z_m            REAL CONSTRAINT subzone_top_z_m_limit CHECK (top_z_m BETWEEN -50 AND 600),
     -- ---- the rule for a device in the subzone
     -- How far inside the outline a device must be to enter.
-    enter_margin_m       REAL NOT NULL DEFAULT 0.1 CONSTRAINT subzone_enter_margin_m_limit CHECK (enter_margin_m BETWEEN 0 AND 3),
+    enter_margin_m     REAL NOT NULL DEFAULT 0.1 CONSTRAINT subzone_enter_margin_m_limit CHECK (enter_margin_m BETWEEN 0 AND 3),
     -- How far outside the outline a device must be to leave.
-    leave_margin_m       REAL NOT NULL DEFAULT 0.3 CONSTRAINT subzone_leave_margin_m_limit CHECK (leave_margin_m BETWEEN 0 AND 3),
+    leave_margin_m     REAL NOT NULL DEFAULT 0.3 CONSTRAINT subzone_leave_margin_m_limit CHECK (leave_margin_m BETWEEN 0 AND 3),
     -- How long a device must be inside before it counts as in the subzone, and outside before it no longer does.
-    dwell_s              REAL NOT NULL DEFAULT 5 CONSTRAINT subzone_dwell_s_limit CHECK (dwell_s BETWEEN 0 AND 600),
+    dwell_s            REAL NOT NULL DEFAULT 5 CONSTRAINT subzone_dwell_s_limit CHECK (dwell_s BETWEEN 0 AND 600),
     -- A presence sensor of the subzone, of the domain 'binary_sensor'. While it is on, a device in the subzone's room is in
     -- the subzone. A sensor on a subzone outside each room has no effect. NULL: no sensor.
-    sensor_entity_id     INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
-    -- ---- the 3D house
+    sensor_id          INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
+    -- ---- the furniture
     -- The piece of furniture that the subzone belongs to, such as the desk. NULL: none, or the piece was deleted.
-    house3d_piece_id     INTEGER REFERENCES house3d_piece (id) ON DELETE SET NULL,
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    furniture_piece_id INTEGER REFERENCES furniture_piece (id) ON DELETE SET NULL,
+    created_ms         INTEGER NOT NULL,
+    created_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms         INTEGER NOT NULL,
+    updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The top is above the bottom.
     CONSTRAINT subzone_top_above_bottom CHECK (bottom_z_m IS NULL OR top_z_m IS NULL OR top_z_m > bottom_z_m)
 ) STRICT;
 
@@ -3591,19 +3784,19 @@ CREATE TABLE subzone (
 -- and a point on it.
 CREATE TABLE subzone_corner (
     -- The key of the row.
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The subzone.
-    subzone_id           INTEGER NOT NULL REFERENCES subzone (id) ON DELETE CASCADE,
+    subzone_id       INTEGER NOT NULL REFERENCES subzone (id) ON DELETE CASCADE,
     -- The position of the corner in the order round the outline, from 0.
-    outline_position     INTEGER NOT NULL CONSTRAINT subzone_corner_outline_position_limit CHECK (outline_position BETWEEN 0 AND 63),
+    outline_position INTEGER NOT NULL CONSTRAINT subzone_corner_outline_position_limit CHECK (outline_position BETWEEN 0 AND 63),
     -- The x of the corner's place in the house.
-    x_m                  REAL NOT NULL,
+    x_m              REAL NOT NULL,
     -- The y of the corner's place in the house.
-    y_m                  REAL NOT NULL,
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    y_m              REAL NOT NULL,
+    created_ms       INTEGER NOT NULL,
+    created_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms       INTEGER NOT NULL,
+    updated_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 -- The corners of a subzone, in their order. No two corners have one position.
 CREATE UNIQUE INDEX subzone_corner_by_subzone ON subzone_corner (subzone_id, outline_position);
@@ -3651,14 +3844,20 @@ CREATE TABLE guest_stay (
     -- a person ends the stay before the engine clears the mark.
     needs_guest_tag                 INTEGER GENERATED ALWAYS AS (CASE WHEN end_ms IS NULL THEN 1 END) STORED,
     created_ms                      INTEGER NOT NULL,
-    created_by_author_id            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by                      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                      INTEGER NOT NULL,
-    updated_by_author_id            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by                      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- It holds the mark too, so only a guest tag has a stay that runs.
     FOREIGN KEY (device_id, needs_guest_tag) REFERENCES device (id, guest_tag) ON DELETE RESTRICT,
+    -- A stay runs with its guest tag. Only an ended one can lose the device.
     CONSTRAINT guest_stay_running_has_device CHECK (end_ms IS NOT NULL OR device_id IS NOT NULL),
+    -- A stay that ended says why, and a running one has no reason.
     CONSTRAINT guest_stay_end_has_reason CHECK ((end_ms IS NULL) = (end_reason IS NULL)),
+    -- No stay ends before its start.
     CONSTRAINT guest_stay_ends_after_its_start CHECK (end_ms IS NULL OR end_ms >= start_ms),
+    -- A person plans an end after the start.
     CONSTRAINT guest_stay_plan_ends_after_its_start CHECK (planned_end_ms IS NULL OR planned_end_ms > start_ms),
+    -- Quiet hours have a start and an end.
     CONSTRAINT guest_stay_quiet_hours_complete
         CHECK ((quiet_hours_start_minute_of_day IS NULL) = (quiet_hours_end_minute_of_day IS NULL))
 ) STRICT;
@@ -3675,22 +3874,23 @@ CREATE INDEX guest_stay_by_end ON guest_stay (end_ms) WHERE end_ms IS NOT NULL;
 -- history nor the tag, and a merge or a delete of the device changes nothing in it.
 CREATE TABLE guest_stay_room (
     -- The key of the row.
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The stay.
-    guest_stay_id        INTEGER NOT NULL REFERENCES guest_stay (id) ON DELETE CASCADE,
+    guest_stay_id INTEGER NOT NULL REFERENCES guest_stay (id) ON DELETE CASCADE,
     -- The room. NULL: the guest was in the house, and the solver gave no room.
-    room_id              INTEGER REFERENCES room (id) ON DELETE RESTRICT,
+    room_id       INTEGER REFERENCES room (id) ON DELETE RESTRICT,
     -- The time from which the guest was there.
-    start_ms             INTEGER NOT NULL,
+    start_ms      INTEGER NOT NULL,
     -- The last time at which the engine knew the guest there, as in `history_room_span`.
-    end_ms               INTEGER NOT NULL,
+    end_ms        INTEGER NOT NULL,
     -- Why the row starts, by the words of `history_room_span`. 'end_known_alone': an old store held one time alone of a
     -- visit to a room that is off limits. The row is the half minute before that time, which gave the notification.
-    start_reason         TEXT NOT NULL CONSTRAINT guest_stay_room_start_reason_words CHECK (start_reason IN ('arrival', 'room_change', 'engine_start', 'end_known_alone')),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    start_reason  TEXT NOT NULL CONSTRAINT guest_stay_room_start_reason_words CHECK (start_reason IN ('arrival', 'room_change', 'engine_start', 'end_known_alone')),
+    created_ms    INTEGER NOT NULL,
+    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms    INTEGER NOT NULL,
+    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- No span ends before its start.
     CONSTRAINT guest_stay_room_ends_after_its_start CHECK (end_ms >= start_ms)
 ) STRICT;
 -- The times of a stay, in their order.
@@ -3702,36 +3902,37 @@ CREATE INDEX guest_stay_room_by_stay ON guest_stay_room (guest_stay_id, start_ms
 -- the last such stay.
 CREATE TABLE guest_stay_earlier_total (
     -- The stay.
-    guest_stay_id        INTEGER PRIMARY KEY REFERENCES guest_stay (id) ON DELETE CASCADE,
+    guest_stay_id      INTEGER PRIMARY KEY REFERENCES guest_stay (id) ON DELETE CASCADE,
     -- The time at which the guest was first in the house. NULL: nobody saw the guest in the counted time.
-    first_arrival_ms     INTEGER,
+    first_arrival_ms   INTEGER,
     -- The time at which the guest last left the house. NULL: the guest did not leave in the counted time.
-    last_departure_ms    INTEGER,
+    last_departure_ms  INTEGER,
     -- How many times the guest returned.
-    return_count         INTEGER NOT NULL CONSTRAINT guest_stay_earlier_total_return_count_limit CHECK (return_count >= 0),
+    return_count       INTEGER NOT NULL CONSTRAINT guest_stay_earlier_total_return_count_limit CHECK (return_count >= 0),
     -- How many times the guest left.
-    departure_count      INTEGER NOT NULL CONSTRAINT guest_stay_earlier_total_departure_count_limit CHECK (departure_count >= 0),
+    departure_count    INTEGER NOT NULL CONSTRAINT guest_stay_earlier_total_departure_count_limit CHECK (departure_count >= 0),
     -- How many notifications of the stay were sent that have no row in `guest_stay_notification`. The report adds them to
     -- those rows.
-    notification_count   INTEGER NOT NULL CONSTRAINT guest_stay_earlier_total_notification_count_limit CHECK (notification_count >= 0),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    notification_count INTEGER NOT NULL CONSTRAINT guest_stay_earlier_total_notification_count_limit CHECK (notification_count >= 0),
+    created_ms         INTEGER NOT NULL,
+    created_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms         INTEGER NOT NULL,
+    updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
 -- The time in one room that was counted for such a stay.
 CREATE TABLE guest_stay_earlier_total_room (
     -- The stay.
-    guest_stay_id        INTEGER NOT NULL REFERENCES guest_stay_earlier_total (guest_stay_id) ON DELETE CASCADE,
+    guest_stay_id INTEGER NOT NULL REFERENCES guest_stay_earlier_total (guest_stay_id) ON DELETE CASCADE,
     -- The room. The engine creates a retired room for one that the house no longer has, so the report still gives its name.
-    room_id              INTEGER NOT NULL REFERENCES room (id) ON DELETE RESTRICT,
+    room_id       INTEGER NOT NULL REFERENCES room (id) ON DELETE RESTRICT,
     -- The time that the guest spent there, as one sum.
-    duration_ms          INTEGER NOT NULL CONSTRAINT guest_stay_earlier_total_room_duration_ms_limit CHECK (duration_ms > 0),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    duration_ms   INTEGER NOT NULL CONSTRAINT guest_stay_earlier_total_room_duration_ms_limit CHECK (duration_ms > 0),
+    created_ms    INTEGER NOT NULL,
+    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms    INTEGER NOT NULL,
+    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- One time for each room of a stay.
     PRIMARY KEY (guest_stay_id, room_id)
 ) STRICT, WITHOUT ROWID;
 
@@ -3740,13 +3941,14 @@ CREATE TABLE guest_stay_earlier_total_room (
 -- the room from the list.
 CREATE TABLE guest_stay_off_limits_room (
     -- The stay.
-    guest_stay_id        INTEGER NOT NULL REFERENCES guest_stay (id) ON DELETE CASCADE,
+    guest_stay_id INTEGER NOT NULL REFERENCES guest_stay (id) ON DELETE CASCADE,
     -- The room.
-    room_id              INTEGER NOT NULL REFERENCES room (id) ON DELETE RESTRICT,
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    room_id       INTEGER NOT NULL REFERENCES room (id) ON DELETE RESTRICT,
+    created_ms    INTEGER NOT NULL,
+    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms    INTEGER NOT NULL,
+    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A room is off limits for a stay one time.
     PRIMARY KEY (guest_stay_id, room_id)
 ) STRICT, WITHOUT ROWID;
 
@@ -3755,14 +3957,15 @@ CREATE TABLE guest_stay_off_limits_room (
 -- reason.
 CREATE TABLE guest_stay_notification (
     -- The time in a room that gave the notification. For a departure, the last one before it.
-    guest_stay_room_id   INTEGER NOT NULL REFERENCES guest_stay_room (id) ON DELETE CASCADE,
+    guest_stay_room_id INTEGER NOT NULL REFERENCES guest_stay_room (id) ON DELETE CASCADE,
     -- 'arrival': the guest arrived at the house. 'departure': the guest left the house, and the stay runs on.
     -- 'off_limits_room': the guest was in a room that is off limits for 30s.
-    notification_type    TEXT NOT NULL CONSTRAINT guest_stay_notification_notification_type_words CHECK (notification_type IN ('arrival', 'departure', 'off_limits_room')),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    notification_type  TEXT NOT NULL CONSTRAINT guest_stay_notification_notification_type_words CHECK (notification_type IN ('arrival', 'departure', 'off_limits_room')),
+    created_ms         INTEGER NOT NULL,
+    created_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms         INTEGER NOT NULL,
+    updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- One time in a room gives one notification of each type.
     PRIMARY KEY (guest_stay_room_id, notification_type)
 ) STRICT, WITHOUT ROWID;
 
@@ -3774,141 +3977,145 @@ CREATE TABLE guest_stay_notification (
 -- the delete of its device.
 CREATE TABLE presence_automation (
     -- The key of the row.
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The device that starts the automation.
-    device_id            INTEGER NOT NULL REFERENCES device (id) ON DELETE RESTRICT,
+    device_id     INTEGER NOT NULL REFERENCES device (id) ON DELETE RESTRICT,
     -- 0: a person disabled the automation.
-    enabled              INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+    enabled       INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
     -- ---- the trigger
     -- 'arrival': the device arrives at the house. 'departure': the device leaves the house.
-    trigger_event        TEXT NOT NULL CONSTRAINT presence_automation_trigger_event_words CHECK (trigger_event IN ('arrival', 'departure')),
+    trigger_event TEXT NOT NULL CONSTRAINT presence_automation_trigger_event_words CHECK (trigger_event IN ('arrival', 'departure')),
     -- ---- the action
     -- The action on the entity.
-    entity_action        TEXT NOT NULL CONSTRAINT presence_automation_entity_action_words CHECK (entity_action IN ('turn_on', 'turn_off')),
+    entity_action TEXT NOT NULL CONSTRAINT presence_automation_entity_action_words CHECK (entity_action IN ('turn_on', 'turn_off')),
     -- The entity that the action is for.
-    entity_id            INTEGER NOT NULL,
+    entity_id     INTEGER NOT NULL,
     -- The domain of that entity: a light, a switch, a scene or a script. No action turns a scene off. This is the security
     -- rule.
-    entity_domain        TEXT NOT NULL CONSTRAINT presence_automation_entity_domain_words CHECK (entity_domain IN ('light', 'switch', 'scene', 'script')),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    entity_domain TEXT NOT NULL CONSTRAINT presence_automation_entity_domain_words CHECK (entity_domain IN ('light', 'switch', 'scene', 'script')),
+    created_ms    INTEGER NOT NULL,
+    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms    INTEGER NOT NULL,
+    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- Home Assistant cannot turn a scene off.
     CONSTRAINT presence_automation_scene_turns_on_alone CHECK (entity_domain <> 'scene' OR entity_action = 'turn_on'),
+    -- It holds the domain too, so an automation switches no other type of entity.
     FOREIGN KEY (entity_id, entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT
 ) STRICT;
 
--- ====================================================================== 17. The 3D house
--- The 3D house draws the floors, the rooms, the building elements and each other thing from the same places as the flat
--- view, the solver and the rules. The tables here hold the furniture and what only the picture in three dimensions has.
+-- ====================================================================== 17. The furniture, and what the viewer shows
+-- The viewer draws the floors, the rooms, the building elements and each other thing from the places that the solver and the
+-- rules read too. The tables here hold the furniture, the form of each thing that has one, and what the director follows.
 
 -- A furniture library that a person imported from a file. Nothing but an import updates the row, so `updated_ms` is the time
 -- of the last import.
-CREATE TABLE house3d_model_library (
+CREATE TABLE furniture_model_library (
     -- The key of the row.
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The name of the library. A new import of a library with this name updates this row and its models.
-    name                 TEXT NOT NULL UNIQUE CONSTRAINT house3d_model_library_name_limit CHECK (length(name) BETWEEN 1 AND 120),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    name       TEXT NOT NULL UNIQUE CONSTRAINT furniture_model_library_name_limit CHECK (length(name) BETWEEN 1 AND 120),
+    created_ms INTEGER NOT NULL,
+    created_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms INTEGER NOT NULL,
+    updated_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
 -- One model of such a library. A new import finds the row by the model's own id and updates it, so each piece keeps its
 -- model.
-CREATE TABLE house3d_model (
+CREATE TABLE furniture_model (
     -- The key of the row.
-    id                       INTEGER PRIMARY KEY AUTOINCREMENT,
+    id                         INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The library.
-    house3d_model_library_id INTEGER NOT NULL REFERENCES house3d_model_library (id) ON DELETE RESTRICT,
+    furniture_model_library_id INTEGER NOT NULL REFERENCES furniture_model_library (id) ON DELETE RESTRICT,
     -- The model's own id in the library's file.
-    library_model_id         TEXT NOT NULL CONSTRAINT house3d_model_library_model_id_limit CHECK (length(library_model_id) >= 1),
+    library_model_id           TEXT NOT NULL CONSTRAINT furniture_model_library_model_id_limit CHECK (length(library_model_id) >= 1),
     -- The name of the model.
-    name                     TEXT NOT NULL CONSTRAINT house3d_model_name_limit CHECK (length(name) BETWEEN 1 AND 200),
+    name                       TEXT NOT NULL CONSTRAINT furniture_model_name_limit CHECK (length(name) BETWEEN 1 AND 200),
     -- The category, by the library's word. NULL: the file gives none.
-    category                 TEXT CONSTRAINT house3d_model_category_limit CHECK (length(category) >= 1),
+    category                   TEXT CONSTRAINT furniture_model_category_limit CHECK (length(category) >= 1),
     -- The maker of the model. NULL: the file gives none.
-    maker                    TEXT CONSTRAINT house3d_model_maker_limit CHECK (length(maker) BETWEEN 1 AND 200),
+    maker                      TEXT CONSTRAINT furniture_model_maker_limit CHECK (length(maker) BETWEEN 1 AND 200),
     -- The license, whole, because a part of a license is another license. NULL: the file gives none.
-    license                  TEXT CONSTRAINT house3d_model_license_limit CHECK (length(license) >= 1),
+    license                    TEXT CONSTRAINT furniture_model_license_limit CHECK (length(license) >= 1),
     -- The real width of the thing.
-    width_m                  REAL NOT NULL CONSTRAINT house3d_model_width_m_limit CHECK (width_m > 0),
+    width_m                    REAL NOT NULL CONSTRAINT furniture_model_width_m_limit CHECK (width_m > 0),
     -- The real depth of the thing.
-    depth_m                  REAL NOT NULL CONSTRAINT house3d_model_depth_m_limit CHECK (depth_m > 0),
+    depth_m                    REAL NOT NULL CONSTRAINT furniture_model_depth_m_limit CHECK (depth_m > 0),
     -- The real height of the thing.
-    height_m                 REAL NOT NULL CONSTRAINT house3d_model_height_m_limit CHECK (height_m > 0),
+    height_m                   REAL NOT NULL CONSTRAINT furniture_model_height_m_limit CHECK (height_m > 0),
     -- The time of the import that no longer had the model, while a piece still shows it. NULL: the library has it.
-    retired_ms               INTEGER,
-    created_ms               INTEGER NOT NULL,
-    created_by_author_id     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms               INTEGER NOT NULL,
-    updated_by_author_id     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    UNIQUE (house3d_model_library_id, library_model_id)
+    retired_ms                 INTEGER,
+    created_ms                 INTEGER NOT NULL,
+    created_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms                 INTEGER NOT NULL,
+    updated_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A library names each model one time.
+    UNIQUE (furniture_model_library_id, library_model_id)
 ) STRICT;
 
 -- The matrix that sets a model upright, before the client fits the model to its size. The file gives its nine numbers. A
 -- model with no row needs no rotation.
-CREATE TABLE house3d_model_rotation (
+CREATE TABLE furniture_model_rotation (
     -- The model.
-    house3d_model_id     INTEGER PRIMARY KEY REFERENCES house3d_model (id) ON DELETE CASCADE,
+    furniture_model_id INTEGER PRIMARY KEY REFERENCES furniture_model (id) ON DELETE CASCADE,
     -- The number in row 1 and column 1.
-    row_1_column_1       REAL NOT NULL,
+    row_1_column_1     REAL NOT NULL,
     -- The number in row 1 and column 2.
-    row_1_column_2       REAL NOT NULL,
+    row_1_column_2     REAL NOT NULL,
     -- The number in row 1 and column 3.
-    row_1_column_3       REAL NOT NULL,
+    row_1_column_3     REAL NOT NULL,
     -- The number in row 2 and column 1.
-    row_2_column_1       REAL NOT NULL,
+    row_2_column_1     REAL NOT NULL,
     -- The number in row 2 and column 2.
-    row_2_column_2       REAL NOT NULL,
+    row_2_column_2     REAL NOT NULL,
     -- The number in row 2 and column 3.
-    row_2_column_3       REAL NOT NULL,
+    row_2_column_3     REAL NOT NULL,
     -- The number in row 3 and column 1.
-    row_3_column_1       REAL NOT NULL,
+    row_3_column_1     REAL NOT NULL,
     -- The number in row 3 and column 2.
-    row_3_column_2       REAL NOT NULL,
+    row_3_column_2     REAL NOT NULL,
     -- The number in row 3 and column 3.
-    row_3_column_3       REAL NOT NULL,
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    row_3_column_3     REAL NOT NULL,
+    created_ms         INTEGER NOT NULL,
+    created_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms         INTEGER NOT NULL,
+    updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
 -- One file of such a model. The bytes lie beside the database, each file one time under its hash, also where several models
 -- use it. The files of a model name each other by their paths in the library, so the client asks for a path and gets the
 -- file with that hash. A new import deletes the rows of a model and creates new ones. The engine deletes a file that no row
 -- references.
-CREATE TABLE house3d_model_file (
+CREATE TABLE furniture_model_file (
     -- The model.
-    house3d_model_id     INTEGER NOT NULL REFERENCES house3d_model (id) ON DELETE CASCADE,
+    furniture_model_id INTEGER NOT NULL REFERENCES furniture_model (id) ON DELETE CASCADE,
     -- The path of the file in the library, as the other files of the model name it.
-    file_path            TEXT NOT NULL CONSTRAINT house3d_model_file_file_path_limit CHECK (length(file_path) >= 1),
+    file_path          TEXT NOT NULL CONSTRAINT furniture_model_file_file_path_limit CHECK (length(file_path) >= 1),
     -- What the file is: the form of the model, a list of its materials, the picture of a material, or the picture of the
     -- model for the list.
-    file_type            TEXT NOT NULL CONSTRAINT house3d_model_file_file_type_words CHECK (file_type IN ('form', 'materials', 'material_picture', 'list_picture')),
+    file_type          TEXT NOT NULL CONSTRAINT furniture_model_file_file_type_words CHECK (file_type IN ('form', 'materials', 'material_picture', 'list_picture')),
     -- The hash of the file, which is its name beside the database.
-    file_sha256          TEXT NOT NULL CONSTRAINT house3d_model_file_file_sha256_form CHECK (length(file_sha256) = 64 AND file_sha256 NOT GLOB '*[^0-9a-f]*'),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    PRIMARY KEY (house3d_model_id, file_path, file_type)
+    file_sha256        TEXT NOT NULL CONSTRAINT furniture_model_file_file_sha256_form CHECK (length(file_sha256) = 64 AND file_sha256 NOT GLOB '*[^0-9a-f]*'),
+    created_ms         INTEGER NOT NULL,
+    created_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms         INTEGER NOT NULL,
+    updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- One file can serve a model in two ways.
+    PRIMARY KEY (furniture_model_id, file_path, file_type)
 ) STRICT, WITHOUT ROWID;
 -- A model has one form, and one picture in the list.
-CREATE UNIQUE INDEX house3d_model_file_one_each ON house3d_model_file (house3d_model_id, file_type) WHERE file_type IN ('form', 'list_picture');
+CREATE UNIQUE INDEX furniture_model_file_one_each ON furniture_model_file (furniture_model_id, file_type) WHERE file_type IN ('form', 'list_picture');
 
--- A piece of furniture, a set of stairs or a model that stands in the 3D house. Its form is its row of
--- `house3d_recipe`.
-CREATE TABLE house3d_piece (
+-- A piece of furniture, a set of stairs or a model that stands in the house. Its form is its row of
+-- `viewer_recipe`.
+CREATE TABLE furniture_piece (
     -- The key of the row.
     id                      INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The name that a person gave the piece. NULL: none.
-    name                    TEXT CONSTRAINT house3d_piece_name_limit CHECK (length(name) BETWEEN 1 AND 60),
+    name                    TEXT CONSTRAINT furniture_piece_name_limit CHECK (length(name) BETWEEN 1 AND 60),
     -- How the piece was created. 'build': in the editor. 'photo': from a photo. 'shared_library': from the shared library.
     -- 'import': from a file, also one of a furniture library.
-    creation_method         TEXT NOT NULL CONSTRAINT house3d_piece_creation_method_words CHECK (creation_method IN ('build', 'photo', 'shared_library', 'import')),
+    creation_method         TEXT NOT NULL CONSTRAINT furniture_piece_creation_method_words CHECK (creation_method IN ('build', 'photo', 'shared_library', 'import')),
     -- ---- the place in the house
     -- The floor that the piece stands on.
     placed_floor_id         INTEGER NOT NULL REFERENCES floor (id) ON DELETE RESTRICT,
@@ -3917,7 +4124,7 @@ CREATE TABLE house3d_piece (
     -- The y of the place in the house.
     placed_y_m              REAL NOT NULL,
     -- The z of the place in the house, at the bottom of the piece.
-    placed_z_m              REAL NOT NULL CONSTRAINT house3d_piece_placed_z_m_limit CHECK (placed_z_m BETWEEN -100 AND 600),
+    placed_z_m              REAL NOT NULL CONSTRAINT furniture_piece_placed_z_m_limit CHECK (placed_z_m BETWEEN -100 AND 600),
     -- The rotation of the piece.
     placed_rotation_degrees REAL NOT NULL DEFAULT 0,
     -- A set of stairs alone: the floor that it goes to. Where a person picked none, the engine takes the next floor up.
@@ -3930,24 +4137,25 @@ CREATE TABLE house3d_piece (
     -- entity.
     entity_id               INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
     created_ms              INTEGER NOT NULL,
-    created_by_author_id    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms              INTEGER NOT NULL,
-    updated_by_author_id    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    CONSTRAINT house3d_piece_stair_goes_to_another_floor CHECK (stair_to_floor_id IS NULL OR stair_to_floor_id <> placed_floor_id)
+    updated_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- Stairs lead to another floor than the one on which they stand.
+    CONSTRAINT furniture_piece_stair_goes_to_another_floor CHECK (stair_to_floor_id IS NULL OR stair_to_floor_id <> placed_floor_id)
 ) STRICT;
 
--- The form of a 3D thing: what the builder of the client draws. A recipe has exactly one owner. The delete of a piece
+-- The form of a thing: what the builder of the client draws. A recipe has exactly one owner. The delete of a piece
 -- deletes its recipe. A recipe refuses the delete of a device, a receiver or an entity, because a person chose that form.
 --
--- A piece of the 3D house and a piece of furniture that a room scan saw have one recipe each, and the engine creates the
+-- A piece in the house and a piece that a room scan saw have one recipe each, and the engine creates the
 -- two rows in one transaction. A device, a receiver and an entity have a recipe only where a person chose a form for it. A
--- person's figure is another thing, and it is in `person_house3d_figure`.
-CREATE TABLE house3d_recipe (
+-- person's figure is another thing, and it is in `person_figure`.
+CREATE TABLE viewer_recipe (
     -- The key of the row.
     id                           INTEGER PRIMARY KEY AUTOINCREMENT,
     -- ---- the owner: exactly one of the five. NULL in each other one of them.
-    -- The piece of the 3D house that the recipe is the form of.
-    house3d_piece_id             INTEGER UNIQUE REFERENCES house3d_piece (id) ON DELETE CASCADE,
+    -- The piece of furniture that the recipe is the form of.
+    furniture_piece_id           INTEGER UNIQUE REFERENCES furniture_piece (id) ON DELETE CASCADE,
     -- The device that the recipe is the form of.
     device_id                    INTEGER UNIQUE REFERENCES device (id) ON DELETE RESTRICT,
     -- The receiver that the recipe is the form of.
@@ -3960,25 +4168,25 @@ CREATE TABLE house3d_recipe (
     file_piece_number            INTEGER,
     -- ---- the shared library
     -- The item of the shared library that the recipe was created from. NULL: from no library.
-    shared_library_item_id       TEXT CONSTRAINT house3d_recipe_shared_library_item_id_limit CHECK (length(shared_library_item_id) >= 1),
+    shared_library_item_id       TEXT CONSTRAINT viewer_recipe_shared_library_item_id_limit CHECK (length(shared_library_item_id) >= 1),
     -- The id under which this house sent the recipe to the shared library. The bridge keeps the owner token and a share that
     -- waits under it, because it keeps them over a factory reset. NULL: not sent, or a person withdrew it.
-    shared_library_submission_id TEXT UNIQUE CONSTRAINT house3d_recipe_shared_library_submission_id_limit CHECK (length(shared_library_submission_id) >= 1),
+    shared_library_submission_id TEXT UNIQUE CONSTRAINT viewer_recipe_shared_library_submission_id_limit CHECK (length(shared_library_submission_id) >= 1),
     -- ---- the form
     -- The type of thing, by the builder's word, such as `stairs`. The engine keeps a type that a version of the client does
     -- not know, and the client draws it as a box. So the list is open.
-    recipe_type                  TEXT NOT NULL CONSTRAINT house3d_recipe_recipe_type_limit CHECK (length(recipe_type) BETWEEN 1 AND 40),
+    recipe_type                  TEXT NOT NULL CONSTRAINT viewer_recipe_recipe_type_limit CHECK (length(recipe_type) BETWEEN 1 AND 40),
     -- The width of the thing.
-    width_m                      REAL NOT NULL CONSTRAINT house3d_recipe_width_m_limit CHECK (width_m > 0),
+    width_m                      REAL NOT NULL CONSTRAINT viewer_recipe_width_m_limit CHECK (width_m > 0),
     -- The depth of the thing.
-    depth_m                      REAL NOT NULL CONSTRAINT house3d_recipe_depth_m_limit CHECK (depth_m > 0),
+    depth_m                      REAL NOT NULL CONSTRAINT viewer_recipe_depth_m_limit CHECK (depth_m > 0),
     -- The height of the thing. NULL: a set of stairs that goes to a floor of the house. Its height is the gap from its
     -- bottom to that floor, and the engine computes it.
-    height_m                     REAL CONSTRAINT house3d_recipe_height_m_limit CHECK (height_m > 0),
+    height_m                     REAL CONSTRAINT viewer_recipe_height_m_limit CHECK (height_m > 0),
     -- 1: nobody gave the height, such as for a piece that a room scan saw, and the import took the usual one.
     height_is_provisional        INTEGER NOT NULL DEFAULT 0 CHECK (height_is_provisional IN (0, 1)),
     -- A model alone: the model of an imported furniture library. NULL: the recipe is no model.
-    house3d_model_id             INTEGER REFERENCES house3d_model (id) ON DELETE RESTRICT,
+    furniture_model_id           INTEGER REFERENCES furniture_model (id) ON DELETE RESTRICT,
     -- What the client's builder draws the type from: a flat object of 40 values at most, such as the shape, the style and
     -- the railing of a set of stairs. The engine checks the form and the words at the save, and no later step reads a value.
     -- NULL: the type has none, or each has its default.
@@ -3987,82 +4195,156 @@ CREATE TABLE house3d_recipe (
     -- photo. A share takes it to the shared library. No picture is drawn from it. NULL: nobody described the piece.
     details                      TEXT CHECK (details IS NULL OR json_valid(details)),
     created_ms                   INTEGER NOT NULL,
-    created_by_author_id         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by                   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                   INTEGER NOT NULL,
-    updated_by_author_id         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by                   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A piece of a room scan has one recipe.
     UNIQUE (file_floorplan_id, file_piece_number),
+    -- The recipe is a part of its piece in the file.
     FOREIGN KEY (file_floorplan_id, file_piece_number) REFERENCES floorplan_file_piece (floorplan_id, file_piece_number) ON DELETE CASCADE,
-    CONSTRAINT house3d_recipe_file_piece_complete CHECK ((file_floorplan_id IS NULL) = (file_piece_number IS NULL)),
-    CONSTRAINT house3d_recipe_height_or_stairs CHECK (height_m IS NOT NULL OR (recipe_type = 'stairs' AND house3d_piece_id IS NOT NULL)),
-    CONSTRAINT house3d_recipe_provisional_needs_height CHECK (height_is_provisional = 0 OR height_m IS NOT NULL),
-    CONSTRAINT house3d_recipe_has_one_owner
-        CHECK ((house3d_piece_id IS NOT NULL) + (device_id IS NOT NULL) + (receiver_id IS NOT NULL)
+    -- A piece of a room scan has a key of two columns.
+    CONSTRAINT viewer_recipe_file_piece_complete CHECK ((file_floorplan_id IS NULL) = (file_piece_number IS NULL)),
+    -- Each thing has a height. Stairs in the house alone have none, because they reach to the floor to which they lead.
+    CONSTRAINT viewer_recipe_height_or_stairs CHECK (height_m IS NOT NULL OR (recipe_type = 'stairs' AND furniture_piece_id IS NOT NULL)),
+    -- A mark for a usual height needs the height.
+    CONSTRAINT viewer_recipe_provisional_needs_height CHECK (height_is_provisional = 0 OR height_m IS NOT NULL),
+    -- A recipe is the form of exactly one thing.
+    CONSTRAINT viewer_recipe_has_one_owner
+        CHECK ((furniture_piece_id IS NOT NULL) + (device_id IS NOT NULL) + (receiver_id IS NOT NULL)
                + (entity_id IS NOT NULL) + (file_floorplan_id IS NOT NULL) = 1)
 ) STRICT;
 
 -- One color of a recipe. The builder of the type owns the meaning of each position. A color with no row is the builder's
 -- default.
-CREATE TABLE house3d_recipe_color (
+CREATE TABLE viewer_recipe_color (
     -- The recipe.
-    house3d_recipe_id    INTEGER NOT NULL REFERENCES house3d_recipe (id) ON DELETE CASCADE,
+    viewer_recipe_id INTEGER NOT NULL REFERENCES viewer_recipe (id) ON DELETE CASCADE,
     -- The position of the color in the order that the builder reads, from 0.
-    color_position       INTEGER NOT NULL CONSTRAINT house3d_recipe_color_color_position_limit CHECK (color_position BETWEEN 0 AND 5),
+    color_position   INTEGER NOT NULL CONSTRAINT viewer_recipe_color_color_position_limit CHECK (color_position BETWEEN 0 AND 5),
     -- The color.
-    color                TEXT NOT NULL CONSTRAINT house3d_recipe_color_color_form CHECK (color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    PRIMARY KEY (house3d_recipe_id, color_position)
+    color            TEXT NOT NULL CONSTRAINT viewer_recipe_color_color_form CHECK (color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
+    created_ms       INTEGER NOT NULL,
+    created_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms       INTEGER NOT NULL,
+    updated_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A recipe has one color at each position.
+    PRIMARY KEY (viewer_recipe_id, color_position)
 ) STRICT, WITHOUT ROWID;
 
--- A person or a device to which the 3D camera moves when it enters a room or arrives at the house. The 3D camera's director
--- moves the view by itself. A subject with no row in `house3d_director_subject_room`: each room.
-CREATE TABLE house3d_director_subject (
+-- A person or a device to which the director moves the camera when it enters a room or arrives at the house. A subject with
+-- no row in `viewer_director_subject_room`: each room.
+CREATE TABLE viewer_director_subject (
     -- The key of the row.
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The position of the subject in the list that a person ordered.
-    list_position        INTEGER NOT NULL,
+    list_position INTEGER NOT NULL,
     -- The person that the camera follows. NULL: the subject is a device.
-    person_id            INTEGER UNIQUE REFERENCES person (id) ON DELETE RESTRICT,
+    person_id     INTEGER UNIQUE REFERENCES person (id) ON DELETE RESTRICT,
     -- The device that the camera follows. NULL: the subject is a person.
-    device_id            INTEGER UNIQUE REFERENCES device (id) ON DELETE RESTRICT,
+    device_id     INTEGER UNIQUE REFERENCES device (id) ON DELETE RESTRICT,
     -- 'room_change': the camera moves to the subject when it enters a room. 'arrival': when it arrives at the house. A
     -- subject for its arrival has no list of rooms.
-    trigger_event        TEXT NOT NULL DEFAULT 'room_change' CONSTRAINT house3d_director_subject_trigger_event_words CHECK (trigger_event IN ('room_change', 'arrival')),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    CONSTRAINT house3d_director_subject_references_one_thing CHECK ((person_id IS NULL) <> (device_id IS NULL))
+    trigger_event TEXT NOT NULL DEFAULT 'room_change' CONSTRAINT viewer_director_subject_trigger_event_words CHECK (trigger_event IN ('room_change', 'arrival')),
+    created_ms    INTEGER NOT NULL,
+    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms    INTEGER NOT NULL,
+    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A subject is a person or a device.
+    CONSTRAINT viewer_director_subject_references_one_thing CHECK ((person_id IS NULL) <> (device_id IS NULL))
 ) STRICT;
 
--- A room in which the 3D camera moves to a subject. A retired room is still in the list and matches nothing, so the camera
+-- A room in which the camera moves to a subject. A retired room is still in the list and matches nothing, so the camera
 -- never starts to follow the subject in each room.
-CREATE TABLE house3d_director_subject_room (
+CREATE TABLE viewer_director_subject_room (
     -- The subject.
-    house3d_director_subject_id INTEGER NOT NULL REFERENCES house3d_director_subject (id) ON DELETE CASCADE,
+    viewer_director_subject_id INTEGER NOT NULL REFERENCES viewer_director_subject (id) ON DELETE CASCADE,
     -- A room in which the camera moves to the subject.
-    room_id                     INTEGER NOT NULL REFERENCES room (id) ON DELETE RESTRICT,
-    created_ms                  INTEGER NOT NULL,
-    created_by_author_id        INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms                  INTEGER NOT NULL,
-    updated_by_author_id        INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    PRIMARY KEY (house3d_director_subject_id, room_id)
+    room_id                    INTEGER NOT NULL REFERENCES room (id) ON DELETE RESTRICT,
+    created_ms                 INTEGER NOT NULL,
+    created_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms                 INTEGER NOT NULL,
+    updated_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A room is in the list of a subject one time.
+    PRIMARY KEY (viewer_director_subject_id, room_id)
 ) STRICT, WITHOUT ROWID;
 
--- An entity whose alarm the 3D camera moves to, such as a doorbell or a flood sensor. The house has 12 at most.
-CREATE TABLE house3d_director_alarm (
-    -- The entity whose alarm the 3D camera moves to, of the domain 'event', 'binary_sensor' or 'alarm_control_panel'.
-    entity_id            INTEGER PRIMARY KEY REFERENCES entity (id) ON DELETE RESTRICT,
+-- An entity to whose alarm the director moves the camera, such as a doorbell or a flood sensor. The house has 12 at most.
+CREATE TABLE viewer_director_alarm (
+    -- The entity whose alarm the director shows, of the domain 'event', 'binary_sensor' or 'alarm_control_panel'.
+    entity_id     INTEGER PRIMARY KEY REFERENCES entity (id) ON DELETE RESTRICT,
     -- The position of the alarm in the list that a person ordered.
-    list_position        INTEGER NOT NULL,
+    list_position INTEGER NOT NULL,
     -- The camera of the house whose image the screen shows at the alarm, of the domain `camera`. NULL: none.
-    camera_entity_id     INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    camera_id     INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
+    created_ms    INTEGER NOT NULL,
+    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms    INTEGER NOT NULL,
+    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+) STRICT;
+
+-- A set of choices for the viewer that a person saved under a name, and can choose again. To apply a preset is to give the
+-- settings of the viewer its values.
+CREATE TABLE viewer_preset (
+    -- The key of the row.
+    id                      INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- The name that the person gave the preset.
+    name                    TEXT NOT NULL CONSTRAINT viewer_preset_name_limit CHECK (length(name) BETWEEN 1 AND 60),
+    -- The position of the preset in the list.
+    list_position           INTEGER NOT NULL,
+    -- ---- the theme and the markers
+    -- 1: the viewer is in its show mode, which draws it with the theme.
+    theme_on                INTEGER NOT NULL CHECK (theme_on IN (0, 1)),
+    -- The theme, by the client's word, such as `classic`. The client draws a theme that it does not know as `classic`, so
+    -- the list is open.
+    theme                   TEXT NOT NULL CONSTRAINT viewer_preset_theme_limit CHECK (length(theme) BETWEEN 1 AND 40),
+    -- 1: the client draws no light larger than its room.
+    lights_fitted_to_room   INTEGER NOT NULL CHECK (lights_fitted_to_room IN (0, 1)),
+    -- 1: the viewer shows lines of equal brightness round the lights.
+    brightness_lines_shown  INTEGER NOT NULL CHECK (brightness_lines_shown IN (0, 1)),
+    -- 1: the viewer shows the beacons that work.
+    beacons_shown           INTEGER NOT NULL CHECK (beacons_shown IN (0, 1)),
+    -- 1: the markers have no short code, such as `A01`.
+    marker_codes_hidden     INTEGER NOT NULL CHECK (marker_codes_hidden IN (0, 1)),
+    -- 1: the viewer shows no light whose size, rotation, color and shape nobody changed.
+    unchanged_lights_hidden INTEGER NOT NULL CHECK (unchanged_lights_hidden IN (0, 1)),
+    -- ---- the glow of a light into its room
+    -- 1: the client draws the glow.
+    glow_on                 INTEGER NOT NULL CHECK (glow_on IN (0, 1)),
+    -- The style of the glow, by the client's word, such as `glow`, `halo` or `honeycomb`. The client draws a style that it
+    -- does not know as `glow`, so the list is open.
+    glow_style              TEXT NOT NULL CONSTRAINT viewer_preset_glow_style_limit CHECK (length(glow_style) BETWEEN 1 AND 40),
+    -- How far the glow reaches from the light to the shape of its room. At 1 it has that shape.
+    glow_reach_fraction     REAL NOT NULL CONSTRAINT viewer_preset_glow_reach_fraction_limit CHECK (glow_reach_fraction BETWEEN 0 AND 1),
+    -- How smooth the edge of the glow is, from -1 for sharp points to 1 for a round line. At 0 the edge is straight.
+    glow_edge_smoothness    REAL NOT NULL CONSTRAINT viewer_preset_glow_edge_smoothness_limit CHECK (glow_edge_smoothness BETWEEN -1 AND 1),
+    -- How faint the glow is. At 1 a person almost does not see it.
+    glow_faintness_fraction REAL NOT NULL CONSTRAINT viewer_preset_glow_faintness_fraction_limit CHECK (glow_faintness_fraction BETWEEN 0 AND 1),
+    -- ---- the view: how the camera stands, and how the floors stand apart. NULL in each: the person saved the preset with
+    -- ---- no view, and it moves no camera.
+    -- 'orthographic': parallel lines stay parallel, as on a plan. 'perspective': what is farther away is smaller.
+    projection              TEXT CONSTRAINT viewer_preset_projection_words CHECK (projection IN ('orthographic', 'perspective')),
+    -- The direction in which the camera looks, as seen from above. At 0, the house's y goes down the screen.
+    camera_rotation_degrees REAL,
+    -- How steeply the camera looks down: 90 is the plan from straight above, and 0 is a look from the side.
+    camera_tilt_degrees     REAL CONSTRAINT viewer_preset_camera_tilt_degrees_limit CHECK (camera_tilt_degrees BETWEEN 0 AND 90),
+    -- How large the house is on the screen. At 1, all that the preset shows fits exactly.
+    zoom                    REAL CONSTRAINT viewer_preset_zoom_limit CHECK (zoom > 0),
+    -- How far the viewer lifts each floor above the one below it, so that both are free to see. At 0, the floors stand as in
+    -- the house.
+    floor_gap_m             REAL CONSTRAINT viewer_preset_floor_gap_m_limit CHECK (floor_gap_m BETWEEN 0 AND 50),
+    -- How far the viewer moves each floor to the side of the one below it, along the house's x.
+    floor_shift_m           REAL CONSTRAINT viewer_preset_floor_shift_m_limit CHECK (floor_shift_m BETWEEN -100 AND 100),
+    -- The one floor that the preset shows. NULL: it shows each floor, or it has no view.
+    floor_id                INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
+    created_ms              INTEGER NOT NULL,
+    created_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms              INTEGER NOT NULL,
+    updated_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A preset holds the whole view, or none of it. Only a preset with a view can show one floor alone.
+    CONSTRAINT viewer_preset_view_complete
+        CHECK ((camera_rotation_degrees IS NULL) = (projection IS NULL) AND (camera_tilt_degrees IS NULL) = (projection IS NULL)
+               AND (zoom IS NULL) = (projection IS NULL) AND (floor_gap_m IS NULL) = (projection IS NULL)
+               AND (floor_shift_m IS NULL) = (projection IS NULL) AND (floor_id IS NULL OR projection IS NOT NULL))
 ) STRICT;
 
 -- ====================================================================== 18. The settings
@@ -4098,14 +4380,14 @@ CREATE TABLE house3d_director_alarm (
 --     routine that it learned, and what it switched.
 CREATE TABLE setting (
     -- The key of the setting, as the engine's code names it.
-    setting_key          TEXT PRIMARY KEY CONSTRAINT setting_setting_key_form
+    setting_key TEXT PRIMARY KEY CONSTRAINT setting_setting_key_form
         CHECK (length(setting_key) <= 80 AND setting_key GLOB '[a-z]*' AND setting_key NOT GLOB '*[^a-z0-9_]*'),
     -- The value. The column takes a number or a text, so a number is never turned into a text. A switch is 0 or 1.
-    value                ANY NOT NULL CONSTRAINT setting_value_is_one_value CHECK (typeof(value) IN ('integer', 'real', 'text') AND length(value) <= 1000),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    value       ANY NOT NULL CONSTRAINT setting_value_is_one_value CHECK (typeof(value) IN ('integer', 'real', 'text') AND length(value) <= 1000),
+    created_ms  INTEGER NOT NULL,
+    created_by  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms  INTEGER NOT NULL,
+    updated_by  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT, WITHOUT ROWID;
 
 -- What happened with a tip: a notice of the client about a feature of PadSpan, or about the accuracy of the places in this
@@ -4115,21 +4397,23 @@ CREATE TABLE setting (
 CREATE TABLE client_tip (
     -- The id of the tip in the client's list, such as 'guest_tags'. The keys of its title and of its text start with it. A
     -- later version of the client adds tips, so the list is open.
-    tip_id               TEXT PRIMARY KEY CONSTRAINT client_tip_tip_id_form CHECK (tip_id GLOB '[a-z]*' AND tip_id NOT GLOB '*[^a-z0-9_]*'),
+    tip_id         TEXT PRIMARY KEY CONSTRAINT client_tip_tip_id_form CHECK (tip_id GLOB '[a-z]*' AND tip_id NOT GLOB '*[^a-z0-9_]*'),
     -- The time at which a screen first showed the tip. NULL: no screen showed it yet, or it is an accuracy tip.
-    first_shown_ms       INTEGER,
+    first_shown_ms INTEGER,
     -- The time at which a screen last showed it. The newest time of all tips sets the pause before the next one. NULL: no
     -- screen showed it yet, or it is an accuracy tip.
-    last_shown_ms        INTEGER,
+    last_shown_ms  INTEGER,
     -- 1: a person dismissed the tip.
-    dismissed            INTEGER NOT NULL DEFAULT 0 CHECK (dismissed IN (0, 1)),
+    dismissed      INTEGER NOT NULL DEFAULT 0 CHECK (dismissed IN (0, 1)),
     -- 1: a person used the feature that the tip is about.
-    feature_used         INTEGER NOT NULL DEFAULT 0 CHECK (feature_used IN (0, 1)),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    feature_used   INTEGER NOT NULL DEFAULT 0 CHECK (feature_used IN (0, 1)),
+    created_ms     INTEGER NOT NULL,
+    created_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms     INTEGER NOT NULL,
+    updated_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A tip that a screen showed has a first and a last time, in that order.
     CONSTRAINT client_tip_shown_complete CHECK ((first_shown_ms IS NULL) = (last_shown_ms IS NULL) AND last_shown_ms >= first_shown_ms IS NOT 0),
+    -- A tip about which nothing happened needs no row.
     CONSTRAINT client_tip_states_something CHECK (first_shown_ms IS NOT NULL OR dismissed = 1 OR feature_used = 1)
 ) STRICT, WITHOUT ROWID;
 
@@ -4139,68 +4423,13 @@ CREATE TABLE client_tip (
 -- none.
 CREATE TABLE client_locate_device (
     -- The user, as an author of the type 'person'.
-    author_id            INTEGER PRIMARY KEY REFERENCES author (id) ON DELETE RESTRICT,
+    author_id  INTEGER PRIMARY KEY REFERENCES author (id) ON DELETE RESTRICT,
     -- The device that the user carries.
-    device_id            INTEGER NOT NULL REFERENCES device (id) ON DELETE RESTRICT,
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
-) STRICT;
-
--- A set of choices for the flat view that a person saved under a name, and can choose again. To apply a preset is to give
--- the settings of the flat view its values.
-CREATE TABLE flat_view_preset (
-    -- The key of the row.
-    id                      INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The name that the person gave the preset.
-    name                    TEXT NOT NULL CONSTRAINT flat_view_preset_name_limit CHECK (length(name) BETWEEN 1 AND 60),
-    -- The position of the preset in the list.
-    list_position           INTEGER NOT NULL,
-    -- ---- the theme and the markers
-    -- 1: the flat view is in its show mode, which draws it with the theme.
-    theme_on                INTEGER NOT NULL CHECK (theme_on IN (0, 1)),
-    -- The theme, by the client's word, such as `classic`. The client draws a theme that it does not know as `classic`, so
-    -- the list is open.
-    theme                   TEXT NOT NULL CONSTRAINT flat_view_preset_theme_limit CHECK (length(theme) BETWEEN 1 AND 40),
-    -- 1: the client draws no light larger than its room.
-    lights_fitted_to_room   INTEGER NOT NULL CHECK (lights_fitted_to_room IN (0, 1)),
-    -- 1: the flat view shows lines of equal brightness round the lights.
-    brightness_lines_shown  INTEGER NOT NULL CHECK (brightness_lines_shown IN (0, 1)),
-    -- 1: the flat view shows the beacons that work.
-    beacons_shown           INTEGER NOT NULL CHECK (beacons_shown IN (0, 1)),
-    -- 1: the markers have no short code, such as `A01`.
-    marker_codes_hidden     INTEGER NOT NULL CHECK (marker_codes_hidden IN (0, 1)),
-    -- 1: the flat view shows no light whose size, rotation, color and shape nobody changed.
-    unchanged_lights_hidden INTEGER NOT NULL CHECK (unchanged_lights_hidden IN (0, 1)),
-    -- ---- the glow of a light into its room
-    -- 1: the client draws the glow.
-    glow_on                 INTEGER NOT NULL CHECK (glow_on IN (0, 1)),
-    -- The style of the glow, by the client's word, such as `glow`, `halo` or `honeycomb`. The client draws a style that it
-    -- does not know as `glow`, so the list is open.
-    glow_style              TEXT NOT NULL CONSTRAINT flat_view_preset_glow_style_limit CHECK (length(glow_style) BETWEEN 1 AND 40),
-    -- How far the glow reaches from the light to the shape of its room. At 1 it has that shape.
-    glow_reach_fraction     REAL NOT NULL CONSTRAINT flat_view_preset_glow_reach_fraction_limit CHECK (glow_reach_fraction BETWEEN 0 AND 1),
-    -- How smooth the edge of the glow is, from -1 for sharp points to 1 for a round line. At 0 the edge is straight.
-    glow_edge_smoothness    REAL NOT NULL CONSTRAINT flat_view_preset_glow_edge_smoothness_limit CHECK (glow_edge_smoothness BETWEEN -1 AND 1),
-    -- How faint the glow is. At 1 a person almost does not see it.
-    glow_faintness_fraction REAL NOT NULL CONSTRAINT flat_view_preset_glow_faintness_fraction_limit CHECK (glow_faintness_fraction BETWEEN 0 AND 1),
-    -- ---- the layout of the floors on the screen. NULL: the person saved the preset with no layout, and it changes none.
-    -- The distance between two floors, at a zoom of 1.
-    floor_distance_pixels   INTEGER CONSTRAINT flat_view_preset_floor_distance_pixels_limit CHECK (floor_distance_pixels BETWEEN 60 AND 420),
-    -- How far each floor is to the right of the one below it, at a zoom of 1. A negative number is to the left.
-    floor_shift_pixels      INTEGER CONSTRAINT flat_view_preset_floor_shift_pixels_limit CHECK (floor_shift_pixels BETWEEN -520 AND 520),
-    -- The zoom.
-    zoom                    REAL CONSTRAINT flat_view_preset_zoom_limit CHECK (zoom BETWEEN 0.4 AND 2.5),
-    -- The one floor that the preset shows. NULL: it shows each floor, or it has no layout.
-    floor_id                INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
-    created_ms              INTEGER NOT NULL,
-    created_by_author_id    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms              INTEGER NOT NULL,
-    updated_by_author_id    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    CONSTRAINT flat_view_preset_layout_complete
-        CHECK ((floor_distance_pixels IS NULL) = (floor_shift_pixels IS NULL) AND (floor_shift_pixels IS NULL) = (zoom IS NULL)
-               AND (floor_id IS NULL OR zoom IS NOT NULL))
+    device_id  INTEGER NOT NULL REFERENCES device (id) ON DELETE RESTRICT,
+    created_ms INTEGER NOT NULL,
+    created_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms INTEGER NOT NULL,
+    updated_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
 -- ====================================================================== 19. The robovacs
@@ -4290,36 +4519,40 @@ CREATE TABLE robovac (
     -- The time at which the engine or a person retired the robovac. NULL: the robovac is in use.
     retired_ms                          INTEGER,
     created_ms                          INTEGER NOT NULL,
-    created_by_author_id                INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by                          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                          INTEGER NOT NULL,
-    updated_by_author_id                INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by                          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- It holds the domain too, so PadSpan starts no other type of entity as a robovac.
     FOREIGN KEY (entity_id, entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT,
+    -- The bridge reaches a robovac through its entity or at its address.
     CONSTRAINT robovac_in_use_can_be_reached CHECK (retired_ms IS NOT NULL OR entity_id IS NOT NULL OR network_address IS NOT NULL),
+    -- Only a disabled program says why.
     CONSTRAINT robovac_enabled_program_has_no_disabled_reason CHECK (beacon_program_enabled = 0 OR beacon_program_disabled_reason IS NULL)
 ) STRICT;
 -- No two robovacs in use have one tag, and no two are one entity.
 CREATE UNIQUE INDEX robovac_tag_in_use ON robovac (tag_device_id) WHERE retired_ms IS NULL AND tag_device_id IS NOT NULL;
+-- No two robovacs in use are one entity.
 CREATE UNIQUE INDEX robovac_entity_in_use ON robovac (entity_id) WHERE retired_ms IS NULL AND entity_id IS NOT NULL;
 
 -- The alarm that the tag fell off a robovac, while it holds. The Beacon program orders no pause until an outing shows that
 -- the tag is on the robovac again, or a person says so. The engine then deletes the row.
 CREATE TABLE robovac_tag_alarm (
     -- The robovac.
-    robovac_id             INTEGER PRIMARY KEY REFERENCES robovac (id) ON DELETE CASCADE,
+    robovac_id     INTEGER PRIMARY KEY REFERENCES robovac (id) ON DELETE CASCADE,
     -- The start of the alarm.
-    start_ms               INTEGER NOT NULL,
+    start_ms       INTEGER NOT NULL,
     -- What showed the fall. 'driving': the levels were equal while the robovac drove on. 'standstills': they were equal at
     -- standstills far from each other. 'dock': they were far from the usual levels at the dock.
-    detected_by            TEXT NOT NULL CONSTRAINT robovac_tag_alarm_detected_by_words CHECK (detected_by IN ('driving', 'standstills', 'dock')),
+    detected_by    TEXT NOT NULL CONSTRAINT robovac_tag_alarm_detected_by_words CHECK (detected_by IN ('driving', 'standstills', 'dock')),
     -- The room near which the tag last moved with the robovac. NULL: not known, or the room was deleted.
-    room_id                INTEGER REFERENCES room (id) ON DELETE SET NULL,
+    room_id        INTEGER REFERENCES room (id) ON DELETE SET NULL,
     -- The newest outing for which PadSpan told a person of the alarm. It tells one time for each outing. NULL: it told
     -- nobody yet.
-    told_robovac_outing_id INTEGER REFERENCES robovac_outing (id) ON DELETE RESTRICT,
-    created_ms             INTEGER NOT NULL,
-    created_by_author_id   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms             INTEGER NOT NULL,
-    updated_by_author_id   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    told_outing_id INTEGER REFERENCES robovac_outing (id) ON DELETE RESTRICT,
+    created_ms     INTEGER NOT NULL,
+    created_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms     INTEGER NOT NULL,
+    updated_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
 -- The last stop of a robovac by an error in a clean, and its outcome. The bridge sends the robovac home two times at most,
@@ -4327,24 +4560,24 @@ CREATE TABLE robovac_tag_alarm (
 -- deletes the row.
 CREATE TABLE robovac_error_stop (
     -- The robovac.
-    robovac_id           INTEGER PRIMARY KEY REFERENCES robovac (id) ON DELETE CASCADE,
+    robovac_id INTEGER PRIMARY KEY REFERENCES robovac (id) ON DELETE CASCADE,
     -- The time at which the robovac stopped.
-    stopped_ms           INTEGER NOT NULL,
+    stopped_ms INTEGER NOT NULL,
     -- The room in which it stopped. NULL: not known, or the room was deleted.
-    room_id              INTEGER REFERENCES room (id) ON DELETE SET NULL,
+    room_id    INTEGER REFERENCES room (id) ON DELETE SET NULL,
     -- The error in the robovac's own words. NULL: it gave none.
-    error_text           TEXT CONSTRAINT robovac_error_stop_error_text_limit CHECK (length(error_text) BETWEEN 1 AND 200),
+    error_text TEXT CONSTRAINT robovac_error_stop_error_text_limit CHECK (length(error_text) BETWEEN 1 AND 200),
     -- The outcome, as the bridge said it at the end of its work:
     --   'left_to_person': a person has the robovac, so the bridge sent nothing.
     --   'cannot': the robovac takes no order to go home. 'not_sent': the order did not reach the robovac.
     --   'no_move': the robovac did not move after the last order.
     --   'stopped_again': it stopped again on its way. 'home': it is back at its dock.
     -- NULL: the bridge still waits, or the robovac is on its way.
-    outcome              TEXT CONSTRAINT robovac_error_stop_outcome_words CHECK (outcome IN ('left_to_person', 'cannot', 'not_sent', 'no_move', 'stopped_again', 'home')),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    outcome    TEXT CONSTRAINT robovac_error_stop_outcome_words CHECK (outcome IN ('left_to_person', 'cannot', 'not_sent', 'no_move', 'stopped_again', 'home')),
+    created_ms INTEGER NOT NULL,
+    created_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms INTEGER NOT NULL,
+    updated_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
 -- ------------------------------------------------------- the maps of a robovac
@@ -4354,37 +4587,40 @@ CREATE TABLE robovac_error_stop (
 -- of the lost one. A map that the robovac did not save yet has a row too, because a mapping pass drives on it.
 CREATE TABLE robovac_map (
     -- The key of the row.
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The robovac.
-    robovac_id           INTEGER NOT NULL REFERENCES robovac (id) ON DELETE RESTRICT,
+    robovac_id       INTEGER NOT NULL REFERENCES robovac (id) ON DELETE RESTRICT,
     -- The maker's id of the map, as text. Valetudo's word for it is `vendorMapId`. NULL: the robovac gives none, or it did
     -- not save the map yet.
-    maker_map_id         TEXT CONSTRAINT robovac_map_maker_map_id_limit CHECK (length(maker_map_id) >= 1),
+    maker_map_id     TEXT CONSTRAINT robovac_map_maker_map_id_limit CHECK (length(maker_map_id) >= 1),
     -- 1: the robovac saved the map. 0: it draws the map again at its next outing, so nobody lines it up.
-    saved_by_robovac     INTEGER NOT NULL DEFAULT 1 CHECK (saved_by_robovac IN (0, 1)),
+    saved_by_robovac INTEGER NOT NULL DEFAULT 1 CHECK (saved_by_robovac IN (0, 1)),
     -- The floorplan whose image is this map. When a person moves that floorplan or assigns it to another floor, the engine
     -- updates the line-up by the same move. NULL: no floorplan shows the map, or that floorplan was deleted. The engine
     -- then keeps the line-up.
-    floorplan_id         INTEGER UNIQUE,
+    floorplan_id     INTEGER UNIQUE,
     -- The type of that floorplan. The one value refuses a floorplan of another type. NULL: the map has no floorplan.
-    floorplan_type       TEXT CONSTRAINT robovac_map_floorplan_type_words CHECK (floorplan_type IN ('robovac_map')),
+    floorplan_type   TEXT CONSTRAINT robovac_map_floorplan_type_words CHECK (floorplan_type IN ('robovac_map')),
     -- ---- the backup of the map that the robovac itself keeps, and from which a person can restore the map. NULL in both
     -- ---- columns: PadSpan ordered none.
     -- The backup's id, by the driver.
-    maker_backup_id      TEXT CONSTRAINT robovac_map_maker_backup_id_limit CHECK (length(maker_backup_id) >= 1),
+    maker_backup_id  TEXT CONSTRAINT robovac_map_maker_backup_id_limit CHECK (length(maker_backup_id) >= 1),
     -- The time of the backup.
-    backed_up_ms         INTEGER,
+    backed_up_ms     INTEGER,
     -- ---- the life of the row
     -- The time at which the engine retired the row, because the robovac no longer has the map. NULL: the robovac has it.
-    retired_ms           INTEGER,
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    retired_ms       INTEGER,
+    created_ms       INTEGER NOT NULL,
+    created_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms       INTEGER NOT NULL,
+    updated_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A backup has its id at the maker and its time.
     CONSTRAINT robovac_map_backup_complete CHECK ((maker_backup_id IS NULL) = (backed_up_ms IS NULL)),
     -- The parent key of an outing and of a standstill: the map is one of their robovac.
     UNIQUE (id, robovac_id),
+    -- The type goes with the reference, for the foreign key that holds both.
     CONSTRAINT robovac_map_floorplan_has_type CHECK ((floorplan_id IS NULL) = (floorplan_type IS NULL)),
+    -- It holds the type too, so only the image of a robovac's map stands for the map.
     FOREIGN KEY (floorplan_id, floorplan_type) REFERENCES floorplan (id, floorplan_type) ON DELETE SET NULL
 ) STRICT;
 -- A robovac has one map with one id.
@@ -4434,9 +4670,10 @@ CREATE TABLE robovac_map_placement (
     -- The time of the line-up.
     placed_ms               INTEGER NOT NULL,
     created_ms              INTEGER NOT NULL,
-    created_by_author_id    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms              INTEGER NOT NULL,
-    updated_by_author_id    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The automatic line-up computes the two results together.
     CONSTRAINT robovac_map_placement_fit_complete CHECK ((fit_fraction IS NULL) = (floor_in_rooms_fraction IS NULL))
 ) STRICT;
 
@@ -4446,17 +4683,18 @@ CREATE TABLE robovac_map_placement (
 -- table keeps its rowid, because a row holds a whole map.
 CREATE TABLE robovac_map_read (
     -- The map.
-    robovac_map_id       INTEGER NOT NULL REFERENCES robovac_map (id) ON DELETE CASCADE,
+    robovac_map_id INTEGER NOT NULL REFERENCES robovac_map (id) ON DELETE CASCADE,
     -- The time of the read.
-    read_ms              INTEGER NOT NULL,
+    read_ms        INTEGER NOT NULL,
     -- The map in the form of Valetudo's own map: the size, the size of a pixel, the layers 'floor', 'wall' and 'segment' as
     -- runs of pixels, and the points, lines and areas on it, such as the dock, a carpet and an obstacle. The engine reads
     -- it whole, as it reads an image, and no query reads inside.
-    map_data             TEXT NOT NULL CHECK (json_valid(map_data)),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    map_data       TEXT NOT NULL CHECK (json_valid(map_data)),
+    created_ms     INTEGER NOT NULL,
+    created_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms     INTEGER NOT NULL,
+    updated_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The reads of a map, in the order of time.
     PRIMARY KEY (robovac_map_id, read_ms)
 ) STRICT;
 
@@ -4467,27 +4705,28 @@ CREATE TABLE robovac_map_read (
 -- than the person meant.
 CREATE TABLE robovac_segment (
     -- The key of the row.
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The map.
-    robovac_map_id       INTEGER NOT NULL,
+    robovac_map_id   INTEGER NOT NULL,
     -- The robovac of that map. The foreign key holds it, so that a preset can reference segments of its own robovac alone.
-    robovac_id           INTEGER NOT NULL,
+    robovac_id       INTEGER NOT NULL,
     -- The id that the robovac's own software gives the segment, as text. A command to clean the segment holds it.
-    maker_segment_id     TEXT NOT NULL CONSTRAINT robovac_segment_maker_segment_id_limit CHECK (length(maker_segment_id) >= 1),
+    maker_segment_id TEXT NOT NULL CONSTRAINT robovac_segment_maker_segment_id_limit CHECK (length(maker_segment_id) >= 1),
     -- The name that the robovac has for the segment. NULL: it has none.
-    name                 TEXT CONSTRAINT robovac_segment_name_limit CHECK (length(name) BETWEEN 1 AND 100),
+    name             TEXT CONSTRAINT robovac_segment_name_limit CHECK (length(name) BETWEEN 1 AND 100),
     -- The room of PadSpan that the segment represents, as a person assigned it. NULL: nobody did. The engine then computes
     -- it at each read: the room that shares the most floor with the segment through the line-up, or else the one with the
     -- segment's name. The size of the segment is in the newest `robovac_map_read`.
-    room_id              INTEGER REFERENCES room (id) ON DELETE RESTRICT,
+    room_id          INTEGER REFERENCES room (id) ON DELETE RESTRICT,
     -- The time at which the engine retired the row, because the map no longer has the segment. NULL: the map has it.
-    retired_ms           INTEGER,
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    retired_ms       INTEGER,
+    created_ms       INTEGER NOT NULL,
+    created_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms       INTEGER NOT NULL,
+    updated_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- The parent key of a preset's room.
     UNIQUE (id, robovac_id),
+    -- It holds the robovac too, so a segment is on a map of its own robovac.
     FOREIGN KEY (robovac_map_id, robovac_id) REFERENCES robovac_map (id, robovac_id) ON DELETE RESTRICT
 ) STRICT;
 -- A map has one segment with one id.
@@ -4498,17 +4737,17 @@ CREATE UNIQUE INDEX robovac_segment_in_use ON robovac_segment (robovac_map_id, m
 -- A cleaning preset of a robovac: rooms that a person saved under one name. A robovac has 12 at most.
 CREATE TABLE robovac_preset (
     -- The key of the row.
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The robovac.
-    robovac_id           INTEGER NOT NULL REFERENCES robovac (id) ON DELETE CASCADE,
+    robovac_id    INTEGER NOT NULL REFERENCES robovac (id) ON DELETE CASCADE,
     -- The name of the preset.
-    name                 TEXT NOT NULL CONSTRAINT robovac_preset_name_limit CHECK (length(name) BETWEEN 1 AND 40),
+    name          TEXT NOT NULL CONSTRAINT robovac_preset_name_limit CHECK (length(name) BETWEEN 1 AND 40),
     -- The position of the preset in the robovac's list.
-    list_position        INTEGER NOT NULL,
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    list_position INTEGER NOT NULL,
+    created_ms    INTEGER NOT NULL,
+    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms    INTEGER NOT NULL,
+    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- The parent key of a preset's room.
     UNIQUE (id, robovac_id)
 ) STRICT;
@@ -4518,23 +4757,27 @@ CREATE TABLE robovac_preset (
 -- or segment, and the robovac then refuses the whole preset until a person corrects it.
 CREATE TABLE robovac_preset_room (
     -- The preset.
-    robovac_preset_id    INTEGER NOT NULL,
+    robovac_preset_id  INTEGER NOT NULL,
     -- The robovac of the preset.
-    robovac_id           INTEGER NOT NULL,
+    robovac_id         INTEGER NOT NULL,
     -- The position of the room in the preset's order, from 0.
-    list_position        INTEGER NOT NULL CONSTRAINT robovac_preset_room_list_position_limit CHECK (list_position BETWEEN 0 AND 39),
+    list_position      INTEGER NOT NULL CONSTRAINT robovac_preset_room_list_position_limit CHECK (list_position BETWEEN 0 AND 39),
     -- The room of PadSpan. NULL: the row references a segment.
-    room_id              INTEGER REFERENCES room (id) ON DELETE RESTRICT,
+    room_id            INTEGER REFERENCES room (id) ON DELETE RESTRICT,
     -- The segment of a map of the preset's own robovac. The foreign key refuses a segment of another one, because the
     -- robovac would then clean another room than the person meant. NULL: the row references a room of PadSpan.
-    robovac_segment_id   INTEGER,
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    robovac_segment_id INTEGER,
+    created_ms         INTEGER NOT NULL,
+    created_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms         INTEGER NOT NULL,
+    updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A preset has one entry at each position.
     PRIMARY KEY (robovac_preset_id, list_position),
+    -- An entry is a room of PadSpan or a segment of the robovac.
     CONSTRAINT robovac_preset_room_references_one_thing CHECK ((room_id IS NULL) <> (robovac_segment_id IS NULL)),
+    -- It holds the robovac too, for the foreign key to the segment.
     FOREIGN KEY (robovac_preset_id, robovac_id) REFERENCES robovac_preset (id, robovac_id) ON DELETE CASCADE,
+    -- A preset cleans segments of its own robovac alone.
     FOREIGN KEY (robovac_segment_id, robovac_id) REFERENCES robovac_segment (id, robovac_id) ON DELETE RESTRICT
 ) STRICT, WITHOUT ROWID;
 
@@ -4561,7 +4804,7 @@ CREATE TABLE robovac_outing (
     robovac_id                    INTEGER NOT NULL REFERENCES robovac (id) ON DELETE RESTRICT,
     -- The address of the tag that was on the robovac in this outing. The address gives the tag's device. So a query finds
     -- the signal of the outing also after a person deleted that device. NULL: the address is not known.
-    tag_identifier_address_id     INTEGER REFERENCES identifier_address (id) ON DELETE RESTRICT,
+    tag_address_id                INTEGER REFERENCES identifier_address (id) ON DELETE RESTRICT,
     -- The robovac's map on which it drove. The line-up of the map gives the floor. NULL: the robovac gave no map.
     robovac_map_id                INTEGER,
     -- The preset that the outing ran. NULL: it ran none, or that preset was deleted.
@@ -4645,26 +4888,36 @@ CREATE TABLE robovac_outing (
     -- The time of the engine's last decision about the outing's points. NULL: no decision yet.
     calibration_points_decided_ms INTEGER,
     created_ms                    INTEGER NOT NULL,
-    created_by_author_id          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by                    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                    INTEGER NOT NULL,
-    updated_by_author_id          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by                    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- The parent keys of a standstill: its robovac and its map are those of its outing.
     UNIQUE (id, robovac_id),
+    -- The parent key of a standstill: its map is that of its outing.
     UNIQUE (id, robovac_map_id),
+    -- An outing that ended says why, and a running one has no reason.
     CONSTRAINT robovac_outing_end_has_reason CHECK ((end_ms IS NULL) = (end_reason IS NULL)),
+    -- No outing ends before its start.
     CONSTRAINT robovac_outing_ends_after_its_start CHECK (end_ms IS NULL OR end_ms >= start_ms),
+    -- A failed run says what failed.
     CONSTRAINT robovac_outing_failure_has_code CHECK ((end_reason IS 'failed') = (failure_code IS NOT NULL)),
+    -- A run that ended by a fallen tag has the mark for it.
     CONSTRAINT robovac_outing_tag_end_needs_fall CHECK (end_reason IS NOT 'tag_fell_off' OR tag_fell_off = 1),
+    -- Only a room location run has targets, and it counts the ones that it did not reach.
     CONSTRAINT robovac_outing_run_has_targets
         CHECK ((outing_type IS 'target') = (target_count IS NOT NULL) AND (target_count IS NULL) = (unreached_target_count IS NULL)),
+    -- No pause waits in an outing that ended.
     CONSTRAINT robovac_outing_pause_needs_running_outing CHECK (pause_ordered_ms IS NULL OR end_ms IS NULL),
+    -- It holds the robovac too, so an outing is on a map of its own robovac.
     FOREIGN KEY (robovac_map_id, robovac_id) REFERENCES robovac_map (id, robovac_id) ON DELETE RESTRICT
 ) STRICT;
 -- The outings of a robovac and of a map, in the order of time.
 CREATE INDEX robovac_outing_by_robovac ON robovac_outing (robovac_id, start_ms);
+-- The outings on a map, in the order of time.
 CREATE INDEX robovac_outing_by_map ON robovac_outing (robovac_map_id, start_ms) WHERE robovac_map_id IS NOT NULL;
 -- The outings of an address, for the delete of the address, which the foreign key refuses, and the outings of a preset.
-CREATE INDEX robovac_outing_by_tag_address ON robovac_outing (tag_identifier_address_id) WHERE tag_identifier_address_id IS NOT NULL;
+CREATE INDEX robovac_outing_by_tag_address ON robovac_outing (tag_address_id) WHERE tag_address_id IS NOT NULL;
+-- The outings of a preset, for the delete of the preset.
 CREATE INDEX robovac_outing_by_preset ON robovac_outing (robovac_preset_id) WHERE robovac_preset_id IS NOT NULL;
 -- A robovac has one running outing at most.
 CREATE UNIQUE INDEX robovac_outing_running ON robovac_outing (robovac_id) WHERE end_ms IS NULL;
@@ -4681,6 +4934,7 @@ CREATE TABLE robovac_outing_track (
     map_x_m           REAL NOT NULL,
     -- The y of the robovac's place on the map.
     map_y_m           REAL NOT NULL,
+    -- The places of an outing, in the order of time.
     PRIMARY KEY (robovac_outing_id, reported_ms)
 ) STRICT, WITHOUT ROWID;
 
@@ -4688,21 +4942,22 @@ CREATE TABLE robovac_outing_track (
 -- changed. The points change later, so no query can compute the two values again.
 CREATE TABLE robovac_outing_accuracy (
     -- The run.
-    robovac_outing_id    INTEGER NOT NULL REFERENCES robovac_outing (id) ON DELETE CASCADE,
+    robovac_outing_id  INTEGER NOT NULL REFERENCES robovac_outing (id) ON DELETE CASCADE,
     -- When the engine tested: before the run, or after it created the run's points.
-    test_moment          TEXT NOT NULL CONSTRAINT robovac_outing_accuracy_test_moment_words CHECK (test_moment IN ('before', 'after')),
+    test_moment        TEXT NOT NULL CONSTRAINT robovac_outing_accuracy_test_moment_words CHECK (test_moment IN ('before', 'after')),
     -- The way to compute a place that the test judged, as in `calibration_accuracy_test`.
-    test_method          TEXT NOT NULL CONSTRAINT robovac_outing_accuracy_test_method_words CHECK (test_method IN ('nearest_points', 'trained_model')),
+    test_method        TEXT NOT NULL CONSTRAINT robovac_outing_accuracy_test_method_words CHECK (test_method IN ('nearest_points', 'trained_model')),
     -- The count of test spots.
-    test_spot_count      INTEGER NOT NULL CONSTRAINT robovac_outing_accuracy_test_spot_count_limit CHECK (test_spot_count >= 1),
+    test_spot_count    INTEGER NOT NULL CONSTRAINT robovac_outing_accuracy_test_spot_count_limit CHECK (test_spot_count >= 1),
     -- The count of those spots whose room was right.
-    correct_room_count   INTEGER NOT NULL CONSTRAINT robovac_outing_accuracy_correct_room_count_limit CHECK (correct_room_count BETWEEN 0 AND test_spot_count),
+    correct_room_count INTEGER NOT NULL CONSTRAINT robovac_outing_accuracy_correct_room_count_limit CHECK (correct_room_count BETWEEN 0 AND test_spot_count),
     -- The median distance in three dimensions between the place that the method gave and the spot. NULL: it gave none.
-    median_error_m       REAL CONSTRAINT robovac_outing_accuracy_median_error_m_limit CHECK (median_error_m >= 0),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    median_error_m     REAL CONSTRAINT robovac_outing_accuracy_median_error_m_limit CHECK (median_error_m >= 0),
+    created_ms         INTEGER NOT NULL,
+    created_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms         INTEGER NOT NULL,
+    updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- One result for each method, before the run and after it.
     PRIMARY KEY (robovac_outing_id, test_moment, test_method)
 ) STRICT, WITHOUT ROWID;
 
@@ -4733,7 +4988,7 @@ CREATE TABLE robovac_standstill (
     standstill_type            TEXT NOT NULL CONSTRAINT robovac_standstill_standstill_type_words CHECK (standstill_type IN ('pause', 'still', 'target', 'dock')),
     -- The address of the tag that the receivers heard. In an outing it can be another one than the outing's, because the
     -- tag can change its address, and a person can put another tag on the robovac. NULL: the address is not known.
-    tag_identifier_address_id  INTEGER REFERENCES identifier_address (id) ON DELETE RESTRICT,
+    tag_address_id             INTEGER REFERENCES identifier_address (id) ON DELETE RESTRICT,
     -- ---- the span
     -- The start: the robovac stood still from this time. NULL: the robovac never came to a stop.
     start_ms                   INTEGER,
@@ -4810,31 +5065,43 @@ CREATE TABLE robovac_standstill (
     -- computes from the other columns and the levels why a standstill cannot become a point now, such as too few receivers.
     calibration_point_decision TEXT CONSTRAINT robovac_standstill_calibration_point_decision_words CHECK (calibration_point_decision IN ('created', 'covered')),
     created_ms                 INTEGER NOT NULL,
-    created_by_author_id       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                 INTEGER NOT NULL,
-    updated_by_author_id       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- The parent key of a calibration point's standstill: the point's outing is then its standstill's outing.
     UNIQUE (id, robovac_outing_id),
     -- The parent key of a Wi-Fi report.
     UNIQUE (id, robovac_id),
+    -- A standstill in an outing is of the same robovac.
     FOREIGN KEY (robovac_outing_id, robovac_id) REFERENCES robovac_outing (id, robovac_id) ON DELETE RESTRICT,
+    -- A standstill in an outing is on the same map, also after the outing gets another one.
     FOREIGN KEY (robovac_outing_id, robovac_map_id) REFERENCES robovac_outing (id, robovac_map_id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    -- A standstill on the dock is on a map of its own robovac.
     FOREIGN KEY (robovac_map_id, robovac_id) REFERENCES robovac_map (id, robovac_id) ON DELETE RESTRICT,
+    -- A place on the map has both numbers, or the robovac reported none.
     CONSTRAINT robovac_standstill_place_complete CHECK ((map_x_m IS NULL) = (map_y_m IS NULL)),
+    -- A place on a map needs the map.
     CONSTRAINT robovac_standstill_place_needs_map CHECK (map_x_m IS NULL OR robovac_map_id IS NOT NULL),
+    -- No standstill ends before its start. One of the two times can be unknown.
     CONSTRAINT robovac_standstill_times_in_order
         CHECK (start_ms IS NULL OR end_ms IS NULL OR end_ms >= start_ms),
+    -- The program chooses the place of a pause alone.
     CONSTRAINT robovac_standstill_place_choice_needs_pause CHECK (standstill_type = 'pause' OR place_choice_reason IS NULL),
+    -- The alarm of a fallen tag counts at the dock alone, so each standstill there says whether it held.
     CONSTRAINT robovac_standstill_alarm_and_dock CHECK ((standstill_type = 'dock') = (tag_fell_off_alarm IS NOT NULL)),
+    -- Only a night on the dock belongs to no outing.
     CONSTRAINT robovac_standstill_no_outing_only_at_dock CHECK (robovac_outing_id IS NOT NULL OR standstill_type = 'dock'),
+    -- In an outing, the outing holds the check of the line-up.
     CONSTRAINT robovac_standstill_check_needs_no_outing CHECK (line_up_check IS NULL OR robovac_outing_id IS NULL)
 ) STRICT;
 -- The standstills of an outing and of a robovac, and the standstills of a cell.
 CREATE INDEX robovac_standstill_by_outing ON robovac_standstill (robovac_outing_id, robovac_id);
+-- The standstills of a robovac, in the order of time.
 CREATE INDEX robovac_standstill_by_robovac ON robovac_standstill (robovac_id, created_ms);
+-- The standstills in one cell of a map, for the program that chooses where to pause.
 CREATE INDEX robovac_standstill_by_cell ON robovac_standstill (robovac_map_id, half_meter_cell_x_index, half_meter_cell_y_index);
 -- The standstills of an address, for the delete of the address, which the foreign key refuses.
-CREATE INDEX robovac_standstill_by_tag_address ON robovac_standstill (tag_identifier_address_id) WHERE tag_identifier_address_id IS NOT NULL;
+CREATE INDEX robovac_standstill_by_tag_address ON robovac_standstill (tag_address_id) WHERE tag_address_id IS NOT NULL;
 
 -- One level at which the robovac itself heard its Wi-Fi, for the map of the Wi-Fi coverage and for other integrations.
 -- PadSpan decides nothing from it. A level from a standstill counts ten times as much there as one from a robovac that
@@ -4863,13 +5130,18 @@ CREATE TABLE robovac_wifi_level (
     -- The frequency band. NULL: the robovac gave none.
     frequency_band        TEXT CONSTRAINT robovac_wifi_level_frequency_band_words CHECK (frequency_band IN ('2.4ghz', '5ghz')),
     created_ms            INTEGER NOT NULL,
-    created_by_author_id  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms            INTEGER NOT NULL,
-    updated_by_author_id  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The levels of a robovac, in the order of time.
     PRIMARY KEY (robovac_id, measured_ms),
+    -- A level from a standstill is of the same robovac.
     FOREIGN KEY (robovac_standstill_id, robovac_id) REFERENCES robovac_standstill (id, robovac_id) ON DELETE RESTRICT,
+    -- A level is on a map of its own robovac.
     FOREIGN KEY (robovac_map_id, robovac_id) REFERENCES robovac_map (id, robovac_id) ON DELETE RESTRICT,
+    -- A place on the map has both numbers and its map.
     CONSTRAINT robovac_wifi_level_place_complete CHECK ((map_x_m IS NULL) = (map_y_m IS NULL) AND (map_x_m IS NULL) = (robovac_map_id IS NULL)),
+    -- A level is from a standstill, which has the place, or it has a place of its own.
     CONSTRAINT robovac_wifi_level_has_one_place CHECK ((robovac_standstill_id IS NULL) = (map_x_m IS NOT NULL))
 ) STRICT, WITHOUT ROWID;
 
@@ -4888,9 +5160,10 @@ CREATE TABLE robovac_survey_spot (
     -- The row of the spot's cell in that grid.
     half_meter_cell_y_index INTEGER NOT NULL,
     created_ms              INTEGER NOT NULL,
-    created_by_author_id    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms              INTEGER NOT NULL,
-    updated_by_author_id    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A cell of a map is a survey spot one time.
     PRIMARY KEY (robovac_map_id, half_meter_cell_x_index, half_meter_cell_y_index)
 ) STRICT, WITHOUT ROWID;
 
@@ -4925,9 +5198,9 @@ CREATE TABLE robovac_room_offset_batch (
     -- The time at which a person undid the room offsets, and the engine retired the batch. NULL: it is not retired.
     retired_ms           INTEGER,
     created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    updated_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
 -- The offset of one room in one batch, or why the room has none.
@@ -4958,12 +5231,15 @@ CREATE TABLE robovac_room_offset (
     -- The count of cleans that gave such a standstill.
     clean_count                  INTEGER NOT NULL CONSTRAINT robovac_room_offset_clean_count_limit CHECK (clean_count >= 1),
     created_ms                   INTEGER NOT NULL,
-    created_by_author_id         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    created_by                   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                   INTEGER NOT NULL,
-    updated_by_author_id         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_by                   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A batch has one result for each room.
     PRIMARY KEY (robovac_room_offset_batch_id, room_id),
+    -- The solver adds an offset that is ready, and no other one has numbers.
     CONSTRAINT robovac_room_offset_offset_and_status
         CHECK ((offset_status = 'ready') = (offset_x_m IS NOT NULL) AND (offset_x_m IS NULL) = (offset_y_m IS NULL)),
+    -- With too few standstills there is no result yet. Each other status has both numbers.
     CONSTRAINT robovac_room_offset_unlimited_offset_and_status
         CHECK ((offset_status = 'waiting') = (unlimited_offset_m IS NULL)
                AND (unlimited_offset_m IS NULL) = (cell_disagreement_m IS NULL))
@@ -4980,58 +5256,68 @@ CREATE TABLE robovac_room_offset (
 -- is empty, and the next start begins again. The upgrade never reads a file again that has a row here.
 CREATE TABLE upgrade_store_file (
     -- The name of the store file, such as `padspan_ha.fabric`.
-    store_file_name      TEXT PRIMARY KEY,
+    store_file_name TEXT PRIMARY KEY,
     -- The SHA-256 hash of the file's bytes, as 64 hexadecimal digits.
-    sha256               TEXT NOT NULL CONSTRAINT upgrade_store_file_sha256_form CHECK (length(sha256) = 64 AND sha256 NOT GLOB '*[^0-9a-f]*'),
+    sha256          TEXT NOT NULL CONSTRAINT upgrade_store_file_sha256_form CHECK (length(sha256) = 64 AND sha256 NOT GLOB '*[^0-9a-f]*'),
     -- 'read': the upgrade read the file. The rows of `upgrade_note` name each record that it omitted or changed.
     -- 'unreadable': nothing could read the file, and the upgrade created no row from it.
-    result               TEXT NOT NULL CONSTRAINT upgrade_store_file_result_words CHECK (result IN ('read', 'unreadable')),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    result          TEXT NOT NULL CONSTRAINT upgrade_store_file_result_words CHECK (result IN ('read', 'unreadable')),
+    created_ms      INTEGER NOT NULL,
+    created_by      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms      INTEGER NOT NULL,
+    updated_by      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT, WITHOUT ROWID;
 
 -- What the upgrade says about a record that it omitted, changed or could not place. These rows are the report of the
 -- upgrade, and a screen shows them.
 CREATE TABLE upgrade_note (
     -- The store file that held the record.
-    store_file_name      TEXT NOT NULL REFERENCES upgrade_store_file (store_file_name) ON DELETE CASCADE,
+    store_file_name TEXT NOT NULL REFERENCES upgrade_store_file (store_file_name) ON DELETE CASCADE,
     -- The number of the note in its file, from 0.
-    note_number          INTEGER NOT NULL CONSTRAINT upgrade_note_note_number_limit CHECK (note_number >= 0),
+    note_number     INTEGER NOT NULL CONSTRAINT upgrade_note_note_number_limit CHECK (note_number >= 0),
     -- The type of record, by the engine's word, such as 'room_outline'.
-    record_type          TEXT NOT NULL CONSTRAINT upgrade_note_record_type_limit CHECK (length(record_type) BETWEEN 1 AND 60),
+    record_type     TEXT NOT NULL CONSTRAINT upgrade_note_record_type_limit CHECK (length(record_type) BETWEEN 1 AND 60),
     -- The key that the record had in the store file. NULL: it had none.
-    pre_engine_key       TEXT,
+    pre_engine_key  TEXT,
     -- What the upgrade did with the record and why, such as 'color_not_readable'. It is the id of the sentence that a screen
     -- shows. The three columns below hold the values in that sentence.
-    note_type            TEXT NOT NULL CONSTRAINT upgrade_note_note_type_form CHECK (note_type GLOB '[a-z]*' AND note_type NOT GLOB '*[^a-z0-9_]*'),
+    note_type       TEXT NOT NULL CONSTRAINT upgrade_note_note_type_form CHECK (note_type GLOB '[a-z]*' AND note_type NOT GLOB '*[^a-z0-9_]*'),
     -- The name of the thing, such as a room's, for a person who reads the report. NULL: it had none.
-    record_name          TEXT,
+    record_name     TEXT,
     -- The value in the old file. NULL: the sentence needs none.
-    old_value            TEXT,
+    old_value       TEXT,
     -- The value in the new row. NULL: the sentence needs none, or the upgrade created no row.
-    new_value            TEXT,
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    new_value       TEXT,
+    created_ms      INTEGER NOT NULL,
+    created_by      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms      INTEGER NOT NULL,
+    updated_by      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The notes about a file have the numbers of their order.
     PRIMARY KEY (store_file_name, note_number)
 ) STRICT, WITHOUT ROWID;
 
--- The new row of a thing of the pre-engine version. The bridge needs it one time after the upgrade: it gives each entity of
--- a device or a subzone its new unique id in Home Assistant, and it keeps the address and the sign-in data of a robovac
--- under the new `id`. When the bridge says that it did so, the engine deletes each row.
+-- One key by which Home Assistant knows a thing of the pre-engine version, with the row that the thing has now. The bridge
+-- gives each entity its new unique id by it. The entity keeps its entity id, so no automation that uses an entity changes.
+--
+-- An automation, a script or a dashboard can also hold such a key itself, because the events, the scans of tags and one
+-- attribute of the pre-engine version carried it. While a device has its row here, the bridge sends the old key and accepts
+-- it. The screen shows each reference that it finds and what it becomes. When a person agrees, the client saves the new
+-- references in Home Assistant, and the engine deletes the rows of that device in the same step. From then on, the bridge
+-- sends the `id`. Part 7.10 of `docs/07_UPGRADE.md` gives the steps.
 CREATE TABLE upgrade_key (
     -- The table that holds the new row, by its name in this schema.
-    table_name           TEXT NOT NULL,
-    -- The key that the thing had in the pre-engine version, such as a device's key.
-    pre_engine_key       TEXT NOT NULL,
+    table_name     TEXT NOT NULL,
+    -- Where Home Assistant can hold the key. 'unique_id': in the unique id of an entity. 'event': in the data of an event,
+    -- and in the id of a tag that the bridge creates from it. 'attribute': in an attribute of a tracker or a sensor.
+    key_type       TEXT NOT NULL CONSTRAINT upgrade_key_key_type_words CHECK (key_type IN ('unique_id', 'event', 'attribute')),
+    -- The key, as the pre-engine version wrote it.
+    pre_engine_key TEXT NOT NULL,
     -- The `id` of the new row. It is no foreign key, because it can be the `id` of a row of several tables.
-    table_row_id         INTEGER NOT NULL,
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    PRIMARY KEY (table_name, pre_engine_key)
+    table_row_id   INTEGER NOT NULL,
+    created_ms     INTEGER NOT NULL,
+    created_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms     INTEGER NOT NULL,
+    updated_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A key names one thing at one place.
+    PRIMARY KEY (table_name, key_type, pre_engine_key)
 ) STRICT, WITHOUT ROWID;

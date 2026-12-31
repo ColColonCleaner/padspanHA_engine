@@ -336,7 +336,7 @@ The engine knows one kind of robovac, with the words and the units of Valetudo, 
 - A shape counts as furniture only when two maps after different cleans show it. A chair can stand out for one day.
 - A carpet below 0.3m² is a speck of the sensor. A carpet is a fitted one only when it covers 85% of its room.
 - A robovac that names one floor type for each room often gives only its default, and the screen says so.
-- A robovac measures a doorway narrower than it is, so the 3D house draws it at least as wide as a door.
+- A robovac measures a doorway narrower than it is, so the viewer draws it at least as wide as a door.
 - **A floor type that a person chose never changes by a machine's reading.**
 
 ### 3.9.7 A proposal that waits for a person

@@ -15,6 +15,7 @@ The upgrade takes a home from **the pre-engine version** of PadSpan HA to a vers
 ### 7.1.1 What stays the same
 
 - each entity id, and each event and action with its fields
+- each key of a device in an event, until a person agrees to the new one ([7.10.3](#7.10.3%20The%20references%20to%20an%20old%20key))
 - each address of a screen that a bookmark or a wall screen holds
 - the choices that a browser holds
 - the name of each command that acts, where the thing that it acts on has the same word
@@ -106,9 +107,9 @@ A test holds the rule for each store: each record of the file is a row, or it is
 - **A round room or subzone** becomes two corners: its center, and a point on the circle. Its wall has one color. Where a person gave parts of a round wall colors of their own, the wall gets the color of the room, and the report names it.
 - **A color** in another form than `#rrggbb` becomes `none set`, and the report names it.
 - **A material** that is no word of the client becomes the end of the building element's name, and the building element has no material.
-- **A door or a window** can be in two store files, one for the map and one for the 3D house. The upgrade creates one row for it. Where two lie on one line and have one type, they are one: the row gets the entity from the map, and its type, its swing and its color from the 3D house.
+- **A door or a window** can be in two store files, one for the flat map and one for the 3D house of the pre-engine version. The upgrade creates one row for it. Where two lie on one line and have one type, they are one: the row gets the entity from the map, and its type, its swing and its color from the 3D house.
 - **Each height above a floor** becomes a z in the frame of the house, from the surface of the thing's floor. Where a store has no height for a thing, the row gets the usual one for that kind and the mark that says so.
-- **A thing with one place on the map and another one in the 3D house** gets the place on the map, because the rules read that one. The report names each thing whose two places differ.
+- **A thing with one place on the flat map and another one in the 3D house** gets the place on the map, because the rules read that one. The report names each thing whose two places differ.
 - **A placeholder box** for a room that nobody drew keeps its mark with `starter_house`, so the drawing step is still open for it.
 
 ## 7.6 Devices and receivers
@@ -129,7 +130,7 @@ A test holds the rule for each store: each record of the file is a row, or it is
 - **The upgrade omits what the pre-engine version learned of the rooms and the floors.** The engine learns it again from its own history, and its first day is enough. The upgrade also omits the usual moves between rooms.
 - **The daily checks of the accuracy** become rows of `accuracy_daily_statistic`. The upgrade omits their counts for each room, because these cover 30 days and the new history gives them again.
 
-## 7.7 Entities, rules and the 3D house
+## 7.7 Entities, rules and furniture
 
 - For each entity id, the upgrade creates one row of `entity`, or finds it.
 - **A light in a saved state of the house** gets the color in the one form that its color mode names. The old file holds the same color in up to three forms. Where a light has no color for its mode, the row keeps its brightness alone.
@@ -173,14 +174,42 @@ The pre-engine version keeps one store for each robovac, and its records of the 
 - A record of the past can name a room that no longer exists. 7.5.1 says what the upgrade creates for it.
 - **The upgrade keeps the whole report of a guest's stay.** The pre-engine version kept sums and counts, and not each time in a room. So `guest_stay_earlier_total` and `guest_stay_earlier_total_room` hold the first arrival, the last departure, the two counts and the time in each room. The report adds them to the new rows, also for a stay that runs at the upgrade. An old visit to a room that is off limits becomes a row of half a minute. The upgrade creates a retired room for one that the home no longer has, so the report keeps its name.
 
-## 7.10 The bridge's part
+## 7.10 The ids in Home Assistant
 
-1. For each key, the engine creates a row in `upgrade_key` with its new `id`.
-2. The bridge reads it one time and gives each entity of PadSpan its new unique id in Home Assistant's registry. The entity keeps its entity id, its name, its history and its automations.
+### 7.10.1 What an automation can hold
+
+| What the automation holds | What the upgrade does to it |
+|---|---|
+| An entity id, such as the one of a tracker | Nothing. The entity keeps it |
+| The id that Home Assistant itself gave an entity or a device, as its editor writes it | Nothing. The entity and the device keep their entries in the registries |
+| A label, the name of a room or a state | Nothing |
+| The key of a device in an event: 'device_key' of `padspan_device_arrived` and `padspan_device_departed`, 'object_key' of `padspan_room_change` and `padspan_nfc_identify_result` | It becomes the `id` of the device, by the steps of 7.10.3 |
+| The id of a tag, `padspan_…`, which PadSpan makes from that key | The same |
+| The attribute `padspan_id` of a tracker or a sensor, in a template | The same |
+| A key in the data of the action `padspan_ha.set_room_tag_map` | The same |
+
+A unique id is no reference: no automation can name an entity by it. Home Assistant has a function of its own to give an entity another one, `async_update_entity` with `new_unique_id`. It changes that one value of the entry and keeps the rest.
+
+### 7.10.2 The entities
+
+1. The engine creates the rows of `upgrade_key`: for each old key, where Home Assistant can hold it, and the new `id`.
+2. The bridge gives each entity of PadSpan its new unique id, and each device its new identifier. Both keep their ids in Home Assistant, their names and their history.
 3. The bridge updates the ids in its own stores.
-4. It tells the engine that it is done, and the engine deletes each row of the table.
+4. It tells the engine that it is done, and the engine deletes the rows with the type `unique_id`.
 
 A stop between two of these steps does no harm, because each step can run again.
+
+### 7.10.3 The references to an old key
+
+**An old key works until somebody replaced it.** While a device has a row in `upgrade_key`, the bridge sends the old key in the events, the tag and the attribute, and an action accepts it. So each automation runs after the upgrade as before.
+
+1. **The screen looks for the old keys.** An administrator opens it, and the client asks Home Assistant for the content of each automation, each script and each dashboard, by the commands that Home Assistant's own editors use. An old key is long and has a form of its own, so the search compares the whole key.
+2. **The screen lists each reference,** with the automation, the place in it, and the text before and after. The new text has the `id` in place of the key, and nothing else changes.
+3. **The person agrees for one device or for all.** The client first keeps the old content. Then it saves the new one through the editor's own command, and Home Assistant loads that automation again. When each save succeeded, the engine deletes the rows of the device in one transaction, and the bridge sends the `id` from then on. When one save fails, the client saves the old content back, and nothing changed.
+4. **Home Assistant cannot save each automation.** An automation in a YAML package, an automation with no `id`, and a dashboard in the YAML mode have no command for it. The screen shows its text with the changes to copy. The device keeps its old key until the person says that they changed it.
+5. **PadSpan cannot look into each program.** Node-RED, a template in a YAML file and a script on another machine can hold a key too. The screen says so, and a person can leave a device with its old key for as long as they want.
+
+An undo gives the old content back and creates the rows again.
 
 ## 7.11 The way back
 

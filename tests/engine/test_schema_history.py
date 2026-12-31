@@ -149,8 +149,8 @@ def test_one_undo_undoes_a_group_of_acts(db) -> None:
     with act(db, "ai_room") as first:
         db.execute("INSERT INTO room (id, floor_id, name) VALUES (3, 1, 'Pantry')")
     with act(db, "ai_stairs", first=first):
-        db.execute("INSERT INTO house3d_piece (id, placed_floor_id, creation_method, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 'build', 1, 1, 0)")
-    group = [i for (i,) in db.execute("SELECT id FROM config_act WHERE id = ?1 OR first_config_act_id = ?1", (first,))]
+        db.execute("INSERT INTO furniture_piece (id, placed_floor_id, creation_method, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 'build', 1, 1, 0)")
+    group = [i for (i,) in db.execute("SELECT id FROM config_act WHERE id = ?1 OR first_act_id = ?1", (first,))]
     assert undo(db, group) == []
     assert state(db) == before
 
@@ -236,7 +236,7 @@ def test_the_history_records_each_column_of_each_followed_table(db) -> None:
 
 # -- who and when --------------------------------------------------------------------------------------------------------
 
-WHO_AND_WHEN = "SELECT created_ms, created_by_author_id, updated_ms, updated_by_author_id FROM "
+WHO_AND_WHEN = "SELECT created_ms, created_by, updated_ms, updated_by FROM "
 
 
 def test_the_undo_of_a_merge_of_two_devices_separates_them_again(db) -> None:
@@ -250,7 +250,7 @@ def test_the_undo_of_a_merge_of_two_devices_separates_them_again(db) -> None:
     with act(db, "device_merge") as merge:
         db.execute("UPDATE identifier_address SET device_id = 1 WHERE device_id = 3")
         db.execute("UPDATE device SET name = 'Keys', followed = 1 WHERE id = 1")
-        db.execute("UPDATE device SET name = NULL, followed = 0, merged_into_device_id = 1 WHERE id = 3")
+        db.execute("UPDATE device SET name = NULL, followed = 0, merged_into = 1 WHERE id = 3")
     assert state(db) != before
     assert undo(db, [merge]) == []
     assert state(db) == before
@@ -287,7 +287,7 @@ def test_an_update_with_no_author_is_refused(actors) -> None:
 
 def test_an_undo_keeps_who_created_the_row_and_is_its_last_update(actors) -> None:
     with act(actors, "room_add", author=3, now=60):
-        actors.execute("INSERT INTO room (id, name, created_ms, created_by_author_id, updated_ms, updated_by_author_id) VALUES (3, 'Pantry', 60, 3, 60, 3)")
+        actors.execute("INSERT INTO room (id, name, created_ms, created_by, updated_ms, updated_by) VALUES (3, 'Pantry', 60, 3, 60, 3)")
     with act(actors, "room_delete", now=70) as deleted:
         actors.execute("DELETE FROM room WHERE id = 3")
     assert undo(actors, [deleted], now=80) == []
@@ -299,5 +299,5 @@ def test_the_delete_of_an_old_act_deletes_its_changes_and_keeps_the_later_acts(d
         db.execute("UPDATE room SET name = 'Cooking' WHERE id = 1")
     undo(db, [first])
     db.execute("DELETE FROM config_act WHERE id <= ?", (first,))
-    assert db.execute("SELECT undoes_config_act_id, (SELECT count(*) FROM config_change), (SELECT count(*) FROM config_change_value) FROM config_act").fetchall() == [(None, 1, 1)]
+    assert db.execute("SELECT undoes_act_id, (SELECT count(*) FROM config_change), (SELECT count(*) FROM config_change_value) FROM config_act").fetchall() == [(None, 1, 1)]
     assert db.execute("SELECT name FROM room WHERE id = 1").fetchone() == ("Kitchen",)

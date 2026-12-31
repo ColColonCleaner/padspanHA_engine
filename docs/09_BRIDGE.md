@@ -88,6 +88,8 @@ A person entity can still show `home` and no room, when it has another tracker s
 ### 9.3.2 Events
 
 - An event goes out for a named or followed device alone.
+- **The key of a device in an event is its `id`.** A device from the pre-engine version keeps its old key there until a person agreed to the new one ([7.10.3 The references to an old key](./07_UPGRADE.md#7.10.3%20The%20references%20to%20an%20old%20key)). The id of a tag and the attribute `padspan_id` follow the same rule.
+- **Each event also has `device_id`,** which is Home Assistant's own id of the device. Its editor offers that one, so a new automation needs no key of PadSpan.
 - **The first solve after a start fires nothing.** The first room is no move, and a device that is there did not arrive.
 - **A limit never loses the last move.** Two changes of room of one device have at least 30s between their events. When a move was held back, one event at the end names the room where the device is then, and the room that the last event named.
 

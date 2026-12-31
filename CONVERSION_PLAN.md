@@ -110,7 +110,7 @@ Home Assistant
 
 A feature that computes from readings belongs to the engine, with its data. A feature that acts on Home Assistant or calls the network belongs to the bridge. A feature that does both splits there: the engine decides, and the bridge acts. Each fact has one owner and one stored form. [1.3 Which part owns a feature](./docs/01_ARCHITECTURE.md#1.3%20Which%20part%20owns%20a%20feature) gives the cases.
 
-- **The engine** owns the feed's content, the identity of devices, the solver, the calibration, the house and its floorplans, the 3D house, the presence and the guests, the history, the captures, the maps and the outings of robovacs with what they teach, the rules for reading floorplans with an AI, and the settings of these.
+- **The engine** owns the feed's content, the identity of devices, the solver, the calibration, the house with its floorplans and its furniture, the presence and the guests, the history, the captures, the maps and the outings of robovacs with what they teach, the rules for reading floorplans with an AI, and the settings of these.
 - **The bridge** owns the care of the engine, the feed from Home Assistant, the entities, the events and the actions, the rights of users, the lights and WLED, the drivers of robovacs, the vacation mode, the energy, the alarms, the messages to people, the door openers, the license, and each call to the outside.
 - **The client** owns the screens, and it computes no place.
 
@@ -186,7 +186,7 @@ In this order, because each step stands on the one before it:
 6. The calibration, the models, their test on unseen places, and the learning.
 7. The presence: home and away, guests, lost things, and the count of people.
 8. The history, the retention, the captures and their replay.
-9. The data of robovacs, of the 3D house, and of the reading of floorplans.
+9. The data of robovacs, of the furniture, and of the reading of floorplans.
 10. Each topic and each command of the engine.
 
 **The gate:** each module has its tests. On walks and recordings with known places, the solver names the right room and the right floor at least as often as the pre-engine version, and its error in meters is no larger ([11.4.3 The comparison with the pre-engine version](./docs/11_TESTS.md#11.4.3%20The%20comparison%20with%20the%20pre-engine%20version)). 99 of 100 solves take less than 200ms on a machine with 2 cores. Each function that the engine carries alone is done.
@@ -207,11 +207,12 @@ In this order, because each step stands on the one before it:
 
 1. A server with made-up data that speaks the contract, so a screen can be seen with no Home Assistant.
 2. The frame of the application, the streams, the stores and the shared parts.
-3. Health and Diagnostics. The Overview. The live screens: Live Tracker, Follow, Devices, Receivers, Rooms, Occupancy, Bluetooth, Presence and Monitor.
-4. Setup, Calibration and Mapping.
-5. The Atlas and the wall screens.
-6. The 3D house: the scene, the edit tools, the libraries.
-7. Settings and Manage. Traceback, Forensics and Guests. Energy, Wi-Fi coverage, the license, and the rest.
+3. The viewer, which shows the house on each screen ([10.5 The viewer](./docs/10_CLIENT.md#10.5%20The%20viewer)): the scene, the camera, the layers and the markers. A measurement on the weakest wall screen comes first.
+4. Health and Diagnostics. The Overview. The live screens: Live Tracker, Follow, Devices, Receivers, Rooms, Occupancy, Bluetooth, Presence and Monitor.
+5. Setup, Calibration and Mapping.
+6. The Atlas and the wall screens.
+7. The furniture: the edit tools and the libraries.
+8. Settings and Manage. Traceback, Forensics and Guests. Energy, Wi-Fi coverage, the license, and the rest.
 
 **The gate:** the type check and the linter pass. Each store, each rule of a stream and each state of a component has a test on a mounted page. Each function of a view is done, and a person used the view. Each address of a pre-engine screen opens its screen.
 

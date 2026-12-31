@@ -35,7 +35,7 @@ CREATE TABLE tag (
 def _with(column: str) -> str:
     """The sound script with one more column."""
     return SOUND.replace("    -- What the tag is.\n", f"    {column}\n    -- What the tag is.\n")
-FOUR = "    created_ms INTEGER NOT NULL,\n    created_by_author_id INTEGER NOT NULL,\n    updated_ms INTEGER NOT NULL,\n    updated_by_author_id INTEGER NOT NULL,\n"
+FOUR = "    created_ms INTEGER NOT NULL,\n    created_by INTEGER NOT NULL,\n    updated_ms INTEGER NOT NULL,\n    updated_by INTEGER NOT NULL,\n"
 # A script whose head holds the comment of the four columns, with one table that has them and one that the head names.
 WHO = ("-- Four columns say it in each table: `created_ms`. One of the tables lack the four. It is `heard`.\n--\n\n"
        + SOUND.replace("    -- What the tag is.\n", FOUR + "    -- What the tag is.\n")
@@ -46,7 +46,7 @@ WHO = ("-- Four columns say it in each table: `created_ms`. One of the tables la
     pytest.param(SOUND, id="each column says it"),
     pytest.param(WHO, id="the head says it for the four columns of who and when"),
     pytest.param(_with("-- The x. NULL: no place.\n    x_m REAL,\n    -- The y.\n    y_m REAL,").replace(
-        "'bag'))\n", "'bag')),\n    CONSTRAINT tag_place CHECK ((x_m IS NULL) = (y_m IS NULL))\n"), id="one of two columns that are NULL together says it"),
+        "'bag'))\n", "'bag')),\n    -- Both or none.\n    CONSTRAINT tag_place CHECK ((x_m IS NULL) = (y_m IS NULL))\n"), id="one of two columns that are NULL together says it"),
     pytest.param(_with("-- ---- the place. NULL: none.\n    -- The x.\n    x_m REAL,\n    -- The y.\n    y_m REAL,"), id="the group's heading says it"),
     pytest.param(_with("-- The room.\n    room TEXT,").replace("says when.", "says when. NULL in a column: not known."), id="the table's comment says it"),
     pytest.param(_with("-- Whose. It is no foreign key: another system owns it.\n    person_id INTEGER NOT NULL,"), id="a number with a reason for no foreign key"),
@@ -61,6 +61,9 @@ def test_a_script_that_keeps_each_form_has_no_finding(script) -> None:
 @pytest.mark.parametrize(("script", "finding"), [
     (_with("room TEXT NOT NULL,"), "no comment: tag.room"),
     (_with("-- The room.\n    room TEXT,"), "no meaning for NULL: tag.room"),
+    (SOUND.replace("'bag'))\n", "'bag')),\n    CONSTRAINT tag_id_is_no_time CHECK (id <> heard_ms)\n"), "no comment: tag_id_is_no_time"),
+    (SOUND.replace("'bag'))\n", "'bag')),\n    UNIQUE (id, tag_type)\n"), "no comment: tag: UNIQUE (id, tag_type)"),
+    (SOUND + "CREATE INDEX tag_by_type ON tag (tag_type);\n", "no comment: tag_by_type"),
     (_with("-- The room. NULL: none.\n    room TEXT NOT NULL,"), "a meaning for NULL in a column that never holds it: tag.room"),
     (_with("-- How often.\n    heard_count INTEGER NOT NULL,"), "no rule for _count: tag.heard_count"),
     (_with("-- How full.\n    charge_fraction REAL NOT NULL,"), "no rule for _fraction: tag.charge_fraction"),
