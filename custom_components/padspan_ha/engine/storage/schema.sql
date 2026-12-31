@@ -231,9 +231,8 @@
 --     column holds a percentage. A screen shows one.
 --     A place on a floorplan's image is a REAL, a fraction of the image's width or height (`_fraction`). x counts from the
 --     left edge and y from the top edge. On the image it is from 0 to 1.
---     An angle is a REAL in degrees (`_degrees`). Each thing stands upright, so a rotation is round the vertical axis. The
---     rotation and the shear in the placement of a floorplan, and the rotation of a robovac's map, are in radians
---     (`_radians`), because the engine computes each place on it through them.
+--     An angle is a REAL in degrees (`_degrees`), in each table. So a quarter turn is exactly 90. Each thing stands upright,
+--     so a rotation is round the vertical axis.
 --     A duration that a person sets is in seconds (`_s`). A duration that the engine measures is an INTEGER in
 --     milliseconds (`_ms`), as a time is. A time of the day is an INTEGER of minutes after midnight (`_minute_of_day`).
 --     A fact that is not known is NULL. No word list has a word for it.
@@ -375,7 +374,8 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --     light_room_rule light_room_rule_entity light_day_curve light_day_curve_end light_group light_group_member
 --     light_group_wake_up light_group_wake_up_weekday light_group_bedtime
 --     light_group_bedtime_weekday light_wled_group light_wled relay_build relay_build_part subzone subzone_corner
---     presence_automation identifier_ingest_rule house3d_piece house3d_recipe house3d_director_subject
+--     presence_automation identifier_ingest_rule house3d_piece house3d_recipe house3d_recipe_color
+--     house3d_director_subject
 --     house3d_director_subject_room house3d_director_alarm flat_view_preset robovac_map_placement
 --     robovac_preset robovac_preset_room accuracy_finding_answer
 --
@@ -383,7 +383,8 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --   configuration. A setting that only holds how far a person came with a guide also needs no act.
 --     device identifier_address identifier_address_guess identifier_address_refusal identifier_ibeacon_device
 --     identifier_eddystone identifier_entity floorplan_ai_session floorplan_ai_question floorplan_ai_question_point
---     floorplan_ai_suggestion floorplan_ai_suggestion_point calibration_sender
+--     floorplan_ai_suggestion floorplan_ai_suggestion_point floorplan_ai_suggestion_placement
+--     floorplan_ai_suggestion_stairs calibration_sender
 --     calibration_point calibration_receiver_level robovac robovac_map robovac_segment setting
 --
 --   never recorded: a measurement, a result, a recording, a large file, the name of a guest, which a person can delete for
@@ -397,7 +398,8 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --     capture_device capture_device_address capture_rssi_report capture_device_location capture_input_change
 --     capture_statement accuracy_daily_statistic accuracy_occupancy_check guest_stay guest_stay_room
 --     guest_stay_earlier_total guest_stay_earlier_total_room guest_stay_off_limits_room guest_stay_notification
---     house3d_model_library house3d_model house3d_model_file client_tip robovac_tag_alarm robovac_error_stop
+--     house3d_model_library house3d_model house3d_model_rotation house3d_model_file client_tip robovac_tag_alarm
+--     robovac_error_stop
 --     robovac_map_read robovac_outing robovac_outing_track robovac_outing_accuracy robovac_standstill robovac_wifi_level
 --     robovac_survey_spot robovac_room_offset_batch robovac_room_offset upgrade_store_file upgrade_note upgrade_key
 
@@ -685,7 +687,7 @@ CREATE TABLE floorplan (
     -- 1: a person hid the floorplan in the views that show each floorplan, and can show it again.
     hidden                   INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1)),
     -- ---- the placement of the image in the house. At a rotation of 0, the house's x goes to the right of the image, and
-    -- ---- its y goes down it. A positive rotation goes from the x axis to the y axis. A mirrored image has a shear of pi.
+    -- ---- its y goes down it. A positive rotation goes from the x axis to the y axis. A mirrored image has a shear of 180.
     -- The x of the place in the house of the image's top left corner.
     placed_origin_x_m        REAL NOT NULL,
     -- The y of the place in the house of the image's top left corner.
@@ -696,9 +698,9 @@ CREATE TABLE floorplan (
     -- image's own proportions where the image is not to scale.
     placed_depth_m           REAL NOT NULL CONSTRAINT floorplan_placed_depth_m_limit CHECK (placed_depth_m > 0),
     -- The rotation of the image in the house.
-    placed_rotation_radians  REAL NOT NULL DEFAULT 0,
+    placed_rotation_degrees  REAL NOT NULL DEFAULT 0,
     -- The shear of the image's vertical axis against its horizontal axis.
-    placed_shear_radians     REAL NOT NULL DEFAULT 0,
+    placed_shear_degrees     REAL NOT NULL DEFAULT 0,
     -- The time of the last update of the placement. A line-up with this floorplan from before it is out of date.
     placed_ms                INTEGER NOT NULL,
     -- 1: the placement is a guess of the engine, and nobody measured the floorplan or lined it up with another one. The
@@ -1049,35 +1051,13 @@ CREATE TABLE floorplan_ai_suggestion (
     y_fraction              REAL,
     -- ---- what the AI proposes
     -- The ends of a length, of a door and of a window, and the corners of a room, are in `floorplan_ai_suggestion_point`.
+    -- A placement is in `floorplan_ai_suggestion_placement`, and the size of stairs in `floorplan_ai_suggestion_stairs`.
     -- The length that the image prints, for a known length. NULL: another type.
     length_m                REAL CONSTRAINT floorplan_ai_suggestion_length_m_limit CHECK (length_m > 0),
-    -- The x of the new place in the house of the image's top left corner. NULL: the type is not 'placement'.
-    placed_origin_x_m       REAL,
-    -- The y of that place.
-    placed_origin_y_m       REAL,
-    -- The new width, as in `floorplan`.
-    placed_width_m          REAL CONSTRAINT floorplan_ai_suggestion_placed_width_m_limit CHECK (placed_width_m > 0),
-    -- The new depth.
-    placed_depth_m          REAL CONSTRAINT floorplan_ai_suggestion_placed_depth_m_limit CHECK (placed_depth_m > 0),
-    -- The new rotation.
-    placed_rotation_radians REAL,
-    -- The new shear.
-    placed_shear_radians    REAL,
     -- The name that the image prints in the room. NULL: it prints none, or another type.
     printed_room_name       TEXT CONSTRAINT floorplan_ai_suggestion_printed_room_name_limit CHECK (length(printed_room_name) BETWEEN 1 AND 100),
     -- The type of the door, as in `building_element_door`. NULL: the image does not show it, or another type of suggestion.
     door_type               TEXT CONSTRAINT floorplan_ai_suggestion_door_type_words CHECK (door_type IN ('hinged', 'double', 'sliding', 'barn', 'pocket', 'bifold', 'overhead', 'rollup', 'tiltup', 'gate')),
-    -- The width of the stairs, whose middle is the place of the mark. NULL: another type.
-    stairs_width_m          REAL CONSTRAINT floorplan_ai_suggestion_stairs_width_m_limit CHECK (stairs_width_m > 0),
-    -- The depth of the stairs.
-    stairs_depth_m          REAL CONSTRAINT floorplan_ai_suggestion_stairs_depth_m_limit CHECK (stairs_depth_m > 0),
-    -- The rotation of the stairs.
-    stairs_rotation_degrees REAL,
-    -- The shape of the stairs, by the word of the client's builder, such as `straight`. A later version adds words, so the
-    -- list is open.
-    stairs_shape            TEXT CONSTRAINT floorplan_ai_suggestion_stairs_shape_limit CHECK (length(stairs_shape) BETWEEN 1 AND 40),
-    -- The way in which the stairs go from this floor. NULL: the image does not say it, or another type.
-    stairs_direction        TEXT CONSTRAINT floorplan_ai_suggestion_stairs_direction_words CHECK (stairs_direction IN ('up', 'down')),
     -- The sides of the stairs that have a railing. NULL: the AI did not say which, or another type.
     railing_sides           TEXT CONSTRAINT floorplan_ai_suggestion_railing_sides_words CHECK (railing_sides IN ('left', 'right', 'both')),
     -- The kind of the light, as `entity.light_fixture_type` has it. NULL: another type.
@@ -1117,18 +1097,13 @@ CREATE TABLE floorplan_ai_suggestion (
         CHECK ((floor_id IS NOT NULL) = (suggestion_type = 'floor') AND (room_id IS NULL OR suggestion_type = 'room')
                AND (entity_id IS NULL OR suggestion_type = 'light') AND (house3d_piece_id IS NULL OR suggestion_type IN ('stairs', 'railing'))
                AND (stairs_suggestion_id IS NULL OR suggestion_type = 'railing')),
-    CONSTRAINT floorplan_ai_suggestion_proposal_complete
-        CHECK ((placed_origin_x_m IS NULL) = (placed_origin_y_m IS NULL) AND (placed_origin_y_m IS NULL) = (placed_width_m IS NULL)
-               AND (placed_width_m IS NULL) = (placed_depth_m IS NULL) AND (placed_depth_m IS NULL) = (placed_rotation_radians IS NULL)
-               AND (placed_rotation_radians IS NULL) = (placed_shear_radians IS NULL)
-               AND (stairs_width_m IS NULL) = (stairs_depth_m IS NULL) AND (stairs_depth_m IS NULL) = (stairs_rotation_degrees IS NULL)
-               AND (stairs_rotation_degrees IS NULL) = (stairs_shape IS NULL)),
     CONSTRAINT floorplan_ai_suggestion_proposal_fits_type
-        CHECK ((length_m IS NOT NULL) = (suggestion_type = 'known_length') AND (placed_origin_x_m IS NOT NULL) = (suggestion_type = 'placement')
-               AND (printed_room_name IS NULL OR suggestion_type = 'room') AND (door_type IS NULL OR suggestion_type = 'door')
-               AND (stairs_width_m IS NOT NULL) = (suggestion_type = 'stairs') AND (stairs_direction IS NULL OR suggestion_type = 'stairs')
-               AND (railing_sides IS NULL OR suggestion_type = 'railing') AND (light_fixture_type IS NOT NULL) = (suggestion_type = 'light')),
-    CONSTRAINT floorplan_ai_suggestion_reason_needs_wrong CHECK (wrong_reason IS NULL OR ifnull(answer, '') = 'wrong')
+        CHECK ((length_m IS NOT NULL) = (suggestion_type = 'known_length') AND (printed_room_name IS NULL OR suggestion_type = 'room')
+               AND (door_type IS NULL OR suggestion_type = 'door') AND (railing_sides IS NULL OR suggestion_type = 'railing')
+               AND (light_fixture_type IS NOT NULL) = (suggestion_type = 'light')),
+    CONSTRAINT floorplan_ai_suggestion_reason_needs_wrong CHECK (wrong_reason IS NULL OR ifnull(answer, '') = 'wrong'),
+    -- The parent key of the two tables for one type.
+    UNIQUE (id, suggestion_type)
 ) STRICT;
 -- The suggestions of a floorplan, for its delete and for the ones that a person called wrong.
 CREATE INDEX floorplan_ai_suggestion_by_floorplan ON floorplan_ai_suggestion (floorplan_id);
@@ -1149,6 +1124,56 @@ CREATE TABLE floorplan_ai_suggestion_point (
     updated_by_author_id       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     PRIMARY KEY (floorplan_ai_suggestion_id, line_position)
 ) STRICT, WITHOUT ROWID;
+
+-- The placement that a suggestion of the type 'placement' proposes for its floorplan. The columns are the ones of
+-- `floorplan`.
+CREATE TABLE floorplan_ai_suggestion_placement (
+    -- The suggestion.
+    floorplan_ai_suggestion_id INTEGER PRIMARY KEY,
+    -- The type of that suggestion. The one value refuses each other one.
+    suggestion_type            TEXT NOT NULL DEFAULT 'placement' CONSTRAINT floorplan_ai_suggestion_placement_suggestion_type_words CHECK (suggestion_type IN ('placement')),
+    -- The x of the place in the house of the image's top left corner.
+    placed_origin_x_m          REAL NOT NULL,
+    -- The y of that place.
+    placed_origin_y_m          REAL NOT NULL,
+    -- The width.
+    placed_width_m             REAL NOT NULL CONSTRAINT floorplan_ai_suggestion_placement_placed_width_m_limit CHECK (placed_width_m > 0),
+    -- The depth.
+    placed_depth_m             REAL NOT NULL CONSTRAINT floorplan_ai_suggestion_placement_placed_depth_m_limit CHECK (placed_depth_m > 0),
+    -- The rotation.
+    placed_rotation_degrees    REAL NOT NULL,
+    -- The shear.
+    placed_shear_degrees       REAL NOT NULL,
+    created_ms                 INTEGER NOT NULL,
+    created_by_author_id       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms                 INTEGER NOT NULL,
+    updated_by_author_id       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    FOREIGN KEY (floorplan_ai_suggestion_id, suggestion_type) REFERENCES floorplan_ai_suggestion (id, suggestion_type) ON DELETE CASCADE
+) STRICT;
+
+-- The stairs that a suggestion of the type 'stairs' proposes. Their middle is the place of the suggestion's mark.
+CREATE TABLE floorplan_ai_suggestion_stairs (
+    -- The suggestion.
+    floorplan_ai_suggestion_id INTEGER PRIMARY KEY,
+    -- The type of that suggestion. The one value refuses each other one.
+    suggestion_type            TEXT NOT NULL DEFAULT 'stairs' CONSTRAINT floorplan_ai_suggestion_stairs_suggestion_type_words CHECK (suggestion_type IN ('stairs')),
+    -- The width of the stairs.
+    width_m                    REAL NOT NULL CONSTRAINT floorplan_ai_suggestion_stairs_width_m_limit CHECK (width_m > 0),
+    -- The depth of the stairs.
+    depth_m                    REAL NOT NULL CONSTRAINT floorplan_ai_suggestion_stairs_depth_m_limit CHECK (depth_m > 0),
+    -- The rotation of the stairs in the house.
+    rotation_degrees           REAL NOT NULL,
+    -- The shape of the stairs, by the word of the client's builder, such as `straight`. A later version adds words, so the
+    -- list is open.
+    stairs_shape               TEXT NOT NULL CONSTRAINT floorplan_ai_suggestion_stairs_stairs_shape_limit CHECK (length(stairs_shape) BETWEEN 1 AND 40),
+    -- The way in which the stairs go from this floor. NULL: the image does not say it.
+    direction                  TEXT CONSTRAINT floorplan_ai_suggestion_stairs_direction_words CHECK (direction IN ('up', 'down')),
+    created_ms                 INTEGER NOT NULL,
+    created_by_author_id       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms                 INTEGER NOT NULL,
+    updated_by_author_id       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    FOREIGN KEY (floorplan_ai_suggestion_id, suggestion_type) REFERENCES floorplan_ai_suggestion (id, suggestion_type) ON DELETE CASCADE
+) STRICT;
 
 -- ====================================================================== 4. The building elements
 
@@ -1469,11 +1494,11 @@ CREATE TABLE device_notification_rule (
     device_id                    INTEGER PRIMARY KEY REFERENCES device (id) ON DELETE RESTRICT,
     -- ---- when the engine sends the notification
     -- 1: when the device changes its room.
-    on_room_change               INTEGER NOT NULL DEFAULT 0 CHECK (on_room_change IN (0, 1)),
+    notifies_on_room_change      INTEGER NOT NULL DEFAULT 0 CHECK (notifies_on_room_change IN (0, 1)),
     -- 1: when the device arrives at the house.
-    on_arrival                   INTEGER NOT NULL DEFAULT 0 CHECK (on_arrival IN (0, 1)),
+    notifies_on_arrival          INTEGER NOT NULL DEFAULT 0 CHECK (notifies_on_arrival IN (0, 1)),
     -- 1: when the device leaves the house.
-    on_departure                 INTEGER NOT NULL DEFAULT 0 CHECK (on_departure IN (0, 1)),
+    notifies_on_departure        INTEGER NOT NULL DEFAULT 0 CHECK (notifies_on_departure IN (0, 1)),
     -- ---- where the engine sends the notification
     -- The e-mail address. The engine gives it to the bridge with each request to send. No support report and no log holds
     -- it. NULL: the engine sends no e-mail.
@@ -2069,11 +2094,11 @@ CREATE TABLE entity_media_player (
     entity_id             INTEGER PRIMARY KEY,
     -- The domain of that entity. The one value refuses each other one.
     entity_domain         TEXT NOT NULL DEFAULT 'media_player' CONSTRAINT entity_media_player_entity_domain_words CHECK (entity_domain IN ('media_player')),
-    -- The room that the player plays in. NULL: the player is in none, or nobody assigned one.
+    -- The room that the player plays in. NULL: the player is in none, or nobody chose one.
     room_id               INTEGER REFERENCES room (id) ON DELETE RESTRICT,
-    -- What assigned the room. 'person': a person set it, or said that the player is in no room of the house. NULL: nobody
-    -- did, and the engine guesses a room at each read.
-    room_assigned_by      TEXT CONSTRAINT entity_media_player_room_assigned_by_words CHECK (room_assigned_by IN ('person')),
+    -- 1: a person chose the room, or said that the player is in no room of the house. 0: nobody did, and the engine guesses
+    -- a room at each read.
+    room_chosen           INTEGER NOT NULL DEFAULT 0 CHECK (room_chosen IN (0, 1)),
     -- The position of the player in the order of the players in that room. The room's controls use the first one that is
     -- available. NULL: the player has no room.
     list_position         INTEGER,
@@ -2084,8 +2109,8 @@ CREATE TABLE entity_media_player (
     updated_ms            INTEGER NOT NULL,
     updated_by_author_id  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     CONSTRAINT entity_media_player_room_complete CHECK ((room_id IS NULL) = (list_position IS NULL)),
-    CONSTRAINT entity_media_player_room_has_assigner CHECK (room_id IS NULL OR room_assigned_by IS NOT NULL),
-    CONSTRAINT entity_media_player_states_something CHECK (room_assigned_by IS NOT NULL OR volume_limit_fraction IS NOT NULL),
+    CONSTRAINT entity_media_player_room_is_chosen CHECK (room_id IS NULL OR room_chosen = 1),
+    CONSTRAINT entity_media_player_states_something CHECK (room_chosen = 1 OR volume_limit_fraction IS NOT NULL),
     FOREIGN KEY (entity_id, entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT
 ) STRICT;
 
@@ -2559,31 +2584,31 @@ CREATE TABLE light_wled_group (
 -- the entities by the address, through the WLED integration of Home Assistant.
 CREATE TABLE light_wled (
     -- The key of the row.
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    id                     INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The hardware address of the controller. It is the same when the light gets another network address.
-    mac_address          TEXT NOT NULL UNIQUE CONSTRAINT light_wled_mac_address_form CHECK (mac_address GLOB '[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]'),
+    mac_address            TEXT NOT NULL UNIQUE CONSTRAINT light_wled_mac_address_form CHECK (mac_address GLOB '[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]'),
     -- The group. NULL: the light is in none.
-    light_wled_group_id  INTEGER REFERENCES light_wled_group (id) ON DELETE RESTRICT,
+    light_wled_group_id    INTEGER REFERENCES light_wled_group (id) ON DELETE RESTRICT,
     -- 1: the other lights of the group follow this one, where the sync of WLED runs the group.
-    leads_group          INTEGER NOT NULL DEFAULT 0 CHECK (leads_group IN (0, 1)),
+    leads_group            INTEGER NOT NULL DEFAULT 0 CHECK (leads_group IN (0, 1)),
     -- What runs the light: PadSpan, or the sync of WLED itself. NULL: the light is in a group, whose word counts. Before the
     -- engine deletes a group, it clears the group of each of its lights and sets the word here.
-    run_by               TEXT CONSTRAINT light_wled_run_by_words CHECK (run_by IN ('padspan', 'wled_sync')),
+    run_by                 TEXT CONSTRAINT light_wled_run_by_words CHECK (run_by IN ('padspan', 'wled_sync')),
     -- The sync settings of the light from before PadSpan changed them, for itself or for a group, as WLED gives them. The
     -- bridge sets them in the light again when PadSpan no longer runs the light and it is in no group. NULL: PadSpan changed
     -- none.
-    sync_before          TEXT CHECK (sync_before IS NULL OR json_valid(sync_before)),
+    original_sync_settings TEXT CHECK (original_sync_settings IS NULL OR json_valid(original_sync_settings)),
     -- 1: the light keeps its stored sync settings, because PadSpan never changes the settings of a controller with a device
     -- on its I2C bus. The light then syncs again after a restart. So the bridge switches the sync off with each command,
     -- and it sets no stored setting at the end.
-    keeps_stored_sync    INTEGER NOT NULL DEFAULT 0 CHECK (keeps_stored_sync IN (0, 1)),
+    keeps_stored_sync      INTEGER NOT NULL DEFAULT 0 CHECK (keeps_stored_sync IN (0, 1)),
     -- 1: PadSpan sets the light's newest state again when something else turns the light on, such as a voice command.
-    sets_state_again     INTEGER NOT NULL DEFAULT 1 CHECK (sets_state_again IN (0, 1)),
-    created_ms           INTEGER NOT NULL,
-    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    CONSTRAINT light_wled_kept_sync_needs_change CHECK (keeps_stored_sync = 0 OR sync_before IS NOT NULL),
+    sets_state_again       INTEGER NOT NULL DEFAULT 1 CHECK (sets_state_again IN (0, 1)),
+    created_ms             INTEGER NOT NULL,
+    created_by_author_id   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms             INTEGER NOT NULL,
+    updated_by_author_id   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    CONSTRAINT light_wled_kept_sync_needs_change CHECK (keeps_stored_sync = 0 OR original_sync_settings IS NOT NULL),
     CONSTRAINT light_wled_run_by_fits_group CHECK ((light_wled_group_id IS NULL) = (run_by IS NOT NULL)),
     CONSTRAINT light_wled_leader_needs_group CHECK (leads_group = 0 OR light_wled_group_id IS NOT NULL)
 ) STRICT;
@@ -3760,45 +3785,50 @@ CREATE TABLE house3d_model (
     category                 TEXT CONSTRAINT house3d_model_category_limit CHECK (length(category) >= 1),
     -- The maker of the model. NULL: the file gives none.
     maker                    TEXT CONSTRAINT house3d_model_maker_limit CHECK (length(maker) BETWEEN 1 AND 200),
-    -- The license. NULL: the file gives none.
-    license                  TEXT CONSTRAINT house3d_model_licence_limit CHECK (length(license) BETWEEN 1 AND 200),
+    -- The license, whole, because a part of a license is another license. NULL: the file gives none.
+    license                  TEXT CONSTRAINT house3d_model_license_limit CHECK (length(license) >= 1),
     -- The real width of the thing.
     width_m                  REAL NOT NULL CONSTRAINT house3d_model_width_m_limit CHECK (width_m > 0),
     -- The real depth of the thing.
     depth_m                  REAL NOT NULL CONSTRAINT house3d_model_depth_m_limit CHECK (depth_m > 0),
     -- The real height of the thing.
     height_m                 REAL NOT NULL CONSTRAINT house3d_model_height_m_limit CHECK (height_m > 0),
-    -- The number in row 1 and column 1 of the matrix that sets the model upright, before the client fits the model to its
-    -- size. The file gives the nine numbers. NULL: the model needs no rotation.
-    rotation_row_1_column_1  REAL,
-    -- The number in row 1 and column 2 of that matrix.
-    rotation_row_1_column_2  REAL,
-    -- The number in row 1 and column 3 of that matrix.
-    rotation_row_1_column_3  REAL,
-    -- The number in row 2 and column 1 of that matrix.
-    rotation_row_2_column_1  REAL,
-    -- The number in row 2 and column 2 of that matrix.
-    rotation_row_2_column_2  REAL,
-    -- The number in row 2 and column 3 of that matrix.
-    rotation_row_2_column_3  REAL,
-    -- The number in row 3 and column 1 of that matrix.
-    rotation_row_3_column_1  REAL,
-    -- The number in row 3 and column 2 of that matrix.
-    rotation_row_3_column_2  REAL,
-    -- The number in row 3 and column 3 of that matrix.
-    rotation_row_3_column_3  REAL,
     -- The time of the import that no longer had the model, while a piece still shows it. NULL: the library has it.
     retired_ms               INTEGER,
     created_ms               INTEGER NOT NULL,
     created_by_author_id     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms               INTEGER NOT NULL,
     updated_by_author_id     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    UNIQUE (house3d_model_library_id, library_model_id),
-    CONSTRAINT house3d_model_rotation_complete
-        CHECK ((rotation_row_1_column_1 IS NULL) = (rotation_row_1_column_2 IS NULL) AND (rotation_row_1_column_2 IS NULL) = (rotation_row_1_column_3 IS NULL)
-               AND (rotation_row_1_column_3 IS NULL) = (rotation_row_2_column_1 IS NULL) AND (rotation_row_2_column_1 IS NULL) = (rotation_row_2_column_2 IS NULL)
-               AND (rotation_row_2_column_2 IS NULL) = (rotation_row_2_column_3 IS NULL) AND (rotation_row_2_column_3 IS NULL) = (rotation_row_3_column_1 IS NULL)
-               AND (rotation_row_3_column_1 IS NULL) = (rotation_row_3_column_2 IS NULL) AND (rotation_row_3_column_2 IS NULL) = (rotation_row_3_column_3 IS NULL))
+    UNIQUE (house3d_model_library_id, library_model_id)
+) STRICT;
+
+-- The matrix that sets a model upright, before the client fits the model to its size. The file gives its nine numbers. A
+-- model with no row needs no rotation.
+CREATE TABLE house3d_model_rotation (
+    -- The model.
+    house3d_model_id     INTEGER PRIMARY KEY REFERENCES house3d_model (id) ON DELETE CASCADE,
+    -- The number in row 1 and column 1.
+    row_1_column_1       REAL NOT NULL,
+    -- The number in row 1 and column 2.
+    row_1_column_2       REAL NOT NULL,
+    -- The number in row 1 and column 3.
+    row_1_column_3       REAL NOT NULL,
+    -- The number in row 2 and column 1.
+    row_2_column_1       REAL NOT NULL,
+    -- The number in row 2 and column 2.
+    row_2_column_2       REAL NOT NULL,
+    -- The number in row 2 and column 3.
+    row_2_column_3       REAL NOT NULL,
+    -- The number in row 3 and column 1.
+    row_3_column_1       REAL NOT NULL,
+    -- The number in row 3 and column 2.
+    row_3_column_2       REAL NOT NULL,
+    -- The number in row 3 and column 3.
+    row_3_column_3       REAL NOT NULL,
+    created_ms           INTEGER NOT NULL,
+    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms           INTEGER NOT NULL,
+    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
 -- One file of such a model. The bytes lie beside the database, each file one time under its hash, also where several models
@@ -3908,19 +3938,6 @@ CREATE TABLE house3d_recipe (
     -- the railing of a set of stairs. The engine checks the form and the words at the save, and no later step reads a value.
     -- NULL: the kind has none, or each has its default.
     parameters                   TEXT CHECK (parameters IS NULL OR json_valid(parameters)),
-    -- The first of the colors, in the order that the builder of the kind reads. The builder owns their meaning. NULL: the
-    -- default color.
-    first_color                  TEXT CONSTRAINT house3d_recipe_first_color_form CHECK (first_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
-    -- The second one. NULL: the default color, or the kind has no second color.
-    second_color                 TEXT CONSTRAINT house3d_recipe_second_color_form CHECK (second_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
-    -- The third one. NULL: the default color, or the kind has no third color.
-    third_color                  TEXT CONSTRAINT house3d_recipe_third_color_form CHECK (third_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
-    -- The fourth one. NULL: the default color, or the kind has no fourth color.
-    fourth_color                 TEXT CONSTRAINT house3d_recipe_fourth_color_form CHECK (fourth_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
-    -- The fifth one. NULL: the default color, or the kind has no fifth color.
-    fifth_color                  TEXT CONSTRAINT house3d_recipe_fifth_color_form CHECK (fifth_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
-    -- The sixth one. NULL: the default color, or the kind has no sixth color.
-    sixth_color                  TEXT CONSTRAINT house3d_recipe_sixth_color_form CHECK (sixth_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
     -- The sheet that describes the piece to a person: 40 plain fields at most, which a person typed or an AI read from a
     -- photo. A share takes it to the shared library. No picture is drawn from it. NULL: nobody described the piece.
     details                      TEXT CHECK (details IS NULL OR json_valid(details)),
@@ -3932,15 +3949,27 @@ CREATE TABLE house3d_recipe (
     FOREIGN KEY (file_floorplan_id, file_piece_number) REFERENCES floorplan_file_piece (floorplan_id, file_piece_number) ON DELETE CASCADE,
     CONSTRAINT house3d_recipe_file_piece_complete CHECK ((file_floorplan_id IS NULL) = (file_piece_number IS NULL)),
     CONSTRAINT house3d_recipe_height_or_stairs CHECK (height_m IS NOT NULL OR (recipe_type = 'stairs' AND house3d_piece_id IS NOT NULL)),
-    CONSTRAINT house3d_recipe_colors_in_order
-        CHECK ((second_color IS NULL OR first_color IS NOT NULL) AND (third_color IS NULL OR second_color IS NOT NULL)
-               AND (fourth_color IS NULL OR third_color IS NOT NULL) AND (fifth_color IS NULL OR fourth_color IS NOT NULL)
-               AND (sixth_color IS NULL OR fifth_color IS NOT NULL)),
     CONSTRAINT house3d_recipe_provisional_needs_height CHECK (height_is_provisional = 0 OR height_m IS NOT NULL),
     CONSTRAINT house3d_recipe_has_one_owner
         CHECK ((house3d_piece_id IS NOT NULL) + (device_id IS NOT NULL) + (receiver_id IS NOT NULL)
                + (entity_id IS NOT NULL) + (file_floorplan_id IS NOT NULL) = 1)
 ) STRICT;
+
+-- One color of a recipe. The builder of the kind owns the meaning of each position. A color with no row is the builder's
+-- default.
+CREATE TABLE house3d_recipe_color (
+    -- The recipe.
+    house3d_recipe_id    INTEGER NOT NULL REFERENCES house3d_recipe (id) ON DELETE CASCADE,
+    -- The position of the color in the order that the builder reads, from 0.
+    color_position       INTEGER NOT NULL CONSTRAINT house3d_recipe_color_color_position_limit CHECK (color_position BETWEEN 0 AND 5),
+    -- The color.
+    color                TEXT NOT NULL CONSTRAINT house3d_recipe_color_color_form CHECK (color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
+    created_ms           INTEGER NOT NULL,
+    created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms           INTEGER NOT NULL,
+    updated_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    PRIMARY KEY (house3d_recipe_id, color_position)
+) STRICT, WITHOUT ROWID;
 
 -- A person or a device to which the 3D camera moves when it enters a room or arrives at the house. The 3D camera's director
 -- moves the view by itself. A subject with no row in `house3d_director_subject_room`: each room.
@@ -4188,9 +4217,9 @@ CREATE TABLE robovac (
     -- 1: the same for a clean by the areas of Home Assistant.
     untried_area_cleans_accepted        INTEGER NOT NULL DEFAULT 0 CHECK (untried_area_cleans_accepted IN (0, 1)),
     -- ---- the calibration points from the standstills
-    -- The slider: how many standstills give a point, and how much a point counts. NULL: a person did not choose yet, and no
-    -- standstill gives a point.
-    calibration_points_setting          TEXT CONSTRAINT robovac_calibration_points_setting_words CHECK (calibration_points_setting IN ('off', 'light', 'medium', 'heavy')),
+    -- How many standstills give a point, and how much a point counts. A person sets it with a slider. NULL: a person did not
+    -- choose yet, and no standstill gives a point.
+    calibration_points_influence        TEXT CONSTRAINT robovac_calibration_points_influence_words CHECK (calibration_points_influence IN ('off', 'light', 'medium', 'heavy')),
     -- ---- the Beacon program, which stops the robovac in a clean to measure the tag
     -- 1: the program is enabled.
     beacon_program_enabled              INTEGER NOT NULL DEFAULT 0 CHECK (beacon_program_enabled IN (0, 1)),
@@ -4311,7 +4340,7 @@ CREATE UNIQUE INDEX robovac_map_maker_map ON robovac_map (robovac_id, maker_map_
 
 -- The line-up of a map: its placement in the house. The robovac's own laser measured the map, so its lengths are real, and
 -- the placement is four numbers. The engine rotates a point of the map, in meters from the map's origin, by
--- `placed_rotation_radians`, and then moves it by the three others. So a point of the flat map has a place in three
+-- `placed_rotation_degrees`, and then moves it by the three others. So a point of the flat map has a place in three
 -- dimensions. The place of the tag is higher than that by the height of the robovac.
 --
 -- What the robovac measured is on the map: its tracks, its standstills, its Wi-Fi levels and the survey spots. The engine
@@ -4339,7 +4368,7 @@ CREATE TABLE robovac_map_placement (
     -- it. A robovac takes no steps, so a map has one.
     placed_origin_z_m       REAL NOT NULL CONSTRAINT robovac_map_placement_placed_origin_z_m_limit CHECK (placed_origin_z_m BETWEEN -50 AND 500),
     -- The rotation of the map.
-    placed_rotation_radians REAL NOT NULL,
+    placed_rotation_degrees REAL NOT NULL,
     -- What lined the map up. 'person': a person did, or checked the line-up and agreed. 'automatic': the engine was sure of
     -- the fit. 'dock': the engine placed a new map by the dock and the heading of the map before. 'floorplan': a person
     -- moved the map's floorplan.
@@ -4559,8 +4588,8 @@ CREATE TABLE robovac_outing (
     -- sets the version of today in each of them. NULL: no version judged it.
     tag_rules_version                INTEGER,
     -- ---- the calibration points from the outing's standstills
-    -- The slider's setting when the engine last created points of the outing. NULL: the outing gave no point yet.
-    calibration_points_setting       TEXT CONSTRAINT robovac_outing_calibration_points_setting_words CHECK (calibration_points_setting IN ('light', 'medium', 'heavy')),
+    -- The influence that held when the engine last created points of the outing. NULL: the outing gave no point yet.
+    calibration_points_influence     TEXT CONSTRAINT robovac_outing_calibration_points_influence_words CHECK (calibration_points_influence IN ('light', 'medium', 'heavy')),
     -- The time of the engine's last decision about the outing's points. NULL: no decision yet.
     calibration_points_decided_ms    INTEGER,
     -- The time at which a person deleted the outing's points. The engine creates no point from such an outing again. NULL:
@@ -4823,9 +4852,9 @@ CREATE TABLE robovac_survey_spot (
 
 -- ------------------------------------------------------- the room offsets
 
--- From the standstills, the engine computes for each room how far the solver's answer is from the robovac's place
--- on average, and it moves each later answer in that room by that much. One batch holds the offsets of
--- each room, from each standstill that counted at the batch's time.
+-- One computation of the room offsets. A room offset is how far the solver's answers in a room are from the robovac's own
+-- places there on average, and the solver moves each later answer in that room by that much. A batch holds the offset of
+-- each room, from each standstill that counted at that time.
 --
 -- The engine keeps the newest 20 batches. When a person undoes the room offsets, the engine retires each batch, and it
 -- keeps the batches of the newest 5 such undos. The engine still creates no new batch from the standstills of a retired
@@ -4913,8 +4942,6 @@ CREATE TABLE upgrade_store_file (
     -- 'read': the upgrade read the file. The rows of `upgrade_note` name each record that it omitted or changed.
     -- 'unreadable': nothing could read the file, and the upgrade created no row from it.
     result               TEXT NOT NULL CONSTRAINT upgrade_store_file_result_words CHECK (result IN ('read', 'unreadable')),
-    -- The time at which the upgrade read the file.
-    read_ms              INTEGER NOT NULL,
     created_ms           INTEGER NOT NULL,
     created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms           INTEGER NOT NULL,

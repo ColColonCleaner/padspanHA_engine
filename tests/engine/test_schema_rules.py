@@ -50,7 +50,7 @@ BASE = [
     "INSERT INTO config_change (id, config_act_id, table_name, row_key, change_type) VALUES (1, 1, 'room', '[1]', 'update')",
     "INSERT INTO floorplan_file (floorplan_id, floorplan_type) VALUES (2, 'scan')",
     "INSERT INTO floorplan_ai_session (id, session_type, start_ms) VALUES (1, 'rooms', 5)",
-    "INSERT INTO upgrade_store_file (store_file_name, sha256, result, read_ms) VALUES ('padspan_ha.made_up', '" + "0" * 64 + "', 'read', 1)",
+    "INSERT INTO upgrade_store_file (store_file_name, sha256, result) VALUES ('padspan_ha.made_up', '" + "0" * 64 + "', 'read')",
     f"INSERT INTO accuracy_daily_statistic (day_start_ms, known_place_type, check_count, correct_floor_count, room_check_count, correct_room_count) VALUES ({T}, 'dock', 5, 5, 4, 3)",
     f"INSERT INTO calibration_radio_model (id, radio_model_type, test_outcome, input_digest) VALUES (1, 'lines', 'kept', '{DIGEST}')",
     "UPDATE calibration_radio_model SET floor_test_outcome = 'kept', floor_test_spot_count = 9, floor_test_usual_correct_count = 5, floor_test_learned_correct_count = 5",
@@ -76,7 +76,7 @@ VALUE = "INSERT INTO config_change_value VALUES "
 SOLVE = "INSERT INTO capture_device_location (capture_device_id, solved_ms"
 OUTING = "INSERT INTO robovac_outing (robovac_id, start_ms, end_ms, end_reason, started_by"
 STILL = "INSERT INTO robovac_standstill (robovac_id, robovac_outing_id, recorded_ms, standstill_type"
-LINE_UP = "INSERT INTO robovac_map_placement (robovac_map_id, floor_id, placed_origin_x_m, placed_origin_y_m, placed_origin_z_m, placed_rotation_radians, lined_up_by, placed_ms"
+LINE_UP = "INSERT INTO robovac_map_placement (robovac_map_id, floor_id, placed_origin_x_m, placed_origin_y_m, placed_origin_z_m, placed_rotation_degrees, lined_up_by, placed_ms"
 WIFI = "INSERT INTO robovac_wifi_level (robovac_id, measured_ms, connection_state, robovac_standstill_id, robovac_map_id, map_x_m, map_y_m) VALUES (1, 1, 'connected', "
 PLAYER = "INSERT INTO entity_media_player (entity_id"
 BUILD = "INSERT INTO relay_build (id, entity_id, name, build_type"
@@ -169,10 +169,13 @@ CASES = [
         "floor_id", "room_id", "entity_id", "house3d_piece_id")],
     *[("floorplan_ai_suggestion_proposal_fits_type", PROPOSAL + f", floorplan_ai_session_id{column}" + SEEN + f"'{kind}', 1{value})") for kind, column, value in (
         ("known_length", "", ""), ("light", "", ""), ("door", ", length_m", ", 2"), ("window", ", door_type", ", 'hinged'"), ("door", ", printed_room_name", ", 'Hall'"),
-        ("door", ", railing_sides", ", 'both'"), ("door", ", stairs_direction", ", 'up'"), ("door", ", light_fixture_type", ", 'pendant'"), ("stairs", "", ""),
-        ("placement", "", ""))],
-    ("floorplan_ai_suggestion_proposal_complete", PROPOSAL + ", floorplan_ai_session_id, placed_origin_x_m, placed_origin_y_m" + SEEN + "'placement', 1, 0, 0)"),
-    ("floorplan_ai_suggestion_proposal_complete", PROPOSAL + ", floorplan_ai_session_id, stairs_width_m, stairs_depth_m" + SEEN + "'stairs', 1, 1, 3)"),
+        ("door", ", railing_sides", ", 'both'"), ("door", ", light_fixture_type", ", 'pendant'"))],
+    ("floorplan_ai_suggestion_placement_suggestion_type_words", "INSERT INTO floorplan_ai_suggestion_placement (floorplan_ai_suggestion_id, suggestion_type, placed_origin_x_m,"
+     " placed_origin_y_m, placed_width_m, placed_depth_m, placed_rotation_degrees, placed_shear_degrees) VALUES (1, 'stairs', 0, 0, 1, 1, 0, 0)"),
+    *[(f"floorplan_ai_suggestion_stairs_{name}", "INSERT INTO floorplan_ai_suggestion_stairs (floorplan_ai_suggestion_id, suggestion_type, width_m, depth_m, rotation_degrees,"
+       f" stairs_shape, direction) VALUES (1, {values})") for name, values in (
+        ("suggestion_type_words", "'light', 1, 3, 0, 'straight', 'up'"), ("width_m_limit", "'stairs', 0, 3, 0, 'straight', 'up'"),
+        ("direction_words", "'stairs', 1, 3, 0, 'straight', 'left'"))],
     ("floorplan_ai_question_facts_fit_type", QUESTION + ") VALUES (1, 1, 1, 'printed_length')"),
     ("floorplan_ai_question_facts_fit_type", QUESTION + ") VALUES (1, 1, 1, 'same_corners')"),
     ("floorplan_ai_question_facts_fit_type", QUESTION + ", printed_text) VALUES (1, 1, 1, 'printed_length', '3m')"),
@@ -192,8 +195,8 @@ CASES = [
     ("house_scene_fan_entity_domain_words", "UPDATE house_scene_fan SET entity_id = 4, entity_domain = 'lock'"),
     ("house_scene_fan_off_has_no_state", "UPDATE house_scene_fan SET turned_on = 0"),
     *[("flat_view_preset_layout_complete", f"UPDATE flat_view_preset SET {facts}") for facts in ("floor_id = 1", "zoom = 1", "zoom = 1, floor_shift_pixels = 0")],
-    ("house3d_recipe_colors_in_order", RECIPE + ", device_id, second_color) VALUES ('tag', 1, 1, 1, 2, '#5b6b7a')"),
-    ("house3d_model_rotation_complete", "UPDATE house3d_model SET rotation_row_1_column_1 = 1"),
+    ("house3d_recipe_color_color_position_limit", "INSERT INTO house3d_recipe_color (house3d_recipe_id, color_position, color) VALUES (1, 6, '#5b6b7a')"),
+    ("house3d_recipe_color_color_form", "INSERT INTO house3d_recipe_color (house3d_recipe_id, color_position, color) VALUES (1, 0, 'red')"),
     # The building elements.
     ("building_element_door_inverted_needs_entity", "INSERT INTO building_element_door (building_element_id, state_entity_inverted) VALUES (2, 1)"),
     ("building_element_window_inverted_needs_entity", "INSERT INTO building_element_window (building_element_id, lock_entity_id, state_entity_inverted) VALUES (3, 4, 1)"),
@@ -269,10 +272,10 @@ CASES = [
     *[("entity_light_facts_need_light", f"UPDATE entity SET {column} = '{word}' WHERE id = 1") for column, word in (
         ("light_control_type", "wled"), ("light_fixture_type", "pendant"))],
     ("entity_opener_domain", "UPDATE entity SET opens_a_door = 1 WHERE id = 1"),
-    ("entity_media_player_entity_domain_words", PLAYER + ", entity_domain, room_assigned_by) VALUES (2, 'light', 'person')"),
-    ("entity_media_player_room_complete", PLAYER + ", room_assigned_by, room_id) VALUES (1, 'person', 1)"),
-    ("entity_media_player_room_complete", PLAYER + ", room_assigned_by, list_position) VALUES (1, 'person', 0)"),
-    ("entity_media_player_room_has_assigner", PLAYER + ", room_id, list_position, volume_limit_fraction) VALUES (1, 1, 0, 0.5)"),
+    ("entity_media_player_entity_domain_words", PLAYER + ", entity_domain, room_chosen) VALUES (2, 'light', 1)"),
+    ("entity_media_player_room_complete", PLAYER + ", room_chosen, room_id) VALUES (1, 1, 1)"),
+    ("entity_media_player_room_complete", PLAYER + ", room_chosen, list_position) VALUES (1, 1, 0)"),
+    ("entity_media_player_room_is_chosen", PLAYER + ", room_id, list_position, volume_limit_fraction) VALUES (1, 1, 0, 0.5)"),
     ("entity_media_player_volume_limit_fraction_limit", PLAYER + ", volume_limit_fraction) VALUES (1, 0.05)"),
     ("entity_media_player_states_something", PLAYER + ") VALUES (1)"),
     ("entity_leak_sensor_needs_binary_sensor", "UPDATE entity SET leak_sensor_listing = 'excluded' WHERE id = 2"),
@@ -489,7 +492,7 @@ def test_each_json_text_is_in_the_list_of_the_scripts_head(house) -> None:
     tables = dict(house.execute("SELECT name, sql FROM sqlite_master WHERE type = 'table'"))
     found = {(table, column) for table, sql in tables.items() for column in re.findall(r"json_valid\((\w+)\)", sql)}
     assert found == {
-        ("config_change", "row_key"), ("floorplan_ai_read", "ai_answer"), ("light_wled", "sync_before"), ("light_wled_state", "saved_state"),
+        ("config_change", "row_key"), ("floorplan_ai_read", "ai_answer"), ("light_wled", "original_sync_settings"), ("light_wled_state", "saved_state"),
         ("light_wled_state", "led_setup"), ("robovac_map_read", "map_data"), ("capture_session", "solver_input"), ("capture_device", "solver_state"),
         ("capture_input_change", "changed_solver_input"), ("house3d_recipe", "parameters"), ("house3d_recipe", "details")}
 

@@ -152,13 +152,13 @@ These rules hold for the places in the house:
 | Floors, rooms and the corners of their outlines | `floor`, `room`, `room_corner` |
 | Floorplans | `floorplan`, `floorplan_image`, `floorplan_known_length` |
 | What a room scan or a drawing file gave | `floorplan_file`, `floorplan_file_omitted_part`, `floorplan_file_room`, `floorplan_file_room_corner`, `floorplan_file_wall_end`, `floorplan_file_piece` |
-| What an AI read, asked and proposed | `floorplan_ai_session`, `floorplan_ai_read`, `floorplan_ai_question`, `floorplan_ai_suggestion`, and the points of these two |
+| What an AI read, asked and proposed | `floorplan_ai_session`, `floorplan_ai_read`, `floorplan_ai_question`, `floorplan_ai_suggestion`, the points of these two, and what a proposed placement or proposed stairs alone have: `floorplan_ai_suggestion_placement`, `floorplan_ai_suggestion_stairs` |
 | Built walls, doors, windows, doorways and open edges | `building_element`, `building_element_point`, and one table for what a door, a window or an open edge alone has: `building_element_door`, `building_element_window`, `building_element_open_edge` |
 | Subzones | `subzone`, `subzone_corner` |
 | Receivers | `receiver` |
 | The one floor that the drawn house shows, where a person chose one | A column of `floor` |
-| The 3D house | `house3d_piece`, `house3d_recipe`, and the three tables of the camera |
-| Imported furniture libraries | `house3d_model_library`, `house3d_model`, `house3d_model_file` |
+| The 3D house | `house3d_piece`, `house3d_recipe` with `house3d_recipe_color`, and the three tables of the camera |
+| Imported furniture libraries | `house3d_model_library`, `house3d_model`, `house3d_model_rotation`, `house3d_model_file` |
 
 - **A room in a file is an outline, and no room of the house.** `floorplan_file_room` holds the outline's name in the file and the room that it represents. A correction of a floorplan compares the two.
 - **The size of an image is at the image.** `floorplan_image` holds its width and its height in pixels, also where the file is missing. The floorplan holds the size of the area that the image shows in the house.

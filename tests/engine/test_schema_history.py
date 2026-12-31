@@ -18,7 +18,7 @@ HOUSE = """
     INSERT INTO room (id, floor_id, name, outline_source) VALUES (1, 1, 'Kitchen', 'drawn'), (2, 1, 'Hall', 'drawn');
     INSERT INTO room_corner (room_id, outline_position, x_m, y_m) VALUES (1, 0, 0.1, 0.7), (1, 1, 3.3, 0.7), (1, 2, 3.3, 2.9), (2, 0, 4.1, 0.3), (2, 1, 6.7, 0.3), (2, 2, 6.7, 5.9);
     INSERT INTO device (id) VALUES (1), (2);
-    INSERT INTO device_notification_rule (device_id, on_arrival) VALUES (1, 1);
+    INSERT INTO device_notification_rule (device_id, notifies_on_arrival) VALUES (1, 1);
     INSERT INTO device_notification_rule_room (device_id, room_id) VALUES (1, 1), (1, 2);
     INSERT INTO receiver (id, feed_source_id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 'r1', 1, 0.1, 0.2, 2.4);
     INSERT INTO calibration_point (id, floor_id, x_m, y_m, z_m, measured_ms) VALUES (1, 1, 1.1, 1.3, 1, 1);
@@ -28,9 +28,9 @@ HOUSE = """
 
 
 def move_floorplan(db: sqlite3.Connection) -> None:
-    """Turn floorplan 1 by 0.3 and make it larger, with each thing on it. No place has a whole number after it."""
+    """Turn floorplan 1 by 0.3 radians and make it larger, with each thing on it. No place has a whole number after it."""
     along, across = 1.07 * math.cos(0.3), 1.07 * math.sin(0.3)
-    db.execute("UPDATE floorplan SET placed_rotation_radians = placed_rotation_radians + 0.3, placed_width_m = placed_width_m * 1.07 WHERE id = 1")
+    db.execute("UPDATE floorplan SET placed_rotation_degrees = placed_rotation_degrees + ?, placed_width_m = placed_width_m * 1.07 WHERE id = 1", (math.degrees(0.3),))
     for table, x, y in (("room_corner", "x_m", "y_m"), ("receiver", "placed_x_m", "placed_y_m"), ("calibration_point", "x_m", "y_m")):
         db.execute(f"UPDATE {table} SET {x} = {x} * ?1 - {y} * ?2, {y} = {x} * ?2 + {y} * ?1", (along, across))
 

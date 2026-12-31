@@ -129,7 +129,7 @@ def test_a_floorplan_with_a_provisional_place_takes_no_measured_fact(db) -> None
 
 # An outline and a line are flat, and the thing that they belong to has a bottom and a top. A floorplan lies on its floor. A
 # robovac measures at one height, so a room offset has no z. An AI proposes a new placement of a floorplan.
-FLAT = {"room_corner", "subzone_corner", "building_element_point", "floorplan", "floorplan_ai_suggestion", "robovac_room_offset"}
+FLAT = {"room_corner", "subzone_corner", "building_element_point", "floorplan", "floorplan_ai_suggestion_placement", "robovac_room_offset"}
 
 
 def test_each_place_in_the_house_has_three_numbers(db) -> None:
@@ -186,9 +186,10 @@ def proposed(measured):
         INSERT INTO floorplan_ai_session (id, session_type, first_config_act_id, start_ms) VALUES (1, 'stairs_and_lights', 1, 1);
         INSERT INTO floorplan_ai_read (floorplan_ai_session_id, read_number, floorplan_id, start_ms) VALUES (1, 0, 1, 1), (1, 1, 2, 1);
         INSERT INTO floorplan_ai_suggestion (id, floorplan_ai_session_id, floorplan_id, suggestion_number, suggestion_type, x_fraction, y_fraction, seen_sha256, house3d_piece_id, answer,
-                stairs_width_m, stairs_depth_m, stairs_rotation_degrees, stairs_shape, light_fixture_type)
-            VALUES (1, 1, 1, 1, 'stairs', 0.5, 0.5, printf('%064d', 0), 1, 'new', 1, 3, 0, 'straight', NULL),
-                (2, 1, 2, 2, 'light', 0.2, 0.2, printf('%064d', 0), NULL, 'wrong', NULL, NULL, NULL, NULL, 'pendant');
+                light_fixture_type)
+            VALUES (1, 1, 1, 1, 'stairs', 0.5, 0.5, printf('%064d', 0), 1, 'new', NULL),
+                (2, 1, 2, 2, 'light', 0.2, 0.2, printf('%064d', 0), NULL, 'wrong', 'pendant');
+        INSERT INTO floorplan_ai_suggestion_stairs (floorplan_ai_suggestion_id, width_m, depth_m, rotation_degrees, stairs_shape) VALUES (1, 1, 3, 0, 'straight');
         DELETE FROM entity_light_run WHERE house3d_piece_id = 1;""")
     return measured
 
@@ -211,6 +212,14 @@ def test_the_delete_of_a_floorplan_deletes_what_the_ai_read_and_proposed_on_it(p
     proposed.execute(DELETE_FLOORPLAN)
     assert proposed.execute("SELECT read_number FROM floorplan_ai_read").fetchall() == [(1,)]
     assert proposed.execute("SELECT id FROM floorplan_ai_suggestion").fetchall() == [(2,)]
+    assert row(proposed, "SELECT count(*) FROM floorplan_ai_suggestion_stairs") == (0,)
+
+
+def test_a_suggestion_has_the_facts_of_its_own_type_alone(proposed) -> None:
+    placement = ("INSERT INTO floorplan_ai_suggestion_placement (floorplan_ai_suggestion_id, placed_origin_x_m, placed_origin_y_m, placed_width_m, placed_depth_m,"
+                 " placed_rotation_degrees, placed_shear_degrees) VALUES (1, 0, 0, 10, 8, 90, 0)")
+    assert refused(proposed, placement) == "FOREIGN KEY constraint failed"
+    assert refused(proposed, "UPDATE floorplan_ai_suggestion SET suggestion_type = 'railing' WHERE id = 1") == "FOREIGN KEY constraint failed"
 
 
 def test_a_wrong_railing_outlives_the_suggested_stairs_that_it_stands_beside(proposed) -> None:
@@ -240,7 +249,7 @@ def identified(db):
         INSERT INTO identifier_ibeacon (id, uuid, major, minor) VALUES (1, '00000000-0000-0000-0000-000000000000', 1, 1);
         INSERT INTO identifier_ibeacon_device (identifier_ibeacon_id, device_id, takes_changing_addresses) VALUES (1, 1, 0);
         INSERT INTO identifier_entity (entity_id, device_id) VALUES (3, 1);
-        INSERT INTO device_notification_rule (device_id, on_arrival) VALUES (1, 1);
+        INSERT INTO device_notification_rule (device_id, notifies_on_arrival) VALUES (1, 1);
         INSERT INTO device_notification_rule_room (device_id, room_id) VALUES (1, 1);
         INSERT INTO calibration_point (id, x_m, y_m, measured_ms, creation_method, calibration_sender_id) VALUES (1, 1, 1, 1, 'automatic', 1), (2, 1, 1, 1, 'spot', 1);
         INSERT INTO presence_automation (id, trigger_event, device_id, entity_action, entity_id, entity_domain) VALUES (1, 'arrival', 1, 'turn_on', 2, 'light'), (2, 'arrival', 2, 'turn_on', 2, 'light');
@@ -575,7 +584,7 @@ def mapped(measured):
         UPDATE floorplan SET floorplan_type = 'robovac_map' WHERE id = 1;
         INSERT INTO robovac (id, list_position, entity_id) VALUES (1, 0, 3);
         INSERT INTO robovac_map (id, robovac_id, maker_map_id, floorplan_id, floorplan_type) VALUES (1, 1, '7', 1, 'robovac_map');
-        INSERT INTO robovac_map_placement (robovac_map_id, floor_id, placed_origin_x_m, placed_origin_y_m, placed_origin_z_m, placed_rotation_radians, lined_up_by, placed_ms)
+        INSERT INTO robovac_map_placement (robovac_map_id, floor_id, placed_origin_x_m, placed_origin_y_m, placed_origin_z_m, placed_rotation_degrees, lined_up_by, placed_ms)
             VALUES (1, 1, 1, 1, 0, 0, 'automatic', 5);
         INSERT INTO robovac_map_read (robovac_map_id, read_ms, map_data) VALUES (1, 1, '{}');
         INSERT INTO robovac_segment (id, robovac_map_id, robovac_id, maker_segment_id, room_id) VALUES (1, 1, 1, '16', 1);

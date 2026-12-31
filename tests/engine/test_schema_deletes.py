@@ -30,7 +30,10 @@ DELETED = {
     "floorplan_file_piece": "house3d_recipe.file_floorplan_id+file_piece_number",
     "floorplan_ai_session": "floorplan_ai_question.floorplan_ai_session_id floorplan_ai_read.floorplan_ai_session_id",
     "floorplan_ai_question": "floorplan_ai_question_point.floorplan_ai_session_id+question_number",
-    "floorplan_ai_suggestion": "floorplan_ai_suggestion_point.floorplan_ai_suggestion_id",
+    "floorplan_ai_suggestion": (
+        "floorplan_ai_suggestion_placement.floorplan_ai_suggestion_id+suggestion_type floorplan_ai_suggestion_point.floorplan_ai_suggestion_id "
+        "floorplan_ai_suggestion_stairs.floorplan_ai_suggestion_id+suggestion_type"
+    ),
     "building_element": (
         "accuracy_finding_answer.building_element_id building_element_door.building_element_id+building_element_type building_element_open_edge.building_element_id+building_element_type "
         "building_element_point.building_element_id+building_element_type building_element_window.building_element_id+building_element_type"
@@ -68,8 +71,9 @@ DELETED = {
     "guest_stay": "guest_stay_earlier_total.guest_stay_id guest_stay_off_limits_room.guest_stay_id guest_stay_room.guest_stay_id",
     "guest_stay_room": "guest_stay_notification.guest_stay_room_id",
     "guest_stay_earlier_total": "guest_stay_earlier_total_room.guest_stay_id",
-    "house3d_model": "house3d_model_file.house3d_model_id",
+    "house3d_model": "house3d_model_file.house3d_model_id house3d_model_rotation.house3d_model_id",
     "house3d_piece": "house3d_recipe.house3d_piece_id",
+    "house3d_recipe": "house3d_recipe_color.house3d_recipe_id",
     "house3d_director_subject": "house3d_director_subject_room.house3d_director_subject_id",
     "robovac": "robovac_error_stop.robovac_id robovac_preset.robovac_id robovac_tag_alarm.robovac_id robovac_wifi_level.robovac_id",
     "robovac_map": "robovac_map_read.robovac_map_id",
