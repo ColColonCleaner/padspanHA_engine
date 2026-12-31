@@ -415,6 +415,8 @@ CASES = [
     ("robovac_preset_room_references_one_thing", "INSERT INTO robovac_preset_room (robovac_preset_id, robovac_id, list_position) VALUES (1, 1, 0)"),
     ("robovac_preset_room_references_one_thing", "INSERT INTO robovac_preset_room (robovac_preset_id, robovac_id, list_position, room_id, robovac_segment_id) VALUES (1, 1, 0, 1, 1)"),
     ("robovac_outing_outing_type_words", OUTING + ", outing_type) VALUES (1, 5, 6, 'idle', 'padspan', 'job')"),
+    ("robovac_calibration_points_influence_words", "UPDATE robovac SET calibration_points_influence = 'heavy' WHERE id = 1"),
+    ("robovac_outing_calibration_points_influence_words", OUTING + ", calibration_points_influence) VALUES (1, 5, 6, 'idle', 'padspan', 'off')"),
     ("robovac_outing_end_has_reason", OUTING + ") VALUES (1, 5, 6, NULL, 'padspan')"),
     ("robovac_outing_ends_after_its_start", OUTING + ") VALUES (1, 5, 4, 'idle', 'padspan')"),
     ("robovac_outing_failure_has_code", OUTING + ") VALUES (1, 5, 6, 'failed', 'padspan')"),
@@ -508,6 +510,14 @@ def test_an_id_or_a_path_of_another_system_is_never_too_long(house) -> None:
         assert house.execute(f"SELECT {column} FROM {table} WHERE {key} = 1").fetchone() == (long,)
     house.execute("ROLLBACK TO one_case")
     house.execute("RELEASE one_case")
+
+
+def test_each_quantity_has_one_unit(house) -> None:
+    # An angle is in degrees, a share is a fraction from 0 to 1, a length is in meters, and a time of the day is in minutes.
+    other = {"radians", "percent", "percentage", "pct", "cm", "mm", "feet", "inches", "seconds", "minutes", "hours", "hour", "days", "mireds"}
+    columns = [(table, column[1]) for (table,) in house.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
+               for column in house.execute(f"PRAGMA table_info({table})")]
+    assert [(table, column) for table, column in columns if column.rsplit("_", 1)[-1] in other] == []
 
 
 def test_each_table_rule_and_each_guard_of_the_database_has_a_case(house) -> None:

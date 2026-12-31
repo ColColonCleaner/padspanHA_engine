@@ -4219,7 +4219,7 @@ CREATE TABLE robovac (
     -- ---- the calibration points from the standstills
     -- How many standstills give a point, and how much a point counts. A person sets it with a slider. NULL: a person did not
     -- choose yet, and no standstill gives a point.
-    calibration_points_influence        TEXT CONSTRAINT robovac_calibration_points_influence_words CHECK (calibration_points_influence IN ('off', 'light', 'medium', 'heavy')),
+    calibration_points_influence        TEXT CONSTRAINT robovac_calibration_points_influence_words CHECK (calibration_points_influence IN ('off', 'low', 'medium', 'high')),
     -- ---- the Beacon program, which stops the robovac in a clean to measure the tag
     -- 1: the program is enabled.
     beacon_program_enabled              INTEGER NOT NULL DEFAULT 0 CHECK (beacon_program_enabled IN (0, 1)),
@@ -4589,7 +4589,7 @@ CREATE TABLE robovac_outing (
     tag_rules_version                INTEGER,
     -- ---- the calibration points from the outing's standstills
     -- The influence that held when the engine last created points of the outing. NULL: the outing gave no point yet.
-    calibration_points_influence     TEXT CONSTRAINT robovac_outing_calibration_points_influence_words CHECK (calibration_points_influence IN ('light', 'medium', 'heavy')),
+    calibration_points_influence     TEXT CONSTRAINT robovac_outing_calibration_points_influence_words CHECK (calibration_points_influence IN ('low', 'medium', 'high')),
     -- The time of the engine's last decision about the outing's points. NULL: no decision yet.
     calibration_points_decided_ms    INTEGER,
     -- The time at which a person deleted the outing's points. The engine creates no point from such an outing again. NULL:
