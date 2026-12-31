@@ -420,7 +420,7 @@ Each row names the form in the script, the reason, and the other way.
 | How long a person can undo an act | A setting, 365 days at first, because a year of changes is small | Until a count of acts |
 | The images of the floorplans | In the database, so each snapshot holds them | As files beside it |
 | The files of 3D models | Beside the database, each under its hash, because one library can have 400MB | In the database |
-| What a snapshot holds | The set-up of the house and what the engine learned. A backup of Home Assistant holds the whole file | A whole copy each day |
+| What a snapshot holds | The set-up of the house, the results of the calibration, and the newest location of each device. A backup of Home Assistant holds the whole file | A whole copy each day |
 | The lowest SQLite version | 3.45.3, from the container of Home Assistant 2024.8, the oldest release that PadSpan supports | 3.40.1 with no `UPSERT`, or 3.53.0, which needs Home Assistant 2026.7 |
 | The time between two writes of the history | Not in the script. 300s, because the engine writes to the disk that Home Assistant uses | 10s to 60s, with the amounts of 4.7 |
 
