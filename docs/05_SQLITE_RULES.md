@@ -90,7 +90,7 @@ One function opens each connection, sets each value and reads it back. SQLite ig
 |---|---|---|
 | `foreign_keys` | `ON` | It is off by default, and it does nothing inside a transaction |
 | `journal_mode` | `WAL` | A reader never holds the writer. The answer is the old mode when the change fails |
-| `synchronous` | `FULL`, as a proposal | A commit then outlives a power loss, at the price of one sync for each commit. With `NORMAL` the file stays whole too, but the last transactions can be lost ([4.10 Open decisions](./04_DATABASE.md#4.10%20Open%20decisions)) |
+| `synchronous` | `FULL` | A commit then outlives a power loss, at the price of one sync for each commit. The engine commits a few times each minute, so the price is small. With `NORMAL` the file stays whole too, but the last transactions can be lost |
 | `busy_timeout` | Some seconds | Only one writer can run at a time |
 | `trusted_schema` | `OFF` | A file from elsewhere can hold a trigger that calls a function |
 | `mmap_size` | `0` | An error of the disk on a mapped file ends the process |

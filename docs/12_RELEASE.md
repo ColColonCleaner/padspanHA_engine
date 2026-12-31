@@ -59,7 +59,7 @@ Each line is a claim that the design rests on and that nobody saw on a real inst
 |---|---|
 | The rebuild is large | The order by layers in [CONVERSION_PLAN.md](../CONVERSION_PLAN.md), with a gate after each phase. Progress counts finished features, and never lines |
 | The parts meet late | One contract with generated types on both sides, and a phase of its own that ends only when the parts work together |
-| A feature of the pre-engine version gets lost | The list of the features. A feature leaves it only by the owner's decision |
+| A feature of the pre-engine version gets lost | The list of the functions, which a check against the pre-engine version proved. A function leaves it only by the owner's decision |
 | A child process is unusual in an integration | Home Assistant's own integration for go2rtc does it too. The process tests kill it in each state |
 | The accuracy is lower than in the pre-engine version | The comparison of [11.4.3 The comparison with the pre-engine version](./11_TESTS.md#11.4.3%20The%20comparison%20with%20the%20pre-engine%20version), before anybody installs it |
 | A home loses data at the upgrade | One transaction, store files that stay, and the backup |

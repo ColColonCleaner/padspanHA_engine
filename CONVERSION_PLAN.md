@@ -21,7 +21,7 @@ This file says how PadSpan HA becomes an engine in its own process, a thin integ
 - **The pre-engine version** is PadSpan HA as this repository held it at the commit `9c6fc55a6`. It is release v0.38.364 of `gbroeckling/padspanHA` with a cleanup of its names and its shared parts. The comparison in each phase is with it.
 - **Upstream** is the project `gbroeckling/padspanHA`, and **the developer** is its author.
 - **The owner** is the person who owns this repository and decides each open point.
-- **The list of the features** holds 735 features of the pre-engine version, with 4,656 details. It is in the history of this repository, at [tools/parity/list in the commit 282cd86e3](https://github.com/ColColonCleaner/padspanHA_engine/tree/282cd86e3/tools/parity/list). Each row has an ID such as `P0018`, what a person does or sees, whether it works, and its details.
+- **The list of the functions** names the 379 functions of the pre-engine version. Each one has an ID such as `FN229`, what a person can do or see, each fact that it remembers, its limits, each other system that it uses, and each name that an automation can hold. It comes from the documentation of the pre-engine version, and a check against its code proved each function one time. An older list in the history of this repository, with 735 rows, only served as a check for gaps.
 - [1.4 The words](./docs/01_ARCHITECTURE.md#1.4%20The%20words) holds the words of the product.
 
 ## 3. Goals
@@ -36,16 +36,18 @@ This file says how PadSpan HA becomes an engine in its own process, a thin integ
 
 ### 4.1 Features and not code
 
-**Each feature is written new for the new design.** No file of the pre-engine version moves into this repository. Its code is the reference for what a feature does, and git keeps it. How a feature works inside follows the new design, because an engine with its own database allows other ways.
+**Each feature is written new for the new design.** No file of the pre-engine version moves into this repository, and its code is no reference for the design. The list of the functions says what a feature does. How a feature works inside follows the new design, because an engine with its own database allows other ways. Only the upgrade reads the old code, because it must understand the old store files.
 
-Before somebody writes a feature, they read three things: its rows on the list of the features, the pre-engine code that carries it, and its part of the design documents. The documents hold the problems that the first developer already solved, so nobody meets them again.
+**The result of a function counts, and not the way in which a person set it up.** The new design can have fewer steps, or others, when a person gets the same result.
+
+Before somebody writes a feature, they read two things: its functions on the list, and its part of the design documents. When the list does not answer a question about a function, that is a fault of the list, and it gets a correction.
 
 ### 4.2 Which features
 
-- **A feature that works is built.** By the list, 719 of the 735 do.
+- **Each function on the list is built.** Where a part of one is not built, its **Limits** say so.
 - **A feature that is claimed and does not work is not built,** apart from the ones in the table below.
-- **7 features cannot be shown from the code alone.** They are built as the pre-engine code has them, with no promise: the wake lock of a wall screen, the night dimming on a Fully Kiosk tablet, three makes of robovacs, the identification by a tap on an NFC tag, the link of a phone by an NFC scan, the blueprints, and the import from ESPresense Companion.
-- **A feature leaves the list only by the owner's decision.**
+- **7 features could not be proven without a real device or a live home.** They are built as the list describes them, with no promise: the wake lock of a wall screen, the night dimming on a Fully Kiosk tablet, three makes of robovacs, the identification by a tap on an NFC tag, the link of a phone by an NFC scan, the blueprints, and the import from ESPresense Companion.
+- **A function leaves the list only by the owner's decision.**
 
 | Feature that does not work in the pre-engine version | Decision |
 |---|---|
@@ -76,9 +78,10 @@ Before somebody writes a feature, they read three things: its rows on the list o
 | D11 | The settings store | Choices, states and learned data are apart |
 | D12 | `CPU Mode` | It stays. `Dedicated core` binds the engine to one core, and the two other values do not |
 | D13 | The interval of the solve | 1s by default, where it was 5s. A stored 5 becomes 1 one time, and each other value stays. A marker moves smoothly between two places |
-| D14 | The age limit of a reading | 10s, as a time that no interval changes. It was three intervals |
+| D14 | The age limit of a reading | 10s, as a time that no interval changes. It was three intervals. A receiver that sends its list more seldom has a longer limit, one that fits its own interval |
+| D15 | What a power loss may take | Nothing that PadSpan answered with `saved`. SQLite's `synchronous` is `FULL` |
 
-A decision that changes or removes a setting, a command or a stored value names each row of the list that it touches.
+A decision that changes or removes a setting, a command or a stored value names each function that it touches.
 
 ## 5. The target
 
@@ -145,7 +148,7 @@ A phase starts when the gate of the phase before it passed. The work goes on by 
 
 ### 7.1 Phase 0, the preparation: done
 
-The cleanup of the pre-engine version, the list of its features, the decisions in 4.3, and the targets for the performance.
+The cleanup of the pre-engine version, the list of its functions, the decisions in 4.3, and the targets for the performance.
 
 ### 7.2 Phase 1, the core: in work
 
@@ -155,7 +158,7 @@ The cleanup of the pre-engine version, the list of its features, the decisions i
 4. The code around the database: the one writer, the settings of a connection, the batches, the migrations, the care of the file ([5.3 The connections](./docs/05_SQLITE_RULES.md#5.3%20The%20connections), [5.6 Migrations](./docs/05_SQLITE_RULES.md#5.6%20Migrations)).
 5. The snapshots, the check at the start and the restore.
 6. The upgrade from the pre-engine version, for each of its stores, with made-up files ([7. The upgrade](./docs/07_UPGRADE.md)).
-7. The record of the finished features: a file that names, for each detail of each row, the test that proves it. A check fails when that test does not exist.
+7. The record of the finished features: a file that names, for each function and each of its limits, the test that proves it. A check fails when that test does not exist.
 
 **The gate:** the owner accepted the schema. Each record of a made-up home and of a private copy of a real one is a row or is on the list of what was left out. A stop in the middle of an upgrade or of a write leaves a whole file. Ten restarts change nothing. The engine imports no `homeassistant`.
 
@@ -174,7 +177,7 @@ In this order, because each step stands on the one before it:
 9. The data of robovacs, of the 3D house, and of the reading of floorplans.
 10. Each topic and each command of the engine.
 
-**The gate:** each module has its tests. On the made-up walks of the pre-engine version, at an interval of 5s, the solver gives the same rooms, floors and events, and each place within 1mm. A rule that changed on purpose, such as D13 and D14, is judged by its accuracy ([11.4.3 The comparison with the pre-engine version](./docs/11_TESTS.md#11.4.3%20The%20comparison%20with%20the%20pre-engine%20version)). 99 of 100 solves take less than 200ms on a machine with 2 cores. Each row of the list that the engine carries alone is done.
+**The gate:** each module has its tests. On the made-up walks of the pre-engine version, at an interval of 5s, the solver gives the same rooms, floors and events, and each place within 1mm. A rule that changed on purpose, such as D13 and D14, is judged by its accuracy ([11.4.3 The comparison with the pre-engine version](./docs/11_TESTS.md#11.4.3%20The%20comparison%20with%20the%20pre-engine%20version)). 99 of 100 solves take less than 200ms on a machine with 2 cores. Each function that the engine carries alone is done.
 
 ### 7.4 Phase 3, the bridge
 
@@ -186,7 +189,7 @@ In this order, because each step stands on the one before it:
 6. Each feature that acts: the lights that follow people, the power teams, WLED, the vacation mode, the energy, the alarms, the messages, the door openers and the robovacs.
 7. The licence and each other call to the outside.
 
-**The gate:** each module has its tests with a fake engine. Each action, event and entity equals the one of the pre-engine version in its name and its fields. A test names the rule of access of each command. The check `hassfest` passes. Each row that the bridge carries, alone or with the engine, is done.
+**The gate:** each module has its tests with a fake engine. Each action, event and entity equals the one of the pre-engine version in its name and its fields. A test names the rule of access of each command. The check `hassfest` passes. Each function that the bridge carries, alone or with the engine, is done.
 
 ### 7.5 Phase 4, the client
 
@@ -198,7 +201,7 @@ In this order, because each step stands on the one before it:
 6. The 3D house: the scene, the edit tools, the libraries.
 7. Settings and Manage. Traceback, Forensics and Guests. Energy, Wi-Fi coverage, the licence, and the rest.
 
-**The gate:** the type check and the linter pass. Each store, each rule of a stream and each state of a component has a test on a mounted page. Each row of a view is done, and a person used the view. Each address of a pre-engine screen opens its screen.
+**The gate:** the type check and the linter pass. Each store, each rule of a stream and each state of a component has a test on a mounted page. Each function of a view is done, and a person used the view. Each address of a pre-engine screen opens its screen.
 
 ### 7.6 Phase 5, the parts together
 
@@ -212,7 +215,7 @@ The three parts run together for the first time, on machines that can be thrown 
 - An upgrade from each made-up home and from a private copy of a real one keeps each entity, each setting and each automation.
 - The whole product runs for 24 hours with a large made-up home, and the engine does not restart for a fault.
 - The targets of [11.6 The load](./docs/11_TESTS.md#11.6%20The%20load) hold, or the owner changed one with a measurement beside it.
-- No row of the list is open.
+- No function on the list is open.
 
 ### 7.7 Phase 6, on real homes
 
@@ -231,7 +234,7 @@ The owner decides each of these. The first two wait before other work can start.
 1. The script of the database, with the open points in [4.10 Open decisions](./docs/04_DATABASE.md#4.10%20Open%20decisions).
 2. The form of the live state, with the points in [6.9 Open decisions](./docs/06_LIVE_STATE.md#6.9%20Open%20decisions).
 3. The method behind the radius of a place's confidence. The percentage stays the default, and a person can switch to the radius.
-4. The age limit of a reading from a slow receiver. D14 sets 10s for each reading, and a Tasmota receiver sends its list each 10s at the fastest. So its readings reach the limit before the next list comes, and its rooms can come and go. Three ways exist: 10s for each receiver, which leaves this gap, 15s for each receiver, as in the pre-engine version, or 10s with a longer limit for a receiver that reports more seldom ([3.4.1 What a solve works with](./docs/03_ENGINE.md#3.4.1%20What%20a%20solve%20works%20with)).
+4. Whether the list of the functions goes into this repository. Until then, the owner keeps it.
 
 ## 9. What nobody proved yet
 

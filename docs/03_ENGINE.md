@@ -107,9 +107,11 @@ A solve gives each device its room, its floor and its place. It runs one time ea
 
 The engine makes the input of a solve in one step at its start, and nothing changes that input ([6.2 The rules](./06_LIVE_STATE.md#6.2%20The%20rules)). The input holds, for each device, the newest reading of each receiver. One solve can hold readings of 0s, of 2s and of 5s from three receivers, and that is normal. No slow receiver slows the solve.
 
-A reading counts while it is at most 10s old. The limit is a time and not a number of solves, so another solve interval changes nothing. The filter of a receiver's level takes each reading one time.
+A reading counts while it is at most 10s old. A receiver that sends its list more seldom has a longer limit, one that fits its own interval. The limit is a time and not a number of solves, so another solve interval changes nothing. The filter of a receiver's level takes each reading one time.
 
-A source that sends more seldom than this limit cannot hold a room, such as a sensor that sends only on an event. The screen names such a source. A Tasmota receiver is on the edge: it sends its list each 10s at the fastest, so its readings reach the limit before the next list comes. The pre-engine version took readings of up to 15s. The limit for such a receiver is an open decision of [CONVERSION_PLAN.md](../CONVERSION_PLAN.md).
+The longer limit is for a receiver with a regular list, such as one with Tasmota, which sends its list each 10s at the fastest. The engine measures the interval between the lists. The limit is one and a half times that interval, as a proposal, so it is 15s for a Tasmota receiver at its fastest. The test of the solver with receivers of different rates decides the factor. The screen names a receiver with a longer limit, because its devices show a move later.
+
+A source with no regular interval keeps the 10s, so it cannot hold a room. A sensor that sends only on an event is such a source, and the screen names it.
 
 ### 3.4.2 The steps
 
