@@ -95,7 +95,9 @@ A test holds the rule for each store: each record of the file is a row, or it is
 - The bytes of the image go into the database. A floorplan with a missing file keeps its size and has no image.
 - A floorplan with no scale gets a provisional place over the rooms of its floor.
 - A mirrored floorplan gets the same place as a turn and a shear, because each length in the schema is above 0.
-- A correction of a floorplan becomes an act that a person can take back.
+- A correction of a floorplan becomes an act that a person can take back. Which room of the house a scanned room is goes to the scan itself.
+- **A session of an AI** that is open is left out, and the report names it. A suggestion that a person called wrong stays, so that it does not come again.
+- The text that a person could give a floorplan or a calibration point is left out, because no screen shows it.
 
 ### 7.5.3 Drawings
 
@@ -118,7 +120,8 @@ A test holds the rule for each store: each record of the file is a row, or it is
 - Each entity id makes one row of `entity`, or finds it.
 - An entity that a setting names must still fit the rule for that setting, such as a sensor for weather warnings that is no leak sensor. One that does not fit goes to the report.
 - **A device of Home Assistant can hold entities of PadSpan and of another integration.** Before Home Assistant 2026.8, two integrations that gave one Bluetooth address got one device. It stays one after the upgrade. So the bridge finds its entities by their unique id, and it never takes such a device as its own.
-- An automation that can never run is left out and listed: one with an unknown trigger or action, or with no device and no name.
+- An automation that can never run is left out and listed: one with an unknown trigger or action, or one that fits no device.
+- **An automation that names its device by a text** becomes one rule for each known device with that name. A name decides nothing after the upgrade, so a device that gets the name later gets no rule.
 - A rule with several values becomes one rule for each value, in the same order.
 - A run of lights with no direction or no points gets no row, because no screen draws it.
 

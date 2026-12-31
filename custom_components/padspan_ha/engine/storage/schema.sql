@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 17. This one script makes each table, each index and each trigger.
+-- The PadSpan engine's database, schema version 18. This one script makes each table, each index and each trigger.
 --
 -- The parts of the script, in order:
 --    1. The acts that a person can take back
@@ -84,7 +84,7 @@
 --
 --   Places.
 --     The house has one frame, in metres, and each place in the house is stored in it one time. A place on an image
---     is a fact of that image alone: the two ends of a known length, and what a room scan saw.
+--     is a fact of that image alone: the two ends of a known length, what a file gave, and what an AI proposed.
 --     A row that is a place itself, such as a corner or a calibration point, has `x_m` and `y_m`. A thing that
 --     has a place among its other facts has `placed_x_m` and `placed_y_m`, and the solver's answer has `solved_`.
 --     The height of a whole thing above its floor is `height_above_floor_m`. The solver's height is `z_m`, and it counts
@@ -165,21 +165,30 @@
 
 -- One act of a person that the person can take back. The undo writes back what the act changed, and then the row goes. The
 -- engine keeps the newest 20 acts of the Cleanup card, the newest 10 answers to what the robovac found, the newest act of
--- the setup, and the correction of each floorplan. An older act goes, and with it each row that the act set aside.
+-- the setup, the last correction of each floorplan, and the newest session of each type of the AI. An older act goes, and
+-- with it each row that the act set aside.
 CREATE TABLE undo_act (
     -- The key of the row.
-    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    id                      INTEGER PRIMARY KEY AUTOINCREMENT,
     -- What the person did. 'floorplan_correction': corrected a floorplan from a room scan, or lined a scan up with a
-    -- floorplan (`floorplan_correction`). 'receiver_setup': put each receiver into its room, in the setup. The others are
-    -- acts of the Cleanup card. 'receiver_move': moved a receiver to the place that the robovac's standstills give.
-    -- 'receiver_levels_set_aside': set the older levels of a receiver aside. 'point_weight': counted calibration points
-    -- less. 'point_move': moved them. 'point_removal': deleted them. 'robovac_finding_answer': answered a question about a
-    -- way between two rooms, and the answer changed the barriers there (`robovac_finding_answer`).
-    act_type TEXT NOT NULL CONSTRAINT undo_act_act_type_words CHECK (act_type IN ('floorplan_correction', 'receiver_setup', 'receiver_move',
-                                     'receiver_levels_set_aside', 'point_weight', 'point_move', 'point_removal',
+    -- floorplan. 'floorplan_ai_session': took over what an AI proposed in one session. 'receiver_setup': put each receiver
+    -- into its room, in the setup. The others are acts of the Cleanup card. 'receiver_move': moved a receiver to the place
+    -- that the robovac's standstills give. 'receiver_levels_set_aside': set the older levels of a receiver aside.
+    -- 'point_weight': counted calibration points less. 'point_move': moved them. 'point_removal': deleted them.
+    -- 'robovac_finding_answer': answered a question about a way between two rooms, and the answer changed the barriers there
+    -- (`robovac_finding_answer`).
+    act_type                TEXT NOT NULL CONSTRAINT undo_act_act_type_words CHECK (act_type IN ('floorplan_correction', 'floorplan_ai_session', 'receiver_setup',
+                                     'receiver_move', 'receiver_levels_set_aside', 'point_weight', 'point_move', 'point_removal',
                                      'robovac_finding_answer')),
+    -- A correction alone: the floorplan that it changed, or the scan's floorplan where the person lined the scan up and no
+    -- floorplan changed its size. A new correction of the floorplan takes the place of the one before.
+    corrected_floorplan_id  INTEGER UNIQUE REFERENCES floorplan (id) ON DELETE CASCADE,
+    -- A session of the AI alone: the session. Its suggestions say what each change was for.
+    floorplan_ai_session_id INTEGER UNIQUE REFERENCES floorplan_ai_session (id) ON DELETE CASCADE,
     -- The time of the act.
-    acted_ms INTEGER NOT NULL
+    acted_ms                INTEGER NOT NULL,
+    CONSTRAINT undo_act_correction_names_floorplan CHECK ((act_type = 'floorplan_correction') = (corrected_floorplan_id IS NOT NULL)),
+    CONSTRAINT undo_act_ai_session_names_session CHECK ((act_type = 'floorplan_ai_session') = (floorplan_ai_session_id IS NOT NULL))
 ) STRICT;
 
 -- One thing that an act changed, with its state from before. The undo puts a place back only while it is still as the act
@@ -263,19 +272,22 @@ CREATE TABLE undo_act_change (
 -- The changes of a calibration point, for its delete. The engine deletes many points in one transaction.
 CREATE INDEX undo_act_change_by_calibration_point ON undo_act_change (calibration_point_id) WHERE calibration_point_id IS NOT NULL;
 
--- A floorplan whose place an act changed, with the place from before: the corrected floorplan, and each scan that the
--- correction laid on its rooms. The undo writes the places back. It is refused where the corrected floorplan's
--- `placed_ms` is later than the act, because a person then moved the floorplan or measured it again. A scan with such a
--- later time keeps its place, and the undo goes on.
+-- A floorplan whose place an act changed, with the place from before: the corrected floorplan and each scan that the
+-- correction laid on its rooms, or each floorplan that a session of the AI measured or moved. The undo writes the places
+-- back, and it deletes the tie-ins that have the act's time. The undo of a correction is refused where the corrected
+-- floorplan's `placed_ms` is later than the act, because a person then moved the floorplan or measured it again. Each other
+-- floorplan with such a later time keeps its place, and the undo goes on.
 --
 -- The undo is refused too where the floorplan's place from before is provisional and a calibration point stands on the
--- floorplan, because its metres rest on the correction. The screen names the points, and a person deletes them first. The
+-- floorplan, because its metres rest on the act. The screen names the points, and a person deletes them first. The
 -- engine then deletes the points of the floorplan that an act set aside for good.
 CREATE TABLE undo_act_floorplan_placement (
     -- The act.
     undo_act_id                     INTEGER NOT NULL REFERENCES undo_act (id) ON DELETE CASCADE,
     -- The floorplan.
     floorplan_id                    INTEGER NOT NULL REFERENCES floorplan (id) ON DELETE CASCADE,
+    -- The floor of the floorplan before the act. NULL: it had none.
+    before_floor_id                 INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
     -- ---- the place before the act, as the `placed_` columns of `floorplan` hold it
     -- The x of the place in the house of the image's top left corner.
     before_origin_x_m               REAL NOT NULL,
@@ -339,6 +351,9 @@ CREATE TABLE room (
     name                   TEXT NOT NULL CONSTRAINT room_name_limit CHECK (length(name) BETWEEN 1 AND 100),
     -- The Home Assistant area that the room stands for. NULL: the room stands for no area.
     home_assistant_area_id TEXT UNIQUE,
+    -- The room of ESPresense Companion that the room stands for, by its id there. A new import finds the room by it, also
+    -- after a person gave the room another name. NULL: the room stands for none.
+    espresense_room_id     TEXT UNIQUE CONSTRAINT room_espresense_room_id_limit CHECK (length(espresense_room_id) BETWEEN 1 AND 120),
     -- ---- the outline
     -- What wrote the outline last. 'person': a person drew it or set it. 'import': a file or another program gave
     -- it. 'starter_house': the starter house made the room as a box from a Home Assistant area, and nothing changed
@@ -416,6 +431,21 @@ CREATE TABLE room_wall (
 -- The walls of a room, in their order.
 CREATE INDEX room_wall_by_room ON room_wall (room_id, outline_position);
 
+-- One change to what the house is made of, for a person who asks why a thing went away. The engine writes one row for each
+-- act that sets or removes a room, a receiver, a pin or another placed thing, in the act's own transaction. It keeps the
+-- newest 200. No screen shows them, and no function decides by them.
+CREATE TABLE house_change (
+    -- The key of the row.
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- The time of the change.
+    changed_ms     INTEGER NOT NULL,
+    -- The act, by the engine's word, such as `device_pin_removed`. A later version adds words, so the list is open.
+    act_word       TEXT NOT NULL CONSTRAINT house_change_act_word_limit CHECK (length(act_word) BETWEEN 1 AND 60),
+    -- The names of the things that the act set and removed, as two lists, with 40 names at most in all. They are texts and
+    -- no links, because a person reads the row after the thing went.
+    changed_things TEXT NOT NULL CHECK (json_valid(changed_things))
+) STRICT;
+
 -- ====================================================================== 3. The floorplans
 
 -- A floorplan: one image of one floor, on which a person draws the rooms and places the receivers. A floor can
@@ -449,14 +479,14 @@ CREATE TABLE floorplan (
     -- The name of the floorplan.
     name                     TEXT NOT NULL CONSTRAINT floorplan_name_limit CHECK (length(name) BETWEEN 1 AND 120),
     -- 'sketch': a person's own drawing, which is not to scale. 'blank': a blank floor of a size that a person
-    -- typed. 'scan': an image that came from the file of a room scan (`floorplan_scan`). 'robovac_map': the image of a
-    -- robovac's own map. 'to_scale': each other image, such as an architect's drawing, whose lengths have one scale.
-    floorplan_type           TEXT NOT NULL DEFAULT 'to_scale' CONSTRAINT floorplan_floorplan_type_words CHECK (floorplan_type IN ('to_scale', 'sketch', 'blank', 'scan', 'robovac_map')),
+    -- typed. 'scan': an image that PadSpan drew from the file of a room scan. 'drawing_file': an image that PadSpan drew
+    -- from the file of a drawing program, such as a DXF file. The facts of these two are in `floorplan_file`.
+    -- 'robovac_map': the image of a robovac's own map. 'to_scale': each other image, such as an architect's drawing, whose
+    -- lengths have one scale.
+    floorplan_type           TEXT NOT NULL DEFAULT 'to_scale' CONSTRAINT floorplan_floorplan_type_words CHECK (floorplan_type IN ('to_scale', 'sketch', 'blank', 'scan', 'drawing_file', 'robovac_map')),
     -- What made the floorplan. 'person': a person loaded it or typed its size. 'starter_house': the starter house made this
     -- blank floor from the rooms of Home Assistant.
     made_by                  TEXT NOT NULL DEFAULT 'person' CONSTRAINT floorplan_made_by_words CHECK (made_by IN ('person', 'starter_house')),
-    -- A text that a person wrote about the floorplan. NULL: none.
-    notes                    TEXT CONSTRAINT floorplan_notes_limit CHECK (length(notes) BETWEEN 1 AND 10000),
     -- 1: a person hid the floorplan in the list of floorplans, and can show it again.
     hidden                   INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1)),
     -- ---- the place of the image in the house. At a turn of 0, the house's x goes to the right of the image, and its y
@@ -477,7 +507,7 @@ CREATE TABLE floorplan (
     -- The time of the last change of the place. A line-up with this floorplan from before it is out of date.
     placed_ms                INTEGER NOT NULL,
     -- 1: the engine made the place up, and nobody measured the floorplan or lined it up with another one. The mark goes
-    -- with the first measurement or line-up, and it never comes back, except by the undo of a correction.
+    -- with the first measurement or line-up, and it never comes back, except by the undo of that act.
     placement_is_provisional INTEGER NOT NULL DEFAULT 1 CHECK (placement_is_provisional IN (0, 1)),
     -- ---- the scale
     -- 1: a person said that the scale is right. The floorplan helper then does not ask for it.
@@ -506,7 +536,7 @@ CREATE TABLE floorplan (
     CONSTRAINT floorplan_starter_house_makes_blank CHECK (made_by <> 'starter_house' OR floorplan_type = 'blank'),
     -- The parent key of each thing on the floorplan: the thing is on the floorplan's floor.
     UNIQUE (id, floor_id),
-    -- The parent key of `floorplan_scan`.
+    -- The parent key of `floorplan_file`.
     UNIQUE (id, floorplan_type)
 ) STRICT;
 -- The floorplans of a floor.
@@ -516,11 +546,10 @@ CREATE INDEX floorplan_by_floor ON floorplan (floor_id);
 -- only its link goes. On a floorplan with a provisional place, each outline, place and pin goes too, because its
 -- metres are made up and no row would then say so. A thing that is nothing but its place goes whole: a barrier, a subzone
 -- and a piece of the 3D house. The height of a receiver and of an entity is no part of the place, so it stays. No
--- calibration point stands on a provisional floorplan. The act of the floorplan's correction goes with it. The trigger
--- runs BEFORE the delete, because the links refuse the delete, and because no search finds the rows after it. It is one
--- trigger, because SQLite gives several triggers of one event no order.
+-- calibration point stands on a provisional floorplan. The act of the floorplan's correction goes by its own link. The
+-- trigger runs BEFORE the delete, because the links refuse the delete, and because no search finds the rows after it. It
+-- is one trigger, because SQLite gives several triggers of one event no order.
 CREATE TRIGGER floorplan_delete_frees_places BEFORE DELETE ON floorplan BEGIN
-    DELETE FROM undo_act WHERE id = (SELECT undo_act_id FROM floorplan_correction WHERE floorplan_id = OLD.id);
     DELETE FROM room_wall
     WHERE OLD.placement_is_provisional = 1 AND room_id IN (SELECT id FROM room WHERE drawn_on_floorplan_id = OLD.id);
     UPDATE room SET drawn_on_floorplan_id = NULL, outline_made_by = NULL
@@ -550,8 +579,10 @@ END;
 -- The last extension of a floorplan's image, which a person can undo. An extension makes the image larger with an empty
 -- margin, so that things from another floorplan have room on it. The image's size before the extension is its size now
 -- less the four margins. A new image deletes the row. The house does not move at an extension or at its undo. So in the
--- same transaction the engine writes again each fact that counts from the image's edges: the measurements, what a scan
--- saw, and the place of the image in `floorplan`, in `floorplan_tie_in` and in `undo_act_floorplan_placement`.
+-- same transaction the engine writes again each fact that counts from the image's edges: the measurements, what a file
+-- gave, the pins of an AI, and the place of the image in `floorplan`, in `floorplan_tie_in` and in
+-- `undo_act_floorplan_placement`. An open session of an AI about the floorplan ends, because its proposals count from the
+-- old edges.
 CREATE TABLE floorplan_extension (
     -- The floorplan.
     floorplan_id  INTEGER PRIMARY KEY REFERENCES floorplan (id) ON DELETE CASCADE,
@@ -565,28 +596,6 @@ CREATE TABLE floorplan_extension (
     bottom_pixels INTEGER NOT NULL CONSTRAINT floorplan_extension_bottom_pixels_limit CHECK (bottom_pixels >= 0),
     CONSTRAINT floorplan_extension_adds_a_margin CHECK (left_pixels + right_pixels + top_pixels + bottom_pixels > 0)
 ) STRICT;
-
--- What the floorplan helper keeps for one floorplan. The helper draws the rooms of a floorplan with an AI, and the bridge
--- owns its sessions. A floorplan with no row: the helper has nothing open for it. The facts of the helper for the whole
--- house are the settings that start with `floorplan_helper_`.
-CREATE TABLE floorplan_helper_session (
-    -- The floorplan.
-    floorplan_id            INTEGER PRIMARY KEY REFERENCES floorplan (id) ON DELETE CASCADE,
-    -- The step at which a person left the helper on this floorplan, by the client's word. The helper works on one
-    -- floorplan at most. The step is no unsaved work of a person: the helper's own session waits for the person at it.
-    -- NULL: the helper works on another floorplan or on none, and this one waits for a new scale.
-    step                    TEXT CONSTRAINT floorplan_helper_session_step_limit CHECK (length(step) BETWEEN 1 AND 40),
-    -- The bridge's id of the session for the scale. NULL: none.
-    bridge_scale_session_id TEXT CONSTRAINT floorplan_helper_session_bridge_scale_session_id_limit CHECK (length(bridge_scale_session_id) BETWEEN 1 AND 64),
-    -- The bridge's id of the session for the rooms. NULL: none.
-    bridge_rooms_session_id TEXT CONSTRAINT floorplan_helper_session_bridge_rooms_session_id_limit CHECK (length(bridge_rooms_session_id) BETWEEN 1 AND 64),
-    -- 1: the session for the rooms waits until a person measures the scale again.
-    waits_for_new_scale     INTEGER NOT NULL DEFAULT 0 CHECK (waits_for_new_scale IN (0, 1)),
-    CONSTRAINT floorplan_helper_session_wait_needs_session CHECK (waits_for_new_scale = 0 OR bridge_rooms_session_id IS NOT NULL),
-    CONSTRAINT floorplan_helper_session_has_a_reason CHECK (step IS NOT NULL OR waits_for_new_scale = 1)
-) STRICT;
--- The helper works on one floorplan at most.
-CREATE UNIQUE INDEX floorplan_helper_session_at_work ON floorplan_helper_session ((step IS NOT NULL)) WHERE step IS NOT NULL;
 
 -- A known length that a person or a tool marked between two points of the image. The size of the floorplan in the
 -- house comes from these. The two points are places on the image and no metres, because the length is what gives the
@@ -608,7 +617,7 @@ CREATE TABLE floorplan_reference_measurement (
     -- The length between the two points in the house.
     distance_m              REAL NOT NULL CONSTRAINT floorplan_reference_measurement_distance_m_limit CHECK (distance_m > 0),
     -- What made the measurement. 'person': a person, with the measure tool. A tool gives its own word, such as
-    -- `scan` for a room scan and `blank` for a blank floor, so the list is open.
+    -- `scan` for a room scan, `blank` for a blank floor and `ai` for a session of the AI, so the list is open.
     measured_by             TEXT NOT NULL DEFAULT 'person' CONSTRAINT floorplan_reference_measurement_measured_by_limit CHECK (length(measured_by) BETWEEN 1 AND 40),
     -- The act that added the measurement, whose undo deletes it. NULL: no act that a person can still take back.
     undo_act_id             INTEGER REFERENCES undo_act (id) ON DELETE SET NULL,
@@ -617,8 +626,7 @@ CREATE TABLE floorplan_reference_measurement (
         CHECK (first_point_x_fraction <> second_point_x_fraction OR first_point_y_fraction <> second_point_y_fraction)
 ) STRICT, WITHOUT ROWID;
 -- A floorplan with a provisional place has no measurement and no calibration point. The engine clears the mark before it
--- adds the first measurement, and the undo of a correction deletes the correction's measurements before it sets the mark
--- again.
+-- adds the first measurement, and the undo of an act deletes the act's measurements before it sets the mark again.
 CREATE TRIGGER floorplan_reference_measurement_needs_real_place AFTER INSERT ON floorplan_reference_measurement
 WHEN (SELECT placement_is_provisional FROM floorplan WHERE id = NEW.floorplan_id) = 1 BEGIN
     SELECT RAISE(ABORT, 'a floorplan with a reference measurement has no provisional place');
@@ -657,59 +665,63 @@ CREATE TABLE floorplan_tie_in (
     CONSTRAINT floorplan_tie_in_names_two_floorplans CHECK (reference_floorplan_id <> floorplan_id)
 ) STRICT, WITHOUT ROWID;
 
--- ------------------------------------------------ what a room scan saw
+-- ------------------------------------------------ what a file gave
 
--- The facts of a floorplan of the type 'scan'. Each place that the scan saw is a place on the scan's image, because it is
--- a part of that image and moves with it.
-CREATE TABLE floorplan_scan (
-    -- The scan's floorplan.
+-- The facts of a floorplan that PadSpan drew from a file: a room scan, or a drawing from another program. Each place that
+-- the file gave is a place on the image, because it is a part of that image and moves with it.
+CREATE TABLE floorplan_file (
+    -- The floorplan.
     floorplan_id           INTEGER PRIMARY KEY,
-    -- The type of that floorplan. The one value refuses a row for a floorplan of another type.
-    floorplan_type         TEXT NOT NULL DEFAULT 'scan' CONSTRAINT floorplan_scan_floorplan_type_words CHECK (floorplan_type IN ('scan')),
-    -- The room that a person picked for the scan. NULL: the person picked none.
-    picked_room_id         INTEGER REFERENCES room (id) ON DELETE RESTRICT,
-    -- 1: the import cannot tell whether the scan stands a quarter turn round.
+    -- The type of that floorplan. The two values refuse a row for a floorplan of another type.
+    floorplan_type         TEXT NOT NULL CONSTRAINT floorplan_file_floorplan_type_words CHECK (floorplan_type IN ('scan', 'drawing_file')),
+    -- 1: the import cannot tell whether a room scan stands a quarter turn round.
     quarter_turn_uncertain INTEGER NOT NULL DEFAULT 0 CHECK (quarter_turn_uncertain IN (0, 1)),
-    -- What the import left out of the scan's file, as a list of a word and a count for each type of thing. The
-    -- floorplan's screen says it, and the engine reads no value inside. NULL: the import left nothing out.
+    -- What the import left out of the file, as a list of a word and a count for each type of thing. The floorplan's screen
+    -- says it, and the engine reads no value inside. NULL: the import left nothing out.
     skipped_parts          TEXT CHECK (skipped_parts IS NULL OR json_valid(skipped_parts)),
     FOREIGN KEY (floorplan_id, floorplan_type) REFERENCES floorplan (id, floorplan_type) ON DELETE CASCADE
 ) STRICT;
 
--- A room that the scan saw. A scan has 60 at most. It is what the file says, and it is no row of `room`.
-CREATE TABLE floorplan_scan_room (
-    -- The scan.
-    floorplan_id     INTEGER NOT NULL REFERENCES floorplan_scan (floorplan_id) ON DELETE CASCADE,
+-- A room that the file gave. A file has 60 at most. It is what the file says, and it is no row of `room`. A correction
+-- compares the room here with the outline of the room of the house that it stands for.
+CREATE TABLE floorplan_file_room (
+    -- The floorplan from the file.
+    floorplan_id     INTEGER NOT NULL REFERENCES floorplan_file (floorplan_id) ON DELETE CASCADE,
     -- The number of the room in the file's order, from 0.
-    scan_room_number INTEGER NOT NULL CONSTRAINT floorplan_scan_room_scan_room_number_limit CHECK (scan_room_number BETWEEN 0 AND 59),
+    file_room_number INTEGER NOT NULL CONSTRAINT floorplan_file_room_file_room_number_limit CHECK (file_room_number BETWEEN 0 AND 59),
     -- The name that the file gives the room. NULL: the file gives none.
-    file_room_name   TEXT CONSTRAINT floorplan_scan_room_file_room_name_limit CHECK (length(file_room_name) BETWEEN 1 AND 200),
-    PRIMARY KEY (floorplan_id, scan_room_number)
+    file_room_name   TEXT CONSTRAINT floorplan_file_room_file_room_name_limit CHECK (length(file_room_name) BETWEEN 1 AND 200),
+    -- The room of the house that it stands for. NULL: nothing decided it.
+    room_id          INTEGER REFERENCES room (id) ON DELETE RESTRICT,
+    -- What decided that room. 'person': a person said it. 'fit': the engine found the room into which the shape fits.
+    room_decided_by  TEXT CONSTRAINT floorplan_file_room_room_decided_by_words CHECK (room_decided_by IN ('person', 'fit')),
+    PRIMARY KEY (floorplan_id, file_room_number),
+    CONSTRAINT floorplan_file_room_decision_complete CHECK ((room_id IS NULL) = (room_decided_by IS NULL))
 ) STRICT, WITHOUT ROWID;
 
--- One corner of the outline of a room that the scan saw, on the scan's image.
-CREATE TABLE floorplan_scan_room_corner (
-    -- The scan's floorplan.
+-- One corner of the outline of a room that the file gave, on the floorplan's image.
+CREATE TABLE floorplan_file_room_corner (
+    -- The floorplan from the file.
     floorplan_id     INTEGER NOT NULL,
-    -- The number of the room in the scan.
-    scan_room_number INTEGER NOT NULL,
+    -- The number of the room in the file.
+    file_room_number INTEGER NOT NULL,
     -- The place of the corner in the order round the outline, from 0.
-    outline_position INTEGER NOT NULL CONSTRAINT floorplan_scan_room_corner_outline_position_limit CHECK (outline_position >= 0),
+    outline_position INTEGER NOT NULL CONSTRAINT floorplan_file_room_corner_outline_position_limit CHECK (outline_position >= 0),
     -- The x of the corner's place on the image.
     x_fraction       REAL NOT NULL,
     -- The y of the corner's place on the image.
     y_fraction       REAL NOT NULL,
-    PRIMARY KEY (floorplan_id, scan_room_number, outline_position),
-    FOREIGN KEY (floorplan_id, scan_room_number) REFERENCES floorplan_scan_room (floorplan_id, scan_room_number) ON DELETE CASCADE
+    PRIMARY KEY (floorplan_id, file_room_number, outline_position),
+    FOREIGN KEY (floorplan_id, file_room_number) REFERENCES floorplan_file_room (floorplan_id, file_room_number) ON DELETE CASCADE
 ) STRICT, WITHOUT ROWID;
 
--- An end of a wall that the scan measured. A corner that a person draws on the scan's image lands on the
--- nearest of these. A scan has 400 at most.
-CREATE TABLE floorplan_scan_wall_end (
-    -- The scan.
-    floorplan_id    INTEGER NOT NULL REFERENCES floorplan_scan (floorplan_id) ON DELETE CASCADE,
+-- An end of a wall in the file. A corner that a person draws on the image lands on the nearest of these. A file has 400 at
+-- most.
+CREATE TABLE floorplan_file_wall_end (
+    -- The floorplan from the file.
+    floorplan_id    INTEGER NOT NULL REFERENCES floorplan_file (floorplan_id) ON DELETE CASCADE,
     -- The number of the wall end in the file's order, from 0.
-    wall_end_number INTEGER NOT NULL CONSTRAINT floorplan_scan_wall_end_wall_end_number_limit CHECK (wall_end_number BETWEEN 0 AND 399),
+    wall_end_number INTEGER NOT NULL CONSTRAINT floorplan_file_wall_end_wall_end_number_limit CHECK (wall_end_number BETWEEN 0 AND 399),
     -- The x of the wall end's place on the image.
     x_fraction      REAL NOT NULL,
     -- The y of the wall end's place on the image.
@@ -717,15 +729,15 @@ CREATE TABLE floorplan_scan_wall_end (
     PRIMARY KEY (floorplan_id, wall_end_number)
 ) STRICT, WITHOUT ROWID;
 
--- A piece of furniture that the scan saw, before a person puts it into the 3D house. Its form is its row of
+-- A piece of furniture that a room scan saw, before a person puts it into the 3D house. Its form is its row of
 -- `house3d_recipe`.
-CREATE TABLE floorplan_scan_piece (
-    -- The scan.
-    floorplan_id      INTEGER NOT NULL REFERENCES floorplan_scan (floorplan_id) ON DELETE CASCADE,
+CREATE TABLE floorplan_file_piece (
+    -- The floorplan from the file.
+    floorplan_id      INTEGER NOT NULL REFERENCES floorplan_file (floorplan_id) ON DELETE CASCADE,
     -- The number of the piece in the file's order, from 0.
-    scan_piece_number INTEGER NOT NULL CONSTRAINT floorplan_scan_piece_scan_piece_number_limit CHECK (scan_piece_number >= 0),
+    file_piece_number INTEGER NOT NULL CONSTRAINT floorplan_file_piece_file_piece_number_limit CHECK (file_piece_number >= 0),
     -- The name that the file gives the piece. NULL: the file gives none.
-    file_piece_name   TEXT CONSTRAINT floorplan_scan_piece_file_piece_name_limit CHECK (length(file_piece_name) BETWEEN 1 AND 200),
+    file_piece_name   TEXT CONSTRAINT floorplan_file_piece_file_piece_name_limit CHECK (length(file_piece_name) BETWEEN 1 AND 200),
     -- The x of the piece's place on the image.
     x_fraction        REAL NOT NULL,
     -- The y of the piece's place on the image.
@@ -734,68 +746,124 @@ CREATE TABLE floorplan_scan_piece (
     rotation_degrees  REAL NOT NULL DEFAULT 0,
     -- 1: the file gave no height, and the import guessed the `height_m` of the piece's recipe.
     height_guessed    INTEGER NOT NULL DEFAULT 0 CHECK (height_guessed IN (0, 1)),
-    PRIMARY KEY (floorplan_id, scan_piece_number)
+    PRIMARY KEY (floorplan_id, file_piece_number)
 ) STRICT, WITHOUT ROWID;
 
--- ------------------------------------- the correction of a floorplan from a room scan
+-- ------------------------------------------------ what an AI read and proposed
 
--- The last correction of a floorplan from a room scan, which a person can undo: one for each floorplan at most. Where a
--- person lined a scan up with a measured floorplan and no floorplan changed its size, it is a line-up alone: the row is
--- for the scan's own floorplan, and it has no row of `floorplan_correction_room`. The time of the correction and what its
--- undo needs are in `undo_act` and its tables.
-CREATE TABLE floorplan_correction (
-    -- The floorplan that the correction changed. For a line-up alone, the scan's floorplan.
-    floorplan_id     INTEGER PRIMARY KEY REFERENCES floorplan (id) ON DELETE CASCADE,
-    -- The act of the correction. The engine writes the act's time into `floorplan.placed_ms` too.
-    undo_act_id      INTEGER NOT NULL UNIQUE REFERENCES undo_act (id) ON DELETE CASCADE,
-    -- ---- what the person said
-    -- Where the room can lie either way in the scan, the way that the person picked. 1: turned by half a turn. NULL: the
-    -- person had no such choice.
-    chosen_turned    INTEGER CHECK (chosen_turned IN (0, 1)),
-    -- The code of the warning that the person accepted. NULL: the correction had no warning.
-    accepted_warning TEXT CONSTRAINT floorplan_correction_accepted_warning_limit CHECK (length(accepted_warning) BETWEEN 1 AND 60)
+-- One session in which an AI reads floorplans and proposes something. The bridge asks the AI of Home Assistant, and the
+-- engine keeps what came. The engine keeps the newest 10 sessions. When it deletes an older one, it first deletes the
+-- suggestions of that session that no person called wrong. The act of the session, with what its undo needs, is in
+-- `undo_act`.
+CREATE TABLE floorplan_ai_session (
+    -- The key of the row.
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- What the AI looks for. 'scale': a printed measure. 'line_up': the places of several floorplans of one floor.
+    -- 'rooms': the outlines of the rooms, with their doors and windows. 'stairs_and_lights': stairs and light symbols.
+    session_type        TEXT NOT NULL CONSTRAINT floorplan_ai_session_session_type_words CHECK (session_type IN ('scale', 'line_up', 'rooms', 'stairs_and_lights')),
+    -- The questions of the AI with a person's answers, such as the same corner on two floorplans. A line-up has 3 at most.
+    -- The next read gets them, and the engine reads no value inside. NULL: the AI asked nothing.
+    questions           TEXT CHECK (questions IS NULL OR json_valid(questions)),
+    -- 1: the session waits until a person measures the scale of its floorplan again.
+    waits_for_new_scale INTEGER NOT NULL DEFAULT 0 CHECK (waits_for_new_scale IN (0, 1)),
+    -- The start of the session.
+    start_ms            INTEGER NOT NULL,
+    -- The end of the session. NULL: it is open, and it waits for the AI or for a person.
+    end_ms              INTEGER,
+    -- Why it ended. 'finished': a person went through its suggestions. 'closed': a person closed it before that. 'failed':
+    -- the AI gave no answer that PadSpan can use. 'taken_back': a person took the whole session back.
+    end_reason          TEXT CONSTRAINT floorplan_ai_session_end_reason_words CHECK (end_reason IN ('finished', 'closed', 'failed', 'taken_back')),
+    CONSTRAINT floorplan_ai_session_end_has_reason CHECK ((end_ms IS NULL) = (end_reason IS NULL)),
+    CONSTRAINT floorplan_ai_session_ends_after_its_start CHECK (end_ms IS NULL OR end_ms >= start_ms),
+    CONSTRAINT floorplan_ai_session_wait_needs_open_session CHECK (waits_for_new_scale = 0 OR end_ms IS NULL)
 ) STRICT;
 
--- A room that the correction compared with the corrected floorplan, and the scan that holds it.
-CREATE TABLE floorplan_correction_room (
-    -- The correction, by the floorplan that it changed.
-    corrected_floorplan_id  INTEGER NOT NULL REFERENCES floorplan_correction (floorplan_id) ON DELETE CASCADE,
-    -- The number of the room in the correction, from 0.
-    room_number             INTEGER NOT NULL CONSTRAINT floorplan_correction_room_room_number_limit CHECK (room_number >= 0),
-    -- The room of the house that the scan's room stands for.
-    room_id                 INTEGER NOT NULL REFERENCES room (id) ON DELETE RESTRICT,
-    -- 1: the room that the person corrected the floorplan for.
-    is_primary              INTEGER NOT NULL DEFAULT 0 CHECK (is_primary IN (0, 1)),
-    -- The scan's floorplan. NULL: that floorplan went, and then the number is NULL too. The undo still works.
-    scan_floorplan_id       INTEGER,
-    -- The number of the room in the scan.
-    scan_room_number        INTEGER,
-    -- The outline that the room took. 'drawn': the outline as a person drew it. 'rectangle': the rectangle of
-    -- the scan. 'scanned': the scan's own outline. NULL: the correction gave the room no outline.
-    outline_choice          TEXT CONSTRAINT floorplan_correction_room_outline_choice_words CHECK (outline_choice IN ('drawn', 'rectangle', 'scanned')),
-    -- The way in which the fit laid the scan's room. 1: turned by half a turn. NULL: the room fits in one way alone.
-    fitted_turned           INTEGER CHECK (fitted_turned IN (0, 1)),
-    -- 0: a person left the room out, and the floorplan's new size does not count it.
-    used_for_floorplan_size INTEGER NOT NULL DEFAULT 1 CHECK (used_for_floorplan_size IN (0, 1)),
-    PRIMARY KEY (corrected_floorplan_id, room_number),
-    CONSTRAINT floorplan_correction_room_scan_room_complete CHECK ((scan_floorplan_id IS NULL) = (scan_room_number IS NULL)),
-    FOREIGN KEY (scan_floorplan_id, scan_room_number) REFERENCES floorplan_scan_room (floorplan_id, scan_room_number) ON DELETE SET NULL
+-- One read of a floorplan by the AI. Two reads of one floorplan show a person where the AI is not sure. The reads of a
+-- session also say which floorplans the session is about.
+CREATE TABLE floorplan_ai_read (
+    -- The session.
+    floorplan_ai_session_id INTEGER NOT NULL REFERENCES floorplan_ai_session (id) ON DELETE CASCADE,
+    -- The number of the read in the session, from 0.
+    read_number             INTEGER NOT NULL CONSTRAINT floorplan_ai_read_read_number_limit CHECK (read_number >= 0),
+    -- The floorplan that the AI read.
+    floorplan_id            INTEGER NOT NULL REFERENCES floorplan (id) ON DELETE CASCADE,
+    -- The start of the read.
+    start_ms                INTEGER NOT NULL,
+    -- The end of the read. NULL: it runs. After a restart, the engine ends each read that ran.
+    end_ms                  INTEGER CONSTRAINT floorplan_ai_read_end_ms_limit CHECK (end_ms >= start_ms),
+    -- What the AI answered, in the form that PadSpan asks for. The engine makes the suggestions from it. NULL: no answer
+    -- came.
+    ai_answer               TEXT CHECK (ai_answer IS NULL OR json_valid(ai_answer)),
+    PRIMARY KEY (floorplan_ai_session_id, read_number)
 ) STRICT, WITHOUT ROWID;
--- A correction is for one room.
-CREATE UNIQUE INDEX floorplan_correction_room_primary ON floorplan_correction_room (corrected_floorplan_id) WHERE is_primary = 1;
+-- The reads of a floorplan, for its delete and for the last session about it.
+CREATE INDEX floorplan_ai_read_by_floorplan ON floorplan_ai_read (floorplan_id);
 
--- The line-up that the person made by hand for a correction. A correction with no row: the fit lined the scan up. The
--- line-up is out of date where the `placed_ms` or the `image_updated_ms` of the reference floorplan is after the act.
-CREATE TABLE floorplan_correction_alignment (
-    -- The correction, by the floorplan that it changed.
-    corrected_floorplan_id INTEGER PRIMARY KEY REFERENCES floorplan_correction (floorplan_id) ON DELETE CASCADE,
-    -- The floorplan that the person lined the scan up with. NULL: that floorplan went.
-    reference_floorplan_id INTEGER REFERENCES floorplan (id) ON DELETE SET NULL,
-    -- 'points': the person set tie points. 'overlay': the person moved the scan over the floorplan.
-    alignment_method       TEXT NOT NULL CONSTRAINT floorplan_correction_alignment_alignment_method_words CHECK (alignment_method IN ('points', 'overlay')),
-    -- The tie points or the overlay that the person set. The card opens the line-up again from it, and the
-    -- engine reads no value inside.
-    alignment_input        TEXT NOT NULL CHECK (json_valid(alignment_input))
+-- One thing that the AI proposed, with a person's answer. The screen shows it as a numbered pin, an outline or a line on the
+-- image. Nothing of it counts in the house before a person takes it over. A suggestion that a person called wrong stays
+-- after its session goes, and a later session leaves out a thing of the same type at that place.
+CREATE TABLE floorplan_ai_suggestion (
+    -- The key of the row.
+    id                      INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- The session. NULL: the session went, and a person called the suggestion wrong.
+    floorplan_ai_session_id INTEGER REFERENCES floorplan_ai_session (id) ON DELETE SET NULL,
+    -- The floorplan that the suggestion is about.
+    floorplan_id            INTEGER NOT NULL REFERENCES floorplan (id) ON DELETE CASCADE,
+    -- The number of the suggestion in its session, from 1, as the pin shows it.
+    suggestion_number       INTEGER NOT NULL CONSTRAINT floorplan_ai_suggestion_suggestion_number_limit CHECK (suggestion_number >= 1),
+    -- What the AI proposes. 'measurement': a known length. 'placement': a new place for the floorplan. 'floor': another
+    -- floor for it. 'room': an outline. 'door', 'window' and 'stairs': such a thing. 'light': the kind of a light.
+    suggestion_type         TEXT NOT NULL CONSTRAINT floorplan_ai_suggestion_suggestion_type_words CHECK (suggestion_type IN ('measurement', 'placement', 'floor', 'room', 'door',
+                                     'window', 'stairs', 'light')),
+    -- ---- the place of the pin on the image
+    -- The x of the place. NULL: the suggestion is about the whole floorplan.
+    x_fraction              REAL,
+    -- The y of the place.
+    y_fraction              REAL,
+    -- ---- what the AI proposes
+    -- The proposal in the form of its type: the two ends and the length, the place, the outline or the kind. Its points are
+    -- places on the image. It also holds a print of what it was made from, such as the room's outline at that time. The
+    -- engine reads it when a person takes the suggestion over, and it saves nothing where the print is out of date.
+    proposal                TEXT NOT NULL CHECK (json_valid(proposal)),
+    -- ---- the thing of the house that the suggestion is about, or that it became
+    -- The floor, for a suggestion of the type 'floor'.
+    floor_id                INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
+    -- The room, for the outline of a room. NULL: a printed space that is no room of the house yet, or another type.
+    room_id                 INTEGER REFERENCES room (id) ON DELETE RESTRICT,
+    -- The light whose kind the suggestion corrects. NULL: no light of the house is there, or another type.
+    entity_id               INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
+    -- The stairs in the 3D house. NULL: none are there yet, or another type.
+    house3d_piece_id        INTEGER REFERENCES house3d_piece (id) ON DELETE SET NULL,
+    -- ---- the person's answer
+    -- 'new': the person took it over as a new thing. 'change': the person took it over for a thing that was there. 'right':
+    -- what is there is right already. 'wrong': the AI is wrong. 'later': the person decides later. 'left_out': a printed
+    -- space that stays in no room. NULL: no answer yet.
+    answer                  TEXT CONSTRAINT floorplan_ai_suggestion_answer_words CHECK (answer IN ('new', 'change', 'right', 'wrong', 'later', 'left_out')),
+    -- What the undo of the session writes back beside the places in `undo_act_change`: the size and the kind of the stairs,
+    -- or the kind of the light, as they were before the answer. The undo deletes a new thing, and it retires a new room.
+    -- NULL: the answer changed no such fact.
+    before_facts            TEXT CHECK (before_facts IS NULL OR json_valid(before_facts)),
+    UNIQUE (floorplan_ai_session_id, suggestion_number),
+    CONSTRAINT floorplan_ai_suggestion_place_complete CHECK ((x_fraction IS NULL) = (y_fraction IS NULL)),
+    CONSTRAINT floorplan_ai_suggestion_without_session_is_wrong CHECK (floorplan_ai_session_id IS NOT NULL OR ifnull(answer, '') = 'wrong'),
+    CONSTRAINT floorplan_ai_suggestion_link_fits_type
+        CHECK ((floor_id IS NOT NULL) = (suggestion_type = 'floor') AND (room_id IS NULL OR suggestion_type = 'room')
+               AND (entity_id IS NULL OR suggestion_type = 'light') AND (house3d_piece_id IS NULL OR suggestion_type = 'stairs')),
+    CONSTRAINT floorplan_ai_suggestion_before_facts_need_change CHECK (before_facts IS NULL OR ifnull(answer, '') = 'change')
+) STRICT;
+-- The suggestions of a floorplan, for its delete and for the ones that a person called wrong.
+CREATE INDEX floorplan_ai_suggestion_by_floorplan ON floorplan_ai_suggestion (floorplan_id);
+
+-- The floorplan on which a person left the floorplan helper before its end, so that each screen can open it there again. The
+-- helper takes a person through the scale and the rooms of one floorplan with an AI. The table has one row at most. The
+-- helper's facts for the whole house are the settings that start with `floorplan_helper_`.
+CREATE TABLE floorplan_helper_position (
+    -- The key of the one row.
+    id           INTEGER PRIMARY KEY CHECK (id = 1),
+    -- The floorplan.
+    floorplan_id INTEGER NOT NULL REFERENCES floorplan (id) ON DELETE CASCADE,
+    -- The step, by the client's word. It is no unsaved work of a person: the session waits for the person at it.
+    step         TEXT NOT NULL CONSTRAINT floorplan_helper_position_step_limit CHECK (length(step) BETWEEN 1 AND 40)
 ) STRICT;
 
 -- ====================================================================== 4. The barriers of a floor
@@ -952,11 +1020,15 @@ CREATE TABLE device (
     -- 1: a person made the device a guest tag, which a guest carries in a stay (`guest_stay`). The kind of the tag,
     -- such as an iBeacon, follows from the device's identifiers.
     guest_tag                                  INTEGER NOT NULL DEFAULT 0 CHECK (guest_tag IN (0, 1)),
-    -- 1: a person keeps the device out of Beacon Tune, which sets the levels of the house's beacons.
-    beacon_tune_disabled                       INTEGER NOT NULL DEFAULT 0 CHECK (beacon_tune_disabled IN (0, 1)),
-    -- The group of models that a person chose for the device in Beacon Tune, in place of the group that the
-    -- engine works out. NULL: the person chose none.
-    beacon_tune_model_group                    TEXT CONSTRAINT device_beacon_tune_model_group_limit CHECK (length(beacon_tune_model_group) BETWEEN 1 AND 120),
+    -- 1: a person took the beacon out of its group in the report that compares the strength of the beacons. The report
+    -- changes no place.
+    alone_in_beacon_report                     INTEGER NOT NULL DEFAULT 0 CHECK (alone_in_beacon_report IN (0, 1)),
+    -- ---- the strength
+    -- The level of the device at a distance of 1m, as a person set it, because a loud tag and a quiet tag at one spot give
+    -- different levels. It is an input of the solver. NULL: a person set none. The solver then takes the strength that the
+    -- device states about itself, or else the house's own strength with the difference of the device's type, which is a
+    -- setting.
+    rssi_at_1m_dbm                             REAL CONSTRAINT device_rssi_at_1m_dbm_limit CHECK (rssi_at_1m_dbm BETWEEN -100 AND -20),
     -- ---- the height
     -- The height of the device above its floor. The pin and the 3D house read it. NULL: the default height of
     -- the device's kind.
@@ -1010,8 +1082,8 @@ CREATE TABLE device (
                    AND solved_certainty_radius_m IS NULL)),
     CONSTRAINT device_solved_place_complete CHECK ((solved_x_m IS NULL) = (solved_y_m IS NULL)),
     CONSTRAINT device_with_facts_of_a_person_is_known
-        CHECK (known = 1 OR (name IS NULL AND stationary_reference = 0 AND locate_screen_viewer = 0 AND guest_tag = 0 AND beacon_tune_disabled = 0
-                             AND beacon_tune_model_group IS NULL AND assigned_room_id IS NULL AND device_type IS NOT 'robovac_tag'))
+        CHECK (known = 1 OR (name IS NULL AND stationary_reference = 0 AND locate_screen_viewer = 0 AND guest_tag = 0 AND alone_in_beacon_report = 0
+                             AND rssi_at_1m_dbm IS NULL AND assigned_room_id IS NULL AND device_type IS NOT 'robovac_tag'))
 ) STRICT;
 -- One device at most is the viewer of the Locate screen.
 CREATE UNIQUE INDEX device_locate_screen_viewer ON device (locate_screen_viewer) WHERE locate_screen_viewer = 1;
@@ -1108,8 +1180,6 @@ CREATE TABLE identifier_address (
     advertised_name          TEXT CONSTRAINT identifier_address_advertised_name_limit CHECK (length(advertised_name) BETWEEN 1 AND 248),
     -- The transmit power that the last advertisement stated. NULL: it stated none.
     transmit_power_dbm       INTEGER,
-    -- 1: the last advertisement said that the sender accepts a connection. NULL: it did not say.
-    connectable              INTEGER CHECK (connectable IN (0, 1)),
     -- ---- the life of the row
     -- The time at which the engine first heard the address.
     first_heard_ms           INTEGER NOT NULL,
@@ -1495,8 +1565,16 @@ CREATE TABLE entity (
     -- 1: a person marked the entity as one that opens a door or a window, because nothing in Home Assistant says so. The
     -- editor of a door then offers it as the opener, and the room's controls treat it as one, also with no door drawn.
     opens_a_door                      INTEGER NOT NULL DEFAULT 0 CHECK (opens_a_door IN (0, 1)),
-    -- A media player alone: the highest volume that the room's controls set, as a share of the full volume.
-    -- NULL: no limit.
+    -- ---- a media player alone
+    -- The room that the player plays in. It is apart from the place of a mark, because a zone of a system for the whole
+    -- house has no place of its own. NULL: nobody matched the player to a room, or it is on no map.
+    media_player_room_id              INTEGER REFERENCES room (id) ON DELETE RESTRICT,
+    -- The place of the player in the order of the players in that room. The room's controls follow the first one that is
+    -- there. NULL: the player has no room.
+    media_player_room_position        INTEGER,
+    -- 1: a person decided that the player is on no map. The engine then never guesses a room for it again.
+    media_player_on_no_map            INTEGER NOT NULL DEFAULT 0 CHECK (media_player_on_no_map IN (0, 1)),
+    -- The highest volume that the room's controls set, as a share of the full volume. NULL: no limit.
     media_player_volume_limit         REAL CONSTRAINT entity_media_player_volume_limit_limit CHECK (media_player_volume_limit BETWEEN 0.1 AND 1),
     CONSTRAINT entity_place_complete CHECK ((placed_x_m IS NULL) = (placed_y_m IS NULL)),
     CONSTRAINT entity_place_needs_floor CHECK (placed_x_m IS NULL OR placed_floor_id IS NOT NULL),
@@ -1506,8 +1584,11 @@ CREATE TABLE entity (
     CONSTRAINT entity_opener_domain
         CHECK (opens_a_door = 0 OR home_assistant_entity_id GLOB 'cover.?*' OR home_assistant_entity_id GLOB 'switch.?*'
                OR home_assistant_entity_id GLOB 'button.?*' OR home_assistant_entity_id GLOB 'script.?*'),
-    CONSTRAINT entity_volume_limit_needs_media_player
-        CHECK (media_player_volume_limit IS NULL OR home_assistant_entity_id GLOB 'media_player.?*'),
+    CONSTRAINT entity_media_player_facts_need_media_player
+        CHECK ((media_player_volume_limit IS NULL AND media_player_room_id IS NULL AND media_player_on_no_map = 0)
+               OR home_assistant_entity_id GLOB 'media_player.?*'),
+    CONSTRAINT entity_media_player_room_complete CHECK ((media_player_room_id IS NULL) = (media_player_room_position IS NULL)),
+    CONSTRAINT entity_media_player_on_no_map_has_no_room CHECK (media_player_on_no_map = 0 OR media_player_room_id IS NULL),
     FOREIGN KEY (drawn_on_floorplan_id, placed_floor_id) REFERENCES floorplan (id, floor_id) ON UPDATE CASCADE
 ) STRICT;
 -- A new id of an entity has the domain of the old one, as Home Assistant itself demands. So a link that takes one domain
@@ -1663,8 +1744,6 @@ CREATE TABLE robovac_repeat_place (
 CREATE TABLE calibration_point (
     -- The key of the row.
     id                          INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The text that a person gave the point. NULL: none.
-    name                        TEXT CONSTRAINT calibration_point_name_limit CHECK (length(name) BETWEEN 1 AND 200),
     -- What made the point. 'person': a person stood there. 'automatic': the engine's own measurement of a pinned
     -- beacon. 'room_walk': a walk through a room. 'beacon_tune': the tune of the house's beacons. 'robovac': a
     -- robovac.
@@ -2130,12 +2209,14 @@ CREATE TABLE capture_session (
     -- The version of the form of `solver_input`, by the solver's own count.
     solver_input_version        INTEGER NOT NULL,
     -- Each input of the solver at the start, except the signals: each setting that it reads, the time between two
-    -- solves, the count of solves that a change of room needs, a print of the calibration points, and the house as
-    -- the solver sees it: each receiver's place, room, floor and signal offset, each room's centre, the floors' limits and
-    -- heights, the barriers and the lines of the receivers. A person can change the house after the capture, so a replay
-    -- loads this value whole. The form belongs to the solver's version, and no query reads inside. This value, the
-    -- solver's inner state in `capture_device`, a change in `capture_input_change` and a map in `robovac_map_read` are the
-    -- JSON values of the schema whose parts the engine's code reads. Each has one owner, which writes and reads it whole.
+    -- solves, the count of solves that a change of room needs, the calibration points, and the house as the solver sees it:
+    -- each receiver's place, room, floor and signal offset, each room's centre, the floors' limits and heights, the
+    -- barriers and the lines of the receivers. The calibration points are whole where the person asked for them at the
+    -- start. Where not, a print of them stands there, so that a replay says when the points of the house are others now. A
+    -- person can change the house after the capture, so a replay loads this value whole. The form belongs to the solver's
+    -- version, and no query reads inside. This value, the solver's inner state in `capture_device`, a change in
+    -- `capture_input_change`, a map in `robovac_map_read` and a proposal in `floorplan_ai_suggestion` are the JSON values
+    -- of the schema whose parts the engine's code reads. Each has one owner, which writes and reads it whole.
     solver_input                TEXT NOT NULL CHECK (json_valid(solver_input)),
     CONSTRAINT capture_session_end_has_reason CHECK ((end_ms IS NULL) = (end_reason IS NULL)),
     CONSTRAINT capture_session_ends_after_its_start CHECK (end_ms IS NULL OR end_ms >= start_ms)
@@ -2316,15 +2397,13 @@ CREATE TABLE accuracy_score_day_room (
         CHECK (correct_count <= known_in_room_count AND correct_count <= solver_answer_count)
 ) STRICT, WITHOUT ROWID;
 
--- A count of the persons in the house or in a room that a person confirmed, beside the engine's estimate at
+-- A count of the persons in the house that a person confirmed, beside the engine's estimate at
 -- that time. The engine computes the error of its estimate from the two. It keeps the newest 100 rows.
 CREATE TABLE accuracy_occupancy_check (
     -- The key of the row.
     id                     INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The time of the count.
     counted_ms             INTEGER NOT NULL,
-    -- The room of the count. NULL: the count is for the house.
-    room_id                INTEGER REFERENCES room (id) ON DELETE RESTRICT,
     -- The count of persons that a person confirmed.
     confirmed_person_count INTEGER NOT NULL CONSTRAINT accuracy_occupancy_check_confirmed_person_count_limit CHECK (confirmed_person_count >= 0),
     -- The engine's estimate of the count at that time. NULL: the engine had none.
@@ -2531,34 +2610,26 @@ CREATE TABLE guest_stay_off_limits_room (
 -- ====================================================================== 16. The presence automations
 
 -- A presence automation: an action on a Home Assistant entity that an arrival or a departure of a device
--- starts. It is PadSpan's own rule, and no automation of Home Assistant. The rule names a device, or a name
--- that the engine compares with each device's name with no letter case, or both. With both, it runs for that device and
--- for each device that has the name. This is the one place where a name decides which rows match, because a person can want
--- a rule for each device with one name. The engine runs a rule with no person present, so the lists of the action and of
--- the entity's domain are a security rule.
---
--- When a rule's device goes, a rule with a name stays and matches by its name alone, and a rule with no name goes.
+-- starts. It is PadSpan's own rule, and no automation of Home Assistant. The engine runs a rule with no person present, so
+-- the lists of the action and of the entity's domain are a security rule. A rule goes with its device.
 CREATE TABLE presence_automation (
     -- The key of the row.
     id                   INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The place of the rule in the list of rules.
-    list_position        INTEGER NOT NULL,
+    -- The device that starts the rule.
+    device_id            INTEGER NOT NULL REFERENCES device (id) ON DELETE CASCADE,
     -- 0: a person switched the rule off.
     enabled              INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
     -- ---- when the rule runs
     -- 'arrival': the device comes to the house. 'departure': the device leaves the house.
     trigger_event        TEXT NOT NULL CONSTRAINT presence_automation_trigger_event_words CHECK (trigger_event IN ('arrival', 'departure')),
-    -- The device that starts the rule. NULL: the rule matches by a name alone, or its device went.
-    device_id            INTEGER REFERENCES device (id) ON DELETE SET NULL,
-    -- A name that the engine compares with each device's name. NULL: the rule matches by its device alone.
-    device_name_to_match TEXT CONSTRAINT presence_automation_device_name_to_match_limit CHECK (length(device_name_to_match) BETWEEN 1 AND 80),
     -- ---- what the rule does
     -- The action on the entity.
     entity_action        TEXT NOT NULL CONSTRAINT presence_automation_entity_action_words CHECK (entity_action IN ('turn_on', 'turn_off')),
     -- The entity that the action is for: a light, a switch, a scene or a script. No action turns a scene off.
-    entity_id            INTEGER NOT NULL REFERENCES entity (id) ON DELETE RESTRICT,
-    CONSTRAINT presence_automation_names_a_device CHECK (device_id IS NOT NULL OR device_name_to_match IS NOT NULL)
+    entity_id            INTEGER NOT NULL REFERENCES entity (id) ON DELETE RESTRICT
 ) STRICT;
+-- The rules of a device.
+CREATE INDEX presence_automation_by_device ON presence_automation (device_id);
 -- The security rule. It holds at each write of a rule. The trigger `entity_keeps_its_domain` holds it at a new id.
 CREATE TRIGGER presence_automation_insert_needs_safe_entity AFTER INSERT ON presence_automation
 WHEN NOT EXISTS (SELECT 1 FROM entity
@@ -2632,33 +2703,30 @@ CREATE TABLE house3d_library_submission (
 -- `house3d_recipe`.
 CREATE TABLE house3d_piece (
     -- The key of the row.
-    id                           INTEGER PRIMARY KEY AUTOINCREMENT,
+    id                    INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The name that a person gave the piece. NULL: none.
-    name                         TEXT CONSTRAINT house3d_piece_name_limit CHECK (length(name) BETWEEN 1 AND 60),
+    name                  TEXT CONSTRAINT house3d_piece_name_limit CHECK (length(name) BETWEEN 1 AND 60),
     -- How the piece was made: built in the editor, from a photo, from the 3D library, or from a file.
-    creation_method              TEXT NOT NULL CONSTRAINT house3d_piece_creation_method_words CHECK (creation_method IN ('build', 'photo', 'library', 'import')),
-    -- 1: the piece is a suggestion from the floorplan tool that a person did not accept yet. It is no unsaved change of a
-    -- person: the tool saved it, so that it waits for the person on each screen.
-    floorplan_suggestion_pending INTEGER NOT NULL DEFAULT 0 CHECK (floorplan_suggestion_pending IN (0, 1)),
+    creation_method       TEXT NOT NULL CONSTRAINT house3d_piece_creation_method_words CHECK (creation_method IN ('build', 'photo', 'library', 'import')),
     -- ---- the place in the house
     -- The floor that the piece stands on.
-    placed_floor_id              INTEGER NOT NULL REFERENCES floor (id) ON DELETE RESTRICT,
+    placed_floor_id       INTEGER NOT NULL REFERENCES floor (id) ON DELETE RESTRICT,
     -- The x of the piece's place on its floor.
-    placed_x_m                   REAL NOT NULL,
+    placed_x_m            REAL NOT NULL,
     -- The y of the piece's place on its floor.
-    placed_y_m                   REAL NOT NULL,
+    placed_y_m            REAL NOT NULL,
     -- The height of the piece's bottom above its floor.
-    height_above_floor_m         REAL NOT NULL DEFAULT 0,
+    height_above_floor_m  REAL NOT NULL DEFAULT 0,
     -- The turn of the piece.
-    rotation_degrees             REAL NOT NULL DEFAULT 0,
+    rotation_degrees      REAL NOT NULL DEFAULT 0,
     -- The floorplan on which a person put the piece.
-    drawn_on_floorplan_id        INTEGER,
+    drawn_on_floorplan_id INTEGER,
     -- A set of stairs alone: the floor that it goes to. NULL: the next floor up, or no stairs.
-    stair_to_floor_id            INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
+    stair_to_floor_id     INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
     -- ---- the real device that the piece shows
     -- The entity whose state the piece shows, such as a lamp that glows. The place of the piece is its own, and the place in
     -- `entity` is that of the entity's mark. NULL: the piece shows no entity.
-    entity_id                    INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
+    entity_id             INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
     FOREIGN KEY (drawn_on_floorplan_id, placed_floor_id) REFERENCES floorplan (id, floor_id) ON UPDATE CASCADE
 ) STRICT;
 
@@ -2678,10 +2746,10 @@ CREATE TABLE house3d_recipe (
     receiver_id                   INTEGER UNIQUE REFERENCES receiver (id) ON DELETE CASCADE,
     -- The entity whose look the recipe is.
     entity_id                     INTEGER UNIQUE REFERENCES entity (id) ON DELETE CASCADE,
-    -- The piece from a scan that the recipe is the form of: the scan's floorplan.
-    scan_floorplan_id             INTEGER,
-    -- The number of that piece in its scan.
-    scan_piece_number             INTEGER,
+    -- The piece from the file of a room scan that the recipe is the form of: the scan's floorplan.
+    file_floorplan_id             INTEGER,
+    -- The number of that piece in the file.
+    file_piece_number             INTEGER,
     -- ---- the 3D library
     -- The item of the 3D library that the recipe came from. NULL: from no library.
     source_library_item_id        TEXT,
@@ -2709,16 +2777,16 @@ CREATE TABLE house3d_recipe (
     colours                       TEXT CHECK (colours IS NULL OR json_valid(colours)),
     -- The details of the kind, as the builder reads them. The engine reads no value inside. NULL: none.
     details                       TEXT CHECK (details IS NULL OR json_valid(details)),
-    UNIQUE (scan_floorplan_id, scan_piece_number),
-    FOREIGN KEY (scan_floorplan_id, scan_piece_number) REFERENCES floorplan_scan_piece (floorplan_id, scan_piece_number) ON DELETE CASCADE,
-    CONSTRAINT house3d_recipe_scan_piece_complete CHECK ((scan_floorplan_id IS NULL) = (scan_piece_number IS NULL)),
+    UNIQUE (file_floorplan_id, file_piece_number),
+    FOREIGN KEY (file_floorplan_id, file_piece_number) REFERENCES floorplan_file_piece (floorplan_id, file_piece_number) ON DELETE CASCADE,
+    CONSTRAINT house3d_recipe_file_piece_complete CHECK ((file_floorplan_id IS NULL) = (file_piece_number IS NULL)),
     CONSTRAINT house3d_recipe_has_one_owner
         CHECK ((house3d_piece_id IS NOT NULL) + (device_id IS NOT NULL) + (receiver_id IS NOT NULL)
-               + (entity_id IS NOT NULL) + (scan_floorplan_id IS NOT NULL) = 1)
+               + (entity_id IS NOT NULL) + (file_floorplan_id IS NOT NULL) = 1)
 ) STRICT;
 
--- A person or a device that the 3D camera goes to when it enters a room. The 3D camera's director moves the
--- view by itself. A subject with no row in `house3d_director_subject_room`: each room.
+-- A person or a device that the 3D camera goes to when it enters a room or arrives at home. The 3D camera's director moves
+-- the view by itself. A subject with no row in `house3d_director_subject_room`: each room.
 CREATE TABLE house3d_director_subject (
     -- The key of the row.
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -2728,6 +2796,9 @@ CREATE TABLE house3d_director_subject (
     person_id     INTEGER UNIQUE REFERENCES person (id) ON DELETE CASCADE,
     -- The device that the camera follows. NULL: the subject is a person.
     device_id     INTEGER UNIQUE REFERENCES device (id) ON DELETE CASCADE,
+    -- 'room_entry': the camera goes to the subject when it enters a room. 'arrival': when it arrives at home. A subject for
+    -- its arrival has no list of rooms.
+    trigger_event TEXT NOT NULL DEFAULT 'room_entry' CONSTRAINT house3d_director_subject_trigger_event_words CHECK (trigger_event IN ('room_entry', 'arrival')),
     CONSTRAINT house3d_director_subject_names_one_thing CHECK ((person_id IS NULL) <> (device_id IS NULL))
 ) STRICT;
 
@@ -2849,8 +2920,8 @@ CREATE TABLE robovac (
     -- ---- what a person chose for the robovac
     -- 1: the screens show the robovac on the house, and the engine follows it on its map.
     follows_map                             INTEGER NOT NULL DEFAULT 1 CHECK (follows_map IN (0, 1)),
-    -- What each clean that PadSpan starts does. A person picks 'vacuum_then_mop' for one clean alone, so it is no choice
-    -- here. NULL: what the robovac did last.
+    -- The mode in which each clean that PadSpan starts begins, by Valetudo's words. NULL: the one that the robovac used
+    -- last. The mode of the robovac itself, which a card shows and changes, is a setting in the robovac.
     new_clean_operation_mode                TEXT CONSTRAINT robovac_new_clean_operation_mode_words CHECK (new_clean_operation_mode IN ('vacuum', 'mop', 'vacuum_and_mop')),
     -- 1: after an error, the bridge sends the robovac home in each clean. 0: in a clean that PadSpan started alone.
     sends_home_in_outside_cleans            INTEGER NOT NULL DEFAULT 0 CHECK (sends_home_in_outside_cleans IN (0, 1)),
@@ -2866,8 +2937,6 @@ CREATE TABLE robovac (
     calibration_points_slider_setting       TEXT CONSTRAINT robovac_calibration_points_slider_setting_words CHECK (calibration_points_slider_setting IN ('off', 'light', 'medium', 'heavy')),
     -- The setting to which the undo goes back, after a person applied the slider to the earlier runs. NULL: nothing to undo.
     calibration_points_setting_before_apply TEXT CONSTRAINT robovac_calibration_points_setting_before_apply_words CHECK (calibration_points_setting_before_apply IN ('off', 'light', 'medium', 'heavy')),
-    -- 1: each place where the robovac stands by itself waits as a candidate for a point, until a person accepts it.
-    collects_candidate_points               INTEGER NOT NULL DEFAULT 0 CHECK (collects_candidate_points IN (0, 1)),
     -- ---- the Beacon program, which stops the robovac in a clean to measure the tag
     -- 1: the program is on.
     beacon_program_on                       INTEGER NOT NULL DEFAULT 0 CHECK (beacon_program_on IN (0, 1)),
@@ -2882,8 +2951,6 @@ CREATE TABLE robovac (
     beacon_program_resume_failure_count     INTEGER NOT NULL DEFAULT 0 CONSTRAINT robovac_beacon_program_resume_failure_count_limit CHECK (beacon_program_resume_failure_count BETWEEN 0 AND 2),
     -- 1: a person allows a pause also in a clean that the robovac's own app or timer started.
     beacon_program_in_outside_cleans        INTEGER NOT NULL DEFAULT 0 CHECK (beacon_program_in_outside_cleans IN (0, 1)),
-    -- 1: a person allows a pause also while the robovac mops.
-    beacon_program_in_mop_cleans            INTEGER NOT NULL DEFAULT 0 CHECK (beacon_program_in_mop_cleans IN (0, 1)),
     -- 1: a person asked for no pause in the next clean. The engine clears it at that clean's start.
     beacon_program_skips_next_clean         INTEGER NOT NULL DEFAULT 0 CHECK (beacon_program_skips_next_clean IN (0, 1)),
     -- ---- the life of the row
@@ -3160,7 +3227,7 @@ CREATE TABLE robovac_outing (
     -- ---- the pauses that the Beacon program makes for its standstills in a clean
     -- The first reason for which the program made no pause, or no further pause, in the clean:
     --   'outside': the robovac's own app or timer started the clean, and a person allows no pause then.
-    --   'mop': the robovac mops, and a person allows no pause then.
+    --   'mop': the robovac mops, and the program never pauses such a clean.
     --   'bypassed': a person asked for no pause in this clean.
     --   'short': the clean was too short for one pause.
     --   'tag_off': the tag came off the robovac.
@@ -3398,11 +3465,10 @@ CREATE TABLE robovac_standstill (
     --   'added': it gave a point. `calibration_point.robovac_standstill_id` says which points stand now. Where a person
     --     deleted the point, the standstill never gives one again.
     --   'covered': the slider's rule found the place covered, and the standstill gave no point.
-    --   'waiting': it is a candidate, until a person decides. 'refused': a person refused the candidate.
     -- NULL: no decision yet, or a person applied another setting of the slider, and the engine decides again. Why a
     -- standstill cannot become a point now, such as too few receivers, follows from its other columns and its levels, so the
     -- engine computes it.
-    calibration_point_decision TEXT CONSTRAINT robovac_standstill_calibration_point_decision_words CHECK (calibration_point_decision IN ('added', 'covered', 'waiting', 'refused')),
+    calibration_point_decision TEXT CONSTRAINT robovac_standstill_calibration_point_decision_words CHECK (calibration_point_decision IN ('added', 'covered')),
     -- ---- the life of the row
     -- The time at which the engine wrote the row, after the end. It orders the standstills.
     created_ms                 INTEGER NOT NULL,
@@ -3619,7 +3685,7 @@ CREATE TABLE robovac_room_offset (
 --   - Its addresses stay with no device and no proof, because their signal is history.
 --   - Its calibration points stay with their sender, except the automatic ones. An automatic point is the engine's own
 --     measurement of the pinned device, so it goes. The engine makes its backup first.
---   - A capture keeps its recording. A rule of a presence automation stays where it also names a text, and goes where not.
+--   - A capture keeps its recording. The rules of the device's presence automations go.
 -- It is one trigger, because SQLite gives several triggers of one event no order. It runs BEFORE the delete, because no
 -- search finds the rows after it.
 CREATE TRIGGER device_delete BEFORE DELETE ON device BEGIN
@@ -3630,7 +3696,6 @@ CREATE TRIGGER device_delete BEFORE DELETE ON device BEGIN
     UPDATE identifier_address SET device_id = NULL, join_proof = NULL, joined_ms = NULL WHERE device_id = OLD.id;
     DELETE FROM calibration_point
     WHERE made_by = 'automatic' AND calibration_sender_id = (SELECT id FROM calibration_sender WHERE device_id = OLD.id);
-    DELETE FROM presence_automation WHERE device_id = OLD.id AND device_name_to_match IS NULL;
 END;
 
 -- ====================================================================== 22. The upgrade from the pre-engine version

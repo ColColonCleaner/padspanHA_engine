@@ -119,15 +119,15 @@ def test_a_floorplan_with_a_provisional_place_takes_each_place_on_it_and_no_othe
 
 @pytest.fixture
 def corrected(measured):
-    """Floorplan 1 has a correction from the room scan of floorplan 2, and two more acts stand in the list."""
+    """Floorplan 1 has a correction from the room scan of floorplan 2, and three more acts stand in the list."""
     measured.executescript("""
-        INSERT INTO floorplan_scan (floorplan_id) VALUES (2);
-        INSERT INTO floorplan_scan_room (floorplan_id, scan_room_number) VALUES (2, 0);
-        INSERT INTO undo_act (id, act_type, acted_ms) VALUES (1, 'floorplan_correction', 5), (2, 'point_removal', 6), (3, 'receiver_levels_set_aside', 7);
-        INSERT INTO floorplan_correction (floorplan_id, undo_act_id) VALUES (1, 1);
-        INSERT INTO floorplan_correction_room (corrected_floorplan_id, room_number, room_id, is_primary, scan_floorplan_id, scan_room_number) VALUES (1, 0, 1, 1, 2, 0);
-        INSERT INTO floorplan_correction_alignment (corrected_floorplan_id, reference_floorplan_id, alignment_method, alignment_input) VALUES (1, 2, 'points', '[]');
-        INSERT INTO undo_act_floorplan_placement VALUES (1, 1, 0, 0, 9, 8, 0, 0, 0);
+        INSERT INTO floorplan_file (floorplan_id, floorplan_type) VALUES (2, 'scan');
+        INSERT INTO floorplan_file_room (floorplan_id, file_room_number, room_id, room_decided_by) VALUES (2, 0, 1, 'person');
+        INSERT INTO floorplan_ai_session (id, session_type, start_ms) VALUES (1, 'stairs_and_lights', 1);
+        INSERT INTO undo_act (id, act_type, corrected_floorplan_id, floorplan_ai_session_id, acted_ms)
+            VALUES (1, 'floorplan_correction', 1, NULL, 5), (2, 'point_removal', NULL, NULL, 6), (3, 'receiver_levels_set_aside', NULL, NULL, 7),
+                   (4, 'floorplan_ai_session', NULL, 1, 8);
+        INSERT INTO undo_act_floorplan_placement VALUES (1, 1, 1, 0, 0, 9, 8, 0, 0, 0);
         INSERT INTO undo_act_change (undo_act_id, change_number, room_id, line_position, before_floor_id, before_x_m, before_y_m, after_floor_id, after_x_m, after_y_m)
             VALUES (1, 0, 1, 0, 1, 0, 0, 1, 1, 1);
         INSERT INTO undo_act_change (undo_act_id, change_number, receiver_id, before_calibration_start_ms) VALUES (3, 0, 1, NULL);
@@ -138,15 +138,15 @@ def corrected(measured):
     return measured
 
 
-def test_a_correction_is_for_one_room(corrected) -> None:
-    assert refused(corrected, "INSERT INTO floorplan_correction_room (corrected_floorplan_id, room_number, room_id, is_primary) VALUES (1, 1, 2, 1)") == (
-        "UNIQUE constraint failed: floorplan_correction_room.corrected_floorplan_id")
+def test_a_floorplan_has_one_correction_to_take_back(corrected) -> None:
+    second = "INSERT INTO undo_act (act_type, corrected_floorplan_id, acted_ms) VALUES ('floorplan_correction', 1, 9)"
+    assert refused(corrected, second) == "UNIQUE constraint failed: undo_act.corrected_floorplan_id"
 
 
-def test_a_correction_outlives_the_scan_that_it_came_from(corrected) -> None:
+def test_the_undo_of_a_correction_outlives_the_scan_that_it_came_from(corrected) -> None:
     corrected.execute("DELETE FROM floorplan WHERE id = 2")
-    assert row(corrected, "SELECT room_id, scan_floorplan_id, scan_room_number FROM floorplan_correction_room") == (1, None, None)
-    assert row(corrected, "SELECT reference_floorplan_id, alignment_input FROM floorplan_correction_alignment") == (None, "[]")
+    assert row(corrected, "SELECT count(*) FROM floorplan_file_room") == (0,)
+    assert row(corrected, "SELECT corrected_floorplan_id, (SELECT count(*) FROM undo_act_floorplan_placement) FROM undo_act WHERE id = 1") == (1, 1)
 
 
 def test_an_act_that_leaves_the_list_takes_what_it_set_aside(corrected) -> None:
@@ -173,8 +173,41 @@ def test_a_change_outlives_the_floorplan_that_its_thing_was_on(corrected) -> Non
 
 def test_the_act_of_a_correction_goes_with_the_floorplan(corrected) -> None:
     corrected.execute(DELETE_FLOORPLAN)
-    assert row(corrected, "SELECT count(*), min(id) FROM undo_act") == (2, 2)
-    assert row(corrected, "SELECT (SELECT count(*) FROM undo_act_change WHERE undo_act_id = 1), (SELECT count(*) FROM floorplan_correction)") == (0, 0)
+    assert row(corrected, "SELECT count(*), min(id) FROM undo_act") == (3, 2)
+    assert row(corrected, "SELECT (SELECT count(*) FROM undo_act_change WHERE undo_act_id = 1), (SELECT count(*) FROM undo_act_floorplan_placement)") == (0, 0)
+
+
+# -- a session of the AI ---------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def proposed(corrected):
+    """The session has a read of each of the two floorplans, and a suggestion with each of two answers."""
+    corrected.executescript("""
+        INSERT INTO floorplan_ai_read (floorplan_ai_session_id, read_number, floorplan_id, start_ms) VALUES (1, 0, 1, 1), (1, 1, 2, 1);
+        INSERT INTO floorplan_ai_suggestion (id, floorplan_ai_session_id, floorplan_id, suggestion_number, suggestion_type, x_fraction, y_fraction, proposal, house3d_piece_id, answer)
+            VALUES (1, 1, 1, 1, 'stairs', 0.5, 0.5, '{}', 1, 'new'), (2, 1, 2, 2, 'light', 0.2, 0.2, '{}', NULL, 'wrong');
+        DELETE FROM entity_light_run WHERE house3d_piece_id = 1;""")
+    return corrected
+
+
+def test_a_session_that_goes_leaves_what_a_person_called_wrong(proposed) -> None:
+    # The delete is refused while a suggestion with another answer names the session.
+    assert refused(proposed, "DELETE FROM floorplan_ai_session") == "CHECK constraint failed: floorplan_ai_suggestion_without_session_is_wrong"
+    proposed.execute("DELETE FROM floorplan_ai_suggestion WHERE answer IS NOT 'wrong'")
+    proposed.execute("DELETE FROM floorplan_ai_session")
+    assert proposed.execute("SELECT id, floorplan_ai_session_id FROM floorplan_ai_suggestion").fetchall() == [(2, None)]
+    assert row(proposed, "SELECT (SELECT count(*) FROM floorplan_ai_read), (SELECT count(*) FROM undo_act WHERE id = 4)") == (0, 0)
+
+
+def test_a_floorplan_that_goes_takes_what_the_ai_read_and_proposed_on_it(proposed) -> None:
+    proposed.execute(DELETE_FLOORPLAN)
+    assert proposed.execute("SELECT read_number FROM floorplan_ai_read").fetchall() == [(1,)]
+    assert proposed.execute("SELECT id FROM floorplan_ai_suggestion").fetchall() == [(2,)]
+
+
+def test_a_suggestion_outlives_the_stairs_that_it_became(proposed) -> None:
+    proposed.execute("DELETE FROM house3d_piece WHERE id = 1")
+    assert row(proposed, "SELECT house3d_piece_id, answer FROM floorplan_ai_suggestion WHERE id = 1") == (None, "new")
 
 
 # -- a device ----------------------------------------------------------------------------------------------------------
@@ -192,8 +225,7 @@ def identified(db):
         INSERT INTO device_alert (device_id, on_arrival) VALUES (1, 1);
         INSERT INTO device_alert_room VALUES (1, 1);
         INSERT INTO calibration_point (id, x_m, y_m, collected_ms, made_by, calibration_sender_id) VALUES (1, 1, 1, 1, 'automatic', 1), (2, 1, 1, 1, 'person', 1);
-        INSERT INTO presence_automation (id, list_position, trigger_event, device_id, device_name_to_match, entity_action, entity_id)
-            VALUES (1, 0, 'arrival', 1, NULL, 'turn_on', 2), (2, 0, 'arrival', 1, 'Keys', 'turn_on', 2);
+        INSERT INTO presence_automation (id, trigger_event, device_id, entity_action, entity_id) VALUES (1, 'arrival', 1, 'turn_on', 2), (2, 'arrival', 2, 'turn_on', 2);
         INSERT INTO capture_session (id, start_ms, device_selection, engine_version, data_mode, solver_input_version, solver_input) VALUES (1, 1, 'named', '0', 'live', 1, '{}');
         INSERT INTO capture_device (id, capture_session_id, device_id, device_name) VALUES (1, 1, 1, 'Keys');
         INSERT INTO history_room_span (device_id, start_ms, end_ms, room_id, start_reason) VALUES (1, 1, 2, 1, 'arrival');""")
@@ -211,8 +243,7 @@ def test_a_device_that_goes_takes_what_is_its_own_and_leaves_the_rest(identified
     # An automatic point is the device's own. A point that a person made keeps its sender, which has no device now.
     assert db.execute("SELECT id, calibration_sender_id FROM calibration_point").fetchall() == [(2, 1)]
     assert db.execute("SELECT id, device_id FROM calibration_sender").fetchall() == [(1, None)]
-    # An automation that also names the device by its name still has something to match.
-    assert db.execute("SELECT id, device_id FROM presence_automation").fetchall() == [(2, None)]
+    assert db.execute("SELECT id, device_id FROM presence_automation").fetchall() == [(2, 2)]
     assert row(db, "SELECT device_id, device_name FROM capture_device") == (None, "Keys")
     assert row(db, "SELECT count(*) FROM history_room_span") == (0,)
 
@@ -233,7 +264,7 @@ def test_a_new_id_of_an_entity_is_one_row_and_each_link_stays(db) -> None:
     pytest.param("DELETE FROM entity WHERE id = 3", id="an entity that a door names"),
     pytest.param("DELETE FROM house3d_piece WHERE id = 1", id="a piece that a light run follows"),
     pytest.param("UPDATE floor_barrier SET barrier_type = 'wall', state_entity_id = NULL WHERE id = 1", id="the type of a barrier with a door's facts"),
-    pytest.param("INSERT INTO floorplan_scan (floorplan_id) VALUES (1)", id="what a scan saw on a floorplan that is no scan"),
+    pytest.param("INSERT INTO floorplan_file (floorplan_id, floorplan_type) VALUES (1, 'scan')", id="what a file gave on a floorplan from no file"),
 ])
 def test_a_row_that_another_row_needs_stays_as_it_is(db, statement) -> None:
     assert refused(db, statement) == "FOREIGN KEY constraint failed"

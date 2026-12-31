@@ -48,7 +48,7 @@ The names follow four rules:
 
 ## 4.3 Places
 
-The house has one frame, in metres. Each place in the house is stored in that frame, one time. Only a mark on an image itself is a fraction of that image: the two ends of a known length, and what a room scan saw.
+The house has one frame, in metres. Each place in the house is stored in that frame, one time. Only a mark on an image itself is a fraction of that image: the two ends of a known length, what a file gave, and what an AI proposed.
 
 - A thing that a person drew on a floorplan names the floorplan and its floor. When the floorplan moves or gets another floor, the thing goes with it.
 - A floorplan that nobody measured has a provisional place. No solve reads a thing on it, and no calibration point stands on it. When such a floorplan goes, the places on it go too. When a measured one goes, each thing keeps its place and loses the link alone.
@@ -66,12 +66,17 @@ The house has one frame, in metres. Each place in the house is stored in that fr
 | Part | Tables |
 |---|---|
 | Floors, rooms and walls | `floor`, `room`, `room_wall` |
-| Floorplans | `floorplan`, `floorplan_extension`, `floorplan_helper_session`, `floorplan_reference_measurement`, `floorplan_tie_in` |
-| Room scans and corrections | `floorplan_scan` and its four tables, `floorplan_correction`, `floorplan_correction_room`, `floorplan_correction_alignment` |
+| The newest 200 changes of the house | `house_change` |
+| Floorplans | `floorplan`, `floorplan_extension`, `floorplan_reference_measurement`, `floorplan_tie_in` |
+| What a room scan or a drawing file gave | `floorplan_file`, `floorplan_file_room`, `floorplan_file_room_corner`, `floorplan_file_wall_end`, `floorplan_file_piece` |
+| What an AI read and proposed | `floorplan_ai_session`, `floorplan_ai_read`, `floorplan_ai_suggestion`, `floorplan_helper_position` |
 | Barriers | `floor_barrier`, `floor_barrier_point`, `floor_barrier_door` |
 | Subzones | `subzone`, `subzone_corner` |
 | Receivers | `receiver` |
 | The 3D house | `house3d_piece`, `house3d_recipe`, `house3d_library_submission`, and the three tables of the camera |
+
+- **A room in a file is an outline, and no room of the house.** `floorplan_file_room` holds the outline's name in the file and the room that it stands for. A correction of a floorplan compares the two.
+- **A suggestion of an AI counts for nothing until a person takes it over.** It keeps the person's answer. One that a person called wrong outlives its session, so that it does not come again.
 
 A room, a floor and a receiver that another row names never go from the database. The engine retires them, because the history and the calibration name them. A retired room comes back by its area in Home Assistant or by a person's choice.
 
@@ -136,9 +141,9 @@ Home Assistant, a client and a file can hold an `id` after its row went. So SQLi
 
 ### 4.5.2 An act that a person can take back
 
-Such an act is a row of `undo_act`, and `undo_act_change` holds each value from before it and after it. A row that the act removed stays, names the act, and each reader skips it. The undo puts a value back only while it is still as the act left it. So a later change by a person is never lost. The place of a thing goes back with its link to the floorplan.
+Such an act is a row of `undo_act`, and `undo_act_change` holds each place from before it and after it. The correction of a floorplan and a whole session of an AI are one act each. A row that the act removed stays, names the act, and each reader skips it. The undo puts a value back only while it is still as the act left it. So a later change by a person is never lost. The place of a thing goes back with its link to the floorplan.
 
-Some undos wait for another one. The correction of a floorplan with a made-up place cannot go back while a calibration point stands on the floorplan, because the point's metres rest on the correction. The screen names the points.
+Some undos wait for another one. The correction of a floorplan with a made-up place cannot go back while a calibration point stands on the floorplan, because the point's metres rest on the correction. The same holds for a scale that an AI read. The screen names the points.
 
 ### 4.5.3 A join of two things
 
