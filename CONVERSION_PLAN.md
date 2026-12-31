@@ -26,11 +26,15 @@ This file says how PadSpan HA becomes an engine in its own process, a thin integ
 
 ## 3. Goals
 
-1. **The same product with a better structure.** Each feature that works before works after, with the same look, on each install type.
+1. **The same product with a better structure.** Each feature that works before works after, with the same look, on each install type. No home loses a function or a fact that matters to a person by the upgrade.
 2. **Home Assistant stays responsive.** The heavy work leaves its event loop and runs in a process of its own.
 3. **Screens update in place.** They take changes as a stream. No screen polls, and none builds its content again at each update.
-4. **The data is safe.** It lies in one SQLite database with snapshots, and each backup of Home Assistant holds it. The upgrade leaves the store files as they are.
+4. **The data is safe.** It lies in one SQLite database with snapshots, and each backup of Home Assistant holds it. A power loss takes nothing that PadSpan called saved. The upgrade leaves the store files as they are.
 5. **The developer can accept the result.** Each feature that his service needs stays, such as the licence. The code keeps the rules of his repository, with these departures: the client is Svelte 5 with a build, the work happens on `main` of this repository, and a test of a change on a running Home Assistant comes in the last two phases.
+6. **No inefficient way of the pre-engine version goes forward.** A part can work in a fundamentally different way inside, where a person gets the same result. The engine holds the live state in memory, and each event updates its own part of it.
+7. **A place is as fresh as its data.** The solver runs each second on the newest reports that it has. No slow receiver slows it down, and a marker moves smoothly on the screen.
+8. **A person can undo each change of the configuration,** back to any point, and also what an AI changed. One history holds each change, with the value from before and the value after it ([4.5.2 The history of the configuration](./docs/04_DATABASE.md#4.5.2%20The%20history%20of%20the%20configuration)).
+9. **A reader understands the database from its script.** A clear and cohesive schema comes first. A speed that nobody notices and the size of the file come after it ([4.1 The aims](./docs/04_DATABASE.md#4.1%20The%20aims)).
 
 ## 4. What is taken along, and what is not
 
@@ -136,7 +140,12 @@ One custom element, with its logic in plain TypeScript and its drawing in Svelte
 - **A test runs the product's code.** None reads source text ([11.1 What a test is](./docs/11_TESTS.md#11.1%20What%20a%20test%20is)). No test of the pre-engine version goes forward in its form. Its case does, as a new test.
 - **No test calls the developer's servers.** Each such call goes to a fake.
 - **No data of a real home enters the repository.** This holds for a name, an address, a room and a capture.
-- **One name for one thing,** in the code, on the screen and in the log.
+- **One name for one thing, and one verb for one operation,** in the code, in the documents, on the screen and in the log. A row is created, read, updated or deleted. The head of the script of the database lists the nouns and the verbs, and a check refuses the words that the list replaces.
+- **Each table, each column and each part has a reason that holds today.** A structure of the pre-engine version is no reason. A value that other rows give is a query, and no column.
+- **A fault that shows in one place gets a search in each other place.**
+- **The engine rounds nothing that it stores or computes,** unless the rounding is a part of the method. A screen rounds for its reader.
+- **Before a delete also deletes other rows, somebody looks at what is lost by it.** A delete that can lose a person's work refuses, or the engine's code does it step by step ([4.5.4 What a delete also deletes](./docs/04_DATABASE.md#4.5.4%20What%20a%20delete%20also%20deletes)).
+- **The code follows the standard practices of good software.** A linter, a type checker, `black` and `isort` run as checks. The linter runs today, and the three others come with step 4 of phase 1.
 - **Each check runs on the developer's machine before a push.** Checks on GitHub come after the first run on a live Home Assistant.
 - **A change of the design changes its document in the same commit.** A change of a message changes the generated files, and a change of the schema changes its tests.
 - **Each source file has the header of the GPL v3.** The code runs on Python 3.12 to 3.14.
