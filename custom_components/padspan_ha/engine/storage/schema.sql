@@ -46,7 +46,10 @@
 --     The other words:
 --       floorplan    an image of one floor
 --       place        where a thing is in the house, in three dimensions: its x, its y and its z
---       flat view    the house from above on a screen, with the marks of its things. The client computes it from the places
+--       flat view    the house from above on a screen, with the markers of its things. The client computes it from the
+--                    places
+--       marker       what the flat view or a floorplan's image shows at the place of a thing. A `mark` is another thing: a
+--                    fact that is 0 or 1
 --       position     the number of a thing in an order, such as in a list or along a line. It is never where a thing is
 --       placement    the place, the size and the rotation of a floorplan or of a robovac's map in the house
 --       width, depth and height   the size of a thing: its two sides seen from above, and how high it is
@@ -725,7 +728,7 @@ CREATE TABLE floorplan (
     -- ---- the image
     -- The image now. When a person cuts, turns or replaces it, the engine creates another row and updates this reference.
     -- So the number also says to a browser which image it holds, and a line-up or an unsaved drawing on another image is
-    -- out of date. At a cut or a turn, the engine updates the image's own marks: the known lengths, what a file gave, and
+    -- out of date. At a cut or a turn, the engine updates the places on the image: the known lengths, what a file gave, and
     -- the suggestions of an AI. No thing in the house moves.
     floorplan_image_id       INTEGER NOT NULL UNIQUE REFERENCES floorplan_image (id) ON DELETE RESTRICT,
     created_ms               INTEGER NOT NULL,
@@ -1036,7 +1039,7 @@ CREATE TABLE floorplan_ai_read (
 -- The reads of a floorplan, for its delete and for the last session about it.
 CREATE INDEX floorplan_ai_read_by_floorplan ON floorplan_ai_read (floorplan_id);
 
--- One thing that the AI proposed, with a person's answer. The screen shows it as a numbered mark, an outline or a line on
+-- One thing that the AI proposed, with a person's answer. The screen shows it as a numbered marker, an outline or a line on
 -- the image. Nothing of it counts in the house before a person accepts it. The engine keeps a suggestion that a person
 -- called wrong also after it deletes the session, and a later session creates no suggestion of the same type at that place.
 -- When a person puts another image into a floorplan, the engine deletes the suggestions on it, because their places are on
@@ -1048,14 +1051,14 @@ CREATE TABLE floorplan_ai_suggestion (
     floorplan_ai_session_id INTEGER REFERENCES floorplan_ai_session (id) ON DELETE SET NULL,
     -- The floorplan that the suggestion is about.
     floorplan_id            INTEGER NOT NULL REFERENCES floorplan (id) ON DELETE CASCADE,
-    -- The number of the suggestion in its session, from 1, as its mark shows it.
+    -- The number of the suggestion in its session, from 1, as its marker shows it.
     suggestion_number       INTEGER NOT NULL CONSTRAINT floorplan_ai_suggestion_suggestion_number_limit CHECK (suggestion_number >= 1),
     -- What the AI proposes. 'known_length': a known length. 'placement': a new place for the floorplan. 'floor': another
     -- floor for it. 'room': an outline. 'door', 'window' and 'stairs': such a thing. 'railing': the railing beside stairs.
     -- 'light': the type of a light.
     suggestion_type         TEXT NOT NULL CONSTRAINT floorplan_ai_suggestion_suggestion_type_words CHECK (suggestion_type IN ('known_length', 'placement', 'floor', 'room', 'door',
                                      'window', 'stairs', 'railing', 'light')),
-    -- ---- the place of the mark on the image
+    -- ---- the place of the marker on the image
     -- The x of the place. NULL: the suggestion is about the whole floorplan.
     x_fraction              REAL,
     -- The y of the place.
@@ -1165,7 +1168,7 @@ CREATE TABLE floorplan_ai_suggestion_placement (
     FOREIGN KEY (floorplan_ai_suggestion_id, suggestion_type) REFERENCES floorplan_ai_suggestion (id, suggestion_type) ON DELETE CASCADE
 ) STRICT;
 
--- The stairs that a suggestion of the type 'stairs' proposes. Their middle is the place of the suggestion's mark.
+-- The stairs that a suggestion of the type 'stairs' proposes. Their middle is the place of the suggestion's marker.
 CREATE TABLE floorplan_ai_suggestion_stairs (
     -- The suggestion.
     floorplan_ai_suggestion_id INTEGER PRIMARY KEY,
@@ -2029,7 +2032,7 @@ CREATE TABLE person_house3d_figure (
 
 -- A Home Assistant entity that PadSpan uses: one that a person configured here, such as a lamp with a place, or one that
 -- another row references, such as the sensor of a door. The row holds what a person can store for each entity: its place in
--- the house, its rotation and its size, what type of light it is, its mark on the flat view, and the choices for the lists
+-- the house, its rotation and its size, what type of light it is, its marker on the flat view, and the choices for the lists
 -- and the controls. What only a media player has is in `entity_media_player`. The room of the entity is the room that holds
 -- its place.
 --
@@ -2044,7 +2047,7 @@ CREATE TABLE entity (
     home_assistant_entity_id  TEXT NOT NULL UNIQUE CONSTRAINT entity_home_assistant_entity_id_form CHECK (home_assistant_entity_id GLOB '?*.?*' AND length(home_assistant_entity_id) <= 255),
     -- The domain of that id: the part before the dot, such as `light`. SQLite computes it.
     domain                    TEXT NOT NULL GENERATED ALWAYS AS (substr(home_assistant_entity_id, 1, instr(home_assistant_entity_id, '.') - 1)) STORED,
-    -- The label of the entity's mark, as a person set it. NULL: a person set none.
+    -- The label of the entity's marker, as a person set it. NULL: a person set none.
     name                      TEXT CONSTRAINT entity_name_limit CHECK (length(name) BETWEEN 1 AND 120),
     -- ---- the place in the house. An entity that a piece of furniture shows (`house3d_piece`) is where the piece is, and a
     -- ---- light that is a strip is where its points are (`entity_light_strip`). The engine then clears the place here.
@@ -2069,18 +2072,18 @@ CREATE TABLE entity (
     width_m                   REAL CONSTRAINT entity_width_m_limit CHECK (width_m > 0),
     -- The depth of the thing. NULL: the usual size of its type.
     depth_m                   REAL CONSTRAINT entity_depth_m_limit CHECK (depth_m > 0),
-    -- ---- the mark on the flat view
-    -- The shape of the mark that a person set. NULL: the client computes the shape from the entity and from its type of
+    -- ---- the marker on the flat view
+    -- The shape of the marker that a person set. NULL: the client computes the shape from the entity and from its type of
     -- light.
     flat_view_marker_shape    TEXT CONSTRAINT entity_flat_view_marker_shape_words CHECK (flat_view_marker_shape IN ('hex', 'circle', 'bar', 'line', 'square', 'triangle',
                                          'diamond', 'perimeter', 'motion', 'temperature', 'humidity', 'air_quality', 'lock', 'door',
                                          'flood', 'smoke_alarm', 'wifi_access_point')),
-    -- The color of the mark. NULL: the default color.
+    -- The color of the marker. NULL: the default color.
     flat_view_marker_color    TEXT CONSTRAINT entity_flat_view_marker_color_form CHECK (flat_view_marker_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
-    -- The distance from the room's walls to a mark with the shape `perimeter`. At 0, the mark is on the wall line. NULL:
+    -- The distance from the room's walls to a marker with the shape `perimeter`. At 0, the marker is on the wall line. NULL:
     -- the default distance.
     flat_view_marker_margin_m REAL CONSTRAINT entity_flat_view_marker_margin_m_limit CHECK (flat_view_marker_margin_m >= 0),
-    -- 1: a person hid the entity's mark on the flat view alone. The lists, the counts and the 3D house still have it.
+    -- 1: a person hid the entity's marker on the flat view alone. The lists, the counts and the 3D house still have it.
     flat_view_marker_hidden   INTEGER NOT NULL DEFAULT 0 CHECK (flat_view_marker_hidden IN (0, 1)),
     -- ---- the choices for the lists and the controls
     -- Whether the entity counts as a part of the house. 'excluded': no screen that shows the house draws or counts it.
@@ -2126,7 +2129,7 @@ WHEN NEW.domain <> OLD.domain BEGIN
 END;
 
 -- What a person set for a media player alone: its room and its highest volume. The room is apart from the place of the
--- entity's mark, because a zone of a system for the whole house has no place of its own. A player with no row: nobody set
+-- entity's marker, because a zone of a system for the whole house has no place of its own. A player with no row: nobody set
 -- anything, and the engine can guess its room.
 CREATE TABLE entity_media_player (
     -- The media player.
@@ -4154,7 +4157,7 @@ CREATE TABLE flat_view_preset (
     name                    TEXT NOT NULL CONSTRAINT flat_view_preset_name_limit CHECK (length(name) BETWEEN 1 AND 60),
     -- The position of the preset in the list.
     list_position           INTEGER NOT NULL,
-    -- ---- the theme and the marks
+    -- ---- the theme and the markers
     -- 1: the flat view is in its show mode, which draws it with the theme.
     theme_on                INTEGER NOT NULL CHECK (theme_on IN (0, 1)),
     -- The theme, by the client's word, such as `classic`. The client draws a theme that it does not know as `classic`, so
@@ -4166,8 +4169,8 @@ CREATE TABLE flat_view_preset (
     brightness_lines_shown  INTEGER NOT NULL CHECK (brightness_lines_shown IN (0, 1)),
     -- 1: the flat view shows the beacons that work.
     beacons_shown           INTEGER NOT NULL CHECK (beacons_shown IN (0, 1)),
-    -- 1: the marks have no short code, such as `A01`.
-    mark_codes_hidden       INTEGER NOT NULL CHECK (mark_codes_hidden IN (0, 1)),
+    -- 1: the markers have no short code, such as `A01`.
+    marker_codes_hidden     INTEGER NOT NULL CHECK (marker_codes_hidden IN (0, 1)),
     -- 1: the flat view shows no light whose size, rotation, color and shape nobody changed.
     unchanged_lights_hidden INTEGER NOT NULL CHECK (unchanged_lights_hidden IN (0, 1)),
     -- ---- the glow of a light into its room

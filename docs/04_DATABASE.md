@@ -123,7 +123,7 @@ The names follow five rules:
 
 Two kinds of place are stored where something measured them, and the engine computes the place in the house from them:
 
-- **A mark on an image** is a fraction of that image: the two ends of a known length, what a file gave, and what an AI proposed.
+- **A place on an image** is a fraction of that image: the two ends of a known length, what a file gave, and what an AI proposed.
 - **What a robovac measured** is on the robovac's own map, in meters from the map's origin ([3.9.5 The map of a robovac](./03_ENGINE.md#3.9.5%20The%20map%20of%20a%20robovac)).
 
 These rules hold for the places in the house:
