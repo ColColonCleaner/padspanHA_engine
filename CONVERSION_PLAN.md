@@ -21,7 +21,7 @@ This file says how PadSpan HA becomes an engine in its own process, a thin integ
 - **The pre-engine version** is PadSpan HA as this repository held it at the commit `9c6fc55a6`. It is release v0.38.364 of `gbroeckling/padspanHA` with a cleanup of its names and its shared parts. The comparison in each phase is with it.
 - **Upstream** is the project `gbroeckling/padspanHA`, and **the developer** is its author.
 - **The owner** is the person who owns this repository and decides each open point.
-- **The list of the functions** names the 379 functions of the pre-engine version. Each one has an ID such as `FN229`, what a person can do or see, each fact that it remembers, its limits, each other system that it uses, and each name that an automation can hold. It comes from the documentation of the pre-engine version, and a check against its code proved each function one time. An older list in the history of this repository, with 735 rows, only served as a check for gaps.
+- **The list of the functions** is [docs/reference/FUNCTIONS.md](./docs/reference/FUNCTIONS.md). It names the 379 functions of the pre-engine version. Each one has an ID such as `FN229`, what a person can do or see, each fact that it remembers, its limits, each other system that it uses, and each name that an automation can hold. It comes from the documentation of the pre-engine version, and a check against its code proved each function one time. An older list in the history of this repository, with 735 rows, only served as a check for gaps.
 - [1.4 The words](./docs/01_ARCHITECTURE.md#1.4%20The%20words) holds the words of the product.
 
 ## 3. Goals
@@ -177,7 +177,7 @@ In this order, because each step stands on the one before it:
 9. The data of robovacs, of the 3D house, and of the reading of floorplans.
 10. Each topic and each command of the engine.
 
-**The gate:** each module has its tests. On the made-up walks of the pre-engine version, at an interval of 5s, the solver gives the same rooms, floors and events, and each place within 1mm. A rule that changed on purpose, such as D13 and D14, is judged by its accuracy ([11.4.3 The comparison with the pre-engine version](./docs/11_TESTS.md#11.4.3%20The%20comparison%20with%20the%20pre-engine%20version)). 99 of 100 solves take less than 200ms on a machine with 2 cores. Each function that the engine carries alone is done.
+**The gate:** each module has its tests. On walks and recordings with known places, the solver names the right room and the right floor at least as often as the pre-engine version, and its error in metres is no larger ([11.4.3 The comparison with the pre-engine version](./docs/11_TESTS.md#11.4.3%20The%20comparison%20with%20the%20pre-engine%20version)). 99 of 100 solves take less than 200ms on a machine with 2 cores. Each function that the engine carries alone is done.
 
 ### 7.4 Phase 3, the bridge
 
@@ -219,7 +219,7 @@ The three parts run together for the first time, on machines that can be thrown 
 
 ### 7.7 Phase 6, on real homes
 
-The owner installs it, on a test instance first and in a house after it. For 14 days the engine does not restart for a fault, the entities keep their unique ids, and a recording of one day gives the same rooms and events in both applications, apart from the rules that changed on purpose. The way back is the backup of Home Assistant from before the install ([7.11 The way back](./docs/07_UPGRADE.md#7.11%20The%20way%20back)).
+The owner installs it, on a test instance first and in a house after it. For 14 days the engine does not restart for a fault, the entities keep their unique ids, and on a recording of one day with known places, the rooms are right at least as often as in the pre-engine version. The way back is the backup of Home Assistant from before the install ([7.11 The way back](./docs/07_UPGRADE.md#7.11%20The%20way%20back)).
 
 Whether and how the result goes to the developer is the owner's decision after this phase.
 
@@ -234,7 +234,6 @@ The owner decides each of these. The first two wait before other work can start.
 1. The script of the database, with the open points in [4.10 Open decisions](./docs/04_DATABASE.md#4.10%20Open%20decisions).
 2. The form of the live state, with the points in [6.9 Open decisions](./docs/06_LIVE_STATE.md#6.9%20Open%20decisions).
 3. The method behind the radius of a place's confidence. The percentage stays the default, and a person can switch to the radius.
-4. Whether the list of the functions goes into this repository. Until then, the owner keeps it.
 
 ## 9. What nobody proved yet
 

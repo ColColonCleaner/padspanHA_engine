@@ -86,12 +86,14 @@ Two readings from one spot are nearly equal, so a random split tests a reading a
 
 ### 11.4.3 The comparison with the pre-engine version
 
-The code of the solver is new, and its answers are not. Two comparisons hold that:
+The solver is new, and its method is free. It must place a device at least as well as the pre-engine version does. Both versions get the same input, and only the known places judge them. No test asks for equal answers.
 
-1. **The same input gives the same answer.** The pre-engine version has a harness that runs its solver on made-up walks through a made-up house and records each solve. The rebuilt solver gets the same input at the same interval of 5s. It gives the same room and floor, the same events, and each position within 1mm.
-2. **A rule that changes on purpose is judged by its accuracy.** Such a rule is the solve each second, or the age limit of 10s. The first comparison then names the rule and leaves it out. Both versions get one recording with known places, and the rebuilt one must be right at least as often, with an error in metres that is no larger.
+- **The input:** the made-up walks of the pre-engine version's harness through its made-up house, and recordings in which a person said where the device was. A made-up walk gives the place at each moment.
+- **What must hold:** the new solver names the right room at least as often, and the right floor at least as often. Its median error in metres and its 95th percentile are no larger. A change of room shows no later in the median.
+- **How it counts:** each solve with a known place counts one time. A solve with no answer counts as a wrong room. The report gives the numbers for each walk, so a good walk cannot hide a bad one.
+- **A setting that belongs to one version alone** keeps the value of that version, such as the time between two solves. A person sees the result of the whole version, and not of one rule.
 
-The second comparison also runs on the owner's machine with the recording of a real home.
+The same comparison runs on the owner's machine with the recordings of a real home.
 
 ## 11.5 Data
 
