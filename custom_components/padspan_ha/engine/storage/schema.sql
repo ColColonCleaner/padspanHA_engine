@@ -1094,9 +1094,11 @@ CREATE TABLE floorplan_ai_suggestion (
     -- thing that exists is right already. 'wrong': the AI is wrong. 'later': the person decides later. 'no_room': a printed
     -- space that belongs to no room. NULL: no answer yet.
     answer                  TEXT CONSTRAINT floorplan_ai_suggestion_answer_words CHECK (answer IN ('new', 'change', 'right', 'wrong', 'later', 'no_room')),
-    -- Why the AI is wrong, as the person said it. The list of the wrong suggestions shows it. NULL: another answer, or the
-    -- person gave no reason.
-    wrong_reason            TEXT CONSTRAINT floorplan_ai_suggestion_wrong_reason_words CHECK (wrong_reason IN ('wrong_place', 'nothing_there', 'already_there', 'wrong_kind',
+    -- Why the AI is wrong, as the person said it. The list of the wrong suggestions shows it. For a thing: it is at another
+    -- place ('wrong_place'), nothing is there, it is in the house already, or it is of another type. For the placement of a
+    -- floorplan: the AI took other corners for the same ones ('wrong_match'), or the scale or the floor is wrong.
+    -- 'cannot_tell': the person does not know. NULL: another answer, or the person gave no reason.
+    wrong_reason            TEXT CONSTRAINT floorplan_ai_suggestion_wrong_reason_words CHECK (wrong_reason IN ('wrong_place', 'nothing_there', 'already_there', 'wrong_type',
                                      'wrong_match', 'wrong_scale', 'wrong_floor', 'cannot_tell')),
     created_ms              INTEGER NOT NULL,
     created_by_author_id    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
@@ -1282,8 +1284,9 @@ CREATE UNIQUE INDEX building_element_point_by_element ON building_element_point 
 -- in a column of the style: the 3D house guesses that fact. Before a door becomes another type of element, the engine
 -- deletes the row. A door that stands open and has an entity is still a door, and no doorway.
 --
--- 'In' is the side of the door with an indoor room. Where each side has one, or neither side has, the direction of the
--- line decides. 'Left' and 'right' count for a person who stands outside and looks in.
+-- 'In' is the side of the door with an indoor room. Where each side has one, or neither side has, it is the right side of
+-- the line on the flat view, from its first point to its second one. 'Left' and 'right' count for a person who stands on
+-- the other side and looks in.
 CREATE TABLE building_element_door (
     -- The door.
     building_element_id   INTEGER PRIMARY KEY,
@@ -3234,11 +3237,11 @@ CREATE TABLE capture_session (
     start_ms                      INTEGER NOT NULL,
     -- The time of the end. NULL: the capture runs.
     end_ms                        INTEGER,
-    -- Why the capture ended. 'person': a person ended it. 'planned_end': its planned time was over. 'size_cap': its count of
-    -- rows in `capture_rssi_report` reached the limit, which is a setting. 'captures_deleted': a person deleted the
-    -- captures while it ran. 'engine_stop': the engine's own stop ended it. 'engine_restart': the engine stopped with no
-    -- end, and it ended the capture at its next start. NULL: the capture runs.
-    end_reason                    TEXT CONSTRAINT capture_session_end_reason_words CHECK (end_reason IN ('person', 'planned_end', 'size_cap', 'engine_restart', 'captures_deleted', 'engine_stop')),
+    -- Why the capture ended. 'person': a person ended it. 'planned_end': its planned time was over. 'size_limit':
+    -- its count of rows in `capture_rssi_report` reached the limit, which is a setting. 'captures_deleted': a person
+    -- deleted the captures while it ran. 'engine_stop': the engine's own stop ended it. 'engine_restart':
+    -- the engine stopped with no end, and it ended the capture at its next start. NULL: the capture runs.
+    end_reason                    TEXT CONSTRAINT capture_session_end_reason_words CHECK (end_reason IN ('person', 'planned_end', 'size_limit', 'engine_restart', 'captures_deleted', 'engine_stop')),
     -- The count of records of a device that the recorder discarded, because a solve had more devices than its limit.
     discarded_device_record_count INTEGER NOT NULL DEFAULT 0 CONSTRAINT capture_session_discarded_device_record_count_limit CHECK (discarded_device_record_count >= 0),
     -- ---- what a replay needs
@@ -4707,7 +4710,7 @@ CREATE TABLE robovac_outing_accuracy (
 -- The engine computes the checks of a standstill, such as three receivers with enough packets, from its columns and its
 -- levels, with the limits of today for an old standstill too. It computes from the map the cell near the stairs where the
 -- program pauses again each 14 days. The last time of that is the newest standstill of the map with the
--- `place_choice_reason` 'reference', because the robovac can stop in the cell beside it.
+-- `place_choice_reason` 'near_stairs', because the robovac can stop in the cell beside it.
 --
 -- The place is the mean of the places that the robovac reported during the standstill, on its map. The engine computes the
 -- place in the house, its floor and its room through the line-up of the map. The cell is the square of 0.5m of the map that

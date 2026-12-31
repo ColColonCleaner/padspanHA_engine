@@ -13,7 +13,7 @@ import re
 import sqlite3
 
 import pytest
-from schema_db import new_database
+from schema_db import SCHEMA, new_database
 
 T = 1_798_400_000_000               # a time in milliseconds
 DIGEST = "0" * 64                   # a sha256
@@ -493,6 +493,21 @@ def test_a_statement_that_breaks_a_rule_is_refused_with_the_rules_name(house, ru
     finally:
         house.execute("ROLLBACK TO one_case")
         house.execute("RELEASE one_case")
+
+
+def test_a_comment_names_no_value_that_its_column_refuses() -> None:
+    text = SCHEMA.read_text(encoding="utf-8")
+    values: dict[str, set[str]] = {}
+    for column, words in re.findall(r"\b(\w+) IN \(('.*?)\)", text, re.S):
+        values.setdefault(column, set()).update(re.findall(r"'([^']+)'", words))
+    # A value beside the name of its column, in any comment.
+    said = re.findall(r"`(?:\w+\.)?(\w+)`(?: has the word| with the word| is)? '([a-z0-9_]+)'", re.sub(r"\n *-- *", " ", text))
+    assert len(said) >= 3
+    assert [(column, value) for column, value in said if value not in values.get(column, ())] == []
+    # A value in the comment above its column.
+    for note, column, rule in re.findall(r"((?:^    --.*\n)+)    (\w+) +TEXT(.*(?:\n {8,}.*)*)", text, re.M):
+        if f"{column} IN (" in rule:
+            assert set(re.findall(r"(?<!\w)'([a-z0-9_]+)'", note)) <= values[column], column
 
 
 def test_each_json_text_is_in_the_list_of_the_scripts_head(house) -> None:
