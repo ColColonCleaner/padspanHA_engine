@@ -70,7 +70,7 @@ The other words:
 | **preset** | Other things that a person saved under one name: rooms for a robovac to clean, or how the flat view looks |
 | **strip** | A light that is a line of lights: a strip of LEDs or a string of bulbs |
 | **piece** | A piece of furniture, a set of stairs or a model that stands in the 3D house |
-| **recipe** | What the client needs to draw one thing in the 3D house: its kind, its size and its colors |
+| **recipe** | What the client needs to draw one thing in the 3D house: its type, its size and its colors |
 | **director** | The part of the 3D house that moves the camera by itself |
 | **automation** | An action that an event starts. A presence automation is PadSpan's own, and it is not in Home Assistant's list of automations |
 | **wall control** | A dimmer or a switch on the wall that feeds smart bulbs |
@@ -136,7 +136,7 @@ These rules hold for the places in the house:
 - A floorplan that nobody measured has a provisional placement. No solve reads a thing that is on it and on no measured one, and the engine creates no calibration point there. When a person deletes such a floorplan, the engine deletes those places too. When a person deletes a measured one, each thing keeps its place.
 - **A volume has a bottom and a top.** Where a subzone or a building element has none, it has those of the room at its place, or else those of its floor. A room with none has those of its floor. So a sunken room, a gallery and a half-high wall are possible, and one function of the engine gives the numbers to each reader.
 - **No column holds a height above a floor.** A person types such a height and reads it, and the engine computes the z from it. When the bottom of a floor moves, the engine moves each thing on it by the same difference.
-- **Where nobody gave a height, the row says so.** The engine takes the usual height for that kind of thing and sets a mark that ends in `_is_provisional`. So each reader gets a whole place, and a screen can ask for the real height.
+- **Where nobody gave a height, the row says so.** The engine takes the usual height for that type of thing and sets a mark that ends in `_is_provisional`. So each reader gets a whole place, and a screen can ask for the real height.
 - **The floor of a thing says to which storey it belongs.** It is no second form of the z: a lamp under a gallery hangs higher than the gallery's surface, and it belongs to the hall.
 - **A thing that another thing shows has no second place.** Where a piece of furniture shows a lamp, the lamp is at the piece, for the rules and on each view.
 - A round room or subzone has two corners in place of three or more: the center of the circle, and a point on it. No other outline can have two, because a closed line with two corners has no area. One function of the engine gives the outline to each reader, and it computes the circle there. A person moves the circle by its center, and sets its size by the other point.
@@ -364,7 +364,7 @@ A column holds a JSON text only where somebody else owns the form of the value, 
 | The map of a robovac | Valetudo owns the form. The engine reads the map whole, as it reads an image |
 | The answer of an AI | It is what the AI said. The engine creates the questions and the suggestions from it, and those have columns |
 | The solver's input and state in a capture | The form belongs to the version of the solver that wrote them. A replay needs the whole value |
-| The parameters of a 3D recipe, and the sheet that describes a piece | Each of the 40 kinds of a thing has other parameters, and the client's builders own them. The shared library owns the fields of the sheet. With one row for each parameter, they need 98 bytes in place of 41 |
+| The parameters of a 3D recipe, and the sheet that describes a piece | Each of the 40 types of a thing has other parameters, and the client's builders own them. The shared library owns the fields of the sheet. With one row for each parameter, they need 98 bytes in place of 41 |
 | The key of a changed row in the history of the configuration | Each table has other key columns. One row for each part of a key needs 34 bytes in place of 8 |
 
 ### 4.6.1 A text for a person

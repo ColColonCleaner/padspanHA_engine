@@ -80,7 +80,7 @@
 --       wall control a dimmer or a switch on the wall that feeds smart bulbs
 --       strip        a light that is a line of lights: a strip of LEDs or a string of bulbs (`entity_light_strip`)
 --       piece        a piece of furniture, a set of stairs or a model that stands in the 3D house (`house3d_piece`)
---       recipe       what the client's builder needs to draw one thing in the 3D house: its kind, its size and its colors
+--       recipe       what the client's builder needs to draw one thing in the 3D house: its type, its size and its colors
 --                    (`house3d_recipe`)
 --       director     the part of the 3D house that moves the camera by itself
 --       power        an electrical power in watts, or the transmit power of a sender in dBm. It is never the supply of a
@@ -160,11 +160,11 @@
 --     the ground floor, unless a person gave that floor another one. Each thing has one place in the frame, stored one
 --     time, and each part of the application reads that one: the solver, the calibration, the rules, the flat view and the
 --     3D house. The flat view is the same house without its z. No column holds a place for one view alone. The same holds
---     for what a thing is and how large it is, such as the kind of a lamp. A name starts with `flat_view_` or `house3d_`
+--     for what a thing is and how large it is, such as the type of a lamp. A name starts with `flat_view_` or `house3d_`
 --     only where the fact is about that picture and not about the thing.
 --     A point has all three numbers, or it has no place. A row that is a place itself, such as a calibration point, has
 --     `x_m`, `y_m` and `z_m`. A thing that has a place among its other facts has `placed_x_m`, `placed_y_m` and
---     `placed_z_m`. Where nobody gave the height of a thing, the engine takes the usual one for its kind and sets a mark
+--     `placed_z_m`. Where nobody gave the height of a thing, the engine takes the usual one for its type and sets a mark
 --     that ends in `_is_provisional`. So each reader gets a whole place, and a screen can ask for the real height. A thing
 --     that another thing shows has no second place: where a piece of furniture shows an entity, the entity is at the piece.
 --     A volume has a bottom and a top: `bottom_z_m` and `top_z_m`. Where a subzone or a building element has none, it has
@@ -267,7 +267,7 @@
 --         map of a robovac in `robovac_map_read`
 --       - the solver's own input and state in `capture_session`, `capture_input_change` and `capture_device`. Their form
 --         belongs to the version of the solver that wrote them
---       - `parameters` and `details` in `house3d_recipe`. Each of the 40 kinds of a thing has other parameters, the client's
+--       - `parameters` and `details` in `house3d_recipe`. Each of the 40 types of a thing has other parameters, the client's
 --         builders own them, and the shared library owns the fields of the sheet
 --       - the key of a changed row in `config_change`, because each table has other key columns
 --     A switch is an INTEGER of 0 or 1.
@@ -572,7 +572,7 @@ CREATE TABLE room (
     bottom_z_m             REAL CONSTRAINT room_bottom_z_m_limit CHECK (bottom_z_m BETWEEN -50 AND 500),
     -- The z of the room's ceiling, where it is not that of the storey, such as in a hall. NULL: `floor.top_z_m`.
     top_z_m                REAL CONSTRAINT room_top_z_m_limit CHECK (top_z_m BETWEEN -50 AND 600),
-    -- ---- the kind of space
+    -- ---- the type of space
     -- 'indoor', 'open' (a deck or a patio under the sky) or 'covered' (a roof over it and open sides), as a person set it.
     -- NULL: nobody set it, and the engine computes it at each read, from the name and from the rooms of the floor above.
     enclosure_type         TEXT CONSTRAINT room_enclosure_type_words CHECK (enclosure_type IN ('indoor', 'open', 'covered')),
@@ -583,7 +583,7 @@ CREATE TABLE room (
     -- The material of the room's floor, indoors and outdoors: 'wood', 'light_wood', 'tile', 'stone', 'carpet', 'concrete',
     -- 'pavers_2ft' for gray tiles of 2ft by 2ft, or a word of a later version of the client, as a person set it. NULL:
     -- nobody set it. The room then has the material that a robovac's newest map gives for its segment, or else the usual
-    -- one for its kind of space. The engine computes that at each read.
+    -- one for its type of space. The engine computes that at each read.
     floor_material         TEXT CONSTRAINT room_floor_material_form CHECK (length(floor_material) BETWEEN 1 AND 24 AND floor_material GLOB '[a-z]*' AND floor_material NOT GLOB '*[^a-z0-9_]*'),
     -- The color of the room's floor. NULL: the color of the material.
     floor_color            TEXT CONSTRAINT room_floor_color_form CHECK (floor_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
@@ -1052,7 +1052,7 @@ CREATE TABLE floorplan_ai_suggestion (
     suggestion_number       INTEGER NOT NULL CONSTRAINT floorplan_ai_suggestion_suggestion_number_limit CHECK (suggestion_number >= 1),
     -- What the AI proposes. 'known_length': a known length. 'placement': a new place for the floorplan. 'floor': another
     -- floor for it. 'room': an outline. 'door', 'window' and 'stairs': such a thing. 'railing': the railing beside stairs.
-    -- 'light': the kind of a light.
+    -- 'light': the type of a light.
     suggestion_type         TEXT NOT NULL CONSTRAINT floorplan_ai_suggestion_suggestion_type_words CHECK (suggestion_type IN ('known_length', 'placement', 'floor', 'room', 'door',
                                      'window', 'stairs', 'railing', 'light')),
     -- ---- the place of the mark on the image
@@ -1071,7 +1071,7 @@ CREATE TABLE floorplan_ai_suggestion (
     door_type               TEXT CONSTRAINT floorplan_ai_suggestion_door_type_words CHECK (door_type IN ('hinged', 'double', 'sliding', 'barn', 'pocket', 'bifold', 'overhead', 'rollup', 'tiltup', 'gate')),
     -- The sides of the stairs that have a railing. NULL: the AI did not say which, or another type.
     railing_sides           TEXT CONSTRAINT floorplan_ai_suggestion_railing_sides_words CHECK (railing_sides IN ('left', 'right', 'both')),
-    -- The kind of the light, as `entity.light_fixture_type` has it. NULL: another type.
+    -- The type of the light, as `entity.light_fixture_type` has it. NULL: the suggestion is of another type.
     light_fixture_type      TEXT CONSTRAINT floorplan_ai_suggestion_light_fixture_type_limit CHECK (length(light_fixture_type) BETWEEN 1 AND 40),
     -- The digest of what the AI saw: the image, its placement and the thing in the house, such as the outline of a room.
     -- When a person accepts the suggestion and the digest is another one now, the engine saves nothing and says so.
@@ -1081,7 +1081,8 @@ CREATE TABLE floorplan_ai_suggestion (
     floor_id                INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
     -- The room, for the outline of a room. NULL: a printed space that is no room of the house yet, or another type.
     room_id                 INTEGER REFERENCES room (id) ON DELETE RESTRICT,
-    -- The light whose kind the suggestion corrects. NULL: no light of the house is there, or another type.
+    -- The light whose type the suggestion corrects. NULL: no light of the house is there, or the suggestion is of another
+    -- type.
     entity_id               INTEGER REFERENCES entity (id) ON DELETE SET NULL,
     -- The suggested stairs that a railing stands beside. It has no answer of its own while a person calls the stairs wrong.
     -- NULL: the stairs were in the 3D house before, or the engine deleted that suggestion, or another type.
@@ -1300,7 +1301,7 @@ CREATE TABLE building_element_door (
     -- The entity of the lock. NULL: none.
     lock_entity_id        INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
     -- ---- the style, which the 3D house draws. NULL in a column: the 3D house guesses that fact.
-    -- What kind of door it is.
+    -- What type of door it is.
     door_type             TEXT CONSTRAINT building_element_door_door_type_words CHECK (door_type IN ('hinged', 'double', 'sliding', 'barn', 'pocket', 'bifold', 'overhead', 'rollup', 'tiltup', 'gate')),
     -- The side of the door that has the hinges.
     hinge_side            TEXT CONSTRAINT building_element_door_hinge_side_words CHECK (hinge_side IN ('left', 'right')),
@@ -1427,7 +1428,7 @@ CREATE TABLE device (
     -- while the device does not. The history screen compares each other device with that.
     stationary                                 INTEGER NOT NULL DEFAULT 0 CHECK (stationary IN (0, 1)),
     -- 1: a person marked the device as a guest tag, which a guest carries in a stay (`guest_stay`). The engine computes the
-    -- kind of the tag, such as an iBeacon, from the device's identifiers.
+    -- type of the tag, such as an iBeacon, from the device's identifiers.
     guest_tag                                  INTEGER NOT NULL DEFAULT 0 CHECK (guest_tag IN (0, 1)),
     -- 0: a person said that the device switches no light of a room as it moves (`light_room_rule`). A guest tag switches
     -- none, whatever stands here.
@@ -1447,7 +1448,7 @@ CREATE TABLE device (
     placed_y_m                                 REAL,
     -- The z of the place in the house.
     placed_z_m                                 REAL CONSTRAINT device_placed_z_m_limit CHECK (placed_z_m BETWEEN -100 AND 600),
-    -- 1: nobody gave the height, and the engine took the usual one for the kind of device.
+    -- 1: nobody gave the height, and the engine took the usual one for the type of device.
     placed_z_is_provisional                    INTEGER NOT NULL DEFAULT 0 CHECK (placed_z_is_provisional IN (0, 1)),
     -- ---- the strength
     -- The level of the device at a distance of 1m, as a person set it, because a loud tag and a quiet tag at one spot give
@@ -1707,7 +1708,7 @@ CREATE TABLE identifier_address_question (
     -- The address that the question is about.
     identifier_address_id INTEGER NOT NULL REFERENCES identifier_address (id) ON DELETE CASCADE,
     -- 'place': the address sends the device's data, and its levels do not prove the device's place. 'weak': the address is
-    -- at the device's place, and only its maker and kind agree. 'gap': the engine first heard the address long after the
+    -- at the device's place, and only its maker and type agree. 'gap': the engine first heard the address long after the
     -- device went silent, with the device's name or data.
     question_reason       TEXT NOT NULL CONSTRAINT identifier_address_question_question_reason_words CHECK (question_reason IN ('gap', 'place', 'weak')),
     created_ms            INTEGER NOT NULL,
@@ -1893,7 +1894,7 @@ CREATE TABLE receiver (
     -- text, `espresense_<node>` or `tasmota_<topic>`. Upper and lower case count as one here. The address of a receiver
     -- that also sends is a row of `identifier_address`, through `device_id`.
     feed_source_id            TEXT NOT NULL UNIQUE COLLATE NOCASE CONSTRAINT receiver_feed_source_id_limit CHECK (length(feed_source_id) >= 1),
-    -- The kind of feed that the receiver's reports come from. SQLite computes it from the word above.
+    -- The type of feed that the receiver's reports come from. SQLite computes it from the word above.
     feed_type                 TEXT NOT NULL GENERATED ALWAYS AS (CASE WHEN feed_source_id LIKE 'espresense@_%' ESCAPE '@' THEN 'espresense'
                                     WHEN feed_source_id LIKE 'tasmota@_%' ESCAPE '@' THEN 'tasmota' ELSE 'bluetooth' END) STORED,
     -- The name that a person gave the receiver. NULL: a person gave none.
@@ -2025,7 +2026,7 @@ CREATE TABLE person_house3d_figure (
 
 -- A Home Assistant entity that PadSpan uses: one that a person configured here, such as a lamp with a place, or one that
 -- another row references, such as the sensor of a door. The row holds what a person can store for each entity: its place in
--- the house, its rotation and its size, what kind of light it is, its mark on the flat view, and the choices for the lists
+-- the house, its rotation and its size, what type of light it is, its mark on the flat view, and the choices for the lists
 -- and the controls. What only a media player has is in `entity_media_player`. The room of the entity is the room that holds
 -- its place.
 --
@@ -2052,21 +2053,21 @@ CREATE TABLE entity (
     placed_y_m                REAL,
     -- The z of the place in the house.
     placed_z_m                REAL CONSTRAINT entity_placed_z_m_limit CHECK (placed_z_m BETWEEN -100 AND 600),
-    -- 1: nobody gave the height, and the engine took the usual one for the kind of entity.
+    -- 1: nobody gave the height, and the engine took the usual one for the type of entity.
     placed_z_is_provisional   INTEGER NOT NULL DEFAULT 0 CHECK (placed_z_is_provisional IN (0, 1)),
     -- The rotation of the thing. The flat view and the 3D house draw it.
     placed_rotation_degrees   REAL NOT NULL DEFAULT 0,
     -- ---- what the thing is, and its real size. The flat view and the 3D house draw both.
-    -- What kind of light it is, by the client's word, such as `pendant`, `sconce`, `chandelier` or `fan`. The engine keeps
+    -- What type of light it is, by the client's word, such as `pendant`, `sconce`, `chandelier` or `fan`. The engine keeps
     -- a word that a version of the client does not know, so the list is open. NULL: the client guesses.
     light_fixture_type        TEXT CONSTRAINT entity_light_fixture_type_limit CHECK (length(light_fixture_type) BETWEEN 1 AND 40),
     -- The width of the thing. Where a person chose a form for the thing (`house3d_recipe`), the size is in that row, and
-    -- the engine clears the two columns here. NULL: the usual size of its kind.
+    -- the engine clears the two columns here. NULL: the usual size of its type.
     width_m                   REAL CONSTRAINT entity_width_m_limit CHECK (width_m > 0),
-    -- The depth of the thing. NULL: the usual size of its kind.
+    -- The depth of the thing. NULL: the usual size of its type.
     depth_m                   REAL CONSTRAINT entity_depth_m_limit CHECK (depth_m > 0),
     -- ---- the mark on the flat view
-    -- The shape of the mark that a person set. NULL: the client computes the shape from the entity and from its kind of
+    -- The shape of the mark that a person set. NULL: the client computes the shape from the entity and from its type of
     -- light.
     flat_view_marker_shape    TEXT CONSTRAINT entity_flat_view_marker_shape_words CHECK (flat_view_marker_shape IN ('hex', 'circle', 'bar', 'line', 'square', 'triangle',
                                          'diamond', 'perimeter', 'motion', 'temperature', 'humidity', 'air_quality', 'lock', 'door',
@@ -2908,22 +2909,22 @@ CREATE TABLE calibration_accuracy_test_point (
     PRIMARY KEY (calibration_point_id, test_method)
 ) STRICT, WITHOUT ROWID;
 
--- The radio model in use: the answer of the last test of each kind of model against the calibration points. The table has
--- one row, or none before the first test. The solver reads the row at each solve. The test keeps the kind in use unless
--- another kind is clearly better, and it runs some minutes after the engine's start. So the row holds what no computation at
+-- The radio model in use: the answer of the last test of each type of model against the calibration points. The table has
+-- one row, or none before the first test. The solver reads the row at each solve. The test keeps the type in use unless
+-- another type is clearly better, and it runs some minutes after the engine's start. So the row holds what no computation at
 -- the start gives. For a new model, the engine deletes the row and creates a new one. The delete also deletes the levels of
 -- the senders and the lines of the receivers, so no row belongs to another model.
 CREATE TABLE calibration_radio_model (
     -- The key of the one row.
     id                               INTEGER PRIMARY KEY CHECK (id = 1),
-    -- The kind of model in use. A visit is one sender at one spot, however many calibration points it has there.
+    -- The type of model in use. A visit is one sender at one spot, however many calibration points it has there.
     -- 'default': the usual numbers, with no calibration. 'lines': one line for each receiver, through the calibration
     -- points. 'visits': the model of the visits of persons and stationary beacons. 'visits_robovac': the same with the
     -- robovacs' visits. 'scale': the usual numbers, and the solver computes the strength of each device beside its place.
     -- 'stationary_beacons': the usual numbers, with a difference for each receiver from the stationary beacons.
     radio_model_type                 TEXT NOT NULL CONSTRAINT calibration_radio_model_radio_model_type_words CHECK (radio_model_type IN ('default', 'lines', 'visits', 'visits_robovac', 'scale', 'stationary_beacons')),
-    -- What the test decided. 'too_few': it had too few test spots, and it kept the kind in use. 'kept': it kept the kind in
-    -- use. 'better': another kind was clearly better, and it is in use now.
+    -- What the test decided. 'too_few': it had too few test spots, and it kept the type in use. 'kept': it kept the type in
+    -- use. 'better': another type was clearly better, and it is in use now.
     test_outcome                     TEXT NOT NULL CONSTRAINT calibration_radio_model_test_outcome_words CHECK (test_outcome IN ('too_few', 'kept', 'better')),
     -- The count of visits that the model was computed from. NULL: the record of the model gives no count.
     visit_count                      INTEGER CONSTRAINT calibration_radio_model_visit_count_limit CHECK (visit_count >= 0),
@@ -2940,7 +2941,7 @@ CREATE TABLE calibration_radio_model (
     -- The time from which each answer of the solver changed for good. The room offsets of the robovacs learn only
     -- from standstills after it. NULL: no such time.
     locations_changed_since_ms       INTEGER,
-    -- ---- the test of the kinds of model, for the Calibration page
+    -- ---- the test of the types of model, for the Calibration page
     -- The count of test spots in a room with an outline, in the set of spots that decided.
     test_spot_count                  INTEGER NOT NULL DEFAULT 0 CONSTRAINT calibration_radio_model_test_spot_count_limit CHECK (test_spot_count >= 0),
     -- The count of those spots whose room the model in use found right.
@@ -3422,7 +3423,7 @@ CREATE INDEX capture_statement_by_device ON capture_statement (capture_device_id
 -- The long-term statistic of the accuracy: how often the solver gave the right floor and the right room on one day, against
 -- places that are known. The history gives the same numbers for the days that it still has, and each other question, such as
 -- which two rooms the solver mixes up. The retention deletes the history, so the engine creates one row here for each day
--- and each kind of known place. It deletes none of them. Home Assistant splits its data in the same way: states for some
+-- and each type of known place. It deletes none of them. Home Assistant splits its data in the same way: states for some
 -- days, and long-term statistics for good.
 CREATE TABLE accuracy_daily_statistic (
     -- The day: the time of its start, at midnight in Home Assistant's time zone.
@@ -3958,7 +3959,7 @@ CREATE TABLE house3d_recipe (
     -- waits under it, because it keeps them over a factory reset. NULL: not sent, or a person withdrew it.
     shared_library_submission_id TEXT UNIQUE CONSTRAINT house3d_recipe_shared_library_submission_id_limit CHECK (length(shared_library_submission_id) >= 1),
     -- ---- the form
-    -- The kind of thing, by the builder's word, such as `stairs`. The engine keeps a kind that a version of the client does
+    -- The type of thing, by the builder's word, such as `stairs`. The engine keeps a type that a version of the client does
     -- not know, and the client draws it as a box. So the list is open.
     recipe_type                  TEXT NOT NULL CONSTRAINT house3d_recipe_recipe_type_limit CHECK (length(recipe_type) BETWEEN 1 AND 40),
     -- The width of the thing.
@@ -3972,9 +3973,9 @@ CREATE TABLE house3d_recipe (
     height_is_provisional        INTEGER NOT NULL DEFAULT 0 CHECK (height_is_provisional IN (0, 1)),
     -- A model alone: the model of an imported furniture library. NULL: the recipe is no model.
     house3d_model_id             INTEGER REFERENCES house3d_model (id) ON DELETE RESTRICT,
-    -- What the client's builder draws the kind from: a flat object of 40 values at most, such as the shape, the style and
+    -- What the client's builder draws the type from: a flat object of 40 values at most, such as the shape, the style and
     -- the railing of a set of stairs. The engine checks the form and the words at the save, and no later step reads a value.
-    -- NULL: the kind has none, or each has its default.
+    -- NULL: the type has none, or each has its default.
     parameters                   TEXT CHECK (parameters IS NULL OR json_valid(parameters)),
     -- The sheet that describes the piece to a person: 40 plain fields at most, which a person typed or an AI read from a
     -- photo. A share takes it to the shared library. No picture is drawn from it. NULL: nobody described the piece.
@@ -3993,7 +3994,7 @@ CREATE TABLE house3d_recipe (
                + (entity_id IS NOT NULL) + (file_floorplan_id IS NOT NULL) = 1)
 ) STRICT;
 
--- One color of a recipe. The builder of the kind owns the meaning of each position. A color with no row is the builder's
+-- One color of a recipe. The builder of the type owns the meaning of each position. A color with no row is the builder's
 -- default.
 CREATE TABLE house3d_recipe_color (
     -- The recipe.
@@ -4992,7 +4993,7 @@ CREATE TABLE upgrade_note (
     store_file_name      TEXT NOT NULL REFERENCES upgrade_store_file (store_file_name) ON DELETE CASCADE,
     -- The number of the note in its file, from 0.
     note_number          INTEGER NOT NULL CONSTRAINT upgrade_note_note_number_limit CHECK (note_number >= 0),
-    -- The kind of record, by the engine's word, such as 'room_outline'.
+    -- The type of record, by the engine's word, such as 'room_outline'.
     record_type          TEXT NOT NULL CONSTRAINT upgrade_note_record_type_limit CHECK (length(record_type) BETWEEN 1 AND 60),
     -- The key that the record had in the store file. NULL: it had none.
     pre_engine_key       TEXT,
