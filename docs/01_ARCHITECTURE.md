@@ -67,7 +67,7 @@ The client owns the screens. Its logic is in plain TypeScript modules, and Svelt
 
 One rule decides, in this order:
 
-1. A feature that computes a place, a room, a model or a statistic from readings belongs to the engine, with its data.
+1. A feature that computes a place, a room, a model or a statistic from reports belongs to the engine, with its data.
 2. A feature that acts on an object of Home Assistant or calls the network belongs to the bridge.
 3. A feature that does both splits at that line. The engine decides, and the bridge acts.
 
@@ -99,7 +99,7 @@ One word names one thing on a screen, in a log line, in a command, in the databa
 | **receiver** | A thing that hears Bluetooth for the home: a proxy, an adapter, or a node that reports over MQTT |
 | **device** | One physical thing that sends Bluetooth, or that Home Assistant tracks |
 | **identifier** | What a device sends that names it: an address, an iBeacon identity, an Eddystone id, a phone key, or an entity of Home Assistant |
-| **reading** | What one receiver heard of one address at one time |
+| **report** | One item of a feed: what one receiver heard of one address at one time |
 | **solve** | One run of the solver. It gives each device its room and its place |
 | **solve interval** | The time from the start of one solve to the start of the next one |
 | **live state** | What the engine knows now and holds in memory |
@@ -108,7 +108,7 @@ One word names one thing on a screen, in a log line, in a command, in the databa
 | **map** | A robovac's own map, and nothing else |
 | **segment** | An area of a robovac's map that the robovac cleans as one. It can be a part of a room, or more than one |
 | **outing** | One way of a robovac from its start to its end: a clean, a mapping pass, or a room location run |
-| **barrier** | A line on a floor on which something stands, such as a wall or a door, or that takes signal strength |
+| **barrier** | A line on a floor on which something stands, such as a door, or a built wall that weakens a signal |
 | **subzone** | An area inside a room, or on a floor with no room |
 | **standstill** | A time in which a robovac stood at one place |
 | **snapshot** | A copy of the database. The first event of a stream is also a snapshot, and the text then says `the snapshot of a stream` |
@@ -158,7 +158,7 @@ A person or another program meets some names of the engine with no context: the 
 
 ### 1.6.2 No evidence is no weak evidence
 
-A decision never changes because a reading is absent. `Nobody heard the device` and `one receiver heard it weakly` are two facts, and each rule handles them apart ([3.4.4 Missing evidence](./03_ENGINE.md#3.4.4%20Missing%20evidence)).
+A decision never changes because a report is absent. `Nobody heard the device` and `one receiver heard it weakly` are two facts, and each rule handles them apart ([3.4.4 Missing evidence](./03_ENGINE.md#3.4.4%20Missing%20evidence)).
 
 ### 1.6.3 A value on a screen proves nothing about the solve
 
@@ -184,7 +184,7 @@ An update by hand can replace a part of the files alone, and a browser can hold 
 
 ## 1.7 Privacy
 
-- Each reading, place and name stays in the home. The engine makes no network call.
+- Each report, place and name stays in the home. The engine makes no network call.
 - A capture and a diagnostics file can hold addresses, names and rooms. A capture stays out of PadSpan's own backups, and a factory reset deletes it.
 - A report on the use of the product is sent only after an administrator turned it on. It holds counts, and it holds no address, no name and no key.
 - A log line holds no key and no token.

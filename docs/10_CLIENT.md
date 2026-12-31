@@ -37,7 +37,7 @@ A hidden page ends its streams. The stores stay, so a page that comes back shows
 
 ### 10.2.4 Age and time
 
-A record holds the time at which a device was last heard. The client counts the age up each second in one form on each screen. A reading that is over an hour old shows a dash and never its old number.
+A record holds the time at which a device was last heard. The client counts the age up each second in one form on each screen. A level that is over an hour old shows a dash and never its old number.
 
 ### 10.2.5 An edit
 

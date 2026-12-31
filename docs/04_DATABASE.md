@@ -29,6 +29,7 @@ A slower form that is clearer wins while the third aim holds.
 | **report** | One item of a feed: what one receiver heard of one address at one time |
 | **level** | The strength of a signal. A column that holds one says `rssi`, the radio standard's own word |
 | **visit** | One sender at one spot, in the radio model |
+| **line-up** | The act that gives a floorplan or a robovac's map its place in the house, by a person or by the engine |
 | **offset** | A value that the engine adds to a level or to an answer |
 | **correction** | The fit of a floorplan to a room scan, and nothing else |
 | **alert** | A message that goes to a person when a device moves |
@@ -49,7 +50,12 @@ The names follow four rules:
 
 ## 4.3 Places
 
-The house has one frame, in metres. Each place in the house is stored in that frame, one time. Only a mark on an image itself is a fraction of that image: the two ends of a known length, what a file gave, and what an AI proposed.
+The house has one frame, in metres. Each place in the house is stored in that frame, one time. Two kinds of place are stored where something measured them, and the engine computes the place in the house from them:
+
+- **A mark on an image** is a fraction of that image: the two ends of a known length, what a file gave, and what an AI proposed.
+- **What a robovac recorded** is on the robovac's own map, in metres from the map's origin ([3.9.5 The map of a robovac](./03_ENGINE.md#3.9.5%20The%20map%20of%20a%20robovac)).
+
+These rules hold for the places in the house:
 
 - A thing that a person drew on a floorplan names the floorplan and its floor. When the floorplan gets another floor, the thing goes with it. When a person moves the floorplan, the rooms, the receivers and the beacons go with it, and the save asks about each other thing on it.
 - A floorplan that nobody measured has a provisional place. No solve reads a thing on it, and no calibration point stands on it. When such a floorplan goes, the places on it go too. When a measured one goes, each thing keeps its place and loses the link alone.
@@ -74,13 +80,17 @@ The house has one frame, in metres. Each place in the house is stored in that fr
 | Barriers | `floor_barrier`, `floor_barrier_point`, `floor_barrier_door` |
 | Subzones | `subzone`, `subzone_corner` |
 | Receivers | `receiver` |
+| The one floor that the drawn house shows, where a person chose one | A column of `floor` |
 | The 3D house | `house3d_piece`, `house3d_recipe`, and the three tables of the camera |
 | Imported furniture libraries | `house3d_model_library`, `house3d_model`, `house3d_model_file` |
 
 - **A room in a file is an outline, and no room of the house.** `floorplan_file_room` holds the outline's name in the file and the room that it stands for. A correction of a floorplan compares the two.
+- **A room scan also gives the heights of its walls.** No function reads them after the import, so no table holds them.
 - **A suggestion of an AI counts for nothing until a person takes it over.** It keeps the person's answer. One that a person called wrong outlives its session, so that it does not come again.
 
-A room, a floor and a receiver that another row names never go from the database. The engine retires them, because the history and the calibration name them. A retired room comes back by a person's choice alone. An id of Home Assistant is unique among the rooms in use, and among the floors in use.
+A room, a floor and a receiver that the history, the calibration or another thing of the house names never go from the database. The engine retires them. A person can delete one that nothing of this kind names, such as a room that the house never used. Then its own parts go with it, and so does what the engine learned of it. That delete reads the whole history one time, and it is rare.
+
+A retired room comes back by a person's choice alone. An id that Home Assistant or ESPresense gave is unique among the rooms in use, and an id of Home Assistant among the floors in use.
 
 The files of a furniture library lie beside the database, each under its hash, because one library can have 400MB. The table holds the path and the hash of each file.
 
@@ -91,7 +101,9 @@ The files of a furniture library lie beside the database, each under its hash, b
 - **A report names the address, and the address names the device.** The engine can learn days later whose address it was. It then changes one row, and no report.
 - **A proof and a guess are in different tables.** `identifier_address.device_id` holds a proof alone. `identifier_address_guess` holds a guess with its rule. The database refuses a guess for an address that has a proof.
 - **An address with no device is normal.** A neighbour's phone makes a new address several times each hour. Such an address has a row and its reports, and it goes when it is old.
-- **`device_place` holds where a person put a device.** A pinned device never moves, so the solver works out no place for it. A beacon that lies there for one reading has a place and no pin.
+- **`device_place` holds where a person put a device.** A pinned device never moves, so the solver works out no place for it. A beacon that lies there for one calibration point has a place and no pin.
+- **The type of a device is what the device sends,** and nothing else. A guest tag has a mark of its own, and a robovac names its tag.
+- **A device that nobody identified goes by itself when it is old.** The database refuses that delete where a person made something on the device, such as an alert. So a fault in the code never deletes a person's work with no word.
 - **An iBeacon identity can be on several devices.** `identifier_ibeacon` then holds since when that is proven, and by which fact.
 
 ### 4.4.3 Home Assistant's entities
@@ -103,12 +115,15 @@ Each entity that PadSpan uses is a row of `entity`, and each other table links t
 | What a person set up | Tables |
 |---|---|
 | The lights of a room that follow people | `light_room_rule`, `light_room_rule_entity`, and a switch for each device |
-| A power team: a dimmer with its smart bulbs, its light of the day, its wake-up and its bedtime | `light_power_team`, `light_power_team_light`, `light_power_team_wake_time` |
+| A power team: a dimmer with its smart bulbs, its light of the day, its wake-up, its bedtime and its night light | `light_power_team`, `light_power_team_light`, `light_power_team_day_end`, `light_power_team_weekday_time` |
 | WLED lights, their looks and their teams | `light_wled`, `light_wled_look`, `light_wled_team` |
 | The presets of the house and the relay builds | `house_preset`, `house_preset_entity`, and the three `relay_build` tables |
+| The one entity for a job in the house: the rain sensor, the weather, the weather warnings, the voice of a message, and the AI that reads pictures | `setting_entity` |
 | One fact for an entity, such as that a sensor is no leak sensor | A column of `entity` |
 
-**A row that makes PadSpan switch something with no person present holds the domain of its entity.** The link checks the domain, and a rule lists the ones that are allowed. So no such row can ever name a lock or a garage door, also after a fault in the code. These rows are the presence automations, the lights of a room, the power teams and the WLED lights.
+**A row that makes PadSpan switch something with no person present holds the domain of its entity.** The link checks the domain, and a rule lists the ones that are allowed. So no such row can ever name a lock or a garage door, also after a fault in the code. These rows are the presence automations, the lights of a room and the power teams.
+
+**A WLED light is one controller, by its hardware address.** Home Assistant gives such a controller one light entity for each segment, and these entities change with the segments. So the row names no entity, and the bridge finds the entities by the address.
 
 ### 4.4.4 Calibration and learning
 
@@ -133,7 +148,7 @@ A tag on a robovac is a device like each other one. The robovac knows its place 
 
 | What it holds | Tables |
 |---|---|
-| The robovac, with each choice of a person, and the alarm that its tag fell off | `robovac`, `robovac_tag_alarm` |
+| The robovac, with its tag, each choice of a person, and the alarm that its tag fell off | `robovac`, `robovac_tag_alarm` |
 | Its maps, their line-ups in the house, the maps as it gave them, and their segments | `robovac_map`, `robovac_map_placement`, `robovac_map_read`, `robovac_segment` |
 | The cleaning presets | `robovac_preset`, `robovac_preset_room` |
 | Its outings: the rooms, the way, the accuracy before and after, and a stop by an error | `robovac_outing`, `robovac_outing_room`, `robovac_outing_track`, `robovac_outing_accuracy`, `robovac_outing_error_stop` |
@@ -142,13 +157,13 @@ A tag on a robovac is a device like each other one. The robovac knows its place 
 | What a person answered to its findings | `robovac_finding_answer` |
 
 - **The model is Valetudo's.** Its words name the type of an outing, the status and the layers of a map. So no row names a make.
-- **A map and its line-up are two things.** A robovac can keep several maps, and one map can be lined up again. A segment belongs to the map. An outing and a standstill name the line-up through which their places are in the house now, and the floor of both is the floor of that line-up ([3.9.5 The map of a robovac](./03_ENGINE.md#3.9.5%20The%20map%20of%20a%20robovac)).
+- **A map and its line-up are two things.** A robovac can keep several maps, and one map can be lined up again. A segment, an outing and a standstill belong to the map, and the line-up in use gives their floor and their place in the house. So a new line-up is one new row, and it changes nothing that the robovac recorded.
 - **A clean and a room location run are one kind of thing,** an outing. A run is an outing of the type `target`.
 - **The map in the form of Valetudo is one value.** The engine reads it whole, as it reads an image. It finds the furniture again in the newest reads, so no table holds a shape.
 
 ### 4.4.7 Settings
 
-`setting` holds each setting with one value. A list of things with several facts each has a table or a column of its own, such as `presence_automation` or `device.ignored`. A list with one fact for each thing is a group of settings, such as the skipped steps of the setup. A value that the database does not know has no place in it: the schema has a version, and an older engine does not open a newer database.
+`setting` holds each setting with one value. A list of things with several facts each has a table or a column of its own, such as `presence_automation` or `device.ignored`. A list with one fact for each thing is a group of settings, such as the skipped steps of the setup. No setting names an entity, because a new id of the entity would then break it with no word: that is a row of `setting_entity`. A value that the database does not know has no place in it: the schema has a version, and an older engine does not open a newer database.
 
 ## 4.5 Rules with a wide effect
 
@@ -160,7 +175,7 @@ Home Assistant, a client and a file can hold an `id` after its row went. So SQLi
 
 Such an act is a row of `undo_act`, and `undo_act_change` holds each place from before it and after it. The correction of a floorplan and a whole session of an AI are one act each. A row that the act removed stays, names the act, and each reader skips it. The undo puts a value back only while it is still as the act left it. So a later change by a person is never lost. The place of a thing goes back with its link to the floorplan.
 
-Some undos wait for another one. The correction of a floorplan with a made-up place cannot go back while a calibration point stands on the floorplan, because the point's metres rest on the correction. The same holds for a scale that an AI read. The screen names the points.
+Some undos wait for another one. The correction of a floorplan with a made-up place cannot go back while a calibration point or a known length stands on the floorplan, because its metres rest on the correction. The same holds for a scale that an AI read. The screen names what stands in the way.
 
 ### 4.5.3 A join of two things
 
@@ -226,6 +241,7 @@ Each row names the form in the script and the other choice.
 | The ended stay of a guest | It goes with the device of the tag | A stored summary that outlives the device |
 | Which reports the history keeps | Rows for each known and each followed device | Each report of each address, which is about 173 million rows each day for 500 addresses |
 | How long the history stays | A setting. 7 days for the reports and 30 days for the places are proposed | Another time |
+| The places that a robovac recorded | On its own map, so a new line-up is one row | In the house, so each new line-up writes each of them again |
 | The images of the floorplans | In the database, so each snapshot holds them | As files beside it |
 | What a snapshot holds | Everything apart from the large history, the captures and the stays of the guests | A whole copy one time each day, with no second step at a restore |
 | The lowest SQLite version | 3.45.3, from the container of Home Assistant 2024.8 | 3.40.1 with no `UPSERT`, or 3.53.0, which needs Home Assistant 2026.7 |

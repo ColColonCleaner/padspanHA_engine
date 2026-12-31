@@ -72,11 +72,11 @@ The engine's stdout carries frames alone. The engine points `sys.stdout` at stde
 
 ## 2.4 Facts from Home Assistant
 
-### 2.4.1 A batch of readings
+### 2.4.1 A batch of reports
 
-A `BATCH` holds the advertisements of one window of 100ms, and the two clocks of the bridge at its making: a monotonic one and a wall clock. The engine computes each reading's age from these clocks and never from its own. So a replay of a recording gives the same ages.
+A `BATCH` holds the advertisements of one window of 100ms, and the two clocks of the bridge at its making: a monotonic one and a wall clock. The engine computes each report's age from these clocks and never from its own. So a replay of a recording gives the same ages.
 
-The bridge also sends the batch of a window with no reading. Without it, the clocks would stand still in a quiet window, and a reading would look newer than it is.
+The bridge also sends the batch of a window with no report. Without it, the clocks would stand still in a quiet window, and a report would look newer than it is.
 
 ### 2.4.2 The other inputs
 

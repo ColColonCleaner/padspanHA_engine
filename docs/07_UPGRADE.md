@@ -120,7 +120,7 @@ A test holds the rule for each store: each record of the file is a row, or it is
 ## 7.7 Entities, rules and the 3D house
 
 - Each entity id makes one row of `entity`, or finds it.
-- An entity that a setting names must still fit the rule for that setting, such as a sensor for weather warnings that is no leak sensor. One that does not fit goes to the report.
+- An entity that a setting names becomes a row of `setting_entity`. It must still fit the rule for its job, such as a sensor for weather warnings that is no leak sensor. One that does not fit goes to the report.
 - **A device of Home Assistant can hold entities of PadSpan and of another integration.** Before Home Assistant 2026.8, two integrations that gave one Bluetooth address got one device. It stays one after the upgrade. So the bridge finds its entities by their unique id, and it never takes such a device as its own.
 - An automation that can never run is left out and listed: one with an unknown trigger or action, or one that fits no device.
 - **An automation that names its device by a text** becomes one rule for each known device with that name. A name decides nothing after the upgrade, so a device that gets the name later gets no rule.
@@ -128,7 +128,7 @@ A test holds the rule for each store: each record of the file is a row, or it is
 - A run of lights with no direction or no points gets no row, because no screen draws it.
 - **An imported furniture library** gets its rows from its `catalog.json`. The files get their hashes as names. A piece that names a model by its number in the list finds the model there. A piece whose model is gone shows as a box, and the report names it.
 - **A shared piece of furniture** keeps the id of its share. The owner token and a share that waits go to the bridge's own store.
-- **What a person set up for lights** moves from the stores of the integration into the database: the lights of each room, the power teams, the WLED lights with their looks and teams, and the marks of the sensors. What runs at that moment stays with the bridge. A team that names an entity of another kind than a light or a switch is left out and listed.
+- **What a person set up for lights** moves from the stores of the integration into the database: the lights of each room, the power teams, the WLED lights with their looks and teams, and the marks of the sensors. What runs at that moment stays with the bridge. A team that names an entity of another kind than a light or a switch is left out and listed. A WLED light keeps its hardware address as its key.
 
 ## 7.8 Calibration
 
@@ -142,7 +142,8 @@ A test holds the rule for each store: each record of the file is a row, or it is
 The pre-engine version keeps one store for each robovac, and its records of the cleans apart from it.
 
 - **A link to a floorplan** becomes a map with one line-up. Its six numbers become a place and a turn. Where they also hold another scale or a slant, the report says so, and the screen asks for a new line-up.
-- **A direction in a robovac's own axes** becomes one in the house, through the same link.
+- **A place of an outing** stands in the house in the old store. It goes back onto the robovac's map through the link that gave it. Where the store does not say which link that was, the outing keeps its times and loses its places, because a guess would be wrong with no sign of it.
+- **A direction in a robovac's own axes** becomes one on its map.
 - **A room location run and a clean** each become an outing. The stops of a run become standstills of the type `target`.
 - **The room of a segment** gets the word `line_up`, because the store does not say whether a person confirmed it. The screen shows the pairs, and a person can correct each one.
 - **A preset names rooms by their names.** Each name finds its room, and a name that finds none goes to the report with the preset.

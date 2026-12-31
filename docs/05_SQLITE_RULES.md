@@ -58,7 +58,7 @@ A list of rows, a stored total, a shortened name and a code number in place of a
 ### 5.2.4 Links
 
 - **`CASCADE`** is for a row that is a part of its parent. **`SET NULL`** is for a row that stays true without it. **`RESTRICT`** is for a parent that must stay.
-- **`SET NULL` can change what a history row says,** such as from `in a room that is gone` to `in no room`. So a room, a floor and a receiver are never deleted.
+- **`SET NULL` can change what a history row says,** such as from `in a room that is gone` to `in no room`. So each link from the history to a room, a floor or a receiver is `RESTRICT`, and the engine retires such a row ([4.4.1 The house](./04_DATABASE.md#4.4.1%20The%20house)).
 - **A link of several columns needs a rule that all of them are NULL or none.** SQLite skips the test when one of them is NULL ([the page on foreign keys](https://www.sqlite.org/foreignkeys.html)).
 - **The columns of a link have an index where a delete searches a large table.** A small table has none. The index is a partial one where most rows hold NULL.
 

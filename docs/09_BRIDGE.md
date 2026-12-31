@@ -42,7 +42,7 @@ The bridge follows each address that it hears with a callback of its own, and it
 
 ### 9.2.2 What the paths leave out
 
-- **Repeat readings of a passive receiver can be held back** since Home Assistant 2026.4. A Shelly is such a receiver. The remedy is a read of its list each 5s. The interval is a setting: 0 in a new install, which turns the read off, and 5s in an upgraded home that never chose one. A second switch holds it at 5s for a home that needs it. Whether the callback for one address carries these readings is not proven on a real passive receiver ([12.4 What is not proven](./12_RELEASE.md#12.4%20What%20is%20not%20proven)).
+- **Repeat reports of a passive receiver can be held back** since Home Assistant 2026.4. A Shelly is such a receiver. The remedy is a read of its list each 5s. The interval is a setting: 0 in a new install, which turns the read off, and 5s in an upgraded home that never chose one. A second switch holds it at 5s for a home that needs it. Whether the callback for one address carries these reports is not proven on a real passive receiver ([12.4 What is not proven](./12_RELEASE.md#12.4%20What%20is%20not%20proven)).
 - **Some packets of Apple devices never reach the callback for one address.** The type of a device can be in such a packet. So the bridge reads each list slowly too, each 30s, for the type alone.
 - **A receiver keeps a device in its list after the device left.** Tasmota does so with its default settings. So a list is no proof that something is there now, and only the receiver's own time counts.
 - **A Tasmota receiver needs three commands in its console:** `TelePeriod 10`, `BLEMaxAge 30` and `BLEAddrFilter 1`. Without the first one it reports each 300s, and without the last one it never reports a device that changes its address. 10s is the shortest period that Tasmota takes ([its commands](https://tasmota.github.io/docs/Commands/)).
@@ -50,7 +50,7 @@ The bridge follows each address that it hears with a callback of its own, and it
 
 ### 9.2.3 The batch
 
-The bridge collects for 100ms and sends one batch, also an empty one. It drops the oldest readings of unknown addresses when the pipe is full, and it counts them. The callbacks do nothing but append to a list.
+The bridge collects for 100ms and sends one batch, also an empty one. It drops the oldest reports of unknown addresses when the pipe is full, and it counts them. The callbacks do nothing but append to a list.
 
 ### 9.2.4 The receivers
 
@@ -133,14 +133,14 @@ A phone's key, the licence key, the sign-in data of a robovac, and the token of 
 
 - **A person's hand wins.** A light that a person turned off stays off until each person left the room. A colour that a person chose stays until the light is turned on again. A robovac that somebody else commanded is left alone for that clean.
 - **One act, one time.** A thing that happens each day, such as the morning message, is marked as done before it goes out. A restart then never does it two times.
-- **No reading is no `off`.** `unavailable` and `unknown` never end an alarm, never mean `dry` and never mean `closed`.
+- **No state is no `off`.** `unavailable` and `unknown` never end an alarm, never mean `dry` and never mean `closed`.
 - **A setting that the bridge takes over on another device** is kept with its old value, and the bridge gives it back at the end. The sync of a WLED light is such a setting.
 - **What the bridge makes in Home Assistant** is on a list: a script, a helper, an entry of Private BLE Device. The list is there to remove each one.
 
 ### 9.5.2 Lights
 
 - A light goes on only when a person comes in. It goes off only in a room in which a tracked person was, so nobody without a tag sits in the dark.
-- The vote for a room takes 20s to 40s, which is too slow for a light. So the newest reading together with a motion sensor of that room is enough. A sensor alone turns on nothing.
+- The vote for a room takes 20s to 40s, which is too slow for a light. So the newest report together with a motion sensor of that room is enough. A sensor alone turns on nothing.
 - A sensor for light that cannot be read counts as dark.
 - `Room off` never touches a lock, a cover, a thermostat or a plug, and a preset never holds a lock.
 - A tag that stays at one place, such as keys, keeps a room lit. So a person can leave each device out.
@@ -181,9 +181,9 @@ The bridge has one driver for each make. A driver has the form that Valetudo, th
 - the map in cm, with its origin at the top left corner and y down, with its layers, its segments and the things on it
 - the names of the capabilities, such as `GoToLocationCapability` or `MapSegmentationCapability`
 
-The driver of a robovac with Valetudo passes all of this on as it comes. The engine decides where a run goes, when a pause comes and what a map means, and the driver acts. A command names a capability, and a screen shows a control only where the robovac has its capability. The bridge stores the address and the sign-in data of a robovac, and nothing else about it.
+The driver of a robovac with Valetudo passes all of this on as it comes. The engine decides where a run goes, when a pause comes and what a map means, and the driver acts. A command names a capability, and a screen shows a control only where the robovac has its capability. The bridge stores the address and the sign-in data of a robovac, and its orders after an error. It stores nothing else about it.
 
-- **The map can change.** A robovac can lose its map and make a new one that lies turned. Before each use the engine checks that the map is still the one that was lined up. A map that the robovac did not save is lined up for that outing alone.
+- **The map can change.** A robovac can lose its map and make a new one that lies turned. Before each use the engine checks that the map is still the one that was lined up. A map that the robovac did not save is never lined up.
 - **A segment is its number, its name and its size.** When one of them says that it is another area now, the whole clean is refused, and never a part of it. Home Assistant leaves such a room out with no word.
 - **An order that the robovac took is no start.** The bridge looks after a minute whether it cleans.
 - **A robovac that the bridge paused never stays paused:** the bridge lets it go on before an unload, before Home Assistant stops, and at a low battery. Each order to pause has an end time, and at that time the bridge lets the robovac go on by itself, also when the engine does not answer. After a restart, the engine says which pause was its own.
@@ -293,6 +293,7 @@ What a person set up is in the database of the engine ([4.4.3 Home Assistant's e
 | A test of the emergency lights that runs, with the lights that were on before | Its end leaves these lights on | No |
 | The brightness and the colour that a power team and its lights have now, with the last wake-up and the last bedtime | A restart never repeats a wake-up | No |
 | The last command to each WLED light, with its result | The light is right after a power cut | No |
+| How often the bridge sent a robovac home after an error, and when | It never sends a third order | No |
 | The vacation mode: whether it runs, since when and by whom, the routine that it learned, the earlier vacations, and what it switched | The routine never learns from an empty house | No. A restore leaves it as it is |
 | The power of the house while everyone was out, for 14 days | The standby power comes from it | No |
 | The reads of an AI in each month, with the estimate of their cost | One notification for each month | No |

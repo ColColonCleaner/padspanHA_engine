@@ -1,6 +1,6 @@
 # 6. The live state
 
-The live state is what the engine knows now and holds in memory: the receivers, the readings, whose address is whose, and each device's place. An event changes the part that it concerns, and nothing builds the whole again. The database holds what must outlive the process.
+The live state is what the engine knows now and holds in memory: the receivers, the reports, whose address is whose, and each device's place. An event changes the part that it concerns, and nothing builds the whole again. The database holds what must outlive the process.
 
 > [!IMPORTANT]
 > This document is a proposal. No code follows it yet, and [6.9 Open decisions](#6.9%20Open%20decisions) lists what is not settled.
@@ -29,7 +29,7 @@ The state holds the time of a thing. A reader computes the age as the difference
 
 | Clock | What uses it |
 |---|---|
-| The bridge's monotonic clock, from the newest batch | A reading and each limit on a reading |
+| The bridge's monotonic clock, from the newest batch | A report and each limit on a report |
 | The engine's wall clock | The history, and what a person sees as a date |
 | The engine's monotonic clock | The solver's own state and the engine's timers |
 
@@ -37,13 +37,13 @@ A comparison never mixes two clocks.
 
 ### 6.2.5 A limit is an entry in a timer queue
 
-A thing that ends at a time has an entry in a queue: a reading that gets too old, a guess that ends, a device that counts as away. Each clock has one queue. So no scan looks for old records. A limit on a count reads an order that the part keeps by the time last heard.
+A thing that ends at a time has an entry in a queue: a report that gets too old, a guess that ends, a device that counts as away. Each clock has one queue. So no scan looks for old records. A limit on a count reads an order that the part keeps by the time last heard.
 
 ### 6.2.6 A solve works on one input that nothing changes
 
 The engine makes the input at the solve's start in one step with no `await`. An event that arrives in the middle of the solve changes the live state, and the next solve sees it.
 
-- **The readings and the device records** are copied into the input, because they change all the time.
+- **The reports and the device records** are copied into the input, because they change all the time.
 - **The house, the calibration, what the solver learned, the settings and the facts from Home Assistant** change seldom. Each one is an object that nobody changes after it is made. A change makes a new object and puts it in the old one's place. So the input holds a reference to each, and it needs no copy.
 - **The solve changes nothing outside itself.** It gives back its result: the places, the new state of its filters, and what it learned. The loop then puts each of them into the live state.
 
@@ -82,22 +82,22 @@ A table in the repository names each frame, input, command, timer and task, with
 |---|---|---|
 | Home Assistant's facts | The areas, floors, devices, entities and states that the bridge sends, each kind as one object | Nothing. The bridge sends them again |
 | Receivers | For each receiver its place, its area, its marks, its offset and its health | `receiver` |
-| Readings | For each address and receiver the newest level with its time, the samples for the filter and the rate. An index by address and one by device, and an order by the time last heard | `history_rssi_report` for known and followed devices, and never for the first solve |
+| Reports | For each address and receiver the newest level with its time, the samples for the filter and the rate. An index by address and one by device, and an order by the time last heard | `history_rssi_report` for known and followed devices, and never for the first solve |
 | Identity | For each address its device, and the proof or the guess behind it | The `identifier_` tables. A guess that has no table starts empty |
 | Devices | One record for each device, and one for each address with no device: the names, the type, the marks, and the times first and last heard | `device` and `identifier_address` |
 | Solver | The state of its filters and votes, and each device's place with its reason | The current place, with the history as its past. The filters start empty |
-| Presence | Who is home or away, which room a device holds through a gap, the running stays, and the last place of a lost thing | The stays of the guests, and the last place in the row of each device. The rest follows from the readings |
+| Presence | Who is home or away, which room a device holds through a gap, the running stays, and the last place of a lost thing | The stays of the guests, and the last place in the row of each device. The rest follows from the reports |
 | The house and the calibration | The floors, rooms, barriers, places and calibration points, as objects that a change replaces | Their tables |
 | Settings | Each setting with its value | `setting` |
 | Counters | What the diagnostics show | Nothing |
 
-A device record stays from the first reading to the end of its lifetime. `Heard now` is a comparison of two times, and no second list of old devices exists.
+A device record stays from the first report to the end of its lifetime. `Heard now` is a comparison of two times, and no second list of old devices exists.
 
 ## 6.4 The events
 
 | Event | What it changes |
 |---|---|
-| A batch of readings | The readings. A new address or a new content also changes the identity and the devices |
+| A batch of reports | The reports. A new address or a new content also changes the identity and the devices |
 | An input from Home Assistant | The object of that kind, and then only the records whose source changed, such as the area of one receiver |
 | A command | The records that it names, after its write |
 | The start of a solve | Nothing. The guesses that need a rhythm run one step before it |
@@ -116,7 +116,7 @@ Presence and lost things follow these events with no screen open. A thing that g
 5. At the end of its window, each stream sends what changed.
 6. The history takes the new places and reports into its open batch.
 
-The solve looks at each device each time, also at a silent one, because its answer changes with time. That and the copy of the readings are the two things that still grow with the number of devices.
+The solve looks at each device each time, also at a silent one, because its answer changes with time. That and the copy of the reports are the two things that still grow with the number of devices.
 
 ## 6.6 What goes to the database, and when
 
@@ -128,7 +128,7 @@ The solve looks at each device each time, also at a silent one, because its answ
 | The current place of each device | Each 10s, as a proposal | 10s |
 | The history of places and reports | Each 300s, as a proposal | 300s of history |
 | What the solver learned | When enough is new, and at the stop | What it learned since |
-| The time last heard | With a batch | Some minutes, and the next reading corrects it |
+| The time last heard | With a batch | Some minutes, and the next report corrects it |
 
 A normal stop writes each open batch. [4.7 How much the engine writes](./04_DATABASE.md#4.7%20How%20much%20the%20engine%20writes) gives the amounts behind the two proposals.
 
@@ -143,7 +143,7 @@ A normal stop writes each open batch. [4.7 How much the engine writes](./04_DATA
 1. The engine opens and checks the database ([8.5 The check at the start](./08_BACKUP_AND_RECOVERY.md#8.5%20The%20check%20at%20the%20start)).
 2. It loads the house, the devices, the proofs, the settings and the last place of each device, and it makes each index.
 3. It puts each lifetime into the timer queue.
-4. It waits for the bridge's facts and for the first batch with a reading. The first solve comes after them.
+4. It waits for the bridge's facts and for the first batch with a report. The first solve comes after them.
 
 Three things must not happen at a start:
 
@@ -162,8 +162,8 @@ Three things must not happen at a start:
 
 | The question | Proposed | The other choice |
 |---|---|---|
-| The lifetime of a device that nobody identified | It starts at the last reading | It starts when the last address leaves the memory, which can be hours later |
-| The bridge sends nothing at all, not even an empty batch | The ages of the readings stand still, and the screen says that the bridge is silent | The ages go on by the engine's clock, and each device goes away |
+| The lifetime of a device that nobody identified | It starts at the last report | It starts when the last address leaves the memory, which can be hours later |
+| The bridge sends nothing at all, not even an empty batch | The ages of the reports stand still, and the screen says that the bridge is silent | The ages go on by the engine's clock, and each device goes away |
 | Two commands that change stored data at one time | One lock, so the second one waits for the first | The live state changes first, and a failed write is repaired afterwards |
 | A restore of a database | The engine starts again, so one path makes the live state | Each part is made again in the running engine |
 | The times between two writes, and what a power loss may take | The values in 6.6 | [4.10 Open decisions](./04_DATABASE.md#4.10%20Open%20decisions) |

@@ -41,9 +41,9 @@ The command `padspan_engine/info` gives the contract version, the epoch, the upt
 
 ## 3.2 What the engine takes in
 
-### 3.2.1 Three paths of a reading
+### 3.2.1 Three paths of a report
 
-A reading arrives on one of three paths, and each path counts in another way:
+A report arrives on one of three paths, and each path counts in another way:
 
 | Path | What it is | How it counts |
 |---|---|---|
@@ -53,15 +53,15 @@ A reading arrives on one of three paths, and each path counts in another way:
 
 A receiver that reports over MQTT, such as an ESPresense node, sends its own message. The bridge passes the message on, and the engine reads it.
 
-### 3.2.2 Two times of one reading
+### 3.2.2 Two times of one report
 
-A reading has the time at which the receiver heard it, on the bridge's monotonic clock. Its age is the difference to the clock of the newest batch. No age is stored, because an age changes with time alone.
+A report has the time at which the receiver heard it, on the bridge's monotonic clock. Its age is the difference to the clock of the newest batch. No age is stored, because an age changes with time alone.
 
 ### 3.2.3 The limits
 
 A home next to a busy street hears tens of thousands of devices that nobody follows. The memory grows with each device that the home hears, and not with each device that a person follows. So each store in memory has a limit of its own:
 
-- the readings of each address
+- the reports of each address
 - the addresses that no device owns
 - the devices that nobody identified
 
@@ -105,9 +105,9 @@ A solve gives each device its room, its floor and its place. It runs one time ea
 
 ### 3.4.1 What a solve works with
 
-The engine makes the input of a solve in one step at its start, and nothing changes that input ([6.2 The rules](./06_LIVE_STATE.md#6.2%20The%20rules)). The input holds, for each device, the newest reading of each receiver. One solve can hold readings of 0s, of 2s and of 5s from three receivers, and that is normal. No slow receiver slows the solve.
+The engine makes the input of a solve in one step at its start, and nothing changes that input ([6.2 The rules](./06_LIVE_STATE.md#6.2%20The%20rules)). The input holds, for each device, the newest report of each receiver. One solve can hold reports of 0s, of 2s and of 5s from three receivers, and that is normal. No slow receiver slows the solve.
 
-A reading counts while it is at most 10s old. A receiver that sends its list more seldom has a longer limit, one that fits its own interval. The limit is a time and not a number of solves, so another solve interval changes nothing. The filter of a receiver's level takes each reading one time.
+A report counts while it is at most 10s old. A receiver that sends its list more seldom has a longer limit, one that fits its own interval. The limit is a time and not a number of solves, so another solve interval changes nothing. The filter of a receiver's level takes each report one time.
 
 The longer limit is for a receiver with a regular list, such as one with Tasmota, which sends its list each 10s at the fastest. The engine measures the interval between the lists. The limit is one and a half times that interval, as a proposal, so it is 15s for a Tasmota receiver at its fastest. The test of the solver with receivers of different rates decides the factor. The screen names a receiver with a longer limit, because its devices show a move later.
 
@@ -129,11 +129,11 @@ A rule that counts solves changes its meaning with the solve interval. So each l
 
 ### 3.4.4 Missing evidence
 
-No reading is no weak reading. A receiver serves many devices, so when it goes silent, a rule that mixes the two moves a whole home at once.
+No report is no weak report. A receiver serves many devices, so when it goes silent, a rule that mixes the two moves a whole home at once.
 
-- **A rule takes its evidence from a window, and never from one solve.** A solve with no reading adds nothing to the window. It does not add a low value.
+- **A rule takes its evidence from a window, and never from one solve.** A solve with no report adds nothing to the window. It does not add a low value.
 - **When the best receiver goes silent,** the next one can be 25dB to 30dB weaker. The device did not move by that.
-- **The answer with the larger harm needs more evidence.** `The device is outside` stops the solve inside the house. So it needs a whole window, and one good reading ends it.
+- **The answer with the larger harm needs more evidence.** `The device is outside` stops the solve inside the house. So it needs a whole window, and one good report ends it.
 
 ### 3.4.5 Outside
 
@@ -168,7 +168,7 @@ A receiver with no area gives no room. The engine still names the devices that o
 ### 3.4.9 What moves a device and what holds it
 
 - **A new room needs a lead that lasts.** The default is 40s, and a clear move needs half of that. Two rooms can be some dB apart, and a receiver with a printed antenna then changes the answer at random.
-- **A device that nobody hears keeps its last room** until the away time is over. The engine never solves it again from old readings, because it would drift to another room or floor.
+- **A device that nobody hears keeps its last room** until the away time is over. The engine never solves it again from old reports, because it would drift to another room or floor.
 - **A gap on the screen is another setting than the solve.** A room can stay on the screen through a gap, and that never changes the vote.
 - **A thing that nobody carries** can keep its room for up to 48 hours. Keys on a table do not leave because they are silent.
 - **Beside an open stairwell,** a receiver upstairs can hear a room below better than the receiver there. So the floor changes only when the loudest receiver of the other floor leads by 8dB for some seconds, and it goes back when that lead is below 4dB.
@@ -204,14 +204,14 @@ A calibration point is a known place with the levels that each receiver heard th
 - An automatic point names the device that made it. When a person takes the device's fixed place away, the engine can take back exactly these points. These points are off in a new install, because nothing proves that the device still lies at its place.
 - **Each sender has a strength of its own.** One level of a strong tag and of a weak tag means two distances.
 - **Many points at one spot count as one look at that spot.** A beacon that lay there for a day would outweigh the rest of the home.
-- **A receiver that moved makes the points near it wrong.** So the engine compares two readings of one spot from different days. Where a receiver's level steps at a date and the levels of the others do not, that receiver changed at that date, and the engine names the points from before it. A new place on the floorplan proves no such change, because a person often only corrects the drawing. It looks at the receivers first and at the points second, because a moved receiver makes good points look bad.
+- **A receiver that moved makes the points near it wrong.** So the engine compares two measurements of one spot from different days. Where a receiver's level steps at a date and the levels of the others do not, that receiver changed at that date, and the engine names the points from before it. A new place on the floorplan proves no such change, because a person often only corrects the drawing. It looks at the receivers first and at the points second, because a moved receiver makes good points look bad.
 - **A receiver in the wrong room shows in the points.** When most of the spots that it hears best lie in one other room, the engine asks. It never changes the area itself. A room with no points cannot be told from the next one, so the engine asks only when the receiver's own room has some.
 - **A device that moves gets no fixed place,** also when a person ticks it. A phone with a key and a followed tag are such devices.
 - **A point that a person deleted never comes back** by a later rule, by a new choice for the points of a robovac, or by the undo of another act.
 
 ### 3.5.2 A test holds out whole places
 
-Two readings from one spot are nearly the same. A test that leaves out single readings then finds their twins, and it looks almost perfect. So a test leaves out a whole spot, a whole visit or a whole walk. The score stands beside a simple one: the room of the strongest receiver.
+Two measurements from one spot are nearly the same. A test that leaves out single ones then finds their twins, and it looks almost perfect. So a test leaves out a whole spot, a whole visit or a whole walk. The score stands beside a simple one: the room of the strongest receiver.
 
 A learned model replaces the one before it only when its score on the places that it did not see is better. A home with too few points keeps what it had. The screen shows this one score, and never a kinder one beside it.
 
@@ -225,7 +225,7 @@ A floor has a loss too. It starts at 10dB, and the engine learns the value for e
 
 A robovac knows its own place, so each standstill gives a known place with a measured signal.
 
-- **The tag can fall off.** It is then still heard, and each later reading is wrong. Nobody is asked, because nobody answers. The engine sees it: the levels stay as they are while the robovac goes on. It leaves out what came after the last standstill that is proven, and it keeps the ones before.
+- **The tag can fall off.** It is then still heard, and each later report is wrong. Nobody is asked, because nobody answers. The engine sees it: the levels stay as they are while the robovac goes on. It leaves out what came after the last standstill that is proven, and it keeps the ones before.
 - **A margin in dB alone proves no change,** because each home has its own spread. The rule compares with the spread that the engine measured at that spot, on three receivers or more.
 - **A robovac that moved in its standstill** gives no point.
 - **A person chooses how much these points count.** They never change a point of a person, and each outing can be taken back whole.
@@ -299,12 +299,14 @@ A home with no floorplan gets one box for each area when a person asks for it. P
 The engine knows one kind of robovac, with the words and the units of Valetudo, the open software for robovacs. The bridge's driver for each make turns its own words into these ([9.5.6 Robovacs](./09_BRIDGE.md#9.5.6%20Robovacs)). A map is in cm, with its origin at the top left corner and y down. It has layers of the types `floor`, `wall` and `segment`, and points, lines and areas such as the dock or a carpet.
 
 - **A line-up is three numbers:** the place of the map's origin in the house, and a turn. The robovac's laser measures real lengths, so a map has no scale of its own.
-- **A new line-up is right for the earlier outings too,** because a map keeps its own frame. In one transaction, the engine computes each place that came through the map again: back through the line-up before, and forward through the new one. These places are the ways, the standstills, the robovac's calibration points and its Wi-Fi reports. Then it makes the reached cells of the floor new.
-- **The undo of a line-up does the same the other way.** Where no line-up came before, no reader uses a place that came through the one that ended.
+- **What the robovac recorded stays on its map.** These are the ways, the standstills, its Wi-Fi reports and the survey spots. The engine computes their places in the house through the line-up in use. So a new line-up is one new row, and it is right for the earlier outings too.
+- **Two results stand in the house,** and the engine makes them again at each new line-up: the robovac's calibration points and the reached cells of the floor. A point that names no standstill moves by the change between the two line-ups.
+- **The undo of a line-up** deletes it, opens the one before it again, and makes the two results again. Where no line-up came before, the map has no place in the house, and no reader counts what is on it.
+- **A survey spot never moves on its map.** The scores need places that the calibration never saw. In the frame of the house, a better line-up could bring a calibration point into such a spot.
 - **A map follows the rooms above it.** Where each of them moves by the same change, the map moves with them. Where only some of them move, the engine fits the map again, and a person looks at it.
 - **A segment is no room.** A person can split a room into two segments, or a segment can hold two rooms. So the engine keeps the link from a segment to its room apart from both, with what decided it. A new match never replaces the word of a person.
 - **A segment that was split, joined or made again is another segment,** also when it has the number of the old one. A preset that names the old one is out of date, and a person corrects it.
-- **Only a map that the robovac saved is lined up.** A map that it did not save is made again at each run, and it can lie turned. The robovac saves a map when it gets back to its dock by itself.
+- **Only a map that the robovac saved is lined up.** The robovac makes a map that it did not save again at each run, and that map can lie turned. The robovac saves a map when it gets back to its dock by itself.
 - **The engine lines a map up by itself only when it is sure:** the fit is good, nearly all of the robovac's floor lies inside the rooms, and no other floor fits nearly as well. In each other case a person looks and says yes.
 
 ### 3.9.6 What a robovac's map says about furniture and floors

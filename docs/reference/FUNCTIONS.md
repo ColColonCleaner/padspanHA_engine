@@ -1802,7 +1802,8 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** An administrator joins a wall dimmer or a switch with the smart bulbs that it feeds. Home Assistant gets one light for this power team. **On** powers the bulbs and sends them their brightness and colour again. The wall control still works, and a low dimmer sets how bright the bulbs go. **Off** turns the bulbs off or cuts the power. The card says what the team does and which bulb did not answer. Lights beside the team can share its colour and keep their own on and off.
 - **Remembers:**
   - for each team: its name, its dimmer or switch or none, its bulbs, and what off does. An administrator sets them.
-  - for each light that shares the colour: what powers it, whether it follows the brightness of the day, and a colour that was set on it alone.
+  - for each light that shares the colour: what powers it, and a colour that was set on it alone.
+  - for each team, whether the lights that share its colour also follow the brightness of the day.
   - for each team, the brightness and the colour that a person set.
 - **Limits:** A new team, a change and a removal need a Pro key, a Bright Pro key or the add-on for smart lighting. A team that is there keeps switching without one. A fade takes 100 minutes at most.
 - **Outside:** Home Assistant's lights and switches.
@@ -1812,17 +1813,19 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 - **Does:** A power team is cool and bright at midday, warm at sunrise and sunset, and dim at night. It stops when a person chooses a colour or a brightness, until the team turns on again. **Sleep** is one dim and warm setting. An administrator changes the curve, and for each team when its day starts and ends.
 - **Remembers:**
-  - for each team: whether it follows the day, the numbers of its curve, its start and end of the day as an offset or as a fixed time, and whether a colour that was set by hand stays for the day.
+  - for each team: whether it follows the day, the numbers of its curve, its start and end of the day as an offset or as a fixed time, the earliest and the latest time for each of the two, and whether a colour that was set by hand stays for the day.
+  - for each team, after how long the day leads again when a person changed something by hand, or only at the next turn-on. An administrator sets it.
   - for each team, a colour that a person set for the day, and the days of its last wake-up and its last bedtime, so that a restart never repeats them.
-- **Limits:** One step each minute. A colour by hand goes at four in the morning. It needs a key or an add-on, as for a new team.
+- **Limits:** One step each minute. A colour by hand goes at four in the morning. The brightness goes from 1 to 100%, the colour from 1500 to 9000K, and an offset from -180 to 180 minutes. The day leads again after 24 hours at most. It needs a key or an add-on, as for a new team.
 
 
 ### FN220 Wake a person with a light
 
-- **Does:** On the chosen days, a power team that is off comes on dim and warm and fades to full light by the chosen time. A team that is on is left alone.
+- **Does:** On the chosen days, a power team that is off comes on dim and warm and fades to full light by the chosen time. After a while, the light goes back to the day. A team that is on is left alone, and one in **Sleep** wakes from there. One press skips the next morning.
 - **Remembers:**
-  - for each team: whether the wake-up is on, a time for each day of the week, and how long it fades. An administrator sets them.
-- **Limits:** It needs a key or an add-on, as for a new team.
+  - for each team: whether the wake-up is on, a time for each day of the week, how long it fades, the brightness and the colour at its end, and how long that light stays before the day leads again. An administrator sets them.
+  - for each team, the morning that a person skipped.
+- **Limits:** A fade of 1 to 90 minutes. The light stays for 12 hours at most, or until somebody turns it off. It needs a key or an add-on, as for a new team.
 
 ### FN221 Give the map a theme for show
 
@@ -1978,16 +1981,19 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN374 Send a team of lights to sleep
 
-- **Does:** A power team fades to its dim and warm setting by a bedtime, and then goes off or stays as a night light. A person can also start this by hand with **Sleep in 30 min**.
+- **Does:** On the chosen days, a power team that is on fades to its dim and warm setting from its bedtime, and then goes off or stays at that setting. A person can also start this by hand with **Sleep in 30 min**. A team can also have a night light: between two times, it comes on dim and warm when somebody turns it on.
 - **Remembers:**
-  - for each team: its bedtime, whether it goes off at the end, and its night light. An administrator sets them.
-- **Limits:** A fade takes 100 minutes at most. It needs a Pro key, a Bright Pro key or the add-on for smart lighting.
+  - for each team: whether the bedtime is on, its time and its days, how long it fades, whether the team goes off at the end, and the two times of the night light. An administrator sets them.
+- **Limits:** A fade of 1 to 120 minutes. It needs a Pro key, a Bright Pro key or the add-on for smart lighting.
 
 ### FN375 Make several WLED lights act as one
 
 - **Does:** An administrator puts WLED lights into a team, and the team works as one light. The team runs by WLED's own sync or by PadSpan.
 - **Remembers:**
-  - for each team, its WLED lights, and who runs it. An administrator sets them.
+  - for each team, its name, its WLED lights, and who runs it. An administrator sets them.
+  - for a team that runs by WLED's own sync, the light that leads it and its sync group. The others follow the one that leads.
+  - for each light, how its own sync was before the team, so that the end of the team brings it back.
+- **Limits:** 16 teams at most. A light is in one team at most. A sync group from 1 to 8, and one team has it.
 - **Outside:** WLED, over the network at its address.
 
 ## Live Aboard

@@ -61,7 +61,7 @@ A green test and a read of the code do not show how a screen is in use. So a per
 
 A fake Bluetooth home has receivers and devices with their real habits, because a feed with no delay hides most faults:
 
-- **Receivers:** a proxy that reports each packet, a passive one whose repeat readings are held back, one that reports over MQTT, and one that goes silent and comes back.
+- **Receivers:** a proxy that reports each packet, a passive one whose repeat reports are held back, one that reports over MQTT, and one that goes silent and comes back.
 - **Devices:** a phone that changes its address, a tag that sleeps, two tags with one shared iBeacon identity, a device that gives its name only to an active scan, and a crowd of strangers.
 - **Times:** the interval of a device, the batch of a receiver, a delay with a variation, and lost packets. The profile of each kind is a file, and each number in it names its source: a measurement or a data sheet.
 
@@ -73,7 +73,7 @@ A clock that the test sets makes ten minutes of traffic run in some seconds.
 
 ### 11.4.1 A test holds out whole places
 
-Two readings from one spot are nearly equal, so a random split tests a reading against its twin. In a published study, one method had a median error of 0.66m on places that it knew and 9.42m on places that it did not ([arXiv 2610.22680](https://arxiv.org/abs/2610.22680)). So a test leaves out a whole spot with each point within 1.5m, a whole visit, or a whole walk.
+Two measurements from one spot are nearly equal, so a random split tests a measurement against its twin. In a published study, one method had a median error of 0.66m on places that it knew and 9.42m on places that it did not ([arXiv 2610.22680](https://arxiv.org/abs/2610.22680)). So a test leaves out a whole spot with each point within 1.5m, a whole visit, or a whole walk.
 
 ### 11.4.2 How a score is read
 
