@@ -228,6 +228,11 @@ CASES = [
     *[("device_place_complete", f"UPDATE device SET {place} WHERE id = 2") for place in ("placed_x_m = 1", "placed_floor_id = 1, placed_x_m = 1, placed_y_m = 1")],
     ("device_provisional_needs_place", "UPDATE device SET placed_z_is_provisional = 1 WHERE id = 2"),
     ("device_followed_is_not_ignored", "UPDATE device SET followed = 1, ignored = 1 WHERE id = 2"),
+    ("device_merged_into_another_one", "UPDATE device SET merged_into_device_id = 2 WHERE id = 2"),
+    *[("device_merged_holds_no_choice", f"UPDATE device SET {fact}, merged_into_device_id = 1 WHERE id = 2") for fact in (
+        "name = 'Keys'", "followed = 1", "ignored = 1", "stationary = 1", "guest_tag = 1", "switches_room_lights = 0", "alone_in_beacon_report = 1",
+        "rssi_at_1m_dbm = -59", "expected_room_id = 1", "person_id = 1", "last_room_cleared_ms = 1", "phone_key_notice_dismissed = 1",
+        "placed_floor_id = 1, placed_x_m = 1, placed_y_m = 1, placed_z_m = 1")],
     *[("device_rssi_at_1m_dbm_limit", f"UPDATE device SET rssi_at_1m_dbm = {v} WHERE id = 2") for v in (-101, -19)],
     ("identifier_address_has_a_key", "INSERT INTO identifier_address (first_heard_ms, last_heard_ms) VALUES (1, 1)"),
     ("identifier_address_proof_complete", "UPDATE identifier_address SET device_id = 1, device_proven_ms = 1 WHERE id = 1"),

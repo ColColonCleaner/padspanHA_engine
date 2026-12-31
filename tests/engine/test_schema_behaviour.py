@@ -320,6 +320,41 @@ def test_the_delete_of_a_device_deletes_its_parts_and_keeps_the_rest(identified)
     assert row(db, "SELECT count(*) FROM history_room_span") == (0,)
 
 
+# The spans of device 1 and of the one that was merged into it. Of the merged one, a reader takes the times with no span of
+# device 1.
+SPANS_OF_A_MERGE = """
+    WITH kept AS (SELECT start_ms, end_ms, room_id FROM history_room_span WHERE device_id = 1),
+         edges AS (SELECT start_ms AS at FROM history_room_span WHERE device_id IN (1, 2) UNION SELECT end_ms FROM history_room_span WHERE device_id IN (1, 2)),
+         pieces AS (SELECT at AS start_ms, lead(at) OVER (ORDER BY at) AS end_ms FROM edges)
+    SELECT p.start_ms, p.end_ms, ifnull((SELECT k.room_id FROM kept AS k WHERE k.start_ms <= p.start_ms AND k.end_ms >= p.end_ms), m.room_id)
+    FROM pieces AS p LEFT JOIN history_room_span AS m ON m.device_id = 2 AND m.start_ms <= p.start_ms AND m.end_ms >= p.end_ms
+    WHERE p.end_ms IS NOT NULL ORDER BY 1"""
+
+
+def test_a_reader_takes_the_spans_of_a_merged_device_where_the_kept_one_has_none(db) -> None:
+    db.executescript("""
+        UPDATE device SET placed_floor_id = NULL, placed_x_m = NULL, placed_y_m = NULL, placed_z_m = NULL, merged_into_device_id = 1 WHERE id = 2;
+        INSERT INTO history_room_span (device_id, start_ms, end_ms, room_id, start_reason) VALUES (1, 10, 20, 1, 'arrival'), (2, 5, 30, 2, 'arrival');""")
+    assert db.execute(SPANS_OF_A_MERGE).fetchall() == [(5, 10, 2), (10, 20, 1), (20, 30, 2)]
+
+
+def test_the_newest_span_with_a_room_gives_the_last_room(db) -> None:
+    db.executescript("""
+        INSERT INTO history_room_span (device_id, start_ms, end_ms, room_id, start_reason)
+            VALUES (1, 1, 4, 2, 'arrival'), (1, 4, 6, 1, 'room_change'), (1, 6, 8, NULL, 'room_change'), (2, 1, 3, 1, 'arrival');""")
+    last = ("SELECT room_id, end_ms FROM history_room_span AS s JOIN device AS d ON d.id = s.device_id WHERE s.device_id = 1 AND room_id IS NOT NULL"
+            " AND end_ms > ifnull(d.last_room_cleared_ms, 0) ORDER BY start_ms DESC LIMIT 1")
+    assert row(db, last) == (1, 6)
+    # The retention keeps that span of each device, however old it is.
+    db.execute("DELETE FROM history_room_span AS h WHERE end_ms < 100 AND start_ms IS NOT"
+               " (SELECT max(start_ms) FROM history_room_span WHERE device_id = h.device_id AND room_id IS NOT NULL)")
+    assert db.execute("SELECT device_id, start_ms FROM history_room_span ORDER BY 1").fetchall() == [(1, 4), (2, 1)]
+    # A person clears the last room, and the history keeps the span.
+    db.execute("UPDATE device SET last_room_cleared_ms = 9 WHERE id = 1")
+    assert db.execute(last).fetchall() == []
+    assert row(db, "SELECT count(*) FROM history_room_span WHERE device_id = 1") == (1,)
+
+
 def test_the_newest_row_of_the_history_says_where_a_device_was_last(identified) -> None:
     identified.executescript("""
         INSERT INTO history_device_location (device_id, solved_ms, room_id, room_confidence_fraction) VALUES (1, 1, 1, 0.5), (1, 5, 2, 0.8725), (1, 3, 1, 0.5), (2, 1, 1, 0.5);""")
@@ -352,7 +387,11 @@ def test_the_known_devices_are_the_ones_that_a_row_of_a_person_references(db) ->
     own = {"identifier_address", "history_device_location", "history_room_span"}
     holders = {table for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
                for key in db.execute(f"PRAGMA foreign_key_list({table})") if key[2] == "device" and key[6] == "RESTRICT"}
-    assert set(re.findall(r"FROM (\w+)", view)) - {"device"} == holders - own
+    assert set(re.findall(r"FROM (\w+)", view)) - {"device"} == holders - own - {"device"}
+    # Another row of `device` holds one too: a device into which another one was merged is known, and the merged one is not.
+    db.executescript("INSERT INTO device (id) VALUES (8); INSERT INTO device (id, merged_into_device_id) VALUES (9, 8);")
+    assert db.execute("SELECT id FROM device_known WHERE id > 7").fetchall() == [(8,)]
+    assert refused(db, "DELETE FROM device WHERE id = 8") == "FOREIGN KEY constraint failed"
 
 
 @pytest.mark.parametrize(("table", "key", "child", "setup"), [

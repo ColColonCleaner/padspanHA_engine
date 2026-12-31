@@ -228,8 +228,8 @@ The points of the robovacs at one spot count as one point. The engine computes t
 | Table | The question that it answers |
 |---|---|
 | `history_rssi_report` | How strong was an address at a receiver at a time |
-| `history_device_location` | Where did the solver place a device at a time, by its whole answer. One row for each 10s, for a known or followed device. A robovac's tag has one for each solve in an outing and on the dock |
-| `history_room_span` | When was a device in which room |
+| `history_device_location` | Where did the solver place a device at a time, by its whole answer. Its room is the one of that answer, before the delay. One row for each 10s, for a known or followed device. A robovac's tag has one for each solve in an outing and on the dock |
+| `history_room_span` | When was a device in which room, and in which room was it last. This is the room that the screens showed, after the delay for a change of room |
 | `history_heard_span` | When did the home hear an address, and by which receivers |
 
 The robovacs and the statistics read these tables and keep no copy.
@@ -300,11 +300,13 @@ The history can hold an e-mail address of a notification rule. So the support re
 
 ### 4.5.3 A merge of two things
 
-A merge updates the rows of the one thing to the other one, in one transaction. A person chooses the thing that the engine keeps.
+A merge is one transaction, and a person chooses the thing that the engine keeps. What holds from now on goes to the kept thing. What was true at a time stays with the other one, and the engine keeps its row. So an undo of the merge separates the two again and loses nothing.
 
-- **Two devices:** the kept device gets the identifiers, the calibration points, the history, the presence automations and the marks. It keeps its own name. The engine then deletes the other device. It refuses the merge of two devices that each have a guest at that time, and of the tags of two robovacs.
-  - **The history:** the engine keeps each span and each place of the kept device. It cuts a span of the other device to the time in which the kept one has none, so no device is in two rooms at one time. Of two places at one time, it deletes the one of the other device.
+- **Two devices:** the kept device gets the identifiers, the calibration points, the presence automations and the marks. It keeps its own name where it has one. The other row stays as a merged device: `device.merged_into_device_id` references the kept one, and the row holds nothing that a person set. No screen lists it. The engine refuses the merge of a device with a guest into another one, because a stay has no undo. The person then keeps that device, or ends the stay first. It also refuses the merge of the tags of two robovacs.
+  - **The history, the captures and the ended stays** keep the merged device, because they were measured under it. A reader of a device's history takes the rows of both. Where both have a row at one time, the row of the kept device counts, so no device is in two rooms at one time.
   - **What a device has one time,** such as its place, its form in the 3D house and its notification rule: the kept device gets it where it has none. It gets the rooms of a notification rule only with that rule, because a rule with no room watches each room.
+  - **A phone key** goes to the kept device. No act records a key, so an undo leaves it there. The screen says so before the merge.
+  - **The retention deletes a merged device** when the act of the merge is older than the limit of the acts and no row references the device.
 - **Two rooms:** the outline of the kept room goes round both, and the engine retires the other room. Three things happen to the rows that reference the retired one.
   - **What holds from now on** gets the kept room: the devices that belong in it, the players, the lists of rooms, and the rooms that persons named at calibration points.
   - **What was true at a time** keeps the retired room, and a screen shows its name of then: the history, the captures, the stays of guests and the scores.
@@ -331,7 +333,7 @@ The database keeps the rules. It refuses a delete that would lose something, and
 
 | The delete | What the engine's code does first | What the foreign keys also delete |
 |---|---|---|
-| A device | It clears the device in its addresses, and keeps the addresses with their signal. It deletes the notification rule, the phone keys, the presence automations, the form in the 3D house, the choice of a user on the Locate screen, the history and the automatic calibration points | The other identifiers, the guesses and the refusals |
+| A device | It clears the device in its addresses, and keeps the addresses with their signal. It deletes each device that was merged into it, the notification rule, the phone keys, the presence automations, the form in the 3D house, the choice of a user on the Locate screen, the history and the automatic calibration points | The other identifiers, the guesses and the refusals |
 | A device that nobody identified | It clears the addresses and deletes the history. Its code names no table with a person's work | The same |
 | A measured floorplan | Nothing. Each thing on it keeps its place | The known lengths, what a file gave, and what an AI read. The engine keeps the image while an undo can need it |
 | A floorplan that nobody measured | It deletes each outline and each place that is on it and on no other one, because nobody measured them | The same |
@@ -392,10 +394,11 @@ The path of one device over a day takes 8ms to read. A person does not notice it
 
 | Rows | When the engine deletes them |
 |---|---|
-| Reports and locations of the history | After a time that is a setting. The newest location of each device stays |
+| Reports and locations of the history | After a time that is a setting. The newest location of each device stays, and so does its newest time in a room |
 | An address with no device | When the home did not hear it for a time. The live state decides it, and not the column in the database ([6.2 The rules](./06_LIVE_STATE.md#6.2%20The%20rules)) |
 | A device that nobody identified | The same |
 | A device that a person named, followed or placed | Never by itself |
+| A device that was merged into another one | When the act of the merge is deleted, and no row of the history, a capture or a stay references the device |
 | An act of the configuration's history | After a time that is a setting, 365 days at first |
 | A guest's stay that ended, with its report | After a time that an administrator sets, or when a person deletes it |
 | A capture | When a person deletes it, or some days after its end. The number of days is a setting, 14 at first, because a capture holds where persons were |
@@ -419,14 +422,14 @@ Each row names the form in the script, the reason, and the other way.
 | How long the history stays | A setting, 7 days for the reports and 30 days for the places at first. The pre-engine version keeps 7 days | Another time |
 | The places that a robovac measured | On its own map, where the robovac measured them. A new line-up then updates one row | In the house, so each new line-up updates each of them |
 | The settings | Rows with a key, because versions add and remove settings often, and a wrong one has its default | A column for each setting |
-| The history of locations, and where a device was last | One table. The newest row of a device is where it was last, so no second table can say another place | A table with the last location of each device, which is written each 10s |
+| The history of locations, and where a device was last | Two facts, each in one table. The newest location of a device is its last place, and its newest time in a room is its last room. So no other table can say another one | A table with the last location of each device, which is written each 10s |
 | The place that a person gave a device | Columns of the device, as a receiver, an entity and a piece of furniture have them. A solve never changes them, and an undo gives them back | The newest row of the history, which the next solve would replace |
 | Which floorplan a thing is on | Its place says it | A column with the floorplan, which stops a person who drags the thing to another floorplan |
 | The undo | One history of each changed value, with the value from before and after it. So a person can undo each act, and no table has a column for an undo | A form of its own for each act that a person can undo |
 | How long a person can undo an act | A setting, 365 days at first, because a year of changes is small | Until a count of acts |
 | The images of the floorplans | In the database, so each snapshot holds them | As files beside it |
 | The files of 3D models | Beside the database, each under its hash, because one library can have 400MB | In the database |
-| What a snapshot holds | The set-up of the house, the results of the calibration, and the newest location of each device. A backup of Home Assistant holds the whole file | A whole copy each day |
+| What a snapshot holds | The set-up of the house, the results of the calibration, and the last place and the last room of each device. A backup of Home Assistant holds the whole file | A whole copy each day |
 | The lowest SQLite version | 3.45.3, from the container of Home Assistant 2024.8, the oldest release that PadSpan supports | 3.40.1 with no `UPSERT`, or 3.53.0, which needs Home Assistant 2026.7 |
 | The time between two writes of the history | Not in the script. 300s, because the engine writes to the disk that Home Assistant uses | 10s to 60s, with the amounts of 4.7 |
 

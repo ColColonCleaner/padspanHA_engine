@@ -239,6 +239,24 @@ def test_the_history_records_each_column_of_each_followed_table(db) -> None:
 WHO_AND_WHEN = "SELECT created_ms, created_by_author_id, updated_ms, updated_by_author_id FROM "
 
 
+def test_the_undo_of_a_merge_of_two_devices_separates_them_again(db) -> None:
+    db.executescript("""
+        INSERT INTO device (id, name, followed) VALUES (3, 'Keys', 1);
+        INSERT INTO identifier_address (id, address, device_id, device_proof, device_proven_ms, first_heard_ms, last_heard_ms)
+            VALUES (1, '5A:5A:5A:00:00:01', 1, 'first', 1, 1, 1), (2, '5A:5A:5A:00:00:02', 3, 'first', 1, 1, 1);
+        INSERT INTO history_room_span (device_id, start_ms, end_ms, room_id, start_reason) VALUES (1, 1, 5, 1, 'arrival'), (3, 3, 9, 2, 'arrival');
+        INSERT INTO history_device_location (device_id, solved_ms, room_id) VALUES (1, 4, 1), (3, 4, 2);""")
+    before, history = state(db), [db.execute(f"SELECT * FROM {table}").fetchall() for table in ("history_room_span", "history_device_location")]
+    with act(db, "device_merge") as merge:
+        db.execute("UPDATE identifier_address SET device_id = 1 WHERE device_id = 3")
+        db.execute("UPDATE device SET name = 'Keys', followed = 1 WHERE id = 1")
+        db.execute("UPDATE device SET name = NULL, followed = 0, merged_into_device_id = 1 WHERE id = 3")
+    assert state(db) != before
+    assert undo(db, [merge]) == []
+    assert state(db) == before
+    assert [db.execute(f"SELECT * FROM {table}").fetchall() for table in ("history_room_span", "history_device_location")] == history
+
+
 @pytest.fixture
 def actors(db):
     """Actor 2 is the engine, and author 3 is a second person."""

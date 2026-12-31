@@ -136,14 +136,14 @@ A normal stop writes each open batch. [4.7 How much the engine writes](./04_DATA
 
 ### 6.6.1 Rules for a batch
 
-- **Before a merge or a delete of a device or an address, the engine writes the open batches.** A row that references a deleted thing would fail its whole transaction.
+- **Before a delete of a device or an address, the engine writes the open batches.** A row that references a deleted thing would fail its whole transaction. Before a merge it writes them too, because each row belongs to the device under which it was measured.
 - **The writer tries a batch that fails one more time, and then row by row.** It discards each row that fails, counts it and logs it. A batch never stops the engine.
 - **A screen that shows history reads the open batch too,** so the newest minutes are not missing.
 
 ## 6.7 The start
 
 1. The engine opens and checks the database ([8.5 The check at the start](./08_BACKUP_AND_RECOVERY.md#8.5%20The%20check%20at%20the%20start)).
-2. It loads the house, the devices, the proofs, the settings and the newest location of each device, and it creates each index.
+2. It loads the house, the devices, the proofs, the settings, and the last place and the last room of each device, and it creates each index.
 3. It puts each lifetime into the timer queue.
 4. It waits for the bridge's facts and for the first batch with a report. The first solve comes after them.
 

@@ -1374,17 +1374,22 @@ CREATE TABLE building_element_open_edge (
 -- what the device is and what a person set, with the place that a person gave it. Where the solver found the device is in
 -- `history_device_location`, up to its newest location. When a receiver heard it last is in its addresses.
 --
--- At a merge of two devices, the engine updates the rows of the one device to the other one, and then deletes the first
--- one. Part 4.5.3 of `docs/04_DATABASE.md` gives the steps.
+-- When two rows are one device, a person merges them and chooses the row that the engine keeps. The kept device gets the
+-- identifiers of the other one, and each fact and each row of a person's work that it lacks. The other row stays as a
+-- merged device: it references the kept one, and it holds nothing that a person set. Its history, its captures and its
+-- ended stays keep it, because they were measured under it. So an undo has nothing to separate. A reader of a device's
+-- history takes the rows of the device and of each one that was merged into it. Where two of them have a row at one time,
+-- the row of the kept device counts. Part 4.5.3 of `docs/04_DATABASE.md` gives the steps.
 --
 -- The engine deletes a device by its own code, because most rows that reference the device refuse the delete. It has two
 -- such acts:
 --   - The retention deletes a device that is not known (`device_known`), with its history. Its code names no table that
---     holds a person's work, so a mistake in that view gives an error, and no work is deleted.
+--     holds a person's work, so a mistake in that view gives an error, and no work is deleted. It deletes a merged device
+--     when the act of the merge is older than the limit of the acts and no row references the device any more.
 --   - A person deletes a device. The screen lists what the engine will delete, and the engine creates a copy of the
 --     database. Then the engine deletes the notification rule, the phone keys, the presence automations, the recipe, the
---     history and the line in the list of the 3D camera. It deletes the automatic calibration
---     points of the device, because they are its own measurement of a stationary beacon.
+--     history and the line in the list of the 3D camera. It deletes the automatic calibration points of the device, because
+--     they are its own measurement of a stationary beacon. It also deletes each device that was merged into this one.
 -- Each of the two refuses the device of a running stay and the tag of a robovac in use, until a person ends the stay or
 -- takes the tag off. Each one clears the device and its proof in the addresses, and keeps the addresses with their signal.
 -- The engine keeps the other calibration points with their sender. It keeps the ended stays of the device's guests and the
@@ -1398,6 +1403,9 @@ CREATE TABLE device (
     -- a robovac keeps its own type, such as `itag`, because the engine computes its strength from it.
     -- `robovac.tag_device_id` says which device is a tag. NULL: not known.
     device_type                                TEXT CONSTRAINT device_device_type_form CHECK (length(device_type) BETWEEN 1 AND 40 AND device_type NOT GLOB '*[^a-z0-9_]*'),
+    -- The device that the engine kept when a person merged the two. It is never a merged device itself: at a merge of the
+    -- kept device into a third one, the engine updates this column to the third one. NULL: the device was not merged.
+    merged_into_device_id                      INTEGER REFERENCES device (id) ON DELETE RESTRICT,
     -- ---- what the device is called
     -- The name that a person gave. NULL: a person gave none, and the screens show the name that the device sends.
     name                                       TEXT CONSTRAINT device_name_limit CHECK (length(name) BETWEEN 1 AND 48),
@@ -1458,6 +1466,9 @@ CREATE TABLE device (
     -- in the action's data that represents no device, the engine creates a device with that entity in
     -- `identifier_entity`. NULL: nobody said where the device belongs.
     expected_room_id                           INTEGER REFERENCES room (id) ON DELETE RESTRICT,
+    -- The time at which a person cleared the last room of the device. A screen then shows no last room and no last place
+    -- from before that time, and the history keeps both. NULL: nobody cleared it.
+    last_room_cleared_ms                       INTEGER,
     -- ---- the address rotation rule: a device such as a phone changes its Bluetooth address, and the engine
     -- ---- follows a known device from one address to the next. The addresses that the rule guessed are the device's
     -- ---- rows of `identifier_address_guess` with the guess_rule 'address_rotation'.
@@ -1471,6 +1482,12 @@ CREATE TABLE device (
     updated_ms                                 INTEGER NOT NULL,
     updated_by_author_id                       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     CONSTRAINT device_followed_is_not_ignored CHECK (followed = 0 OR ignored = 0),
+    CONSTRAINT device_merged_into_another_one CHECK (merged_into_device_id <> id),
+    CONSTRAINT device_merged_holds_no_choice
+        CHECK (merged_into_device_id IS NULL
+               OR (name IS NULL AND followed = 0 AND ignored = 0 AND stationary = 0 AND guest_tag = 0 AND switches_room_lights = 1
+                   AND alone_in_beacon_report = 0 AND placed_floor_id IS NULL AND rssi_at_1m_dbm IS NULL AND person_id IS NULL
+                   AND expected_room_id IS NULL AND last_room_cleared_ms IS NULL AND phone_key_notice_dismissed = 0)),
     -- The parent key of a stay that runs.
     UNIQUE (id, guest_tag),
     CONSTRAINT device_place_complete
@@ -1482,11 +1499,14 @@ CREATE TABLE device (
 ) STRICT;
 -- The devices of a person, for the person's place and for the delete of the person.
 CREATE INDEX device_by_person ON device (person_id) WHERE person_id IS NOT NULL;
+-- The devices that were merged into a device, for each reader of its history.
+CREATE INDEX device_by_kept_device ON device (merged_into_device_id) WHERE merged_into_device_id IS NOT NULL;
 
 -- The devices that a person or a rule of the engine did something about: a fact in the device's own row, or a row of
 -- another table that refuses the delete of the device. The engine keeps these devices and their history. It lists each
 -- other device by itself, and deletes it when its retention ends. When the last such fact goes, such as after an undo, the
--- device is not known any more. A test holds the list to the foreign keys.
+-- device is not known any more. A device into which another one was merged is known. The merged one is not, and no screen
+-- lists it. A test holds the list to the foreign keys.
 CREATE VIEW device_known AS
 SELECT id FROM device
 WHERE name IS NOT NULL OR followed = 1 OR ignored = 1 OR stationary = 1 OR guest_tag = 1 OR switches_room_lights = 0
@@ -1496,7 +1516,8 @@ WHERE name IS NOT NULL OR followed = 1 OR ignored = 1 OR stationary = 1 OR guest
              UNION ALL SELECT device_id FROM presence_automation
              UNION ALL SELECT device_id FROM house3d_recipe UNION ALL SELECT device_id FROM house3d_director_subject
              UNION ALL SELECT device_id FROM client_locate_device UNION ALL SELECT tag_device_id FROM robovac
-             UNION ALL SELECT device_id FROM guest_stay WHERE end_ms IS NULL);
+             UNION ALL SELECT device_id FROM guest_stay WHERE end_ms IS NULL
+             UNION ALL SELECT merged_into_device_id FROM device WHERE merged_into_device_id IS NOT NULL);
 
 -- The rule for the notifications of a device: when a message goes to a person because the device moved, and where it goes. A
 -- device with no row sends none. While a guest has the device in a running stay, this rule is quiet, and the stay has its
@@ -1784,7 +1805,8 @@ CREATE TABLE identifier_eddystone (
 CREATE INDEX identifier_eddystone_by_device ON identifier_eddystone (device_id);
 
 -- A phone key (the Bluetooth Identity Resolving Key). One key is one device, and a device can have several keys after a
--- merge of two devices.
+-- merge of two devices. No act records a key. So the undo of a merge leaves the key with the kept device, the screen says
+-- so, and a person assigns the key again.
 CREATE TABLE identifier_phone_key (
     -- The key of the row.
     id                            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -2968,7 +2990,8 @@ CREATE TABLE calibration_radio_model (
 --   history_device_location       a setting, 30 days at first        The newest location of each device, until a person
 --                                                                    deletes the device. The answers in each standstill of a
 --                                                                    robovac for 24 months, for the device of its address.
---   history_room_span             the limit of the locations         Nothing.
+--   history_room_span             the limit of the locations         The newest span with a room of each device, until a
+--                                                                    person deletes the device.
 --   history_heard_span            a setting, 14 days at first        Nothing. CASCADE deletes its receivers.
 --   identifier_address with no    a setting, 1 day at first          An address with a row in `history_heard_span`, in
 --   device and no guess                                              `robovac_outing` or in `robovac_standstill`: RESTRICT.
@@ -2976,6 +2999,8 @@ CREATE TABLE calibration_radio_model (
 --   device or a guess                                                proof 'first', 'person' or 'public', and an address
 --                                                                    that a row of the line above references.
 --   device not in `device_known`  the limit of the strangers         Nothing. A capture keeps its own rows.
+--   device that was merged        the limit of the acts              A device that the history, a capture or a stay
+--                                                                  references. The engine keeps no newest row for it.
 --   guest_stay that ended         a setting                          Nothing.
 --   config_act                    a setting, 365 days at first       Nothing. CASCADE deletes its changes.
 --   floorplan_image that no       at once                            An image that a value in the history references.
@@ -2998,7 +3023,7 @@ CREATE TABLE calibration_radio_model (
 -- that can lose something. The copy holds the set-up of the house with its history, and the results of the calibration. A
 -- backup of Home Assistant holds the whole file. The copy has no rows of these tables, and no other place lists them:
 --   - each table of this part and each table whose name starts with `capture_`, for their size. Of
---     `history_device_location`, the copy has the newest row of each device, which says where the device was last
+--     `history_device_location`, and of `history_room_span` the copy has the row that says where each device was last
 --   - each table whose name starts with `guest_stay`, because no restore may create the name of a guest again that a person
 --     deleted
 -- At a restore of such a copy, the engine copies the rows of these tables from the file that it replaces, where it can read
@@ -3007,8 +3032,7 @@ CREATE TABLE calibration_radio_model (
 -- and it copies an ended stay of such a device with no device.
 
 -- One signal level that one receiver measured for one address. The address is what the receiver heard, and
--- `identifier_address` gives its device. So a merge or a split of two devices updates the address rows of one device, and
--- no row here.
+-- `identifier_address` gives its device. So a merge of two devices, and its undo, update the address rows and no row here.
 --
 -- The key is the address, the time and the receiver, and the table stores its rows in the order of that key. So the rows of
 -- one address lie together in the order of time, and the table needs no second index. The engine collects new rows in
@@ -3051,16 +3075,14 @@ CREATE TABLE history_rssi_report (
 --     is in `history_room_span`. For a stationary beacon, the row shows the error of the solver, and the history has no
 --     span, because the device is in the room of its place.
 --   - one row for each solve, for the tag of a robovac in an outing and in a standstill on the dock.
--- At a merge of two devices, the engine updates the rows of the one device to the kept one. Where both have a row at one
--- time, it keeps the row of the kept device and deletes the other one.
 --
 -- The other kinds of place are elsewhere. The place that a person gave a device is in `device`, and no solve updates it. A
 -- robovac's own place is in `robovac_outing_track` and `robovac_standstill`. A capture has its own answers in
 -- `capture_device_location`.
 --
--- The newest row of a device says where it was last, and the Lost and Found screen and the tracker's last room read it. The
--- retention keeps that row, however old it is, so no other table holds a last place. The engine deletes it with the device,
--- or when a person tells it to forget where the device was.
+-- The newest row of a device says at which place it was last, and its newest span with a room says in which room
+-- (`history_room_span`). The Lost and Found screen reads both, and the tracker reads the last room. The retention keeps the
+-- two, however old they are, so no other table holds a last place or a last room.
 --
 -- A device that is away has no row: the end of its rows says when it left. The engine creates no row where the solver gave
 -- no floor, no room and no place. It collects new rows in memory and creates many in one transaction, as it does for
@@ -3072,8 +3094,8 @@ CREATE TABLE history_device_location (
     solved_ms                INTEGER NOT NULL,
     -- The floor of the place. NULL: the solver gave no floor.
     floor_id                 INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
-    -- The room of the device at that time, after the solver's delay rule for a change of room. So it can differ from the
-    -- room that holds the place, for as long as the delay lasts. NULL: the solver gave no room.
+    -- The room of this one answer, before the solver's delay rule for a change of room. The room that each screen showed at
+    -- that time is in `history_room_span` alone. NULL: the solver gave no room.
     room_id                  INTEGER REFERENCES room (id) ON DELETE RESTRICT,
     -- The x of the place in the house. NULL in the x, the y and the z: the solver gave no place.
     x_m                      REAL,
@@ -3112,7 +3134,7 @@ CREATE TABLE history_device_location (
 -- the next span that starts with an arrival.
 --
 -- The table answers each question about where a device was and for how long: the log of the changes, the time in each room,
--- the arrivals and the departures. A guest's stay has rows of its own (`guest_stay_room`).
+-- the arrivals, the departures and the last room. A guest's stay has rows of its own (`guest_stay_room`).
 --
 -- The engine learns from the history, and what it learned is in its memory alone:
 --   - how strongly each receiver hears a device in each room against the other receivers, and how much weaker a receiver on
@@ -3124,8 +3146,8 @@ CREATE TABLE history_device_location (
 -- a bounce: the solver mixes the two rooms up. Where no room has an outline, the usual moves also say which rooms lie
 -- beside each other. Both read only what is after the time in the setting 'learning_start_ms'.
 --
--- A device has one span at a time. So at a merge of two devices, the engine keeps the spans of the kept device. It cuts
--- each span of the other device to the time in which the kept one has none, and then updates its device.
+-- A device has one span at a time. A device and one that was merged into it can have two, because a receiver heard both. A
+-- reader of the two then takes the span of the kept device, and of the other one the times in which the kept one has none.
 CREATE TABLE history_room_span (
     -- The device.
     device_id            INTEGER NOT NULL REFERENCES device (id) ON DELETE RESTRICT,
@@ -3139,7 +3161,7 @@ CREATE TABLE history_room_span (
     -- Why the span starts. 'arrival': the device arrived at the house. 'room_change': it was in the room of the span
     -- before. 'engine_start': the engine stood still between the span before and this one, and the device was in the house
     -- at the engine's stop and again at its first solves. The time between the two is no departure, and it counts for no
-    -- room.
+    -- room. The upgrade gives this word to the last room of a device whose arrival the old file does not hold.
     start_reason         TEXT NOT NULL CONSTRAINT history_room_span_start_reason_words CHECK (start_reason IN ('arrival', 'room_change', 'engine_start')),
     created_ms           INTEGER NOT NULL,
     created_by_author_id INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
@@ -3252,8 +3274,8 @@ CREATE TABLE capture_device (
     id                   INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The capture.
     capture_session_id   INTEGER NOT NULL REFERENCES capture_session (id) ON DELETE CASCADE,
-    -- The device in the house today. At a merge of two devices, the engine updates it to the kept device, so two rows of
-    -- one capture can have one device. NULL: the device was deleted, and the capture keeps its recording.
+    -- The device in the house. A merge changes nothing here: the device of the row then references the kept one. NULL: the
+    -- device was deleted, and the capture keeps its recording.
     device_id            INTEGER REFERENCES device (id) ON DELETE SET NULL,
     -- The name of the device at the start of the capture, as `device.name` or the device itself gave it. It is never the
     -- name of a guest, because a capture outlives the stay. NULL: it had none.

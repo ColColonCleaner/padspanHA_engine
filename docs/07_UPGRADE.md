@@ -169,6 +169,7 @@ The pre-engine version keeps one store for each robovac, and its records of the 
 ## 7.9 History
 
 - Two changes of room that follow each other become one span.
+- **The last room of a device,** which the old store holds beside the log, becomes the end of its newest span. Where the log has no span in that room, the upgrade creates one with an equal start and end, and it counts as no arrival. The last place goes into `history_device_location`.
 - A record of the past can name a room that no longer exists. 7.5.1 says what the upgrade creates for it.
 - **The upgrade keeps the whole report of a guest's stay.** The pre-engine version kept sums and counts, and not each time in a room. So `guest_stay_earlier_total` and `guest_stay_earlier_total_room` hold the first arrival, the last departure, the two counts and the time in each room. The report adds them to the new rows, also for a stay that runs at the upgrade. An old visit to a room that is off limits becomes a row of half a minute. The upgrade creates a retired room for one that the home no longer has, so the report keeps its name.
 
