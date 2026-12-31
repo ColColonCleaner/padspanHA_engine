@@ -119,7 +119,7 @@ The bridge starts it with Home Assistant's own Python and a short environment. I
 
 One SQLite file holds everything, also the images of the floorplans. Each place is stored in metres in one frame of the house. A report names an address, and the address names its device, so the engine can learn later whose it was. The history is in rows, and the guests, the robovacs and the statistics read them ([4.4 The tables](./docs/04_DATABASE.md#4.4%20The%20tables)). One thread writes, in batches, because an SD card wears out ([4.7 How much the engine writes](./docs/04_DATABASE.md#4.7%20How%20much%20the%20engine%20writes)). [5. The rules for SQLite](./docs/05_SQLITE_RULES.md) hold for each statement.
 
-The engine makes a snapshot one time each day and before a risky act. It checks the file at each start, and it goes back to the newest good snapshot by itself ([8.5 The check at the start](./docs/08_BACKUP_AND_RECOVERY.md#8.5%20The%20check%20at%20the%20start)). A backup of Home Assistant holds a whole copy while the engine goes on ([8.3 The backup of Home Assistant](./docs/08_BACKUP_AND_RECOVERY.md#8.3%20The%20backup%20of%20Home%20Assistant)).
+The engine creates a snapshot one time each day and before a risky act. It checks the file at each start, and it restores the newest good snapshot by itself ([8.5 The check at the start](./docs/08_BACKUP_AND_RECOVERY.md#8.5%20The%20check%20at%20the%20start)). A backup of Home Assistant holds a whole copy while the engine goes on ([8.3 The backup of Home Assistant](./docs/08_BACKUP_AND_RECOVERY.md#8.3%20The%20backup%20of%20Home%20Assistant)).
 
 ### 5.5 The bridge
 
@@ -160,7 +160,7 @@ The cleanup of the pre-engine version, the list of its functions, the decisions 
 6. The upgrade from the pre-engine version, for each of its stores, with made-up files ([7. The upgrade](./docs/07_UPGRADE.md)).
 7. The record of the finished features: a file that names, for each function and each of its limits, the test that proves it. A check fails when that test does not exist.
 
-**The gate:** the owner accepted the schema. Each record of a made-up home and of a private copy of a real one is a row or is on the list of what was left out. A stop in the middle of an upgrade or of a write leaves a whole file. Ten restarts change nothing. The engine imports no `homeassistant`.
+**The gate:** the owner accepted the schema. Each record of a made-up home and of a private copy of a real one is a row or is on the list of what the upgrade omitted. A stop in the middle of an upgrade or of a write leaves a whole file. Ten restarts change nothing. The engine imports no `homeassistant`.
 
 ### 7.3 Phase 2, the engine
 
@@ -168,7 +168,7 @@ In this order, because each step stands on the one before it:
 
 1. The live state with its events, its timers and its change sets.
 2. The feed: the batches, the lists of the receivers, ESPresense and Tasmota.
-3. The identity of a device: proofs, guesses, and the join and the split.
+3. The identity of a device: proofs, guesses, and the merge and the split.
 4. The house: floors, rooms, barriers, subzones, and floorplans with their scale.
 5. The solver: levels, room, floor, place, the vote and the reason.
 6. The calibration, the models, their test on unseen places, and the learning.

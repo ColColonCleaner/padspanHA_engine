@@ -135,7 +135,7 @@ A phone's key, the licence key, the sign-in data of a robovac, and the token of 
 - **One act, one time.** A thing that happens each day, such as the morning message, is marked as done before it goes out. A restart then never does it two times.
 - **No state is no `off`.** `unavailable` and `unknown` never end an alarm, never mean `dry` and never mean `closed`.
 - **A setting that the bridge takes over on another device** is kept with its old value, and the bridge gives it back at the end. The sync of a WLED light is such a setting.
-- **What the bridge makes in Home Assistant** is on a list: a script, a helper, an entry of Private BLE Device. The list is there to remove each one.
+- **What the bridge creates in Home Assistant** is on a list: a script, a helper, an entry of Private BLE Device. With the list, the bridge can delete each one.
 
 ### 9.5.2 Lights
 
@@ -298,6 +298,6 @@ What a person set up is in the database of the engine ([4.4.3 Home Assistant's e
 | The power of the house while everyone was out, for 14 days | The standby power comes from it | No |
 | The reads of an AI in each month, with the estimate of their cost | One notification for each month | No |
 | A notice that went out or that a person closed, such as the one about copies of a file | It comes one time | No |
-| What the bridge made in Home Assistant for itself | It can remove each part | Yes |
+| What the bridge created in Home Assistant for itself | It can delete each part | Yes |
 
 A store that names an entity follows its new id by itself, because the bridge hears of it first.

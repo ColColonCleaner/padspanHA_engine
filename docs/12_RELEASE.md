@@ -36,7 +36,7 @@ A new default reaches a home only where nobody chose a value. The engine writes 
 
 ## 12.3 A fresh install
 
-The engine makes an empty database. The screen shows the sample house until the first receiver is heard. `Enhanced security` is on.
+The engine creates an empty database. The screen shows the sample house until the first receiver is heard. `Enhanced security` is on.
 
 ## 12.4 What is not proven
 

@@ -41,19 +41,19 @@ A thing that ends at a time has an entry in a queue: a report that gets too old,
 
 ### 6.2.6 A solve works on one input that nothing changes
 
-The engine makes the input at the solve's start in one step with no `await`. An event that arrives in the middle of the solve changes the live state, and the next solve sees it.
+The engine creates the input at the solve's start in one step with no `await`. An event that arrives in the middle of the solve changes the live state, and the next solve sees it.
 
 - **The reports and the device records** are copied into the input, because they change all the time.
-- **The house, the calibration, what the solver learned, the settings and the facts from Home Assistant** change seldom. Each one is an object that nobody changes after it is made. A change makes a new object and puts it in the old one's place. So the input holds a reference to each, and it needs no copy.
-- **The solve changes nothing outside itself.** It gives back its result: the places, the new state of its filters, and what it learned. The loop then puts each of them into the live state.
+- **The house, the calibration, what the solver learned, the settings and the facts from Home Assistant** change seldom. Each one is an object that nobody changes after its creation. A change creates a new object and puts it in the old one's place. So the input holds a reference to each, and it needs no copy.
+- **The solve changes nothing outside itself.** It returns its result: the places, the new state of its filters, and what it learned. The loop then puts each of them into the live state.
 
 So a solve gives the same result on the loop, on a thread and in a test.
 
-### 6.2.7 Each part can be made again
+### 6.2.7 The engine can compute each part again
 
-Each part has one function that makes it from its inputs. The start calls it, and so does a change of a setting that the part reads.
+Each part has one function that computes it from its inputs. The start calls it, and so does a change of a setting that the part reads.
 
-**A delete makes each part new that read a deleted row.** SQLite tells the engine nothing of a row that goes along by a link, such as what the solver learned of a room. So a table in the repository says which part reads which database table. A test reads from the schema which rows go along with each delete. It fails where the delete's function leaves out a part that reads one of them ([4.5.4 What a delete takes along](./04_DATABASE.md#4.5.4%20What%20a%20delete%20takes%20along)).
+**After a delete, the engine computes each part again that read a deleted row.** SQLite tells the engine nothing of a row that a foreign key deletes, such as what the solver learned of a room. So a table in the repository says which part reads which database table. A test reads from the schema which rows each delete also deletes. It fails where the delete's function forgets a part that reads one of them ([4.5.4 What a delete also deletes](./04_DATABASE.md#4.5.4%20What%20a%20delete%20also%20deletes)).
 
 ### 6.2.8 A rule counts time
 
@@ -113,7 +113,7 @@ Presence and lost things follow these events with no screen open. A thing that g
 ## 6.5 One second of the engine
 
 1. Events change their records and fill the change sets.
-2. At the solve's start, the guesses take their step, and the engine makes the input.
+2. At the solve's start, the guesses take their step, and the engine creates the input.
 3. The solver works on the input.
 4. The loop puts the result into the live state in one step.
 5. At the end of its window, each stream sends what changed.
@@ -125,8 +125,8 @@ The solve looks at each device each time, also at a silent one, because its answ
 
 | What | When | What a stop of the process loses |
 |---|---|---|
-| Each thing that a person made | At its command, before the answer | Nothing |
-| The end of a stay, a change of room, an alert that went out | When it happens | Nothing |
+| Each thing that a person creates, updates or deletes | At its command, before the answer | Nothing |
+| The end of a stay, a change of room, an alert that the engine sent | When it happens | Nothing |
 | A new address or device | With the next batch, or at once when a command names it | It is heard again |
 | The current place of each device | Each 10s, as a proposal | 10s |
 | The history of places and reports | Each 300s, as a proposal | 300s of history |
@@ -137,14 +137,14 @@ A normal stop writes each open batch. [4.7 How much the engine writes](./04_DATA
 
 ### 6.6.1 Rules for a batch
 
-- **A join or a delete of a device or an address writes the open batches first.** A row for a thing that is gone would fail its whole transaction.
-- **A batch that fails goes again one time, and then row by row.** The writer drops each row that fails, counts it and logs it. A batch never stops the engine.
+- **Before a merge or a delete of a device or an address, the engine writes the open batches.** A row that references a deleted thing would fail its whole transaction.
+- **The writer tries a batch that fails one more time, and then row by row.** It discards each row that fails, counts it and logs it. A batch never stops the engine.
 - **A screen that shows history reads the open batch too,** so the newest minutes are not missing.
 
 ## 6.7 The start
 
 1. The engine opens and checks the database ([8.5 The check at the start](./08_BACKUP_AND_RECOVERY.md#8.5%20The%20check%20at%20the%20start)).
-2. It loads the house, the devices, the proofs, the settings and the last place of each device, and it makes each index.
+2. It loads the house, the devices, the proofs, the settings and the last place of each device, and it creates each index.
 3. It puts each lifetime into the timer queue.
 4. It waits for the bridge's facts and for the first batch with a report. The first solve comes after them.
 
@@ -157,7 +157,7 @@ Three things must not happen at a start:
 ## 6.8 The tests
 
 - **Each part has a test of its events,** with a clock that the test sets.
-- **The function of 6.2.7 has a test against the events:** a part that events built equals the part that the function makes.
+- **The function of 6.2.7 has a test against the events:** a part that events built equals the part that the function computes.
 - **A solve has a test on two paths:** on the loop and on a thread, with events in the middle. Both give the same result.
 - **A load test holds 80,000 addresses,** because a real home had that many. It measures the memory and the time of one solve.
 
@@ -168,5 +168,5 @@ Three things must not happen at a start:
 | The lifetime of a device that nobody identified | It starts at the last report | It starts when the last address leaves the memory, which can be hours later |
 | The bridge sends nothing at all, not even an empty batch | The ages of the reports stand still, and the screen says that the bridge is silent | The ages go on by the engine's clock, and each device goes away |
 | Two commands that change stored data at one time | One lock, so the second one waits for the first | The live state changes first, and a failed write is repaired afterwards |
-| A restore of a database | The engine starts again, so one path makes the live state | Each part is made again in the running engine |
+| A restore of a database | The engine starts again, so one path creates the live state | The running engine computes each part again |
 | The times between two writes, and what a power loss may take | The values in 6.6 | [4.10 Choices of the design](./04_DATABASE.md#4.10%20Choices%20of%20the%20design) |

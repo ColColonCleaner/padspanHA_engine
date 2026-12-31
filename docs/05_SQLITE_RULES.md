@@ -33,7 +33,7 @@ The source is SQLite's [release history](https://www.sqlite.org/changes.html), a
 ### 5.2.1 Keys
 
 - **Each table is `STRICT`.** SQLite then refuses a value of a wrong type. One column has the type `ANY`, the value of a setting.
-- **A thing that other rows name has `id INTEGER PRIMARY KEY AUTOINCREMENT`.** Each link has one form then, and an id never comes back ([4.5.1 An id never comes back](./04_DATABASE.md#4.5.1%20An%20id%20never%20comes%20back)).
+- **A thing that other rows reference has `id INTEGER PRIMARY KEY AUTOINCREMENT`.** Each foreign key has one form then, and SQLite gives each id one time ([4.5.1 SQLite gives each id one time](./04_DATABASE.md#4.5.1%20SQLite%20gives%20each%20id%20one%20time)).
 - **A small table with a key of several columns is `WITHOUT ROWID`.** The option changes only how SQLite stores the rows. So the meaning gives the key, and never the option.
 - **The key of a history table has the thing first and the time second.** The time first writes fewer pages, but the delete of one address then reads the whole table. So the size of the batch bounds the writes, and not the key.
 
@@ -44,7 +44,7 @@ The source is SQLite's [release history](https://www.sqlite.org/changes.html), a
 | A time | An `INTEGER` in Unix milliseconds, in UTC, and the column ends with `_ms`. No column holds a time as text |
 | A length or a level | A `REAL` in metres or in dBm. No key and no join uses one |
 | A word from a fixed list | Text with a `CHECK` that names each word |
-| A value that is always read and written whole | One JSON text with a `json_valid` rule |
+| A value that the engine always reads and updates whole | One JSON text with a `json_valid` rule |
 
 A list of rows, a stored total, a shortened name and a code number in place of a word are not allowed for speed alone.
 
@@ -55,16 +55,16 @@ A list of rows, a stored total, a shortened name and a code number in place of a
 - **A `CHECK` that can change has a name.** Later versions drop it by its name, and an error names it.
 - **SQLite tests a `UNIQUE` after each row, and not at the end of the statement.** So the position in a list has none. Two rows can hold one number, and the smaller key is then first.
 
-### 5.2.4 Links
+### 5.2.4 Foreign keys
 
-- **Each link names what it does at a delete.** **`CASCADE`** is for a part of a thing that only a person deletes, and for a result that the engine makes again. **`SET NULL`** is for a row that stays true without the link. **`RESTRICT`** is for each other row, so the engine's code decides what goes ([4.5.4 What a delete takes along](./04_DATABASE.md#4.5.4%20What%20a%20delete%20takes%20along)).
-- **`SET NULL` can change what a history row says,** such as from `in a room that is gone` to `in no room`. So each link from the history to a room, a floor or a receiver is `RESTRICT`, and the engine retires such a row ([4.4.1 The house](./04_DATABASE.md#4.4.1%20The%20house)).
-- **A link of several columns needs a rule that all of them are NULL or none.** SQLite skips the test when one of them is NULL ([the page on foreign keys](https://www.sqlite.org/foreignkeys.html)).
-- **The columns of a link have an index where a delete searches a large table.** A small table has none. The index is a partial one where most rows hold NULL.
+- **Each foreign key says what it does at a delete.** **`CASCADE`** is for a part of a thing that only a person deletes, and for a result that the engine computes again. **`SET NULL`** is for a row that is true without the reference. **`RESTRICT`** is for each other row, so the engine's code decides what it deletes ([4.5.4 What a delete also deletes](./04_DATABASE.md#4.5.4%20What%20a%20delete%20also%20deletes)).
+- **`SET NULL` can change what a history row says,** such as from `in a deleted room` to `in no room`. So each foreign key from the history to a room, a floor or a receiver is `RESTRICT`, and the engine retires such a row ([4.4.1 The house](./04_DATABASE.md#4.4.1%20The%20house)).
+- **A foreign key of several columns needs a rule that all of them are NULL or none.** SQLite skips the test when one of them is NULL ([the page on foreign keys](https://www.sqlite.org/foreignkeys.html)).
+- **The columns of a foreign key have an index where a delete searches a large table.** A small table has none. The index is a partial one where most rows hold NULL.
 
 ### 5.2.5 Indexes
 
-- Each index names the query, the retention or the link that it serves.
+- Each index has a comment with the query, the retention or the foreign key that it serves.
 - The columns with an equal test come first, and the column with a range comes last.
 - No index repeats the first columns of another one, unless it is a `UNIQUE` that holds a rule.
 - No index stands on a column with two or three values. A partial index serves the rare value.
@@ -72,7 +72,7 @@ A list of rows, a stored total, a shortened name and a code number in place of a
 
 ### 5.2.6 Triggers
 
-A trigger is work that a reader of the table does not see. So it does only what no `CHECK`, `UNIQUE` or link can state. It never deletes a person's work or changes it, because that is a step of the engine's code. It is an `AFTER` trigger. A table has one trigger at most for its delete, because SQLite gives several ones no order. The text of an error is one fixed string that names the rule.
+A trigger is work that a reader of the table does not see. So it does only what no `CHECK`, `UNIQUE` or foreign key can state. It never deletes or updates a person's work, because that is a step of the engine's code. It is an `AFTER` trigger. A table has one trigger at most for its delete, because SQLite gives several ones no order. The text of an error is one fixed string that names the rule.
 
 ## 5.3 The connections
 
@@ -84,7 +84,7 @@ At the stop, the readers close first and the writer last, because the last close
 
 ### 5.3.2 The settings of each connection
 
-One function opens each connection, sets each value and reads it back. SQLite ignores an unknown pragma with no error, so only the value that comes back proves the setting.
+One function opens each connection, sets each value and reads it again. SQLite ignores an unknown pragma with no error, so only that second read proves the setting.
 
 | Setting | Value | Why |
 |---|---|---|
@@ -118,15 +118,15 @@ The file lies on a disk of the same machine. The write-ahead log does not work o
 
 ### 5.4.2 Writes
 
-- The history goes in batches, and each batch is one transaction. The time between two batches decides how much the disk writes ([4.7 How much the engine writes](./04_DATABASE.md#4.7%20How%20much%20the%20engine%20writes)).
-- **No code uses `INSERT OR REPLACE`.** It deletes the old row, so each part of that row goes with it. `INSERT ... ON CONFLICT DO UPDATE` changes the row in place.
+- The engine creates the rows of the history in batches, and each batch is one transaction. The time between two batches decides how much the disk writes ([4.7 How much the engine writes](./04_DATABASE.md#4.7%20How%20much%20the%20engine%20writes)).
+- **No code uses `INSERT OR REPLACE`.** It deletes the old row, and the foreign keys then delete each part of it. `INSERT ... ON CONFLICT DO UPDATE` updates the row in place.
 - A list gets a new order in one `UPDATE`.
 
 ### 5.4.3 Reads
 
 - **A reader finishes each cursor before it does other work.** A checkpoint cannot pass a reader that is open, and the log then grows without a limit.
 - **A long result comes in pages,** each one as a short read.
-- **A page of history takes its limit first and joins the names after it.** Another project measured 3.9s before that change and 5ms after it ([knx-telegram-store](https://github.com/XKNX/knx-telegram-store/blob/v0.16.0/docs/design_and_implementation.md)).
+- **A page of history applies its limit first, and gets the names after it.** Another project measured 3.9s before that change and 5ms after it ([knx-telegram-store](https://github.com/XKNX/knx-telegram-store/blob/v0.16.0/docs/design_and_implementation.md)).
 - **No code changes a table while the same connection still reads it.** The result is undefined.
 
 ### 5.4.4 Old rows
@@ -150,7 +150,7 @@ A copy of the live file comes from SQLite itself, by its backup function in one 
 ### 5.6.1 The order of each step
 
 1. The engine reads `application_id` and `user_version`. It refuses a file with another id, or with a higher number than its own.
-2. It tests the free space, makes a copy of the file and checks the copy.
+2. It tests the free space, creates a copy of the file and checks the copy.
 3. It runs one step for each version. A step is one transaction, and it sets the new `user_version` inside it. A `ROLLBACK` takes the number back too (measured).
 4. It runs the checks of 5.5.
 
@@ -161,21 +161,21 @@ A new column comes first, and a later step fills it in small parts that can go o
 | Change | From version |
 |---|---|
 | Rename a table or a column, or add a column | Each one that the engine meets |
-| Drop a column that no key, link, index, rule or trigger names | Each one that the engine meets |
+| Drop a column that no key, foreign key, index, rule or trigger names | Each one that the engine meets |
 | Add or drop a named `CHECK` or a `NOT NULL` | 3.53.0 |
 
 Each other change copies the table, by the steps of [SQLite's page on ALTER TABLE](https://www.sqlite.org/lang_altertable.html).
 
 ### 5.6.3 A copy of a table
 
-SQLite's own steps are not enough for this schema. A run of them on each table showed two more needs: a trigger of another table that names the table stops the rename, and a deleted id comes back after the copy (measured). So the steps are these:
+SQLite's own steps are not enough for this schema. A run of them on each table showed two more needs: a trigger of another table that names the table stops the rename, and SQLite gives a deleted id again after the copy (measured). So the steps are these:
 
-1. Set `foreign_keys` to `OFF` before the `BEGIN`, and read the value back. Inside a transaction the pragma does nothing, and the drop of the table then deletes each row that hangs on it. `foreign_key_check` finds no fault afterwards (measured).
+1. Set `foreign_keys` to `OFF` before the `BEGIN`, and read the value again. Inside a transaction the pragma does nothing, and the drop of the table then deletes each row that references it. `foreign_key_check` finds no fault afterwards (measured).
 2. Start the transaction. Save the text of the table's indexes, the text of each trigger in the schema, and the table's row in `sqlite_sequence`. Drop each trigger.
-3. Make the new table under a new name, and copy the rows.
-4. Drop the old table, and rename the new one. Never rename the old one first, because each link to it then follows the rename.
-5. Write the counter back, and make each index and each trigger again.
-6. Run `foreign_key_check`, and compare the number of rows of each table that links to it with the number before.
+3. Create the new table under a new name, and copy the rows.
+4. Drop the old table, and rename the new one. Never rename the old one first, because each foreign key to it then follows the rename.
+5. Update the counter to the saved value, and create each index and each trigger again.
+6. Run `foreign_key_check`, and compare the number of rows of each table that references it with the number before.
 7. Set `user_version`, commit, and set `foreign_keys` to `ON`.
 
 ### 5.6.4 The tests of a step
@@ -198,8 +198,8 @@ A restore can bring a file that another machine wrote or that somebody changed. 
 |---|---|
 | `tests/engine/test_schema_rules.py` | Each named rule refuses a wrong row and takes a right one |
 | `tests/engine/test_schema_behaviour.py` | What each trigger does, and what refuses a delete |
-| `tests/engine/test_schema_deletes.py` | The whole list of what a delete takes along or empties. A new link of this kind fails it until somebody judged the link |
-| `tests/engine/test_schema_history.py` | Each table is in one of the three lists of the history, and an undo gives back each value as it was |
-| `tools/schema/check_forms.py` | The form of each table and column: the names, the units, the comments and the rules of 5.2 |
+| `tests/engine/test_schema_deletes.py` | The whole list of what a delete also deletes or clears. A new foreign key of this kind fails it until somebody judged it |
+| `tests/engine/test_schema_history.py` | Each table is in one of the three lists of the history, and an undo gives each value from before |
+| `tools/schema/check_forms.py` | The form of each table and column: the names, the units, the comments, the verbs and the rules of 5.2 |
 
 A change of the script changes its tests in the same commit.

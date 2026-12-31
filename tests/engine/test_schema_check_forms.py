@@ -43,7 +43,8 @@ def _with(column: str) -> str:
         "'bag'))\n", "'bag')),\n    CONSTRAINT tag_place CHECK ((x_m IS NULL) = (y_m IS NULL))\n"), id="one of two columns that are NULL together says it"),
     pytest.param(_with("-- ---- the place. NULL: none.\n    -- The x.\n    x_m REAL,\n    -- The y.\n    y_m REAL,"), id="the group's heading says it"),
     pytest.param(_with("-- The room.\n    room TEXT,").replace("says when.", "says when. NULL in a column: not known."), id="the table's comment says it"),
-    pytest.param(_with("-- Whose. It is no foreign key: another system owns it.\n    person_id INTEGER NOT NULL,"), id="a number with a reason for no link"),
+    pytest.param(_with("-- Whose. It is no foreign key: another system owns it.\n    person_id INTEGER NOT NULL,"), id="a number with a reason for no foreign key"),
+    pytest.param(_with("-- The maker. NULL: not known.\n    make TEXT,"), id="the make of a device is no old word"),
     pytest.param(SOUND + "\n-- The words. A row is long, so the table keeps its rowid.\nCREATE TABLE word (\n    -- The word.\n    word TEXT PRIMARY KEY\n) STRICT;\n",
                  id="a table with a reason for its rowid"),
 ])
@@ -61,7 +62,7 @@ def test_a_script_that_keeps_each_form_has_no_finding(script) -> None:
     (_with("-- How full.\n    charge_percent REAL NOT NULL CHECK (charge_percent BETWEEN 0 AND 100),"), "a percentage in place of a fraction: tag.charge_percent"),
     (_with("-- When.\n    lost_ms TEXT NOT NULL,"), "a time that is no INTEGER: tag.lost_ms"),
     (_with("-- How far.\n    distance_m INTEGER NOT NULL,"), "a unit that is no REAL: tag.distance_m"),
-    (_with("-- Whose.\n    person_id INTEGER NOT NULL,"), "a number that names a row with no link: tag.person_id"),
+    (_with("-- Whose.\n    person_id INTEGER NOT NULL,"), "a number that references a row with no foreign key: tag.person_id"),
     (SOUND.replace(" CHECK (tag_type IN ('key', 'bag'))", ""), "a type with no rule: tag.tag_type"),
     (SOUND.replace("    id INTEGER PRIMARY KEY AUTOINCREMENT,", "    id INTEGER PRIMARY KEY,"), "an id with no AUTOINCREMENT: tag"),
     (SOUND + "CREATE TABLE word (\n    -- The word.\n    word TEXT PRIMARY KEY\n) STRICT;\n", "a key of another kind and no WITHOUT ROWID: word"),
@@ -71,6 +72,9 @@ def test_a_script_that_keeps_each_form_has_no_finding(script) -> None:
      "no comment: tag.room"),
     (SOUND.replace("`heard_ms`", "`seen_ms`"), "a name in a comment that does not exist: line 1: seen_ms"),
     (SOUND.replace("says when.", "says when." + " x" * 60), "a long comment line: line 1"),
+    (_with("-- When the engine made the row.\n    created_ms INTEGER NOT NULL,"), "an old word in a comment: line 7: made"),
+    (SOUND.replace("says when.", "says when. A person can remove a tag."), "an old word in a comment: line 1: remove"),
+    (_with("-- When the engine created the row.\n    made_ms INTEGER NOT NULL,"), "an old word in a name: made_ms"),
 ])
 def test_each_form_that_a_script_leaves_is_one_finding(script, finding) -> None:
     assert check.findings(script) == [finding]

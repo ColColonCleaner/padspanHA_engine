@@ -18,10 +18,12 @@ forms are:
     a REAL from 0 to 1 for each share, in a column that ends in `_fraction`, and no column with a percentage. A place on
     an image has no rule, because its heading says what it is
     an INTEGER of milliseconds for each time, and a REAL for each length and each signal strength
-    a foreign key for each number that names a row, or a comment that says why there is none
+    a foreign key for each number that references a row, or a comment that says why there is none
     AUTOINCREMENT for each `id`, and WITHOUT ROWID for each table with another key, or a comment that says why the
     table keeps its rowid
     a comment names only a table, a column or a word that exists, and it fits in 125 characters
+    one verb for one operation on a row, from the list in the script's head. Neither a comment nor a name has one of the
+    words that the list replaces
 """
 from __future__ import annotations
 
@@ -32,6 +34,8 @@ from pathlib import Path
 
 SCHEMA = Path(__file__).resolve().parents[2] / "custom_components" / "padspan_ha" / "engine" / "storage" / "schema.sql"
 COMMENT_WIDTH = 125
+# The words that the verbs in the script's head replace: create, delete, reference and drop.
+OLD_WORDS = "made|gone|links?|linked|removes|removed|(?<!to )remove"      # "to remove" is in the list, where it explains two verbs
 # What the rule of a column with one of these endings holds.
 RULED_ENDINGS = {"_count": "CHECK", "_fraction": "BETWEEN 0", "_colour": "GLOB '#"}
 TABLES = "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
@@ -54,7 +58,7 @@ def _column_findings(db: sqlite3.Connection, table: str, above: str, body: str) 
     found: list[str] = []
     # name, type, NOT NULL, default, place in the key, hidden: a generated column has a value above 0 in the last one
     info = {row[1]: row for row in db.execute(f"PRAGMA table_xinfo({table})")}
-    linked = {row[3] for row in db.execute(f"PRAGMA foreign_key_list({table})")}
+    references = {row[3] for row in db.execute(f"PRAGMA foreign_key_list({table})")}
     lines = body.split("\n")
     comment: list[str] = []
     group = ""                                  # the heading of a group of columns, which can say what NULL means for each one
@@ -80,7 +84,7 @@ def _column_findings(db: sqlite3.Connection, table: str, above: str, body: str) 
             found.append(f"no comment: {table}.{name}")
         if "NULL" in said + group:
             says_null.add(name)
-        elif nullable and name != "drawn_on_floorplan_id":      # the head of the script says it for this link
+        elif nullable and name != "drawn_on_floorplan_id":      # the head of the script says it for this column
             silent.append(name)
         if not nullable and not generated and re.search(r"\bNULL: ", said):
             found.append(f"a meaning for NULL in a column that never holds it: {table}.{name}")
@@ -95,9 +99,9 @@ def _column_findings(db: sqlite3.Connection, table: str, above: str, body: str) 
             found.append(f"a percentage in place of a fraction: {table}.{name}")
         if name.endswith(("_m", "_db", "_dbm", "_fraction")) and kind != "REAL" and name != "transmit_power_dbm":
             found.append(f"a unit that is no REAL: {table}.{name}")
-        if name.endswith("_id") and kind == "INTEGER" and name not in linked and "no foreign key" not in said:
-            found.append(f"a number that names a row with no link: {table}.{name}")
-        if kind == "TEXT" and name.endswith("_type") and name not in linked and not any(word in rest for word in ("IN (", "_form", "_limit")):
+        if name.endswith("_id") and kind == "INTEGER" and name not in references and "no foreign key" not in said:
+            found.append(f"a number that references a row with no foreign key: {table}.{name}")
+        if kind == "TEXT" and name.endswith("_type") and name not in references and not any(word in rest for word in ("IN (", "_form", "_limit")):
             found.append(f"a type with no rule: {table}.{name}")
     if "NULL in a column:" not in above:
         found += [f"no meaning for NULL: {table}.{name}" for name in silent if not together.get(name, set()) & says_null]
@@ -125,12 +129,14 @@ def findings(text: str) -> list[str]:
         key = [row for row in columns if row[5]]
         if not (len(key) == 1 and key[0][2] == "INTEGER") and "WITHOUT ROWID" not in sql.rsplit(")", 1)[1] and "rowid" not in comments.get(name, ""):
             found.append(f"a key of another kind and no WITHOUT ROWID: {name}")
+    found += [f"an old word in a name: {name}" for name in known if re.search(rf"(^|_)({OLD_WORDS})(_|$)", name)]
     for number, line in enumerate(text.split("\n"), 1):
         if not line.strip().startswith("--"):
             continue
         for word in re.findall(r"`([a-z][a-z0-9]*(?:_[a-z0-9]+)+)`", line):
             if word not in known and f"'{word}'" not in text:
                 found.append(f"a name in a comment that does not exist: line {number}: {word}")
+        found += [f"an old word in a comment: line {number}: {word}" for word in re.findall(rf"\b({OLD_WORDS})\b", line, re.I)]
         if len(line) > COMMENT_WIDTH:
             found.append(f"a long comment line: line {number}")
     return sorted(found)

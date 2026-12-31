@@ -84,11 +84,11 @@ A proof goes into the database ([4.4.2 Devices and identifiers](./04_DATABASE.md
 
 ### 3.3.2 A guess
 
-The engine also guesses, such as when a new address appears at the place and time at which another one went silent. The screen shows a guess as a guess. No calibration uses it, and a proof ends it. A person can refuse a guess, and the engine does not make it again.
+The engine also guesses, such as when a new address appears at the place and time at which another one went silent. The screen shows a guess as a guess. No calibration uses it, and a proof ends it. A person can refuse a guess, and the engine does not guess it again.
 
 - **A changed address** is the same device only when four things fit: the kind of the device, the end of the old address, the start of the new one at that moment, and the place. Two tags that lie together and change at once stay apart. A tag that changed out of range comes back as a new device.
-- **One iBeacon identity can be several beacons,** because a pack can ship with one. The engine makes them apart when it hears two addresses with it at the same time for ten minutes, or when a person names two of them.
-- **A phone and its watch** are two devices and one person. The count of people joins two devices that each receiver hears at nearly the same strength.
+- **One iBeacon identity can be several beacons,** because a pack can ship with one. The engine separates them when it hears two addresses with it at the same time for ten minutes, or when a person names two of them.
+- **A phone and its watch** are two devices and one person. The count of people counts two devices as one person when each receiver hears both at nearly the same strength.
 - **Keys at home are no person.** The count leaves out each device that nobody carries as their phone, watch or tag. A nameless phone counts only when two or more receivers hear it well, because a neighbour's phone comes through the wall.
 
 ### 3.3.3 Is an address in use
@@ -105,7 +105,7 @@ A solve gives each device its room, its floor and its place. It runs one time ea
 
 ### 3.4.1 What a solve works with
 
-The engine makes the input of a solve in one step at its start, and nothing changes that input ([6.2 The rules](./06_LIVE_STATE.md#6.2%20The%20rules)). The input holds, for each device, the newest report of each receiver. One solve can hold reports of 0s, of 2s and of 5s from three receivers, and that is normal. No slow receiver slows the solve.
+The engine creates the input of a solve in one step at its start, and nothing changes that input ([6.2 The rules](./06_LIVE_STATE.md#6.2%20The%20rules)). The input holds, for each device, the newest report of each receiver. One solve can hold reports of 0s, of 2s and of 5s from three receivers, and that is normal. No slow receiver slows the solve.
 
 A report counts while it is at most 10s old. A receiver that sends its list more seldom has a longer limit, one that fits its own interval. The limit is a time and not a number of solves, so another solve interval changes nothing. The filter of a receiver's level takes each report one time.
 
@@ -201,13 +201,13 @@ A calibration point is a known place with the levels that each receiver heard th
 
 - A point needs at least two receivers, and enough samples from each one. A point with one receiver fits many places, and it pulls other devices to its own.
 - The engine keeps the count and the spread of the samples, so a poor point counts less.
-- An automatic point names the device that made it. When a person takes the device's fixed place away, the engine can take back exactly these points. These points are off in a new install, because nothing proves that the device still lies at its place.
+- An automatic point references the device from which the engine created it. When a person clears the device's fixed place, the engine can delete exactly these points. These points are off in a new install, because nothing proves that the device still lies at its place.
 - **Each sender has a strength of its own.** One level of a strong tag and of a weak tag means two distances.
 - **Many points at one spot count as one look at that spot.** A beacon that lay there for a day would outweigh the rest of the home.
-- **A receiver that moved makes the points near it wrong.** So the engine compares two measurements of one spot from different days. Where a receiver's level steps at a date and the levels of the others do not, that receiver changed at that date, and the engine names the points from before it. A new place on the floorplan proves no such change, because a person often only corrects the drawing. It looks at the receivers first and at the points second, because a moved receiver makes good points look bad.
+- **After a receiver moves, the points near it are wrong.** So the engine compares two measurements of one spot from different days. Where a receiver's level steps at a date and the levels of the others do not, that receiver changed at that date, and the engine names the points from before it. A new place on the floorplan proves no such change, because a person often only corrects the drawing. It looks at the receivers first and at the points second, because a moved receiver makes good points look bad.
 - **A receiver in the wrong room shows in the points.** When most of the spots that it hears best lie in one other room, the engine asks. It never changes the area itself. A room with no points cannot be told from the next one, so the engine asks only when the receiver's own room has some.
 - **A device that moves gets no fixed place,** also when a person ticks it. A phone with a key and a followed tag are such devices.
-- **A point that a person deleted never comes back** by a later rule, by a new choice for the points of a robovac, or by the undo of another act. Only the undo of that delete brings it back.
+- **The engine never creates a point again that a person deleted.** This holds for a later rule, for a new choice for the points of a robovac, and for the undo of another act. Only the undo of that delete creates it again.
 
 ### 3.5.2 A test holds out whole places
 
@@ -228,7 +228,7 @@ A robovac knows its own place, so each standstill gives a known place with a mea
 - **The tag can fall off.** It is then still heard, and each later report is wrong. Nobody is asked, because nobody answers. The engine sees it: the levels stay as they are while the robovac goes on. It leaves out what came after the last standstill that is proven, and it keeps the ones before.
 - **A margin in dB alone proves no change,** because each home has its own spread. The rule compares with the spread that the engine measured at that spot, on three receivers or more.
 - **A robovac that moved in its standstill** gives no point.
-- **A person chooses how much these points count.** They never change a point of a person, and each outing can be taken back whole.
+- **A person chooses how much these points count.** They never change a point of a person, and a person can delete all points of one outing together.
 - **One stop in four goes to a spot that nothing learns from.** Only these spots give an honest score.
 - **A correction that the engine learned for a room** ends at once when a receiver, a barrier or the radio model changes.
 - **One sign that a receiver stands wrong is no proof,** because a wall that is not drawn gives the same sign. So the engine names a receiver only when two of three independent checks agree, or one is very strong.
@@ -267,11 +267,11 @@ A model fit, a test of the calibration and the geometry of an import take second
 
 - **A room is an area of Home Assistant,** and a floor is one of its floors. A home with one floor often has none there, and that is normal. The engine follows a rename and a move by the id of the area.
 - **An area can have no floor also in a home with several floors.** Its room then has no floor, and each floorplan offers it. It takes part in no rule that compares floors. A person who draws the room gives it a floor.
-- **A room whose area went** is retired and keeps its outline. The screen lists it, and a person brings it back, gives its outline to another room, or removes it.
+- **A room with a deleted area** is retired and keeps its outline. The screen lists it, and a person reactivates it, gives its outline to another room, or deletes it.
 - **The bridge compares the areas at each start,** because a rename can happen while PadSpan does not run. A list that follows events alone misses it.
-- **An equal name never joins two rooms.** Only a person joins them.
-- **A room that goes to another floor keeps its outline,** with its subzones and the things inside it. It leaves the floorplan on which it was drawn, because that image stays on its floor. Where a person gives it the floor in PadSpan, the bridge writes that into Home Assistant first, so the two never differ.
-- **An equal id is no proof either.** Home Assistant makes the id of an area from its name. So a new area with the name of a deleted one has its id, and it can be another place. The engine makes a new room, and the screen offers the retired one.
+- **An equal name never merges two rooms.** Only a person merges them.
+- **A room that moves to another floor keeps its outline,** with its subzones and the things inside it. It no longer references the floorplan on which it was drawn, because that image stays on its floor. Where a person gives it the floor in PadSpan, the bridge writes that into Home Assistant first, so the two never differ.
+- **An equal id is no proof either.** Home Assistant builds the id of an area from its name. So a new area with the name of a deleted one has its id, and it can be another place. The engine creates a new room, and the screen offers the retired one.
 - **The order of the floors decides the loss of the signal between them.** Home Assistant can give a floor a level. Where it has none, the engine guesses from the name, and the screen asks for the level.
 - **A tall room has a ceiling height of its own.** It does not change the height of its floor. A gallery inside a hall is a floor of its own with its own base.
 - **An outdoor room is one by its kind of space,** and not by the name of its floor. A list of names holds one language.
@@ -283,9 +283,9 @@ A home with no floorplan gets one box for each area when a person asks for it. P
 ### 3.9.3 A floorplan
 
 - **An image can be stretched.** One known length gives the scale, and a second one across it proves that both directions agree. Where they do not, each direction has a scale of its own.
-- **The house in metres is the truth.** An image is a help for drawing. When a floorplan that was measured goes, its rooms and its calibration points stay ([4.3 Places](./04_DATABASE.md#4.3%20Places)).
-- **A thing that names a floorplan follows it, and each other thing stays.** This holds for a move, a turn, another scale and a slant. The save lists what follows, with the calibration points apart, and a person can leave a thing where it is ([4.3 Places](./04_DATABASE.md#4.3%20Places)).
-- **A line-up by an AI moves an image alone.** Each thing on the image keeps its place and loses its link to it.
+- **The house in metres is the truth.** An image is a help for drawing. After the delete of a floorplan that was measured, its rooms and its calibration points stay ([4.3 Places](./04_DATABASE.md#4.3%20Places)).
+- **A thing that references a floorplan follows it, and each other thing stays.** This holds for a move, a turn, another scale and a slant. The save lists what follows, with the calibration points apart, and a person can leave a thing where it is ([4.3 Places](./04_DATABASE.md#4.3%20Places)).
+- **A line-up by an AI moves an image alone.** Each thing on the image keeps its place, and the engine clears its reference to the image.
 - The engine refuses a line-up that puts more than half of the floorplan's calibration points outside the map.
 
 ### 3.9.4 A file from another program
@@ -301,14 +301,14 @@ A home with no floorplan gets one box for each area when a person asks for it. P
 The engine knows one kind of robovac, with the words and the units of Valetudo, the open software for robovacs. The bridge's driver for each make turns its own words into these ([9.5.6 Robovacs](./09_BRIDGE.md#9.5.6%20Robovacs)). A map is in cm, with its origin at the top left corner and y down. It has layers of the types `floor`, `wall` and `segment`, and points, lines and areas such as the dock or a carpet.
 
 - **A line-up is three numbers:** the place of the map's origin in the house, and a turn. The robovac's laser measures real lengths, so a map has no scale of its own.
-- **What the robovac recorded stays on its map.** These are the ways, the standstills, its Wi-Fi reports and the survey spots. The engine computes their places in the house through the line-up. So a new line-up is one changed row, and it is right for the earlier outings too.
-- **Two results stand in the house,** and the engine makes them again at each new line-up: the robovac's calibration points, and the part of the floor that it can reach, which is in memory alone. A point that names no standstill moves by the change between the two line-ups.
-- **The undo of a line-up** brings the one before it back from the history, and makes the two results again. Where no line-up came before, the map has no place in the house, and no reader counts what is on it.
+- **What the robovac recorded stays on its map.** These are the ways, the standstills, its Wi-Fi reports and the survey spots. The engine computes their places in the house through the line-up. So a new line-up is one updated row, and it is right for the earlier outings too.
+- **Two results are in the metres of the house,** and the engine computes them again at each new line-up: the robovac's calibration points, and the part of the floor that it can reach, which is in memory alone. A point that references no standstill moves by the change between the two line-ups.
+- **The undo of a line-up** gives the map the line-up from before it, by the history, and the engine computes the two results again. Where no earlier line-up exists, the map has no place in the house, and no reader counts what is on it.
 - **A survey spot never moves on its map.** The scores need places that the calibration never saw. In the frame of the house, a better line-up could bring a calibration point into such a spot.
 - **A map follows the rooms above it.** Where each of them moves by the same change, the map moves with them. Where only some of them move, the engine fits the map again, and a person looks at it.
-- **A segment is no room.** A person can split a room into two segments, or a segment can hold two rooms. So the engine keeps the link from a segment to its room apart from both, with what decided it. A new match never replaces the word of a person.
-- **A segment that was split, joined or made again is another segment,** also when it has the number of the old one. A preset that names the old one is out of date, and a person corrects it.
-- **Only a map that the robovac saved is lined up.** The robovac makes a map that it did not save again at each run, and that map can lie turned. The robovac saves a map when it gets back to its dock by itself.
+- **A segment is no room.** A person can split a room into two segments, or a segment can hold two rooms. So the engine keeps the reference from a segment to its room apart from both, with what assigned it. A new match never replaces the word of a person.
+- **After a split or a merge, or on a new map, a segment is another segment,** also when it has the number of the old one. A preset that references the old one is out of date, and a person corrects it.
+- **Only a map that the robovac saved is lined up.** The robovac draws a map that it did not save again at each run, and that map can lie turned. The robovac saves a map when it gets back to its dock by itself.
 - **The engine lines a map up by itself only when it is sure:** the fit is good, nearly all of the robovac's floor lies inside the rooms, and no other floor fits nearly as well. In each other case a person looks and says yes.
 
 ### 3.9.6 What a robovac's map says about furniture and floors
@@ -323,7 +323,7 @@ The engine knows one kind of robovac, with the words and the units of Valetudo, 
 
 A line-up, an outline from an AI and a set of doors from a file are proposals. A person looks at them, and minutes or days can pass.
 
-- **The house can change in the meantime.** So a proposal holds what it was made from, and a save stops when that changed.
+- **The house can change in the meantime.** So a proposal holds what it was computed from, and a save stops when that changed.
 - **A door that exists already is offered as a correction,** and never as a second door.
 - **An outline that leaves half of a room's calibration points outside is not chosen in advance.** The person sees the count for each room.
 - **The undo of a whole session leaves later changes alone** ([4.5.2 The history of the configuration](./04_DATABASE.md#4.5.2%20The%20history%20of%20the%20configuration)).
@@ -336,7 +336,7 @@ A person can lend a tag to a guest for a stay.
 - **A guest who passes a doorway was not in the room.** The alert for a room that is off limits needs half a minute in it.
 - **While the stay runs, the tag's own alert is quiet,** and the stay sends its own.
 - **A person forgets to end a stay.** It ends by itself after a week in which nobody heard the tag.
-- **The stay owns each time in a room.** The engine writes it when it happens, beside the history. The report is a query of these rows: the first arrival, the last departure, each time out and back, and the time in each room. So it stays right when the history is old, and when a person deletes the tag.
+- **The stay owns each time in a room.** The engine writes it when it happens, beside the history. The report is a query of these rows: the first arrival, the last departure, each time out and back, and the time in each room. So it stays right when the engine deletes old history, and when a person deletes the tag.
 - The name of a guest is in no report on use and in no backup of PadSpan. An administrator alone sees it on a map while `Enhanced security` is on.
 - **A beacon does not warn the one who carries it,** and tracking a person without their consent is against the law in many countries. So the screen asks the person to tell their guest.
 - An AirTag is no guest tag. The guest's phone warns of it, and it plays a sound away from its owner.

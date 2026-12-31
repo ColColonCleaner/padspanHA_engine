@@ -1,10 +1,10 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""What a delete of one row may take along by a link (storage/schema.sql, docs/04_DATABASE.md 4.5.4).
+"""Which rows a delete may also delete or clear by a foreign key (storage/schema.sql, docs/04_DATABASE.md 4.5.4).
 
-A row that goes along goes with no word, so somebody judged each line of the two lists. A new link of this kind fails the
-test until its line is here.
+Such a delete says no word, so somebody judged each line of the two lists. A new foreign key of this kind fails the test
+until its line is here.
 """
 from __future__ import annotations
 
@@ -12,10 +12,11 @@ import re
 
 from schema_db import new_database
 
-# For each table: the links whose rows go with its row. Each one is a part of a thing that only a person deletes, or a result
-# that the engine makes again. The engine itself deletes a device, an address, an entity and an old act, so a person's work
-# and a measured history below one of these is not in the list, and neither is anything below a person.
-TAKEN = {
+# For each table: the foreign keys whose rows a delete of its row also deletes. Each one is a part of a thing that only a
+# person deletes, or a result that the engine computes again. The engine itself deletes a device, an address, an entity and an
+# old act, so a person's work and a measured history below one of these is not in the list, and neither is anything below a
+# person.
+DELETED = {
     "config_act": "config_change.config_act_id",
     "config_change": "config_change_value.config_change_id",
     "floor": "learning_floor_attenuation.home_floor_id learning_floor_attenuation.other_floor_id",
@@ -67,8 +68,8 @@ TAKEN = {
     "upgrade_store_file": "upgrade_omission.store_file_name",
 }
 
-# For each table: the links that become empty. Each such row stays true without the link.
-EMPTIED = {
+# For each table: the foreign keys that a delete of its row clears. Each such row is true without the reference.
+CLEARED = {
     "config_act": "config_act.first_config_act_id config_act.undoes_config_act_id floorplan_ai_session.first_config_act_id",
     "room": "robovac_error_stop.room_id robovac_tag_alarm.room_id",
     "floorplan": "robovac_map.floorplan_id+floorplan_type",
@@ -81,8 +82,8 @@ EMPTIED = {
 }
 
 
-def _links(action: str) -> dict[str, list[str]]:
-    """For each table, each link to it with this action at a delete."""
+def _foreign_keys(action: str) -> dict[str, list[str]]:
+    """For each table, each foreign key to it with this action at a delete."""
     db = new_database()
     found: dict[str, dict[tuple[str, int], list[str]]] = {}
     for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").fetchall():
@@ -92,19 +93,19 @@ def _links(action: str) -> dict[str, list[str]]:
     return {parent: sorted(f"{table}.{'+'.join(columns)}" for (table, _number), columns in rows.items()) for parent, rows in found.items()}
 
 
-def test_a_delete_takes_no_other_row_along_than_the_listed_ones() -> None:
-    assert _links("CASCADE") == {parent: words.split() for parent, words in TAKEN.items()}
+def test_a_delete_deletes_no_other_row_than_the_listed_ones() -> None:
+    assert _foreign_keys("CASCADE") == {parent: words.split() for parent, words in DELETED.items()}
 
 
-def test_a_delete_empties_no_other_link_than_the_listed_ones() -> None:
-    assert _links("SET NULL") == {parent: words.split() for parent, words in EMPTIED.items()}
+def test_a_delete_clears_no_other_foreign_key_than_the_listed_ones() -> None:
+    assert _foreign_keys("SET NULL") == {parent: words.split() for parent, words in CLEARED.items()}
 
 
-def test_each_link_names_what_it_does_at_a_delete() -> None:
-    assert _links("NO ACTION") == {} == _links("SET DEFAULT")
+def test_each_foreign_key_says_what_it_does_at_a_delete() -> None:
+    assert _foreign_keys("NO ACTION") == {} == _foreign_keys("SET DEFAULT")
 
 
-def test_no_trigger_deletes_or_changes_a_persons_work() -> None:
+def test_no_trigger_deletes_or_updates_a_persons_work() -> None:
     triggers = " ".join(sql for (sql,) in new_database().execute("SELECT sql FROM sqlite_master WHERE type = 'trigger'"))
     # A guess and an identity with no proof are results of the engine's own.
     assert sorted(re.findall(r"DELETE FROM (\w+)", triggers)) == ["identifier_address_guess", "identifier_ibeacon"]

@@ -129,7 +129,7 @@ The engine keeps the last deltas of each stream in a ring: 60s deep, at most 256
 
 ### 2.5.6 Who does what
 
-The bridge checks the access rule and names a stream by a number that is 1 or more. The engine makes the stream at the first `SUBSCRIBE` with that number. Each later client of the same topic, class, role and parameters shares it. The engine checks the role again for a topic that only an administrator may read, because a frame is no proof of a role.
+The bridge checks the access rule and names a stream by a number that is 1 or more. The engine creates the stream at the first `SUBSCRIBE` with that number. Each later client of the same topic, class, role and parameters shares it. The engine checks the role again for a topic that only an administrator may read, because a frame is no proof of a role.
 
 An `UNSUBSCRIBE` ends the stream, and the engine then does no more work for it. A page that is not visible unsubscribes, and it subscribes again when it shows.
 

@@ -103,7 +103,7 @@ An error in one part shows at its place, with a button to try again, and the oth
 - **There is one map of the house.** A room that a person draws is in the house at once, with no second step.
 - A floorplan needs one known length before a place on it counts. The screen asks for a long wall, because a small slip counts less on it, and a second length across it finds a stretched picture.
 - A half-drawn house still lists each device, also one in a room that nobody drew.
-- **A person puts a receiver on the map from the list of those that the home hears.** A click on the map makes none, because a receiver that nobody hears does nothing.
+- **A person puts a receiver on the map from the list of those that the home hears.** A click on the map creates none, because a receiver that nobody hears does nothing.
 - **A receiver that PadSpan put in the middle of its room has a guessed place.** The screen marks it until a person moves it or confirms it. The same holds for receivers that all have the default height of 2.4m.
 - **A person leaves the browser during a guide,** such as for an app that scans the room. The guide keeps its step for two hours.
 - **A step that needs an administrator says so before the work,** and not after it.
@@ -136,7 +136,7 @@ An error in one part shows at its place, with a button to try again, and the oth
 - A room that moves takes its doors and windows along. The message counts the ones that could not follow.
 - **A camera that flies to an event leaves a person's view alone.** It stays when somebody touched the screen in the last 20s or has a card or an edit open. What a device was at the first look is no event.
 - A person who changes rooms goes through the door between the two, and not through the wall.
-- A thing whose entity is gone stays at its place and says `Unlinked`. The figure of a person who is gone from Home Assistant goes too.
+- A thing whose entity Home Assistant no longer has stays at its place and says `Unlinked`. When Home Assistant no longer has a person, the engine deletes that person's figure.
 
 ## 10.7 Wall screens
 
@@ -153,13 +153,13 @@ An error in one part shows at its place, with a button to try again, and the oth
 
 ## 10.8 What a person must confirm
 
-A question comes before an act that a stray tap could start and that is hard to take back: the unlock of a door, arming and disarming an alarm, `Full house` for a robovac, the end of an alarm, and the end of the vacation mode. An act that can be taken back asks nothing and offers `Undo`.
+A question comes before an act that a stray tap could start and that nobody can undo with ease: the unlock of a door, arming and disarming an alarm, `Full house` for a robovac, the end of an alarm, and the end of the vacation mode. An act that a person can undo asks nothing and offers `Undo`.
 
-**One screen shows the history of each change:** when it was, who or what made it, and each value from before and after. A person can take back one act or go back to any point there. Before a way back over several acts, the screen says what changes ([4.5.2 The history of the configuration](./04_DATABASE.md#4.5.2%20The%20history%20of%20the%20configuration)).
+**One screen shows the history of each change:** when it was, who or what did it, and each value from before and after. A person can undo one act, or undo each act after a point there. Before an undo of several acts, the screen says what changes ([4.5.2 The history of the configuration](./04_DATABASE.md#4.5.2%20The%20history%20of%20the%20configuration)).
 
 **The safe answer stands where the first button was.** A second tap by accident then changes nothing.
 
-**A delete says what goes with it.** The engine counts each kind of thing that would go, such as two automations and an alert, and the screen shows that before the question.
+**A delete says what it also deletes.** The engine counts the rows of each kind that the delete would delete, such as two automations and an alert, and the screen shows that before the question.
 
 The delete of an area removes it in Home Assistant itself, and each device in it then has no area. So the screen asks two times and says that.
 

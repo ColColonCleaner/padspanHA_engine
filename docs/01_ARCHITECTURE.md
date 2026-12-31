@@ -168,7 +168,7 @@ The screen and the solver read one source for each fact. Where they read two, th
 
 - No limit drops a device that a person named, followed or placed.
 - No change of an identity or of a place happens to a thing that a person set, unless that person agrees.
-- An act that can lose something can be taken back, or a backup comes before it.
+- A person can undo an act that can lose something, or a backup comes before it.
 
 ### 1.6.5 Another integration's things are not ours
 
