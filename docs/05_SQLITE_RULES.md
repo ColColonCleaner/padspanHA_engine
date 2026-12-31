@@ -15,7 +15,7 @@ Home Assistant's container brings the SQLite library, and the engine takes what 
 | 2024.8, the oldest release that PadSpan HA supports | 3.45.3 |
 | From 2026.7 | 3.53 or later |
 
-The lowest version that the engine accepts is an open decision ([4.10 Open decisions](./04_DATABASE.md#4.10%20Open%20decisions)). The rules here hold for 3.45.3. The engine reads the version at its start, logs it, and shows it in the diagnostics.
+The lowest version that the engine accepts is 3.45.3 ([4.10 Choices of the design](./04_DATABASE.md#4.10%20Choices%20of%20the%20design)). The rules here hold for it. The engine reads the version at its start, logs it, and shows it in the diagnostics.
 
 ### 5.1.2 What a version changes
 
@@ -57,7 +57,7 @@ A list of rows, a stored total, a shortened name and a code number in place of a
 
 ### 5.2.4 Links
 
-- **`CASCADE`** is for a row that is a part of its parent. **`SET NULL`** is for a row that stays true without it. **`RESTRICT`** is for a parent that must stay.
+- **Each link names what it does at a delete.** **`CASCADE`** is for a part of a thing that only a person deletes, and for a result that the engine makes again. **`SET NULL`** is for a row that stays true without the link. **`RESTRICT`** is for each other row, so the engine's code decides what goes ([4.5.4 What a delete takes along](./04_DATABASE.md#4.5.4%20What%20a%20delete%20takes%20along)).
 - **`SET NULL` can change what a history row says,** such as from `in a room that is gone` to `in no room`. So each link from the history to a room, a floor or a receiver is `RESTRICT`, and the engine retires such a row ([4.4.1 The house](./04_DATABASE.md#4.4.1%20The%20house)).
 - **A link of several columns needs a rule that all of them are NULL or none.** SQLite skips the test when one of them is NULL ([the page on foreign keys](https://www.sqlite.org/foreignkeys.html)).
 - **The columns of a link have an index where a delete searches a large table.** A small table has none. The index is a partial one where most rows hold NULL.
@@ -72,7 +72,7 @@ A list of rows, a stored total, a shortened name and a code number in place of a
 
 ### 5.2.6 Triggers
 
-A trigger is work that a reader of the table does not see. So it does only what no `CHECK`, `UNIQUE` or link can state. It is an `AFTER` trigger, unless a link acts first and the trigger must run ahead of it. A table has one trigger at most for its delete, because SQLite gives several ones no order. The text of an error is one fixed string that names the rule.
+A trigger is work that a reader of the table does not see. So it does only what no `CHECK`, `UNIQUE` or link can state. It never deletes a person's work or changes it, because that is a step of the engine's code. It is an `AFTER` trigger. A table has one trigger at most for its delete, because SQLite gives several ones no order. The text of an error is one fixed string that names the rule.
 
 ## 5.3 The connections
 
@@ -197,7 +197,8 @@ A restore can bring a file that another machine wrote or that somebody changed. 
 | Check | What it proves |
 |---|---|
 | `tests/engine/test_schema_rules.py` | Each named rule refuses a wrong row and takes a right one |
-| `tests/engine/test_schema_behaviour.py` | What each trigger does, and what goes with a deleted row |
+| `tests/engine/test_schema_behaviour.py` | What each trigger does, and what refuses a delete |
+| `tests/engine/test_schema_deletes.py` | The whole list of what a delete takes along or empties. A new link of this kind fails it until somebody judged the link |
 | `tools/schema/check_forms.py` | The form of each table and column: the names, the units, the comments and the rules of 5.2 |
 
 A change of the script changes its tests in the same commit.

@@ -266,6 +266,8 @@ A model fit, a test of the calibration and the geometry of an import take second
 ### 3.9.1 Floors and rooms
 
 - **A room is an area of Home Assistant,** and a floor is one of its floors. A home with one floor often has none there, and that is normal. The engine follows a rename and a move by the id of the area.
+- **An area can have no floor also in a home with several floors.** Its room then has no floor, and each floorplan offers it. It takes part in no rule that compares floors. A person who draws the room gives it a floor.
+- **A room whose area went** is retired and keeps its outline. The screen lists it, and a person brings it back, gives its outline to another room, or removes it.
 - **The bridge compares the areas at each start,** because a rename can happen while PadSpan does not run. A list that follows events alone misses it.
 - **An equal name never joins two rooms.** Only a person joins them.
 - **A room that goes to another floor keeps its outline,** with its subzones and the things inside it. It leaves the floorplan on which it was drawn, because that image stays on its floor. Where a person gives it the floor in PadSpan, the bridge writes that into Home Assistant first, so the two never differ.
@@ -334,6 +336,7 @@ A person can lend a tag to a guest for a stay.
 - **A guest who passes a doorway was not in the room.** The alert for a room that is off limits needs half a minute in it.
 - **While the stay runs, the tag's own alert is quiet,** and the stay sends its own.
 - **A person forgets to end a stay.** It ends by itself after a week in which nobody heard the tag.
+- **The report of a stay is written when the stay ends:** the first arrival, the last departure, how often the guest left and came back, and the time in each room. So it stays right when the history is old, and when a person deletes the tag.
 - The name of a guest is in no report on use and in no backup of PadSpan. An administrator alone sees it on a map while `Enhanced security` is on.
 - **A beacon does not warn the one who carries it,** and tracking a person without their consent is against the law in many countries. So the screen asks the person to tell their guest.
 - An AirTag is no guest tag. The guest's phone warns of it, and it plays a sound away from its owner.

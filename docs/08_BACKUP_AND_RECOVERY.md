@@ -6,7 +6,7 @@ The engine's data is one file. This document says which copies of it exist, how 
 
 | Copy | What it is for | Who makes it |
 |---|---|---|
-| A snapshot | To go back some hours or days, and to repair a damaged file | The engine, by itself and before a risky act |
+| A snapshot | To go back some days, and to bring the home back after a damaged file | The engine, by itself and before a risky act |
 | A backup of PadSpan | To go back to a state that a person chose, in parts or whole | A person, with a button |
 | A backup of Home Assistant | To replace the machine, or to lose nothing with it | Home Assistant |
 
@@ -18,13 +18,15 @@ Everything lies in `padspan_ha/` below Home Assistant's config folder, because e
 
 ### 8.2.1 When
 
-- Each 30 minutes, when something changed that the snapshot holds.
+- One time each day, when something changed that the snapshot holds.
 - Before an upgrade that changes the database, and after it.
-- Before an act that can lose something, such as the join of two rooms.
+- Before an act that can lose something, such as the join of two rooms or the delete of a floorplan or a device.
 
 ### 8.2.2 What a snapshot holds
 
-Each table apart from three groups. The first is the large history: the reports, the places, and the times at which the home heard an address. The second is the recordings. The third is the stays of the guests, because a restore must never bring back the name of a guest that a person made PadSpan forget. The script of the database lists these tables. The images of the floorplans are in it. The files of the furniture libraries are not, because they lie beside the database and one library can have 400MB. In a test with a history of 6 million reports, such a copy had 16MB and took 0.2s, and a whole copy had 263MB. A whole copy each 30 minutes would write 12.6GB each day to a disk that Home Assistant uses too. This choice is open ([4.10 Open decisions](./04_DATABASE.md#4.10%20Open%20decisions)).
+The set-up of the house and what the engine learned: each table apart from three groups. The first is the history: the reports, the places, the times in the rooms, and the times at which the home heard an address. The second is the recordings. The third is the stays of the guests, because a restore must never bring back the name of a guest that a person made PadSpan forget. The script of the database lists these tables. The images of the floorplans are in it. The files of the furniture libraries are not, because they lie beside the database and one library can have 400MB. In a test with a history of 6 million reports, such a copy had 16MB and took 0.2s, and a whole copy had 263MB.
+
+**Why PadSpan makes a copy at all.** Home Assistant makes none of its own database. When it finds that file damaged, it renames it and starts with an empty one ([its document on the recorder](https://www.home-assistant.io/integrations/recorder/)). That loses a history. PadSpan's file also holds the rooms, the floorplans and the calibration, and an empty start would lose the home. So the snapshot brings the home back, and the history comes back only from the damaged file or from a backup of Home Assistant.
 
 ### 8.2.3 How
 
@@ -32,7 +34,7 @@ The engine makes a new file with the script's tables, and copies the rows in one
 
 ### 8.2.4 How long
 
-The engine keeps the newest 12, one for each day of the last 7 days, and one for each week of the last 4 weeks. All of them together stay below 1GB and below 10% of the free space. The newest one always stays.
+The engine keeps one for each day of the last 7 days, and one for each week of the last 4 weeks. All of them together stay below 1GB and below 10% of the free space. The newest one always stays.
 
 ## 8.3 The backup of Home Assistant
 
@@ -63,7 +65,7 @@ An administrator chooses it on the screen or with the action `padspan_ha.restore
 1. The engine makes a snapshot of the present state, so the restore itself can be taken back.
 2. It checks the chosen file ([5.7 A file from elsewhere](./05_SQLITE_RULES.md#5.7%20A%20file%20from%20elsewhere)) and brings a copy of it to the present version of the schema.
 3. It raises each counter of the ids to its value in the present database. A number that Home Assistant or a client still holds then never names another thing ([4.5.1 An id never comes back](./04_DATABASE.md#4.5.1%20An%20id%20never%20comes%20back)).
-4. It takes the large history, the times in the rooms, the captures and the stays of the guests from the present file, for each device and address that the copy has. The options of the vacation mode stay as they are now. For each device, the later one of the two last places stays.
+4. It takes the history, the captures and the stays of the guests from the present file, for each device and address that the copy has. An ended stay comes along also where the copy lacks its device. The options of the vacation mode stay as they are now. For each device, the later one of the two last places stays.
 5. It closes the database, puts the new file in its place with no old log beside it, and starts again. No person has to reload anything.
 
 After it, the bridge removes each entity of PadSpan whose device or subzone is gone. A piece of furniture whose model file is gone shows as a box, and the screen asks for the library again.
@@ -85,7 +87,7 @@ Home Assistant puts the files back while PadSpan does not run. The start then fi
 
 1. The engine opens the file to read alone, and it runs `quick_check`. A connection that can write would remove the log beside a damaged file, and the log can be needed for a repair.
 2. **The check passes:** the engine goes on.
-3. **The check fails:** the engine looks for the newest snapshot that passes. It then renames the damaged file and its log to `padspan.db.bad-<time>`, puts the snapshot in its place, and takes the large history from the damaged file where that can be read. A repair issue names both files.
+3. **The check fails:** the engine looks for the newest snapshot that passes. It then renames the damaged file and its log to `padspan.db.bad-<time>`, puts the snapshot in its place, and takes the history, the captures and the stays of the guests from the damaged file where they can be read. A repair issue names both files.
 4. **No snapshot passes:** the damaged file stays where it is, and the engine stops with exit code 4. It never starts with an empty database in the place of a damaged one, because that looks like a lost home and hides the file that still has it.
 
 A file with a higher version than the engine's stops it in the same way. The message says that a newer PadSpan HA wrote it.

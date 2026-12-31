@@ -119,7 +119,7 @@ The bridge starts it with Home Assistant's own Python and a short environment. I
 
 One SQLite file holds everything, also the images of the floorplans. Each place is stored in metres in one frame of the house. A report names an address, and the address names its device, so the engine can learn later whose it was. The history is in rows, and the guests, the robovacs and the statistics read them ([4.4 The tables](./docs/04_DATABASE.md#4.4%20The%20tables)). One thread writes, in batches, because an SD card wears out ([4.7 How much the engine writes](./docs/04_DATABASE.md#4.7%20How%20much%20the%20engine%20writes)). [5. The rules for SQLite](./docs/05_SQLITE_RULES.md) hold for each statement.
 
-The engine makes a snapshot each 30 minutes and before a risky act. It checks the file at each start, and it goes back to the newest good snapshot by itself ([8.5 The check at the start](./docs/08_BACKUP_AND_RECOVERY.md#8.5%20The%20check%20at%20the%20start)). A backup of Home Assistant holds a whole copy while the engine goes on ([8.3 The backup of Home Assistant](./docs/08_BACKUP_AND_RECOVERY.md#8.3%20The%20backup%20of%20Home%20Assistant)).
+The engine makes a snapshot one time each day and before a risky act. It checks the file at each start, and it goes back to the newest good snapshot by itself ([8.5 The check at the start](./docs/08_BACKUP_AND_RECOVERY.md#8.5%20The%20check%20at%20the%20start)). A backup of Home Assistant holds a whole copy while the engine goes on ([8.3 The backup of Home Assistant](./docs/08_BACKUP_AND_RECOVERY.md#8.3%20The%20backup%20of%20Home%20Assistant)).
 
 ### 5.5 The bridge
 
@@ -231,7 +231,7 @@ A feature at a time would need a bridge and a client that work from the first da
 
 The owner decides each of these. The first two wait before other work can start.
 
-1. The script of the database, with the open points in [4.10 Open decisions](./docs/04_DATABASE.md#4.10%20Open%20decisions).
+1. The script of the database, with the choices in [4.10 Choices of the design](./docs/04_DATABASE.md#4.10%20Choices%20of%20the%20design).
 2. The form of the live state, with the points in [6.9 Open decisions](./docs/06_LIVE_STATE.md#6.9%20Open%20decisions).
 3. The method behind the radius of a place's confidence. The percentage stays the default, and a person can switch to the radius.
 

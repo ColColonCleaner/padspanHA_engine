@@ -3,7 +3,7 @@
 The engine keeps its data in one SQLite file, `padspan.db`. One script makes each table, index and trigger: `custom_components/padspan_ha/engine/storage/schema.sql`. The script is the source. Its head states the rules that hold in each table, and each table and each column has a comment that says what it holds. This document gives the reasons, and it describes the whole that no single comment shows.
 
 > [!IMPORTANT]
-> The schema is a proposal. No code of the engine uses it, no store of a real home went through it, and it can change. [4.10 Open decisions](#4.10%20Open%20decisions) lists what is not settled.
+> The schema is a proposal. No code of the engine uses it, no store of a real home went through it, and it can change. [4.10 Choices of the design](#4.10%20Choices%20of%20the%20design) gives the choices that a reader could make in another way.
 
 ## 4.1 The aims
 
@@ -32,6 +32,9 @@ A slower form that is clearer wins while the third aim holds.
 | **line-up** | The act that gives a floorplan or a robovac's map its place in the house, by a person or by the engine |
 | **offset** | A value that the engine adds to a level or to an answer |
 | **correction** | The fit of a floorplan to a room scan, and nothing else |
+| **tag** | A device that moves with a person, a guest or a robovac |
+| **beacon** | A device that lies at one place. `Beacon program` is the name of a feature: it measures a robovac's tag |
+| **alarm** | A state that needs a person now, such as smoke, or a tag that fell off a robovac |
 | **alert** | A message that goes to a person when a device moves |
 | **notice** | A text on a screen that a person can dismiss |
 | **tip** | A notice about a feature of PadSpan or about its accuracy, which the client's own list names |
@@ -103,7 +106,8 @@ The files of a furniture library lie beside the database, each under its hash, b
 - **An address with no device is normal.** A neighbour's phone makes a new address several times each hour. Such an address has a row and its reports, and it goes when it is old.
 - **`device_place` holds where a person put a device.** A pinned device never moves, so the solver works out no place for it. A beacon that lies there for one calibration point has a place and no pin.
 - **The type of a device is what the device sends,** and nothing else. A guest tag has a mark of its own, and a robovac names its tag.
-- **A device that nobody identified goes by itself when it is old.** The database refuses that delete where a person made something on the device, such as an alert. So a fault in the code never deletes a person's work with no word.
+- **A device that nobody identified goes by itself when it is old.** Where a person made something on the device, such as an alert, that row refuses the delete ([4.5.4 What a delete takes along](#4.5.4%20What%20a%20delete%20takes%20along)).
+- **The time at which a person gave a name** has no column, because no function reads it.
 - **An iBeacon identity can be on several devices.** `identifier_ibeacon` then holds since when that is proven, and by which fact.
 
 ### 4.4.3 Home Assistant's entities
@@ -138,7 +142,7 @@ Each entity that PadSpan uses is a row of `entity`, and each other table links t
 | `history_room_span` | When was a device in which room |
 | `history_heard_span` | When did the home hear an address, and by which receivers |
 
-The guests, the robovacs and the statistics read these tables and keep no copy.
+The robovacs and the statistics read these tables and keep no copy. A guest's stay reads them while it runs. At its end, the engine writes the report into rows of the stay's own, so the report needs neither the history nor the tag.
 
 A capture is the one exception. It is a recording, so it owns its devices, addresses, reports and answers in the `capture_` tables. The delete or the join of a device changes nothing in it, and it goes as a whole.
 
@@ -163,7 +167,11 @@ A tag on a robovac is a device like each other one. The robovac knows its place 
 
 ### 4.4.7 Settings
 
-`setting` holds each setting with one value. A list of things with several facts each has a table or a column of its own, such as `presence_automation` or `device.ignored`. A list with one fact for each thing is a group of settings, such as the skipped steps of the setup. No setting names an entity, because a new id of the entity would then break it with no word: that is a row of `setting_entity`. A value that the database does not know has no place in it: the schema has a version, and an older engine does not open a newer database.
+`setting` holds each setting with one value: what a person chose, or how far a person came with a guide. What the engine learns or computes has a table of its part, such as `learning_progress`.
+
+The engine's code has the list of the settings, with the type, the range and the default of each one, and it tests each value at each write and at each read. A setting is a row and no column for two reasons. Versions add and drop settings often. And a wrong setting has a safe value, its default, which no other fact in the database has.
+
+A list of things with several facts each has a table or a column of its own, such as `presence_automation` or `device.ignored`. A list with one fact for each thing is a group of settings, such as the skipped steps of the setup. No setting names an entity, because a new id of the entity would then break it with no word: that is a row of `setting_entity`. A value that the database does not know has no place in it: the schema has a version, and an older engine does not open a newer database.
 
 ## 4.5 Rules with a wide effect
 
@@ -173,7 +181,9 @@ Home Assistant, a client and a file can hold an `id` after its row went. So SQLi
 
 ### 4.5.2 An act that a person can take back
 
-Such an act is a row of `undo_act`, and `undo_act_change` holds each place from before it and after it. The correction of a floorplan and a whole session of an AI are one act each. A row that the act removed stays, names the act, and each reader skips it. The undo puts a value back only while it is still as the act left it. So a later change by a person is never lost. The place of a thing goes back with its link to the floorplan.
+Such an act is a row of `undo_act`, and `undo_act_change` holds each place from before it and after it. The correction of a floorplan and a whole session of an AI are one act each. A row that the act removed stays, names the act, and each reader skips it. The undo puts a value back only while it is still as the act left it. So a later change by a person is never lost. The place of a thing goes back with its link to the floorplan. What an act removed refuses the delete of the act. So an undo that forgets one of these rows gives an error and loses nothing.
+
+**A move of the things on a floorplan** to another floorplan comes before the delete of the first one, and a person can take it back for 10 minutes after that delete. The act names the floorplan that took the things. The undo takes each of them off it, and a thing that a person gave to a third floorplan stays there.
 
 Some undos wait for another one. The correction of a floorplan with a made-up place cannot go back while a calibration point or a known length stands on the floorplan, because its metres rest on the correction. The same holds for a scale that an AI read. The screen names what stands in the way.
 
@@ -190,9 +200,38 @@ A join moves the rows of the thing that goes to the thing that stays, in one tra
   - **What the engine learns** goes, because it learns again.
 - **Two entities:** where Home Assistant gives one entity the id of another, the links move to one row.
 
-### 4.5.4 What goes with what
+### 4.5.4 What a delete takes along
 
-A part of a thing goes with it, such as the corners of a subzone. A fact that stays true without the thing loses the link alone, such as the sender of a calibration point. A thing that the history names cannot go at all. A trigger does the few cases that a link cannot state, and its comment gives the reason.
+A delete of one row can lose much more than that row. So the links follow three rules:
+
+- **A link takes a row along in two cases alone.** The row is a part of a thing that only a person deletes, such as a corner of a subzone. Or it is a result that the engine makes again, such as a learned level.
+- **A person's work and a measured history refuse the delete.** The engine deletes some rows by itself: a device that nobody identified, an address, an entity that nothing names, and an old act. Nothing that a person made goes along with one of these, or with a person or a receiver.
+- **A link becomes empty where the row stays true without it,** such as the sender of a calibration point. It never changes what a result or a past record says.
+
+The engine's code does the rest, each kind of row by its name. A kind that the code forgets gives an error, and nothing goes with no word.
+
+**Why the engine's code does it, and no trigger:**
+
+- **A row that a link or a trigger deletes tells the engine nothing.** But the live state holds a copy of many rows, and Home Assistant holds an entity for a device and for a subzone. So each delete is one function of the engine. It gets the ids of the deleted rows from the statement itself (`RETURNING`), makes the parts of the live state new, and tells the bridge what to remove.
+- **SQLite runs inside the engine,** so a statement costs no message to a server ([SQLite's page on many small queries](https://www.sqlite.org/np1queryprob.html)). On one workstation, a delete of 2,000 devices took 478ms with links and a trigger, and 153ms with one statement for each table.
+- **The engine can delete a long history in steps.** A device with 260,000 places held the writer for 736ms in one transaction. In steps of 5,000 rows, the longest one took 27ms.
+
+The database keeps the rules. It refuses a delete that would lose something, and one transaction makes the rest whole or not at all. The few triggers hold a rule between rows of the identifiers, and one for the kind of an entity.
+
+| The delete | What the engine's code does first | What goes along by its link |
+|---|---|---|
+| A device | It clears the device from its addresses, which stay with their signal. It deletes the place, the alert, the phone keys, the automations, the look, the links to persons, the history and the automatic calibration points | The other identifiers, the guesses and the refusals |
+| A device that nobody identified | It clears the addresses and deletes the history. It knows no table with a person's work | The same |
+| A measured floorplan | Each thing on it stays in the house and loses its link | The image, the known lengths, the added edges, what a file gave, and what an AI read |
+| A floorplan that nobody measured | Each outline and each place on it goes, because its metres are made up | The same |
+| An act that is too old to take back | It deletes what the act set aside | The places from before |
+| An address | It deletes the reports | What the address sent last, a guess and a question |
+| A room that nothing names | It deletes the last test of the calibration where an answer names the room | The walls, and what the engine learned |
+| A person | It deletes the links to the devices and the line in the list of the camera | Nothing |
+
+- **The history goes first, in small steps,** because one device can have some hundred thousand rows, and each other write would wait. The rest is one transaction. After a stop in the middle, the thing is still there.
+- **The screen says what goes** before a person deletes a thing ([10.8 What a person must confirm](./10_CLIENT.md#10.8%20What%20a%20person%20must%20confirm)), and the engine makes a snapshot first.
+- **A test holds the list** of the rows that may go along. A new link that takes a row along fails that test until somebody judged it.
 
 ## 4.6 Values that stay one text
 
@@ -223,6 +262,7 @@ A write of each device's current place takes 6ms for 2,000 devices. The path of 
 | An address with no device | When the home did not hear it for a time. The live state decides it, and not the column in the database ([6.2 The rules](./06_LIVE_STATE.md#6.2%20The%20rules)) |
 | A device that nobody identified | The same |
 | A device that a person named, followed or placed | Never by itself |
+| A guest's stay that ended, with its report | After a time that an administrator sets, or when a person makes PadSpan forget it |
 | A capture | When a person deletes it, or some days after its end. The number of days is a setting, 14 at first, because a capture holds where persons were |
 
 A delete of old rows goes in small steps, so no long transaction holds the one writer.
@@ -231,20 +271,22 @@ A delete of old rows goes in small steps, so no long transaction holds the one w
 
 The number of the schema is in `user_version`. Each step from one version to the next runs in one transaction, after a copy of the file. The engine refuses a file with a newer number than its own. [5.6 Migrations](./05_SQLITE_RULES.md#5.6%20Migrations) gives the rules for a step.
 
-## 4.10 Open decisions
+## 4.10 Choices of the design
 
-Each row names the form in the script and the other choice.
+Each row names the form in the script, the reason, and the other way.
 
-| The question | In the script | The other choice |
+| The question | In the script, and why | The other way |
 |---|---|---|
-| The e-mail address and the notify target of an alert | In the database, so an alert goes with its device | With the bridge |
-| The ended stay of a guest | It goes with the device of the tag | A stored summary that outlives the device |
-| Which reports the history keeps | Rows for each known and each followed device | Each report of each address, which is about 173 million rows each day for 500 addresses |
-| How long the history stays | A setting. 7 days for the reports and 30 days for the places are proposed | Another time |
-| The places that a robovac recorded | On its own map, so a new line-up is one row | In the house, so each new line-up writes each of them again |
+| The e-mail address and the notify target of an alert | In the database, because a person set them up. An alert then goes with its device | With the bridge |
+| The report of a guest's stay | Rows of its own, written at the end of the stay. The time in each room is important, and the history goes earlier | A query of the history, which goes with the tag |
+| Which reports the history keeps | Rows for each known and each followed device, because no function reads the others | Each report of each address, which is about 173 million rows each day for 500 addresses |
+| How long the history stays | A setting, 7 days for the reports and 30 days for the places at first. The pre-engine version keeps 7 days | Another time |
+| The places that a robovac recorded | On its own map, where the robovac measured them. A new line-up is then one row | In the house, so each new line-up writes each of them again |
+| The settings | Rows with a key, because versions add and drop settings often, and a wrong one has its default | A column for each setting |
 | The images of the floorplans | In the database, so each snapshot holds them | As files beside it |
-| What a snapshot holds | Everything apart from the large history, the captures and the stays of the guests | A whole copy one time each day, with no second step at a restore |
-| The lowest SQLite version | 3.45.3, from the container of Home Assistant 2024.8 | 3.40.1 with no `UPSERT`, or 3.53.0, which needs Home Assistant 2026.7 |
-| The time between two writes of the history | Not in the script. 300s is proposed, and 10s for the current places | 10s to 60s, with the amounts of 4.7 |
+| The files of 3D models | Beside the database, each under its hash, because one library can have 400MB | In the database |
+| What a snapshot holds | The set-up of the house and what the engine learned. A backup of Home Assistant holds the whole file | A whole copy each day |
+| The lowest SQLite version | 3.45.3, from the container of Home Assistant 2024.8, the oldest release that PadSpan supports | 3.40.1 with no `UPSERT`, or 3.53.0, which needs Home Assistant 2026.7 |
+| The time between two writes of the history | Not in the script. 300s, and 10s for the current places, because the engine writes to the disk that Home Assistant uses | 10s to 60s, with the amounts of 4.7 |
 
 The radius of a place's confidence has its columns. The method that computes it is not designed.

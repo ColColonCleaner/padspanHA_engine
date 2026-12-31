@@ -82,11 +82,11 @@ A test holds the rule for each store: each record of the file is a row, or it is
 
 ### 7.5.1 Floors and rooms
 
-- **A floor** is known by the id of Home Assistant's floor, or by a word of PadSpan's own. The bridge sends the list of Home Assistant's floors before the upgrade starts. An area with no floor is normal in a home with one floor.
+- **A floor** is known by the id of Home Assistant's floor, or by a word of PadSpan's own. The bridge sends the list of Home Assistant's floors before the upgrade starts. An area with no floor is normal in a home with one floor. In each other home, its room has no floor until a person draws it.
 - **A floor with no storey number** gets its place in the order from its name, and the screen asks for a level in Home Assistant. The number decides how much signal a floor takes.
 - **The height of a floor that a person set** stays. Home Assistant has no such value.
 - **A room** has its name as its key in the store files. The upgrade makes one row for each room and links it to the area of Home Assistant with that name. Each other row then names the room by its `id`.
-- **A name that no area has** comes from a rename while PadSpan was not running, or from a record of the past. With a floor beside it, it becomes a retired room. With none, the record goes to the report.
+- **A name that no area has** comes from a rename while PadSpan was not running, or from a record of the past. It becomes a retired room, with the floor where the record gives one. So no record of the past loses its room.
 - **Two rooms with one name** never become one.
 - **A home that uses no areas** has the layout source `Standalone`. Its rooms have no area, and the bridge asks for them later.
 
@@ -157,7 +157,7 @@ The pre-engine version keeps one store for each robovac, and its records of the 
 
 - Two changes of room that follow each other become one span.
 - A record of the past can name a room that no longer exists. 7.5.1 says what happens to it.
-- The stay of a guest becomes a row. The time in each room is one sum with no start and no end, so it goes to the report.
+- **The stay of a guest comes along with its whole report:** the first arrival, the last departure, how often the guest left and came back, and the time in each room. A room that the home no longer has is a retired room, so the report keeps its name.
 
 ## 7.10 The bridge's part
 

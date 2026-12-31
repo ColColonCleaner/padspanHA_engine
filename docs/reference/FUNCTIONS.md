@@ -1171,6 +1171,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Remembers:**
   - whether **Robovac Import** is on. A person sets it. One for the house.
   - the floorplan with its rooms and its scale, and which robovac it came from.
+  - the map camera or the image in Home Assistant from which PadSpan reads the map, where a person picked one.
 - **Limits:** It needs a Pro key, a Bright Pro key or the add-on for robovacs.
 - **Outside:** Valetudo, or the map camera of the robovac in Home Assistant, or a map file.
 
@@ -1902,6 +1903,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Remembers:**
   - for each WLED light, its look: each part, its colour, its white, its effect, its brightness and its fade.
   - for each WLED light, who runs it, and how its own sync was before.
+  - for each WLED light, whether it refused the change of its own sync settings. Its sync then comes back when the light restarts, and PadSpan switches it off with each command.
   - the last 5 earlier looks of a WLED light, so that a person can go back to one.
   - for each WLED light, whether its look comes back when something else turns it on. An administrator sets it. It is on by default.
   - for each WLED light, the last command and its result, so that the light is right after a power cut.
@@ -2102,11 +2104,12 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN245 Let an AI find stairs and lights on the floorplans
 
-- **Does:** An AI reads a floorplan and marks stairs, and with a tick light symbols, as numbered pins. A person answers each one: new, a correction, wrong, right, or later. One press takes the whole session back. It writes only into the 3D house, and it never places a light. For a light that is there, it only corrects the kind.
+- **Does:** An AI reads a floorplan and marks stairs with their railings, and with a tick light symbols, as numbered pins. A person answers each one: new, a correction, wrong, right, or later. One press takes the whole session back. It writes only into the 3D house, and it never places a light. For a light that is there, it only corrects the kind.
 - **Remembers:**
   - each suggestion with its place, and the person's answer.
   - the stairs that a person took over.
-  - each suggestion that a person called wrong, so that it does not come again.
+  - each suggestion that a person called wrong, with the reason, so that it does not come again. A list shows them, and a person can take one out of it.
+  - for a read that failed, why.
 - **Limits:** It is an experiment. It needs a Pro key and the switch for AI research. No press accepts all. A read stops after 8 minutes and keeps what it found.
 - **Outside:** The AI Task of Home Assistant. A cloud AI gets a copy of the floorplan.
 
@@ -2116,6 +2119,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** Claude lines up several floorplans of one floor, such as a measured one and an architect's sheet. It asks at most three small questions for a floor, such as the same corner on two floorplans. Only a picture moves. One press takes the session back. A floorplan that is filed under the wrong floor can go to the right one, when nothing is drawn on it. The rooms, the receivers, the calibration points and the floorplan that set the scale stay. A backup comes before each save.
 - **Remembers:**
   - for each floorplan, its new position, as for a floorplan that a person lines up.
+  - for each proposal, the person's answer, and the reason for a wrong one.
 - **Limits:** It is an experiment. It needs a Pro key, a switch and Claude Opus 5.5 or newer.
 - **Outside:** Home Assistant's Anthropic integration.
 

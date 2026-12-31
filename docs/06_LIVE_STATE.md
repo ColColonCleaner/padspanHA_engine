@@ -53,6 +53,8 @@ So a solve gives the same result on the loop, on a thread and in a test.
 
 Each part has one function that makes it from its inputs. The start calls it, and so does a change of a setting that the part reads.
 
+**A delete makes each part new that read a deleted row.** SQLite tells the engine nothing of a row that goes along by a link, such as what the solver learned of a room. So a table in the repository says which part reads which database table. A test reads from the schema which rows go along with each delete. It fails where the delete's function leaves out a part that reads one of them ([4.5.4 What a delete takes along](./04_DATABASE.md#4.5.4%20What%20a%20delete%20takes%20along)).
+
 ### 6.2.8 A rule counts time
 
 No rule counts how often something ran. A count of solves is allowed only where the count itself is the point ([3.4.3 Counts and times](./03_ENGINE.md#3.4.3%20Counts%20and%20times)).
@@ -166,4 +168,4 @@ Three things must not happen at a start:
 | The bridge sends nothing at all, not even an empty batch | The ages of the reports stand still, and the screen says that the bridge is silent | The ages go on by the engine's clock, and each device goes away |
 | Two commands that change stored data at one time | One lock, so the second one waits for the first | The live state changes first, and a failed write is repaired afterwards |
 | A restore of a database | The engine starts again, so one path makes the live state | Each part is made again in the running engine |
-| The times between two writes, and what a power loss may take | The values in 6.6 | [4.10 Open decisions](./04_DATABASE.md#4.10%20Open%20decisions) |
+| The times between two writes, and what a power loss may take | The values in 6.6 | [4.10 Choices of the design](./04_DATABASE.md#4.10%20Choices%20of%20the%20design) |

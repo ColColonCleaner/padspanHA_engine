@@ -157,6 +157,8 @@ A question comes before an act that a stray tap could start and that is hard to 
 
 **The safe answer stands where the first button was.** A second tap by accident then changes nothing.
 
+**A delete says what goes with it.** The engine counts each kind of thing that would go, such as two automations and an alert, and the screen shows that before the question.
+
 The delete of an area removes it in Home Assistant itself, and each device in it then has no area. So the screen asks two times and says that.
 
 ## 10.9 What leaves the browser
