@@ -104,6 +104,7 @@ A test holds the rule for each store: each record of the file is a row, or it is
 - **A room with a drawing on several floorplans** has one outline in the house. The report names each drawing that differs from it.
 - **A round room or subzone** becomes two corners: its centre, and a point on the circle. Its wall has one colour. Where a person gave parts of a round wall colours of their own, the wall takes the colour of the room, and the report names it.
 - **A colour** in another form than `#rrggbb` becomes `none set`, and the report names it.
+- **A material** that is no word of the client goes to the end of the barrier's name, and the barrier has no material.
 - **A door or a window** can stand in two store files, one for the map and one for the 3D house. The upgrade makes one row for it. Where two lie on one line and have one type, they are one, and the entity comes from the map and the look from the 3D house.
 - **A placeholder box** for a room that nobody drew stays marked as one with `starter_house`, so the drawing step stays open for it.
 
@@ -113,6 +114,7 @@ A test holds the rule for each store: each record of the file is a row, or it is
 - A proof with no time gets the time at which the address was first heard.
 - One iBeacon identity on several devices gets one row, and a link to each of them.
 - A receiver with several marks for `out of use` takes `lost` first.
+- A device that is both followed and ignored stays ignored, because the pre-engine version already drops what it hears of an ignored device.
 - An alert with no switch and no target gets no row.
 
 ## 7.7 Entities, rules and the 3D house
@@ -124,6 +126,8 @@ A test holds the rule for each store: each record of the file is a row, or it is
 - **An automation that names its device by a text** becomes one rule for each known device with that name. A name decides nothing after the upgrade, so a device that gets the name later gets no rule.
 - A rule with several values becomes one rule for each value, in the same order.
 - A run of lights with no direction or no points gets no row, because no screen draws it.
+- **An imported furniture library** gets its rows from its `catalog.json`. The files get their hashes as names. A piece that names a model by its number in the list finds the model there. A piece whose model is gone shows as a box, and the report names it.
+- **A shared piece of furniture** keeps the id of its share. The owner token and a share that waits go to the bridge's own store.
 - **What a person set up for lights** moves from the stores of the integration into the database: the lights of each room, the power teams, the WLED lights with their looks and teams, and the marks of the sensors. What runs at that moment stays with the bridge. A team that names an entity of another kind than a light or a switch is left out and listed.
 
 ## 7.8 Calibration
@@ -140,6 +144,7 @@ The pre-engine version keeps one store for each robovac, and its records of the 
 - **A link to a floorplan** becomes a map with one line-up. Its six numbers become a place and a turn. Where they also hold another scale or a slant, the report says so, and the screen asks for a new line-up.
 - **A direction in a robovac's own axes** becomes one in the house, through the same link.
 - **A room location run and a clean** each become an outing. The stops of a run become standstills of the type `target`.
+- **The room of a segment** gets the word `line_up`, because the store does not say whether a person confirmed it. The screen shows the pairs, and a person can correct each one.
 - **A preset names rooms by their names.** Each name finds its room, and a name that finds none goes to the report with the preset.
 - **A rename or a delete of a room did not reach these stores.** So each name in them can be out of date, and the upgrade treats none as proof.
 - **The switch for the room offsets** was one for each robovac, and one that was on was enough. It becomes one setting of the home, and it is on where one of them was.

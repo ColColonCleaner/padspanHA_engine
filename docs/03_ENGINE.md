@@ -268,7 +268,8 @@ A model fit, a test of the calibration and the geometry of an import take second
 - **A room is an area of Home Assistant,** and a floor is one of its floors. A home with one floor often has none there, and that is normal. The engine follows a rename and a move by the id of the area.
 - **The bridge compares the areas at each start,** because a rename can happen while PadSpan does not run. A list that follows events alone misses it.
 - **An equal name never joins two rooms.** Only a person joins them.
-- **A room that goes to another floor keeps its outline,** with its subzones. It leaves the floorplan on which it was drawn, because that image stays on its floor.
+- **A room that goes to another floor keeps its outline,** with its subzones and the things inside it. It leaves the floorplan on which it was drawn, because that image stays on its floor. Where a person gives it the floor in PadSpan, the bridge writes that into Home Assistant first, so the two never differ.
+- **An equal id is no proof either.** Home Assistant makes the id of an area from its name. So a new area with the name of a deleted one has its id, and it can be another place. The engine makes a new room, and the screen offers the retired one.
 - **The order of the floors decides the loss of the signal between them.** Home Assistant can give a floor a level. Where it has none, the engine guesses from the name, and the screen asks for the level.
 - **A tall room has a ceiling height of its own.** It does not change the height of its floor. A gallery inside a hall is a floor of its own with its own base.
 - **An outdoor room is one by its kind of space,** and not by the name of its floor. A list of names holds one language.
@@ -281,7 +282,8 @@ A home with no floorplan gets one box for each area when a person asks for it. P
 
 - **An image can be stretched.** One known length gives the scale, and a second one across it proves that both directions agree. Where they do not, each direction has a scale of its own.
 - **The house in metres is the truth.** An image is a help for drawing. When a floorplan that was measured goes, its rooms and its calibration points stay ([4.3 Places](./04_DATABASE.md#4.3%20Places)).
-- **A line-up moves an image alone,** and never a room, a receiver or a point that has its place already.
+- **A thing that names a floorplan moves with it, and each other thing stays.** When a person moves a measured floorplan, the rooms, the receivers and the beacons on it go with it. The save shows the other things on it, and asks which of them move too.
+- **A line-up by an AI moves an image alone.** Each thing on the image keeps its place and loses its link to it.
 - The engine refuses a line-up that puts more than half of the floorplan's calibration points outside the map.
 
 ### 3.9.4 A file from another program
@@ -297,8 +299,10 @@ A home with no floorplan gets one box for each area when a person asks for it. P
 The engine knows one kind of robovac, with the words and the units of Valetudo, the open software for robovacs. The bridge's driver for each make turns its own words into these ([9.5.6 Robovacs](./09_BRIDGE.md#9.5.6%20Robovacs)). A map is in cm, with its origin at the top left corner and y down. It has layers of the types `floor`, `wall` and `segment`, and points, lines and areas such as the dock or a carpet.
 
 - **A line-up is three numbers:** the place of the map's origin in the house, and a turn. The robovac's laser measures real lengths, so a map has no scale of its own.
-- **A new line-up never changes what was recorded.** Each outing and each standstill names the line-up that gave its places. When a person takes a wrong line-up back, no reader uses a place that came through it.
-- **A segment is no room.** A person can split a room into two segments, or a segment can hold two rooms. So the engine keeps the link from a segment to its room apart from both.
+- **A new line-up is right for the earlier outings too,** because a map keeps its own frame. In one transaction, the engine computes each place that came through the map again: back through the line-up before, and forward through the new one. These places are the ways, the standstills, the robovac's calibration points and its Wi-Fi reports. Then it makes the reached cells of the floor new.
+- **The undo of a line-up does the same the other way.** Where no line-up came before, no reader uses a place that came through the one that ended.
+- **A map follows the rooms above it.** Where each of them moves by the same change, the map moves with them. Where only some of them move, the engine fits the map again, and a person looks at it.
+- **A segment is no room.** A person can split a room into two segments, or a segment can hold two rooms. So the engine keeps the link from a segment to its room apart from both, with what decided it. A new match never replaces the word of a person.
 - **A segment that was split, joined or made again is another segment,** also when it has the number of the old one. A preset that names the old one is out of date, and a person corrects it.
 - **Only a map that the robovac saved is lined up.** A map that it did not save is made again at each run, and it can lie turned. The robovac saves a map when it gets back to its dock by itself.
 - **The engine lines a map up by itself only when it is sure:** the fit is good, nearly all of the robovac's floor lies inside the rooms, and no other floor fits nearly as well. In each other case a person looks and says yes.

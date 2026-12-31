@@ -51,7 +51,7 @@ The names follow four rules:
 
 The house has one frame, in metres. Each place in the house is stored in that frame, one time. Only a mark on an image itself is a fraction of that image: the two ends of a known length, what a file gave, and what an AI proposed.
 
-- A thing that a person drew on a floorplan names the floorplan and its floor. When the floorplan moves or gets another floor, the thing goes with it.
+- A thing that a person drew on a floorplan names the floorplan and its floor. When the floorplan gets another floor, the thing goes with it. When a person moves the floorplan, the rooms, the receivers and the beacons go with it, and the save asks about each other thing on it.
 - A floorplan that nobody measured has a provisional place. No solve reads a thing on it, and no calibration point stands on it. When such a floorplan goes, the places on it go too. When a measured one goes, each thing keeps its place and loses the link alone.
 - A height counts from the floor of the thing. The base of a floor and the height that the solver gives count from the zero level of the house.
 - A round room or subzone has two corners in place of three or more: the centre of the circle, and a point on it. No other outline can have two, because a closed line with two corners has no area. One function of the engine gives the outline to each reader, and it makes the circle there. A person moves the circle by its centre, and sets its size by the other point.
@@ -74,12 +74,15 @@ The house has one frame, in metres. Each place in the house is stored in that fr
 | Barriers | `floor_barrier`, `floor_barrier_point`, `floor_barrier_door` |
 | Subzones | `subzone`, `subzone_corner` |
 | Receivers | `receiver` |
-| The 3D house | `house3d_piece`, `house3d_recipe`, `house3d_library_submission`, and the three tables of the camera |
+| The 3D house | `house3d_piece`, `house3d_recipe`, and the three tables of the camera |
+| Imported furniture libraries | `house3d_model_library`, `house3d_model`, `house3d_model_file` |
 
 - **A room in a file is an outline, and no room of the house.** `floorplan_file_room` holds the outline's name in the file and the room that it stands for. A correction of a floorplan compares the two.
 - **A suggestion of an AI counts for nothing until a person takes it over.** It keeps the person's answer. One that a person called wrong outlives its session, so that it does not come again.
 
-A room, a floor and a receiver that another row names never go from the database. The engine retires them, because the history and the calibration name them. A retired room comes back by its area in Home Assistant or by a person's choice.
+A room, a floor and a receiver that another row names never go from the database. The engine retires them, because the history and the calibration name them. A retired room comes back by a person's choice alone. An id of Home Assistant is unique among the rooms in use, and among the floors in use.
+
+The files of a furniture library lie beside the database, each under its hash, because one library can have 400MB. The table holds the path and the hash of each file.
 
 ### 4.4.2 Devices and identifiers
 
@@ -88,6 +91,7 @@ A room, a floor and a receiver that another row names never go from the database
 - **A report names the address, and the address names the device.** The engine can learn days later whose address it was. It then changes one row, and no report.
 - **A proof and a guess are in different tables.** `identifier_address.device_id` holds a proof alone. `identifier_address_guess` holds a guess with its rule. The database refuses a guess for an address that has a proof.
 - **An address with no device is normal.** A neighbour's phone makes a new address several times each hour. Such an address has a row and its reports, and it goes when it is old.
+- **`device_place` holds where a person put a device.** A pinned device never moves, so the solver works out no place for it. A beacon that lies there for one reading has a place and no pin.
 - **An iBeacon identity can be on several devices.** `identifier_ibeacon` then holds since when that is proven, and by which fact.
 
 ### 4.4.3 Home Assistant's entities
@@ -138,7 +142,7 @@ A tag on a robovac is a device like each other one. The robovac knows its place 
 | What a person answered to its findings | `robovac_finding_answer` |
 
 - **The model is Valetudo's.** Its words name the type of an outing, the status and the layers of a map. So no row names a make.
-- **A map and its line-up are two things.** A robovac can keep several maps, and one map can be lined up again. A segment belongs to the map. An outing and a standstill name the line-up that gave their places, and the floor of both is the floor of that line-up.
+- **A map and its line-up are two things.** A robovac can keep several maps, and one map can be lined up again. A segment belongs to the map. An outing and a standstill name the line-up through which their places are in the house now, and the floor of both is the floor of that line-up ([3.9.5 The map of a robovac](./03_ENGINE.md#3.9.5%20The%20map%20of%20a%20robovac)).
 - **A clean and a room location run are one kind of thing,** an outing. A run is an outing of the type `target`.
 - **The map in the form of Valetudo is one value.** The engine reads it whole, as it reads an image. It finds the furniture again in the newest reads, so no table holds a shape.
 

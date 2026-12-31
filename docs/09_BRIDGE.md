@@ -285,6 +285,7 @@ What a person set up is in the database of the engine ([4.4.3 Home Assistant's e
 | The licence with its state, and the sign-up as a tester | It opens the features | Yes. The better licence stays at a restore |
 | The address and the sign-in data of a robovac, and the keys of a cloud service | They are secrets, and the engine never gets one | No |
 | Whether the report on use is on, with its counters | The bridge alone sends it | No |
+| Each share of a piece of furniture: its id, its owner token, and the piece itself while it waits for the server | The token is a secret, and a person can take a share back after a factory reset too | No |
 | Who may do what: `Enhanced security` and `Administrators only` | The bridge checks each command, also while the engine starts | Yes |
 | Each alarm that holds: its sensor, its kind, its start, and which of its messages went out | No alarm gets lost, and no message comes two times | No |
 | Each spoken message that waits, and how the last one of each sender ended | A message can wait for hours | No, because it holds the words of a person |
