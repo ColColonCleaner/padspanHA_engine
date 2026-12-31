@@ -95,8 +95,9 @@ A test holds the rule for each store: each record of the file is a row, or it is
 - The bytes of the image go into the database. A floorplan with a missing file keeps its size and has no row for an image.
 - A floorplan with no scale gets a provisional place over the rooms of its floor.
 - A mirrored floorplan gets the same place as a turn and a shear, because each length in the schema is above 0.
-- A correction of a floorplan becomes an act that a person can take back. Which room of the house a scanned room is goes to the scan itself.
-- **A session of an AI** that is open is left out, and the report names it. A suggestion that a person called wrong stays, so that it does not come again.
+- **The tie between two floorplans** and the edges that an image got for the things of another one are left out. Each floorplan has its own place in the house now, and no thing needs a larger image.
+- A correction of a floorplan becomes an act in the history, so a person can take it back. Which room of the house a scanned room is goes to the scan itself.
+- **The sessions of an AI** come along with their reads, also an open one, because a read costs a person money. The newest one of each kind keeps its undo. A suggestion that a person called wrong stays, so that it does not come again.
 - The text that a person could give a floorplan or a calibration point is left out, because no screen shows it.
 
 ### 7.5.3 Drawings
@@ -135,7 +136,7 @@ A test holds the rule for each store: each record of the file is a row, or it is
 - Each point gets one sender. A point of a device that is gone gets a sender with no device, one for each key, because the strength of a sender comes from its points.
 - **A point that came by itself from a pinned beacon keeps its mark `automatic`.** Nothing can prove today that the beacon was at its place then. So a person can find these points and remove them together.
 - The last result of the calibration test is left out. A person runs the test again.
-- A point of a robovac names its outing, so its undo still works.
+- A point of a robovac names its outing, so a person can still take the points of that outing out.
 
 ### 7.8.1 Robovacs
 
@@ -157,7 +158,7 @@ The pre-engine version keeps one store for each robovac, and its records of the 
 
 - Two changes of room that follow each other become one span.
 - A record of the past can name a room that no longer exists. 7.5.1 says what happens to it.
-- **The stay of a guest comes along with its whole report:** the first arrival, the last departure, how often the guest left and came back, and the time in each room. A room that the home no longer has is a retired room, so the report keeps its name.
+- **The stay of a guest comes along with its whole report.** The pre-engine version kept sums and counts, and not each time in a room. So the first arrival, the last departure, the two counts and the time in each room go to `guest_stay_upgrade_total` and `guest_stay_upgrade_total_room`. The report adds them to the new rows, also for a stay that runs at the upgrade. An old visit to a room that is off limits becomes a row of half a minute. A room that the home no longer has is a retired room, so the report keeps its name.
 
 ## 7.10 The bridge's part
 

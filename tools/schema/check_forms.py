@@ -14,7 +14,9 @@ forms are:
     a comment for each column, with the meaning of NULL where a column can hold NULL. The heading of a group and
     the comment of the table can say it for several columns. Where a table rule makes columns NULL together, one says
     it for all of them
-    a rule for each count, each percentage, each colour and each type
+    a rule for each count, each share, each colour and each type
+    a REAL from 0 to 1 for each share, in a column that ends in `_fraction`, and no column with a percentage. A place on
+    an image has no rule, because its heading says what it is
     an INTEGER of milliseconds for each time, and a REAL for each length and each signal strength
     a foreign key for each number that names a row, or a comment that says why there is none
     AUTOINCREMENT for each `id`, and WITHOUT ROWID for each table with another key, or a comment that says why the
@@ -31,7 +33,7 @@ from pathlib import Path
 SCHEMA = Path(__file__).resolve().parents[2] / "custom_components" / "padspan_ha" / "engine" / "storage" / "schema.sql"
 COMMENT_WIDTH = 125
 # What the rule of a column with one of these endings holds.
-RULED_ENDINGS = {"_count": "CHECK", "_percent": "CHECK", "_colour": "GLOB '#"}
+RULED_ENDINGS = {"_count": "CHECK", "_fraction": "BETWEEN 0", "_colour": "GLOB '#"}
 TABLES = "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
 
 
@@ -83,13 +85,15 @@ def _column_findings(db: sqlite3.Connection, table: str, above: str, body: str) 
         if not nullable and not generated and re.search(r"\bNULL: ", said):
             found.append(f"a meaning for NULL in a column that never holds it: {table}.{name}")
         for ending, need in RULED_ENDINGS.items():
-            if name.endswith(ending) or name == ending[1:]:
+            if (name.endswith(ending) or name == ending[1:]) and not name.endswith(("x_fraction", "y_fraction")):
                 rule = " ".join([rest, *(row for row in lines if f"{table}_{name}_" in row)])
                 if need not in rule:
                     found.append(f"no rule for {ending}: {table}.{name}")
         if name.endswith("_ms") and kind != "INTEGER":
             found.append(f"a time that is no INTEGER: {table}.{name}")
-        if name.endswith(("_m", "_db", "_dbm")) and kind != "REAL" and name != "transmit_power_dbm":
+        if "percent" in name:
+            found.append(f"a percentage in place of a fraction: {table}.{name}")
+        if name.endswith(("_m", "_db", "_dbm", "_fraction")) and kind != "REAL" and name != "transmit_power_dbm":
             found.append(f"a unit that is no REAL: {table}.{name}")
         if name.endswith("_id") and kind == "INTEGER" and name not in linked and "no foreign key" not in said:
             found.append(f"a number that names a row with no link: {table}.{name}")

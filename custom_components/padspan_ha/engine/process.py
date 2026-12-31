@@ -139,7 +139,7 @@ class EngineProcess:
     def info(self) -> dict[str, Any]:
         """What the engine says of itself, for the diagnostics and for the test of the import boundary."""
         return {"contract_version": CONTRACT_VERSION, "epoch": self.epoch, "pid": os.getpid(),
-                "uptime_s": round(time.monotonic() - self._started, 3), "init": self.init is not None,
+                "uptime_s": time.monotonic() - self._started, "init": self.init is not None,
                 "counts": dict(self.counts), "bridge": dict(self.bridge.counts),
                 "streams": {str(number): {"topic": stream.topic, "client_class": stream.client_class, "role": stream.role,
                                           "seq": stream.seq} for number, stream in sorted(self.streams.items())},
@@ -343,7 +343,7 @@ class EngineProcess:
             try:
                 data = await asyncio.wait_for(inbox.get(), timeout=max(0.0, next_beat - time.monotonic()))
             except asyncio.TimeoutError:
-                if not self._send(Kind.HEARTBEAT, messages.Heartbeat(uptime_s=round(time.monotonic() - self._started, 3))):
+                if not self._send(Kind.HEARTBEAT, messages.Heartbeat(uptime_s=time.monotonic() - self._started)):
                     return EXIT_OK
                 next_beat += self._heartbeat_s
                 continue

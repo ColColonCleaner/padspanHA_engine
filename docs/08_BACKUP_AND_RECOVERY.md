@@ -6,9 +6,11 @@ The engine's data is one file. This document says which copies of it exist, how 
 
 | Copy | What it is for | Who makes it |
 |---|---|---|
-| A snapshot | To go back some days, and to bring the home back after a damaged file | The engine, by itself and before a risky act |
+| A snapshot | To bring the home back after a damaged file, and to go back where an undo cannot | The engine, by itself and before a risky act |
 | A backup of PadSpan | To go back to a state that a person chose, in parts or whole | A person, with a button |
 | A backup of Home Assistant | To replace the machine, or to lose nothing with it | Home Assistant |
+
+To take back a change, a person needs none of these. The database holds the history of each change, and a person goes back to any point in it ([4.5.2 The history of the configuration](./04_DATABASE.md#4.5.2%20The%20history%20of%20the%20configuration)). A copy is for what that history does not hold, such as a measured history that a delete took along.
 
 The first two lie on the same disk as the database. So the screen says that they do not replace the third one.
 
@@ -24,7 +26,7 @@ Everything lies in `padspan_ha/` below Home Assistant's config folder, because e
 
 ### 8.2.2 What a snapshot holds
 
-The set-up of the house and what the engine learned: each table apart from three groups. The first is the history: the reports, the places, the times in the rooms, and the times at which the home heard an address. The second is the recordings. The third is the stays of the guests, because a restore must never bring back the name of a guest that a person made PadSpan forget. The script of the database lists these tables. The images of the floorplans are in it. The files of the furniture libraries are not, because they lie beside the database and one library can have 400MB. In a test with a history of 6 million reports, such a copy had 16MB and took 0.2s, and a whole copy had 263MB.
+The set-up of the house with the history of its changes, and what the engine learned: each table apart from three groups. The first is the history: the reports, the places, the times in the rooms, and the times at which the home heard an address. The second is the recordings. The third is the stays of the guests, because a restore must never bring back the name of a guest that a person made PadSpan forget. The script of the database lists these tables. The images of the floorplans are in it. The files of the furniture libraries are not, because they lie beside the database and one library can have 400MB. In a test with a history of 6 million reports, such a copy had 16MB and took 0.2s, and a whole copy had 263MB.
 
 **Why PadSpan makes a copy at all.** Home Assistant makes none of its own database. When it finds that file damaged, it renames it and starts with an empty one ([its document on the recorder](https://www.home-assistant.io/integrations/recorder/)). That loses a history. PadSpan's file also holds the rooms, the floorplans and the calibration, and an empty start would lose the home. So the snapshot brings the home back, and the history comes back only from the damaged file or from a backup of Home Assistant.
 

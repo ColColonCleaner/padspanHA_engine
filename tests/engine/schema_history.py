@@ -1,0 +1,167 @@
+# PadSpan HA — BLE Room-Presence Tracking for Home Assistant
+# Copyright (C) 2026 Garry Broeckling
+# Licensed under the GNU General Public License v3.0
+"""The history of the configuration, as part 1 of storage/schema.sql describes it, for the tests of the schema.
+
+`record` makes the TEMP triggers. `act` opens one act, and each changed row inside it becomes a row of `config_change` with
+one row of `config_change_value` for each changed column. `undo` takes acts back.
+"""
+from __future__ import annotations
+
+import re
+import sqlite3
+from contextlib import contextmanager
+
+from schema_db import SCHEMA
+
+OTHER_ROW_IS_THERE = {"SQLITE_CONSTRAINT_UNIQUE", "SQLITE_CONSTRAINT_PRIMARYKEY", "SQLITE_CONSTRAINT_ROWID"}
+
+
+def lists() -> dict[str, list[str]]:
+    """The three lists of tables in the comment of part 1, by the first words of each list."""
+    part = SCHEMA.read_text(encoding="utf-8").partition("-- Each table of the database is in one of three lists:")[2].partition("CREATE TABLE")[0]
+    found: dict[str, list[str]] = {}
+    for line in part.splitlines():
+        if start := re.match(r"--   (needs an act|goes in with an act|never goes in)", line):
+            tables = found.setdefault(start[1], [])
+        elif re.fullmatch(r"--     [a-z0-9_ ]+", line):
+            tables += line[2:].split()
+    return found
+
+
+def columns_of(db: sqlite3.Connection, table: str) -> tuple[list[str], list[str]]:
+    """The stored columns of a table, and the ones of its key in their order."""
+    info = [row for row in db.execute(f"PRAGMA table_xinfo({table})") if row[6] == 0]
+    return [row[1] for row in info], [row[1] for row in sorted((r for r in info if r[5]), key=lambda r: r[5])]
+
+
+def links_of(db: sqlite3.Connection, table: str) -> list[tuple[str, list[str], list[str], str]]:
+    """Each link of a table: the parent, the columns here, the columns there, and what it does at a delete."""
+    links: dict[int, tuple[str, list[str], list[str], str]] = {}
+    for number, _seq, parent, here, there, _on_update, on_delete, _match in db.execute(f"PRAGMA foreign_key_list({table})"):
+        link = links.setdefault(number, (parent, [], [], on_delete))
+        link[1].append(here)
+        link[2].append(there or columns_of(db, parent)[1][0])
+    return list(links.values())
+
+
+def record(db: sqlite3.Connection) -> None:
+    """Make the triggers. A table that needs an act refuses a change with none, and one of the second list is silent then."""
+    db.execute("CREATE TEMP TABLE config_act_open (id INTEGER NOT NULL)")
+    named = lists()
+    for table in [*named["needs an act"], *named["goes in with an act"]]:
+        columns, key = columns_of(db, table)
+        for event in ("INSERT", "UPDATE", "DELETE"):
+            old, new = event != "INSERT", event != "DELETE"
+            side = "OLD" if old else "NEW"
+            changed = " OR ".join(f"OLD.{c} IS NOT NEW.{c}" for c in columns) if event == "UPDATE" else "1"
+            values = " UNION ALL ".join(
+                f"SELECT '{c}', {f'OLD.{c}' if old else 'NULL'}, {f'NEW.{c}' if new else 'NULL'} WHERE "
+                + (f"OLD.{c} IS NOT NEW.{c}" if event == "UPDATE" else f"{side}.{c} IS NOT NULL") for c in columns)
+            row_key = f"json_array({', '.join(f'{side}.{c}' for c in key)})"
+            db.execute(f"CREATE TEMP TRIGGER config_{table}_{event.lower()} AFTER {event} ON main.{table}"
+                       f" WHEN ({changed}) AND EXISTS (SELECT 1 FROM config_act_open) BEGIN"
+                       " INSERT INTO config_change (config_act_id, table_name, row_key, change_type)"
+                       f" SELECT id, '{table}', {row_key}, '{event.lower()}' FROM config_act_open;"
+                       " INSERT INTO config_change_value (config_change_id, column_name, before_value, after_value)"
+                       f" SELECT (SELECT max(id) FROM config_change), * FROM ({values}); END")
+            if table in named["needs an act"]:
+                db.execute(f"CREATE TEMP TRIGGER config_{table}_{event.lower()}_needs_act BEFORE {event} ON main.{table}"
+                           " WHEN NOT EXISTS (SELECT 1 FROM config_act_open) BEGIN"
+                           " SELECT RAISE(ABORT, 'a change of the configuration needs an act'); END")
+
+
+@contextmanager
+def act(db: sqlite3.Connection, word: str, *, first: int | None = None, undoes: int | None = None):
+    """One act in one transaction. A fault takes the whole act back. The number of the act serves as its time."""
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        number = db.execute("INSERT INTO config_act (first_config_act_id, undoes_config_act_id, act_word, actor_type, acted_ms)"
+                            " VALUES (?, ?, ?, 'person', 1)", (first, undoes, word)).lastrowid
+        db.execute("INSERT INTO config_act_open VALUES (?)", (number,))
+        yield number
+        db.execute("DELETE FROM config_act_open")
+        db.execute("COMMIT")
+    except BaseException:
+        db.execute("ROLLBACK")
+        raise
+
+
+def undo(db: sqlite3.Connection, acts: list[int]) -> list[tuple[str, str, str]]:
+    """Take these acts back in one new act, the newest change first. Give each row that is not as before, and why."""
+    differs: list[tuple[str, str, str]] = []
+    marks = ", ".join("?" * len(acts))
+    changes = db.execute(f"SELECT id, table_name, row_key, change_type FROM config_change WHERE config_act_id IN ({marks}) ORDER BY id DESC", acts).fetchall()
+    with act(db, "undo", undoes=min(acts)):
+        db.execute("PRAGMA defer_foreign_keys = ON")
+        for change, table, row_key, change_type in changes:
+            values = db.execute("SELECT column_name, before_value, after_value FROM config_change_value WHERE config_change_id = ?", (change,)).fetchall()
+            if why := _take_back(db, table, row_key, change_type, values):
+                differs.append((table, row_key, why))
+        while any(_mend(db, table, differs) for table in {change[1] for change in changes}):
+            pass
+    return differs
+
+
+def undo_to(db: sqlite3.Connection, number: int) -> list[tuple[str, str, str]]:
+    """Bring the configuration back to the point right after this act."""
+    later = [i for (i,) in db.execute("SELECT id FROM config_act WHERE id > ?", (number,))]
+    return undo(db, later) if later else []
+
+
+def _take_back(db: sqlite3.Connection, table: str, row_key: str, change_type: str, values: list[tuple]) -> str | None:
+    """Take one change back. Give the reason where the row stays as it is."""
+    columns, key = columns_of(db, table)
+    names, before, after = [v[0] for v in values], [v[1] for v in values], [v[2] for v in values]
+    where = " AND ".join(f"{c} IS json_extract(?1, '$[{i}]')" for i, c in enumerate(key))
+    where += "".join(f" AND {c} IS ?{i + 2}" for i, c in enumerate(names) if change_type != "delete")
+    try:
+        if change_type == "delete":
+            db.execute(f"INSERT INTO {table} ({', '.join(names)}) VALUES ({', '.join('?' * len(names))})", before)
+            return None
+        if change_type == "insert":
+            if _is_named(db, table, where, [row_key, *after]):
+                if "retired_ms" not in columns:
+                    return "named"
+                db.execute(f"UPDATE {table} SET retired_ms = 1 WHERE {where}", [row_key, *after])
+                return "retired"
+            done = db.execute(f"DELETE FROM {table} WHERE {where}", [row_key, *after])
+        else:
+            put = ", ".join(f"{c} = ?{i + 2 + len(names)}" for i, c in enumerate(names))
+            done = db.execute(f"UPDATE {table} SET {put} WHERE {where}", [row_key, *after, *before])
+    except sqlite3.IntegrityError as error:
+        if error.sqlite_errorname not in OTHER_ROW_IS_THERE:
+            raise
+        return "place taken"
+    return None if done.rowcount else "changed later"
+
+
+def _is_named(db: sqlite3.Connection, table: str, where: str, values: list) -> bool:
+    """Whether a row of another table names this row by a link that refuses its delete."""
+    for (child,) in db.execute("SELECT name FROM main.sqlite_master WHERE type = 'table'").fetchall():
+        for parent, here, there, on_delete in links_of(db, child):
+            if parent != table or on_delete != "RESTRICT":
+                continue
+            joined = " AND ".join(f"child.{h} = parent.{t}" for h, t in zip(here, there, strict=True))
+            if db.execute(f"SELECT 1 FROM (SELECT * FROM {table} WHERE {where}) AS parent JOIN {child} AS child ON {joined} LIMIT 1", values).fetchone():
+                return True
+    return False
+
+
+def _mend(db: sqlite3.Connection, table: str, differs: list[tuple[str, str, str]]) -> bool:
+    """Apply each link's own delete rule where the parent is gone for good. A link that refuses a delete fails at the commit."""
+    mended = False
+    key = columns_of(db, table)[1]
+    for parent, here, there, on_delete in links_of(db, table):
+        joined = " AND ".join(f"parent.{t} = {table}.{h}" for h, t in zip(here, there, strict=True))
+        lost = " AND ".join(f"{h} IS NOT NULL" for h in here) + f" AND NOT EXISTS (SELECT 1 FROM {parent} AS parent WHERE {joined})"
+        rows = [k for (k,) in db.execute(f"SELECT json_array({', '.join(key)}) FROM {table} WHERE {lost}")]
+        if rows and on_delete == "CASCADE":
+            db.execute(f"DELETE FROM {table} WHERE {lost}")
+        elif rows and on_delete == "SET NULL":
+            db.execute(f"UPDATE {table} SET {', '.join(f'{h} = NULL' for h in here)} WHERE {lost}")
+        else:
+            continue
+        differs += [(table, k, "gone") for k in rows]
+        mended = True
+    return mended

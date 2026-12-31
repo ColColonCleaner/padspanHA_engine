@@ -155,7 +155,7 @@ The cleanup of the pre-engine version, the list of its functions, the decisions 
 1. The contract's fixed part. Done.
 2. The process of the engine. Done.
 3. The script of the database, and the owner's word on it. **Waits for the owner.**
-4. The code around the database: the one writer, the settings of a connection, the batches, the migrations, the care of the file ([5.3 The connections](./docs/05_SQLITE_RULES.md#5.3%20The%20connections), [5.6 Migrations](./docs/05_SQLITE_RULES.md#5.6%20Migrations)).
+4. The code around the database: the one writer, the settings of a connection, the batches, the history of the configuration with its undo, the migrations, the care of the file ([5.3 The connections](./docs/05_SQLITE_RULES.md#5.3%20The%20connections), [5.6 Migrations](./docs/05_SQLITE_RULES.md#5.6%20Migrations)).
 5. The snapshots, the check at the start and the restore.
 6. The upgrade from the pre-engine version, for each of its stores, with made-up files ([7. The upgrade](./docs/07_UPGRADE.md)).
 7. The record of the finished features: a file that names, for each function and each of its limits, the test that proves it. A check fails when that test does not exist.
@@ -169,7 +169,7 @@ In this order, because each step stands on the one before it:
 1. The live state with its events, its timers and its change sets.
 2. The feed: the batches, the lists of the receivers, ESPresense and Tasmota.
 3. The identity of a device: proofs, guesses, and the join and the split.
-4. The house: floors, rooms, barriers, subzones, floorplans with their scale, and the undo.
+4. The house: floors, rooms, barriers, subzones, and floorplans with their scale.
 5. The solver: levels, room, floor, place, the vote and the reason.
 6. The calibration, the models, their test on unseen places, and the learning.
 7. The presence: home and away, guests, lost things, and the count of people.

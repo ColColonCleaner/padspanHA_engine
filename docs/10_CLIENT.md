@@ -155,6 +155,8 @@ An error in one part shows at its place, with a button to try again, and the oth
 
 A question comes before an act that a stray tap could start and that is hard to take back: the unlock of a door, arming and disarming an alarm, `Full house` for a robovac, the end of an alarm, and the end of the vacation mode. An act that can be taken back asks nothing and offers `Undo`.
 
+**One screen shows the history of each change:** when it was, who or what made it, and each value from before and after. A person can take back one act or go back to any point there. Before a way back over several acts, the screen says what changes ([4.5.2 The history of the configuration](./04_DATABASE.md#4.5.2%20The%20history%20of%20the%20configuration)).
+
 **The safe answer stands where the first button was.** A second tap by accident then changes nothing.
 
 **A delete says what goes with it.** The engine counts each kind of thing that would go, such as two automations and an alert, and the screen shows that before the question.

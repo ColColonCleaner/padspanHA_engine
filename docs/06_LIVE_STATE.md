@@ -87,8 +87,9 @@ A table in the repository names each frame, input, command, timer and task, with
 | Reports | For each address and receiver the newest level with its time, the samples for the filter and the rate. An index by address and one by device, and an order by the time last heard | `history_rssi_report` for known and followed devices, and never for the first solve |
 | Identity | For each address its device, and the proof or the guess behind it | The `identifier_` tables. A guess that has no table starts empty |
 | Devices | One record for each device, and one for each address with no device: the names, the type, the marks, and the times first and last heard | `device` and `identifier_address` |
+| Robovacs | Where each one is, its state, the rooms of the clean that runs, and the part of a floor that it can reach | `robovac` and its tables. The engine computes the part of the floor again at its start. The rooms of a clean are lost, and the robovac says itself how far it is |
 | Solver | The state of its filters and votes, and each device's place with its reason | The current place, with the history as its past. The filters start empty |
-| Presence | Who is home or away, which room a device holds through a gap, the running stays, and the last place of a lost thing | The stays of the guests, and the last place in the row of each device. The rest follows from the reports |
+| Presence | Who is home or away, which room a device holds through a gap, the running stays, and the last place of a lost thing | The stays of the guests with their times in the rooms, and `device_last_location`. The rest follows from the reports |
 | The house and the calibration | The floors, rooms, barriers, places and calibration points, as objects that a change replaces | Their tables |
 | Settings | Each setting with its value | `setting` |
 | Counters | What the diagnostics show | Nothing |

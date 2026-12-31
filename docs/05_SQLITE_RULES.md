@@ -199,6 +199,7 @@ A restore can bring a file that another machine wrote or that somebody changed. 
 | `tests/engine/test_schema_rules.py` | Each named rule refuses a wrong row and takes a right one |
 | `tests/engine/test_schema_behaviour.py` | What each trigger does, and what refuses a delete |
 | `tests/engine/test_schema_deletes.py` | The whole list of what a delete takes along or empties. A new link of this kind fails it until somebody judged the link |
+| `tests/engine/test_schema_history.py` | Each table is in one of the three lists of the history, and an undo gives back each value as it was |
 | `tools/schema/check_forms.py` | The form of each table and column: the names, the units, the comments and the rules of 5.2 |
 
 A change of the script changes its tests in the same commit.

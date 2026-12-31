@@ -207,7 +207,7 @@ A calibration point is a known place with the levels that each receiver heard th
 - **A receiver that moved makes the points near it wrong.** So the engine compares two measurements of one spot from different days. Where a receiver's level steps at a date and the levels of the others do not, that receiver changed at that date, and the engine names the points from before it. A new place on the floorplan proves no such change, because a person often only corrects the drawing. It looks at the receivers first and at the points second, because a moved receiver makes good points look bad.
 - **A receiver in the wrong room shows in the points.** When most of the spots that it hears best lie in one other room, the engine asks. It never changes the area itself. A room with no points cannot be told from the next one, so the engine asks only when the receiver's own room has some.
 - **A device that moves gets no fixed place,** also when a person ticks it. A phone with a key and a followed tag are such devices.
-- **A point that a person deleted never comes back** by a later rule, by a new choice for the points of a robovac, or by the undo of another act.
+- **A point that a person deleted never comes back** by a later rule, by a new choice for the points of a robovac, or by the undo of another act. Only the undo of that delete brings it back.
 
 ### 3.5.2 A test holds out whole places
 
@@ -284,7 +284,7 @@ A home with no floorplan gets one box for each area when a person asks for it. P
 
 - **An image can be stretched.** One known length gives the scale, and a second one across it proves that both directions agree. Where they do not, each direction has a scale of its own.
 - **The house in metres is the truth.** An image is a help for drawing. When a floorplan that was measured goes, its rooms and its calibration points stay ([4.3 Places](./04_DATABASE.md#4.3%20Places)).
-- **A thing that names a floorplan moves with it, and each other thing stays.** When a person moves a measured floorplan, the rooms, the receivers and the beacons on it go with it. The save shows the other things on it, and asks which of them move too.
+- **A thing that names a floorplan follows it, and each other thing stays.** This holds for a move, a turn, another scale and a slant. The save lists what follows, with the calibration points apart, and a person can leave a thing where it is ([4.3 Places](./04_DATABASE.md#4.3%20Places)).
 - **A line-up by an AI moves an image alone.** Each thing on the image keeps its place and loses its link to it.
 - The engine refuses a line-up that puts more than half of the floorplan's calibration points outside the map.
 
@@ -301,9 +301,9 @@ A home with no floorplan gets one box for each area when a person asks for it. P
 The engine knows one kind of robovac, with the words and the units of Valetudo, the open software for robovacs. The bridge's driver for each make turns its own words into these ([9.5.6 Robovacs](./09_BRIDGE.md#9.5.6%20Robovacs)). A map is in cm, with its origin at the top left corner and y down. It has layers of the types `floor`, `wall` and `segment`, and points, lines and areas such as the dock or a carpet.
 
 - **A line-up is three numbers:** the place of the map's origin in the house, and a turn. The robovac's laser measures real lengths, so a map has no scale of its own.
-- **What the robovac recorded stays on its map.** These are the ways, the standstills, its Wi-Fi reports and the survey spots. The engine computes their places in the house through the line-up in use. So a new line-up is one new row, and it is right for the earlier outings too.
-- **Two results stand in the house,** and the engine makes them again at each new line-up: the robovac's calibration points and the reached cells of the floor. A point that names no standstill moves by the change between the two line-ups.
-- **The undo of a line-up** deletes it, opens the one before it again, and makes the two results again. Where no line-up came before, the map has no place in the house, and no reader counts what is on it.
+- **What the robovac recorded stays on its map.** These are the ways, the standstills, its Wi-Fi reports and the survey spots. The engine computes their places in the house through the line-up. So a new line-up is one changed row, and it is right for the earlier outings too.
+- **Two results stand in the house,** and the engine makes them again at each new line-up: the robovac's calibration points, and the part of the floor that it can reach, which is in memory alone. A point that names no standstill moves by the change between the two line-ups.
+- **The undo of a line-up** brings the one before it back from the history, and makes the two results again. Where no line-up came before, the map has no place in the house, and no reader counts what is on it.
 - **A survey spot never moves on its map.** The scores need places that the calibration never saw. In the frame of the house, a better line-up could bring a calibration point into such a spot.
 - **A map follows the rooms above it.** Where each of them moves by the same change, the map moves with them. Where only some of them move, the engine fits the map again, and a person looks at it.
 - **A segment is no room.** A person can split a room into two segments, or a segment can hold two rooms. So the engine keeps the link from a segment to its room apart from both, with what decided it. A new match never replaces the word of a person.
@@ -326,7 +326,7 @@ A line-up, an outline from an AI and a set of doors from a file are proposals. A
 - **The house can change in the meantime.** So a proposal holds what it was made from, and a save stops when that changed.
 - **A door that exists already is offered as a correction,** and never as a second door.
 - **An outline that leaves half of a room's calibration points outside is not chosen in advance.** The person sees the count for each room.
-- **The undo of a whole session leaves later changes alone** ([4.5.2 An act that a person can take back](./04_DATABASE.md#4.5.2%20An%20act%20that%20a%20person%20can%20take%20back)).
+- **The undo of a whole session leaves later changes alone** ([4.5.2 The history of the configuration](./04_DATABASE.md#4.5.2%20The%20history%20of%20the%20configuration)).
 
 ## 3.10 Guests
 
@@ -336,7 +336,7 @@ A person can lend a tag to a guest for a stay.
 - **A guest who passes a doorway was not in the room.** The alert for a room that is off limits needs half a minute in it.
 - **While the stay runs, the tag's own alert is quiet,** and the stay sends its own.
 - **A person forgets to end a stay.** It ends by itself after a week in which nobody heard the tag.
-- **The report of a stay is written when the stay ends:** the first arrival, the last departure, how often the guest left and came back, and the time in each room. So it stays right when the history is old, and when a person deletes the tag.
+- **The stay owns each time in a room.** The engine writes it when it happens, beside the history. The report is a query of these rows: the first arrival, the last departure, each time out and back, and the time in each room. So it stays right when the history is old, and when a person deletes the tag.
 - The name of a guest is in no report on use and in no backup of PadSpan. An administrator alone sees it on a map while `Enhanced security` is on.
 - **A beacon does not warn the one who carries it,** and tracking a person without their consent is against the law in many countries. So the screen asks the person to tell their guest.
 - An AirTag is no guest tag. The guest's phone warns of it, and it plays a sound away from its owner.
