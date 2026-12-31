@@ -37,7 +37,7 @@ BASE = [
     "INSERT INTO robovac_segment (id, robovac_map_id, vendor_segment_id) VALUES (1, 1, '16')",
     "INSERT INTO robovac_preset (id, robovac_id, name, list_position) VALUES (1, 1, 'Made-up preset', 0)",
     f"INSERT INTO robovac_outing (id, robovac_id, outing_type, start_ms, end_ms, end_reason, started_by) VALUES (1, 1, 'full', {T}, {T + 9}, 'docked', 'padspan')",
-    f"INSERT INTO robovac_standstill (id, robovac_id, robovac_outing_id, standstill_type, written_ms) VALUES (1, 1, 1, 'pause', {T})",
+    f"INSERT INTO robovac_standstill (id, robovac_id, robovac_outing_id, standstill_type, created_ms) VALUES (1, 1, 1, 'pause', {T})",
     "INSERT INTO robovac_repeat_place (id, robovac_map_id) VALUES (1, 1)",
     f"INSERT INTO robovac_room_offset_batch (id, created_ms, newest_standstill_ms, standstill_count, standstills_digest) VALUES (1, {T}, {T}, 3, 'x')",
     f"INSERT INTO capture_session (id, start_ms, device_selection, engine_version, data_mode, solver_input_version, solver_input) VALUES (1, {T}, 'all', '0', 'live', 1, '{{}}')",
@@ -59,12 +59,12 @@ BASE = [
 CHANGE = "INSERT INTO undo_act_change (undo_act_id, change_number"
 SOLVE = "INSERT INTO capture_device_location (capture_device_id, solved_ms"
 OUTING = "INSERT INTO robovac_outing (robovac_id, start_ms, end_ms, end_reason, started_by"
-STILL = "INSERT INTO robovac_standstill (robovac_id, robovac_outing_id, written_ms, standstill_type"
-LINE_UP = "INSERT INTO robovac_map_placement (robovac_map_id, floor_id, placed_origin_x_m, placed_origin_y_m, placed_rotation_radians, placed_by, placed_ms"
+STILL = "INSERT INTO robovac_standstill (robovac_id, robovac_outing_id, created_ms, standstill_type"
+LINE_UP = "INSERT INTO robovac_map_placement (robovac_map_id, floor_id, placed_origin_x_m, placed_origin_y_m, placed_rotation_radians, placed_by, start_ms"
 WIFI = "INSERT INTO robovac_wifi_report (robovac_id, measured_ms, connection_state, robovac_standstill_id, floor_id, x_m, y_m) VALUES (1, 1, 'connected', "
 ANSWER = "INSERT INTO robovac_finding_answer (answered_ms, answer, finding_type"
 OFFSET = "INSERT INTO robovac_room_offset (robovac_room_offset_batch_id, room_id, standstill_count, cell_count, clean_count, median_error_m, offset_status"
-POINT = "INSERT INTO calibration_point (x_m, y_m, collected_ms, created_by, "
+POINT = "INSERT INTO calibration_point (x_m, y_m, collected_ms, made_by, "
 STAY = "INSERT INTO guest_stay (device_id, name, start_ms, end_ms, end_reason) VALUES "
 RECIPE = "INSERT INTO house3d_recipe (recipe_type, width_m, depth_m, height_m"
 RULE = "INSERT INTO presence_automation (list_position, trigger_event, entity_action, entity_id"
@@ -72,6 +72,7 @@ KEY = "INSERT INTO identifier_phone_key (identity_resolving_key, device_id, phon
 MEASURE = ("INSERT INTO floorplan_reference_measurement (floorplan_id, measurement_number, first_point_x_fraction, first_point_y_fraction,"
            " second_point_x_fraction, second_point_y_fraction, distance_m) VALUES ")
 REAL = "UPDATE floorplan SET placement_is_provisional = 0 WHERE id = 1"
+POINT_ON = "INSERT INTO calibration_point (floor_id, x_m, y_m, collected_ms, drawn_on_floorplan_id) VALUES (1, 1, 1, 1, 1)"
 NAMES = {"floor": 80, "room": 100, "floorplan": 120, "floor_barrier": 200, "device": 48, "receiver": 120, "entity": 120,
          "calibration_point": 200, "capture_session": 60, "subzone": 40, "house3d_piece": 60, "guest_stay": 60, "robovac": 40,
          "robovac_segment": 100, "robovac_preset": 40}
@@ -89,6 +90,10 @@ CASES = [
     ("undo_act_change_point_has_position", CHANGE + ", receiver_id, line_position, before_x_m, before_y_m) VALUES (2, 0, 1, 0, 1, 1)"),
     ("undo_act_change_places_complete", CHANGE + ", receiver_id, before_x_m) VALUES (2, 0, 1, 1)"),
     ("undo_act_change_places_complete", CHANGE + ", receiver_id, after_floor_id) VALUES (2, 0, 1, 1)"),
+    ("undo_act_change_places_complete", CHANGE + ", receiver_id, before_drawn_on_floorplan_id) VALUES (2, 0, 1, 1)"),
+    ("undo_act_change_outline_maker_needs_first_corner",
+     CHANGE + ", room_id, line_position, before_x_m, before_y_m, before_outline_made_by) VALUES (2, 0, 1, 1, 1, 1, 'starter_house')"),
+    ("undo_act_change_outline_maker_needs_first_corner", CHANGE + ", receiver_id, before_x_m, before_y_m, before_outline_made_by) VALUES (2, 0, 1, 1, 1, 'person')"),
     ("undo_act_change_states_a_change", CHANGE + ", device_id) VALUES (2, 0, 1)"),
     ("undo_act_change_weight_needs_point", CHANGE + ", receiver_id, before_weight) VALUES (2, 0, 1, 1)"),
     ("undo_act_change_calibration_start_needs_receiver", CHANGE + ", calibration_point_id, before_weight, before_calibration_start_ms) VALUES (2, 0, 1, 1, 1)"),
@@ -113,7 +118,10 @@ CASES = [
     ("floorplan_reference_measurement_has_two_points", REAL, MEASURE + "(1, 0, 0.5, 0.5, 0.5, 0.5, 1)"),
     ("floorplan_reference_measurement_distance_m_limit", REAL, MEASURE + "(1, 0, 0.5, 0.5, 0.6, 0.5, 0)"),
     ("floorplan_reference_measurement_needs_real_place", MEASURE + "(1, 0, 0.5, 0.5, 0.6, 0.5, 1)"),
-    ("floorplan_provisional_place_needs_no_measurement", REAL, MEASURE + "(1, 0, 0.5, 0.5, 0.6, 0.5, 1)", "UPDATE floorplan SET placement_is_provisional = 1 WHERE id = 1"),
+    ("floorplan_provisional_place_needs_no_measured_fact", REAL, MEASURE + "(1, 0, 0.5, 0.5, 0.6, 0.5, 1)", "UPDATE floorplan SET placement_is_provisional = 1 WHERE id = 1"),
+    ("floorplan_provisional_place_needs_no_measured_fact", REAL, POINT_ON, "UPDATE floorplan SET placement_is_provisional = 1 WHERE id = 1"),
+    ("calibration_point_needs_real_place", POINT_ON),
+    ("floorplan_scan_room_file_room_name_limit", "INSERT INTO floorplan_scan (floorplan_id) VALUES (2)", "INSERT INTO floorplan_scan_room VALUES (2, 0, '')"),
     ("floorplan_tie_in_names_two_floorplans", "INSERT INTO floorplan_tie_in VALUES (1, 1, 0, 0, 10, 8, 0, 0, 1)"),
     ("floorplan_tie_in_placed_width_m_limit", "INSERT INTO floorplan_tie_in VALUES (1, 2, 0, 0, 0, 8, 0, 0, 1)"),
     ("floorplan_correction_room_outline_choice_words", "INSERT INTO floorplan_correction_room (corrected_floorplan_id, room_number, room_id, outline_choice) VALUES (1, 0, 1, 'round')"),
@@ -123,6 +131,10 @@ CASES = [
     ("floor_barrier_inverted_needs_entity", "UPDATE floor_barrier SET state_entity_inverted = 1 WHERE id = 2"),
     ("floor_barrier_open_edge_is_empty", "UPDATE floor_barrier SET barrier_type = 'open_edge', material = 'brick' WHERE id = 1"),
     ("floor_barrier_open_edge_is_empty", "UPDATE floor_barrier SET barrier_type = 'open_edge', attenuation_db = 3 WHERE id = 1"),
+    *[("floor_barrier_entities_need_door_or_window", f"UPDATE floor_barrier SET {column} = 4 WHERE id = 1") for column in (
+        "state_entity_id", "opener_entity_id", "lock_entity_id")],
+    ("floor_barrier_entities_need_door_or_window", "UPDATE floor_barrier SET lock_entity_id = 4 WHERE id = 2", "UPDATE floor_barrier SET barrier_type = 'wall' WHERE id = 2"),
+    ("floor_barrier_attenuation_db_limit", "UPDATE floor_barrier SET attenuation_db = -1 WHERE id = 1"),
     ("floor_barrier_railing_needs_open_edge", "UPDATE floor_barrier SET house3d_railing_type = 'glass' WHERE id = 1"),
     ("floor_barrier_sill_needs_window", "UPDATE floor_barrier SET sill_height_m = 0.9 WHERE id = 2"),
     ("floor_barrier_head_needs_opening", "UPDATE floor_barrier SET head_height_m = 2 WHERE id = 1"),
@@ -149,6 +161,9 @@ CASES = [
     ("identifier_address_payload_uuid_has_no_data", "INSERT INTO identifier_address_payload VALUES (1, 'manufacturer', '76', NULL)"),
     ("identifier_ibeacon_proof_complete", "UPDATE identifier_ibeacon SET shared_since_ms = 1 WHERE id = 1"),
     ("identifier_ibeacon_shared_reason_words", "UPDATE identifier_ibeacon SET shared_since_ms = 1, shared_reason = 'two places' WHERE id = 1"),
+    ("identifier_ibeacon_proof_stays", "UPDATE identifier_ibeacon SET shared_since_ms = 1, shared_reason = 'in_use_at_one_time' WHERE id = 1",
+     "UPDATE identifier_ibeacon SET shared_since_ms = NULL, shared_reason = NULL WHERE id = 1"),
+    ("identifier_address_advertised_name_limit", f"UPDATE identifier_address SET advertised_name = '{'a' * 249}' WHERE id = 1"),
     ("identifier_ibeacon_device_insert_needs_proof", "INSERT INTO identifier_ibeacon_device (identifier_ibeacon_id, device_id, first_heard_ms, last_heard_ms) VALUES (1, 2, 1, 1)"),
     ("identifier_phone_key_obtained_by_words", KEY + "obtained_by) VALUES ('" + "0" * 32 + "', 1, 'Phone', 'post')"),
     ("identifier_phone_key_tie_needs_device", KEY + "home_assistant_device_tied_ms) VALUES ('" + "0" * 32 + "', 1, 'Phone', 1)"),
@@ -158,7 +173,9 @@ CASES = [
     ("receiver_out_of_use_complete", "UPDATE receiver SET out_of_use_reason = 'lost' WHERE id = 1"),
     ("receiver_out_of_use_complete", "UPDATE receiver SET out_of_use_since_ms = 1 WHERE id = 1"),
     ("receiver_in_use_has_no_notice", "UPDATE receiver SET out_of_use_notice_dismissed = 1 WHERE id = 1"),
+    ("person_figure_complete", "UPDATE person SET house3d_figure_creation_method = 'build' WHERE id = 1"),
     # The entities.
+    ("entity_floorplan_marker_width_m_limit", "UPDATE entity SET floorplan_marker_width_m = 0 WHERE id = 2"),
     ("entity_home_assistant_entity_id_form", "INSERT INTO entity (home_assistant_entity_id) VALUES ('light')"),
     ("entity_place_complete", "UPDATE entity SET placed_floor_id = 1, placed_x_m = 1 WHERE id = 2"),
     ("entity_place_needs_floor", "UPDATE entity SET placed_x_m = 1, placed_y_m = 1 WHERE id = 2"),
@@ -170,7 +187,7 @@ CASES = [
     ("entity_media_source_states_something", "INSERT INTO entity_media_source (entity_id, source_name) VALUES (1, 'Radio')"),
     # The calibration.
     ("calibration_point_standstill_needs_outing", POINT + "robovac_standstill_id) VALUES (1, 1, 1, 'robovac', 1)"),
-    ("calibration_point_automatic_needs_sender", "INSERT INTO calibration_point (x_m, y_m, collected_ms, created_by) VALUES (1, 1, 1, 'automatic')"),
+    ("calibration_point_automatic_needs_sender", "INSERT INTO calibration_point (x_m, y_m, collected_ms, made_by) VALUES (1, 1, 1, 'automatic')"),
     ("calibration_point_robovac_facts_need_robovac", POINT + "robovac_repeat_place_id) VALUES (1, 1, 1, 'person', 1)"),
     ("calibration_point_robovac_facts_need_robovac", POINT + "robovac_outing_id) VALUES (1, 1, 1, 'person', 1)"),
     ("calibration_point_floorplan_needs_floor", POINT + "drawn_on_floorplan_id) VALUES (1, 1, 1, 'person', 1)"),
@@ -180,7 +197,7 @@ CASES = [
     ("calibration_floor_weight_better_needs_weights", "UPDATE calibration_floor_weight SET test_outcome = 'better'"),
     ("calibration_floor_weight_test_learnt_correct_count_limit", "UPDATE calibration_floor_weight SET test_learnt_correct_count = 10"),
     ("calibration_accuracy_test_test_method_words", "INSERT INTO calibration_accuracy_test VALUES (1, 'guess', 1)"),
-    ("calibration_radio_receiver_line_visit_count_limit", "INSERT INTO calibration_radio_receiver_line VALUES (1, -60, 20, -1, NULL)"),
+    ("calibration_radio_receiver_line_visit_count_limit", "INSERT INTO calibration_radio_receiver_line VALUES (1, 1, -60, 20, -1, NULL)"),
     # The history and the captures.
     ("history_device_location_place_complete", "INSERT INTO history_device_location (device_id, solved_ms, x_m) VALUES (1, 1, 5)"),
     ("history_device_location_before_offset_complete", "INSERT INTO history_device_location (device_id, solved_ms, room_id, before_room_offset_x_m) VALUES (1, 1, 1, 5)"),
@@ -213,7 +230,8 @@ CASES = [
     ("presence_automation_insert_needs_safe_entity", RULE + ", device_id) VALUES (1, 'arrival', 'turn_on', 4, 1)"),
     ("presence_automation_update_needs_safe_entity", "UPDATE presence_automation SET entity_id = 4 WHERE id = 1"),
     ("presence_automation_update_needs_safe_entity", "UPDATE presence_automation SET entity_id = 3 WHERE id = 1", "UPDATE presence_automation SET entity_action = 'turn_off' WHERE id = 1"),
-    ("entity_of_presence_automation_stays_safe", "UPDATE entity SET home_assistant_entity_id = 'lock.other' WHERE id = 2"),
+    ("entity_keeps_its_domain", "UPDATE entity SET home_assistant_entity_id = 'lock.other' WHERE id = 2"),
+    ("entity_keeps_its_domain", "UPDATE entity SET home_assistant_entity_id = 'sensor.made_up' WHERE id = 5"),
     # The ingest rules.
     ("ingest_rule_mask_has_reason", "INSERT INTO ingest_rule (list_position, matched_property, matched_value) VALUES (0, 'name', 'A')"),
     ("ingest_rule_matched_value_form", "INSERT INTO ingest_rule (list_position, matched_property, matched_value, drop_reason) VALUES (0, 'name', 'A ', 'x')"),
@@ -222,6 +240,8 @@ CASES = [
     ("relay_build_build_type_words", "INSERT INTO relay_build VALUES (1, 2, 'Gate', 'gate')"),
     ("relay_build_part_part_type_words", "INSERT INTO relay_build VALUES (1, 2, 'Gate', 'momentary_opener')", "INSERT INTO relay_build_part VALUES (1, 'relay', 'a')"),
     # The 3D house and the client.
+    *[(f"house3d_recipe_{size}_limit", RECIPE + f", device_id) VALUES ('x', {', '.join('0' if size == s else '1' for s in ('width_m', 'depth_m', 'height_m'))}, 1)")
+      for size in ("width_m", "depth_m", "height_m")],
     ("house3d_recipe_scan_piece_complete", RECIPE + ", house3d_piece_id, scan_piece_number) VALUES ('x', 1, 1, 1, 1, 1)"),
     ("house3d_recipe_has_one_owner", RECIPE + ") VALUES ('x', 1, 1, 1)"),
     ("house3d_recipe_has_one_owner", RECIPE + ", device_id, receiver_id) VALUES ('x', 1, 1, 1, 1, 1)"),
@@ -235,7 +255,10 @@ CASES = [
     ("robovac_map_backup_complete", "UPDATE robovac_map SET vendor_backup_id = 'x' WHERE id = 1"),
     ("robovac_map_placement_placed_by_words", LINE_UP + ") VALUES (1, 1, 0, 0, 0, 'guess', 5)"),
     ("robovac_map_placement_fit_complete", LINE_UP + ", fit_score) VALUES (1, 1, 0, 0, 0, 'automatic', 5, 0.9)"),
-    ("robovac_map_placement_ends_after_its_start", LINE_UP + ", ended_ms) VALUES (1, 1, 0, 0, 0, 'person', 5, 4)"),
+    ("robovac_map_placement_ends_after_its_start", LINE_UP + ", end_ms) VALUES (1, 1, 0, 0, 0, 'person', 5, 4)"),
+    ("robovac_map_placement_taken_back_has_ended", LINE_UP + ", taken_back) VALUES (1, 1, 0, 0, 0, 'automatic', 5, 1)"),
+    ("robovac_map_floorplan_has_type", "UPDATE robovac_map SET floorplan_id = 1 WHERE id = 1"),
+    ("robovac_map_floorplan_type_words", "UPDATE robovac_map SET floorplan_id = 1, floorplan_type = 'to_scale' WHERE id = 1"),
     ("robovac_preset_room_names_one_thing", "INSERT INTO robovac_preset_room (robovac_preset_id, room_number) VALUES (1, 0)"),
     ("robovac_preset_room_names_one_thing", "INSERT INTO robovac_preset_room VALUES (1, 0, 1, 1)"),
     ("robovac_outing_room_names_one_thing", "INSERT INTO robovac_outing_room (robovac_outing_id, room_number) VALUES (1, 0)"),
@@ -250,6 +273,8 @@ CASES = [
     ("robovac_outing_unreached_target_count_limit", OUTING + ", outing_type, target_count, unreached_target_count) VALUES (1, 5, 6, 'finished', 'padspan', 'target', 3, 4)"),
     ("robovac_outing_pause_needs_running_outing", OUTING + ", pause_ordered_ms) VALUES (1, 5, 6, 'idle', 'padspan', 5)"),
     ("robovac_outing_points_removal_complete", OUTING + ", calibration_points_removed_ms) VALUES (1, 5, 6, 'idle', 'padspan', 1)"),
+    ("robovac_outing_line_up_needs_floor", LINE_UP + ", id) VALUES (1, 1, 0, 0, 0, 'person', 5, 1)", OUTING + ", robovac_map_placement_id) VALUES (1, 5, 6, 'idle', 'padspan', 1)"),
+    ("robovac_standstill_line_up_needs_floor", LINE_UP + ", id) VALUES (1, 1, 0, 0, 0, 'person', 5, 1)", STILL + ", robovac_map_placement_id) VALUES (1, 1, 5, 'still', 1)"),
     ("robovac_outing_error_stop_command_has_time", "INSERT INTO robovac_outing_error_stop (robovac_outing_id, stopped_ms, home_command_count, outcome) VALUES (1, 5, 1, 'going')"),
     ("robovac_wifi_report_has_one_place", WIFI + "NULL, NULL, NULL, NULL)"),
     ("robovac_wifi_report_has_one_place", WIFI + "1, 1, 2, 2)"),

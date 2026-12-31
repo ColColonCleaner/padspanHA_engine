@@ -34,7 +34,7 @@ HOUSE = """
     INSERT INTO receiver (id, feed_source_id, placed_floor_id, placed_x_m, placed_y_m, height_above_floor_m, drawn_on_floorplan_id)
         VALUES (1, 'r1', 1, 1, 1, 2.4, 1), (2, 'r2', 1, 5, 5, 2.4, NULL);
     INSERT INTO device (id, known, created_ms) VALUES (1, 1, 1), (2, 1, 1);
-    INSERT INTO device_pin (device_id, floor_id, drawn_on_floorplan_id, room_id, x_m, y_m) VALUES (1, 1, 1, 1, 1, 1), (2, 1, NULL, 2, 5, 5);
+    INSERT INTO device_pin (device_id, floor_id, drawn_on_floorplan_id, x_m, y_m) VALUES (1, 1, 1, 1, 1), (2, 1, NULL, 5, 5);
     INSERT INTO calibration_sender (id, device_id) VALUES (1, 1);
 """
 # Each table whose rows a person draws on a floorplan, with the column of the floor.
@@ -156,6 +156,21 @@ def test_an_act_that_leaves_the_list_takes_what_it_set_aside(corrected) -> None:
     assert corrected.execute("SELECT calibration_point_id, receiver_id FROM calibration_receiver_level").fetchall() == [(2, 2)]
 
 
+def test_the_undo_of_a_correction_waits_for_the_points_on_the_floorplan(corrected) -> None:
+    corrected.execute("DELETE FROM floorplan_reference_measurement")
+    corrected.execute("INSERT INTO calibration_point (id, floor_id, x_m, y_m, collected_ms, drawn_on_floorplan_id) VALUES (3, 1, 1, 1, 9, 1)")
+    provisional = "UPDATE floorplan SET placement_is_provisional = 1 WHERE id = 1"
+    assert refused(corrected, provisional) == "a floorplan with a reference measurement or a calibration point has no provisional place"
+    corrected.execute("DELETE FROM calibration_point WHERE id = 3")
+    corrected.execute(provisional)
+
+
+def test_a_change_outlives_the_floorplan_that_its_thing_was_on(corrected) -> None:
+    corrected.execute("UPDATE undo_act_change SET before_drawn_on_floorplan_id = 2, before_outline_made_by = 'starter_house' WHERE room_id = 1")
+    corrected.execute("DELETE FROM floorplan WHERE id = 2")
+    assert row(corrected, "SELECT before_drawn_on_floorplan_id, before_outline_made_by, before_x_m FROM undo_act_change WHERE room_id = 1") == (None, "starter_house", 0.0)
+
+
 def test_the_act_of_a_correction_goes_with_the_floorplan(corrected) -> None:
     corrected.execute(DELETE_FLOORPLAN)
     assert row(corrected, "SELECT count(*), min(id) FROM undo_act") == (2, 2)
@@ -176,7 +191,7 @@ def identified(db):
         INSERT INTO identifier_entity VALUES (3, 1);
         INSERT INTO device_alert (device_id, on_arrival) VALUES (1, 1);
         INSERT INTO device_alert_room VALUES (1, 1);
-        INSERT INTO calibration_point (id, x_m, y_m, collected_ms, created_by, calibration_sender_id) VALUES (1, 1, 1, 1, 'automatic', 1), (2, 1, 1, 1, 'person', 1);
+        INSERT INTO calibration_point (id, x_m, y_m, collected_ms, made_by, calibration_sender_id) VALUES (1, 1, 1, 1, 'automatic', 1), (2, 1, 1, 1, 'person', 1);
         INSERT INTO presence_automation (id, list_position, trigger_event, device_id, device_name_to_match, entity_action, entity_id)
             VALUES (1, 0, 'arrival', 1, NULL, 'turn_on', 2), (2, 0, 'arrival', 1, 'Keys', 'turn_on', 2);
         INSERT INTO capture_session (id, start_ms, device_selection, engine_version, data_mode, solver_input_version, solver_input) VALUES (1, 1, 'named', '0', 'live', 1, '{}');
@@ -217,7 +232,7 @@ def test_a_new_id_of_an_entity_is_one_row_and_each_link_stays(db) -> None:
 @pytest.mark.parametrize("statement", [
     pytest.param("DELETE FROM entity WHERE id = 3", id="an entity that a door names"),
     pytest.param("DELETE FROM house3d_piece WHERE id = 1", id="a piece that a light run follows"),
-    pytest.param("UPDATE floor_barrier SET barrier_type = 'wall' WHERE id = 1", id="the type of a barrier with a door's facts"),
+    pytest.param("UPDATE floor_barrier SET barrier_type = 'wall', state_entity_id = NULL WHERE id = 1", id="the type of a barrier with a door's facts"),
     pytest.param("INSERT INTO floorplan_scan (floorplan_id) VALUES (1)", id="what a scan saw on a floorplan that is no scan"),
 ])
 def test_a_row_that_another_row_needs_stays_as_it_is(db, statement) -> None:
@@ -239,17 +254,19 @@ def test_a_robovac_in_use_keeps_its_tag_and_a_retired_one_can_lose_it(db) -> Non
 def mapped(measured):
     """A robovac whose map is the image of floorplan 1, with an earlier line-up, a line-up in use, a preset and an outing."""
     measured.executescript("""
+        UPDATE floorplan SET floorplan_type = 'robovac_map' WHERE id = 1;
         INSERT INTO robovac (id, list_position, entity_id) VALUES (1, 0, 3);
-        INSERT INTO robovac_map (id, robovac_id, vendor_map_id, floorplan_id, created_ms) VALUES (1, 1, '7', 1, 1);
-        INSERT INTO robovac_map_placement (id, robovac_map_id, floor_id, placed_origin_x_m, placed_origin_y_m, placed_rotation_radians, placed_by, placed_ms, ended_ms)
+        INSERT INTO robovac_map (id, robovac_id, vendor_map_id, floorplan_id, floorplan_type, created_ms) VALUES (1, 1, '7', 1, 'robovac_map', 1);
+        INSERT INTO robovac_map_placement (id, robovac_map_id, floor_id, placed_origin_x_m, placed_origin_y_m, placed_rotation_radians, placed_by, start_ms, end_ms)
             VALUES (1, 1, 1, 0, 0, 0, 'person', 1, 5), (2, 1, 1, 1, 1, 0, 'automatic', 5, NULL);
         INSERT INTO robovac_map_read (robovac_map_id, read_ms, map_data) VALUES (1, 1, '{}');
         INSERT INTO robovac_segment (id, robovac_map_id, vendor_segment_id, room_id) VALUES (1, 1, '16', 1);
         INSERT INTO robovac_preset (id, robovac_id, name, list_position) VALUES (1, 1, 'Made-up preset', 0);
         INSERT INTO robovac_preset_room VALUES (1, 0, NULL, 1), (1, 1, 2, NULL);
-        INSERT INTO robovac_outing (id, robovac_id, robovac_preset_id, outing_type, start_ms, started_by) VALUES (1, 1, 1, 'segment', 6, 'padspan');
+        INSERT INTO robovac_outing (id, robovac_id, floor_id, robovac_map_placement_id, robovac_preset_id, outing_type, start_ms, started_by)
+            VALUES (1, 1, 1, 2, 1, 'segment', 6, 'padspan');
         INSERT INTO robovac_outing_room VALUES (1, 0, NULL, 1), (1, 1, 2, NULL);
-        INSERT INTO robovac_standstill (id, robovac_id, robovac_outing_id, standstill_type, written_ms, robovac_map_placement_id, floor_id, x_m, y_m)
+        INSERT INTO robovac_standstill (id, robovac_id, robovac_outing_id, standstill_type, created_ms, robovac_map_placement_id, floor_id, x_m, y_m)
             VALUES (1, 1, 1, 'pause', 8, 2, 1, 1.2, -0.3);
         INSERT INTO robovac_reached_cell VALUES (1, 0, 0, 1), (1, 0, 1, NULL);""")
     return measured
@@ -257,18 +274,27 @@ def mapped(measured):
 
 def test_a_robovacs_map_keeps_its_line_up_without_its_floorplan(mapped) -> None:
     mapped.execute(DELETE_FLOORPLAN)
-    assert row(mapped, "SELECT floorplan_id, retired_ms FROM robovac_map") == (None, None)
-    assert row(mapped, "SELECT id, placed_origin_x_m FROM robovac_map_placement WHERE ended_ms IS NULL") == (2, 1.0)
+    assert row(mapped, "SELECT floorplan_id, floorplan_type, retired_ms FROM robovac_map") == (None, None, None)
+    assert row(mapped, "SELECT id, placed_origin_x_m FROM robovac_map_placement WHERE end_ms IS NULL") == (2, 1.0)
 
 
 def test_a_map_has_one_line_up_at_a_time_and_the_undo_opens_the_one_before(mapped) -> None:
-    reopen = "UPDATE robovac_map_placement SET ended_ms = NULL WHERE id = 1"
+    reopen = "UPDATE robovac_map_placement SET end_ms = NULL WHERE id = 1"
     assert refused(mapped, reopen) == "UNIQUE constraint failed: robovac_map_placement.robovac_map_id"
-    mapped.execute("UPDATE robovac_map_placement SET ended_ms = 9 WHERE id = 2")
+    mapped.execute("UPDATE robovac_map_placement SET end_ms = 9, taken_back = 1 WHERE id = 2")
     mapped.execute(reopen)
-    # The standstill still says which line-up gave its place, so that line-up cannot go.
-    assert row(mapped, "SELECT robovac_map_placement_id FROM robovac_standstill") == (2,)
+    # The outing and the standstill still say which line-up gave their places, so that line-up cannot go.
+    assert row(mapped, "SELECT o.robovac_map_placement_id, s.robovac_map_placement_id FROM robovac_outing o JOIN robovac_standstill s") == (2, 2)
     assert refused(mapped, "DELETE FROM robovac_map_placement WHERE id = 2") == "FOREIGN KEY constraint failed"
+
+
+def test_the_places_of_an_outing_and_of_a_standstill_are_on_the_floor_of_their_line_up(mapped) -> None:
+    for table in ("robovac_outing", "robovac_standstill"):
+        assert refused(mapped, f"UPDATE {table} SET floor_id = 2") == "FOREIGN KEY constraint failed", table
+
+
+def test_a_robovacs_map_takes_no_floorplan_of_another_type(mapped) -> None:
+    assert refused(mapped, "UPDATE robovac_map SET floorplan_id = 2") == "FOREIGN KEY constraint failed"
 
 
 def test_a_segment_that_changed_leaves_its_preset_out_of_date(mapped) -> None:
@@ -305,6 +331,19 @@ def test_an_answer_about_a_door_outlives_its_act_and_the_old_barrier_does_not(ma
     mapped.execute("DELETE FROM undo_act WHERE id = 1")
     assert mapped.execute("SELECT id FROM floor_barrier").fetchall() == [(1,)]
     assert row(mapped, "SELECT answer, undo_act_id FROM robovac_finding_answer") == ("door_open", None)
+
+
+# -- the calibration -----------------------------------------------------------------------------------------------------
+
+def test_a_new_radio_model_leaves_no_result_of_the_old_one(identified) -> None:
+    model = "INSERT INTO calibration_radio_model (id, radio_model_type, test_outcome, input_digest, created_ms) VALUES (1, '{}', 'better', 'x', 1)"
+    identified.execute(model.format("lines"))
+    identified.execute("INSERT INTO calibration_radio_sender_level (calibration_sender_id, rssi_at_1m_dbm) VALUES (1, -59)")
+    identified.execute("INSERT INTO calibration_radio_receiver_line (receiver_id, rssi_at_1m_dbm, slope_db_per_decade, visit_count) VALUES (1, -60, 20, 9)")
+    identified.execute("DELETE FROM calibration_radio_model")
+    identified.execute(model.format("scale"))
+    results = "SELECT (SELECT count(*) FROM calibration_radio_sender_level), (SELECT count(*) FROM calibration_radio_receiver_line), (SELECT count(*) FROM calibration_sender)"
+    assert row(identified, results) == (0, 0, 1)
 
 
 # -- the other rules -----------------------------------------------------------------------------------------------------

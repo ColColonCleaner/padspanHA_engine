@@ -202,7 +202,7 @@ A calibration point is a known place with the levels that each receiver heard th
 - An automatic point names the device that made it. When a person takes the device's fixed place away, the engine can take back exactly these points. These points are off in a new install, because nothing proves that the device still lies at its place.
 - **Each sender has a strength of its own.** One level of a strong tag and of a weak tag means two distances.
 - **Many points at one spot count as one look at that spot.** A beacon that lay there for a day would outweigh the rest of the home.
-- **A receiver that moved makes the points near it wrong.** So the engine knows since when each receiver has its place, and it names the points from before. It looks at the receivers first and at the points second, because a moved receiver makes good points look bad.
+- **A receiver that moved makes the points near it wrong.** So the engine compares two readings of one spot from different days. Where a receiver's level steps at a date and the levels of the others do not, that receiver changed at that date, and the engine names the points from before it. A new place on the floorplan proves no such change, because a person often only corrects the drawing. It looks at the receivers first and at the points second, because a moved receiver makes good points look bad.
 - **A receiver in the wrong room shows in the points.** When most of the spots that it hears best lie in one other room, the engine asks. It never changes the area itself. A room with no points cannot be told from the next one, so the engine asks only when the receiver's own room has some.
 - **A device that moves gets no fixed place,** also when a person ticks it. A phone with a key and a followed tag are such devices.
 - **A point that a person deleted never comes back** by a later rule, by a new choice for the points of a robovac, or by the undo of another act.
@@ -266,6 +266,7 @@ A model fit, a test of the calibration and the geometry of an import take second
 - **A room is an area of Home Assistant,** and a floor is one of its floors. A home with one floor often has none there, and that is normal. The engine follows a rename and a move by the id of the area.
 - **The bridge compares the areas at each start,** because a rename can happen while PadSpan does not run. A list that follows events alone misses it.
 - **An equal name never joins two rooms.** Only a person joins them.
+- **A room that goes to another floor keeps its outline,** with its subzones. It leaves the floorplan on which it was drawn, because that image stays on its floor.
 - **The order of the floors decides the loss of the signal between them.** Home Assistant can give a floor a level. Where it has none, the engine guesses from the name, and the screen asks for the level.
 - **A tall room has a ceiling height of its own.** It does not change the height of its floor. A gallery inside a hall is a floor of its own with its own base.
 - **An outdoor room is one by its kind of space,** and not by the name of its floor. A list of names holds one language.
@@ -294,7 +295,7 @@ A home with no floorplan gets one box for each area when a person asks for it. P
 The engine knows one kind of robovac, with the words and the units of Valetudo, the open software for robovacs. The bridge's driver for each make turns its own words into these ([9.5.6 Robovacs](./09_BRIDGE.md#9.5.6%20Robovacs)). A map is in cm, with its origin at the top left corner and y down. It has layers of the types `floor`, `wall` and `segment`, and points, lines and areas such as the dock or a carpet.
 
 - **A line-up is three numbers:** the place of the map's origin in the house, and a turn. The robovac's laser measures real lengths, so a map has no scale of its own.
-- **A new line-up never changes what was recorded.** Each standstill names the line-up that gave its place.
+- **A new line-up never changes what was recorded.** Each outing and each standstill names the line-up that gave its places. When a person takes a wrong line-up back, no reader uses a place that came through it.
 - **A segment is no room.** A person can split a room into two segments, or a segment can hold two rooms. So the engine keeps the link from a segment to its room apart from both.
 - **A segment that was split, joined or made again is another segment,** also when it has the number of the old one. A preset that names the old one is out of date, and a person corrects it.
 - **Only a map that the robovac saved is lined up.** A map that it did not save is made again at each run, and it can lie turned. The robovac saves a map when it gets back to its dock by itself.

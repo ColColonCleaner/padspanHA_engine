@@ -20,18 +20,23 @@ A slower form that is clearer wins while the third aim holds.
 
 | Word | What it names |
 |---|---|
+| **floorplan** | An image of one floor |
 | **outline** | The closed line round a room or a subzone. A **corner** is a point of it. An outline with exactly two corners is a circle: its centre, and a point on it |
 | **wall** | One straight side of a room |
 | **barrier** | A line on a floor on which something stands, such as a door, or a built wall that weakens a signal |
 | **entity** | An entity of Home Assistant |
 | **report** | One item of a feed: what one receiver heard of one address at one time |
-| **level** | The strength of a signal |
+| **level** | The strength of a signal. A column that holds one says `rssi`, the radio standard's own word |
+| **visit** | One sender at one spot, in the radio model |
 | **offset** | A value that the engine adds to a level or to an answer |
 | **correction** | The fit of a floorplan to a room scan, and nothing else |
 | **alert** | A message that goes to a person when a device moves |
 | **notice** | A text on a screen that a person can dismiss |
+| **tip** | A notice about a feature of PadSpan or about its accuracy, which the client's own list names |
 | **span** | A time with a start and an end |
 | **outing** | One way of a robovac from its start to its end: a clean, a mapping pass, or a room location run |
+| **standstill** | A time in which a robovac stood at one place |
+| **map** | A robovac's own map, and nothing else |
 | **segment** | An area of a robovac's map that the robovac cleans as one |
 
 The names follow four rules:
@@ -46,8 +51,8 @@ The names follow four rules:
 The house has one frame, in metres. Each place in the house is stored in that frame, one time. Only a mark on an image itself is a fraction of that image: the two ends of a known length, and what a room scan saw.
 
 - A thing that a person drew on a floorplan names the floorplan and its floor. When the floorplan moves or gets another floor, the thing goes with it.
-- A floorplan that nobody measured has a provisional place. No solve reads a thing on it. When such a floorplan goes, the places on it go too. When a measured one goes, each thing keeps its place and loses the link alone.
-- A height counts from the floor of the thing. The base of a floor counts from the zero level of the house.
+- A floorplan that nobody measured has a provisional place. No solve reads a thing on it, and no calibration point stands on it. When such a floorplan goes, the places on it go too. When a measured one goes, each thing keeps its place and loses the link alone.
+- A height counts from the floor of the thing. The base of a floor and the height that the solver gives count from the zero level of the house.
 - A round room or subzone has two corners in place of three or more: the centre of the circle, and a point on it. No other outline can have two, because a closed line with two corners has no area. One function of the engine gives the outline to each reader, and it makes the circle there. A person moves the circle by its centre, and sets its size by the other point.
 
 ## 4.4 The tables
@@ -68,7 +73,7 @@ The house has one frame, in metres. Each place in the house is stored in that fr
 | Receivers | `receiver` |
 | The 3D house | `house3d_piece`, `house3d_recipe`, `house3d_library_submission`, and the three tables of the camera |
 
-A room, a floor and a receiver never go from the database. The engine retires them, because the history names them. A retired room comes back by its area in Home Assistant or by a person's choice.
+A room, a floor and a receiver that another row names never go from the database. The engine retires them, because the history and the calibration name them. A retired room comes back by its area in Home Assistant or by a person's choice.
 
 ### 4.4.2 Devices and identifiers
 
@@ -81,18 +86,18 @@ A room, a floor and a receiver never go from the database. The engine retires th
 
 ### 4.4.3 Home Assistant's entities
 
-Each entity that PadSpan uses is a row of `entity`, and each other table links to that row. When Home Assistant gives an entity a new id, the engine writes it in one place. The place of a light, the presets and the relay builds hang on that row too.
+Each entity that PadSpan uses is a row of `entity`, and each other table links to that row. When Home Assistant gives an entity a new id, the engine writes it in one place. The part before the dot never changes, so a link that needs a light still names a light. The place of a light, the presets and the relay builds hang on that row too.
 
 ### 4.4.4 Calibration and learning
 
-`calibration_point` holds a known place, `calibration_receiver_level` holds what each receiver heard there, and `calibration_sender` holds who sent it. The results of the calibration and of the learning have tables of their own. The engine can compute each of them again, so they go with their room or their receiver.
+`calibration_point` holds a known place, `calibration_receiver_level` holds what each receiver heard there, and `calibration_sender` holds who sent it. The results of the calibration and of the learning have tables of their own. The engine can compute each of them again, so they go with their room or their receiver. The strength of each sender and the line of each receiver belong to one row of `calibration_radio_model`, and they go with it. So no result stays from an older model.
 
 ### 4.4.5 The history
 
 | Table | The question that it answers |
 |---|---|
 | `history_rssi_report` | How strong was an address at a receiver at a time |
-| `history_device_location` | Where did the solver place a device at a time |
+| `history_device_location` | Where did the solver place a device at a time. One row for each 10s, for a known or followed device. A robovac's tag has one for each solve in an outing and on the dock |
 | `history_room_span` | When was a device in which room |
 | `history_heard_span` | When did the home hear an address, and by which receivers |
 
@@ -115,13 +120,13 @@ A tag on a robovac is a device like each other one. The robovac knows its place 
 | What a person answered to its findings | `robovac_finding_answer` |
 
 - **The model is Valetudo's.** Its words name the type of an outing, the status and the layers of a map. So no row names a make.
-- **A map and its line-up are two things.** A robovac can keep several maps, and one map can be lined up again. A segment belongs to the map, and a standstill names the line-up that gave its place.
+- **A map and its line-up are two things.** A robovac can keep several maps, and one map can be lined up again. A segment belongs to the map. An outing and a standstill name the line-up that gave their places, and the floor of both is the floor of that line-up.
 - **A clean and a room location run are one kind of thing,** an outing. A run is an outing of the type `target`.
 - **The map in the form of Valetudo is one value.** The engine reads it whole, as it reads an image. It finds the furniture again in the newest reads, so no table holds a shape.
 
 ### 4.4.7 Settings
 
-`setting` holds each setting with one value. A setting that is a list has a table or a column of its own, such as `presence_automation` or `device.ignored`. A value that the database does not know has no place in it: the schema has a version, and an older engine does not open a newer database.
+`setting` holds each setting with one value. A list of things with several facts each has a table or a column of its own, such as `presence_automation` or `device.ignored`. A list with one fact for each thing is a group of settings, such as the skipped steps of the setup. A value that the database does not know has no place in it: the schema has a version, and an older engine does not open a newer database.
 
 ## 4.5 Rules with a wide effect
 
@@ -131,13 +136,17 @@ Home Assistant, a client and a file can hold an `id` after its row went. So SQLi
 
 ### 4.5.2 An act that a person can take back
 
-Such an act is a row of `undo_act`, and `undo_act_change` holds each value from before it and after it. A row that the act removed stays, names the act, and each reader skips it. The undo puts a value back only while it is still as the act left it. So a later change by a person is never lost.
+Such an act is a row of `undo_act`, and `undo_act_change` holds each value from before it and after it. A row that the act removed stays, names the act, and each reader skips it. The undo puts a value back only while it is still as the act left it. So a later change by a person is never lost. The place of a thing goes back with its link to the floorplan.
+
+Some undos wait for another one. The correction of a floorplan with a made-up place cannot go back while a calibration point stands on the floorplan, because the point's metres rest on the correction. The screen names the points.
 
 ### 4.5.3 A join of two things
 
 A join moves the rows of the thing that goes to the thing that stays, in one transaction.
 
 - **Two devices:** the identifiers, the calibration points, the history, the automations and the marks move. The name of the device that stays wins. The engine refuses the join of two devices that each have a guest at that time, and of the tags of two robovacs.
+  - **The history:** the device that stays wins. A span of the other device is cut to the time in which the first one has none, so no device is in two rooms at one time. Of two places at one time, the place of the device that stays wins.
+  - **What a device has one time,** such as its pin, its look and its alert, moves where the device that stays has none. The rooms of an alert move only with their alert, because an alert with no room watches each room.
 - **Two rooms:** each link names the room that stays. The room that goes is retired, and its learned values go, because the engine learns again.
 - **Two entities:** where Home Assistant gives one entity the id of another, the links move to one row.
 
