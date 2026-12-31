@@ -304,11 +304,14 @@ def test_a_retired_floor_or_room_frees_its_id_of_home_assistant(db) -> None:
 
 
 def test_a_relay_build_has_one_relay_for_each_role_and_no_relay_two_times(db) -> None:
-    db.execute("INSERT INTO relay_build (id, entity_id, name, build_type, travel_s) VALUES (1, 3, 'Blind', 'two_direction_opener', 20)")
+    db.execute("INSERT INTO relay_build (id, entity_id, name, build_type, travel_s, cover_class) VALUES (1, 3, 'Blind', 'two_direction_opener', 20, 'blind')")
     db.execute("INSERT INTO relay_build_relay VALUES (1, 1, 'open')")
     assert refused(db, "INSERT INTO relay_build_relay VALUES (1, 2, 'open')") == "UNIQUE constraint failed: relay_build_relay.relay_build_id, relay_build_relay.relay_role"
     assert refused(db, "INSERT INTO relay_build_relay VALUES (1, 1, 'close')") == "UNIQUE constraint failed: relay_build_relay.relay_build_id, relay_build_relay.entity_id"
     db.execute("INSERT INTO relay_build_relay VALUES (1, 2, 'close')")
+    # A light behind a relay has no time at all.
+    db.execute("INSERT INTO relay_build (id, entity_id, name, build_type) VALUES (2, 2, 'Lamp', 'relay_light')")
+    db.execute("INSERT INTO relay_build_relay VALUES (2, 1, 'light')")
 
 
 def test_the_type_of_a_barrier_goes_to_its_points(db) -> None:

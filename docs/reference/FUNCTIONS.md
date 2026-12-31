@@ -1915,8 +1915,9 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 - **Does:** A person picks plain relays, and PadSpan makes a proper cover, lock or light in Home Assistant from them. An opener has one relay that gives a pulse, or two relays, one to open and one to close. With two relays, never both are on. They go off when a relay is on for longer than the travel time, and when Home Assistant starts. **Remove** takes it away again.
 - **Remembers:**
-  - for an opener: its relay with its pulse, or its open and its close relay with the travel time, its position sensor and whether that is inverted. Without a sensor, the position from the last commands.
-  - for a lock: its relay, its pulse and its time to lock again. For a light: its relay and its pulse.
+  - for an opener with one relay: its relay and its pulse.
+  - for an opener with two relays: its open and its close relay, the travel time, what it moves, such as a window or a blind, its position sensor and whether that is inverted. Without a sensor, the position from the last commands.
+  - for a lock: its relay, its pulse and its time to lock again. For a light: its relay alone.
   - for each one, what PadSpan made in Home Assistant, so that **Remove** deletes exactly that.
 - **Limits:** The two relays of an opener are different ones. An opener and a lock need a Pro key or the add-on for alarm and security. A light needs a Pro key.
 - **Outside:** Home Assistant's scripts, automations, helpers and template entities.

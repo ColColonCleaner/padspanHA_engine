@@ -1945,20 +1945,24 @@ CREATE TABLE relay_build (
     -- 'momentary_opener': a pulse opens and closes, as at a garage door. 'two_direction_opener': one relay for each
     -- direction, as at a blind. 'momentary_lock': an electric door strike. 'relay_light': a light behind a relay.
     build_type                TEXT NOT NULL CONSTRAINT relay_build_build_type_words CHECK (build_type IN ('momentary_opener', 'two_direction_opener', 'momentary_lock', 'relay_light')),
-    -- How long a pulse of the relay lasts. NULL: an opener with two relays gives none.
+    -- How long a pulse of the relay lasts. NULL: an opener with two relays and a light give none.
     pulse_s                   REAL CONSTRAINT relay_build_pulse_s_limit CHECK (pulse_s > 0),
     -- The time from one end to the other for an opener with two relays. A relay goes off after it. NULL: another build.
     travel_s                  REAL CONSTRAINT relay_build_travel_s_limit CHECK (travel_s > 0),
     -- The time after which a lock locks again. NULL: another build.
     relock_s                  REAL CONSTRAINT relay_build_relock_s_limit CHECK (relock_s > 0),
-    -- The sensor that says whether an opener is open. NULL: none, and the bridge computes the position from its commands.
+    -- What an opener with two relays moves, by Home Assistant's word for the class of a cover. NULL: another build.
+    cover_class               TEXT CONSTRAINT relay_build_cover_class_words CHECK (cover_class IN ('awning', 'blind', 'curtain', 'damper', 'door', 'garage', 'gate', 'shade', 'shutter', 'window')),
+    -- The sensor that says whether an opener with two relays is open. NULL: none, and the bridge computes the position from
+    -- its commands.
     position_sensor_entity_id INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
     -- 1: that sensor reads the other way round.
     position_sensor_inverted  INTEGER NOT NULL DEFAULT 0 CHECK (position_sensor_inverted IN (0, 1)),
     CONSTRAINT relay_build_times_fit_type
-        CHECK ((pulse_s IS NULL) = (build_type = 'two_direction_opener') AND (travel_s IS NOT NULL) = (build_type = 'two_direction_opener')
+        CHECK ((pulse_s IS NOT NULL) = (build_type IN ('momentary_opener', 'momentary_lock')) AND (travel_s IS NOT NULL) = (build_type = 'two_direction_opener')
                AND (relock_s IS NOT NULL) = (build_type = 'momentary_lock')),
-    CONSTRAINT relay_build_position_sensor_needs_opener CHECK (position_sensor_entity_id IS NULL OR build_type IN ('momentary_opener', 'two_direction_opener')),
+    CONSTRAINT relay_build_cover_class_fits_type CHECK ((cover_class IS NOT NULL) = (build_type = 'two_direction_opener')),
+    CONSTRAINT relay_build_position_sensor_needs_two_relays CHECK (position_sensor_entity_id IS NULL OR build_type = 'two_direction_opener'),
     CONSTRAINT relay_build_inverted_needs_sensor CHECK (position_sensor_inverted = 0 OR position_sensor_entity_id IS NOT NULL)
 ) STRICT;
 
@@ -1968,8 +1972,9 @@ CREATE TABLE relay_build_relay (
     relay_build_id INTEGER NOT NULL REFERENCES relay_build (id) ON DELETE CASCADE,
     -- The entity of the relay.
     entity_id      INTEGER NOT NULL REFERENCES entity (id) ON DELETE RESTRICT,
-    -- What the relay does: it gives the pulse, or it opens or closes an opener with two relays.
-    relay_role     TEXT NOT NULL CONSTRAINT relay_build_relay_relay_role_words CHECK (relay_role IN ('pulse', 'open', 'close')),
+    -- What the relay does. 'pulse': it gives the pulse of an opener or a lock. 'open' and 'close': it moves an opener with
+    -- two relays that way. 'light': it switches the light.
+    relay_role     TEXT NOT NULL CONSTRAINT relay_build_relay_relay_role_words CHECK (relay_role IN ('pulse', 'open', 'close', 'light')),
     PRIMARY KEY (relay_build_id, relay_role),
     -- The two relays of an opener are different ones.
     UNIQUE (relay_build_id, entity_id)
