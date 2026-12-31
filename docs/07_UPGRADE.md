@@ -66,7 +66,7 @@ A person then has two ways. They repair the file, such as from a backup, and the
 
 ### 7.3.6 The upgrade lists each omission
 
-`upgrade_omission` holds each record that the upgrade omitted or changed, with a sentence for a person. The screen shows this list one time, and Settings keeps it. A person must not find a moved floorplan by accident.
+`upgrade_note` holds each record that the upgrade omitted or changed, with the id of a sentence for a person and the values in it. The screen shows this list one time, and Settings keeps it. A person must not find a moved floorplan by accident.
 
 A test holds the rule for each store: each record of the file is a row, or it is on that list.
 

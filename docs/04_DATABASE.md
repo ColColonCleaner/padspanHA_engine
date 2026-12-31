@@ -141,7 +141,7 @@ These rules hold for the places in the house:
 
 ![1000](./images/database.png)
 
-[The same picture as an SVG](./images/database.svg) is sharp at each size. A box is a table, a row is a column, and a line goes from a foreign key to the key that it references.
+[The same picture as an SVG](./images/database.svg) is sharp at each size. A box is a table, a row is a column, and a line goes from a foreign key to the key that it references. A column with a list of values shows each value. Below the columns, a box shows its indexes and the rules of the whole table. The four columns that say who created and updated a row, and when, share one row there, and their foreign keys have no line.
 
 ### 4.4.1 The house
 
@@ -261,7 +261,7 @@ A tag on a robovac is a device like each other one. The robovac knows its place 
 
 The engine's code has the list of the settings, with the type, the range and the default of each one, and it tests each value at each create, update and read. A setting is a row and no column for two reasons. Versions add and remove settings often. And a wrong setting has a safe value, its default, which no other fact in the database has.
 
-A list of things with several facts each has a table or a column of its own, such as `presence_automation` or `device.ignored`. A list with one fact for each thing is a group of settings, such as the skipped steps of the setup. No setting holds the id of an entity, because a new id of the entity would then break it with no word: that is a row of `setting_entity`. A value that the database does not know has no place in it: the schema has a version, and an older engine does not open a newer database.
+A list of things with several facts each has a table or a column of its own, such as `presence_automation` or `device.ignored`. A list with one fact for each thing is a group of settings, such as the skipped steps of the setup. No setting holds the id of an entity, because a new id of the entity would then break it with no word: that is a row of `entity_house_job`. A value that the database does not know has no place in it: the schema has a version, and an older engine does not open a newer database.
 
 ## 4.5 Rules with a wide effect
 
@@ -314,6 +314,7 @@ A delete of one row can lose much more than that row. So the foreign keys follow
 - **A foreign key is cleared where the row is true without it,** such as the sender of a calibration point. That never changes what a result or a past record says.
 
 The engine's code does the rest, each kind of row by its name. A kind that the code forgets gives an error, and no row is deleted with no word.
+
 **Why the engine's code does it, and no trigger:**
 
 - **A row that a foreign key or a trigger deletes tells the engine nothing.** But the live state holds a copy of many rows, and Home Assistant holds an entity for a device and for a subzone. So each delete is one function of the engine. It gets the ids of the deleted rows from the statement itself (`RETURNING`), updates the live state, and tells the bridge which entities to delete.

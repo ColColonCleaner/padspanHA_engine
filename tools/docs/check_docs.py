@@ -2,7 +2,7 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""Check the numbers and the links of the design documents.
+"""Check the numbers, the links and the names of tables in the design documents.
 
     python tools/docs/check_docs.py          check docs/, CONVERSION_PLAN.md and README.md
     python tools/docs/check_docs.py ROOT     check the same files below another folder
@@ -16,13 +16,16 @@ for each finding, and it exits with 1 when it has one. The rules are:
     a link to a file names a file that exists, by a path from the linking file
     a link to a header gives the header's text with `%20` for each space, and the header exists
     the label of a link to a numbered header holds the number, because a reader on GitHub finds the header by it
+    inline code that starts with the first word of a table's name and an underscore, such as `room_corner`, is a name or a
+    value of the database's script, and `room.name` names a column of that table
 
-A fenced block and inline code are no text of the document, so the tool skips
-them.
+A fenced block and inline code are no text of the document, so the other rules
+skip them.
 """
 from __future__ import annotations
 
 import re
+import sqlite3
 import sys
 from pathlib import Path
 from urllib.parse import unquote
@@ -32,6 +35,8 @@ DOCUMENT = re.compile(r"(\d\d)_[A-Z0-9_]+\.md")
 HEADER = re.compile(r"(#{1,6}) +(.*?) *$")
 NUMBERED = re.compile(r"(\d+(?:\.\d+)*)\.? +(\S.*)")
 LINK = re.compile(r"\[([^\]]*)\]\(([^)\s]+)\)")
+SCHEMA = Path("custom_components", "padspan_ha", "engine", "storage", "schema.sql")
+NAME = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*(?:\.[a-z][a-z0-9_]*)?")
 
 
 def _lines(text: str) -> list[tuple[int, str]]:
@@ -113,6 +118,36 @@ def _link_findings(root: Path, path: Path, texts: dict[Path, str]) -> list[str]:
     return found
 
 
+def schema_names(script: str) -> tuple[dict[str, set[str]], set[str]]:
+    """The columns of each table and view, and each other name and listed value of the script."""
+    database = sqlite3.connect(":memory:")
+    database.executescript(script)
+    objects = database.execute("SELECT name, type FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").fetchall()
+    tables = {name: {row[1] for row in database.execute(f"PRAGMA table_xinfo({name})")} for name, kind in objects if kind in ("table", "view")}
+    database.close()
+    others = {name for name, _kind in objects} | set(re.findall(r"CONSTRAINT (\w+)", script)) | set(re.findall(r"'(\w+)'", script))
+    return tables, others.union(*tables.values())
+
+
+def _name_findings(name: str, text: str, tables: dict[str, set[str]], others: set[str]) -> list[str]:
+    """The names in inline code that read as one of the database and are none."""
+    first = {table.split("_")[0] for table in tables}
+    found: list[str] = []
+    raw = text.split("\n")
+    for line, _text in _lines(text):
+        for code in re.findall(r"`([^`]+)`", raw[line - 1]):
+            if not NAME.fullmatch(code):
+                continue
+            table, _, column = code.partition(".")
+            if column:
+                wrong = column not in tables[table] if table in tables else "_" in table and table.split("_")[0] in first
+            else:
+                wrong = "_" in code and code.split("_")[0] in first and code not in others
+            if wrong:
+                found.append(f"{name}:{line}: the database has no {code}")
+    return found
+
+
 def findings(root: Path) -> list[str]:
     """Each place where a document leaves a rule, in the order of the files."""
     root = root.resolve()
@@ -121,6 +156,8 @@ def findings(root: Path) -> list[str]:
              if path.exists()}
     found = [] if documents else ["docs/: the tool found no document to check"]
     numbers: dict[int, str] = {}
+    script = root / SCHEMA
+    tables, others = schema_names(script.read_text(encoding="utf-8")) if script.exists() else ({}, set())
     for path in documents:
         match = DOCUMENT.fullmatch(path.name)
         if match is None:
@@ -131,6 +168,7 @@ def findings(root: Path) -> list[str]:
             found.append(f"docs/{path.name}: {numbers[own]} has the same number")
         numbers[own] = path.name
         found += _number_findings(f"docs/{path.name}", own, texts[path])
+        found += _name_findings(f"docs/{path.name}", texts[path], tables, others)
     for path in list(texts):
         found += _link_findings(root, path, texts)
     return found

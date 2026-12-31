@@ -1,7 +1,7 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""tools/docs/check_docs.py finds each wrong number and each dead link, on small made-up documents."""
+"""tools/docs/check_docs.py finds each wrong number, dead link and stale name, on small made-up documents."""
 from __future__ import annotations
 
 import importlib.util
@@ -59,6 +59,18 @@ def test_a_set_with_right_numbers_and_links_has_no_finding(found) -> None:
 ])
 def test_each_rule_that_a_document_leaves_is_one_finding(found, text, finding) -> None:
     assert found(**{"01_HOUSE": text}) == [finding]
+
+
+def test_a_name_that_the_database_does_not_have_is_a_finding(found, tmp_path) -> None:
+    script = tmp_path / check.SCHEMA
+    script.parent.mkdir(parents=True)
+    script.write_text("CREATE TABLE room (id INTEGER PRIMARY KEY, name TEXT);\n"
+                      "CREATE TABLE room_corner (room_id INTEGER, corner_type TEXT CONSTRAINT room_corner_words CHECK (corner_type IN ('room_edge')));\n",
+                      encoding="utf-8")
+    right = "`room`, `room_corner`, `room_corner.room_id`, `room_id`, `room_edge`, `room_corner_words`, `room_`, `house_job`, `room.name`, `padspan.db`"
+    assert found(**{"01_HOUSE": ONE + f"\n{right}\n\n`room_wall` and `room.title`, `room_wall.id`\n\n```text\n`room_wall`\n```\n"}) == [
+        "docs/01_HOUSE.md:17: the database has no room_wall", "docs/01_HOUSE.md:17: the database has no room.title",
+        "docs/01_HOUSE.md:17: the database has no room_wall.id"]
 
 
 def test_two_documents_with_one_number_and_a_file_with_no_number_are_findings(found) -> None:
