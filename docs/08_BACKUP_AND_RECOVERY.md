@@ -26,7 +26,7 @@ Everything lies in `padspan_ha/` below Home Assistant's config folder, because e
 
 ### 8.2.2 What a snapshot holds
 
-The set-up of the house with the history of its changes, and what the engine learned: each table apart from three groups. The first is the history: the reports, the places, the times in the rooms, and the times at which the home heard an address. The second is the recordings. The third is the stays of the guests, because a restore must never create the name of a guest again that a person deleted. The script of the database lists these tables. The images of the floorplans are in it. The files of the furniture libraries are not, because they lie beside the database and one library can have 400MB. In a test with a history of 6 million reports, such a copy had 16MB and took 0.2s, and a whole copy had 263MB.
+The set-up of the house with the history of its changes, and the results of the calibration: each table apart from three groups. The first is the history: the reports, the places, the times in the rooms, and the times at which the home heard an address. The second is the recordings. The third is the stays of the guests, because a restore must never create the name of a guest again that a person deleted. The script of the database lists these tables. The images of the floorplans are in it. The files of the furniture libraries are not, because they lie beside the database and one library can have 400MB. In a test with a history of 6 million reports, such a copy had 16MB and took 0.2s, and a whole copy had 263MB.
 
 **Why PadSpan creates a copy at all.** Home Assistant creates none of its own database. When it finds that file damaged, it renames it and starts with an empty one ([its document on the recorder](https://www.home-assistant.io/integrations/recorder/)). That loses a history. PadSpan's file also holds the rooms, the floorplans and the calibration, and an empty start would lose the home. So the snapshot restores the home. The engine can restore the history only from the damaged file or from a backup of Home Assistant.
 
@@ -67,7 +67,7 @@ An administrator chooses it on the screen or with the action `padspan_ha.restore
 1. The engine creates a snapshot of the present state, so a person can undo the restore itself with another restore.
 2. It checks the chosen file ([5.7 A file from elsewhere](./05_SQLITE_RULES.md#5.7%20A%20file%20from%20elsewhere)) and migrates a copy of it to the present version of the schema.
 3. It raises each counter of the ids to its value in the present database. A number that Home Assistant or a client still holds then never means another thing ([4.5.1 SQLite gives each id one time](./04_DATABASE.md#4.5.1%20SQLite%20gives%20each%20id%20one%20time)).
-4. It copies the history, the captures and the stays of the guests from the present file, for each device and address that the copy has. It also copies an ended stay whose device the copy lacks. It does not change the options of the vacation mode. For each device, it keeps the later one of the two last places.
+4. It copies the history, the captures and the stays of the guests from the present file, for each device and address that the copy has. It also copies an ended stay whose device the copy lacks. It does not change the options of the vacation mode. The copy holds the newest location of each device, so the later one of the two is the newest row after the restore.
 5. It closes the database, puts the new file in its place with no old log beside it, and starts again. No person has to reload anything.
 
 After it, the bridge deletes each entity of PadSpan whose device or subzone the database does not have. A piece of furniture with no model file shows as a box, and the screen asks for the library again.
@@ -79,7 +79,7 @@ A person can restore some parts of a backup of PadSpan. These rules hold:
 - **A restore of the floorplans restores the places of the house too.** One without the other gives a wrong map.
 - **The engine does not change a part that the backup does not have.** It never clears it.
 - **The engine merges the history with what happened since,** and replaces nothing of it.
-- **The bridge keeps the better licence.** It compares the two, because a backup can be older than a purchase.
+- **The bridge keeps the better license.** It compares the two, because a backup can be older than a purchase.
 
 ### 8.4.3 A backup of Home Assistant
 
@@ -96,7 +96,7 @@ A file with a higher version than the engine's stops it in the same way. The mes
 
 ### 8.5.1 A save that did not arrive
 
-A disk can be full or read-only. A command says `saved` only after its commit, so a person sees the failure at once. When the engine cannot write a batch, the bridge raises a repair issue. It names the reason, and the bridge deletes it with the next good write. A free space below a limit raises one before that happens.
+A disk can be full or read-only. A command says `saved` only after its commit, so a person sees the failure at once. When the engine cannot write a batch, the bridge creates a repair issue. It names the reason, and the bridge deletes it with the next good write. At a free space below a limit, the bridge creates one before that happens.
 
 ## 8.6 PadSpan's own backups
 
@@ -111,7 +111,7 @@ A person uses a factory reset for a new start, and sometimes for an uninstall. T
 
 - An administrator types `FACTORY RESET` before the button works.
 - **It deletes** the database, the files of the furniture libraries, the snapshots, PadSpan's own backups, the captures, the store files of the pre-engine version, and their copy in `pre-upgrade`. A person who resets asks for the delete of the data.
-- **It keeps** the licence key, the sign-up as a tester, the ids and the owner tokens of the furniture that a person shared, the shares that wait, and the routine that the vacation mode learned. When the vacation mode is on, the reset turns it off, and the screen says so.
+- **It keeps** the license key, the sign-up as a tester, the ids and the owner tokens of the furniture that a person shared, the shares that wait, and the routine that the vacation mode learned. When the vacation mode is on, the reset turns it off, and the screen says so.
 - It deletes the store files too, so no later start can upgrade from them again.
 
 ## 8.8 Another machine

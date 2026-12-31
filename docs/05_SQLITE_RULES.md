@@ -1,6 +1,6 @@
 # 5. The rules for SQLite
 
-These rules hold for the database script and for each part of the engine that opens the database. A rule has its reason beside it. Where the reason is SQLite's own behaviour, a link names the page. Where it is a measurement, the text says `measured`.
+These rules hold for the database script and for each part of the engine that opens the database. A rule has its reason beside it. Where the reason is SQLite's own behavior, a link names the page. Where it is a measurement, the text says `measured`.
 
 The first rule stands above the others: a clean and readable schema comes before a raw performance number ([4.1 The aims](./04_DATABASE.md#4.1%20The%20aims)). A slow query first gets an index, another form or a larger batch. A table changes its form for speed only when a measurement names the person or the process that notices the difference.
 
@@ -42,9 +42,9 @@ The source is SQLite's [release history](https://www.sqlite.org/changes.html), a
 | Kind of value | Its form |
 |---|---|
 | A time | An `INTEGER` in Unix milliseconds, in UTC, and the column ends with `_ms`. No column holds a time as text |
-| A length or a level | A `REAL` in metres or in dBm. No key and no join uses one |
+| A length or a level | A `REAL` in meters or in dBm. No key and no join uses one |
 | A word from a fixed list | Text with a `CHECK` that names each word |
-| A value that the engine always reads and updates whole | One JSON text with a `json_valid` rule |
+| A value whose form another system owns, and which each reader reads whole | One JSON text with a `json_valid` rule. [4.6 Values that stay one text](./04_DATABASE.md#4.6%20Values%20that%20stay%20one%20text) lists each one |
 
 A list of rows, a stored total, a shortened name and a code number in place of a word are not allowed for speed alone.
 
@@ -99,7 +99,7 @@ One function opens each connection, sets each value and reads it again. SQLite i
 
 ### 5.3.3 The place of the file
 
-The file lies on a disk of the same machine. The write-ahead log does not work on a network share. Where `WAL` fails, the engine uses the rollback journal, always with `synchronous=FULL`, and the bridge raises a repair issue.
+The file lies on a disk of the same machine. The write-ahead log does not work on a network share. Where `WAL` fails, the engine uses the rollback journal, always with `synchronous=FULL`, and the bridge creates a repair issue.
 
 ### 5.3.4 Nothing else opens the live file
 

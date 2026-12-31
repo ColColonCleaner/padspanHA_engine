@@ -35,10 +35,16 @@ CREATE TABLE tag (
 def _with(column: str) -> str:
     """The sound script with one more column."""
     return SOUND.replace("    -- What the tag is.\n", f"    {column}\n    -- What the tag is.\n")
+FOUR = "    created_ms INTEGER NOT NULL,\n    created_by_author_id INTEGER NOT NULL,\n    updated_ms INTEGER NOT NULL,\n    updated_by_author_id INTEGER NOT NULL,\n"
+# A script whose head holds the comment of the four columns, with one table that has them and one that the head names.
+WHO = ("-- Four columns say it in each table: `created_ms`. One of the tables lack the four. It is `heard`.\n--\n\n"
+       + SOUND.replace("    -- What the tag is.\n", FOUR + "    -- What the tag is.\n")
+       + "\n-- What was heard.\nCREATE TABLE heard (\n    -- The key.\n    id INTEGER PRIMARY KEY AUTOINCREMENT\n) STRICT;\n")
 
 
 @pytest.mark.parametrize("script", [
     pytest.param(SOUND, id="each column says it"),
+    pytest.param(WHO, id="the head says it for the four columns of who and when"),
     pytest.param(_with("-- The x. NULL: no place.\n    x_m REAL,\n    -- The y.\n    y_m REAL,").replace(
         "'bag'))\n", "'bag')),\n    CONSTRAINT tag_place CHECK ((x_m IS NULL) = (y_m IS NULL))\n"), id="one of two columns that are NULL together says it"),
     pytest.param(_with("-- ---- the place. NULL: none.\n    -- The x.\n    x_m REAL,\n    -- The y.\n    y_m REAL,"), id="the group's heading says it"),
@@ -75,6 +81,8 @@ def test_a_script_that_keeps_each_form_has_no_finding(script) -> None:
     (_with("-- When the engine made the row.\n    created_ms INTEGER NOT NULL,"), "an old word in a comment: line 7: made"),
     (SOUND.replace("says when.", "says when. A person can remove a tag."), "an old word in a comment: line 1: remove"),
     (_with("-- When the engine created the row.\n    made_ms INTEGER NOT NULL,"), "an old word in a name: made_ms"),
+    (WHO.replace("    updated_ms INTEGER NOT NULL,\n", ""), "no who and when: tag"),
+    (WHO.replace("It is `heard`.", "They are `heard` and `tag`."), "the head says that a table lacks who and when, and it has them: tag"),
 ])
 def test_each_form_that_a_script_leaves_is_one_finding(script, finding) -> None:
     assert check.findings(script) == [finding]

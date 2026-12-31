@@ -83,14 +83,14 @@ A table in the repository names each frame, input, command, timer and task, with
 | Part | What it holds | What keeps it over a restart |
 |---|---|---|
 | Home Assistant's facts | The areas, floors, devices, entities and states that the bridge sends, each kind as one object | Nothing. The bridge sends them again |
-| Receivers | For each receiver its place, its area, its marks, its offset and its health | `receiver` |
+| Receivers | For each receiver its place, its room, its marks, its offset and its health | `receiver`. The room follows from the place, or else from the area of its device in Home Assistant |
 | Reports | For each address and receiver the newest level with its time, the samples for the filter and the rate. An index by address and one by device, and an order by the time last heard | `history_rssi_report` for known and followed devices, and never for the first solve |
 | Identity | For each address its device, and the proof or the guess behind it | The `identifier_` tables. A guess that has no table starts empty |
 | Devices | One record for each device, and one for each address with no device: the names, the type, the marks, and the times first and last heard | `device` and `identifier_address` |
 | Robovacs | Where each one is, its state, the rooms of the clean that runs, and the part of a floor that it can reach | `robovac` and its tables. The engine computes the part of the floor again at its start. The rooms of a clean are lost, and the robovac says itself how far it is |
-| Solver | The state of its filters and votes, and each device's place with its reason | The current place, with the history as its past. The filters start empty |
-| Presence | Who is home or away, which room a device holds through a gap, the running stays, and the last place of a lost thing | The stays of the guests with their times in the rooms, and `device_last_location`. The rest follows from the reports |
-| The house and the calibration | The floors, rooms, barriers, places and calibration points, as objects that a change replaces | Their tables |
+| Solver | The state of its filters and votes, and each device's location with its reason | The newest row of the device in `history_device_location`, with the rows before it as its past. The filters start empty |
+| Presence | Who is home or away, which device gives each person's place and since when, which room a device holds through a gap, the running stays, and where a lost thing was last | The stays of the guests with their times in the rooms, and the newest row of each device in `history_device_location`. The rest follows from the reports |
+| The house and the calibration | The floors, rooms, building elements, places and calibration points, as objects that a change replaces | Their tables |
 | Settings | Each setting with its value | `setting` |
 | Counters | What the diagnostics show | Nothing |
 
@@ -126,11 +126,10 @@ The solve looks at each device each time, also at a silent one, because its answ
 | What | When | What a stop of the process loses |
 |---|---|---|
 | Each thing that a person creates, updates or deletes | At its command, before the answer | Nothing |
-| The end of a stay, a change of room, an alert that the engine sent | When it happens | Nothing |
+| The end of a stay, a change of room, a notification that the engine sent | When it happens | Nothing |
 | A new address or device | With the next batch, or at once when a command names it | It is heard again |
-| The current place of each device | Each 10s, as a proposal | 10s |
-| The history of places and reports | Each 300s, as a proposal | 300s of history |
-| What the solver learned | When enough is new, and at the stop | What it learned since |
+| The history of locations and reports, which also says where each device was last | Each 300s, as a proposal | 300s of history. A device in the house gets a new location at the first solves |
+| What the solver learned | Never. The engine learns it again from the history at its start | Nothing |
 | The time last heard | With a batch | Some minutes, and the next report corrects it |
 
 A normal stop writes each open batch. [4.7 How much the engine writes](./04_DATABASE.md#4.7%20How%20much%20the%20engine%20writes) gives the amounts behind the two proposals.
@@ -144,13 +143,13 @@ A normal stop writes each open batch. [4.7 How much the engine writes](./04_DATA
 ## 6.7 The start
 
 1. The engine opens and checks the database ([8.5 The check at the start](./08_BACKUP_AND_RECOVERY.md#8.5%20The%20check%20at%20the%20start)).
-2. It loads the house, the devices, the proofs, the settings and the last place of each device, and it creates each index.
+2. It loads the house, the devices, the proofs, the settings and the newest location of each device, and it creates each index.
 3. It puts each lifetime into the timer queue.
 4. It waits for the bridge's facts and for the first batch with a report. The first solve comes after them.
 
 Three things must not happen at a start:
 
-- **No event for a room that a device already had.** The first room after a start is no move, and no alert goes out for it.
+- **No event for a room that a device already had.** The first room after a start is no move, and no notification goes out for it.
 - **No departure because nothing was heard yet.** A device counts as away only after the engine listened for the whole time limit itself.
 - **No mark of an earlier run that this run did not observe,** such as that an address is in use ([3.3.3 Is an address in use](./03_ENGINE.md#3.3.3%20Is%20an%20address%20in%20use)).
 

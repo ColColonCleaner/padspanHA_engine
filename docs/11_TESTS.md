@@ -89,7 +89,7 @@ Two measurements from one spot are nearly equal, so a random split tests a measu
 The solver is new, and its method is free. It must place a device at least as well as the pre-engine version does. Both versions get the same input, and only the known places judge them. No test asks for equal answers.
 
 - **The input:** the made-up walks of the pre-engine version's harness through its made-up house, and recordings in which a person said where the device was. A made-up walk gives the place at each moment.
-- **What must hold:** the new solver names the right room at least as often, and the right floor at least as often. Its median error in metres and its 95th percentile are no larger. A change of room shows no later in the median.
+- **What must hold:** the new solver names the right room at least as often, and the right floor at least as often. Its median error in meters and its 95th percentile are no larger. A change of room shows no later in the median.
 - **How it counts:** each solve with a known place counts one time. A solve with no answer counts as a wrong room. The report gives the numbers for each walk, so a good walk cannot hide a bad one.
 - **A setting that belongs to one version alone** keeps the value of that version, such as the time between two solves. A person sees the result of the whole version, and not of one rule.
 

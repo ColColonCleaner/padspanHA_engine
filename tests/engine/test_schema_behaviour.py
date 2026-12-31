@@ -7,40 +7,40 @@ Each test creates a new database with one made-up house, does one act, and reads
 """
 from __future__ import annotations
 
+import re
 import sqlite3
 
 import pytest
 from schema_db import new_database
 
-# On floorplan 1 there is one of each thing. The house holds one more of each kind that is on no floorplan.
+# Two of each thing stand on floor 1, inside the area that floorplan 1 shows.
 HOUSE = """
-    INSERT INTO floor (id, name, storey_number) VALUES (1, 'Ground', 0), (2, 'Upstairs', 1);
-    INSERT INTO floorplan (id, name, floor_id, floorplan_type, placement_is_provisional, placed_origin_x_m, placed_origin_y_m, placed_width_m,
-            placed_height_m, placed_ms, image_width_pixels, image_height_pixels, created_ms, updated_ms)
-        VALUES (1, 'One', 1, 'to_scale', 1, 0, 0, 10, 8, 1, 100, 80, 1, 1), (2, 'Two', 1, 'scan', 1, 0, 0, 10, 8, 1, 100, 80, 1, 1);
-    INSERT INTO room (id, floor_id, name, outline_created_by, drawn_on_floorplan_id) VALUES (1, 1, 'Kitchen', 'person', 1), (2, 1, 'Hall', 'person', NULL);
+    INSERT INTO floor (id, name, storey_number, bottom_z_m, top_z_m) VALUES (1, 'Ground', 0, 0, 2.8), (2, 'Upstairs', 1, 2.8, 5.6);
+    INSERT INTO floorplan_image (id, width_pixels, height_pixels, image) VALUES (1, 100, 80, x'00'), (2, 100, 80, NULL);
+    INSERT INTO floorplan (id, name, floor_id, floorplan_image_id, floorplan_type, placement_is_provisional, placed_origin_x_m, placed_origin_y_m, placed_width_m,
+            placed_depth_m, placed_ms) VALUES (1, 'One', 1, 1, 'scale_drawing', 1, 0, 0, 10, 8, 1), (2, 'Two', 1, 2, 'scan', 1, 0, 0, 10, 8, 1);
+    INSERT INTO room (id, floor_id, name, outline_source) VALUES (1, 1, 'Kitchen', 'drawn'), (2, 1, 'Hall', 'drawn');
     INSERT INTO room_corner (room_id, outline_position, x_m, y_m) VALUES (1, 0, 0, 0), (1, 1, 1, 0), (1, 2, 1, 1), (2, 0, 5, 5), (2, 1, 6, 5), (2, 2, 6, 6);
-    INSERT INTO entity (id, home_assistant_entity_id, placed_floor_id, placed_x_m, placed_y_m, height_above_floor_m, drawn_on_floorplan_id)
-        VALUES (1, 'light.strip', 1, 1, 1, 2.0, 1), (2, 'light.desk', 1, 2, 2, NULL, NULL), (3, 'binary_sensor.door', NULL, NULL, NULL, NULL, NULL);
-    INSERT INTO house3d_piece (id, placed_floor_id, creation_method, placed_x_m, placed_y_m, drawn_on_floorplan_id) VALUES (1, 1, 'build', 1, 1, 1), (2, 1, 'build', 5, 5, NULL);
-    INSERT INTO entity_light_run (entity_id, facing_direction) VALUES (1, 'down');
-    INSERT INTO entity_light_run (entity_id, facing_direction, house3d_piece_id) VALUES (2, 'down', 1);
-    INSERT INTO entity_light_run_point (entity_id, line_position, x_m, y_m, height_m) VALUES (1, 0, 0, 0, 1), (1, 1, 1, 0, 1), (2, 0, 0, 0, 1), (2, 1, 1, 0, 1);
-    INSERT INTO floor_barrier (id, floor_id, drawn_on_floorplan_id, list_position, barrier_type, state_entity_id) VALUES (1, 1, 1, 0, 'door', 3), (2, 1, NULL, 1, 'built_wall', NULL);
-    INSERT INTO floor_barrier_point VALUES (1, 'door', 0, 0, 0), (1, 'door', 1, 1, 0), (2, 'built_wall', 0, 0, 0), (2, 'built_wall', 1, 1, 0);
-    INSERT INTO floor_barrier_door (floor_barrier_id, door_type) VALUES (1, 'sliding');
-    INSERT INTO subzone (id, floor_id, drawn_on_floorplan_id, name) VALUES (1, 1, 1, 'Desk'), (2, 1, NULL, 'Sofa');
-    INSERT INTO subzone_corner VALUES (1, 0, 0, 0), (1, 1, 1, 0), (1, 2, 1, 1);
-    INSERT INTO receiver (id, feed_source_id, placed_floor_id, placed_x_m, placed_y_m, height_above_floor_m, drawn_on_floorplan_id)
-        VALUES (1, 'r1', 1, 1, 1, 2.4, 1), (2, 'r2', 1, 5, 5, 2.4, NULL);
-    INSERT INTO device (id, known, created_ms) VALUES (1, 1, 1), (2, 1, 1);
-    INSERT INTO device_place (device_id, floor_id, drawn_on_floorplan_id, x_m, y_m) VALUES (1, 1, 1, 1, 1), (2, 1, NULL, 5, 5);
+    INSERT INTO entity (id, home_assistant_entity_id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m)
+        VALUES (1, 'light.strip', NULL, NULL, NULL, NULL), (2, 'light.desk', NULL, NULL, NULL, NULL), (3, 'binary_sensor.door', NULL, NULL, NULL, NULL),
+            (4, 'sensor.shelf', 1, 1, 1, 2.0), (5, 'sensor.desk', 1, 2, 2, 0.8);
+    INSERT INTO house3d_piece (id, placed_floor_id, creation_method, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 'build', 1, 1, 0), (2, 1, 'build', 5, 5, 0);
+    INSERT INTO entity_light_run (entity_id, floor_id, shine_direction) VALUES (1, 1, 'down');
+    INSERT INTO entity_light_run (entity_id, floor_id, shine_direction, house3d_piece_id) VALUES (2, 1, 'down', 1);
+    INSERT INTO entity_light_run_point (entity_id, line_position, x_m, y_m, z_m) VALUES (1, 0, 0, 0, 1), (1, 1, 1, 0, 1), (2, 0, 0, 0, 1), (2, 1, 1, 0, 1);
+    INSERT INTO building_element (id, floor_id, list_position, building_element_type, top_z_m) VALUES (1, 1, 0, 'door', 2.1), (2, 1, 1, 'built_wall', NULL);
+    INSERT INTO building_element_point (building_element_id, building_element_type, line_position, x_m, y_m) VALUES (1, 'door', 0, 0, 0), (1, 'door', 1, 1, 0), (2, 'built_wall', 0, 0, 0), (2, 'built_wall', 1, 1, 0);
+    INSERT INTO building_element_door (building_element_id, door_type, state_entity_id) VALUES (1, 'sliding', 3);
+    INSERT INTO subzone (id, floor_id, name) VALUES (1, 1, 'Desk'), (2, 1, 'Sofa');
+    INSERT INTO subzone_corner (subzone_id, outline_position, x_m, y_m) VALUES (1, 0, 0, 0), (1, 1, 1, 0), (1, 2, 1, 1);
+    INSERT INTO receiver (id, feed_source_id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m)
+        VALUES (1, 'r1', 1, 1, 1, 2.4), (2, 'r2', 1, 5, 5, 2.4);
+    INSERT INTO device (id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 1, 1, 0.5), (2, 1, 5, 5, 0.5);
     INSERT INTO calibration_sender (id, device_id) VALUES (1, 1);
 """
-# Each table whose rows a person draws on a floorplan, with the column of the floor.
-THINGS = {"room": "floor_id", "floor_barrier": "floor_id", "subzone": "floor_id", "device_place": "floor_id", "receiver": "placed_floor_id",
-          "entity": "placed_floor_id", "house3d_piece": "placed_floor_id"}
-POINT_ON_FLOORPLAN = "INSERT INTO calibration_point (id, floor_id, x_m, y_m, collected_ms, drawn_on_floorplan_id) VALUES (1, 1, 1, 1, 1, 1)"
+# Each table with a place that can follow a floorplan.
+PLACES = ["room_corner", "building_element_point", "subzone_corner", "receiver", "device", "entity", "entity_light_run_point", "house3d_piece", "calibration_point"]
+POINT = "INSERT INTO calibration_point (id, floor_id, x_m, y_m, z_m, measured_ms) VALUES (1, 1, 1, 1, 1, 1)"
 DELETE_FLOORPLAN = "DELETE FROM floorplan WHERE id = 1"
 
 
@@ -61,13 +61,6 @@ def measured(db):
     return db
 
 
-def delete_floorplan(db: sqlite3.Connection) -> None:
-    """Delete floorplan 1 as the engine does it where a person measured the floorplan: it keeps each thing on it."""
-    for table in [*THINGS, "calibration_point"]:
-        db.execute(f"UPDATE {table} SET drawn_on_floorplan_id = NULL WHERE drawn_on_floorplan_id = 1")
-    db.execute(DELETE_FLOORPLAN)
-
-
 def row(db: sqlite3.Connection, sql: str) -> tuple:
     return tuple(db.execute(sql).fetchone())
 
@@ -80,51 +73,107 @@ def refused(db: sqlite3.Connection, sql: str) -> str:
 
 # -- a floorplan -----------------------------------------------------------------------------------------------------
 
-def test_each_thing_on_a_floorplan_follows_it_to_another_floor(measured) -> None:
-    measured.execute(POINT_ON_FLOORPLAN)
-    measured.execute("UPDATE floorplan SET floor_id = 2 WHERE id = 1")
-    for table, column in {**THINGS, "calibration_point": "floor_id"}.items():
-        assert row(measured, f"SELECT count(*) FROM {table} WHERE {column} = 2") == (1,), table
+def test_no_row_holds_a_floorplan_beside_its_place(db) -> None:
+    # A place says which floorplans it is on. So a person can drag each thing to another floorplan and to another floor.
+    keepers = {table for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
+               for key in db.execute(f"PRAGMA foreign_key_list({table})") if key[2] == "floorplan"}
+    assert keepers == {"floorplan_ai_question", "floorplan_ai_read", "floorplan_ai_suggestion", "floorplan_file", "floorplan_known_length", "robovac_map"}
+    db.execute("UPDATE device SET placed_floor_id = 2, placed_x_m = 7, placed_y_m = 7, placed_z_m = 3.3 WHERE id = 1")
+    assert row(db, "SELECT placed_floor_id, placed_x_m FROM device WHERE id = 1") == (2, 7.0)
 
 
-def test_the_list_of_the_things_on_a_floorplan_is_whole(db) -> None:
-    # The engine's move of a floorplan updates the places in each of these tables, so a new one belongs in the list.
-    tables = [name for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
-    named = {table for table in tables if any(column[1] == "drawn_on_floorplan_id" for column in db.execute(f"PRAGMA table_info({table})"))}
-    assert named == {*THINGS, "calibration_point"}
+def test_the_places_that_can_follow_a_floorplan_are_a_whole_list(db) -> None:
+    # The engine's move of a floorplan updates the places in each of these tables. A new table with a place belongs in one of the lists.
+    of_a_time = {"history_device_location", "capture_device_location", "capture_statement", "accuracy_finding_answer"}
+    found = set()
+    for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
+        columns = {column[1] for column in db.execute(f"PRAGMA table_info({table})")}
+        if columns & {"x_m", "placed_x_m"}:
+            found.add(table)
+    assert found == {*PLACES, *of_a_time}
 
 
-def test_each_thing_on_a_floorplan_refuses_its_delete_until_the_engine_clears_its_floorplan(measured) -> None:
-    measured.execute(POINT_ON_FLOORPLAN)
-    measured.execute("INSERT INTO floorplan_image VALUES (1, x'00')")
-    measured.execute("UPDATE floorplan SET floorplan_image_id = 1 WHERE id = 1")
-    assert refused(measured, "DELETE FROM floorplan_image") == "FOREIGN KEY constraint failed"
-    before = {table: row(measured, f"SELECT count(*) FROM {table}") for table in [*THINGS, "calibration_point", "room_corner", "entity_light_run_point"]}
-    for table in [*THINGS, "calibration_point"]:
-        assert refused(measured, DELETE_FLOORPLAN) == "FOREIGN KEY constraint failed", table
-        measured.execute(f"UPDATE {table} SET drawn_on_floorplan_id = NULL WHERE drawn_on_floorplan_id = 1")
+def test_a_query_gives_the_things_on_a_floorplan(db) -> None:
+    # Floorplan 1 shows x from 0 to 10 and y from 0 to 8 of floor 1. Its image is not rotated.
+    inside = "SELECT count(*) FROM {0} JOIN floorplan f ON f.floor_id = {0}.{1}floor_id AND {0}.{1}x_m BETWEEN 0 AND 10 AND {0}.{1}y_m BETWEEN 0 AND 8 WHERE f.id = 1"
+    assert {table: row(db, inside.format(table, "placed_"))[0] for table in ("receiver", "device", "entity", "house3d_piece")} == {
+        "receiver": 2, "device": 2, "entity": 2, "house3d_piece": 2}
+    db.execute("UPDATE device SET placed_x_m = 12 WHERE id = 2")
+    assert row(db, inside.format("device", "placed_")) == (1,)
+
+
+def test_the_delete_of_a_floorplan_keeps_each_thing(measured) -> None:
+    measured.execute(POINT)
+    assert refused(measured, "DELETE FROM floorplan_image WHERE id = 1") == "FOREIGN KEY constraint failed"
+    before = {table: row(measured, f"SELECT count(*) FROM {table}") for table in PLACES}
     measured.execute(DELETE_FLOORPLAN)
     assert {table: row(measured, f"SELECT count(*) FROM {table}") for table in before} == before
-    assert row(measured, "SELECT placed_x_m, height_above_floor_m FROM receiver WHERE id = 1") == (1.0, 2.4)
+    assert row(measured, "SELECT placed_x_m, placed_z_m FROM receiver WHERE id = 1") == (1.0, 2.4)
     # The engine keeps the image for an undo, and the retention deletes it later.
-    assert row(measured, "SELECT count(*) FROM floorplan_image") == (1,)
-    measured.execute("DELETE FROM floorplan_image")
-
-
-def test_a_floorplan_with_a_provisional_place_refuses_its_delete_too(db) -> None:
-    assert refused(db, DELETE_FLOORPLAN) == "FOREIGN KEY constraint failed"
+    assert row(measured, "SELECT count(*) FROM floorplan_image") == (2,)
+    measured.execute("DELETE FROM floorplan_image WHERE id = 1")
 
 
 def test_a_floorplan_with_a_provisional_place_takes_no_measured_fact(db) -> None:
-    measurement = ("INSERT INTO floorplan_reference_measurement (floorplan_id, measurement_number, first_point_x_fraction, first_point_y_fraction, second_point_x_fraction,"
+    measurement = ("INSERT INTO floorplan_known_length (floorplan_id, measurement_number, first_point_x_fraction, first_point_y_fraction, second_point_x_fraction,"
                    " second_point_y_fraction, distance_m) VALUES (1, 0, 0, 0, 1, 0, 9)")
-    for statement in (measurement, POINT_ON_FLOORPLAN):
-        assert refused(db, statement) == "FOREIGN KEY constraint failed", statement
+    assert refused(db, measurement) == "FOREIGN KEY constraint failed"
     db.execute("UPDATE floorplan SET placement_is_provisional = 0 WHERE id = 1")
     db.execute(measurement)
-    db.execute(POINT_ON_FLOORPLAN)
-    delete_floorplan(db)
-    assert row(db, "SELECT (SELECT count(*) FROM floorplan_reference_measurement), (SELECT count(*) FROM calibration_point)") == (0, 1)
+    db.execute(POINT)
+    db.execute(DELETE_FLOORPLAN)
+    assert row(db, "SELECT (SELECT count(*) FROM floorplan_known_length), (SELECT count(*) FROM calibration_point)") == (0, 1)
+
+
+# -- a place in three dimensions ----------------------------------------------------------------------------------------
+
+# An outline and a line are flat, and the thing that they belong to has a bottom and a top. A floorplan lies on its floor. A
+# robovac measures at one height, so a room offset has no z. An AI proposes a new placement of a floorplan.
+FLAT = {"room_corner", "subzone_corner", "building_element_point", "floorplan", "floorplan_ai_suggestion", "robovac_room_offset"}
+
+
+def test_each_place_in_the_house_has_three_numbers(db) -> None:
+    flat = set()
+    for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
+        columns = {column[1] for column in db.execute(f"PRAGMA table_info({table})")}
+        assert not [c for c in columns if "above_floor" in c or "elevation" in c], f"{table} has a height that counts from a floor"
+        for x in columns:
+            if x.endswith("x_m") and not x.startswith(("map_", "before_room_offset_")) and x[:-3] + "z_m" not in columns:
+                flat.add(table)
+    assert flat == FLAT
+
+
+def test_the_height_of_stairs_is_the_gap_between_two_floors(db) -> None:
+    db.executescript("UPDATE house3d_piece SET stair_to_floor_id = 2 WHERE id = 2;"
+                     "INSERT INTO house3d_recipe (house3d_piece_id, recipe_type, width_m, depth_m) VALUES (2, 'stairs', 0.9, 3);")
+    height = "SELECT f.bottom_z_m - p.placed_z_m FROM house3d_piece p JOIN floor f ON f.id = p.stair_to_floor_id"
+    assert row(db, height) == (2.8,)
+    # A higher storey is one update, and the stairs are right after it.
+    db.execute("UPDATE floor SET bottom_z_m = 3.1 WHERE id = 2")
+    assert row(db, height) == (3.1,)
+
+
+# -- the size of an image, and who and when -------------------------------------------------------------------------------
+
+def test_a_floorplan_has_the_size_of_its_image_also_where_the_file_is_missing(db) -> None:
+    size = "SELECT i.width_pixels, i.height_pixels, i.image FROM floorplan f JOIN floorplan_image i ON i.id = f.floorplan_image_id WHERE f.id = 2"
+    assert row(db, size) == (100, 80, None)
+    assert refused(db, "UPDATE floorplan SET floorplan_image_id = NULL WHERE id = 2") == "NOT NULL constraint failed: floorplan.floorplan_image_id"
+
+
+def test_the_script_takes_no_row_that_does_not_say_who_and_when() -> None:
+    db = new_database(as_written=True)
+    engine = db.execute("INSERT INTO author (author_type) VALUES ('engine')").lastrowid
+    whole = {"name": "'Made-up room'", "created_ms": 5, "created_by_author_id": engine, "updated_ms": 5, "updated_by_author_id": engine}
+    for column in [*whole][1:]:
+        some = {c: v for c, v in whole.items() if c != column}
+        statement = f"INSERT INTO room ({', '.join(some)}) VALUES ({', '.join(map(str, some.values()))})"
+        assert refused(db, statement) == f"NOT NULL constraint failed: room.{column}"
+    db.execute(f"INSERT INTO room ({', '.join(whole)}) VALUES ({', '.join(map(str, whole.values()))})")
+    assert refused(db, "UPDATE room SET updated_by_author_id = 9") == "FOREIGN KEY constraint failed"
+    assert refused(db, "DELETE FROM author") == "FOREIGN KEY constraint failed"
+    # The engine is one author, and so is each user.
+    assert refused(db, "INSERT INTO author (author_type) VALUES ('engine')") == "UNIQUE constraint failed: index 'author_identity'"
 
 
 # -- a session of the AI ---------------------------------------------------------------------------------------------
@@ -133,11 +182,13 @@ def test_a_floorplan_with_a_provisional_place_takes_no_measured_fact(db) -> None
 def proposed(measured):
     """A session with a read of each of the two floorplans, and a suggestion with each of two answers."""
     measured.executescript("""
-        INSERT INTO config_act (id, act_word, actor_type, acted_ms) VALUES (1, 'floorplan_ai_accept', 'ai', 8);
+        INSERT INTO config_act (id, act_type, author_id, acted_ms) VALUES (1, 'floorplan_ai_accept', 1, 8);
         INSERT INTO floorplan_ai_session (id, session_type, first_config_act_id, start_ms) VALUES (1, 'stairs_and_lights', 1, 1);
         INSERT INTO floorplan_ai_read (floorplan_ai_session_id, read_number, floorplan_id, start_ms) VALUES (1, 0, 1, 1), (1, 1, 2, 1);
-        INSERT INTO floorplan_ai_suggestion (id, floorplan_ai_session_id, floorplan_id, suggestion_number, suggestion_type, x_fraction, y_fraction, proposal, house3d_piece_id, answer)
-            VALUES (1, 1, 1, 1, 'stairs', 0.5, 0.5, '{}', 1, 'new'), (2, 1, 2, 2, 'light', 0.2, 0.2, '{}', NULL, 'wrong');
+        INSERT INTO floorplan_ai_suggestion (id, floorplan_ai_session_id, floorplan_id, suggestion_number, suggestion_type, x_fraction, y_fraction, seen_sha256, house3d_piece_id, answer,
+                stairs_width_m, stairs_depth_m, stairs_rotation_degrees, stairs_shape, light_fixture_type)
+            VALUES (1, 1, 1, 1, 'stairs', 0.5, 0.5, printf('%064d', 0), 1, 'new', 1, 3, 0, 'straight', NULL),
+                (2, 1, 2, 2, 'light', 0.2, 0.2, printf('%064d', 0), NULL, 'wrong', NULL, NULL, NULL, NULL, 'pendant');
         DELETE FROM entity_light_run WHERE house3d_piece_id = 1;""")
     return measured
 
@@ -157,16 +208,16 @@ def test_the_delete_of_an_old_act_keeps_its_session(proposed) -> None:
 
 
 def test_the_delete_of_a_floorplan_deletes_what_the_ai_read_and_proposed_on_it(proposed) -> None:
-    delete_floorplan(proposed)
+    proposed.execute(DELETE_FLOORPLAN)
     assert proposed.execute("SELECT read_number FROM floorplan_ai_read").fetchall() == [(1,)]
     assert proposed.execute("SELECT id FROM floorplan_ai_suggestion").fetchall() == [(2,)]
 
 
 def test_a_wrong_railing_outlives_the_suggested_stairs_that_it_stands_beside(proposed) -> None:
     proposed.executescript("""
-        INSERT INTO floorplan_ai_suggestion (id, floorplan_ai_session_id, floorplan_id, suggestion_number, suggestion_type, x_fraction, y_fraction, proposal,
+        INSERT INTO floorplan_ai_suggestion (id, floorplan_ai_session_id, floorplan_id, suggestion_number, suggestion_type, x_fraction, y_fraction, seen_sha256,
                 stairs_suggestion_id, answer, wrong_reason)
-            VALUES (3, 1, 1, 3, 'railing', 0.5, 0.5, '{}', 1, 'wrong', 'nothing_there');
+            VALUES (3, 1, 1, 3, 'railing', 0.5, 0.5, printf('%064d', 0), 1, 'wrong', 'nothing_there');
         DELETE FROM floorplan_ai_suggestion WHERE answer IS NOT 'wrong';
         DELETE FROM floorplan_ai_session;""")
     assert row(proposed, "SELECT floorplan_ai_session_id, stairs_suggestion_id, wrong_reason FROM floorplan_ai_suggestion WHERE id = 3") == (None, None, "nothing_there")
@@ -185,15 +236,15 @@ def identified(db):
     db.executescript("""
         INSERT INTO identifier_address (id, address, device_id, device_proof, device_proven_ms, first_heard_ms, last_heard_ms) VALUES (1, '5A:5A:5A:00:00:01', 1, 'first', 1, 1, 1);
         INSERT INTO identifier_address (id, address, first_heard_ms, last_heard_ms) VALUES (2, '5A:5A:5A:00:00:02', 1, 1), (3, '5A:5A:5A:00:00:03', 1, 1);
-        INSERT INTO identifier_address_guess VALUES (2, 1, 'findmy', 0, 1, 1), (3, 2, 'address_rotation', 1, NULL, 1);
+        INSERT INTO identifier_address_guess (identifier_address_id, device_id, guess_rule, confirmed_by_person, tag_near_owner) VALUES (2, 1, 'findmy', 0, 1), (3, 2, 'address_rotation', 1, NULL);
         INSERT INTO identifier_ibeacon (id, uuid, major, minor) VALUES (1, '00000000-0000-0000-0000-000000000000', 1, 1);
-        INSERT INTO identifier_ibeacon_device VALUES (1, 1, 0);
-        INSERT INTO identifier_entity VALUES (3, 1);
-        INSERT INTO device_alert (device_id, on_arrival) VALUES (1, 1);
-        INSERT INTO device_alert_room VALUES (1, 1);
-        INSERT INTO calibration_point (id, x_m, y_m, collected_ms, created_by, calibration_sender_id) VALUES (1, 1, 1, 1, 'automatic', 1), (2, 1, 1, 1, 'person', 1);
+        INSERT INTO identifier_ibeacon_device (identifier_ibeacon_id, device_id, takes_changing_addresses) VALUES (1, 1, 0);
+        INSERT INTO identifier_entity (entity_id, device_id) VALUES (3, 1);
+        INSERT INTO device_notification_rule (device_id, on_arrival) VALUES (1, 1);
+        INSERT INTO device_notification_rule_room (device_id, room_id) VALUES (1, 1);
+        INSERT INTO calibration_point (id, x_m, y_m, measured_ms, creation_method, calibration_sender_id) VALUES (1, 1, 1, 1, 'automatic', 1), (2, 1, 1, 1, 'spot', 1);
         INSERT INTO presence_automation (id, trigger_event, device_id, entity_action, entity_id, entity_domain) VALUES (1, 'arrival', 1, 'turn_on', 2, 'light'), (2, 'arrival', 2, 'turn_on', 2, 'light');
-        INSERT INTO capture_session (id, start_ms, device_selection, engine_version, data_mode, solver_input_version, solver_input) VALUES (1, 1, 'named', '0', 'live', 1, '{}');
+        INSERT INTO capture_session (id, start_ms, device_selection, engine_version, data_mode, solver_input_version, solver_input) VALUES (1, 1, 'picked', '0', 'live', 1, '{}');
         INSERT INTO capture_device (id, capture_session_id, device_id, device_name) VALUES (1, 1, 1, 'Keys');
         INSERT INTO history_room_span (device_id, start_ms, end_ms, room_id, start_reason) VALUES (1, 1, 2, 1, 'arrival');""")
     return db
@@ -202,13 +253,12 @@ def identified(db):
 # Each kind of row that the engine deletes or clears by its name before it deletes device 1.
 STEPS_OF_A_DEVICE = [
     "UPDATE identifier_address SET device_id = NULL, device_proof = NULL, device_proven_ms = NULL WHERE device_id = 1",
-    "DELETE FROM device_place WHERE device_id = 1",
-    "DELETE FROM device_alert WHERE device_id = 1",
+    "DELETE FROM device_notification_rule WHERE device_id = 1",
     "DELETE FROM identifier_phone_key WHERE device_id = 1",
-    "DELETE FROM person_device WHERE device_id = 1",
     "DELETE FROM presence_automation WHERE device_id = 1",
     "DELETE FROM house3d_recipe WHERE device_id = 1",
     "DELETE FROM house3d_director_subject WHERE device_id = 1",
+    "DELETE FROM client_locate_device WHERE device_id = 1",
     "DELETE FROM history_room_span WHERE device_id = 1",
     "DELETE FROM history_device_location WHERE device_id = 1",
 ]
@@ -219,28 +269,40 @@ def test_a_persons_work_and_the_history_refuse_the_delete_of_a_device(identified
     db.executescript("""
         INSERT INTO identifier_phone_key (device_id, identity_resolving_key, phone_name) VALUES (1, '00000000000000000000000000000001', 'Made-up phone');
         INSERT INTO person (id, entity_id) VALUES (1, 2);
-        INSERT INTO person_device VALUES (1, 1, 0);
+        UPDATE device SET person_id = 1 WHERE id = 1;
         INSERT INTO house3d_recipe (recipe_type, width_m, depth_m, height_m, device_id) VALUES ('tag', 1, 1, 1, 1);
         INSERT INTO house3d_director_subject (list_position, device_id) VALUES (0, 1);
+        INSERT INTO client_locate_device (author_id, device_id) VALUES (1, 1);
         INSERT INTO history_device_location (device_id, solved_ms, room_id) VALUES (1, 1, 1);""")
-    assert refused(db, "DELETE FROM person") == "FOREIGN KEY constraint failed"
     for step in STEPS_OF_A_DEVICE:
         assert refused(db, "DELETE FROM device WHERE id = 1") == "FOREIGN KEY constraint failed", step
         assert db.execute(step).rowcount == 1, step
     db.execute("DELETE FROM device WHERE id = 1")
 
 
+def test_the_delete_of_a_person_keeps_the_devices_with_no_person(identified) -> None:
+    db = identified
+    db.executescript("""
+        INSERT INTO person (id, entity_id) VALUES (1, 2);
+        UPDATE device SET person_id = 1;
+        INSERT INTO person_house3d_figure VALUES (1, 'build', 'simple', 1.75, 'medium', 'short', 0, 0, 0, 'hoodie', 'shorts',
+            '#3a2a1a', '#c8956d', '#5b3a26', '#224466', '#333333', '#2b2b2f', 1, 1, 1, 1);
+        DELETE FROM person;""")
+    assert db.execute("SELECT DISTINCT person_id FROM device").fetchall() == [(None,)]
+    assert row(db, "SELECT count(*) FROM person_house3d_figure") == (0,)
+
+
 def test_the_delete_of_a_device_deletes_its_parts_and_keeps_the_rest(identified) -> None:
     db = identified
     for step in STEPS_OF_A_DEVICE:
         db.execute(step)
-    db.execute("DELETE FROM calibration_point WHERE created_by = 'automatic' AND calibration_sender_id = (SELECT id FROM calibration_sender WHERE device_id = 1)")
+    db.execute("DELETE FROM calibration_point WHERE creation_method = 'automatic' AND calibration_sender_id = (SELECT id FROM calibration_sender WHERE device_id = 1)")
     db.execute("DELETE FROM device WHERE id = 1")
     # The engine keeps its address with no proof. The delete also deletes the guess for the device, and not the other guess.
     assert row(db, "SELECT device_id, device_proof, device_proven_ms FROM identifier_address WHERE id = 1") == (None, None, None)
     assert db.execute("SELECT device_id FROM identifier_address_guess").fetchall() == [(2,)]
     assert row(db, "SELECT count(*) FROM identifier_ibeacon") == (0,)
-    assert row(db, "SELECT (SELECT count(*) FROM device_place), (SELECT count(*) FROM device_alert_room), (SELECT count(*) FROM identifier_entity)") == (1, 0, 0)
+    assert row(db, "SELECT (SELECT count(*) FROM device_notification_rule_room), (SELECT count(*) FROM identifier_entity)") == (0, 0)
     # An automatic point is the device's own. A point that a person created keeps its sender, which has no device now.
     assert db.execute("SELECT id, calibration_sender_id FROM calibration_point").fetchall() == [(2, 1)]
     assert db.execute("SELECT id, device_id FROM calibration_sender").fetchall() == [(1, None)]
@@ -249,19 +311,44 @@ def test_the_delete_of_a_device_deletes_its_parts_and_keeps_the_rest(identified)
     assert row(db, "SELECT count(*) FROM history_room_span") == (0,)
 
 
-def test_the_delete_of_a_device_deletes_its_last_place(identified) -> None:
-    identified.execute("INSERT INTO device_last_location (device_id, solved_ms, room_id, room_confidence_fraction) VALUES (1, 1, 1, 0.8725)")
-    # The engine rounds nothing, so the certainty keeps its fraction.
-    assert row(identified, "SELECT room_confidence_fraction FROM device_last_location") == (0.8725,)
-    for step in STEPS_OF_A_DEVICE:
-        identified.execute(step)
-    identified.execute("DELETE FROM device WHERE id = 1")
-    assert row(identified, "SELECT count(*) FROM device_last_location") == (0,)
+def test_the_newest_row_of_the_history_says_where_a_device_was_last(identified) -> None:
+    identified.executescript("""
+        INSERT INTO history_device_location (device_id, solved_ms, room_id, room_confidence_fraction) VALUES (1, 1, 1, 0.5), (1, 5, 2, 0.8725), (1, 3, 1, 0.5), (2, 1, 1, 0.5);""")
+    last = "SELECT solved_ms, room_id, room_confidence_fraction FROM history_device_location WHERE device_id = 1 ORDER BY solved_ms DESC LIMIT 1"
+    # The engine rounds nothing, so the confidence keeps its fraction.
+    assert row(identified, last) == (5, 2, 0.8725)
+    # The key gives the row with no search.
+    assert "SEARCH" in row(identified, "EXPLAIN QUERY PLAN " + last)[3]
+    # The retention deletes each older row and keeps the newest one of each device, however old it is.
+    identified.execute("DELETE FROM history_device_location AS h WHERE solved_ms < 100"
+                       " AND solved_ms < (SELECT max(solved_ms) FROM history_device_location WHERE device_id = h.device_id)")
+    assert identified.execute("SELECT device_id, solved_ms FROM history_device_location ORDER BY 1").fetchall() == [(1, 5), (2, 1)]
+
+
+# What makes a device known, in the row of the device itself.
+@pytest.mark.parametrize("fact", ["name = 'Keys'", "followed = 1", "ignored = 1", "stationary = 1", "guest_tag = 1", "switches_room_lights = 0", "alone_in_beacon_report = 1",
+                                  "rssi_at_1m_dbm = -59", "expected_room_id = 1", "phone_key_notice_dismissed = 1", "person_id = 1",
+                                  "placed_floor_id = 1, placed_x_m = 1, placed_y_m = 1, placed_z_m = 1"])
+def test_a_fact_of_a_person_makes_a_device_known(db, fact) -> None:
+    db.executescript("INSERT INTO device (id) VALUES (9); INSERT INTO person (id, entity_id) VALUES (1, 2);")
+    known = "SELECT count(*) FROM device_known WHERE id = 9"
+    assert row(db, known) == (0,)
+    db.execute(f"UPDATE device SET {fact} WHERE id = 9")
+    assert row(db, known) == (1,)
+
+
+def test_the_known_devices_are_the_ones_that_a_row_of_a_person_references(db) -> None:
+    (view,) = row(db, "SELECT sql FROM sqlite_master WHERE name = 'device_known'")
+    # The engine itself clears or deletes these before it deletes a device by itself.
+    own = {"identifier_address", "history_device_location", "history_room_span"}
+    holders = {table for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
+               for key in db.execute(f"PRAGMA foreign_key_list({table})") if key[2] == "device" and key[6] == "RESTRICT"}
+    assert set(re.findall(r"FROM (\w+)", view)) - {"device"} == holders - own
 
 
 @pytest.mark.parametrize(("table", "key", "child", "setup"), [
-    ("device_alert", "device_id", "device_alert_room", "INSERT INTO device_alert (device_id) VALUES (2); INSERT INTO device_alert_room VALUES (2, 1), (2, 2);"),
-    ("light_room_rule", "room_id", "light_room_rule_entity", "INSERT INTO light_room_rule (room_id) VALUES (2); INSERT INTO light_room_rule_entity VALUES (2, 1, 'light'), (2, 2, 'light');"),
+    ("device_notification_rule", "device_id", "device_notification_rule_room", "INSERT INTO device_notification_rule (device_id) VALUES (2); INSERT INTO device_notification_rule_room (device_id, room_id) VALUES (2, 1), (2, 2);"),
+    ("light_room_rule", "room_id", "light_room_rule_entity", "INSERT INTO light_room_rule (room_id) VALUES (2); INSERT INTO light_room_rule_entity (room_id, entity_id, entity_domain) VALUES (2, 1, 'light'), (2, 2, 'light');"),
     ("entity_light_run", "entity_id", "entity_light_run_point", "DELETE FROM entity_light_run WHERE entity_id = 1;"),
 ])
 def test_a_merge_gives_a_row_with_its_own_rows_to_the_kept_thing(db, table, key, child, setup) -> None:
@@ -280,12 +367,12 @@ def test_a_proof_deletes_a_guess(identified) -> None:
 
 def test_a_row_that_switches_an_entity_cannot_have_another_domain_than_the_entity(db) -> None:
     # Entity 3 is a binary sensor, and each row says that it is a light. So no such row can hide a lock behind another word.
-    db.executescript("INSERT INTO light_room_rule (room_id) VALUES (1); INSERT INTO light_power_team (id, name) VALUES (1, 'Team');")
+    db.executescript("INSERT INTO light_room_rule (room_id) VALUES (1); INSERT INTO light_group (id, name) VALUES (1, 'Team');")
     for statement in ("INSERT INTO presence_automation (device_id, trigger_event, entity_action, entity_id, entity_domain) VALUES (1, 'arrival', 'turn_on', 3, 'light')",
-                      "INSERT INTO light_room_rule_entity VALUES (1, 3, 'light')",
-                      "UPDATE light_power_team SET power_entity_id = 3, power_entity_domain = 'switch'",
-                      "INSERT INTO light_power_team_light (light_power_team_id, entity_id, team_role) VALUES (1, 3, 'bulb')",
-                      "INSERT INTO setting_entity VALUES ('weather', 3, 'weather')"):
+                      "INSERT INTO light_room_rule_entity (room_id, entity_id, entity_domain) VALUES (1, 3, 'light')",
+                      "UPDATE light_group SET wall_control_entity_id = 3, wall_control_entity_domain = 'switch'",
+                      "INSERT INTO light_group_member (light_group_id, entity_id, member_role) VALUES (1, 3, 'bulb')",
+                      "INSERT INTO entity_house_job (house_job, entity_id, entity_domain) VALUES ('weather', 3, 'weather')"):
         assert refused(db, statement) == "FOREIGN KEY constraint failed", statement
 
 
@@ -297,7 +384,6 @@ def test_a_stay_that_runs_has_a_guest_tag_alone(db) -> None:
     assert refused(db, "UPDATE guest_stay SET device_id = 2") == "FOREIGN KEY constraint failed"
     assert refused(db, "UPDATE device SET guest_tag = 0 WHERE id = 1") == "FOREIGN KEY constraint failed"
     # After the stay, an update can clear the mark of the device, and the stay cannot run again without it.
-    db.execute("DELETE FROM device_place")
     assert refused(db, "DELETE FROM device WHERE id = 1") in ("FOREIGN KEY constraint failed", "CHECK constraint failed: guest_stay_running_has_device")
     db.execute("UPDATE guest_stay SET end_ms = 9, end_reason = 'person'")
     db.execute("UPDATE device SET guest_tag = 0 WHERE id = 1")
@@ -310,11 +396,10 @@ def test_the_report_of_an_ended_stay_outlives_its_tag_and_the_history(db) -> Non
         UPDATE device SET guest_tag = 1 WHERE id = 1;
         INSERT INTO room (id, name, retired_ms) VALUES (3, 'Made-up old room', 1);
         INSERT INTO guest_stay (id, device_id, name, start_ms, end_ms, end_reason) VALUES (1, 1, 'Made-up guest', 1, 90, 'person');
-        INSERT INTO guest_stay_off_limits_room VALUES (1, 3);
+        INSERT INTO guest_stay_off_limits_room (guest_stay_id, room_id) VALUES (1, 3);
         INSERT INTO guest_stay_room (id, guest_stay_id, room_id, start_ms, end_ms, start_reason)
             VALUES (1, 1, 1, 10, 20, 'arrival'), (2, 1, 3, 20, 24, 'room_change'), (3, 1, 1, 60, 75, 'arrival');
-        INSERT INTO guest_stay_alert VALUES (1, 'arrival', 10), (2, 'off_limits_room', 23), (2, 'departure', 29);
-        DELETE FROM device_place;
+        INSERT INTO guest_stay_notification (guest_stay_room_id, notification_type, sent_ms) VALUES (1, 'arrival', 10), (2, 'off_limits_room', 23), (2, 'departure', 29);
         DELETE FROM device WHERE id = 1;""")
     # The rows give the whole report: the first arrival, the last departure, each time out and back, and the time in each room.
     assert row(db, "SELECT device_id, (SELECT min(start_ms) FROM guest_stay_room), (SELECT max(end_ms) FROM guest_stay_room) FROM guest_stay") == (None, 10, 75)
@@ -325,22 +410,22 @@ def test_the_report_of_an_ended_stay_outlives_its_tag_and_the_history(db) -> Non
     assert db.execute(times).fetchall() == [("Kitchen", 25), ("Made-up old room", 4)]
     # The alert references the exact time in the room. The delete of the room from the list keeps it.
     db.execute("DELETE FROM guest_stay_off_limits_room")
-    alert = "SELECT t.start_ms, t.end_ms, r.name FROM guest_stay_alert a JOIN guest_stay_room t ON t.id = a.guest_stay_room_id JOIN room r ON r.id = t.room_id WHERE a.alert_type = 'off_limits_room'"
+    alert = "SELECT t.start_ms, t.end_ms, r.name FROM guest_stay_notification a JOIN guest_stay_room t ON t.id = a.guest_stay_room_id JOIN room r ON r.id = t.room_id WHERE a.notification_type = 'off_limits_room'"
     assert db.execute(alert).fetchall() == [(20, 24, "Made-up old room")]
     # A person deletes the stay.
     db.execute("DELETE FROM guest_stay")
-    assert row(db, "SELECT (SELECT count(*) FROM guest_stay_room), (SELECT count(*) FROM guest_stay_alert)") == (0, 0)
+    assert row(db, "SELECT (SELECT count(*) FROM guest_stay_room), (SELECT count(*) FROM guest_stay_notification)") == (0, 0)
 
 
 def test_an_old_stay_keeps_what_the_pre_engine_version_counted(db) -> None:
     db.executescript("""
         UPDATE device SET guest_tag = 1 WHERE id = 1;
         INSERT INTO guest_stay (id, device_id, name, start_ms, end_ms, end_reason) VALUES (1, 1, 'Made-up guest', 1, 90, 'person');
-        INSERT INTO guest_stay_upgrade_total VALUES (1, 5, 80, 2, 3, 4);
-        INSERT INTO guest_stay_upgrade_total_room VALUES (1, 1, 40), (1, 2, 20);""")
-    assert row(db, "SELECT first_arrival_ms, last_departure_ms, return_count, departure_count, alert_count FROM guest_stay_upgrade_total") == (5, 80, 2, 3, 4)
+        INSERT INTO guest_stay_earlier_total (guest_stay_id, first_arrival_ms, last_departure_ms, return_count, departure_count, notification_count) VALUES (1, 5, 80, 2, 3, 4);
+        INSERT INTO guest_stay_earlier_total_room (guest_stay_id, room_id, duration_ms) VALUES (1, 1, 40), (1, 2, 20);""")
+    assert row(db, "SELECT first_arrival_ms, last_departure_ms, return_count, departure_count, notification_count FROM guest_stay_earlier_total") == (5, 80, 2, 3, 4)
     db.execute("DELETE FROM guest_stay")
-    assert row(db, "SELECT (SELECT count(*) FROM guest_stay_upgrade_total), (SELECT count(*) FROM guest_stay_upgrade_total_room)") == (0, 0)
+    assert row(db, "SELECT (SELECT count(*) FROM guest_stay_earlier_total), (SELECT count(*) FROM guest_stay_earlier_total_room)") == (0, 0)
 
 
 def test_two_robovacs_in_use_have_two_tags(db) -> None:
@@ -353,14 +438,20 @@ def test_two_robovacs_in_use_have_two_tags(db) -> None:
 
 def test_a_room_can_have_no_floor_until_a_person_draws_it(db) -> None:
     db.execute("INSERT INTO room (id, name, home_assistant_area_id) VALUES (3, 'Garage', 'garage')")
-    db.execute("UPDATE receiver SET room_id = 3 WHERE id = 2")
-    assert refused(db, "UPDATE room SET outline_created_by = 'person' WHERE id = 3") == "CHECK constraint failed: room_outline_needs_floor"
-    db.execute("UPDATE room SET floor_id = 1, outline_created_by = 'person' WHERE id = 3")
+    assert refused(db, "UPDATE room SET outline_source = 'drawn' WHERE id = 3") == "CHECK constraint failed: room_outline_needs_floor"
+    db.execute("UPDATE room SET floor_id = 1, outline_source = 'drawn' WHERE id = 3")
 
 
 def test_the_house_shows_one_floor_alone_at_most(db) -> None:
-    db.execute("UPDATE floor SET shown_alone = 1 WHERE id = 2")
-    assert refused(db, "UPDATE floor SET shown_alone = 1 WHERE id = 1") == "UNIQUE constraint failed: floor.shown_alone"
+    db.execute("UPDATE floor SET house3d_shown_alone = 1 WHERE id = 2")
+    assert refused(db, "UPDATE floor SET house3d_shown_alone = 1 WHERE id = 1") == "UNIQUE constraint failed: floor.house3d_shown_alone"
+
+
+def test_each_user_has_one_device_that_they_carry_on_the_locate_screen(db) -> None:
+    db.execute("INSERT INTO author (id, author_type, home_assistant_user_id, name) VALUES (2, 'person', 'made-up-user-2', 'Second made-up person')")
+    choice = "INSERT INTO client_locate_device (author_id, device_id) VALUES "
+    db.execute(choice + "(1, 1), (2, 2)")
+    assert refused(db, choice + "(2, 1)") == "UNIQUE constraint failed: client_locate_device.author_id"
 
 
 def test_a_retired_floor_or_room_frees_the_ids_that_other_systems_gave_it(db) -> None:
@@ -368,7 +459,7 @@ def test_a_retired_floor_or_room_frees_the_ids_that_other_systems_gave_it(db) ->
                      "UPDATE room SET home_assistant_area_id = 'hall', espresense_room_id = 'hall' WHERE id = 2;")
     espresense = "UPDATE room SET espresense_room_id = 'hall' WHERE id = 1"
     assert refused(db, espresense) == "UNIQUE constraint failed: room.espresense_room_id"
-    floor = "INSERT INTO floor (name, storey_number, home_assistant_floor_id) VALUES ('New', 2, 'upstairs')"
+    floor = "INSERT INTO floor (name, storey_number, bottom_z_m, top_z_m, home_assistant_floor_id) VALUES ('New', 2, 5.6, 8.4, 'upstairs')"
     room = "INSERT INTO room (floor_id, name, home_assistant_area_id) VALUES (1, 'New', 'hall')"
     assert refused(db, floor) == "UNIQUE constraint failed: floor.home_assistant_floor_id"
     assert refused(db, room) == "UNIQUE constraint failed: room.home_assistant_area_id"
@@ -380,14 +471,14 @@ def test_a_retired_floor_or_room_frees_the_ids_that_other_systems_gave_it(db) ->
 
 def test_a_relay_build_that_goes_takes_the_list_of_its_parts(db) -> None:
     db.execute("INSERT INTO relay_build (id, entity_id, name, build_type) VALUES (1, 3, 'Blind', 'two_direction_opener')")
-    db.execute("INSERT INTO relay_build_part VALUES (1, 'script', 'blind_open'), (1, 'script', 'blind_close'), (1, 'template_entry', 'made-up-entry')")
+    db.execute("INSERT INTO relay_build_part (relay_build_id, part_type, home_assistant_id) VALUES (1, 'script', 'blind_open'), (1, 'script', 'blind_close'), (1, 'template_entry', 'made-up-entry')")
     db.execute("DELETE FROM relay_build")
     assert row(db, "SELECT count(*) FROM relay_build_part") == (0,)
 
 
 def test_the_type_of_a_barrier_goes_to_its_points(db) -> None:
-    db.execute("UPDATE floor_barrier SET barrier_type = 'window' WHERE id = 2")
-    assert db.execute("SELECT DISTINCT barrier_type FROM floor_barrier_point WHERE floor_barrier_id = 2").fetchall() == [("window",)]
+    db.execute("UPDATE building_element SET building_element_type = 'window', bottom_z_m = 0.9, top_z_m = 2.1 WHERE id = 2")
+    assert db.execute("SELECT DISTINCT building_element_type FROM building_element_point WHERE building_element_id = 2").fetchall() == [("window",)]
 
 
 def test_a_new_corner_moves_the_later_corners_in_two_statements(db) -> None:
@@ -399,25 +490,34 @@ def test_a_new_corner_moves_the_later_corners_in_two_statements(db) -> None:
     assert [x for (x,) in db.execute("SELECT x_m FROM room_corner WHERE room_id = 2 ORDER BY outline_position")] == [5.0, 5.5, 6.0, 6.0]
 
 
-def test_a_team_that_goes_takes_its_own_rows_and_waits_for_its_wled_lights(db) -> None:
+def test_a_group_that_goes_takes_its_own_rows_and_waits_for_its_wled_lights(db) -> None:
     db.executescript("""
-        INSERT INTO light_power_team (id, name) VALUES (1, 'Team');
-        INSERT INTO light_power_team_light (light_power_team_id, entity_id, team_role) VALUES (1, 1, 'bulb');
-        INSERT INTO light_power_team_weekday_time VALUES (1, 'wake', 0, 400), (1, 'bedtime', 0, 1320);
-        INSERT INTO light_power_team_day_end (light_power_team_id, sun_event, fixed_minute_of_day) VALUES (1, 'sunset', 1200);
-        INSERT INTO light_wled_team (id, name, run_by) VALUES (1, 'Strips', 'padspan');
-        INSERT INTO light_wled (id, mac_address, light_wled_team_id, leads_team) VALUES (1, '5A:5A:5A:00:00:21', 1, 1), (2, '5A:5A:5A:00:00:22', 1, 0);
-        INSERT INTO light_wled_look VALUES (2, 1, '{}', '{}');
-        DELETE FROM light_power_team;""")
-    assert row(db, "SELECT (SELECT count(*) FROM light_power_team_light), (SELECT count(*) FROM light_power_team_weekday_time), (SELECT count(*) FROM light_power_team_day_end)") == (0, 0, 0)
-    assert refused(db, "UPDATE light_wled SET leads_team = 1 WHERE id = 2") == "UNIQUE constraint failed: light_wled.light_wled_team_id"
-    # The engine first clears the team of each light, and sets what runs the light from then on.
-    assert refused(db, "DELETE FROM light_wled_team") == "FOREIGN KEY constraint failed"
-    db.execute("UPDATE light_wled SET light_wled_team_id = NULL, leads_team = 0, run_by = 'padspan'")
-    db.execute("DELETE FROM light_wled_team")
-    assert row(db, "SELECT count(*) FROM light_wled_look") == (1,)
+        INSERT INTO light_day_curve (id, name) VALUES (1, 'Bedroom');
+        INSERT INTO light_group (id, name, light_day_curve_id) VALUES (1, 'Team', 1);
+        INSERT INTO light_group_member (light_group_id, entity_id, member_role) VALUES (1, 1, 'bulb');
+        INSERT INTO light_group_wake_up (light_group_id) VALUES (1);
+        INSERT INTO light_group_wake_up_weekday (light_group_id, weekday, minute_of_day) VALUES (1, 0, 400);
+        INSERT INTO light_group_bedtime (light_group_id) VALUES (1);
+        INSERT INTO light_group_bedtime_weekday (light_group_id, weekday, minute_of_day) VALUES (1, 0, 1320);
+        INSERT INTO light_day_curve_end (light_day_curve_id, sun_event, fixed_minute_of_day) VALUES (1, 'sunset', 1200);
+        INSERT INTO light_wled_group (id, name) VALUES (1, 'Strips');
+        INSERT INTO light_wled (id, mac_address, light_wled_group_id, leads_group) VALUES (1, '5A:5A:5A:00:00:21', 1, 1), (2, '5A:5A:5A:00:00:22', 1, 0);
+        INSERT INTO light_wled_state (light_wled_id, set_ms, saved_state, led_setup) VALUES (2, 1, '{}', '{}');
+        """)
+    # The curve stays while a group uses it, and it outlives the group.
+    assert refused(db, "DELETE FROM light_day_curve") == "FOREIGN KEY constraint failed"
+    db.execute("DELETE FROM light_group")
+    assert row(db, "SELECT count(*) FROM light_day_curve_end") == (1,)
+    for part in ("member", "wake_up", "wake_up_weekday", "bedtime", "bedtime_weekday"):
+        assert row(db, f"SELECT count(*) FROM light_group_{part}") == (0,), part
+    assert refused(db, "UPDATE light_wled SET leads_group = 1 WHERE id = 2") == "UNIQUE constraint failed: light_wled.light_wled_group_id"
+    # The engine first clears the group of each light, and sets what runs the light from then on.
+    assert refused(db, "DELETE FROM light_wled_group") == "FOREIGN KEY constraint failed"
+    db.execute("UPDATE light_wled SET light_wled_group_id = NULL, leads_group = 0, run_by = 'padspan'")
+    db.execute("DELETE FROM light_wled_group")
+    assert row(db, "SELECT count(*) FROM light_wled_state") == (1,)
     db.execute("DELETE FROM light_wled")
-    assert row(db, "SELECT count(*) FROM light_wled_look") == (0,)
+    assert row(db, "SELECT count(*) FROM light_wled_state") == (0,)
 
 
 def test_the_two_ways_of_the_accuracy_test_stand_side_by_side_and_go_with_it(identified) -> None:
@@ -432,13 +532,13 @@ def test_the_two_ways_of_the_accuracy_test_stand_side_by_side_and_go_with_it(ide
 
 def test_a_new_id_of_an_entity_is_one_row_and_each_link_stays(db) -> None:
     db.execute("UPDATE entity SET home_assistant_entity_id = 'binary_sensor.front_door' WHERE id = 3")
-    assert row(db, "SELECT e.home_assistant_entity_id FROM floor_barrier b JOIN entity e ON e.id = b.state_entity_id") == ("binary_sensor.front_door",)
+    assert row(db, "SELECT e.home_assistant_entity_id FROM building_element_door d JOIN entity e ON e.id = d.state_entity_id") == ("binary_sensor.front_door",)
 
 
 @pytest.mark.parametrize("statement", [
     pytest.param("DELETE FROM entity WHERE id = 3", id="an entity that a door names"),
     pytest.param("DELETE FROM house3d_piece WHERE id = 1", id="a piece that a light run follows"),
-    pytest.param("UPDATE floor_barrier SET barrier_type = 'built_wall', state_entity_id = NULL WHERE id = 1", id="the type of a barrier with a door's facts"),
+    pytest.param("UPDATE building_element SET building_element_type = 'built_wall' WHERE id = 1", id="the type of a building element with a door's facts"),
     pytest.param("INSERT INTO floorplan_file (floorplan_id, floorplan_type) VALUES (1, 'scan')", id="what a file gave on a floorplan from no file"),
 ])
 def test_a_row_that_another_row_needs_stays_as_it_is(db, statement) -> None:
@@ -447,7 +547,6 @@ def test_a_row_that_another_row_needs_stays_as_it_is(db, statement) -> None:
 
 def test_a_tag_of_a_robovac_goes_after_the_engine_took_it_off(db) -> None:
     db.execute("INSERT INTO robovac (id, list_position, tag_device_id) VALUES (1, 0, 2)")
-    db.execute("DELETE FROM device_place WHERE device_id = 2")
     assert refused(db, "DELETE FROM device WHERE id = 2") == "FOREIGN KEY constraint failed"
     db.execute("UPDATE robovac SET retired_ms = 9, tag_device_id = NULL WHERE id = 1")
     db.execute("DELETE FROM device WHERE id = 2")
@@ -457,7 +556,7 @@ def test_a_model_that_a_piece_shows_stays_and_its_files_go_with_it(db) -> None:
     db.executescript("INSERT INTO house3d_model_library (id, name, imported_ms) VALUES (1, 'Made-up library', 1);"
                      "INSERT INTO house3d_model (id, house3d_model_library_id, library_model_id, name, width_m, depth_m, height_m) VALUES (1, 1, 'sofa', 'Sofa', 2, 1, 1);"
                      "INSERT INTO house3d_recipe (house3d_piece_id, recipe_type, width_m, depth_m, height_m, house3d_model_id) VALUES (1, 'model', 2, 1, 1, 1);")
-    file = "INSERT INTO house3d_model_file VALUES (1, '{}', '{}', '" + "0" * 64 + "')"
+    file = "INSERT INTO house3d_model_file (house3d_model_id, file_path, file_type, file_sha256) VALUES (1, '{}', '{}', '" + "0" * 64 + "')"
     for path, file_type in (("sofa.obj", "form"), ("sofa.mtl", "materials"), ("fabric.png", "material_picture"), ("wood.png", "material_picture"), ("wood.png", "list_picture")):
         db.execute(file.format(path, file_type))
     assert refused(db, file.format("other.obj", "form")) == "UNIQUE constraint failed: house3d_model_file.house3d_model_id, house3d_model_file.file_type"
@@ -475,22 +574,22 @@ def mapped(measured):
     measured.executescript("""
         UPDATE floorplan SET floorplan_type = 'robovac_map' WHERE id = 1;
         INSERT INTO robovac (id, list_position, entity_id) VALUES (1, 0, 3);
-        INSERT INTO robovac_map (id, robovac_id, vendor_map_id, floorplan_id, floorplan_type, created_ms) VALUES (1, 1, '7', 1, 'robovac_map', 1);
-        INSERT INTO robovac_map_placement (robovac_map_id, floor_id, placed_origin_x_m, placed_origin_y_m, placed_rotation_radians, placed_by, placed_ms)
-            VALUES (1, 1, 1, 1, 0, 'automatic', 5);
+        INSERT INTO robovac_map (id, robovac_id, maker_map_id, floorplan_id, floorplan_type) VALUES (1, 1, '7', 1, 'robovac_map');
+        INSERT INTO robovac_map_placement (robovac_map_id, floor_id, placed_origin_x_m, placed_origin_y_m, placed_origin_z_m, placed_rotation_radians, lined_up_by, placed_ms)
+            VALUES (1, 1, 1, 1, 0, 0, 'automatic', 5);
         INSERT INTO robovac_map_read (robovac_map_id, read_ms, map_data) VALUES (1, 1, '{}');
-        INSERT INTO robovac_segment (id, robovac_map_id, robovac_id, vendor_segment_id, room_id, room_assigned_by) VALUES (1, 1, 1, '16', 1, 'person');
+        INSERT INTO robovac_segment (id, robovac_map_id, robovac_id, maker_segment_id, room_id) VALUES (1, 1, 1, '16', 1);
         INSERT INTO robovac_preset (id, robovac_id, name, list_position) VALUES (1, 1, 'Made-up preset', 0);
-        INSERT INTO robovac_preset_room VALUES (1, 1, 0, NULL, 1), (1, 1, 1, 2, NULL);
+        INSERT INTO robovac_preset_room (robovac_preset_id, robovac_id, list_position, room_id, robovac_segment_id) VALUES (1, 1, 0, NULL, 1), (1, 1, 1, 2, NULL);
         INSERT INTO robovac_outing (id, robovac_id, robovac_map_id, robovac_preset_id, outing_type, start_ms, started_by) VALUES (1, 1, 1, 1, 'segment', 6, 'padspan');
-        INSERT INTO robovac_standstill (id, robovac_id, robovac_outing_id, standstill_type, created_ms, robovac_map_id, map_x_m, map_y_m) VALUES (1, 1, 1, 'pause', 8, 1, 1.2, -0.3);
+        INSERT INTO robovac_standstill (id, robovac_id, robovac_outing_id, standstill_type, recorded_ms, robovac_map_id, map_x_m, map_y_m) VALUES (1, 1, 1, 'pause', 8, 1, 1.2, -0.3);
         INSERT INTO robovac (id, list_position) VALUES (2, 1);
-        INSERT INTO robovac_map (id, robovac_id, vendor_map_id, created_ms) VALUES (2, 2, '1', 1), (3, 1, '8', 1);""")
+        INSERT INTO robovac_map (id, robovac_id, maker_map_id) VALUES (2, 2, '1'), (3, 1, '8');""")
     return measured
 
 
 def test_a_robovacs_map_keeps_its_line_up_without_its_floorplan(mapped) -> None:
-    delete_floorplan(mapped)
+    mapped.execute(DELETE_FLOORPLAN)
     assert row(mapped, "SELECT floorplan_id, floorplan_type, retired_ms FROM robovac_map WHERE id = 1") == (None, None, None)
     assert row(mapped, "SELECT robovac_map_id, placed_origin_x_m FROM robovac_map_placement") == (1, 1.0)
 
@@ -512,10 +611,10 @@ def test_an_outing_and_a_standstill_are_on_a_map_of_their_own_robovac(mapped) ->
     assert row(mapped, "SELECT robovac_map_id FROM robovac_standstill") == (3,)
 
 
-def test_a_wifi_report_names_a_standstill_of_its_own_robovac(mapped) -> None:
-    report = "INSERT INTO robovac_wifi_report (robovac_id, measured_ms, connection_state, robovac_standstill_id) VALUES ({}, 8, 'connected', 1)"
-    assert refused(mapped, report.format(2)) == "FOREIGN KEY constraint failed"
-    mapped.execute(report.format(1))
+def test_a_wifi_level_names_a_standstill_of_its_own_robovac(mapped) -> None:
+    level = "INSERT INTO robovac_wifi_level (robovac_id, measured_ms, connection_state, robovac_standstill_id) VALUES ({}, 8, 'connected', 1)"
+    assert refused(mapped, level.format(2)) == "FOREIGN KEY constraint failed"
+    mapped.execute(level.format(1))
 
 
 def test_a_robovacs_map_takes_no_floorplan_of_another_type(mapped) -> None:
@@ -523,8 +622,8 @@ def test_a_robovacs_map_takes_no_floorplan_of_another_type(mapped) -> None:
 
 
 def test_a_segment_that_changed_leaves_its_preset_out_of_date(mapped) -> None:
-    new = "INSERT INTO robovac_segment (robovac_map_id, robovac_id, vendor_segment_id) VALUES (1, 1, '16')"
-    assert refused(mapped, new) == "UNIQUE constraint failed: robovac_segment.robovac_map_id, robovac_segment.vendor_segment_id"
+    new = "INSERT INTO robovac_segment (robovac_map_id, robovac_id, maker_segment_id) VALUES (1, 1, '16')"
+    assert refused(mapped, new) == "UNIQUE constraint failed: robovac_segment.robovac_map_id, robovac_segment.maker_segment_id"
     mapped.execute("UPDATE robovac_segment SET retired_ms = 9 WHERE id = 1")
     mapped.execute(new)
     assert row(mapped, "SELECT count(*) FROM robovac_preset_room p JOIN robovac_segment s ON s.id = p.robovac_segment_id WHERE s.retired_ms IS NOT NULL") == (1,)
@@ -532,10 +631,10 @@ def test_a_segment_that_changed_leaves_its_preset_out_of_date(mapped) -> None:
 
 def test_a_preset_names_segments_of_its_own_robovac_alone(mapped) -> None:
     # Robovac 2 would clean another room than the person meant.
-    assert refused(mapped, "INSERT INTO robovac_segment (robovac_map_id, robovac_id, vendor_segment_id) VALUES (2, 1, '4')") == "FOREIGN KEY constraint failed"
-    mapped.execute("INSERT INTO robovac_segment (id, robovac_map_id, robovac_id, vendor_segment_id) VALUES (2, 2, 2, '4')")
+    assert refused(mapped, "INSERT INTO robovac_segment (robovac_map_id, robovac_id, maker_segment_id) VALUES (2, 1, '4')") == "FOREIGN KEY constraint failed"
+    mapped.execute("INSERT INTO robovac_segment (id, robovac_map_id, robovac_id, maker_segment_id) VALUES (2, 2, 2, '4')")
     for robovac in (1, 2):
-        assert refused(mapped, f"INSERT INTO robovac_preset_room VALUES (1, {robovac}, 2, NULL, 2)") == "FOREIGN KEY constraint failed"
+        assert refused(mapped, f"INSERT INTO robovac_preset_room (robovac_preset_id, robovac_id, list_position, room_id, robovac_segment_id) VALUES (1, {robovac}, 2, NULL, 2)") == "FOREIGN KEY constraint failed"
 
 
 def test_a_preset_that_goes_leaves_its_outings(mapped) -> None:
@@ -552,13 +651,13 @@ def test_a_robovac_has_one_running_outing(mapped) -> None:
 
 
 def test_the_cell_of_a_standstill_is_the_square_that_holds_its_place(mapped) -> None:
-    assert row(mapped, "SELECT half_metre_cell_x_index, half_metre_cell_y_index FROM robovac_standstill") == (2, -1)
+    assert row(mapped, "SELECT half_meter_cell_x_index, half_meter_cell_y_index FROM robovac_standstill") == (2, -1)
 
 
 # -- the calibration -----------------------------------------------------------------------------------------------------
 
 def test_a_new_radio_model_leaves_no_result_of_the_old_one(identified) -> None:
-    model = "INSERT INTO calibration_radio_model (id, radio_model_type, test_outcome, input_digest, created_ms) VALUES (1, '{}', 'better', '" + "0" * 64 + "', 1)"
+    model = "INSERT INTO calibration_radio_model (id, radio_model_type, test_outcome, input_digest) VALUES (1, '{}', 'better', '" + "0" * 64 + "')"
     identified.execute(model.format("lines"))
     identified.execute("INSERT INTO calibration_radio_sender_level (calibration_sender_id, rssi_at_1m_dbm) VALUES (1, -59)")
     identified.execute("INSERT INTO calibration_radio_receiver_line (receiver_id, rssi_at_1m_dbm, slope_db_per_decade, visit_count) VALUES (1, -60, 20, 9)")
@@ -575,8 +674,8 @@ def test_a_capture_that_goes_takes_each_of_its_rows(identified) -> None:
         INSERT INTO capture_device_address (id, capture_device_id, address_or_espresense_id, start_ms) VALUES (1, 1, '5A:5A:5A:00:00:01', 1);
         INSERT INTO capture_rssi_report (capture_device_address_id, reported_ms, receiver_id, rssi_dbm) VALUES (1, 1, 1, -60);
         INSERT INTO capture_device_location (capture_device_id, solved_ms) VALUES (1, 1);
-        INSERT INTO capture_input_change VALUES (1, 1, '{}');
-        INSERT INTO capture_truth_span (capture_session_id, capture_device_id, start_ms, room_id) VALUES (1, 1, 1, 1);""")
+        INSERT INTO capture_input_change (capture_session_id, changed_ms, changed_solver_input) VALUES (1, 1, '{}');
+        INSERT INTO capture_statement (capture_session_id, capture_device_id, start_ms, room_id) VALUES (1, 1, 1, 1);""")
     tables = [name for (name,) in identified.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'capture@_%' ESCAPE '@'")]
     assert all(row(identified, f"SELECT count(*) FROM {table}") == (1,) for table in tables)
     identified.execute("DELETE FROM capture_session")
@@ -584,6 +683,6 @@ def test_a_capture_that_goes_takes_each_of_its_rows(identified) -> None:
 
 
 def test_two_texts_that_differ_by_the_letter_case_alone_are_one_ingest_rule(db) -> None:
-    insert = "INSERT INTO ingest_rule (list_position, matched_property, matched_value, discard_reason) VALUES "
+    insert = "INSERT INTO identifier_ingest_rule (list_position, matched_property, matched_value, discard_reason) VALUES "
     db.execute(insert + "(0, 'name', 'Keys', 'x')")
-    assert refused(db, insert + "(1, 'name', 'KEYS', 'x')") == "UNIQUE constraint failed: ingest_rule.matched_property, ingest_rule.matched_value"
+    assert refused(db, insert + "(1, 'name', 'KEYS', 'x')") == "UNIQUE constraint failed: identifier_ingest_rule.matched_property, identifier_ingest_rule.matched_value"

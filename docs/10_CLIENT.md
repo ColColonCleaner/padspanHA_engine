@@ -58,13 +58,17 @@ A thing has the word of [1.4 The words](./01_ARCHITECTURE.md#1.4%20The%20words) 
 
 Each text has a stable key, and each language has a catalog, English too. A text as its own key loses its translations when somebody corrects a letter. The bridge uses the same catalogs for its messages.
 
-### 10.3.3 Colours and themes
+- **Each text that PadSpan writes has an id,** also a tip, a notice, an act in the history, a refusal and a line of a report. The engine, the bridge and the database hold the id and the values in the text, and never the words.
+- **The id is the start of the key.** The tip `guest_tags` has the keys `tip.guest_tags.title` and `tip.guest_tags.text`.
+- **A test compares the catalogs with the ids.** An id with no text in the English catalog fails it, and so does a text whose id nothing uses.
 
-A style names a colour by its role, such as `the text on a card`, and never by its value. A skin is one set of values with its own layout. Both skins and each theme of the pre-engine version stay.
+### 10.3.3 Colors and themes
+
+A style names a color by its role, such as `the text on a card`, and never by its value. A skin is one set of values with its own layout. Both skins and each theme of the pre-engine version stay.
 
 ### 10.3.4 A name is text
 
-A name can come from a neighbour's device, and it can look like code. So each name goes to the page as text. No code uses `innerHTML` or `{@html}`, apart from one component for the help texts, which cleans its input.
+A name can come from a neighbor's device, and it can look like code. So each name goes to the page as text. No code uses `innerHTML` or `{@html}`, apart from one component for the help texts, which cleans its input.
 
 ## 10.4 The screens
 
@@ -115,13 +119,13 @@ An error in one part shows at its place, with a button to try again, and the oth
 - **Two screens that draw one thing use one module for it.** With two modules, two correct changes of one attribute can undo each other.
 - **A marker moves in a line** from one solved place to the next, over the time between two solves. A jump far across the screen is a new layout, and the marker appears there at once.
 - **Text and markers keep their size** at each zoom.
-- **All floors share one scale of colour.** With one scale for each floor, a badly covered floor looks good.
+- **All floors share one scale of color.** With one scale for each floor, a badly covered floor looks good.
 - **A plain wheel scrolls the page.** `Ctrl` with the wheel zooms.
 - **Things that lie on each other** show as a list under the pointer.
 - **An outdoor device** has a place beside the house.
 - **A map is a model and its drawing.** A change of one light changes one node.
-- **One quantity has one scale of colour on each map,** so 23°C never looks hot on one screen and right on the next one.
-- **A coloured map does not blend across a wall.** Each room takes its own sensors.
+- **One quantity has one scale of color on each map,** so 23°C never looks hot on one screen and right on the next one.
+- **A colored map does not blend across a wall.** Each room takes its own sensors.
 - **No zoom, no filter and no tool hides an alarm.**
 - **The part of a marker that takes a tap is the part that the eye sees.**
 - **Less motion takes the movement away and not the information.** Rain still shows on a device with that setting.
@@ -140,7 +144,7 @@ An error in one part shows at its place, with a button to try again, and the oth
 
 ## 10.7 Wall screens
 
-- **After an update it reloads itself,** one time, when nobody touched it for two minutes and no dialog is open. Nobody stands there to press a button.
+- **After the install of another version it reloads itself,** one time, when nobody touched it for two minutes and no dialog is open. Nobody stands there to press a button.
 - **The browser keeps the screen awake only over https** or on `localhost`. The screen says so where it is not.
 - **The size of a text follows the screen and the distance** of the people. A 4K screen shows a text at half the size of a 1080p one.
 - Most TVs cannot turn their picture, so the page turns itself, in both directions.
@@ -159,7 +163,7 @@ A question comes before an act that a stray tap could start and that nobody can 
 
 **The safe answer stands where the first button was.** A second tap by accident then changes nothing.
 
-**A delete says what it also deletes.** The engine counts the rows of each kind that the delete would delete, such as two automations and an alert, and the screen shows that before the question.
+**A delete says what it also deletes.** The engine counts the rows of each kind that the delete would delete, such as two automations and a notification rule, and the screen shows that before the question.
 
 The delete of an area removes it in Home Assistant itself, and each device in it then has no area. So the screen asks two times and says that.
 
@@ -167,7 +171,7 @@ The delete of an area removes it in Home Assistant itself, and each device in it
 
 - A shared clip of a past day holds no name of a device, no address, no level, no name of a floor, no image and no date. The screen lists what it hides before the save. The browser records it in real time, so the tab must stay in front.
 - A report for support names rooms, devices and addresses, and issues are public. The screen says so before the copy.
-- A piece of furniture that a person shares holds its shape, its colours and what they typed. A text that looks like an email address, a phone number or a link is refused.
+- A piece of furniture that a person shares holds its shape, its colors and what they typed. A text that looks like an email address, a phone number or a link is refused.
 - A cover of an album loads from the music service straight into the browser. The document on privacy names that.
 
 ## 10.10 The limits

@@ -83,7 +83,7 @@ Two copies of one fact drift apart, and nothing reports it, because each copy is
 
 These data never reach the engine:
 
-- the licence key and its state
+- the license key and its state
 - the address and the sign-in data of a robovac
 - the access keys of a cloud service
 - the data of a config entry of another integration, apart from the few facts that the contract names
@@ -108,7 +108,7 @@ One word names one thing on a screen, in a log line, in a command, in the databa
 | **map** | A robovac's own map, and nothing else |
 | **segment** | An area of a robovac's map that the robovac cleans as one. It can be a part of a room, or more than one |
 | **outing** | One way of a robovac from its start to its end: a clean, a mapping pass, or a room location run |
-| **barrier** | A line on a floor on which something stands, such as a door, or a built wall that weakens a signal |
+| **building element** | A built wall, a door, a window, a doorway or an open edge. The word follows the built element of the building industry's standard ([IFC](https://standards.buildingsmart.org/IFC/DEV/IFC4_3/HTML/lexical/IfcBuiltElement.html)) |
 | **subzone** | An area inside a room, or on a floor with no room |
 | **standstill** | A time in which a robovac stood at one place |
 | **snapshot** | A copy of the database. The first event of a stream is also a snapshot, and the text then says `the snapshot of a stream` |
@@ -152,7 +152,7 @@ A person or another program meets some names of the engine with no context: the 
 
 ### 1.6.1 One place for each fact
 
-- Each place in the house is stored in metres, one time. A place on an image is computed from it ([4.3 Places](./04_DATABASE.md#4.3%20Places)).
+- Each place in the house is stored in meters, one time. A place on an image is computed from it ([4.3 Places](./04_DATABASE.md#4.3%20Places)).
 - Code that writes reads no value that exists only to draw. An error in one drawing then never becomes a stored fact.
 - Each write goes through the owner of the data. A write past the owner misses what the owner also keeps, and then a deleted room still draws and still counts.
 
@@ -180,7 +180,7 @@ A part that fails shows its failure at the place where a person looks: on the sc
 
 ### 1.6.7 The parts can have different ages
 
-An update by hand can replace a part of the files alone, and a browser can hold an old client. So the contract has a version, and the engine, the bridge and the client each say which one they speak. A difference shows on the screen as a request to restart or to reload.
+An install by hand can replace a part of the files alone, and a browser can hold an old client. So the contract has a version, and the engine, the bridge and the client each say which one they speak. A difference shows on the screen as a request to restart or to reload.
 
 ## 1.7 Privacy
 

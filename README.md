@@ -42,6 +42,6 @@ python tools/docs/check_docs.py
 
 ## License
 
-Copyright (C) 2026 Garry Broeckling. PadSpan HA has two licences: the [GNU General Public License v3.0](./LICENSE) for everyone, and a commercial licence for a business that needs other terms. [LICENSING.md](./LICENSING.md) says more.
+Copyright (C) 2026 Garry Broeckling. PadSpan HA has two licenses: the [GNU General Public License v3.0](./LICENSE) for everyone, and a commercial license for a business that needs other terms. [LICENSING.md](./LICENSING.md) says more.
 
 PadSpan is a trademark of Devcon Computer Services Limited. The GPL covers the code and not the name.

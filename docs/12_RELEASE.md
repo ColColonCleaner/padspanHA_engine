@@ -1,6 +1,6 @@
 # 12. The release
 
-This document says how PadSpan HA reaches a home, what a release holds, and what is not proven yet. [7. The upgrade](./07_UPGRADE.md) says how a home that has PadSpan HA moves to a newer version.
+This document says how PadSpan HA reaches a home, what a release holds, and what is not proven yet. [7. The upgrade](./07_UPGRADE.md) says how a home moves from the pre-engine version to this one.
 
 ## 12.1 What an install copies
 
@@ -10,7 +10,7 @@ An install copies `custom_components/padspan_ha/` and nothing else. No install r
 |---|---|
 | The Marketplace of Home Assistant | From Home Assistant 2026.11. The setup opens with no restart |
 | HACS | Before 2026.11. The first install needs a full restart |
-| By hand | Each version. It gets no offer of an update |
+| By hand | Each version. It gets no offer of a newer version |
 
 The archive of a release has no folder of its own inside. Its `manifest.json` must lie at `custom_components/padspan_ha/manifest.json`. A check opens the archive and looks.
 

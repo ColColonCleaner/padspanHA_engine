@@ -14,7 +14,7 @@ forms are:
     a comment for each column, with the meaning of NULL where a column can hold NULL. The heading of a group and
     the comment of the table can say it for several columns. Where a table rule makes columns NULL together, one says
     it for all of them
-    a rule for each count, each share, each colour and each type
+    a rule for each count, each share, each color and each type
     a REAL from 0 to 1 for each share, in a column that ends in `_fraction`, and no column with a percentage. A place on
     an image has no rule, because its heading says what it is
     an INTEGER of milliseconds for each time, and a REAL for each length and each signal strength
@@ -24,6 +24,8 @@ forms are:
     a comment names only a table, a column or a word that exists, and it fits in 125 characters
     one verb for one operation on a row, from the list in the script's head. Neither a comment nor a name has one of the
     words that the list replaces
+    the four columns of who and when in each table, except in the tables that the script's head names. The head holds the
+    comment of the four
 """
 from __future__ import annotations
 
@@ -37,7 +39,10 @@ COMMENT_WIDTH = 125
 # The words that the verbs in the script's head replace: create, delete, reference and drop.
 OLD_WORDS = "made|gone|links?|linked|removes|removed|(?<!to )remove"      # "to remove" is in the list, where it explains two verbs
 # What the rule of a column with one of these endings holds.
-RULED_ENDINGS = {"_count": "CHECK", "_fraction": "BETWEEN 0", "_colour": "GLOB '#"}
+RULED_ENDINGS = {"_count": "CHECK", "_fraction": "BETWEEN 0", "_color": "GLOB '#"}
+# Who created a row and when, and who updated it last.
+WHO_AND_WHEN = ("created_ms", "created_by_author_id", "updated_ms", "updated_by_author_id")
+HEAD_NAMES_THEM = "Four columns say it in each table"
 TABLES = "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
 
 
@@ -50,7 +55,17 @@ def _null_together(body: str) -> dict[str, set[str]]:
     return groups
 
 
-def _column_findings(db: sqlite3.Connection, table: str, above: str, body: str) -> list[str]:
+def _who_and_when_findings(db: sqlite3.Connection, text: str, tables: list[str]) -> list[str]:
+    """The tables that lack one of the four columns and that the head does not name, and the ones that it names wrongly."""
+    if HEAD_NAMES_THEM not in text:
+        return []
+    named = set(re.findall(r"`(\w+)`", re.search(r"tables lack the four\.(.*?)\n--\n", text, re.S)[1]))
+    lack = {table for table in tables if not set(WHO_AND_WHEN) <= {row[1] for row in db.execute(f"PRAGMA table_info({table})")}}
+    return ([f"no who and when: {table}" for table in lack - named]
+            + [f"the head says that a table lacks who and when, and it has them: {table}" for table in named & set(tables) - lack])
+
+
+def _column_findings(db: sqlite3.Connection, table: str, above: str, body: str, said_by_head: tuple[str, ...]) -> list[str]:
     """The findings in the columns of one table, from its comment and from the text between its brackets."""
     together = _null_together(body)
     says_null: set[str] = set()                 # the columns whose comment or group says what NULL means
@@ -77,6 +92,8 @@ def _column_findings(db: sqlite3.Connection, table: str, above: str, body: str) 
         if not match or match.group(1) not in info:
             continue
         name, kind, rest = match.groups()
+        if name in said_by_head:
+            continue
         _at, _name, _type, not_null, _default, in_key, hidden = info[name]
         generated = hidden != 0
         nullable = not (not_null or in_key or generated or "PRIMARY KEY" in rest)
@@ -101,7 +118,7 @@ def _column_findings(db: sqlite3.Connection, table: str, above: str, body: str) 
             found.append(f"a unit that is no REAL: {table}.{name}")
         if name.endswith("_id") and kind == "INTEGER" and name not in references and "no foreign key" not in said:
             found.append(f"a number that references a row with no foreign key: {table}.{name}")
-        if kind == "TEXT" and name.endswith("_type") and name not in references and not any(word in rest for word in ("IN (", "_form", "_limit")):
+        if kind == "TEXT" and name.endswith("_type") and not generated and name not in references and not any(word in rest for word in ("IN (", "_form", "_limit")):
             found.append(f"a type with no rule: {table}.{name}")
     if "NULL in a column:" not in above:
         found += [f"no meaning for NULL: {table}.{name}" for name in silent if not together.get(name, set()) & says_null]
@@ -117,11 +134,13 @@ def findings(text: str) -> list[str]:
     db.executescript(text)
     found: list[str] = []
     comments: dict[str, str] = {}
+    said_by_head = WHO_AND_WHEN if HEAD_NAMES_THEM in text else ()
     for above, table, body in re.findall(r"((?:^--[^\n]*\n)*)^CREATE TABLE (\w+) \(\n(.*?)^\)", text, re.M | re.S):
         comments[table] = " ".join(line.lstrip("- ") for line in above.split("\n"))
-        found += _column_findings(db, table, comments[table], body)
+        found += _column_findings(db, table, comments[table], body, said_by_head)
     tables = db.execute(TABLES).fetchall()
     found += [f"a table that the tool cannot read: {name}" for name, _sql in tables if name not in comments]
+    found += _who_and_when_findings(db, text, [name for name, _sql in tables])
     known = {row[0] for row in db.execute("SELECT name FROM sqlite_master")}
     for name, sql in tables:
         columns = db.execute(f"PRAGMA table_xinfo({name})").fetchall()

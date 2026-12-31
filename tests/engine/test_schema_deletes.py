@@ -19,53 +19,64 @@ from schema_db import new_database
 DELETED = {
     "config_act": "config_change.config_act_id",
     "config_change": "config_change_value.config_change_id",
-    "floor": "learning_floor_attenuation.home_floor_id learning_floor_attenuation.other_floor_id",
-    "room": "learning_room_fingerprint.room_id robovac_room_offset.room_id room_corner.room_id",
+    "room": "robovac_room_offset.room_id room_corner.room_id",
     "floorplan": (
-        "floorplan_ai_read.floorplan_id floorplan_ai_suggestion.floorplan_id floorplan_file.floorplan_id+floorplan_type "
-        "floorplan_reference_measurement.floorplan_id+placement_is_provisional"
+        "floorplan_ai_question.floorplan_id floorplan_ai_question.other_floorplan_id floorplan_ai_read.floorplan_id "
+        "floorplan_ai_suggestion.floorplan_id floorplan_file.floorplan_id+floorplan_type "
+        "floorplan_known_length.floorplan_id+placement_is_provisional"
     ),
-    "floorplan_file": "floorplan_file_piece.floorplan_id floorplan_file_room.floorplan_id floorplan_file_wall_end.floorplan_id",
+    "floorplan_file": "floorplan_file_omitted_part.floorplan_id floorplan_file_piece.floorplan_id floorplan_file_room.floorplan_id floorplan_file_wall_end.floorplan_id",
     "floorplan_file_room": "floorplan_file_room_corner.floorplan_id+file_room_number",
     "floorplan_file_piece": "house3d_recipe.file_floorplan_id+file_piece_number",
-    "floorplan_ai_session": "floorplan_ai_read.floorplan_ai_session_id",
-    "floor_barrier": "floor_barrier_door.floor_barrier_id+barrier_type floor_barrier_point.floor_barrier_id+barrier_type robovac_finding_answer.floor_barrier_id",
+    "floorplan_ai_session": "floorplan_ai_question.floorplan_ai_session_id floorplan_ai_read.floorplan_ai_session_id",
+    "floorplan_ai_question": "floorplan_ai_question_point.floorplan_ai_session_id+question_number",
+    "floorplan_ai_suggestion": "floorplan_ai_suggestion_point.floorplan_ai_suggestion_id",
+    "building_element": (
+        "accuracy_finding_answer.building_element_id building_element_door.building_element_id+building_element_type building_element_open_edge.building_element_id+building_element_type "
+        "building_element_point.building_element_id+building_element_type building_element_window.building_element_id+building_element_type"
+    ),
     "device": (
-        "device_last_location.device_id identifier_address_guess.device_id identifier_address_question.device_id identifier_address_refusal.device_id "
+        "identifier_address_guess.device_id identifier_address_question.device_id identifier_address_refusal.device_id "
         "identifier_eddystone.device_id identifier_entity.device_id identifier_ibeacon_device.device_id"
     ),
-    "device_alert": "device_alert_room.device_id",
+    "device_notification_rule": "device_notification_rule_room.device_id",
     "identifier_address": "identifier_address_guess.identifier_address_id identifier_address_payload.identifier_address_id identifier_address_question.identifier_address_id",
     "identifier_ibeacon": "identifier_ibeacon_device.identifier_ibeacon_id",
-    "receiver": "calibration_radio_receiver_line.receiver_id learning_room_fingerprint.receiver_id robovac_finding_answer.receiver_id",
+    "receiver": "accuracy_finding_answer.receiver_id calibration_radio_receiver_line.receiver_id",
+    "person": "person_house3d_figure.person_id",
     "entity_light_run": "entity_light_run_point.entity_id",
-    "house_preset": "house_preset_entity.house_preset_id",
+    "house_scene": "house_scene_fan.house_scene_id house_scene_light.house_scene_id",
     "light_room_rule": "light_room_rule_entity.room_id",
-    "light_power_team": "light_power_team_day_end.light_power_team_id light_power_team_light.light_power_team_id light_power_team_weekday_time.light_power_team_id",
-    "light_wled": "light_wled_look.light_wled_id",
+    "light_day_curve": "light_day_curve_end.light_day_curve_id",
+    "light_group": (
+        "light_group_bedtime.light_group_id light_group_member.light_group_id "
+        "light_group_wake_up.light_group_id"
+    ),
+    "light_group_wake_up": "light_group_wake_up_weekday.light_group_id",
+    "light_group_bedtime": "light_group_bedtime_weekday.light_group_id",
+    "light_wled": "light_wled_state.light_wled_id",
     "relay_build": "relay_build_part.relay_build_id",
     "calibration_sender": "calibration_radio_sender_level.calibration_sender_id",
-    "calibration_point": "calibration_accuracy_test_point.calibration_point_id calibration_receiver_level.calibration_point_id",
+    "calibration_point": "accuracy_finding_answer.calibration_point_id calibration_accuracy_test_point.calibration_point_id calibration_receiver_level.calibration_point_id",
     "calibration_accuracy_test": "calibration_accuracy_test_point.calibration_accuracy_test_id",
     "calibration_radio_model": "calibration_radio_receiver_line.calibration_radio_model_id calibration_radio_sender_level.calibration_radio_model_id",
     "history_heard_span": "history_heard_span_receiver.identifier_address_id+start_ms",
-    "capture_session": "capture_device.capture_session_id capture_input_change.capture_session_id capture_truth_span.capture_session_id",
-    "capture_device": "capture_device_address.capture_device_id capture_device_location.capture_device_id capture_truth_span.capture_device_id+capture_session_id",
+    "capture_session": "capture_device.capture_session_id capture_input_change.capture_session_id capture_statement.capture_session_id",
+    "capture_device": "capture_device_address.capture_device_id capture_device_location.capture_device_id capture_statement.capture_device_id+capture_session_id",
     "capture_device_address": "capture_rssi_report.capture_device_address_id",
-    "accuracy_score_day": "accuracy_score_day_room.known_place_type+day_start_ms",
     "subzone": "subzone_corner.subzone_id",
-    "guest_stay": "guest_stay_off_limits_room.guest_stay_id guest_stay_room.guest_stay_id guest_stay_upgrade_total.guest_stay_id",
-    "guest_stay_room": "guest_stay_alert.guest_stay_room_id",
-    "guest_stay_upgrade_total": "guest_stay_upgrade_total_room.guest_stay_id",
+    "guest_stay": "guest_stay_earlier_total.guest_stay_id guest_stay_off_limits_room.guest_stay_id guest_stay_room.guest_stay_id",
+    "guest_stay_room": "guest_stay_notification.guest_stay_room_id",
+    "guest_stay_earlier_total": "guest_stay_earlier_total_room.guest_stay_id",
     "house3d_model": "house3d_model_file.house3d_model_id",
     "house3d_piece": "house3d_recipe.house3d_piece_id",
     "house3d_director_subject": "house3d_director_subject_room.house3d_director_subject_id",
-    "robovac": "robovac_error_stop.robovac_id robovac_preset.robovac_id robovac_tag_alarm.robovac_id robovac_wifi_report.robovac_id",
+    "robovac": "robovac_error_stop.robovac_id robovac_preset.robovac_id robovac_tag_alarm.robovac_id robovac_wifi_level.robovac_id",
     "robovac_map": "robovac_map_read.robovac_map_id",
     "robovac_preset": "robovac_preset_room.robovac_preset_id+robovac_id",
     "robovac_outing": "robovac_outing_accuracy.robovac_outing_id robovac_outing_track.robovac_outing_id",
     "robovac_room_offset_batch": "robovac_room_offset.robovac_room_offset_batch_id",
-    "upgrade_store_file": "upgrade_omission.store_file_name",
+    "upgrade_store_file": "upgrade_note.store_file_name",
 }
 
 # For each table: the foreign keys that a delete of its row clears. Each such row is true without the reference.
@@ -77,6 +88,7 @@ CLEARED = {
     "floorplan_ai_suggestion": "floorplan_ai_suggestion.stairs_suggestion_id",
     "device": "calibration_sender.device_id capture_device.device_id guest_stay.device_id receiver.device_id",
     "entity": "floorplan_ai_suggestion.entity_id",
+    "person": "device.person_id",
     "house3d_piece": "floorplan_ai_suggestion.house3d_piece_id subzone.house3d_piece_id",
     "robovac_preset": "robovac_outing.robovac_preset_id",
 }

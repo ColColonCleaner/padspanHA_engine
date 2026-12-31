@@ -9,19 +9,19 @@ import sqlite3
 
 import pytest
 from schema_db import new_database
-from schema_history import act, columns_of, lists, record, undo, undo_to
+from schema_history import LAST_UPDATE, act, columns_of, lists, record, recorded_columns_of, undo, undo_to, write
 
 HOUSE = """
-    INSERT INTO floor (id, name, storey_number) VALUES (1, 'Ground', 0), (2, 'Upstairs', 1);
-    INSERT INTO floorplan (id, name, floor_id, placement_is_provisional, placed_origin_x_m, placed_origin_y_m, placed_width_m, placed_height_m, placed_ms,
-            floorplan_image_id, image_width_pixels, image_height_pixels, created_ms, updated_ms) VALUES (1, 'One', 1, 0, 0, 0, 10.1, 8.7, 1, 1, 100, 80, 1, 1);
-    INSERT INTO room (id, floor_id, name, outline_created_by, drawn_on_floorplan_id) VALUES (1, 1, 'Kitchen', 'person', 1), (2, 1, 'Hall', 'person', 1);
+    INSERT INTO floor (id, name, storey_number, bottom_z_m, top_z_m) VALUES (1, 'Ground', 0, 0, 2.8), (2, 'Upstairs', 1, 2.8, 5.6);
+    INSERT INTO floorplan (id, name, floor_id, placement_is_provisional, placed_origin_x_m, placed_origin_y_m, placed_width_m, placed_depth_m, placed_ms,
+            floorplan_image_id) VALUES (1, 'One', 1, 0, 0, 0, 10.1, 8.7, 1, 1);
+    INSERT INTO room (id, floor_id, name, outline_source) VALUES (1, 1, 'Kitchen', 'drawn'), (2, 1, 'Hall', 'drawn');
     INSERT INTO room_corner (room_id, outline_position, x_m, y_m) VALUES (1, 0, 0.1, 0.7), (1, 1, 3.3, 0.7), (1, 2, 3.3, 2.9), (2, 0, 4.1, 0.3), (2, 1, 6.7, 0.3), (2, 2, 6.7, 5.9);
-    INSERT INTO device (id, known, created_ms) VALUES (1, 1, 1), (2, 0, 1);
-    INSERT INTO device_alert (device_id, on_arrival) VALUES (1, 1);
-    INSERT INTO device_alert_room VALUES (1, 1), (1, 2);
-    INSERT INTO receiver (id, feed_source_id, placed_floor_id, placed_x_m, placed_y_m, drawn_on_floorplan_id) VALUES (1, 'r1', 1, 0.1, 0.2, 1);
-    INSERT INTO calibration_point (id, floor_id, x_m, y_m, collected_ms, drawn_on_floorplan_id) VALUES (1, 1, 1.1, 1.3, 1, 1);
+    INSERT INTO device (id) VALUES (1), (2);
+    INSERT INTO device_notification_rule (device_id, on_arrival) VALUES (1, 1);
+    INSERT INTO device_notification_rule_room (device_id, room_id) VALUES (1, 1), (1, 2);
+    INSERT INTO receiver (id, feed_source_id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 'r1', 1, 0.1, 0.2, 2.4);
+    INSERT INTO calibration_point (id, floor_id, x_m, y_m, z_m, measured_ms) VALUES (1, 1, 1.1, 1.3, 1, 1);
     INSERT INTO calibration_receiver_level (calibration_point_id, receiver_id, median_rssi_dbm, mean_rssi_dbm, rssi_standard_deviation_db, sample_count)
         VALUES (1, 1, -60.1, -60.3, 1.7, 9)
 """
@@ -42,21 +42,15 @@ def add_corner(db: sqlite3.Connection) -> None:
     db.execute("INSERT INTO room_corner (room_id, outline_position, x_m, y_m) VALUES (2, 1, 5.5, 0.1)")
 
 
-def delete_floorplan(db: sqlite3.Connection) -> None:
-    for table in ("room", "receiver", "calibration_point"):
-        db.execute(f"UPDATE {table} SET drawn_on_floorplan_id = NULL")
-    db.execute("DELETE FROM floorplan")
-
-
 ACTS = {
     "floorplan_move": move_floorplan,
     "room_rename": lambda db: db.execute("UPDATE room SET name = 'Cooking' WHERE id = 1"),
     "calibration_point_delete": lambda db: db.execute("DELETE FROM calibration_point"),
     "room_corner_add": add_corner,
-    "device_alert_delete": lambda db: db.execute("DELETE FROM device_alert"),
-    "floorplan_delete": delete_floorplan,
+    "device_notification_rule_delete": lambda db: db.execute("DELETE FROM device_notification_rule"),
+    "floorplan_delete": lambda db: db.execute("DELETE FROM floorplan"),
     "room_delete": lambda db: db.execute("DELETE FROM room WHERE id = 1"),
-    "setting_change": lambda db: db.execute("INSERT INTO setting VALUES ('made_up_setting', 0.1), ('other_made_up_setting', 3)"),
+    "setting_change": lambda db: db.execute("INSERT INTO setting (setting_key, value) VALUES ('made_up_setting', 0.1), ('other_made_up_setting', 3)"),
 }
 
 
@@ -64,7 +58,7 @@ ACTS = {
 def db():
     connection = new_database()
     record(connection)
-    connection.execute("INSERT INTO floorplan_image VALUES (1, x'00'), (2, x'01')")
+    connection.execute("INSERT INTO floorplan_image (id, width_pixels, height_pixels, image) VALUES (1, 100, 80, x'00'), (2, 90, 80, x'01'), (3, 10, 10, x'02')")
     with act(connection, "house_setup"):
         for statement in HOUSE.split(";"):
             connection.execute(statement)
@@ -74,9 +68,9 @@ def db():
 
 
 def state(db: sqlite3.Connection) -> dict[str, list[str]]:
-    """Each row of each table that the history follows, with the exact value and type of each column."""
+    """Each row of each table that the history follows, with the exact value and type of each column that it records."""
     named = lists()
-    return {table: sorted(map(repr, db.execute(f"SELECT * FROM {table}"))) for table in named["needs an act"] + named["recorded with an act"]}
+    return {table: sorted(map(repr, db.execute(f"SELECT {', '.join(recorded_columns_of(db, table))} FROM {table}"))) for table in named["needs an act"] + named["recorded with an act"]}
 
 
 def test_each_table_is_in_one_of_the_three_lists() -> None:
@@ -110,19 +104,19 @@ def test_an_update_that_changes_nothing_records_no_change(db) -> None:
 
 
 def test_a_row_that_a_foreign_key_deletes_is_in_the_history(db) -> None:
-    with act(db, "device_alert_delete") as number:
-        db.execute("DELETE FROM device_alert")
+    with act(db, "device_notification_rule_delete") as number:
+        db.execute("DELETE FROM device_notification_rule")
     deleted = db.execute("SELECT table_name, row_key FROM config_change WHERE config_act_id = ? AND change_type = 'delete' ORDER BY 1, 2", (number,)).fetchall()
-    assert deleted == [("device_alert", "[1]"), ("device_alert_room", "[1,1]"), ("device_alert_room", "[1,2]")]
+    assert deleted == [("device_notification_rule", "[1]"), ("device_notification_rule_room", "[1,1]"), ("device_notification_rule_room", "[1,2]")]
 
 
 def test_a_change_with_no_act_is_refused_and_the_engines_own_write_is_not(db) -> None:
     acts = db.execute("SELECT count(*) FROM config_change").fetchone()
-    for statement in ("INSERT INTO room (name) VALUES ('Hall 2')", "UPDATE room SET name = 'x'", "DELETE FROM device_alert"):
+    for statement in ("INSERT INTO room (name) VALUES ('Hall 2')", "UPDATE room SET name = 'x'", "DELETE FROM device_notification_rule"):
         with pytest.raises(sqlite3.IntegrityError, match="a change of the configuration needs an act"):
             db.execute(statement)
-    db.execute("INSERT INTO device (known, created_ms) VALUES (0, 1)")
-    db.execute("INSERT INTO setting VALUES ('made_up_setting', 1)")
+    db.execute("INSERT INTO device (device_type) VALUES ('phone')")
+    db.execute("INSERT INTO setting (setting_key, value) VALUES ('made_up_setting', 1)")
     assert db.execute("SELECT count(*) FROM config_change").fetchone() == acts
 
 
@@ -155,7 +149,7 @@ def test_one_undo_undoes_a_group_of_acts(db) -> None:
     with act(db, "ai_room") as first:
         db.execute("INSERT INTO room (id, floor_id, name) VALUES (3, 1, 'Pantry')")
     with act(db, "ai_stairs", first=first):
-        db.execute("INSERT INTO house3d_piece (id, placed_floor_id, creation_method, placed_x_m, placed_y_m) VALUES (1, 1, 'build', 1, 1)")
+        db.execute("INSERT INTO house3d_piece (id, placed_floor_id, creation_method, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 'build', 1, 1, 0)")
     group = [i for (i,) in db.execute("SELECT id FROM config_act WHERE id = ?1 OR first_config_act_id = ?1", (first,))]
     assert undo(db, group) == []
     assert state(db) == before
@@ -190,7 +184,7 @@ def test_a_foreign_key_to_a_row_that_no_undo_creates_follows_its_own_delete_rule
     # Device 2 is not known, so the engine deletes it by itself and with no act.
     with act(db, "receiver_change"):
         db.execute("UPDATE receiver SET device_id = 2")
-        db.execute("INSERT INTO identifier_address_refusal VALUES (2, '5A:5A:5A:00:00:11', 1)")
+        db.execute("INSERT INTO identifier_address_refusal (device_id, address) VALUES (2, '5A:5A:5A:00:00:11')")
     with act(db, "receiver_clear_device") as cleared:
         db.execute("UPDATE receiver SET device_id = NULL")
         db.execute("DELETE FROM identifier_address_refusal")
@@ -201,29 +195,26 @@ def test_a_foreign_key_to_a_row_that_no_undo_creates_follows_its_own_delete_rule
 
 def test_the_undo_of_a_cut_finds_the_old_image(db) -> None:
     with act(db, "floorplan_image_cut") as cut:
-        db.execute("UPDATE floorplan SET floorplan_image_id = 2, image_width_pixels = 90")
+        db.execute("UPDATE floorplan SET floorplan_image_id = 2")
     # The retention deletes an image that neither a floorplan nor the history references.
-    db.execute("DELETE FROM floorplan_image WHERE id NOT IN (SELECT floorplan_image_id FROM floorplan WHERE floorplan_image_id IS NOT NULL)"
+    db.execute("DELETE FROM floorplan_image WHERE id NOT IN (SELECT floorplan_image_id FROM floorplan)"
                " AND id NOT IN (SELECT coalesce(v.before_value, v.after_value) FROM config_change_value v WHERE v.column_name = 'floorplan_image_id')")
     assert undo(db, [cut]) == []
-    assert db.execute("SELECT floorplan_image_id, image_width_pixels FROM floorplan").fetchone() == (1, 100)
+    assert db.execute("SELECT i.id, i.width_pixels FROM floorplan f JOIN floorplan_image i ON i.id = f.floorplan_image_id").fetchone() == (1, 100)
+    assert db.execute("SELECT id FROM floorplan_image").fetchall() == [(1,), (2,)]
 
 
-def test_the_undo_of_a_measurement_waits_for_the_points_on_the_floorplan(db) -> None:
+def test_the_undo_of_the_first_measurement_makes_the_placement_provisional_again(db) -> None:
     with act(db, "floorplan_add"):
-        db.execute("INSERT INTO floorplan (id, name, floor_id, placed_origin_x_m, placed_origin_y_m, placed_width_m, placed_height_m, placed_ms, image_width_pixels,"
-                   " image_height_pixels, created_ms, updated_ms) VALUES (2, 'Two', 1, 0, 0, 5, 5, 1, 10, 10, 1, 1)")
+        db.execute("INSERT INTO floorplan (id, name, floor_id, placed_origin_x_m, placed_origin_y_m, placed_width_m, placed_depth_m, placed_ms, floorplan_image_id)"
+                   " VALUES (2, 'Two', 1, 0, 0, 5, 5, 1, 3)")
+    before = state(db)
     with act(db, "floorplan_measure") as measured:
         db.execute("UPDATE floorplan SET placement_is_provisional = 0 WHERE id = 2")
-        db.execute("INSERT INTO floorplan_reference_measurement (floorplan_id, measurement_number, first_point_x_fraction, first_point_y_fraction, second_point_x_fraction,"
+        db.execute("INSERT INTO floorplan_known_length (floorplan_id, measurement_number, first_point_x_fraction, first_point_y_fraction, second_point_x_fraction,"
                    " second_point_y_fraction, distance_m) VALUES (2, 0, 0, 0, 1, 0, 9)")
-    with act(db, "calibration_point_add") as point:
-        db.execute("INSERT INTO calibration_point (id, floor_id, x_m, y_m, collected_ms, drawn_on_floorplan_id) VALUES (2, 1, 1, 1, 9, 2)")
-    before = state(db)
-    with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY constraint failed"):
-        undo(db, [measured])
+    assert undo(db, [measured]) == []
     assert state(db) == before
-    assert undo(db, [measured, point]) == []
 
 
 def test_a_fault_undoes_the_whole_act(db) -> None:
@@ -240,7 +231,49 @@ def test_the_history_records_each_column_of_each_followed_table(db) -> None:
     for table in named["needs an act"] + named["recorded with an act"]:
         for event in ("create", "update", "delete"):
             missing = [c for c in columns_of(db, table)[0] if f"SELECT '{c}'," not in triggers[f"config_{table}_{event}"]]
-            assert missing == [], f"{table} {event}"
+            assert tuple(missing) == LAST_UPDATE, f"{table} {event}"
+
+
+# -- who and when --------------------------------------------------------------------------------------------------------
+
+WHO_AND_WHEN = "SELECT created_ms, created_by_author_id, updated_ms, updated_by_author_id FROM "
+
+
+@pytest.fixture
+def actors(db):
+    """Actor 2 is the engine, and author 3 is a second person."""
+    db.execute("INSERT INTO author (id, author_type, home_assistant_user_id) VALUES (2, 'engine', NULL), (3, 'person', 'other-made-up-user')")
+    return db
+
+
+def test_a_row_says_who_created_it_and_who_updated_it_last(actors) -> None:
+    with act(actors, "room_rename", author=3, now=70):
+        actors.execute("UPDATE room SET name = 'Cooking' WHERE id = 1")
+    assert actors.execute(WHO_AND_WHEN + "room ORDER BY id").fetchall() == [(1, 1, 70, 3), (1, 1, 1, 1)]
+    # The engine's own write is no act, and the row says it too.
+    with write(actors, author=2, now=80):
+        actors.execute("UPDATE device SET maker = 'Made-up maker' WHERE id = 1")
+    assert actors.execute(WHO_AND_WHEN + "device WHERE id = 1").fetchone() == (1, 1, 80, 2)
+
+
+def test_an_update_by_a_foreign_key_says_who_and_when_too(actors) -> None:
+    with act(actors, "device_merge", author=3, now=70):
+        actors.execute("UPDATE device_notification_rule SET device_id = 2")
+    assert actors.execute(WHO_AND_WHEN + "device_notification_rule_room").fetchall() == [(1, 1, 70, 3), (1, 1, 70, 3)]
+
+
+def test_an_update_with_no_author_is_refused(actors) -> None:
+    with pytest.raises(sqlite3.IntegrityError, match="an update needs an author"):
+        actors.execute("UPDATE device SET maker = 'Made-up maker' WHERE id = 1")
+
+
+def test_an_undo_keeps_who_created_the_row_and_is_its_last_update(actors) -> None:
+    with act(actors, "room_add", author=3, now=60):
+        actors.execute("INSERT INTO room (id, name, created_ms, created_by_author_id, updated_ms, updated_by_author_id) VALUES (3, 'Pantry', 60, 3, 60, 3)")
+    with act(actors, "room_delete", now=70) as deleted:
+        actors.execute("DELETE FROM room WHERE id = 3")
+    assert undo(actors, [deleted], now=80) == []
+    assert actors.execute(WHO_AND_WHEN + "room WHERE id = 3").fetchone() == (60, 3, 80, 1)
 
 
 def test_the_delete_of_an_old_act_deletes_its_changes_and_keeps_the_later_acts(db) -> None:

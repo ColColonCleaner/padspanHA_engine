@@ -3,8 +3,9 @@
 # Licensed under the GNU General Public License v3.0
 """The history of the configuration, as part 1 of storage/schema.sql describes it, for the tests of the schema.
 
-`record` creates the TEMP triggers. `act` opens one act. For each row that the act creates, updates or deletes, the triggers
-create one row of `config_change`, with one row of `config_change_value` for each column. `undo` undoes acts.
+`record` creates the TEMP triggers. `act` opens one act, and `write` opens a write that is no act. For each row that an act
+creates, updates or deletes, the triggers create one row of `config_change`, with one row of `config_change_value` for each
+column. After each update of an act or of a write, a trigger sets who updated the row last and when. `undo` undoes acts.
 """
 from __future__ import annotations
 
@@ -14,6 +15,8 @@ from contextlib import contextmanager
 
 from schema_db import SCHEMA
 
+# Who updated a row last, and when. The act says both, so no change of the two is in the history.
+LAST_UPDATE = ("updated_ms", "updated_by_author_id")
 OTHER_ROW_IS_THERE = {"SQLITE_CONSTRAINT_UNIQUE", "SQLITE_CONSTRAINT_PRIMARYKEY", "SQLITE_CONSTRAINT_ROWID"}
 
 
@@ -35,6 +38,11 @@ def columns_of(db: sqlite3.Connection, table: str) -> tuple[list[str], list[str]
     return [row[1] for row in info], [row[1] for row in sorted((r for r in info if r[5]), key=lambda r: r[5])]
 
 
+def recorded_columns_of(db: sqlite3.Connection, table: str) -> list[str]:
+    """The columns whose changes the history records."""
+    return [column for column in columns_of(db, table)[0] if column not in LAST_UPDATE]
+
+
 def foreign_keys_of(db: sqlite3.Connection, table: str) -> list[tuple[str, list[str], list[str], str]]:
     """Each foreign key of a table: the parent, the columns here, the columns there, and what it does at a delete."""
     found: dict[int, tuple[str, list[str], list[str], str]] = {}
@@ -47,10 +55,12 @@ def foreign_keys_of(db: sqlite3.Connection, table: str) -> list[tuple[str, list[
 
 def record(db: sqlite3.Connection) -> None:
     """Create the triggers. A table that needs an act refuses a change with none, and one of the second list is silent then."""
-    db.execute("CREATE TEMP TABLE config_act_open (id INTEGER NOT NULL)")
+    db.execute("CREATE TEMP TABLE open_write (author_id INTEGER NOT NULL, now_ms INTEGER NOT NULL, config_act_id INTEGER)")
     named = lists()
+    for table in [table for tables in named.values() for table in tables]:
+        _stamp(db, table)
     for table in [*named["needs an act"], *named["recorded with an act"]]:
-        columns, key = columns_of(db, table)
+        columns, key = recorded_columns_of(db, table), columns_of(db, table)[1]
         for event, change_type in (("INSERT", "create"), ("UPDATE", "update"), ("DELETE", "delete")):
             old, new = event != "INSERT", event != "DELETE"
             side = "OLD" if old else "NEW"
@@ -60,39 +70,66 @@ def record(db: sqlite3.Connection) -> None:
                 + (f"OLD.{c} IS NOT NEW.{c}" if event == "UPDATE" else f"{side}.{c} IS NOT NULL") for c in columns)
             row_key = f"json_array({', '.join(f'{side}.{c}' for c in key)})"
             db.execute(f"CREATE TEMP TRIGGER config_{table}_{change_type} AFTER {event} ON main.{table}"
-                       f" WHEN ({changed}) AND EXISTS (SELECT 1 FROM config_act_open) BEGIN"
+                       f" WHEN ({changed}) AND EXISTS (SELECT 1 FROM open_write WHERE config_act_id IS NOT NULL) BEGIN"
                        " INSERT INTO config_change (config_act_id, table_name, row_key, change_type)"
-                       f" SELECT id, '{table}', {row_key}, '{change_type}' FROM config_act_open;"
+                       f" SELECT config_act_id, '{table}', {row_key}, '{change_type}' FROM open_write;"
                        " INSERT INTO config_change_value (config_change_id, column_name, before_value, after_value)"
                        f" SELECT (SELECT max(id) FROM config_change), * FROM ({values}); END")
             if table in named["needs an act"]:
                 db.execute(f"CREATE TEMP TRIGGER config_{table}_{change_type}_needs_act BEFORE {event} ON main.{table}"
-                           " WHEN NOT EXISTS (SELECT 1 FROM config_act_open) BEGIN"
+                           " WHEN NOT EXISTS (SELECT 1 FROM open_write WHERE config_act_id IS NOT NULL) BEGIN"
                            " SELECT RAISE(ABORT, 'a change of the configuration needs an act'); END")
 
 
+def _stamp(db: sqlite3.Connection, table: str) -> None:
+    """The trigger that sets who updated a row last and when. An update outside an act and a write is an error."""
+    columns, key = columns_of(db, table)
+    if not set(LAST_UPDATE) <= set(columns):
+        return
+    where = " AND ".join(f"{c} = NEW.{c}" for c in key)
+    db.execute(f"CREATE TEMP TRIGGER last_update_{table} AFTER UPDATE ON main.{table}"
+               " WHEN NOT EXISTS (SELECT 1 FROM open_write WHERE author_id = NEW.updated_by_author_id AND now_ms = NEW.updated_ms) BEGIN"
+               " SELECT RAISE(ABORT, 'an update needs an author') WHERE NOT EXISTS (SELECT 1 FROM open_write);"
+               f" UPDATE {table} SET (updated_ms, updated_by_author_id) = (SELECT now_ms, author_id FROM open_write) WHERE {where}; END")
+
+
 @contextmanager
-def act(db: sqlite3.Connection, word: str, *, first: int | None = None, undoes: int | None = None):
-    """One act in one transaction. A fault undoes the whole act. The number of the act serves as its time."""
+def _transaction(db: sqlite3.Connection):
+    """One transaction. A fault undoes all of it."""
     db.execute("BEGIN IMMEDIATE")
     try:
-        number = db.execute("INSERT INTO config_act (first_config_act_id, undoes_config_act_id, act_word, actor_type, acted_ms)"
-                            " VALUES (?, ?, ?, 'person', 1)", (first, undoes, word)).lastrowid
-        db.execute("INSERT INTO config_act_open VALUES (?)", (number,))
-        yield number
-        db.execute("DELETE FROM config_act_open")
+        yield
+        db.execute("DELETE FROM open_write")
         db.execute("COMMIT")
     except BaseException:
         db.execute("ROLLBACK")
         raise
 
 
-def undo(db: sqlite3.Connection, acts: list[int]) -> list[tuple[str, str, str]]:
+@contextmanager
+def write(db: sqlite3.Connection, *, author: int, now: int):
+    """A write that is no act, such as one of the engine's own."""
+    with _transaction(db):
+        db.execute("INSERT INTO open_write VALUES (?, ?, NULL)", (author, now))
+        yield
+
+
+@contextmanager
+def act(db: sqlite3.Connection, word: str, *, first: int | None = None, undoes: int | None = None, author: int = 1, now: int = 1):
+    """One act in one transaction."""
+    with _transaction(db):
+        number = db.execute("INSERT INTO config_act (first_config_act_id, undoes_config_act_id, act_type, author_id, acted_ms)"
+                            " VALUES (?, ?, ?, ?, ?)", (first, undoes, word, author, now)).lastrowid
+        db.execute("INSERT INTO open_write VALUES (?, ?, ?)", (author, now, number))
+        yield number
+
+
+def undo(db: sqlite3.Connection, acts: list[int], *, author: int = 1, now: int = 1) -> list[tuple[str, str, str]]:
     """Undo these acts in one new act, the newest change first. Give each row that is not as before, and why."""
     differs: list[tuple[str, str, str]] = []
     marks = ", ".join("?" * len(acts))
     changes = db.execute(f"SELECT id, table_name, row_key, change_type FROM config_change WHERE config_act_id IN ({marks}) ORDER BY id DESC", acts).fetchall()
-    with act(db, "undo", undoes=min(acts)):
+    with act(db, "undo", undoes=min(acts), author=author, now=now):
         db.execute("PRAGMA defer_foreign_keys = ON")
         for change, table, row_key, change_type in changes:
             values = db.execute("SELECT column_name, before_value, after_value FROM config_change_value WHERE config_change_id = ?", (change,)).fetchall()
@@ -117,7 +154,9 @@ def _undo_change(db: sqlite3.Connection, table: str, row_key: str, change_type: 
     where += "".join(f" AND {c} IS ?{i + 2}" for i, c in enumerate(names) if change_type != "delete")
     try:
         if change_type == "delete":
-            db.execute(f"INSERT INTO {table} ({', '.join(names)}) VALUES ({', '.join('?' * len(names))})", before)
+            last = [c for c in LAST_UPDATE if c in columns]
+            values_of_undo = db.execute("SELECT now_ms, author_id FROM open_write").fetchone() if last else ()
+            db.execute(f"INSERT INTO {table} ({', '.join([*names, *last])}) VALUES ({', '.join('?' * len([*names, *last]))})", [*before, *values_of_undo])
             return None
         if change_type == "create":
             if _is_referenced(db, table, where, [row_key, *after]):

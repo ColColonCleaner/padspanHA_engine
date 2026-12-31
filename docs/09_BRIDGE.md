@@ -13,7 +13,7 @@ The setup of the integration ends before the engine is ready, so the engine neve
 - The engine sends a heartbeat each second. The first one has 60s, because a cold start loads numpy and checks the database.
 - After 5s of silence, the bridge ends the process and starts it again. It waits 1s before the first new start, and each further time doubles the wait, up to 60s.
 - After 5 failures in 10 minutes it stops, and a repair issue names the last lines of the engine's log.
-- An exit code that says that a new start cannot help is no reason for one: another engine holds the lock, or the database cannot be opened. The bridge raises a repair issue at once.
+- An exit code that says that a new start cannot help is no reason for one: another engine holds the lock, or the database cannot be opened. The bridge creates a repair issue at once.
 
 ### 9.1.3 The stop
 
@@ -119,7 +119,7 @@ The tracker of a lent tag and the event of a stay hold the guest's name, because
 
 ### 9.4.1 What never reaches a browser
 
-A phone's key, the licence key, the sign-in data of a robovac, and the token of an outside service. A phone's key lets its holder follow the phone anywhere. In a report for support, the bridge puts a number in its place, and one phone has the same number in the whole report.
+A phone's key, the license key, the sign-in data of a robovac, and the token of an outside service. A phone's key lets its holder follow the phone anywhere. In a report for support, the bridge puts a number in its place, and one phone has the same number in the whole report.
 
 ### 9.4.2 An image and a file
 
@@ -131,7 +131,7 @@ A phone's key, the licence key, the sign-in data of a robovac, and the token of 
 
 ### 9.5.1 For each act
 
-- **A person's hand wins.** A light that a person turned off stays off until each person left the room. A colour that a person chose stays until the light is turned on again. A robovac that somebody else commanded is left alone for that clean.
+- **A person's hand wins.** A light that a person turned off stays off until each person left the room. A color that a person chose stays until the light is turned on again. A robovac that somebody else commanded is left alone for that clean.
 - **One act, one time.** A thing that happens each day, such as the morning message, is marked as done before it goes out. A restart then never does it two times.
 - **No state is no `off`.** `unavailable` and `unknown` never end an alarm, never mean `dry` and never mean `closed`.
 - **A setting that the bridge takes over on another device** is kept with its old value, and the bridge gives it back at the end. The sync of a WLED light is such a setting.
@@ -142,11 +142,16 @@ A phone's key, the licence key, the sign-in data of a robovac, and the token of 
 - A light goes on only when a person comes in. It goes off only in a room in which a tracked person was, so nobody without a tag sits in the dark.
 - The vote for a room takes 20s to 40s, which is too slow for a light. So the newest report together with a motion sensor of that room is enough. A sensor alone turns on nothing.
 - A sensor for light that cannot be read counts as dark.
-- `Room off` never touches a lock, a cover, a thermostat or a plug, and a preset never holds a lock.
+- `Room off` never touches a lock, a cover, a thermostat or a plug, and a scene never holds a lock.
 - A tag that stays at one place, such as keys, keeps a room lit. So a person can leave each device out.
-- **A smart bulb behind a wall switch goes dark with the switch** and comes back in the wrong colour. A power team makes the switch and its bulbs one light. It sets the bulbs again when the power is back, and it names a bulb that did not answer.
+- **A smart bulb behind a wall switch goes dark with the switch** and comes back in the wrong color. A light group makes the switch and its bulbs one light. It sets the bulbs again when the switch is on again, and it names a bulb that did not answer.
 - **A smart bulb needs the whole wave of a dimmer.** So the dimmer goes back to full, and the level that a person set at the wall becomes the brightness of the bulbs.
 - **A wake-up leaves a light alone that is on already.**
+- **A curve of the day belongs to the house and not to one group.** Several groups use one curve, so a person changes the light of the whole house at one place. [Adaptive Lighting](https://github.com/basnijholt/adaptive-lighting), Circadian Lighting, FLARE and LightLayer all keep the curve apart from the lights. The sun's part of the curve comes from Adaptive Lighting.
+- **The brightness and the color by hand are two facts.** Somebody who dims a group at the wall keeps the color of the day, and somebody who sets a color keeps the brightness of the day.
+- **The bridge compares a light with its own last command** before it says that somebody changed the light by hand. It counts a difference only beyond the rounding of the light, and not while a fade runs. The sender that Home Assistant names for a change is no proof alone, because a light can report a state later with no sender. A light can also report the same color in another color mode, and nobody changed it. Adaptive Lighting documents both ([its page on manual control](https://adaptive-lighting.nijho.lt/advanced/manual-control/), [issue 1636](https://github.com/basnijholt/adaptive-lighting/issues/1636)).
+- **A bulb behind a wall control that is off** can still say `on`. So the bridge sends it nothing and believes nothing of it until the wall control is on again.
+- **A command to a group goes to each light one time.** A group of Home Assistant inside a light group, or the same bulb as two entities, gives a light two commands, and then each one looks like a change by hand. The screen names such a member.
 - **A motion sensor says nothing true for some minutes after a start of Home Assistant,** because its last change is then the time of the start.
 
 ### 9.5.3 Doors and locks
@@ -161,7 +166,7 @@ A phone's key, the licence key, the sign-in data of a robovac, and the token of 
 - **Rain is no leak.** Some weather integrations report rain with the device class `moisture`, which a leak sensor has too. The bridge has a list of them, and an administrator can move each sensor in both directions.
 - One message goes out when the alarm starts and one when it ends, however often the sensor changes.
 - An alarm depends on this integration. The screen says that an automation of Home Assistant on the sensor itself is the safer way.
-- An alarm and the unlock of a door never depend on a licence.
+- An alarm and the unlock of a door never depend on a license.
 - **The end of a test of the emergency lights can end a real emergency.** When an automation for an emergency ran since the test started, the end of the test switches nothing off. A look at whether it still runs is not enough, because such an automation often ends at once.
 
 ### 9.5.5 Messages
@@ -175,7 +180,7 @@ A phone's key, the licence key, the sign-in data of a robovac, and the token of 
 
 ### 9.5.6 Robovacs
 
-The bridge has one driver for each make. A driver has the form that Valetudo, the open software for robovacs, gives each maker, and it turns its make's own words into Valetudo's:
+The bridge has one driver for each maker. A driver has the form that Valetudo, the open software for robovacs, gives each maker, and it turns its maker's own words into Valetudo's:
 
 - the status, with one of the values `error`, `docked`, `idle`, `returning`, `cleaning`, `paused`, `manual_control` and `moving`, and a flag such as `segment`, `zone`, `target` or `mapping`
 - the map in cm, with its origin at the top left corner and y down, with its layers, its segments and the things on it
@@ -229,7 +234,7 @@ The relay to open and the relay to close must be two different ones, and the for
 - A daily check starts at a random time after the start, so not each home asks at one moment.
 - The report on use is off until an administrator turns it on and saw its content. Before each send, the bridge checks each value. When one looks like an address, a key or an entity id, it sends nothing.
 - The engine holds the rules and the sessions of the reading of floorplans by an AI. The bridge makes each call to the AI Task that a person chose, and it counts the cost as an estimate.
-- No read by an AI starts by itself, because it costs money, and a floorplan carries what is printed on it. A result never changes the calibration or a barrier.
+- No read by an AI starts by itself, because it costs money, and a floorplan carries what is printed on it. A result never changes the calibration or a building element.
 
 ### 9.6.1 A read by an AI
 
@@ -250,7 +255,7 @@ The relay to open and the relay to close must be two different ones, and the for
 
 ## 9.8 Two versions at one time
 
-An update puts new files on the disk while the old code runs, and a browser can hold an old client. The bridge serves the topic `build` also with no engine. It holds three numbers: the version on the disk, the version that runs, and the client's build.
+An install puts new files on the disk while the old code runs, and a browser can hold an old client. The bridge serves the topic `build` also with no engine. It holds three numbers: the version on the disk, the version that runs, and the client's build.
 
 | The difference | What the screen says |
 |---|---|
@@ -264,13 +269,13 @@ Two copies of the integration in `custom_components` also cause this, and the me
 
 Bermuda reads the same receivers at the same time, and both work. The bridge never writes to Bermuda's devices and entities, and a test holds that. Its devices can show up a second time, so a switch leaves them out.
 
-## 9.10 The licence
+## 9.10 The license
 
 The bridge holds the key and asks the developer's server one time each day. The engine gets the list of the open features alone.
 
-- **The end of a licence deletes nothing.** What a person set up stays, and it comes back whole with a new key. A key works for 14 days after its date.
+- **The end of a license deletes nothing.** What a person set up stays, and it comes back whole with a new key. A key works for 14 days after its date.
 - **No answer is no refusal.** A home with no internet keeps its features. Only an answer that names a refund or a block ends them.
-- **A right that this version does not know opens nothing.** A key with a newer add-on asks for an update, and it never counts as the full licence.
+- **A right that this version does not know opens nothing.** A key with a newer add-on asks for a newer version, and it never counts as the full license.
 - **A trial keeps an add-on key aside and puts it back at its end.** When a person enters another key in the trial, the bridge asks before it drops the one that it kept.
 - **A former name of a right stays valid.** `Forensics` was sold alone before, and it opens all of `Presence insights`.
 - The trial needs the report on use. The screen says before the start that nobody can turn the report off until the trial ends.
@@ -282,7 +287,7 @@ What a person set up is in the database of the engine ([4.4.3 Home Assistant's e
 
 | What | Why it must outlive a restart | In a backup of PadSpan |
 |---|---|---|
-| The licence with its state, and the sign-up as a tester | It opens the features | Yes. The better licence stays at a restore |
+| The license with its state, and the sign-up as a tester | It opens the features | Yes. The better license stays at a restore |
 | The address and the sign-in data of a robovac, and the keys of a cloud service | They are secrets, and the engine never gets one | No |
 | Whether the report on use is on, with its counters | The bridge alone sends it | No |
 | Each share of a piece of furniture: its id, its owner token, and the piece itself while it waits for the server | The token is a secret, and a person can take a share back after a factory reset too | No |
@@ -291,7 +296,7 @@ What a person set up is in the database of the engine ([4.4.3 Home Assistant's e
 | Each spoken message that waits, and how the last one of each sender ended | A message can wait for hours | No, because it holds the words of a person |
 | The last day of the morning message | No day comes two times | No |
 | A test of the emergency lights that runs, with the lights that were on before | Its end leaves these lights on | No |
-| The brightness and the colour that a power team and its lights have now, with the last wake-up and the last bedtime | A restart never repeats a wake-up | No |
+| The brightness and the color that a light group and its members have now, with the last wake-up and the last bedtime | A restart never repeats a wake-up | No |
 | The last command to each WLED light, with its result | The light is right after a power cut | No |
 | How often the bridge sent a robovac home after an error, and when | It never sends a third order | No |
 | The vacation mode: whether it runs, since when and by whom, the routine that it learned, the earlier vacations, and what it switched | The routine never learns from an empty house | No. A restore leaves it as it is |
