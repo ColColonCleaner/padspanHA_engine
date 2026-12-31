@@ -68,6 +68,10 @@ The other words:
 | **group** | Several lights that work as one light |
 | **scene** | The states of lights and fans that a person saved under one name |
 | **preset** | Other things that a person saved under one name: rooms for a robovac to clean, or how the flat view looks |
+| **strip** | A light that is a line of lights: a strip of LEDs or a string of bulbs |
+| **piece** | A piece of furniture, a set of stairs or a model that stands in the 3D house |
+| **recipe** | What the client needs to draw one thing in the 3D house: its kind, its size and its colors |
+| **director** | The part of the 3D house that moves the camera by itself |
 | **automation** | An action that an event starts. A presence automation is PadSpan's own, and it is not in Home Assistant's list of automations |
 | **wall control** | A dimmer or a switch on the wall that feeds smart bulbs |
 | **power** | An electrical power in watts, or the transmit power of a sender in dBm. It is never the supply of a light |
@@ -156,12 +160,13 @@ These rules hold for the places in the house:
 | Built walls, doors, windows, doorways and open edges | `building_element`, `building_element_point`, and one table for what a door, a window or an open edge alone has: `building_element_door`, `building_element_window`, `building_element_open_edge` |
 | Subzones | `subzone`, `subzone_corner` |
 | Receivers | `receiver` |
-| The one floor that the drawn house shows, where a person chose one | A column of `floor` |
+| The one floor that the flat view shows, where a person chose one | A column of `floor` |
 | The 3D house | `house3d_piece`, `house3d_recipe` with `house3d_recipe_color`, and the three tables of the camera |
 | Imported furniture libraries | `house3d_model_library`, `house3d_model`, `house3d_model_rotation`, `house3d_model_file` |
 
 - **A room in a file is an outline, and no room of the house.** `floorplan_file_room` holds the outline's name in the file and the room that it represents. A correction of a floorplan compares the two.
 - **The size of an image is at the image.** `floorplan_image` holds its width and its height in pixels, also where the file is missing. The floorplan holds the size of the area that the image shows in the house.
+- **Each point of an outline or a line that a person edits is a row with its own id.** So an update of one point changes no other row, and the history says which point changed. The points that a file or an AI gave have none, because nobody edits them.
 - **The room of a lamp, a beacon, a receiver, a calibration point or a subzone has no column.** The engine computes it from the place, so it is right after each change of an outline. A receiver with no place is in the room of its device's area in Home Assistant.
 - **A room that a person named is another fact.** A person says in which room they walk for the calibration, which room a segment of a robovac stands for, and in which room the keys belong. Each of these has a column whose name says it, and NULL means that nobody said it.
 - **A suggestion of an AI counts for nothing until a person accepts it.** It keeps the person's answer. The engine keeps one that a person called wrong longer than its session, so that no session proposes it again.
@@ -189,7 +194,7 @@ The files of a furniture library lie beside the database, each under its hash, b
 
 ### 4.4.3 Home Assistant's entities
 
-Each entity that PadSpan uses is a row of `entity`, and each other table references that row. When Home Assistant gives an entity a new id, the engine updates one row. The part before the dot never changes, so a foreign key that needs a light still references a light. The points of a light run, the scenes and the relay builds reference that row too.
+Each entity that PadSpan uses is a row of `entity`, and each other table references that row. When Home Assistant gives an entity a new id, the engine updates one row. The part before the dot never changes, so a foreign key that needs a light still references a light. The points of a strip, the scenes and the relay builds reference that row too.
 
 **What a person set up is in the database, also where the bridge carries it out.** One backup then holds everything, a restore keeps the references to rooms and devices right, and a new entity id is one updated row. [9.11 What the bridge stores](./09_BRIDGE.md#9.11%20What%20the%20bridge%20stores) lists what the bridge keeps.
 
@@ -249,6 +254,7 @@ A tag on a robovac is a device like each other one. The robovac knows its place 
 | What the engine keeps of a floor from it: the spots for the scores, and the offsets of the rooms | `robovac_survey_spot`, `robovac_room_offset_batch`, `robovac_room_offset` |
 
 - **The model is Valetudo's.** Its words name the type of an outing, the status and the layers of a map. So the engine knows no maker's own words.
+- **The address of a robovac is here, and its user and its password are not.** A person sets the address up, and it is no secret. A robovac in use has an entity, an address or both, because the bridge cannot reach it in another way.
 - **A map and its line-up are two things.** A robovac can keep several maps, and a person can line one map up again. A segment, an outing and a standstill belong to the map, and the line-up gives their floor and their place in the house. So a new line-up updates one row, and it changes nothing that the robovac measured.
 - **A preset references segments of its own robovac alone.** The foreign key refuses another one, because the robovac would then clean another room than the person meant.
 - **Where a robovac can drive has no table.** The engine computes it from the maps and the tracks, and holds it in memory. On the machine of 4.7, the tracks of 24 months take 3.5s, beside its other work.
@@ -309,7 +315,7 @@ A merge updates the rows of the one thing to the other one, in one transaction. 
 
 A delete of one row can lose much more than that row. So the foreign keys follow three rules:
 
-- **A foreign key deletes its row with the parent in two cases alone.** The row is a part of a thing that only a person deletes, such as a corner of a subzone. Or it is a result that the engine computes again, such as a learned level.
+- **A foreign key deletes its row with the parent in three cases alone.** The row is a part of a thing that only a person deletes, such as a corner of a subzone. Or it is a result that the engine computes again, such as a learned level. Or it is an answer about a thing, such as `Ignore` at a finding about a receiver, and it says nothing without the thing.
 - **A person's work and a measured history refuse the delete.** The engine deletes some rows by itself: a device that nobody identified, an address, and an entity that no row references. None of these deletes can delete a person's work, and neither can the delete of a person or a receiver.
 - **A foreign key is cleared where the row is true without it,** such as the sender of a calibration point. That never changes what a result or a past record says.
 

@@ -138,7 +138,7 @@ A test holds the rule for each store: each record of the file is a row, or it is
 - The upgrade omits and lists an automation that can never run: one with an unknown trigger or action, or one that fits no device.
 - **An automation that names its device by a text** becomes one rule for each known device with that name. A name decides nothing after the upgrade, so a device that gets the name later gets no rule.
 - A rule with several values becomes one rule for each value, in the same order.
-- The upgrade creates no row for a run of lights with no direction or no points, because no screen draws it.
+- The upgrade creates no row for a strip with no direction or no points, because no screen draws it.
 - **An imported furniture library** gets its rows from its `catalog.json`. The files get their hashes as names. A piece that names a model by its number in the list finds the model there. A piece whose model is missing shows as a box, and the report names it.
 - **A shared piece of furniture** keeps the id of its share. The bridge's own store gets the owner token and a share that waits.
 - **What a person set up for lights** moves from the stores of the integration into the database: the lights of each room, the light groups, the WLED lights with their saved states and groups, and the marks of the sensors. The bridge keeps what runs at that moment. The upgrade omits and lists a group that names an entity of another kind than a light or a switch. A WLED light keeps its hardware address as its key. Each group of the pre-engine version has numbers of its own for its day. The upgrade creates one curve for each different set of numbers, and the groups with equal numbers share it. A group that kept every default gets no curve and uses the standard one.
@@ -164,7 +164,7 @@ The pre-engine version keeps one store for each robovac, and its records of the 
 - **The switch for the room offsets** was one for each robovac, and one that was on was enough. It becomes one setting of the home, and it is on where one of them was.
 - **The upgrade omits a candidate for a calibration point that waited for a person.** The robovac gives it again when it next stands there.
 - **The upgrade omits the furniture shapes.** The engine computes them again after two outings.
-- The bridge's own store gets the address and the sign-in data, under the new `id`.
+- The address goes into the row of the robovac. The bridge's own store gets the user and the password, under the new `id`.
 
 ## 7.9 History
 

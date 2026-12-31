@@ -186,7 +186,7 @@ The bridge has one driver for each maker. A driver has the form that Valetudo, t
 - the map in cm, with its origin at the top left corner and y down, with its layers, its segments and the things on it
 - the names of the capabilities, such as `GoToLocationCapability` or `MapSegmentationCapability`
 
-The driver of a robovac with Valetudo passes all of this on as it comes. The engine decides where a run goes, when a pause comes and what a map means, and the driver acts. A command names a capability, and a screen shows a control only where the robovac has its capability. The bridge stores the address and the sign-in data of a robovac, and its orders after an error. It stores nothing else about it.
+The driver of a robovac with Valetudo passes all of this on as it comes. The engine decides where a run goes, when a pause comes and what a map means, and the driver acts. A command names a capability, and a screen shows a control only where the robovac has its capability. The bridge stores the user and the password of a robovac, and its orders after an error. It gets the address from the engine. It stores nothing else about it.
 
 - **The map can change.** A robovac can lose its map and make a new one that lies turned. Before each use the engine checks that the map is still the one that was lined up. A map that the robovac did not save is never lined up.
 - **A segment is its number, its name and its size.** When one of them says that it is another area now, the whole clean is refused, and never a part of it. Home Assistant leaves such a room out with no word.
@@ -288,7 +288,7 @@ What a person set up is in the database of the engine ([4.4.3 Home Assistant's e
 | What | Why it must outlive a restart | In a backup of PadSpan |
 |---|---|---|
 | The license with its state, and the sign-up as a tester | It opens the features | Yes. The better license stays at a restore |
-| The address and the sign-in data of a robovac, and the keys of a cloud service | They are secrets, and the engine never gets one | No |
+| The user and the password of a robovac, and the keys of a cloud service | They are secrets, and the engine never gets one | No |
 | Whether the report on use is on, with its counters | The bridge alone sends it | No |
 | Each share of a piece of furniture: its id, its owner token, and the piece itself while it waits for the server | The token is a secret, and a person can take a share back after a factory reset too | No |
 | Who may do what: `Enhanced security` and `Administrators only` | The bridge checks each command, also while the engine starts | Yes |

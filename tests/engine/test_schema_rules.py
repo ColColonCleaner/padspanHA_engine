@@ -17,12 +17,12 @@ from schema_db import new_database
 
 T = 1_798_400_000_000               # a time in milliseconds
 DIGEST = "0" * 64                   # a sha256
-PLAN = ("INSERT INTO floorplan (id, name, floor_id, floorplan_image_id, floorplan_type, placed_origin_x_m, placed_origin_y_m, placed_width_m, placed_depth_m,"
-        " placed_ms) VALUES ")
+PLAN = ("INSERT INTO floorplan (id, name, floor_id, floorplan_image_id, floorplan_type, placed_origin_x_m, placed_origin_y_m, placed_width_m, placed_depth_m)"
+        " VALUES ")
 BASE = [
     "INSERT INTO floor (id, name, storey_number, bottom_z_m, top_z_m) VALUES (1, 'Ground', 0, 0, 2.8), (2, 'Upstairs', 1, 2.8, 5.6)",
     "INSERT INTO floorplan_image (id, width_pixels, height_pixels) VALUES (1, 1000, 800), (2, 1000, 800)",
-    PLAN + f"(1, 'Floorplan', 1, 1, 'scale_drawing', 0, 0, 10, 8, {T}), (2, 'Scan', 1, 2, 'scan', 0, 0, 10, 8, {T})",
+    PLAN + "(1, 'Floorplan', 1, 1, 'scale_drawing', 0, 0, 10, 8), (2, 'Scan', 1, 2, 'scan', 0, 0, 10, 8)",
     "INSERT INTO room (id, floor_id, name) VALUES (1, 1, 'Kitchen'), (2, 1, 'Hall')",
     "INSERT INTO device (id) VALUES (1), (2), (3)",
     "UPDATE device SET guest_tag = 1 WHERE id = 1",
@@ -33,7 +33,7 @@ BASE = [
     "INSERT INTO person (id, entity_id) VALUES (1, 5)",
     "INSERT INTO building_element (id, floor_id, list_position, name, building_element_type, bottom_z_m, top_z_m) VALUES (1, 1, 0, 'Wall', 'built_wall', NULL, NULL), (2, 1, 1, 'Door', 'door', NULL, 2.1), (3, 1, 2, 'Window', 'window', 0.9, 2.1)",
     "INSERT INTO calibration_point (id, x_m, y_m, measured_ms) VALUES (1, 1, 1, 1)",
-    "INSERT INTO robovac (id, list_position, tag_device_id) VALUES (1, 0, 3)",
+    "INSERT INTO robovac (id, list_position, tag_device_id, network_address) VALUES (1, 0, 3, 'one.made.up')",
     "INSERT INTO robovac_map (id, robovac_id, maker_map_id) VALUES (1, 1, '7')",
     "INSERT INTO robovac_segment (id, robovac_map_id, robovac_id, maker_segment_id) VALUES (1, 1, 1, '16')",
     "INSERT INTO robovac_preset (id, robovac_id, name, list_position) VALUES (1, 1, 'Made-up preset', 0)",
@@ -60,7 +60,7 @@ BASE = [
     "INSERT INTO light_day_curve (id, name) VALUES (1, 'Made-up curve')",
     "INSERT INTO light_group (id, name, light_day_curve_id) VALUES (1, 'Made-up group', 1)",
     "INSERT INTO light_wled_group (id, name) VALUES (1, 'Made-up group')",
-    "INSERT INTO light_wled (id, mac_address, run_by) VALUES (1, '5A:5A:5A:00:00:21', 'wled_sync')",
+    "INSERT INTO light_wled (id, mac_address, controlled_by) VALUES (1, '5A:5A:5A:00:00:21', 'wled_sync')",
     "INSERT INTO flat_view_preset (id, name, list_position, theme_on, theme, lights_fitted_to_room, brightness_lines_shown, beacons_shown, mark_codes_hidden,"
     " unchanged_lights_hidden, glow_on, glow_style, glow_reach_fraction, glow_edge_smoothness, glow_faintness_fraction) VALUES (1, 'Made-up preset', 0, 1, 'classic', 0, 0, 1, 0, 0, 1, 'halo', 0.5, -0.2, 0)",
     "INSERT INTO house_scene (id, name, list_position) VALUES (1, 'Made-up scene', 0)",
@@ -312,9 +312,9 @@ CASES = [
         ("bedtime", "fade_s", 7201))],
     *[(f"light_group_{timer}_weekday_weekday_limit", f"INSERT INTO light_group_{timer} (light_group_id) VALUES (1)",
        f"INSERT INTO light_group_{timer}_weekday (light_group_id, weekday, minute_of_day) VALUES (1, 7, 400)") for timer in ("wake_up", "bedtime")],
-    ("light_wled_run_by_words", "UPDATE light_wled SET run_by = 'home_assistant'"),
-    ("light_wled_run_by_fits_group", "UPDATE light_wled SET run_by = NULL"),
-    ("light_wled_run_by_fits_group", "UPDATE light_wled SET light_wled_group_id = 1"),
+    ("light_wled_controlled_by_words", "UPDATE light_wled SET controlled_by = 'home_assistant'"),
+    ("light_wled_controlled_by_fits_group", "UPDATE light_wled SET controlled_by = NULL"),
+    ("light_wled_controlled_by_fits_group", "UPDATE light_wled SET light_wled_group_id = 1"),
     ("light_wled_kept_sync_needs_change", "UPDATE light_wled SET keeps_stored_sync = 1"),
     ("light_wled_leader_needs_group", "UPDATE light_wled SET leads_group = 1"),
     ("light_wled_mac_address_form", "UPDATE light_wled SET mac_address = '5a:5a:5a:00:00:21'"),
@@ -427,7 +427,9 @@ CASES = [
     ("robovac_outing_run_has_targets", OUTING + ", target_count, unreached_target_count) VALUES (1, 5, 6, 'docked', 'padspan', 3, 0)"),
     ("robovac_outing_unreached_target_count_limit", OUTING + ", outing_type, target_count, unreached_target_count) VALUES (1, 5, 6, 'finished', 'padspan', 'target', 3, 4)"),
     ("robovac_outing_pause_needs_running_outing", OUTING + ", pause_ordered_ms) VALUES (1, 5, 6, 'idle', 'padspan', 5)"),
-    ("robovac_outing_points_delete_complete", OUTING + ", calibration_points_deleted_ms) VALUES (1, 5, 6, 'idle', 'padspan', 1)"),
+    ("robovac_in_use_can_be_reached", "UPDATE robovac SET network_address = NULL WHERE id = 1"),
+    ("robovac_network_address_form", "UPDATE robovac SET network_address = 'user@robovac' WHERE id = 1"),
+    ("robovac_entity_domain_words", "UPDATE robovac SET entity_domain = 'light' WHERE id = 1"),
     ("robovac_outing_line_up_check_words", OUTING + ", line_up_check) VALUES (1, 5, 6, 'idle', 'padspan', 'ok')"),
     ("robovac_standstill_place_needs_map", STILL + ", map_x_m, map_y_m) VALUES (1, 1, 5, 'still', 1, 1)"),
     ("robovac_error_stop_outcome_words", "INSERT INTO robovac_error_stop (robovac_id, stopped_ms, outcome) VALUES (1, 5, 'going')"),

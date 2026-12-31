@@ -33,7 +33,7 @@ The source is SQLite's [release history](https://www.sqlite.org/changes.html), a
 ### 5.2.1 Keys
 
 - **Each table is `STRICT`.** SQLite then refuses a value of a wrong type. One column has the type `ANY`, the value of a setting.
-- **A thing that other rows reference has `id INTEGER PRIMARY KEY AUTOINCREMENT`.** Each foreign key has one form then, and SQLite gives each id one time ([4.5.1 SQLite gives each id one time](./04_DATABASE.md#4.5.1%20SQLite%20gives%20each%20id%20one%20time)).
+- **A thing that other rows reference, and a point that a person edits, has `id INTEGER PRIMARY KEY AUTOINCREMENT`.** Each foreign key has one form then, and SQLite gives each id one time ([4.5.1 SQLite gives each id one time](./04_DATABASE.md#4.5.1%20SQLite%20gives%20each%20id%20one%20time)).
 - **A small table with a key of several columns is `WITHOUT ROWID`.** The option changes only how SQLite stores the rows. So the meaning gives the key, and never the option.
 - **The key of a history table has the thing first and the time second.** The time first writes fewer pages, but the delete of one address then reads the whole table. So the size of the batch bounds the writes, and not the key.
 

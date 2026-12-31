@@ -84,7 +84,7 @@ Two copies of one fact drift apart, and nothing reports it, because each copy is
 These data never reach the engine:
 
 - the license key and its state
-- the address and the sign-in data of a robovac
+- the user and the password of a robovac
 - the access keys of a cloud service
 - the data of a config entry of another integration, apart from the few facts that the contract names
 

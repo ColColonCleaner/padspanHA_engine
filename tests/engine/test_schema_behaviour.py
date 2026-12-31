@@ -18,16 +18,16 @@ HOUSE = """
     INSERT INTO floor (id, name, storey_number, bottom_z_m, top_z_m) VALUES (1, 'Ground', 0, 0, 2.8), (2, 'Upstairs', 1, 2.8, 5.6);
     INSERT INTO floorplan_image (id, width_pixels, height_pixels, image) VALUES (1, 100, 80, x'00'), (2, 100, 80, NULL);
     INSERT INTO floorplan (id, name, floor_id, floorplan_image_id, floorplan_type, placement_is_provisional, placed_origin_x_m, placed_origin_y_m, placed_width_m,
-            placed_depth_m, placed_ms) VALUES (1, 'One', 1, 1, 'scale_drawing', 1, 0, 0, 10, 8, 1), (2, 'Two', 1, 2, 'scan', 1, 0, 0, 10, 8, 1);
+            placed_depth_m) VALUES (1, 'One', 1, 1, 'scale_drawing', 1, 0, 0, 10, 8), (2, 'Two', 1, 2, 'scan', 1, 0, 0, 10, 8);
     INSERT INTO room (id, floor_id, name, outline_source) VALUES (1, 1, 'Kitchen', 'drawn'), (2, 1, 'Hall', 'drawn');
     INSERT INTO room_corner (room_id, outline_position, x_m, y_m) VALUES (1, 0, 0, 0), (1, 1, 1, 0), (1, 2, 1, 1), (2, 0, 5, 5), (2, 1, 6, 5), (2, 2, 6, 6);
     INSERT INTO entity (id, home_assistant_entity_id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m)
         VALUES (1, 'light.strip', NULL, NULL, NULL, NULL), (2, 'light.desk', NULL, NULL, NULL, NULL), (3, 'binary_sensor.door', NULL, NULL, NULL, NULL),
             (4, 'sensor.shelf', 1, 1, 1, 2.0), (5, 'sensor.desk', 1, 2, 2, 0.8);
     INSERT INTO house3d_piece (id, placed_floor_id, creation_method, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 'build', 1, 1, 0), (2, 1, 'build', 5, 5, 0);
-    INSERT INTO entity_light_run (entity_id, floor_id, shine_direction) VALUES (1, 1, 'down');
-    INSERT INTO entity_light_run (entity_id, floor_id, shine_direction, house3d_piece_id) VALUES (2, 1, 'down', 1);
-    INSERT INTO entity_light_run_point (entity_id, line_position, x_m, y_m, z_m) VALUES (1, 0, 0, 0, 1), (1, 1, 1, 0, 1), (2, 0, 0, 0, 1), (2, 1, 1, 0, 1);
+    INSERT INTO entity_light_strip (entity_id, floor_id, shine_direction) VALUES (1, 1, 'down');
+    INSERT INTO entity_light_strip (entity_id, floor_id, shine_direction, house3d_piece_id) VALUES (2, 1, 'down', 1);
+    INSERT INTO entity_light_strip_point (entity_id, line_position, x_m, y_m, z_m) VALUES (1, 0, 0, 0, 1), (1, 1, 1, 0, 1), (2, 0, 0, 0, 1), (2, 1, 1, 0, 1);
     INSERT INTO building_element (id, floor_id, list_position, building_element_type, top_z_m) VALUES (1, 1, 0, 'door', 2.1), (2, 1, 1, 'built_wall', NULL);
     INSERT INTO building_element_point (building_element_id, building_element_type, line_position, x_m, y_m) VALUES (1, 'door', 0, 0, 0), (1, 'door', 1, 1, 0), (2, 'built_wall', 0, 0, 0), (2, 'built_wall', 1, 1, 0);
     INSERT INTO building_element_door (building_element_id, door_type, state_entity_id) VALUES (1, 'sliding', 3);
@@ -39,7 +39,7 @@ HOUSE = """
     INSERT INTO calibration_sender (id, device_id) VALUES (1, 1);
 """
 # Each table with a place that can follow a floorplan.
-PLACES = ["room_corner", "building_element_point", "subzone_corner", "receiver", "device", "entity", "entity_light_run_point", "house3d_piece", "calibration_point"]
+PLACES = ["room_corner", "building_element_point", "subzone_corner", "receiver", "device", "entity", "entity_light_strip_point", "house3d_piece", "calibration_point"]
 POINT = "INSERT INTO calibration_point (id, floor_id, x_m, y_m, z_m, measured_ms) VALUES (1, 1, 1, 1, 1, 1)"
 DELETE_FLOORPLAN = "DELETE FROM floorplan WHERE id = 1"
 
@@ -190,7 +190,7 @@ def proposed(measured):
             VALUES (1, 1, 1, 1, 'stairs', 0.5, 0.5, printf('%064d', 0), 1, 'new', NULL),
                 (2, 1, 2, 2, 'light', 0.2, 0.2, printf('%064d', 0), NULL, 'wrong', 'pendant');
         INSERT INTO floorplan_ai_suggestion_stairs (floorplan_ai_suggestion_id, width_m, depth_m, rotation_degrees, stairs_shape) VALUES (1, 1, 3, 0, 'straight');
-        DELETE FROM entity_light_run WHERE house3d_piece_id = 1;""")
+        DELETE FROM entity_light_strip WHERE house3d_piece_id = 1;""")
     return measured
 
 
@@ -358,7 +358,7 @@ def test_the_known_devices_are_the_ones_that_a_row_of_a_person_references(db) ->
 @pytest.mark.parametrize(("table", "key", "child", "setup"), [
     ("device_notification_rule", "device_id", "device_notification_rule_room", "INSERT INTO device_notification_rule (device_id) VALUES (2); INSERT INTO device_notification_rule_room (device_id, room_id) VALUES (2, 1), (2, 2);"),
     ("light_room_rule", "room_id", "light_room_rule_entity", "INSERT INTO light_room_rule (room_id) VALUES (2); INSERT INTO light_room_rule_entity (room_id, entity_id, entity_domain) VALUES (2, 1, 'light'), (2, 2, 'light');"),
-    ("entity_light_run", "entity_id", "entity_light_run_point", "DELETE FROM entity_light_run WHERE entity_id = 1;"),
+    ("entity_light_strip", "entity_id", "entity_light_strip_point", "DELETE FROM entity_light_strip WHERE entity_id = 1;"),
 ])
 def test_a_merge_gives_a_row_with_its_own_rows_to_the_kept_thing(db, table, key, child, setup) -> None:
     db.executescript(setup)
@@ -438,8 +438,8 @@ def test_an_old_stay_keeps_what_the_pre_engine_version_counted(db) -> None:
 
 
 def test_two_robovacs_in_use_have_two_tags(db) -> None:
-    db.execute("INSERT INTO robovac (id, list_position, tag_device_id) VALUES (1, 0, 2)")
-    second = "INSERT INTO robovac (id, list_position, tag_device_id) VALUES (2, 1, 2)"
+    db.execute("INSERT INTO robovac (id, list_position, tag_device_id, network_address) VALUES (1, 0, 2, 'one.made.up')")
+    second = "INSERT INTO robovac (id, list_position, tag_device_id, network_address) VALUES (2, 1, 2, 'two.made.up')"
     assert refused(db, second) == "UNIQUE constraint failed: robovac.tag_device_id"
     db.execute("UPDATE robovac SET retired_ms = 9 WHERE id = 1")
     db.execute(second)
@@ -452,8 +452,8 @@ def test_a_room_can_have_no_floor_until_a_person_draws_it(db) -> None:
 
 
 def test_the_house_shows_one_floor_alone_at_most(db) -> None:
-    db.execute("UPDATE floor SET house3d_shown_alone = 1 WHERE id = 2")
-    assert refused(db, "UPDATE floor SET house3d_shown_alone = 1 WHERE id = 1") == "UNIQUE constraint failed: floor.house3d_shown_alone"
+    db.execute("UPDATE floor SET flat_view_shown_alone = 1 WHERE id = 2")
+    assert refused(db, "UPDATE floor SET flat_view_shown_alone = 1 WHERE id = 1") == "UNIQUE constraint failed: floor.flat_view_shown_alone"
 
 
 def test_each_user_has_one_device_that_they_carry_on_the_locate_screen(db) -> None:
@@ -490,13 +490,20 @@ def test_the_type_of_a_barrier_goes_to_its_points(db) -> None:
     assert db.execute("SELECT DISTINCT building_element_type FROM building_element_point WHERE building_element_id = 2").fetchall() == [("window",)]
 
 
-def test_a_new_corner_moves_the_later_corners_in_two_statements(db) -> None:
-    one = "UPDATE room_corner SET outline_position = outline_position + 1 WHERE room_id = 2 AND outline_position >= 1"
-    assert refused(db, one) == "UNIQUE constraint failed: room_corner.room_id, room_corner.outline_position"
-    db.execute("UPDATE room_corner SET outline_position = outline_position + 1000000 WHERE room_id = 2 AND outline_position >= 1")
-    db.execute("UPDATE room_corner SET outline_position = outline_position - 999999 WHERE room_id = 2 AND outline_position >= 1000000")
-    db.execute("INSERT INTO room_corner (room_id, outline_position, x_m, y_m) VALUES (2, 1, 5.5, 5)")
-    assert [x for (x,) in db.execute("SELECT x_m FROM room_corner WHERE room_id = 2 ORDER BY outline_position")] == [5.0, 5.5, 6.0, 6.0]
+@pytest.mark.parametrize(("table", "parent", "key", "order", "more"), [
+    ("room_corner", "room_id", 2, "outline_position", ""),
+    ("subzone_corner", "subzone_id", 1, "outline_position", ""),
+    ("building_element_point", "building_element_id", 2, "line_position", ", building_element_type"),
+    ("entity_light_strip_point", "entity_id", 2, "line_position", ", z_m"),
+])
+def test_a_new_point_moves_the_later_points_one_by_one(db, table, parent, key, order, more) -> None:
+    ids = db.execute(f"SELECT id FROM {table} WHERE {parent} = {key} ORDER BY {order}").fetchall()
+    later = db.execute(f"SELECT id FROM {table} WHERE {parent} = {key} AND {order} >= 1 ORDER BY {order} DESC").fetchall()
+    assert refused(db, f"UPDATE {table} SET {order} = 1 WHERE id = {ids[0][0]}") == f"UNIQUE constraint failed: {table}.{parent}, {table}.{order}"
+    db.executemany(f"UPDATE {table} SET {order} = {order} + 1 WHERE id = ?", later)
+    (new,) = row(db, f"INSERT INTO {table} ({parent}, {order}, x_m, y_m{more}) SELECT {parent}, 1, 0.5, 0.5{more} FROM {table} WHERE id = {ids[0][0]} RETURNING id")
+    assert db.execute(f"SELECT id, {order} FROM {table} WHERE {parent} = {key} ORDER BY {order}").fetchall() == [
+        (point, n) for n, point in enumerate([ids[0][0], new, *(i for (i,) in ids[1:])])]
 
 
 def test_a_group_that_goes_takes_its_own_rows_and_waits_for_its_wled_lights(db) -> None:
@@ -522,7 +529,7 @@ def test_a_group_that_goes_takes_its_own_rows_and_waits_for_its_wled_lights(db) 
     assert refused(db, "UPDATE light_wled SET leads_group = 1 WHERE id = 2") == "UNIQUE constraint failed: light_wled.light_wled_group_id"
     # The engine first clears the group of each light, and sets what runs the light from then on.
     assert refused(db, "DELETE FROM light_wled_group") == "FOREIGN KEY constraint failed"
-    db.execute("UPDATE light_wled SET light_wled_group_id = NULL, leads_group = 0, run_by = 'padspan'")
+    db.execute("UPDATE light_wled SET light_wled_group_id = NULL, leads_group = 0, controlled_by = 'padspan'")
     db.execute("DELETE FROM light_wled_group")
     assert row(db, "SELECT count(*) FROM light_wled_state") == (1,)
     db.execute("DELETE FROM light_wled")
@@ -555,7 +562,7 @@ def test_a_row_that_another_row_needs_stays_as_it_is(db, statement) -> None:
 
 
 def test_a_tag_of_a_robovac_goes_after_the_engine_took_it_off(db) -> None:
-    db.execute("INSERT INTO robovac (id, list_position, tag_device_id) VALUES (1, 0, 2)")
+    db.execute("INSERT INTO robovac (id, list_position, tag_device_id, network_address) VALUES (1, 0, 2, 'one.made.up')")
     assert refused(db, "DELETE FROM device WHERE id = 2") == "FOREIGN KEY constraint failed"
     db.execute("UPDATE robovac SET retired_ms = 9, tag_device_id = NULL WHERE id = 1")
     db.execute("DELETE FROM device WHERE id = 2")
@@ -582,7 +589,8 @@ def mapped(measured):
     """A robovac whose map is the image of floorplan 1, with a line-up, a preset and an outing."""
     measured.executescript("""
         UPDATE floorplan SET floorplan_type = 'robovac_map' WHERE id = 1;
-        INSERT INTO robovac (id, list_position, entity_id) VALUES (1, 0, 3);
+        INSERT INTO entity (id, home_assistant_entity_id) VALUES (9, 'vacuum.made_up');
+        INSERT INTO robovac (id, list_position, entity_id) VALUES (1, 0, 9);
         INSERT INTO robovac_map (id, robovac_id, maker_map_id, floorplan_id, floorplan_type) VALUES (1, 1, '7', 1, 'robovac_map');
         INSERT INTO robovac_map_placement (robovac_map_id, floor_id, placed_origin_x_m, placed_origin_y_m, placed_origin_z_m, placed_rotation_degrees, lined_up_by, placed_ms)
             VALUES (1, 1, 1, 1, 0, 0, 'automatic', 5);
@@ -592,7 +600,7 @@ def mapped(measured):
         INSERT INTO robovac_preset_room (robovac_preset_id, robovac_id, list_position, room_id, robovac_segment_id) VALUES (1, 1, 0, NULL, 1), (1, 1, 1, 2, NULL);
         INSERT INTO robovac_outing (id, robovac_id, robovac_map_id, robovac_preset_id, outing_type, start_ms, started_by) VALUES (1, 1, 1, 1, 'segment', 6, 'padspan');
         INSERT INTO robovac_standstill (id, robovac_id, robovac_outing_id, standstill_type, recorded_ms, robovac_map_id, map_x_m, map_y_m) VALUES (1, 1, 1, 'pause', 8, 1, 1.2, -0.3);
-        INSERT INTO robovac (id, list_position) VALUES (2, 1);
+        INSERT INTO robovac (id, list_position, network_address) VALUES (2, 1, 'two.made.up');
         INSERT INTO robovac_map (id, robovac_id, maker_map_id) VALUES (2, 2, '1'), (3, 1, '8');""")
     return measured
 

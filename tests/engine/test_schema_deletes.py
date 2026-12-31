@@ -13,7 +13,7 @@ import re
 from schema_db import new_database
 
 # For each table: the foreign keys whose rows a delete of its row also deletes. Each one is a part of a thing that only a
-# person deletes, or a result that the engine computes again. The engine itself deletes a device, an address, an entity and an
+# person deletes, or a result that the engine computes again, or an answer about a thing that says nothing without it. The engine itself deletes a device, an address, an entity and an
 # old act, so a person's work and a measured history below one of these is not in the list, and neither is anything below a
 # person.
 DELETED = {
@@ -47,7 +47,7 @@ DELETED = {
     "identifier_ibeacon": "identifier_ibeacon_device.identifier_ibeacon_id",
     "receiver": "accuracy_finding_answer.receiver_id calibration_radio_receiver_line.receiver_id",
     "person": "person_house3d_figure.person_id",
-    "entity_light_run": "entity_light_run_point.entity_id",
+    "entity_light_strip": "entity_light_strip_point.entity_id",
     "house_scene": "house_scene_fan.house_scene_id house_scene_light.house_scene_id",
     "light_room_rule": "light_room_rule_entity.room_id",
     "light_day_curve": "light_day_curve_end.light_day_curve_id",
