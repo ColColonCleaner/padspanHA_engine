@@ -1,75 +1,75 @@
 # 3. The engine
 
-The engine is a Python process of its own. It takes what the home's receivers hear, keeps the live state, computes each device's room and place, and owns the database. The bridge starts it, and it stops with the bridge.
+The engine is a separate Python process. It receives what the home's receivers hear, keeps the live state, computes the room and the place of each device, and owns the database. The bridge starts it, and it stops with the bridge.
 
 ## 3.1 The process
 
 ### 3.1.1 The start
 
-The bridge starts `run_padspan_engine.py` with Home Assistant's own Python, with no shell, and with a short list of environment variables. So the engine inherits no secret from Home Assistant's environment. The launcher does three things:
+The bridge starts `run_padspan_engine.py` with Home Assistant's own Python, without a shell, and with a short list of environment variables. So the engine gets no secret from Home Assistant's environment. The launcher does three things:
 
-1. It takes its own folder off Python's search path, so no module of the engine hides a module of Python.
-2. It adds each entry of the bridge's search path that it lacks. The engine then finds numpy wherever Home Assistant installed it. An install with no virtual environment keeps packages in the user's folder, and Python's isolated mode would hide that folder. So the bridge uses `-E` and not `-I`.
+1. It removes its own folder from Python's search path, so an engine module cannot hide a standard library module.
+2. It adds the entries of the bridge's search path that are missing in its own. The engine then finds numpy wherever Home Assistant installed it. An install without a virtual environment keeps packages in the user's folder, and Python's isolated mode would hide that folder. So the bridge uses `-E` and not `-I`.
 3. It loads the engine's folder as the package `padspan_engine` and runs it.
 
-The engine then takes an exclusive lock on `padspan_engine.lock` in its data folder. A second engine on the same folder says so and stops.
+The engine then takes an exclusive lock on `padspan_engine.lock` in its data folder. A second engine on the same folder reports that the lock is taken, and then it stops.
 
 ### 3.1.2 The exit codes
 
 | Code | What it means |
 |---|---|
-| 0 | The bridge asked for the stop, or the bridge is gone |
+| 0 | The bridge asked for the stop, or the bridge no longer runs |
 | 2 | A frame broke the wire format |
 | 3 | Another engine holds the lock |
 | 4 | The database does not open, and no snapshot can replace it |
 
 ### 3.1.3 The loop and the threads
 
-The engine runs one asyncio loop. It takes the frames, updates the live state and starts each solve. Three kinds of work leave the loop:
+The engine runs one asyncio loop. The loop reads the frames, updates the live state and starts each solve. Three kinds of work run outside the loop:
 
-- **A thread reads stdin** and hands each piece to the loop.
+- **A thread reads stdin** and gives each piece to the loop.
 - **One writer thread owns the database connection.** The loop never waits for the disk ([6.2 The rules](./06_LIVE_STATE.md#6.2%20The%20rules)).
-- **A heavy job runs in a process of its own** ([3.7 Jobs](#3.7%20Jobs)).
+- **A heavy job runs in its own process** ([3.7 Jobs](#3.7%20Jobs)).
 
 ### 3.1.4 The stop
 
-At `SHUTDOWN` or at the end of stdin, the engine ends its streams, its commands and its jobs. It writes each open batch of rows, closes the database and gives the lock back.
+At `SHUTDOWN` or at the end of stdin, the engine ends its streams, its commands and its jobs. It writes the rows that still wait, closes the database and releases the lock.
 
-### 3.1.5 What the engine says of itself
+### 3.1.5 What the engine reports about itself
 
-The command `padspan_engine/info` gives the contract version, the epoch, the uptime, the open streams, the count of each kind of fault, and the names of the loaded modules. A test uses that list to prove that a running engine loaded nothing of Home Assistant.
+The command `padspan_engine/info` returns the contract version, the epoch, the uptime, the open streams, the count of each kind of fault, and the names of the loaded modules. A test uses that list to prove that a running engine loaded no Home Assistant module.
 
 ## 3.2 What the engine takes in
 
 ### 3.2.1 Three paths of a report
 
-A report arrives on one of three paths, and each path counts in another way:
+A report arrives on one of three paths, and the engine uses each path in a different way:
 
-| Path | What it is | How it counts |
+| Path | What it is | How the engine uses it |
 |---|---|---|
-| The general callback | Home Assistant reports an advertisement | It is a sample of the signal and a sign of life |
-| The callback of one address | Home Assistant reports each packet of an address that the bridge follows | It is a sample of the signal |
-| The list of a receiver | The bridge reads what a receiver holds | It is a sign of life with the receiver's own time. It is no new sample |
+| The general callback | Home Assistant reports an advertisement | As a sample of the signal, and as proof that the receiver works |
+| The callback of one address | Home Assistant reports each packet from an address that the bridge follows | As a sample of the signal |
+| The list of a receiver | The bridge reads what a receiver holds | As proof that the receiver works, with the receiver's own time. It is not a new sample |
 
 A receiver that reports over MQTT, such as an ESPresense node, sends its own message. The bridge passes the message on, and the engine reads it.
 
-### 3.2.2 Two times of one report
+### 3.2.2 The time and the age of a report
 
-A report has the time at which the receiver heard it, on the bridge's monotonic clock. Its age is the difference to the clock of the newest batch. No age is stored, because an age changes with time alone.
+A report holds the time when the receiver heard it, on the bridge's monotonic clock. The age of the report is the clock time in the newest batch minus that time. The engine does not store the age, because it changes all the time.
 
 ### 3.2.3 The limits
 
-A home next to a busy street hears tens of thousands of devices that nobody follows. The memory grows with each device that the home hears, and not with each device that a person follows. So each store in memory has a limit of its own:
+A home next to a busy street hears tens of thousands of devices that nobody follows. The memory grows with each device that the home hears, and not only with the devices that a person follows. So each store in memory has its own limit:
 
 - the reports of each address
 - the addresses that no device owns
 - the devices that nobody identified
 
-A limit drops the address that the home heard longest ago, and it never drops a thing that a person named, followed, placed or lent. Each drop is counted. The switch `Low-memory mode` lowers the limits for a machine with 2GB. A new limit needs a measurement on a real install first, because a guess can be wrong by a factor of 40.
+When a store is full, the engine removes the address that the home has not heard for the longest time. It never removes a thing that a person named, followed, placed or lent. The engine counts each removal. The switch `Low-memory mode` lowers the limits for a machine with 2GB. A new limit needs a measurement on a real install first, because a guess can be wrong by a factor of 40.
 
 ## 3.3 Which device sent it
 
-A device can change its address each few minutes, and several devices can send one identity. So the engine keeps what it knows apart from what it guesses.
+A device can change its address every few minutes, and several devices can send the same identity. So the engine keeps what it knows separate from what it guesses.
 
 ### 3.3.1 A proof
 
@@ -77,140 +77,140 @@ These facts prove that an address belongs to a device:
 
 - the address is public and does not change
 - a phone key resolves the address
-- the device sends an iBeacon identity or an Eddystone id that one device alone has
+- the device sends an iBeacon identity or an Eddystone id that no other device sends
 - a person said so
 
-A proof goes into the database ([4.4.2 Devices and identifiers](./04_DATABASE.md#4.4.2%20Devices%20and%20identifiers)). The reports of the address stay as they are, because a report names the address and not the device.
+The engine writes a proof into the database ([4.4.2 Devices and identifiers](./04_DATABASE.md#4.4.2%20Devices%20and%20identifiers)). The reports of the address stay as they are, because a report names the address and not the device.
 
 ### 3.3.2 A guess
 
-The engine also guesses, such as when a new address appears at the place and time at which another one went silent. The screen shows a guess as a guess. No calibration uses it, and a proof ends it. A person can refuse a guess, and the engine does not guess it again.
+The engine also guesses, for example when a new address appears at the place and time at which another address went silent. The screen marks a guess as a guess. The calibration never uses it, and a proof replaces it. When a person refuses a guess, the engine does not make that guess again.
 
-- **A changed address** is the same device only when four things fit: the kind of the device, the end of the old address, the start of the new one at that moment, and the place. Two tags that lie together and change at once stay apart. A tag that changed out of range comes back as a new device.
-- **One iBeacon identity can be several beacons,** because a pack can ship with one. The engine separates them when it hears two addresses with it at the same time for ten minutes, or when a person names two of them.
-- **A phone and its watch** are two devices and one person. The count of people counts two devices as one person when each receiver hears both at nearly the same strength.
-- **Keys at home are no person.** The count leaves out each device that nobody carries as their phone, watch or tag. A nameless phone counts only when two or more receivers hear it well, because a neighbor's phone comes through the wall.
+- **When a device changes its address,** the engine recognizes it only when four things match: the type of the device, the time when the old address stopped, the time when the new address started, and the place. Two tags that lie together and change their addresses at the same time stay two devices. A tag that changes its address while no receiver hears it comes back as a new device.
+- **Several beacons can send the same iBeacon identity,** because all beacons in one pack can have the same identity from the factory. The engine separates them when it hears two addresses send that identity at the same time for ten minutes, or when a person names two of them.
+- **A phone and its watch** are two devices and one person. The engine counts two devices as one person when each receiver hears both at nearly the same strength.
+- **Keys that lie at home are not a person.** The count of people leaves out each device that nobody carries as their phone, watch or tag. A phone with no name counts only when two or more receivers hear it well, because one receiver can also hear a neighbor's phone through a wall.
 
 ### 3.3.3 Is an address in use
 
-Whether one device rotates or two devices send one identity depends on one question: does the old address still send? The engine measures that. An address is in use when the home heard it send again after the other one appeared.
+Two addresses with the same identity can have two reasons: one device changed its address, or there are two devices. To decide, the engine checks whether the old address still sends. An address is in use when the home heard it again after the new address appeared.
 
-- The look of an address answers nothing. Each rule by its look has a known group of false results.
-- A list of the addresses of the last minute answers nothing either. A device that changes its address each 1.3s has many addresses in it.
-- After a start, the engine heard no address send again. It then says `not known yet`, and it stores no mark of an earlier run. A stored mark would state something that this run never observed.
+- The format of an address does not answer the question. Every rule that uses the format is known to give false results in some cases.
+- A list of the addresses of the last minute does not answer it either. A device that changes its address every 1.3s has many addresses in that list.
+- Directly after a start, the engine has not heard any address a second time. It then says `not known yet`. It does not use a result of an earlier run, because that would state something that this run never observed.
 
 ## 3.4 The solve
 
-A solve gives each device its room, its floor and its place. It runs one time each second by default. A person can set the interval from 1s to 60s.
+A solve gives each device its room, its floor and its place. It runs once each second by default. A person can set the interval from 1s to 60s.
 
 ### 3.4.1 What a solve works with
 
-The engine creates the input of a solve in one step at its start, and nothing changes that input ([6.2 The rules](./06_LIVE_STATE.md#6.2%20The%20rules)). The input holds, for each device, the newest report of each receiver. One solve can hold reports of 0s, of 2s and of 5s from three receivers, and that is normal. No slow receiver slows the solve.
+At the start of a solve, the engine creates its input in one step, and nothing changes that input afterwards ([6.2 The rules](./06_LIVE_STATE.md#6.2%20The%20rules)). For each device, the input holds the newest report of each receiver. One solve can use three reports with the ages 0s, 2s and 5s from three receivers, and that is normal. So a slow receiver does not slow the solve.
 
-A report counts while it is at most 10s old. A receiver that sends its list more seldom has a longer limit, one that fits its own interval. The limit is a time and not a number of solves, so another solve interval changes nothing. The filter of a receiver's level takes each report one time.
+A solve uses a report while it is at most 10s old. A receiver that sends its list less often has a longer limit, which fits its own interval. The limit is a time and not a number of solves, so it does not depend on the solve interval. Several solves can use the same report, but the filter that smooths a receiver's level uses it only once.
 
-The longer limit is for a receiver with a regular list, such as one with Tasmota, which sends its list each 10s at the fastest. The engine measures the interval between the lists. The limit is one and a half times that interval, as a proposal, so it is 15s for a Tasmota receiver at its fastest. The test of the solver with receivers of different rates decides the factor. The screen names a receiver with a longer limit, because its devices show a move later.
+The longer limit is for a receiver that sends a regular list, such as a Tasmota receiver, which sends its list every 10s at the fastest. The engine measures the interval between the lists. The proposed limit is one and a half times that interval, so it is 15s for a Tasmota receiver at its fastest. A test of the solver with receivers of different intervals will decide the factor. The screen names a receiver with a longer limit, because it shows the moves of its devices later.
 
-A source with no regular interval keeps the 10s, so it cannot hold a room. A sensor that sends only on an event is such a source, and the screen names it.
+A source without a regular interval has the limit of 10s, so its last report cannot keep a device in a room for longer. A sensor that sends only when something happens is such a source, and the screen names it.
 
 ### 3.4.2 The steps
 
-1. **Smooth** each receiver's level over time, for each device.
+1. **Smooth** the level of each receiver over time, for each device.
 2. **Correct** each level by the offset of its receiver, and leave out each level below the receiver's lowest level.
-3. **Place** the device: from the calibration points that look like the present levels, and from the distances to the receivers where three or more of them have a place.
+3. **Place** the device. The engine uses the calibration points whose levels are similar to the present ones. When three or more receivers have a place, it also uses the distances to them.
 4. **Choose the floor** and the room, with the building elements and the floors between the device and each receiver.
-5. **Hold** the answer against single wrong solves, by a vote over a time.
+5. **Hold** the answer with a vote over a period, so that one wrong solve does not change it.
 
-Each answer has a confidence. A screen can show it as a percentage, or as the radius of a sphere in which the device is. The radius needs a method of its own, and that method is not designed yet.
+Each answer has a confidence. A screen can show it as a percentage, or as the radius of a sphere in which the device is. The radius needs its own method, and that method is not designed yet.
 
 ### 3.4.3 Counts and times
 
-A rule that counts solves changes its meaning with the solve interval. So each limit in the solver is a time, such as `for 15s`, unless the count itself is the point. Each such rule has a test at an interval of 1s and at one of 5s.
+A rule that counts solves changes its meaning when the solve interval changes. So each limit in the solver is a time, such as `for 15s`, unless the count itself matters. Each such rule has a test at an interval of 1s and at an interval of 5s.
 
 ### 3.4.4 Missing evidence
 
-No report is no weak report. A receiver serves many devices, so when it goes silent, a rule that mixes the two moves a whole home at once.
+A missing report is not a weak report. A receiver hears many devices. If a rule treated its silence as a weak signal, all of these devices would change their room at the moment when the receiver goes silent.
 
-- **A rule takes its evidence from a window, and never from one solve.** A solve with no report adds nothing to the window. It does not add a low value.
-- **When the best receiver goes silent,** the next one can be 25dB to 30dB weaker. The device did not move by that.
-- **The answer with the larger harm needs more evidence.** `The device is outside` stops the solve inside the house. So it needs a whole window, and one good report ends it.
+- **A rule takes its evidence from a period, and never from one solve.** A solve without a report adds nothing to the evidence. It does not add a low value.
+- **When the best receiver goes silent,** the next one can be 25dB to 30dB weaker. That does not mean that the device moved.
+- **An answer that can do more harm needs more evidence.** With the answer `The device is outside`, the engine no longer places the device in the house. So this answer needs evidence for the whole period, and one good report ends it.
 
 ### 3.4.5 Outside
 
-A device on the property and outside the house is heard by many receivers weakly and by none well. The strongest of these weak levels still names some room at the edge of the house. So the engine asks first whether the house hears the device well enough:
+When a device is on the property but outside the house, many receivers hear it weakly and no receiver hears it well. The strongest of these weak levels still points to some room at the edge of the house. So the engine first checks whether the house hears the device well enough:
 
-1. The calibration points show how strong the best receiver is at the worst indoor spots. That level is the limit of the house's own coverage. It comes from the home's own data and is no constant.
-2. A device whose best level stays below that limit for a whole window is outside.
-3. Where an outdoor receiver hears it, its area is the room. Where none does, the engine names no place in the house, because each such place would be wrong.
+1. The calibration points show how strong the best receiver is at the worst indoor places. That level is the limit of the house's own coverage. It comes from the data of this home and is not a constant.
+2. A device whose best level stays below that limit for the whole period is outside.
+3. If an outdoor receiver hears the device, the area of that receiver is the device's room. If no outdoor receiver hears it, the engine gives it no place, because any place in the house would be wrong.
 
-With too few calibration points, or with no outdoor floor, the rule does nothing.
+When the home has too few calibration points, or has no outdoor floor, the engine does not use this rule.
 
 ### 3.4.6 Floors
 
-- The floors between a device and a receiver decide the loss of the signal. Their number is the difference of two storey numbers. So two floors at one height, such as the garden and the ground floor, have one number.
-- Each place has a z, which counts from the surface of the ground floor. A person types the height of a receiver above its floor, and the engine computes the z from it. One default height for each floor fits no house exactly, and its error adds up from floor to floor. So the screen asks for the real one.
-- A solve that picks one floor and then favours it feeds its own error. So the solver keeps the second best floor too, and it changes when the evidence for the other one lasts.
+- The floors between a device and a receiver weaken the signal. Their number is the difference between the two storey numbers. So two floors at the same height, such as the garden and the ground floor, have the same storey number.
+- Each place has a z, which is measured from the surface of the ground floor. A person types the height of a receiver above its floor, and the engine computes the z from it. No default height fits every house, and its error grows from floor to floor. So the screen asks for the real height.
+- A solver that picks a floor and then prefers that floor makes its own error stronger. So the solver also keeps the second best floor, and it changes to that floor when the evidence for it lasts.
 
 ### 3.4.7 The answer names its reason
 
-For each device the engine keeps why it is in its room: the receivers, their levels, the method and the rule that held or changed the answer. A person asks for it, and a report on a wrong room holds it. The engine also keeps the inputs of the last minutes, because a person reports a wrong room after the device moved on.
+For each device, the engine keeps the reason for its room: the receivers, their levels, the method, and the rule that kept or changed the answer. A person can ask for this reason, and a support report about a wrong room contains it. The engine also keeps the input of the last minutes, because a person often notices a wrong room only after the device moved on.
 
 ### 3.4.8 What the receivers allow
 
 | The home has | The engine can say |
 |---|---|
-| One receiver with an area | Home or away. A room would be a promise that it cannot keep |
+| One receiver with an area | Home or away. One receiver is not enough for a room |
 | Receivers in two areas or more | The room of the receiver that hears the device best. This needs no floorplan and no scale |
-| Three receivers or more with a place on one floor | A place between them, and so a room with no receiver of its own |
+| Three receivers or more with a place on one floor | A place between them, and so also a room that has no receiver |
 
-A receiver with no area gives no room. The engine still names the devices that only such a receiver hears.
+A receiver without an area cannot give a room. The engine still lists the devices that only such a receiver hears.
 
 ### 3.4.9 What moves a device and what holds it
 
-- **A new room needs a lead that lasts.** The default is 40s, and a clear move needs half of that. Two rooms can be some dB apart, and a receiver with a printed antenna then changes the answer at random.
+- **The engine changes the room only when the new room leads for some time.** The default is 40s, and a clear move needs half of that. The signals of two rooms can differ by only a few dB, and without this rule the answer would then change at random.
 - **A device that nobody hears keeps its last room** until the away time is over. The engine never solves it again from old reports, because it would drift to another room or floor.
-- **A gap on the screen is another setting than the solve.** A room can stay on the screen through a gap, and that never changes the vote.
-- **A thing that nobody carries** can keep its room for up to 48 hours. Keys on a table do not leave because they are silent.
-- **Beside an open stairwell,** a receiver upstairs can hear a room below better than the receiver there. So the floor changes only when the loudest receiver of the other floor leads by 8dB for some seconds, and it goes back when that lead is below 4dB.
-- **A steel door** takes signal only while it is shut. Its sensor must say the same for some seconds before the loss changes, or a loose contact moves people between rooms.
-- **A receiver on an outside wall hears the street.** It has a lowest level of its own. The levels below it stay out of the solve and out of the count of people, and each list still shows them.
+- **A separate setting says how long a screen keeps showing a room after the reports stop.** That setting never changes the solver's vote.
+- **A thing that nobody carries** can keep its room for up to 48 hours. Keys on a table can be silent and still be there.
+- **Beside an open stairwell,** a receiver upstairs can hear a device in the room below better than the receiver in that room. So the floor changes only when the strongest level on the other floor leads by 8dB for some seconds. It changes back when that lead is below 4dB.
+- **A steel door** weakens the signal only while it is shut. Its sensor must report the same state for some seconds before the engine uses it. Otherwise a loose contact would move people between rooms.
+- **A receiver on an outside wall hears the street.** So it has its own lowest level. The solve and the count of people ignore the levels below it, and each list still shows them.
 
 ### 3.4.10 The health of a receiver
 
-Most wrong rooms come from a receiver that is silent or that has the wrong area, and not from the solver.
+The reason for most wrong rooms is a receiver that is silent or has the wrong area, and not the solver.
 
-- **A receiver is silent** when nothing came from it for 10 minutes.
-- **A receiver can be online and hear far less than usual.** The rooms near it are then wrong, and the check for silence does not find it. So the engine compares the count of its messages with its own usual count, while the other receivers are fine. A restart of the receiver often helps.
+- **A receiver is silent** when it sent nothing for 10 minutes.
+- **A receiver can be online and hear far less than usual.** The rooms near it are then wrong, and the check for silence does not find it. So the engine compares the number of its messages with the usual number for this receiver, while the other receivers are normal. A restart of the receiver often helps.
 - **A figure on the reliability of a receiver** says how often it agrees with the others. The solver does not use it.
-- A receiver that a person marked as lost or switched off starts no warning. After 3 days, an administrator sees one line about a receiver that is switched off and still works, because people forget it. Nothing turns it on by itself.
+- When a person marked a receiver as lost or as switched off, the engine gives no warning for it. If a receiver with the mark `switched off` still sends after 3 days, an administrator sees one line about it, because people forget to remove the mark. PadSpan HA never removes the mark by itself.
 
 ### 3.4.11 The count of people
 
 The engine counts people and never devices.
 
-- **A known person is a person entity of Home Assistant that is home.** Two such entities with one tracker are one person.
-- **A person who is home and has no room can be the one with a phone that nobody claimed.** So the engine takes the two as one person, and it does not count them twice.
-- **A room with a sensor for occupancy and nobody placed in it** raises the possible range, and not the count, unless nobody is known at all.
-- **A motion sensor that stays on for more than an hour is stuck,** and it does not count.
+- **A known person is a Home Assistant person entity with the state `home`.** Two such entities with the same tracker are one person.
+- **A person who is home but has no room can be the owner of a phone that nobody claimed.** So the engine counts this person and this phone as one person.
+- **An occupancy sensor can report a person in a room where the engine placed nobody.** That raises the highest possible count and not the count itself. Only when the engine knows no person at all does it raise the count.
+- **A motion sensor that stays on for more than an hour is stuck,** and the engine ignores it.
 
 ### 3.4.12 Where a person is
 
-A person can have several devices, such as a phone, a watch and a tag on the keys. The engine places each device. It then chooses one of them for the person, and it computes that choice again with each solve. No row holds it.
+A person can have several devices, such as a phone, a watch and a tag on the keys. The engine places each device. It then chooses one of them for the person, and it makes that choice again with each solve. The database does not store the choice.
 
-**The device that moved last gives the person's place.** A device that lies somewhere sends as often as one in a pocket, so neither the newest report nor the strongest signal says who has it. A device that changes its place does say it, because somebody moves it. [Home Assistant's own `person`](https://www.home-assistant.io/integrations/person/) takes the tracker with the newest update. That answers whether the person is at home, and not in which room.
+**The device that moved last gives the person's place.** A device on a table sends as often as a device in a pocket. So neither the newest report nor the strongest signal shows which device is with the person. A device that changes its place shows it, because somebody moves it. [Home Assistant's own `person`](https://www.home-assistant.io/integrations/person/) uses the tracker with the newest update. That answers whether the person is at home, and not in which room.
 
-1. **The candidates** are the person's devices that are at home and that the solver placed. A device that a person gave a place is none, because it is a beacon at that time.
-2. **A move** is a new room by the rules of [3.4.9](#3.4.9%20What%20moves%20a%20device%20and%20what%20holds%20it), an arrival at the house, or a new place in the same room that is farther away than the device's own error at rest. An answer that jumps between two rooms is no move. So a phone on a table between two rooms does not take the person back.
-3. **Devices at one place** are with the person together. The one with the smallest error gives the place.
-4. **The choice stays** until another device of the person moves. A person who sits for three hours with no move of any device stays where the last one stopped.
-5. **When the chosen device goes silent,** the next one takes its place only when it moves. Until then the person has the last room of the chosen device, and after the away time no room. The person is still at home while any of the devices is, because an empty battery looks the same as a departure, and a wrong `away` can switch an alarm on.
-6. **Each answer names its device and its reason,** such as `the watch, moved 2 minutes ago`. When no device of the person moved for a long time, the screen says for how long, and it lists where each other device lies.
+1. **The candidates** are the person's devices that are at home and that the solver placed. When a person gave a device a fixed place, it is not a candidate, because it then works as a beacon.
+2. **A move** is one of these: a new room by the rules of [3.4.9](#3.4.9%20What%20moves%20a%20device%20and%20what%20holds%20it), an arrival at the house, or a new place in the same room that is farther away than the device's own error at rest. An answer that jumps between two rooms is not a move. So a phone on a table between two rooms does not take the person's place back.
+3. **When several devices are at the same place,** the person carries all of them. The one with the smallest error gives the place.
+4. **The choice stays** until another device of the person moves. When a person sits for three hours and no device moves, the person stays where the last device stopped.
+5. **When the chosen device goes silent,** another device replaces it only when that device moves. Until then the person keeps the last room of the chosen device. After the away time, the person has no room. The person counts as at home while any of their devices is at home. An empty battery looks the same as a departure, and a wrong `away` can arm an alarm.
+6. **Each answer names its device and its reason,** such as `the watch, moved 2 minutes ago`. When none of the person's devices moved for a long time, the screen says for how long, and it lists the place of every other device.
 
-- **What the engine cannot know:** a person who walks with no device stays at the last one, and a child who takes the phone takes the person along. The screen shows the device, so somebody sees why.
-- **The past has the same rule.** The start of a row in `history_room_span` is a move. So the rooms of a person in the last week are a query of that table over the person's devices.
-- **After a restart** the engine reads the last move of each device from the history, so a phone on a table does not win by being heard first.
-- **One device has one person.** A device that two persons share, such as a car key, says of neither where they are.
-- **The limits of a move are measured, and not chosen.** The recorded walks give them, with one device that lies still and one in a pocket.
+- **What the engine cannot know:** when a person walks away without a device, the engine still shows them at their last device. When a child takes the phone, the engine shows its owner where the child is. The screen names the device, so a person can see the reason.
+- **The same rule holds for the past.** The start of a row in `history_room_span` is a move. So a query of that table over the person's devices gives the rooms of the last week.
+- **After a restart,** the engine reads the last move of each device from the history. Otherwise a phone on a table could win because a receiver heard it first.
+- **A device belongs to one person.** When two people share a device, such as a car key, it cannot say where either of them is.
+- **The limits that define a move come from measurements.** They come from recorded walks, with one device that lies still and one device in a pocket.
 
 ## 3.5 Calibration
 
@@ -218,25 +218,25 @@ A person can have several devices, such as a phone, a watch and a tag on the key
 
 A calibration point is a known place with the levels that each receiver heard there. It comes from a person who stands at a place, from a device with a fixed place, or from a robovac that stands still.
 
-- A point needs at least two receivers, and enough samples from each one. A point with one receiver fits many places, and it pulls other devices to its own.
-- The engine keeps the count and the spread of the samples, so a poor point counts less.
-- An automatic point references the device from which the engine created it. When a person clears the device's fixed place, the engine can delete exactly these points. These points are off in a new install, because nothing proves that the device still lies at its place.
-- **Each sender has a strength of its own.** One level of a strong tag and of a weak tag means two distances.
-- **Many points at one spot count as one look at that spot.** A beacon that lay there for a day would outweigh the rest of the home.
-- **After a receiver moves, the points near it are wrong.** So the engine compares two measurements of one spot from different days. Where a receiver's level steps at a date and the levels of the others do not, that receiver changed at that date, and the engine names the points from before it. A new place on the floorplan proves no such change, because a person often only corrects the drawing. It looks at the receivers first and at the points second, because a moved receiver makes good points look bad.
-- **A receiver in the wrong room shows in the points.** When most of the spots that it hears best lie in one other room, the engine asks. It never changes the area itself. A room with no points cannot be told from the next one, so the engine asks only when the receiver's own room has some.
-- **A device that moves gets no fixed place,** also when a person ticks it. A phone with a key and a followed tag are such devices.
-- **The engine never creates a point again that a person deleted.** This holds for a later rule, for a new choice for the points of a robovac, and for the undo of another act. Only the undo of that delete creates it again.
+- A point needs at least two receivers, and enough samples from each one. A point with only one receiver fits many places, and it pulls other devices to its own place.
+- The engine keeps the count and the spread of the samples, so a poor point has less weight.
+- An automatic point references the device from which the engine created it. When a person clears the device's fixed place, the engine can delete exactly these points. A new install creates no such points, because nothing proves that the device is still at its place.
+- **Each sender has its own strength.** The same level from a strong tag and from a weak tag means two different distances.
+- **Many points at the same spot count as one measurement of that spot.** Otherwise a beacon that lay there for a day would outweigh the rest of the home.
+- **After a receiver moves, the points near it are wrong.** So the engine compares measurements of the same spot from different days. When the level of one receiver jumps at a date and the levels of the others do not, that receiver changed at that date. The engine then lists the points from before that date. A new place on the floorplan does not prove such a change, because a person often only corrects the drawing. The engine checks the receivers first and the points second, because a moved receiver makes good points look bad.
+- **The points can show that a receiver is in the wrong room.** When most of the spots that a receiver hears best are in one other room, the engine asks a person. It never changes the area by itself. The engine asks only when the receiver's own room has some points, because it cannot separate a room without points from the next one.
+- **A device that moves gets no fixed place,** even when a person selects it for one. A phone with a key and a followed tag are such devices.
+- **When a person deletes a point, the engine never creates it again.** This holds for a later rule, for a new choice about the points of a robovac, and for the undo of another act. Only the undo of that delete creates the point again.
 
-### 3.5.2 A test holds out whole places
+### 3.5.2 A test leaves out whole places
 
-Two measurements from one spot are nearly the same. A test that leaves out single ones then finds their twins, and it looks almost perfect. So a test leaves out a whole spot, a whole visit or a whole walk. The score stands beside a simple one: the room of the strongest receiver.
+Two measurements at one spot are nearly the same. When a test leaves out only single measurements, a nearly equal one stays in, and the result looks almost perfect. So a test leaves out a whole spot, a whole visit or a whole walk. The screen shows the score beside the score of a simple method, which always takes the room of the strongest receiver.
 
-A learned model replaces the one before it only when its score on the places that it did not see is better. A home with too few points keeps what it had. The screen shows this one score, and never a kinder one beside it.
+A new learned model replaces the old one only when its score is better at the places that it did not learn from. A home with too few points keeps its present model. The screen shows only this score, and never another one that looks better.
 
 ### 3.5.3 Building elements
 
-A building element, such as a built wall or a door, has a loss in dB. The usual published value of a wall is too high here, because the signal also goes round the wall through doors. So the defaults are lower. Metal lath under old plaster is the case in the other direction: it blocks as metal does.
+A building element, such as a built wall or a door, has a loss in dB. The usual published values for walls are too high here, because the signal also goes around the wall through doors. So the defaults are lower. Metal lath under old plaster is the opposite case, because it blocks the signal like a metal sheet.
 
 A floor has a loss too. It starts at 10dB, and the engine learns the value for each pair of floors. It does not learn the loss of a wall.
 
@@ -244,128 +244,128 @@ A floor has a loss too. It starts at 10dB, and the engine learns the value for e
 
 A robovac knows its own place, so each standstill gives a known place with a measured signal.
 
-- **The tag can fall off.** It is then still heard, and each later report is wrong. Nobody is asked, because nobody answers. The engine sees it: the levels stay as they are while the robovac goes on. It leaves out what came after the last standstill that is proven, and it keeps the ones before.
-- **A margin in dB alone proves no change,** because each home has its own spread. The rule compares with the spread that the engine measured at that spot, on three receivers or more.
-- **A robovac that moved in its standstill** gives no point.
-- **A person chooses how much these points count.** They never change a point of a person, and a person can delete all points of one outing together.
-- **One stop in four goes to a spot that nothing learns from.** Only these spots give an honest score.
-- **A correction that the engine learned for a room** ends at once when a receiver, a building element or the radio model changes.
-- **One sign that a receiver stands wrong is no proof,** because a wall that is not drawn gives the same sign. So the engine names a receiver only when two of three independent checks agree, or one is very strong.
+- **The tag can fall off.** The receivers then still hear it, and every later report is wrong. The engine cannot rely on a person to notice it. It finds the fall by itself, because the levels stay the same while the robovac moves on. It keeps the standstills up to the last one that is proven, and it leaves out all later ones.
+- **A fixed margin in dB does not prove a change,** because the spread of the levels is different in each home. The engine compares the change with the spread that it measured at that spot, on three receivers or more.
+- **When the robovac moved during a standstill,** that standstill gives no point.
+- **A person chooses the weight of these points.** They never change a point that a person measured, and a person can delete all points of one outing together.
+- **The engine learns nothing from one stop in four.** Only the spots of these stops give an honest score.
+- **When the engine learned a correction for a room,** that correction ends at once when a receiver, a building element or the radio model changes.
+- **One sign that a receiver has the wrong place is not a proof,** because a wall that nobody drew gives the same sign. So the engine names a receiver only when two of three independent checks agree, or when one of them is very strong.
 
 ### 3.5.5 The daily check
 
-One time each day, the engine compares its answers with things whose place is known: the tag on a robovac at its dock and at its standstills, and the calibration spots, each one left out of its own test. An administrator sees how often the floor and the room were right, and at most one thing to do. The check moves nothing.
+Once each day, the engine compares its answers with things whose place is known: the tag on a robovac at its dock and at its standstills, and the calibration spots, where each spot is left out of its own test. An administrator sees how often the floor and the room were right, and one thing to do at most. The check changes no place.
 
-The engine also learns from rooms of which it is sure. Such learning can learn an error. So it stops in a room where the daily check finds it often wrong, and it starts again when the two agree.
+The engine also learns from its own answers when it is sure of the room. Such learning can make an error stronger. So the engine stops it for a room in which the daily check often finds a wrong answer. It starts again when the answers for that room are right again.
 
 ## 3.6 Captures
 
-A capture records what the solver took in, beside what it gave, so that a change of the solver can be scored on a real walk.
+A capture records the input and the output of the solver. So a change to the solver can be scored later with the data of a real walk.
 
-- **The input is the levels before the smoothing.** The smoothed level is an output, and no replay can make it from itself.
-- **The state of the filters at the start** belongs to the recording. Without it, the first solves of a replay are noise.
-- **A device with a fixed place** has that place as its answer. A score reads the solver's own answer.
+- **The input is the levels before the smoothing.** The smoothed level is an output, and a replay must compute it again.
+- **The state of the filters at the start** is part of the recording. Without it, the first solves of a replay are noise.
+- **For a device with a fixed place, the engine shows that place.** A score uses the answer that the solver computed, and not the fixed place.
 - **The recording starts after the first solve,** and it says how many solves it holds.
-- **A mark of a room comes late at the door,** so a score leaves out the first seconds after a mark.
+- **A person marks a new room a little after they walked through its door.** So a score leaves out the first seconds around each mark.
 - A capture stops by itself after its time or its size.
 
 ## 3.7 Jobs
 
-A model fit, a test of the calibration and the geometry of an import take seconds or minutes. Each one runs in a child process with a lower priority. It reports its progress on a topic, a person can cancel it, and it writes its result in one step at its end. The engine's stop ends each job.
+A model fit, a test of the calibration and the geometry of an import take seconds or minutes. Each one runs in a child process with a lower priority. It reports its progress on a topic, a person can cancel it, and it writes its result in one step at its end. When the engine stops, it ends each job.
 
 ## 3.8 The load on the machine
 
 - The engine runs at a lower priority than Home Assistant.
-- It reads its own memory each 10s. Above a limit it drops the unidentified devices that it heard longest ago.
-- The setting `CPU Mode` with the value `Dedicated core` binds the engine to one core, where the platform allows it. With the two other values the engine runs on each core.
-- An SD card wears out by writes. A whole history of 5MB that is written each 15s is up to 30GB each day. So the engine adds rows in batches, and it never writes a whole history again ([4.7 How much the engine writes](./04_DATABASE.md#4.7%20How%20much%20the%20engine%20writes)).
+- It checks its own memory use every 10s. Above a limit, it removes the unidentified devices that it has not heard for the longest time.
+- The setting `CPU Mode` with the value `Dedicated core` binds the engine to one core, where the platform allows it. With the two other values, the engine can use every core.
+- Writes wear out an SD card. If the engine wrote a whole history of 5MB every 15s, that would be up to 30GB each day. So the engine adds rows in batches, and it never rewrites the whole history ([4.7 How much the engine writes](./04_DATABASE.md#4.7%20How%20much%20the%20engine%20writes)).
 
 ## 3.9 The house
 
 ### 3.9.1 Floors and rooms
 
-- **A room is an area of Home Assistant,** and a floor is one of its floors. A home with one floor often has none there, and that is normal. The engine follows a rename and a move by the id of the area.
-- **An area can have no floor also in a home with several floors.** Its room then has no floor, and each floorplan offers it. It takes part in no rule that compares floors. A person who draws the room gives it a floor.
-- **A room with a deleted area** is retired and keeps its outline. The screen lists it, and a person reactivates it, gives its outline to another room, or deletes it.
-- **The bridge compares the areas at each start,** because a rename can happen while PadSpan does not run. A list that follows events alone misses it.
-- **An equal name never merges two rooms.** Only a person merges them.
-- **A room that moves to another floor keeps its outline,** with its subzones and the things inside it. The image of the old floorplan stays on its floor. Where a person gives it the floor in PadSpan, the bridge writes that into Home Assistant first, so the two never differ.
-- **An equal id is no proof either.** Home Assistant builds the id of an area from its name. So a new area with the name of a deleted one has its id, and it can be another place. The engine creates a new room, and the screen offers the retired one.
-- **The order of the floors decides the loss of the signal between them.** Home Assistant can give a floor a level. Where it has none, the engine guesses from the name, and the screen asks for the level.
-- **A room can have a bottom and a top of its own,** such as a tall hall or a sunken room. They do not change those of its floor. A gallery inside a hall is a floor of its own with its own bottom.
-- **An outdoor room is one by its kind of space,** and not by the name of its floor. A list of names holds one language.
+- **A room represents a Home Assistant area,** and a floor represents a Home Assistant floor. A home with one storey often has no floor in Home Assistant, and that is normal. The engine follows a new name and a move by the id of the area.
+- **An area can have no floor, even in a home with several floors.** Its room then has no floor, and a person can draw it on any floorplan. No rule that compares floors uses it. When a person draws the room, it gets the floor of that floorplan.
+- **When an area is deleted in Home Assistant,** its room is retired and keeps its outline. The screen lists it. A person then reactivates it, gives its outline to another room, or deletes it.
+- **The bridge compares the areas at each start,** because an area can get a new name while PadSpan does not run, and no event then reports it.
+- **The engine never merges two rooms because they have the same name.** Only a person merges them.
+- **A room that moves to another floor keeps its outline,** with its subzones and the things inside it. The image of the old floorplan stays on its floor. When a person changes the floor in PadSpan, the bridge writes the change into Home Assistant first, so the two never differ.
+- **The same id does not prove that two areas are the same place.** Home Assistant builds the id of an area from its name. So a new area with the name of a deleted one gets the same id, and it can be a different place. The engine creates a new room, and the screen offers the retired one.
+- **The order of the floors decides the loss of the signal between them.** Home Assistant can give a floor a level. When it has none, the engine guesses the order from the name, and the screen asks for the level.
+- **A room can have its own bottom and top,** such as a tall hall or a sunken room. They do not change those of its floor. A gallery inside a hall is a separate floor with its own bottom.
+- **The engine reads from the type of the space whether a room is outdoors,** and not from the name of its floor. A list of floor names would work in only one language.
 
 ### 3.9.2 The starter house
 
-A home with no floorplan gets one box for each area when a person asks for it. People and devices show in the boxes at once. Each box stays marked as a box. So the setup still asks for the drawing, and a real outline takes its place. A box that a person changed is theirs, and nothing replaces it.
+When a home has no floorplan, a person can ask for a starter house. It has one box for each area, and people and devices appear in the boxes at once. Each box stays marked as a box, so the setup still asks for the drawing, and a real outline then replaces the box. When a person changed a box, the engine never replaces it.
 
 ### 3.9.3 A floorplan
 
-- **An image can be stretched.** One known length gives the scale, and a second one across it proves that both directions agree. Where they do not, each direction has a scale of its own.
-- **The house in meters is the truth.** An image is a help for drawing. After the delete of a floorplan that was measured, its rooms and its calibration points stay ([4.3 Places](./04_DATABASE.md#4.3%20Places)).
-- **The place of a thing says which floorplans it is on, and no row does.** So a person can drag a thing to another floorplan or to another floor, and nothing is ever off the map because of the image on which somebody first placed it.
-- **When a floorplan gets another place, size, rotation or shear, a person chooses what moves:** the image alone, or the image with the things on it. The save lists the things, with the calibration points apart ([4.3 Places](./04_DATABASE.md#4.3%20Places)).
-- **A line-up by an AI moves an image alone.** Each thing on the image keeps its place.
+- **An image can be stretched.** One known length gives the scale. A second length at a right angle to it shows whether both directions have the same scale. If they do not, each direction gets its own scale.
+- **The house in meters is what counts.** An image only helps to draw it. When a person deletes a floorplan that was measured, its rooms and its calibration points stay ([4.3 Places](./04_DATABASE.md#4.3%20Places)).
+- **The place of a thing decides which floorplans show it.** The database stores no link from a thing to a floorplan. So a person can drag a thing to another floorplan or to another floor.
+- **When a person changes the place, the size, the rotation or the shear of a floorplan, they choose what moves:** only the image, or the image with the things on it. Before the save, the screen lists the things, and it lists the calibration points separately ([4.3 Places](./04_DATABASE.md#4.3%20Places)).
+- **When an AI lines up an image, only the image moves.** Each thing on the image keeps its place.
 - The engine refuses a line-up that puts more than half of the floorplan's calibration points outside the map.
 
 ### 3.9.4 A file from another program
 
-- **A file can have no unit, or the wrong one.** An Easy Floorplan file has none, and the header of a DXF file can say meters while the drawing is in feet. So the engine compares the size with a plausible house, and it asks before it draws.
-- **A DXF file of a room scan is read by its layers.** The walls have a layer of their own that holds most of the lines. A reader of all lines would take the dimensions and the furniture for walls. In an architect's sheet, the wall layer is a small part, and the file is read as any other drawing.
-- **A room in a file is an outline, and never a new room.** A person gives each outline to an area.
+- **A file can have no unit, or the wrong one.** An Easy Floorplan file has none, and the header of a DXF file can say meters while the drawing is in feet. So the engine checks whether the size is plausible for a house, and it asks before it draws.
+- **The engine reads a DXF file of a room scan by its layers.** The walls have their own layer, which holds most of the lines. A program that reads all lines would take the dimension lines and the furniture for walls. In an architect's drawing, the wall layer is only a small part, and the engine reads the file like any other drawing.
+- **A room in a file is only an outline, and it never creates a room.** A person assigns each outline to an area.
 - **Two rooms can fit a scan equally well.** The engine then asks which one it is.
-- What the engine does not use is on a list that the person sees.
+- The person sees a list of everything in the file that the engine does not use.
 
 ### 3.9.5 The map of a robovac
 
-The engine knows one kind of robovac, with the words and the units of Valetudo, the open software for robovacs. The bridge's driver for each maker turns its own words into these ([9.5.6 Robovacs](./09_BRIDGE.md#9.5.6%20Robovacs)). A map is in cm, with its origin at the top left corner and y down. It has layers of the types `floor`, `wall` and `segment`, and points, lines and areas such as the dock or a carpet.
+The engine has one model for all robovacs, with the words and the units of Valetudo, the open software for robovacs. For each maker, a driver in the bridge translates the maker's data into this model ([9.5.6 Robovacs](./09_BRIDGE.md#9.5.6%20Robovacs)). A map is in cm, with its origin at the top left corner and y down. It has layers of the types `floor`, `wall` and `segment`, and points, lines and areas such as the dock or a carpet.
 
-- **A line-up is three numbers:** the place of the map's origin in the house, and a turn. The robovac's laser measures real lengths, so a map has no scale of its own.
-- **What the robovac recorded stays on its map.** These are the ways, the standstills, its Wi-Fi reports and the survey spots. The engine computes their places in the house through the line-up. So a new line-up is one updated row, and it is right for the earlier outings too.
-- **Two results are in the meters of the house,** and the engine computes them again at each new line-up: the robovac's calibration points, and the part of the floor that it can reach, which is in memory alone. A point that references no standstill moves by the change between the two line-ups.
-- **The undo of a line-up** gives the map the line-up from before it, by the history, and the engine computes the two results again. Where no earlier line-up exists, the map has no place in the house, and no reader counts what is on it.
-- **A survey spot never moves on its map.** The scores need places that the calibration never saw. In the frame of the house, a better line-up could bring a calibration point into such a spot.
-- **A map follows the rooms above it.** Where each of them moves by the same change, the map moves with them. Where only some of them move, the engine fits the map again, and a person looks at it.
-- **A segment is no room.** A person can split a room into two segments, or a segment can hold two rooms. So the engine keeps the reference from a segment to its room apart from both, with what assigned it. A new match never replaces the word of a person.
-- **After a split or a merge, or on a new map, a segment is another segment,** also when it has the number of the old one. A preset that references the old one is out of date, and a person corrects it.
-- **Only a map that the robovac saved is lined up.** The robovac draws a map that it did not save again at each run, and that map can lie turned. The robovac saves a map when it gets back to its dock by itself.
-- **The engine lines a map up by itself only when it is sure:** the fit is good, nearly all of the robovac's floor lies inside the rooms, and no other floor fits nearly as well. In each other case a person looks and says yes.
+- **A line-up says where a map is in the house.** It has three numbers: the x and the y of the map's origin, and the rotation. The robovac's laser measures real lengths, so a map needs no scale.
+- **What the robovac recorded stays on its map.** This is its path, its standstills, its Wi-Fi reports and the survey spots. The engine computes their places in the house through the line-up. So a new line-up updates only one row, and it also corrects the earlier outings.
+- **Two results are stored in the meters of the house,** and the engine computes them again after each new line-up: the robovac's calibration points, and the part of the floor that it can reach, which is only in memory. A point that references no standstill moves by the difference between the two line-ups.
+- **When a person undoes a line-up,** the map gets its earlier line-up back from the history, and the engine computes the two results again. If there is no earlier line-up, the map has no place in the house, and the engine uses nothing on that map until it has one.
+- **A survey spot never moves on its map.** The scores need places that the calibration never used. If the spots were stored in the house, a better line-up could move a calibration point into such a spot.
+- **A map moves with the rooms that it covers.** When all of these rooms move by the same amount, the map moves with them. When only some of them move, the engine computes the line-up again, and a person checks it.
+- **A segment is not a room.** A person can split a room into two segments, and a segment can cover two rooms. So the engine stores the link from a segment to a room separately, with the source of the link. An automatic match never replaces a link that a person set.
+- **After a split, a merge or a new map, the same number can name a different segment.** A preset that references the old segment is then out of date, and a person corrects it.
+- **The engine lines up only a map that the robovac saved.** The robovac draws an unsaved map again in each run, and that map can have another rotation. The robovac saves a map when it returns to its dock by itself.
+- **The engine lines up a map by itself only when it is sure:** the fit is good, nearly all of the robovac's floor is inside the rooms, and no other floor fits nearly as well. In every other case, a person checks the line-up and accepts it.
 
 ### 3.9.6 What a robovac's map says about furniture and floors
 
-- A shape counts as furniture only when two maps after different cleans show it. A chair can stand out for one day.
-- A carpet below 0.3m² is a speck of the sensor. A carpet is a fitted one only when it covers 85% of its room.
-- A robovac that names one floor type for each room often gives only its default, and the screen says so.
+- A shape counts as furniture only when two maps from different cleans show it. A chair can be in an unusual place for one day.
+- A carpet smaller than 0.3m² is an error of the sensor. A carpet counts as wall-to-wall only when it covers 85% of its room.
+- When a robovac names one floor type for each room, it often gives only its default, and the screen says so.
 - A robovac measures a doorway narrower than it is, so the viewer draws it at least as wide as a door.
-- **A floor type that a person chose never changes by a machine's reading.**
+- **When a person chose a floor type, a robovac's data never changes it.**
 
 ### 3.9.7 A proposal that waits for a person
 
-A line-up, an outline from an AI and a set of doors from a file are proposals. A person looks at them, and minutes or days can pass.
+A line-up, an outline from an AI and a set of doors from a file are proposals. A person checks them, sometimes minutes or days later.
 
-- **The house can change in the meantime.** So a proposal holds what it was computed from, and a save stops when that changed.
-- **A door that exists already is offered as a correction,** and never as a second door.
-- **An outline that leaves half of a room's calibration points outside is not chosen in advance.** The person sees the count for each room.
-- **The undo of a whole session leaves later changes alone** ([4.5.2 The history of the configuration](./04_DATABASE.md#4.5.2%20The%20history%20of%20the%20configuration)).
+- **The house can change in the meantime.** So a proposal records the data from which it was computed, and the engine refuses to save it when that data changed.
+- **When a proposed door already exists, the screen offers a correction,** and never a second door.
+- **When an outline leaves half of a room's calibration points outside, the screen does not select it in advance.** The person sees the count for each room.
+- **The undo of a whole session does not change later work** ([4.5.2 The history of the configuration](./04_DATABASE.md#4.5.2%20The%20history%20of%20the%20configuration)).
 
 ## 3.10 Guests
 
 A person can lend a tag to a guest for a stay.
 
-- **The guest's name belongs to the stay, and not to the tag.** The entity of the tag stays the same from guest to guest, so an automation goes on.
-- **A guest who passes a doorway was not in the room.** The notification for a room that is off limits needs half a minute in it.
-- **While the stay runs, the tag's own notification rule is quiet,** and the stay sends its own.
-- **A person forgets to end a stay.** It ends by itself after a week in which nobody heard the tag.
-- **The stay owns each time in a room.** The engine writes it when it happens, beside the history. The report is a query of these rows: the first arrival, the last departure, each time out and back, and the time in each room. So it stays right when the engine deletes old history, and when a person deletes the tag.
-- The name of a guest is in no report on use and in no backup of PadSpan. An administrator alone sees it on a map while `Enhanced security` is on.
-- **A beacon does not warn the one who carries it,** and tracking a person without their consent is against the law in many countries. So the screen asks the person to tell their guest.
-- An AirTag is no guest tag. The guest's phone warns of it, and it plays a sound away from its owner.
+- **The guest's name belongs to the stay, and not to the tag.** The tag's entity stays the same for every guest, so an automation continues to work.
+- **A guest who only passes a doorway was not in the room.** So the engine sends the notification for a forbidden room only after the guest was in it for half a minute.
+- **While the stay runs, the tag's own notification rule is off,** and the stay sends its own notifications.
+- **People forget to end a stay.** So it ends by itself when nobody heard the tag for a week.
+- **The stay keeps its own record of the time in each room.** The engine writes this record during the stay, in addition to the history. The summary of the stay is a query of these rows: the first arrival, the last departure, each absence, and the time in each room. So the summary stays right when the engine deletes old history, and when a person deletes the tag.
+- The name of a guest is never in a usage report or in PadSpan's own backup. While `Enhanced security` is on, only an administrator sees the name on a map.
+- **A beacon does not warn the person who carries it,** and in many countries it is illegal to track a person without their consent. So the screen asks the person to tell their guest.
+- An AirTag cannot be a guest tag. The guest's phone warns about it, and it plays a sound when it is away from its owner.
 
 ## 3.11 The record of each device nearby
 
-A home can record which devices its receivers heard, so that a person can search it after a break-in. It records neighbors and people who pass by too.
+A home can record which devices its receivers heard, so that a person can search the record after a break-in. It also records neighbors and people who pass by.
 
 - It is off until an administrator turns it on and confirms it.
-- **Its time limit also works after it is off,** and one button deletes all of it.
-- A search that reaches back before the start of the recording says so.
-- Most phones change their address, and an address can be faked. So a result is a lead and no proof.
+- **The time limit of the record still holds after the recording is turned off,** and one button deletes the whole record.
+- A search that goes back before the start of the recording says so.
+- Most phones change their address, and an address can be faked. So a result is a lead and not a proof.

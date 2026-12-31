@@ -77,9 +77,11 @@
 --       segment      an area of a robovac's map that the robovac cleans as one
 --       group        several lights that work as one light, as in Home Assistant
 --       scene        the states of lights and fans that a person saved under one name (`house_scene`)
---       preset       other things that a person saved under one name: rooms to clean (`robovac_preset`), or how the
---                    viewer looks (`viewer_preset`). Valetudo's word `preset`, for a setting such as the fan speed, stands
---                    nowhere here. The `preset_mode` of a fan is Home Assistant's own word
+--       view         where the camera of the viewer is, and which floors it shows. A person can save one under a name
+--                    (`viewer_saved_view`)
+--       preset       other things that a person saved under one name: rooms to clean (`robovac_preset`), or the look that
+--                    the viewer has on every screen (`viewer_preset`). Valetudo's word `preset`, for a setting such as the
+--                    fan speed, stands nowhere here. The `preset_mode` of a fan is Home Assistant's own word
 --       automation   an action that an event starts. A `presence_automation` is PadSpan's own, and it is not in Home
 --                    Assistant's list of automations
 --       wall control a dimmer or a switch on the wall that feeds smart bulbs
@@ -186,8 +188,9 @@
 --     These tables have a z that moves with its floor:
 --       room building_element subzone device receiver entity entity_light_strip_point furniture_piece calibration_point
 --       accuracy_finding_answer robovac_map_placement
---     And these keep the z of their time, because they say what was true then:
---       history_device_location capture_device_location capture_statement
+--     And these keep their z. The first three say what was true at their time. The last one holds the point at which a
+--     camera looks, and no thing is there:
+--       history_device_location capture_device_location capture_statement viewer_saved_view
 --     The floor of a thing says to which storey a thing belongs, and so with which storey the viewer draws it and how many
 --     floors a signal crosses. It is no second form of the z: a lamp under a gallery hangs higher than the gallery's surface
 --     and belongs to the hall.
@@ -404,7 +407,8 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --     light_group_bedtime_weekday light_wled_group light_wled relay_build relay_build_part subzone subzone_corner
 --     presence_automation identifier_ingest_rule furniture_piece viewer_recipe viewer_recipe_color
 --     viewer_director_subject
---     viewer_director_subject_room viewer_director_alarm viewer_preset robovac_map_placement
+--     viewer_director_subject_room viewer_director_alarm viewer_saved_view viewer_preset
+--     robovac_map_placement
 --     robovac_preset robovac_preset_room accuracy_finding_answer
 --
 --   recorded with an act: the engine creates and updates these rows by itself too, and that is no change of the
@@ -4282,8 +4286,47 @@ CREATE TABLE viewer_director_alarm (
     updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
--- A set of choices for the viewer that a person saved under a name, and can choose again. To apply a preset is to give the
--- settings of the viewer its values.
+-- A view of the house that a person saved under a name: where the camera of the viewer is, and which floors it shows. When a
+-- person chooses the view, only the screen in front of them changes. Each browser remembers which view is its home view.
+CREATE TABLE viewer_saved_view (
+    -- The key of the row.
+    id                      INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- The name of the view. The client proposes the name of the room at which the camera looks.
+    name                    TEXT NOT NULL CONSTRAINT viewer_saved_view_name_limit CHECK (length(name) BETWEEN 1 AND 60),
+    -- The position of the view in the list.
+    list_position           INTEGER NOT NULL,
+    -- ---- the camera
+    -- 'orthographic': parallel lines stay parallel, as on a plan. 'perspective': what is farther away is smaller.
+    projection              TEXT NOT NULL CONSTRAINT viewer_saved_view_projection_words CHECK (projection IN ('orthographic', 'perspective')),
+    -- The point in the house at which the camera looks: its x, its y and its z. It is in the middle of the picture.
+    camera_target_x_m       REAL NOT NULL,
+    -- Its y.
+    camera_target_y_m       REAL NOT NULL,
+    -- Its z.
+    camera_target_z_m       REAL NOT NULL CONSTRAINT viewer_saved_view_camera_target_z_m_limit CHECK (camera_target_z_m BETWEEN -100 AND 600),
+    -- The direction in which the camera looks, as seen from above. At 0, the house's y goes down the screen.
+    camera_rotation_degrees REAL NOT NULL,
+    -- How steeply the camera looks down: 90 is the plan from straight above, and 0 is a look from the side.
+    camera_tilt_degrees     REAL NOT NULL CONSTRAINT viewer_saved_view_camera_tilt_degrees_limit CHECK (camera_tilt_degrees BETWEEN 0 AND 90),
+    -- The length that fits into the shorter side of the picture, measured at the point at which the camera looks. It has the
+    -- same meaning in both projections. In a perspective, it gives the distance of the camera from that point.
+    visible_length_m        REAL NOT NULL CONSTRAINT viewer_saved_view_visible_length_m_limit CHECK (visible_length_m > 0),
+    -- ---- the floors
+    -- The one floor that the view shows. NULL: it shows every floor.
+    floor_id                INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
+    -- How far the viewer lifts each floor above the one below it, so that both are free to see. At 0, the floors are where
+    -- they are in the house.
+    floor_gap_m             REAL NOT NULL CONSTRAINT viewer_saved_view_floor_gap_m_limit CHECK (floor_gap_m BETWEEN 0 AND 50),
+    -- How far the viewer moves each floor to the side of the one below it, along the house's x.
+    floor_shift_m           REAL NOT NULL CONSTRAINT viewer_saved_view_floor_shift_m_limit CHECK (floor_shift_m BETWEEN -100 AND 100),
+    created_ms              INTEGER NOT NULL,
+    created_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms              INTEGER NOT NULL,
+    updated_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+) STRICT;
+
+-- A look for the viewer that a person saved under a name, and can choose again. When a person applies a preset, the engine
+-- copies its values into the settings of the viewer, and every screen then has that look.
 CREATE TABLE viewer_preset (
     -- The key of the row.
     id                      INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -4319,32 +4362,13 @@ CREATE TABLE viewer_preset (
     glow_edge_smoothness    REAL NOT NULL CONSTRAINT viewer_preset_glow_edge_smoothness_limit CHECK (glow_edge_smoothness BETWEEN -1 AND 1),
     -- How faint the glow is. At 1 a person almost does not see it.
     glow_faintness_fraction REAL NOT NULL CONSTRAINT viewer_preset_glow_faintness_fraction_limit CHECK (glow_faintness_fraction BETWEEN 0 AND 1),
-    -- ---- the view: how the camera stands, and how the floors stand apart. NULL in each: the person saved the preset with
-    -- ---- no view, and it moves no camera.
-    -- 'orthographic': parallel lines stay parallel, as on a plan. 'perspective': what is farther away is smaller.
-    projection              TEXT CONSTRAINT viewer_preset_projection_words CHECK (projection IN ('orthographic', 'perspective')),
-    -- The direction in which the camera looks, as seen from above. At 0, the house's y goes down the screen.
-    camera_rotation_degrees REAL,
-    -- How steeply the camera looks down: 90 is the plan from straight above, and 0 is a look from the side.
-    camera_tilt_degrees     REAL CONSTRAINT viewer_preset_camera_tilt_degrees_limit CHECK (camera_tilt_degrees BETWEEN 0 AND 90),
-    -- How large the house is on the screen. At 1, all that the preset shows fits exactly.
-    zoom                    REAL CONSTRAINT viewer_preset_zoom_limit CHECK (zoom > 0),
-    -- How far the viewer lifts each floor above the one below it, so that both are free to see. At 0, the floors stand as in
-    -- the house.
-    floor_gap_m             REAL CONSTRAINT viewer_preset_floor_gap_m_limit CHECK (floor_gap_m BETWEEN 0 AND 50),
-    -- How far the viewer moves each floor to the side of the one below it, along the house's x.
-    floor_shift_m           REAL CONSTRAINT viewer_preset_floor_shift_m_limit CHECK (floor_shift_m BETWEEN -100 AND 100),
-    -- The one floor that the preset shows. NULL: it shows each floor, or it has no view.
-    floor_id                INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
+    -- ---- the view
+    -- The view that the screen in front of the person takes too. NULL: the preset moves no camera.
+    viewer_saved_view_id    INTEGER REFERENCES viewer_saved_view (id) ON DELETE SET NULL,
     created_ms              INTEGER NOT NULL,
     created_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms              INTEGER NOT NULL,
-    updated_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A preset holds the whole view, or none of it. Only a preset with a view can show one floor alone.
-    CONSTRAINT viewer_preset_view_complete
-        CHECK ((camera_rotation_degrees IS NULL) = (projection IS NULL) AND (camera_tilt_degrees IS NULL) = (projection IS NULL)
-               AND (zoom IS NULL) = (projection IS NULL) AND (floor_gap_m IS NULL) = (projection IS NULL)
-               AND (floor_shift_m IS NULL) = (projection IS NULL) AND (floor_id IS NULL OR projection IS NOT NULL))
+    updated_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
 -- ====================================================================== 18. The settings

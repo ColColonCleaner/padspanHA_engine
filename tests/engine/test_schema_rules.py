@@ -61,6 +61,8 @@ BASE = [
     "INSERT INTO light_group (id, name, light_day_curve_id) VALUES (1, 'Made-up group', 1)",
     "INSERT INTO light_wled_group (id, name) VALUES (1, 'Made-up group')",
     "INSERT INTO light_wled (id, mac_address, controlled_by) VALUES (1, '5A:5A:5A:00:00:21', 'wled_sync')",
+    "INSERT INTO viewer_saved_view (id, name, list_position, projection, camera_target_x_m, camera_target_y_m, camera_target_z_m, camera_rotation_degrees, camera_tilt_degrees, visible_length_m, floor_gap_m,"
+    " floor_shift_m) VALUES (1, 'Made-up view', 0, 'perspective', 1, 2, 0, 45, 35, 12, 0, 0)",
     "INSERT INTO viewer_preset (id, name, list_position, theme_on, theme, lights_fitted_to_room, brightness_lines_shown, beacons_shown, marker_codes_hidden,"
     " unchanged_lights_hidden, glow_on, glow_style, glow_reach_fraction, glow_edge_smoothness, glow_faintness_fraction) VALUES (1, 'Made-up preset', 0, 1, 'classic', 0, 0, 1, 0, 0, 1, 'halo', 0.5, -0.2, 0)",
     "INSERT INTO house_scene (id, name, list_position) VALUES (1, 'Made-up scene', 0)",
@@ -101,7 +103,7 @@ MEASURE = ("INSERT INTO floorplan_known_length (floorplan_id, measurement_number
 REAL = "UPDATE floorplan SET placement_is_provisional = 0 WHERE id = 1"
 NAMES = {"author": 255, "floor": 80, "room": 100, "floorplan": 120, "building_element": 200, "device": 48, "receiver": 120, "entity": 120,
          "capture_session": 60, "subzone": 40, "furniture_piece": 60, "guest_stay": 60, "robovac": 40,
-         "robovac_segment": 100, "robovac_preset": 40, "light_group": 60, "light_day_curve": 60, "light_wled_group": 60, "viewer_preset": 60,
+         "robovac_segment": 100, "robovac_preset": 40, "light_group": 60, "light_day_curve": 60, "light_wled_group": 60, "viewer_preset": 60, "viewer_saved_view": 60,
          "furniture_model_library": 120, "furniture_model": 200}
 
 # (the rule's or the trigger's name, the statements)
@@ -194,8 +196,9 @@ CASES = [
     ("house_scene_light_entity_domain_words", "UPDATE house_scene_light SET entity_id = 4, entity_domain = 'lock'"),
     ("house_scene_fan_entity_domain_words", "UPDATE house_scene_fan SET entity_id = 4, entity_domain = 'lock'"),
     ("house_scene_fan_off_has_no_state", "UPDATE house_scene_fan SET turned_on = 0"),
-    *[("viewer_preset_view_complete", f"UPDATE viewer_preset SET {facts}") for facts in ("floor_id = 1", "zoom = 1", "projection = 'perspective'", "camera_tilt_degrees = 90, zoom = 1")],
-    ("viewer_preset_projection_words", "UPDATE viewer_preset SET projection = 'isometric'"),
+    ("viewer_saved_view_projection_words", "UPDATE viewer_saved_view SET projection = 'isometric'"),
+    *[(f"viewer_saved_view_{column}_limit", f"UPDATE viewer_saved_view SET {column} = {value}") for column, value in (
+        ("camera_target_z_m", 601), ("camera_tilt_degrees", -1), ("camera_tilt_degrees", 91), ("visible_length_m", 0), ("floor_gap_m", -1), ("floor_shift_m", 101))],
     ("viewer_recipe_color_color_position_limit", "INSERT INTO viewer_recipe_color (viewer_recipe_id, color_position, color) VALUES (1, 6, '#5b6b7a')"),
     ("viewer_recipe_color_color_form", "INSERT INTO viewer_recipe_color (viewer_recipe_id, color_position, color) VALUES (1, 0, 'red')"),
     # The building elements.

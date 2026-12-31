@@ -95,6 +95,7 @@ CLEARED = {
     "person": "device.person_id",
     "furniture_piece": "floorplan_ai_suggestion.furniture_piece_id subzone.furniture_piece_id",
     "robovac_preset": "robovac_outing.robovac_preset_id",
+    "viewer_saved_view": "viewer_preset.viewer_saved_view_id",
 }
 
 

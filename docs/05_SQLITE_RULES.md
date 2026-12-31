@@ -33,7 +33,7 @@ The source is SQLite's [release history](https://www.sqlite.org/changes.html), a
 ### 5.2.1 Keys
 
 - **Each table is `STRICT`.** SQLite then refuses a value of a wrong type. One column has the type `ANY`, the value of a setting.
-- **A thing that other rows reference, and a point that a person edits, has `id INTEGER PRIMARY KEY AUTOINCREMENT`.** Each foreign key has one form then, and SQLite gives each id one time ([4.5.1 SQLite gives each id one time](./04_DATABASE.md#4.5.1%20SQLite%20gives%20each%20id%20one%20time)).
+- **A thing that other rows reference, and a point that a person edits, has `id INTEGER PRIMARY KEY AUTOINCREMENT`.** Each foreign key has one form then, and SQLite gives each id one time ([4.5.1 SQLite never reuses an id](./04_DATABASE.md#4.5.1%20SQLite%20never%20reuses%20an%20id)).
 - **A small table with a key of several columns is `WITHOUT ROWID`.** The option changes only how SQLite stores the rows. So the meaning gives the key, and never the option.
 - **The key of a history table has the thing first and the time second.** The time first writes fewer pages, but the delete of one address then reads the whole table. So the size of the batch bounds the writes, and not the key.
 
@@ -44,7 +44,7 @@ The source is SQLite's [release history](https://www.sqlite.org/changes.html), a
 | A time | An `INTEGER` in Unix milliseconds, in UTC, and the column ends with `_ms`. No column holds a time as text |
 | A length or a level | A `REAL` in meters or in dBm. No key and no join uses one |
 | A word from a fixed list | Text with a `CHECK` that names each word |
-| A value whose form another system owns, and which each reader reads whole | One JSON text with a `json_valid` rule. [4.6 Values that stay one text](./04_DATABASE.md#4.6%20Values%20that%20stay%20one%20text) lists each one |
+| A value whose form another system owns, and which each reader reads whole | One JSON text with a `json_valid` rule. [4.6 Values that stay as JSON text](./04_DATABASE.md#4.6%20Values%20that%20stay%20as%20JSON%20text) lists each one |
 
 A list of rows, a stored total, a shortened name and a code number in place of a word are not allowed for speed alone.
 

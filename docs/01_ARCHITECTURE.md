@@ -2,7 +2,7 @@
 
 This document says what the rebuilt PadSpan HA is made of, which part owns what, and which rules hold in each part. The other documents describe one part each. They describe the target, and not what is built today. [CONVERSION_PLAN.md](../CONVERSION_PLAN.md) says in what order the parts are built.
 
-A number such as 1.3.2 names one header in the whole set, because its first figure is the number of its document. A link's label gives that number.
+A heading number such as 1.3.2 is unique in the whole set, because its first part is the number of its document. The label of each link shows that number.
 
 | Document | What it describes |
 |---|---|
@@ -29,11 +29,11 @@ PadSpan HA is a custom integration for Home Assistant. It shows a home on its fl
 2. **Home Assistant stays responsive.** The heavy work runs in a process of its own, and not on the event loop of Home Assistant.
 3. **A screen updates in place.** The engine sends a message when a value changes, and the screen redraws only the element that shows this value. No screen asks for data on a timer, and no screen is built again from nothing.
 4. **The data is safe.** The engine's data is in one SQLite database with automatic snapshots, and it is part of each Home Assistant backup.
-5. **Each install type stays supported:** Home Assistant OS, Container, Supervised and Core. Home Assistant 2024.8 is the oldest release.
+5. **Each install type stays supported:** Home Assistant OS, Container, Supervised and Core. Home Assistant 2024.8 is the oldest supported release.
 
 ### 1.1.2 What the rebuild does not promise
 
-A feature that the pre-engine version claims and that does not work gets no build, unless the owner of this repository decides to build it. The commands between the screens and the integration are internal. They change with the product, and no automation should call them. The entities, the events and the actions are the stable surface ([9.3 What Home Assistant sees](./09_BRIDGE.md#9.3%20What%20Home%20Assistant%20sees)).
+The rebuild leaves out a feature that the pre-engine version claims but that does not work. The owner of this repository can decide to build such a feature. The commands between the screens and the integration are internal. They change with the product, and no automation should call them. The entities, the events and the actions are the stable surface ([9.3 What Home Assistant sees](./09_BRIDGE.md#9.3%20What%20Home%20Assistant%20sees)).
 
 ## 1.2 The three parts
 
@@ -53,7 +53,7 @@ Home Assistant (its Bluetooth integration)
 
 ### 1.2.1 The engine
 
-The engine computes, and it owns the data. It holds the live state in memory, runs the solver, calibrates, and writes the database. It imports no `homeassistant` module and opens no network connection. Home Assistant reaches it only as messages.
+The engine computes, and it owns the data. It holds the live state in memory, runs the solver, calibrates, and writes the database. It imports no `homeassistant` module and opens no network connection. Home Assistant communicates with it only through messages.
 
 ### 1.2.2 The bridge
 
@@ -61,23 +61,23 @@ The bridge touches Home Assistant. It starts and watches the engine, feeds it th
 
 ### 1.2.3 The client
 
-The client owns the screens. Its logic is in plain TypeScript modules, and Svelte components bind that logic to the page. It computes no place of a device: the engine places, and the client draws.
+The client owns the screens. Its logic is in plain TypeScript modules, and Svelte components bind that logic to the page. The client never computes the place of a device. The engine computes each place, and the client draws it.
 
 ## 1.3 Which part owns a feature
 
-One rule decides, in this order:
+These rules decide, in this order:
 
 1. A feature that computes a place, a room, a model or a statistic from reports belongs to the engine, with its data.
 2. A feature that acts on an object of Home Assistant or calls the network belongs to the bridge.
-3. A feature that does both splits at that line. The engine decides, and the bridge acts.
+3. A feature that does both is divided. The engine holds the part that decides, and the bridge holds the part that acts.
 
 The lights that follow a person show the third case. The engine reports who is in which room, and the bridge switches the light.
 
 ### 1.3.1 Data has one owner
 
-The part that stores a fact owns it, and each other part asks the owner. Where a feature of the bridge produces data that the engine owns, the bridge sends it with a command of the engine. No fact has two stored copies.
+The part that stores a fact owns it, and every other part asks the owner. When a bridge feature produces data that the engine owns, the bridge sends that data to the engine with a command. No fact is stored twice.
 
-Two copies of one fact drift apart, and nothing reports it, because each copy is consistent by itself. The remedy is one stored form and a function that derives each other form.
+Two copies of the same fact become different over time, and nothing reports it, because each copy looks correct by itself. So a fact is stored in one form, and a function derives every other form from it.
 
 ### 1.3.2 What stays with the bridge
 
@@ -88,11 +88,11 @@ These data never reach the engine:
 - the access keys of a cloud service
 - the data of a config entry of another integration, apart from the few facts that the contract names
 
-The engine gets the answer that it needs, such as the list of the open features, and never the secret behind it.
+The engine gets the answer that it needs, such as the list of features that the license unlocks. It never gets the secret behind that answer.
 
 ## 1.4 The words
 
-One word names one thing on a screen, in a log line, in a command, in the database and in the code.
+Each thing has one name. The screens, the log lines, the commands, the database and the code all use that name.
 
 | Word | What it names |
 |---|---|
@@ -106,19 +106,19 @@ One word names one thing on a screen, in a log line, in a command, in the databa
 | **floorplan** | An image of one floor |
 | **robovac** | A vacuum cleaner that drives by itself, of any maker |
 | **map** | A robovac's own map, and nothing else |
-| **segment** | An area of a robovac's map that the robovac cleans as one. It can be a part of a room, or more than one |
-| **outing** | One way of a robovac from its start to its end: a clean, a mapping pass, or a room location run |
-| **building element** | A built wall, a door, a window, a doorway or an open edge. The word follows the built element of the building industry's standard ([IFC](https://standards.buildingsmart.org/IFC/DEV/IFC4_3/HTML/lexical/IfcBuiltElement.html)) |
+| **segment** | An area of a robovac's map that the robovac cleans as one. It can cover part of a room, or more than one room |
+| **outing** | One trip of a robovac from its start to its end: a clean, a mapping pass, or a room location run |
+| **building element** | A built wall, a door, a window, a doorway or an open edge. The term comes from the built element in [IFC](https://standards.buildingsmart.org/IFC/DEV/IFC4_3/HTML/lexical/IfcBuiltElement.html), the standard of the building industry |
 | **subzone** | An area inside a room, or on a floor with no room |
-| **standstill** | A time in which a robovac stood at one place |
-| **snapshot** | A copy of the database. The first event of a stream is also a snapshot, and the text then says `the snapshot of a stream` |
-| **pre-engine version** | PadSpan HA up to the version that has no engine process and no database |
+| **standstill** | A period in which a robovac did not move |
+| **snapshot** | A copy of the database. The first event of a stream is also called a snapshot. These documents then say `the snapshot of a stream` |
+| **pre-engine version** | Any version of PadSpan HA that has no engine process and no database |
 | **upgrade** | The move of a home and its data from one version to a newer one |
 | **import** | Data from a file of another program or another product, such as a room scan |
 | **topic** | One kind of live data that a screen can subscribe to |
 | **stream** | One topic for one class of clients and one role |
 
-The head of the database script lists the words of the data ([4.2 The words of the schema](./04_DATABASE.md#4.2%20The%20words%20of%20the%20schema)).
+The comment at the top of the database script lists the words that the schema uses ([4.2 The words of the schema](./04_DATABASE.md#4.2%20The%20words%20of%20the%20schema)).
 
 ## 1.5 The layout of the repository
 
@@ -130,7 +130,7 @@ An install copies `custom_components/padspan_ha/` and nothing else. So everythin
 | `custom_components/padspan_ha/engine/` | The engine. The folder is the package `padspan_engine` |
 | `custom_components/padspan_ha/engine/contract/` | The messages between the parts |
 | `custom_components/padspan_ha/engine/storage/` | The script of the database and the code that uses it |
-| `custom_components/padspan_ha/www/app/` | The built client, which git holds, because no install runs a build |
+| `custom_components/padspan_ha/www/app/` | The built client. It is committed to git, because an install does not run a build |
 | `client/` | The source of the client |
 | `tests/engine/`, `tests/bridge/`, `client/tests/` | The unit tests of each part |
 | `tests_ha/` | The tests on a real Home Assistant |
@@ -140,47 +140,47 @@ An install copies `custom_components/padspan_ha/` and nothing else. So everythin
 
 ### 1.5.1 The engine's package has a name of its own
 
-The bridge imports the contract as `custom_components.padspan_ha.engine.contract`, and the engine imports it as `padspan_engine.contract`. One class then has two module names, so no message crosses between the processes as a pickle. Each message crosses as encoded bytes.
+The bridge imports the contract as `custom_components.padspan_ha.engine.contract`, and the engine imports it as `padspan_engine.contract`. The same class then has a different module name in each process. A Python pickle stores the module name, so the other process could not load it. For that reason, each message crosses between the processes as encoded bytes, and never as a pickle.
 
-The launcher `run_padspan_engine.py` loads the folder under the name `padspan_engine`. It takes the folder off Python's search path first. A module of the engine with the name of a module of Python then hides nothing.
+The launcher `run_padspan_engine.py` loads the folder under the name `padspan_engine`. It takes the folder off Python's search path first. So an engine module cannot hide a standard library module that has the same name.
 
-### 1.5.2 Each name says that it is PadSpan's
+### 1.5.2 A name that is visible outside contains `padspan`
 
-A person or another program meets some names of the engine with no context: the process, a thread, a log line, a lock file and a command. Each such name holds PadSpan's name, such as `padspan_engine.lock`, `padspan-engine-stdin` and `padspan_engine/info`. A name inside the package takes it from the package.
+A person or another program sees some engine names without any context: the name of the process, a thread, a log line, a lock file or a command. Each such name contains `padspan`, such as `padspan_engine.lock`, `padspan-engine-stdin` and `padspan_engine/info`. A name inside the package needs no prefix, because the package name already identifies it.
 
 ## 1.6 The ground rules
 
 ### 1.6.1 One place for each fact
 
-- Each place in the house is stored in meters, one time. A place on an image is computed from it ([4.3 Places](./04_DATABASE.md#4.3%20Places)).
-- Code that writes reads no value that exists only to draw. An error in one drawing then never becomes a stored fact.
-- Each write goes through the owner of the data. A write past the owner misses what the owner also keeps, and then a deleted room still draws and still counts.
+- Each place in the house is stored once, in meters. The position on an image is computed from it ([4.3 Places](./04_DATABASE.md#4.3%20Places)).
+- Code that stores data never reads a value that exists only for drawing. So an error in a drawing never becomes a stored fact.
+- Each write goes through the owner of the data. Other code that writes directly does not know what else must change. For example, a deleted room would then still appear on a screen and in a count.
 
-### 1.6.2 No evidence is no weak evidence
+### 1.6.2 A missing report is not a weak report
 
-A decision never changes because a report is absent. `Nobody heard the device` and `one receiver heard it weakly` are two facts, and each rule handles them apart ([3.4.4 Missing evidence](./03_ENGINE.md#3.4.4%20Missing%20evidence)).
+A decision never changes because a report is absent. `Nobody heard the device` and `one receiver heard it weakly` are two different facts, and each rule handles them separately ([3.4.4 Missing evidence](./03_ENGINE.md#3.4.4%20Missing%20evidence)).
 
 ### 1.6.3 A value on a screen proves nothing about the solve
 
-The screen and the solver read one source for each fact. Where they read two, the screen can look right while the solver works with a default. A test compares the value that the solver used, and not the value that a screen showed.
+The screen and the solver read each fact from the same source. If they read it from two sources, the screen can look right while the solver uses a default value. So a test checks the value that the solver used, and not the value that a screen showed.
 
 ### 1.6.4 A person's things are safe
 
-- No limit drops a device that a person named, followed or placed.
-- No change of an identity or of a place happens to a thing that a person set, unless that person agrees.
-- A person can undo an act that can lose something, or a backup comes before it.
+- Some lists have a limit on the number of devices. Such a limit never removes a device that a person named, followed or placed.
+- When a person set the identity or the place of a thing, PadSpan HA changes it only after a person agrees.
+- When an action can lose data, a person can undo it, or PadSpan HA makes a backup first.
 
 ### 1.6.5 Another integration's things are not ours
 
-PadSpan HA never changes a device or an entity of another integration by itself. It changes one only when a person presses the control that says so.
+PadSpan HA never changes a device or an entity of another integration by itself. It changes one only when a person presses a control that names this change.
 
-### 1.6.6 A failure says so
+### 1.6.6 A failure is shown where a person looks
 
-A part that fails shows its failure at the place where a person looks: on the screen, in a repair issue of Home Assistant, or in the reply to a command. An empty page with no message is the most expensive failure to find. Each handled error is counted, and the diagnostics show the counts.
+A part that fails shows its failure on the screen, in a Home Assistant repair issue, or in the reply to a command. An empty page with no message is the most difficult failure to find. Each handled error is counted, and the diagnostics show the counts.
 
-### 1.6.7 The parts can have different ages
+### 1.6.7 The parts can have different versions
 
-An install by hand can replace a part of the files alone, and a browser can hold an old client. So the contract has a version, and the engine, the bridge and the client each say which one they speak. A difference shows on the screen as a request to restart or to reload.
+A manual install can replace only some files, and a browser can hold an old client. So the contract has a version, and the engine, the bridge and the client each state the version that they use. When the versions differ, the screen asks the person to restart Home Assistant or to reload the page.
 
 ## 1.7 Privacy
 

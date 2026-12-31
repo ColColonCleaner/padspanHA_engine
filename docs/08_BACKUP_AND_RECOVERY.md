@@ -66,7 +66,7 @@ An administrator chooses it on the screen or with the action `padspan_ha.restore
 
 1. The engine creates a snapshot of the present state, so a person can undo the restore itself with another restore.
 2. It checks the chosen file ([5.7 A file from elsewhere](./05_SQLITE_RULES.md#5.7%20A%20file%20from%20elsewhere)) and migrates a copy of it to the present version of the schema.
-3. It raises each counter of the ids to its value in the present database. A number that Home Assistant or a client still holds then never means another thing ([4.5.1 SQLite gives each id one time](./04_DATABASE.md#4.5.1%20SQLite%20gives%20each%20id%20one%20time)).
+3. It raises each counter of the ids to its value in the present database. A number that Home Assistant or a client still holds then never means another thing ([4.5.1 SQLite never reuses an id](./04_DATABASE.md#4.5.1%20SQLite%20never%20reuses%20an%20id)).
 4. It copies the history, the captures and the stays of the guests from the present file, for each device and address that the copy has. It also copies an ended stay whose device the copy lacks. It does not change the options of the vacation mode. The copy holds the newest location and the newest time in a room of each device, so the later one of the two is the newest row after the restore.
 5. It closes the database, puts the new file in its place with no old log beside it, and starts again. No person has to reload anything.
 
