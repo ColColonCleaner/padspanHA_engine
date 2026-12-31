@@ -24,7 +24,7 @@ Everything lies in `padspan_ha/` below Home Assistant's config folder, because e
 
 ### 8.2.2 What a snapshot holds
 
-Each table apart from the large history and the captures: the reports, the places, the times at which the home heard an address, and the recordings. The images of the floorplans are in it. In a test with a history of 6 million reports, such a copy had 16MB and took 0.2s, and a whole copy had 263MB. A whole copy each 30 minutes would write 12.6GB each day to a disk that Home Assistant uses too. This choice is open ([4.10 Open decisions](./04_DATABASE.md#4.10%20Open%20decisions)).
+Each table apart from three groups. The first is the large history: the reports, the places, and the times at which the home heard an address. The second is the recordings. The third is the stays of the guests, because a restore must never bring back the name of a guest that a person made PadSpan forget. The script of the database lists these tables. The images of the floorplans are in it. In a test with a history of 6 million reports, such a copy had 16MB and took 0.2s, and a whole copy had 263MB. A whole copy each 30 minutes would write 12.6GB each day to a disk that Home Assistant uses too. This choice is open ([4.10 Open decisions](./04_DATABASE.md#4.10%20Open%20decisions)).
 
 ### 8.2.3 How
 
@@ -63,7 +63,7 @@ An administrator chooses it on the screen or with the action `padspan_ha.restore
 1. The engine makes a snapshot of the present state, so the restore itself can be taken back.
 2. It checks the chosen file ([5.7 A file from elsewhere](./05_SQLITE_RULES.md#5.7%20A%20file%20from%20elsewhere)) and brings a copy of it to the present version of the schema.
 3. It raises each counter of the ids to its value in the present database. A number that Home Assistant or a client still holds then never names another thing ([4.5.1 An id never comes back](./04_DATABASE.md#4.5.1%20An%20id%20never%20comes%20back)).
-4. It takes the large history and the captures from the present file, for each device and address that the copy has.
+4. It takes the large history, the captures and the stays of the guests from the present file, for each device and address that the copy has. The options of the vacation mode stay as they are now. For each device, the later one of the two last places stays.
 5. It closes the database, puts the new file in its place with no old log beside it, and starts again. No person has to reload anything.
 
 After it, the bridge removes each entity of PadSpan whose device or subzone is gone.

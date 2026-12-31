@@ -131,8 +131,8 @@ An error in one part shows at its place, with a button to try again, and the oth
 
 - It draws nothing while nothing changes. A wall screen runs all day.
 - Its scene takes changes in place, and it is never built again from nothing.
-- **It can fail at each time:** no WebGL 2, a slow graphics chip, or a restart of the graphics while the page is open. The flat map then takes its place, the button says why, and a person can try again.
-- A slow chip first gets a softer picture while the camera moves, then fewer pixels, then the low quality, then the flat map.
+- **It can fail at each time:** no WebGL 2, a slow graphics chip, or a restart of the graphics while the page is open. The flat view then takes its place, the button says why, and a person can try again.
+- A slow chip first gets a softer picture while the camera moves, then fewer pixels, then the low quality, then the flat view.
 - A room that moves takes its doors and windows along. The message counts the ones that could not follow.
 - **A camera that flies to an event leaves a person's view alone.** It stays when somebody touched the screen in the last 20s or has a card or an edit open. What a device was at the first look is no event.
 - A person who changes rooms goes through the door between the two, and not through the wall.
@@ -149,7 +149,7 @@ An error in one part shows at its place, with a button to try again, and the oth
 - It shows no offer, no setup and no trial, and no card that waits for a tap.
 - **A page cannot hide the header of Home Assistant for itself.** That needs an add-on or a kiosk browser. The page can hide the sidebar in that browser, and it then offers a way to bring it back.
 - **The brightness of the screen itself** is open to a page only in Fully Kiosk, with `Enable JavaScript Interface` on. The page gives the brightness back when it ends.
-- What belongs to one screen stays in that browser, such as its zoom. It never changes the home's setup.
+- What belongs to one screen stays in the storage of that browser: its zoom, its arrangement, its saved views of the 3D house, and what it shows or hides. It never changes the home's setup, and no backup holds it.
 
 ## 10.8 What a person must confirm
 

@@ -27,7 +27,7 @@ HOUSE = """
     INSERT INTO entity_light_run (entity_id, facing_direction, house3d_piece_id) VALUES (2, 'down', 1);
     INSERT INTO entity_light_run_point (entity_id, line_position, x_m, y_m, height_m) VALUES (1, 0, 0, 0, 1), (1, 1, 1, 0, 1), (2, 0, 0, 0, 1), (2, 1, 1, 0, 1);
     INSERT INTO floor_barrier (id, floor_id, drawn_on_floorplan_id, list_position, barrier_type, state_entity_id) VALUES (1, 1, 1, 0, 'door', 3), (2, 1, NULL, 1, 'wall', NULL);
-    INSERT INTO floor_barrier_point VALUES (1, 0, 0, 0), (1, 1, 1, 0), (2, 0, 0, 0), (2, 1, 1, 0);
+    INSERT INTO floor_barrier_point VALUES (1, 'door', 0, 0, 0), (1, 'door', 1, 1, 0), (2, 'wall', 0, 0, 0), (2, 'wall', 1, 1, 0);
     INSERT INTO floor_barrier_door (floor_barrier_id, door_type) VALUES (1, 'sliding');
     INSERT INTO subzone (id, floor_id, drawn_on_floorplan_id, room_id, name) VALUES (1, 1, 1, 1, 'Desk'), (2, 1, NULL, 2, 'Sofa');
     INSERT INTO subzone_corner VALUES (1, 0, 0, 0), (1, 1, 1, 0), (1, 2, 1, 1);
@@ -144,8 +144,9 @@ def test_a_floorplan_has_one_correction_to_take_back(corrected) -> None:
 
 
 def test_the_undo_of_a_correction_outlives_the_scan_that_it_came_from(corrected) -> None:
+    corrected.execute("INSERT INTO floorplan_image VALUES (2, x'00')")
     corrected.execute("DELETE FROM floorplan WHERE id = 2")
-    assert row(corrected, "SELECT count(*) FROM floorplan_file_room") == (0,)
+    assert row(corrected, "SELECT (SELECT count(*) FROM floorplan_file_room), (SELECT count(*) FROM floorplan_image)") == (0, 0)
     assert row(corrected, "SELECT corrected_floorplan_id, (SELECT count(*) FROM undo_act_floorplan_placement) FROM undo_act WHERE id = 1") == (1, 1)
 
 
@@ -225,7 +226,7 @@ def identified(db):
         INSERT INTO device_alert (device_id, on_arrival) VALUES (1, 1);
         INSERT INTO device_alert_room VALUES (1, 1);
         INSERT INTO calibration_point (id, x_m, y_m, collected_ms, made_by, calibration_sender_id) VALUES (1, 1, 1, 1, 'automatic', 1), (2, 1, 1, 1, 'person', 1);
-        INSERT INTO presence_automation (id, trigger_event, device_id, entity_action, entity_id) VALUES (1, 'arrival', 1, 'turn_on', 2), (2, 'arrival', 2, 'turn_on', 2);
+        INSERT INTO presence_automation (id, trigger_event, device_id, entity_action, entity_id, entity_domain) VALUES (1, 'arrival', 1, 'turn_on', 2, 'light'), (2, 'arrival', 2, 'turn_on', 2, 'light');
         INSERT INTO capture_session (id, start_ms, device_selection, engine_version, data_mode, solver_input_version, solver_input) VALUES (1, 1, 'named', '0', 'live', 1, '{}');
         INSERT INTO capture_device (id, capture_session_id, device_id, device_name) VALUES (1, 1, 1, 'Keys');
         INSERT INTO history_room_span (device_id, start_ms, end_ms, room_id, start_reason) VALUES (1, 1, 2, 1, 'arrival');""")
@@ -254,6 +255,65 @@ def test_a_proof_ends_a_guess(identified) -> None:
 
 
 # -- the links between the parts -----------------------------------------------------------------------------------------
+
+def test_a_row_that_switches_an_entity_cannot_name_another_domain_than_the_entity_has(db) -> None:
+    # Entity 3 is a binary sensor, and each row says that it is a light. So no such row can hide a lock behind another word.
+    db.executescript("INSERT INTO light_room_rule (room_id) VALUES (1); INSERT INTO light_power_team (id, name) VALUES (1, 'Team');")
+    for statement in ("INSERT INTO presence_automation (device_id, trigger_event, entity_action, entity_id, entity_domain) VALUES (1, 'arrival', 'turn_on', 3, 'light')",
+                      "INSERT INTO light_room_rule_entity VALUES (1, 3, 'light')",
+                      "UPDATE light_power_team SET power_entity_id = 3, power_entity_domain = 'switch'",
+                      "INSERT INTO light_power_team_light (light_power_team_id, entity_id, team_role) VALUES (1, 3, 'bulb')",
+                      "INSERT INTO light_wled (entity_id) VALUES (3)"):
+        assert refused(db, statement) == "FOREIGN KEY constraint failed", statement
+
+
+def test_the_type_of_a_barrier_goes_to_its_points(db) -> None:
+    db.execute("UPDATE floor_barrier SET barrier_type = 'window' WHERE id = 2")
+    assert db.execute("SELECT DISTINCT barrier_type FROM floor_barrier_point WHERE floor_barrier_id = 2").fetchall() == [("window",)]
+
+
+def test_a_new_corner_moves_the_later_walls_in_two_statements(db) -> None:
+    one = "UPDATE room_wall SET outline_position = outline_position + 1 WHERE room_id = 2 AND outline_position >= 1"
+    assert refused(db, one) == "UNIQUE constraint failed: room_wall.room_id, room_wall.outline_position"
+    db.execute("UPDATE room_wall SET outline_position = outline_position + 1000000 WHERE room_id = 2 AND outline_position >= 1")
+    db.execute("UPDATE room_wall SET outline_position = outline_position - 999999 WHERE room_id = 2 AND outline_position >= 1000000")
+    db.execute("INSERT INTO room_wall (room_id, outline_position, corner_x_m, corner_y_m) VALUES (2, 1, 5.5, 5)")
+    assert [x for (x,) in db.execute("SELECT corner_x_m FROM room_wall WHERE room_id = 2 ORDER BY outline_position")] == [5.0, 5.5, 6.0, 6.0]
+
+
+def test_a_team_that_goes_takes_its_own_rows_and_frees_its_wled_lights(db) -> None:
+    db.executescript("""
+        INSERT INTO light_power_team (id, name) VALUES (1, 'Team');
+        INSERT INTO light_power_team_light (light_power_team_id, entity_id, team_role) VALUES (1, 1, 'bulb');
+        INSERT INTO light_power_team_wake_time VALUES (1, 0, 400);
+        INSERT INTO light_wled_team (id, name, run_by) VALUES (1, 'Strips', 'padspan');
+        INSERT INTO light_wled (entity_id, light_wled_team_id) VALUES (2, 1);
+        INSERT INTO light_wled_look VALUES (2, 1, '{}', '{}');
+        DELETE FROM light_power_team;
+        DELETE FROM light_wled_team;""")
+    assert row(db, "SELECT (SELECT count(*) FROM light_power_team_light), (SELECT count(*) FROM light_power_team_wake_time)") == (0, 0)
+    assert row(db, "SELECT light_wled_team_id, (SELECT count(*) FROM light_wled_look) FROM light_wled") == (None, 1)
+    db.execute("DELETE FROM light_wled")
+    assert row(db, "SELECT count(*) FROM light_wled_look") == (0,)
+
+
+def test_a_room_can_be_off_limits_two_times_in_a_stay_and_once_at_a_time(db) -> None:
+    db.executescript("""
+        UPDATE device SET guest_tag = 1 WHERE id = 1;
+        INSERT INTO guest_stay (id, device_id, name, start_ms) VALUES (1, 1, 'Made-up guest', 1);
+        INSERT INTO guest_stay_off_limits_room VALUES (1, 1, 1, 5);
+        INSERT INTO guest_stay_off_limits_room VALUES (1, 1, 9, NULL);""")
+    twice = "INSERT INTO guest_stay_off_limits_room VALUES (1, 1, 10, NULL)"
+    assert refused(db, twice) == "UNIQUE constraint failed: guest_stay_off_limits_room.guest_stay_id, guest_stay_off_limits_room.room_id"
+
+
+def test_the_two_ways_of_the_accuracy_test_stand_side_by_side(identified) -> None:
+    identified.executescript("""
+        INSERT INTO calibration_accuracy_test VALUES ('nearest_points', 1), ('trained_model', 1);
+        INSERT INTO calibration_accuracy_test_point VALUES (1, 'nearest_points', 1, 0.5), (1, 'trained_model', 2, 2.5);
+        DELETE FROM calibration_accuracy_test WHERE test_method = 'trained_model';""")
+    assert identified.execute("SELECT test_method FROM calibration_accuracy_test_point").fetchall() == [("nearest_points",)]
+
 
 def test_a_new_id_of_an_entity_is_one_row_and_each_link_stays(db) -> None:
     db.execute("UPDATE entity SET home_assistant_entity_id = 'binary_sensor.front_door' WHERE id = 3")

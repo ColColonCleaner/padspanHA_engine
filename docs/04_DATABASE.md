@@ -21,6 +21,7 @@ A slower form that is clearer wins while the third aim holds.
 | Word | What it names |
 |---|---|
 | **floorplan** | An image of one floor |
+| **flat view** | The house from above on a screen, with the marks of its things |
 | **outline** | The closed line round a room or a subzone. A **corner** is a point of it. An outline with exactly two corners is a circle: its centre, and a point on it |
 | **wall** | One straight side of a room |
 | **barrier** | A line on a floor on which something stands, such as a door, or a built wall that weakens a signal |
@@ -67,9 +68,9 @@ The house has one frame, in metres. Each place in the house is stored in that fr
 |---|---|
 | Floors, rooms and walls | `floor`, `room`, `room_wall` |
 | The newest 200 changes of the house | `house_change` |
-| Floorplans | `floorplan`, `floorplan_extension`, `floorplan_reference_measurement`, `floorplan_tie_in` |
+| Floorplans | `floorplan`, `floorplan_image`, `floorplan_extension`, `floorplan_reference_measurement`, `floorplan_tie_in` |
 | What a room scan or a drawing file gave | `floorplan_file`, `floorplan_file_room`, `floorplan_file_room_corner`, `floorplan_file_wall_end`, `floorplan_file_piece` |
-| What an AI read and proposed | `floorplan_ai_session`, `floorplan_ai_read`, `floorplan_ai_suggestion`, `floorplan_helper_position` |
+| What an AI read and proposed | `floorplan_ai_session`, `floorplan_ai_read`, `floorplan_ai_suggestion`, `floorplan_helper_progress` |
 | Barriers | `floor_barrier`, `floor_barrier_point`, `floor_barrier_door` |
 | Subzones | `subzone`, `subzone_corner` |
 | Receivers | `receiver` |
@@ -82,7 +83,7 @@ A room, a floor and a receiver that another row names never go from the database
 
 ### 4.4.2 Devices and identifiers
 
-`device` holds one physical thing, with its name, its type, its marks and its current place. Each kind of identifier has a table of its own: `identifier_address`, `identifier_ibeacon`, `identifier_eddystone`, `identifier_phone_key` and `identifier_entity`.
+`device` holds one physical thing, with its name, its type, its marks and its last known place. That place is the one source for the screen of lost things too, and it stays until a person clears it. Each kind of identifier has a table of its own: `identifier_address`, `identifier_ibeacon`, `identifier_eddystone`, `identifier_phone_key` and `identifier_entity`.
 
 - **A report names the address, and the address names the device.** The engine can learn days later whose address it was. It then changes one row, and no report.
 - **A proof and a guess are in different tables.** `identifier_address.device_id` holds a proof alone. `identifier_address_guess` holds a guess with its rule. The database refuses a guess for an address that has a proof.
@@ -92,6 +93,18 @@ A room, a floor and a receiver that another row names never go from the database
 ### 4.4.3 Home Assistant's entities
 
 Each entity that PadSpan uses is a row of `entity`, and each other table links to that row. When Home Assistant gives an entity a new id, the engine writes it in one place. The part before the dot never changes, so a link that needs a light still names a light. The place of a light, the presets and the relay builds hang on that row too.
+
+**What a person set up is in the database, also where the bridge carries it out.** One backup then holds everything, a restore keeps the links to rooms and devices right, and a new entity id is one changed row. [9.11 What the bridge stores](./09_BRIDGE.md#9.11%20What%20the%20bridge%20stores) lists what stays with the bridge.
+
+| What a person set up | Tables |
+|---|---|
+| The lights of a room that follow people | `light_room_rule`, `light_room_rule_entity`, and a switch for each device |
+| A power team: a dimmer with its smart bulbs, its light of the day, its wake-up and its bedtime | `light_power_team`, `light_power_team_light`, `light_power_team_wake_time` |
+| WLED lights, their looks and their teams | `light_wled`, `light_wled_look`, `light_wled_team` |
+| The presets of the house and the relay builds | `house_preset`, `house_preset_entity`, and the three `relay_build` tables |
+| One fact for an entity, such as that a sensor is no leak sensor | A column of `entity` |
+
+**A row that makes PadSpan switch something with no person present holds the domain of its entity.** The link checks the domain, and a rule lists the ones that are allowed. So no such row can ever name a lock or a garage door, also after a fault in the code. These rows are the presence automations, the lights of a room, the power teams and the WLED lights.
 
 ### 4.4.4 Calibration and learning
 
@@ -152,7 +165,10 @@ A join moves the rows of the thing that goes to the thing that stays, in one tra
 - **Two devices:** the identifiers, the calibration points, the history, the automations and the marks move. The name of the device that stays wins. The engine refuses the join of two devices that each have a guest at that time, and of the tags of two robovacs.
   - **The history:** the device that stays wins. A span of the other device is cut to the time in which the first one has none, so no device is in two rooms at one time. Of two places at one time, the place of the device that stays wins.
   - **What a device has one time,** such as its pin, its look and its alert, moves where the device that stays has none. The rooms of an alert move only with their alert, because an alert with no room watches each room.
-- **Two rooms:** each link names the room that stays. The room that goes is retired, and its learned values go, because the engine learns again.
+- **Two rooms:** the outline of the room that stays goes round both, and the room that goes is retired. Three things happen to the rows that name it.
+  - **What holds from now on** names the room that stays: the receivers, the devices, the players, the subzones, the lists of rooms, and the calibration points.
+  - **What was true at a time** keeps the retired room, and a screen shows its name of then: the history, the captures, the outings and the scores.
+  - **What the engine learns** goes, because it learns again.
 - **Two entities:** where Home Assistant gives one entity the id of another, the links move to one row.
 
 ### 4.5.4 What goes with what
@@ -161,7 +177,7 @@ A part of a thing goes with it, such as the corners of a subzone. A fact that st
 
 ## 4.6 Values that stay one text
 
-A value is one JSON text only where the engine always reads and writes it whole, and it names no other row. The main ones are the parameters of a 3D recipe, the saved state of a light in a preset, the input of a line-up, the map as a robovac gave it, and the solver's own input and state in a capture. Each other fact has a column.
+A value is one JSON text only where the engine always reads and writes it whole, and it names no other row. The main ones are the parameters of a 3D recipe, the saved state of a light in a preset, the look of a WLED light, what an AI proposed, the map as a robovac gave it, and the solver's own input and state in a capture. Each other fact has a column.
 
 ## 4.7 How much the engine writes
 
@@ -207,7 +223,7 @@ Each row names the form in the script and the other choice.
 | Which reports the history keeps | Rows for each known and each followed device | Each report of each address, which is about 173 million rows each day for 500 addresses |
 | How long the history stays | A setting. 7 days for the reports and 30 days for the places are proposed | Another time |
 | The images of the floorplans | In the database, so each snapshot holds them | As files beside it |
-| What a snapshot holds | Everything apart from the large history and the captures | A whole copy one time each day, with no second step at a restore |
+| What a snapshot holds | Everything apart from the large history, the captures and the stays of the guests | A whole copy one time each day, with no second step at a restore |
 | The lowest SQLite version | 3.45.3, from the container of Home Assistant 2024.8 | 3.40.1 with no `UPSERT`, or 3.53.0, which needs Home Assistant 2026.7 |
 | The time between two writes of the history | Not in the script. 300s is proposed, and 10s for the current places | 10s to 60s, with the amounts of 4.7 |
 

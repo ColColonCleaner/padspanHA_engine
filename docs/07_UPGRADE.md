@@ -83,7 +83,7 @@ A test holds the rule for each store: each record of the file is a row, or it is
 ### 7.5.1 Floors and rooms
 
 - **A floor** is known by the id of Home Assistant's floor, or by a word of PadSpan's own. The bridge sends the list of Home Assistant's floors before the upgrade starts. An area with no floor is normal in a home with one floor.
-- **A floor with no storey number** gets a guess from its height and its name, and the screen asks for the real number. The number decides how much signal a floor takes.
+- **A floor with no storey number** gets its place in the order from its name, and the screen asks for a level in Home Assistant. The number decides how much signal a floor takes.
 - **The height of a floor that a person set** stays. Home Assistant has no such value.
 - **A room** has its name as its key in the store files. The upgrade makes one row for each room and links it to the area of Home Assistant with that name. Each other row then names the room by its `id`.
 - **A name that no area has** comes from a rename while PadSpan was not running, or from a record of the past. With a floor beside it, it becomes a retired room. With none, the record goes to the report.
@@ -92,7 +92,7 @@ A test holds the rule for each store: each record of the file is a row, or it is
 
 ### 7.5.2 Floorplans
 
-- The bytes of the image go into the database. A floorplan with a missing file keeps its size and has no image.
+- The bytes of the image go into the database. A floorplan with a missing file keeps its size and has no row for an image.
 - A floorplan with no scale gets a provisional place over the rooms of its floor.
 - A mirrored floorplan gets the same place as a turn and a shear, because each length in the schema is above 0.
 - A correction of a floorplan becomes an act that a person can take back. Which room of the house a scanned room is goes to the scan itself.
@@ -124,6 +124,7 @@ A test holds the rule for each store: each record of the file is a row, or it is
 - **An automation that names its device by a text** becomes one rule for each known device with that name. A name decides nothing after the upgrade, so a device that gets the name later gets no rule.
 - A rule with several values becomes one rule for each value, in the same order.
 - A run of lights with no direction or no points gets no row, because no screen draws it.
+- **What a person set up for lights** moves from the stores of the integration into the database: the lights of each room, the power teams, the WLED lights with their looks and teams, and the marks of the sensors. What runs at that moment stays with the bridge. A team that names an entity of another kind than a light or a switch is left out and listed.
 
 ## 7.8 Calibration
 

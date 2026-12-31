@@ -275,3 +275,27 @@ The bridge holds the key and asks the developer's server one time each day. The 
 - **A former name of a right stays valid.** `Forensics` was sold alone before, and it opens all of `Presence insights`.
 - The trial needs the report on use. The screen says before the start that nobody can turn the report off until the trial ends.
 - A feature that is closed names what opens it. An offer goes to an administrator alone, and never to a wall screen.
+
+## 9.11 What the bridge stores
+
+What a person set up is in the database of the engine ([4.4.3 Home Assistant's entities](./04_DATABASE.md#4.4.3%20Home%20Assistant's%20entities)). The bridge keeps three kinds of data in stores of its own: a secret, a count of its own work, and the state of an act that runs. An act must go on while the engine restarts, so its state is where the act is.
+
+| What | Why it must outlive a restart | In a backup of PadSpan |
+|---|---|---|
+| The licence with its state, and the sign-up as a tester | It opens the features | Yes. The better licence stays at a restore |
+| The address and the sign-in data of a robovac, and the keys of a cloud service | They are secrets, and the engine never gets one | No |
+| Whether the report on use is on, with its counters | The bridge alone sends it | No |
+| Who may do what: `Enhanced security` and `Administrators only` | The bridge checks each command, also while the engine starts | Yes |
+| Each alarm that holds: its sensor, its kind, its start, and which of its messages went out | No alarm gets lost, and no message comes two times | No |
+| Each spoken message that waits, and how the last one of each sender ended | A message can wait for hours | No, because it holds the words of a person |
+| The last day of the morning message | No day comes two times | No |
+| A test of the emergency lights that runs, with the lights that were on before | Its end leaves these lights on | No |
+| The brightness and the colour that a power team and its lights have now, with the last wake-up and the last bedtime | A restart never repeats a wake-up | No |
+| The last command to each WLED light, with its result | The light is right after a power cut | No |
+| The vacation mode: whether it runs, since when and by whom, the routine that it learned, the earlier vacations, and what it switched | The routine never learns from an empty house | No. A restore leaves it as it is |
+| The power of the house while everyone was out, for 14 days | The standby power comes from it | No |
+| The reads of an AI in each month, with the estimate of their cost | One notification for each month | No |
+| A notice that went out or that a person closed, such as the one about copies of a file | It comes one time | No |
+| What the bridge made in Home Assistant for itself | It can remove each part | Yes |
+
+A store that names an entity follows its new id by itself, because the bridge hears of it first.
