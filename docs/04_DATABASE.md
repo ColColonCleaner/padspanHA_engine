@@ -72,6 +72,7 @@ The other words:
 | **author** | Who or what creates or updates a row: a user at a screen, an AI, Home Assistant, the engine or the upgrade |
 | **alarm** | A state that needs a person now, such as smoke, or a tag that fell off a vacuum |
 | **notification rule** | What says when the engine sends a person a notification about the move of a device |
+| **recipient** | A place to which PadSpan sends notifications, such as a phone or an e-mail address. Home Assistant's SMTP integration has the same word |
 | **notice** | A text on a screen that a person can dismiss |
 | **tip** | A notice about a feature of PadSpan or about its accuracy. The client has the list of all tips |
 | **span** | A period with a start and an end |
@@ -219,7 +220,8 @@ The files of a furniture library are stored beside the database, because one lib
 | What it holds | Tables |
 |---|---|
 | A device, and the view of the devices that the engine keeps | `device`, `device_known` |
-| The rule that says when a person gets a message about a device, and the rooms that the rule watches | `device_notification_rule`, `device_notification_rule_room` |
+| Each phone or e-mail address to which PadSpan sends notifications | `notification_recipient` |
+| The rule that says when a person gets a message about a device, the rooms that the rule watches, and its recipients | `device_notification_rule`, `device_notification_rule_room`, `device_notification_rule_recipient` |
 | An address, and what it sent last | `identifier_address`, `identifier_address_payload` |
 | A guess that an address belongs to a device, a question to a person about it, and the addresses that somebody refused | `identifier_address_guess`, `identifier_address_question`, `identifier_address_refusal` |
 | An identity that a sender advertises, which is an iBeacon identity or an Eddystone UID, and each device that sends it | `identifier_advertised_identity`, `identifier_advertised_identity_device` |
@@ -231,9 +233,10 @@ The files of a furniture library are stored beside the database, because one lib
 - **A report references the address, and the address references the device.** The engine can learn days later which device an address belongs to. It then updates one row, and no report.
 - **Proofs and guesses are in different tables.** `identifier_address.device_id` holds only a proof. `identifier_address_guess` holds a guess with its rule. The database refuses a guess for an address that has a proof.
 - **An address without a device is normal.** A neighbor's phone uses a new address several times each hour. Such an address has a row and its reports, and the engine deletes it when it is old.
-- **The row of the device holds the place that a person gave it.** The device is then a beacon. No solve updates that place, and an undo restores it. `device.stationary` says that the device never moves, and no other column says it. Each screen and each rule uses the place of a stationary beacon, and the solver's answer for it only shows the solver's error. A beacon that lies at a place for only one measurement is not stationary.
+- **The object of a device holds the place that a person gave it** (`house_object`). The device is then a beacon. No solve updates that place, and an undo restores it. `device.stationary` says that the device never moves, and no other column says it. Each screen and each rule uses the place of a stationary beacon, and the solver's answer for it only shows the solver's error. A beacon that lies at a place for only one measurement is not stationary.
 - **The room where a device belongs is not its place.** `device.expected_room_id` holds the room in which an automation expects the device, such as the hall for the keys. A screen lists the devices that are not in their room. A stationary device with a place belongs at that place, so this column is empty there.
-- **A person chooses once where notifications go.** The house has one target: a notify entity in `entity_house_job`, or an action of Home Assistant in a setting. The rule of a device and the stay of a guest can name a target of their own, and without one they use the target of the house.
+- **A person adds each phone and each e-mail address once.** It is a row of `notification_recipient`. The rule of a device and the stay of a guest choose from these recipients, and each can have several. Without one of its own, a rule or a stay uses each recipient with the mark `receives_by_default`.
+- **The marks of a recipient say which notifications of the whole house it receives:** the alarms, the other notifications about the house, and the message of each morning. So no setting turns these messages on or off.
 - **A device belongs to one person at most,** in `device.person_id`. No row says where the person is, because the engine computes it from the person's devices ([3.4.12 Where a person is](./03_ENGINE.md#3.4.12%20Where%20a%20person%20is)). When the column is empty, the engine uses the person in Home Assistant whose list of trackers contains an entity of the device.
 - **The type of a device says what sends the signal,** and nothing else. Another column marks a guest tag, and a vacuum references its tag.
 - **When a device that nobody identified is old, the engine deletes it.** When a person created something for the device, such as a notification rule, the foreign key refuses that delete ([4.5.4 What a delete also deletes](#4.5.4%20What%20a%20delete%20also%20deletes)).
@@ -296,7 +299,7 @@ The vacuums and the statistics read these tables and keep no copy.
 
 | What else has a time | Tables |
 |---|---|
-| A guest's stay, the rooms of the stay, the rooms that are off limits, and the notifications | `guest_stay`, `guest_stay_room`, `guest_stay_off_limits_room`, `guest_stay_notification` |
+| A guest's stay, the rooms of the stay, the rooms that are off limits, the recipients and the notifications | `guest_stay`, `guest_stay_room`, `guest_stay_off_limits_room`, `guest_stay_recipient`, `guest_stay_notification` |
 | The totals of a stay from the pre-engine version | `guest_stay_earlier_total`, `guest_stay_earlier_total_room` |
 | The newest test of the calibration for each point, and the scores before and after new points | `accuracy_test_point`, `accuracy_calibration_score` |
 | The accuracy of each day, a person's count of the people in the house, and a person's answer to a finding | `accuracy_daily_statistic`, `accuracy_occupancy_check`, `accuracy_finding_answer` |
@@ -340,7 +343,7 @@ The engine's code has the list of all settings, with the type, the range and the
 - A list whose items have several facts has its own table, such as `presence_automation`. A choice for a thing is a column of that thing, such as `device.tracking_choice`.
 - A list whose items have only one fact is a group of settings, such as the lines of the morning message.
 - A notice about the whole house has several facts, such as when a screen showed it and until when a person put it off. So these notices, and the tips among them, have the table `client_notice`.
-- **A notification goes to a notify entity or through an action.** Home Assistant has both, and older integrations have only an action. A rule or a stay references the entity in a column, and the house does it with a row of `entity_house_job`. The name of an action is a text, because Home Assistant gives an action no other id.
+- **A notification goes to a notify entity, through an action, or to an e-mail address.** Home Assistant has both of the first two, and older integrations have only an action. Only `notification_recipient` holds them. The name of an action is a text, because Home Assistant gives an action no other id.
 - No setting holds the id of an entity, because a new entity id would break the setting, and nothing would report it. A row of `entity_house_job` references the entity instead.
 
 An older engine never opens a database with a newer schema, so the database never holds a value that its engine does not know.
@@ -374,7 +377,7 @@ Each table is in one of three lists in part 1 of the script, and a test checks t
 | Recorded with an act | The devices, the scanners, the identifiers, the calibration points, the vacuums, the settings, what an AI asked and proposed, and the keys from the upgrade | The engine also creates and updates these by itself, and that is not a change of the configuration |
 | Never recorded | What the engine measured or learned, the recordings, the stays of guests, the files of images and models, and the Identity Resolving Keys | It is a measurement or a large file, or a person must be able to delete it permanently |
 
-The history can contain the e-mail address of a notification rule. So a support report contains the acts, the tables and the columns, and never a value.
+The history can contain the e-mail address of a recipient. So a support report contains the acts, the tables and the columns, and never a value.
 
 ### 4.5.3 A merge of two things
 
@@ -382,7 +385,7 @@ A merge is one transaction, and a person chooses which of the two things stays. 
 
 - **Two devices:** the kept device gets the identifiers, the calibration points, the presence automations, the old keys that an automation can hold, and the marks. It keeps its own name when it has one. The row of the other device stays as a merged device. Its column `merged_into` references the kept device, and the row holds nothing else that a person set. No screen lists it. The engine refuses to merge a device with a guest into another one, because a stay cannot be undone. The person then keeps that device, or ends the stay first. The engine also refuses to merge the tags of two vacuums.
   - **The history, the captures and the ended stays** still reference the merged device, because they were measured with it. A reader of a device's history reads the rows of both. When both have a row for the same time, the row of the kept device counts. So no device is in two rooms at the same time.
-  - **A device can have only one place, one form and one notification rule.** The kept device gets those of the other one only when it has none. The rooms of a notification rule move only together with the rule, because a rule without rooms watches every room.
+  - **A device can have only one object and one notification rule.** The kept device gets those of the other one only when it has none. The rooms and the recipients of a notification rule move only together with the rule, because a rule without rooms watches every room.
   - **An Identity Resolving Key** goes to the kept device. The history does not record keys, so an undo leaves the key there. The screen says so before the merge.
   - **The engine deletes a merged device** when the act of the merge is deleted because of its age and no row references the device.
 - **Two rooms:** the kept room gets an outline around both, and the engine retires the other room. Three things happen to the rows that reference the retired room. The table after this list names each table, and a test compares it with the foreign keys.
@@ -420,7 +423,7 @@ The database enforces the rules. It refuses a delete that would lose something, 
 | The delete | What the engine's code does first | What the foreign keys also delete |
 |---|---|---|
 | A WLED light | The bridge first gives the light its original sync settings again. The engine then deletes those settings and the saved states | Nothing |
-| A device | It clears the device in its addresses, and keeps the addresses with their signal. It deletes the devices that were merged into it, the notification rule, the Identity Resolving Keys, the presence automations, its form in the viewer, its line in the list that the camera follows, the choice of a user on the Locate screen, the history, the old keys from the pre-engine version and the automatic calibration points | The other identifiers, the guesses and the refusals |
+| A device | It clears the device in its addresses, and keeps the addresses with their signal. It deletes the devices that were merged into it, the notification rule, the Identity Resolving Keys, the presence automations, its object, its line in the list that the camera follows, the choice of a user on the Locate screen, the history, the old keys from the pre-engine version and the automatic calibration points | The other identifiers, the guesses and the refusals |
 | A device that nobody identified | It clears the addresses and deletes the history. Its code names no table with a person's work | The same |
 | A measured floorplan | Nothing. Each thing on it keeps its place | The known lengths, the content of its file, and what an AI read. The engine keeps the image as long as an undo can need it |
 | A floorplan that nobody measured | It deletes each outline and each place that is only on this floorplan, because nobody measured them | The same |
@@ -503,7 +506,7 @@ Each row gives the choice in the script with its reason, and the alternative.
 
 | The question | In the script, and why | The alternative |
 |---|---|---|
-| Where are the e-mail address, the notify entity and the notify action of a notification rule | In the database, because a person set them up. A delete of a device then also deletes its rule | In the bridge |
+| Where are the e-mail address, the notify entity and the notify action of a recipient | In the database, because a person set them up, and each one only once | In the bridge, or in each rule |
 | How is the summary of a guest's stay stored | One row for each time in a room, created when it happens. The time in each room is important, and the engine keeps the history for a shorter period than the stay | Totals at the end of the stay, which do not say when the guest was in a room |
 | How are the places of things on a floorplan stored | In meters in the house, with a z. The engine updates them when a floorplan moves | As fractions of the image. Each read would then compute the place, and a thing without a floorplan would need a second form |
 | Which reports does the history keep | Those of known and followed devices, because no function reads the others | Every report of every address, which is about 173 million rows each day for 500 addresses |

@@ -126,7 +126,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - **The new database does not store the order of a person's devices.** The device that moved last gives the person's place, and not the first device in a list.
 - **The one device that Locate took as the walker's own** goes to the user whose person carries it. If nobody carries it, the upgrade omits it, and the screen asks each user.
 - A device that is both followed and ignored is ignored after the upgrade, because the pre-engine version already discards what it hears of an ignored device.
-- The upgrade creates no row for a notification rule with no switch and no target.
+- The upgrade creates no row for a notification rule with no switch and no target. It keeps a rule with no switch that names a target or a room.
 
 - **The upgrade omits what the pre-engine version learned about the rooms and the floors.** The engine learns it again from its own history, and its first day is enough. The upgrade also omits the usual moves between rooms.
 - **The daily checks of the accuracy** become rows of `accuracy_daily_statistic`. The upgrade omits their counts for each room, because these cover 30 days and the new history gives them again.
@@ -135,7 +135,8 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 - For each entity id, the upgrade creates one row of `entity`, or finds it.
 - **A light in a saved state of the house** gets the color only in the form that its color mode uses. The old file holds the same color in up to three forms. When a light has no color for its mode, the row keeps only its brightness.
-- A target of a notification becomes a notify entity where the old file names one. The name of an action stays a name.
+- **Each different target of a notification becomes one recipient** (`notification_recipient`). It is a notify entity where the old file names one. The name of an action stays a name. A rule with a target and an e-mail address gets two recipients.
+- **The first five targets of the notification rules receive the alarms and the other notifications about the house,** as in the pre-engine version. When the messages about alarms were off, no recipient gets the mark `receives_alarms`. The target of the morning message gets its mark only when that message was on.
 - An entity that a setting names becomes a row of `entity_house_job`. It must still fit the rule for its job, such as a sensor for weather warnings that is not a leak sensor. The report lists one that does not fit.
 - **A device of Home Assistant can hold entities of PadSpan and of another integration.** Before Home Assistant 2026.8, two integrations that registered the same Bluetooth address shared one device. They still share that device after the upgrade. So the bridge finds its entities by their unique id, and it never treats such a device as its own.
 - The upgrade omits and lists an automation that can never run: one with an unknown trigger or action, or one that fits no device.

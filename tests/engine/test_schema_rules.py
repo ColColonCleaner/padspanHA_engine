@@ -111,11 +111,10 @@ NAMES = ("author", "floorplan", "building_element", "device", "scanner", "captur
 CASES = [
     ("scanner_feed_type_words", "UPDATE scanner SET feed_type = 'zigbee' WHERE id = 1"),
     ("person_entity_domain_words", "UPDATE person SET entity_id = 2, entity_domain = 'light'"),
-    *[(f"{table}_{rule}", f"{start} {facts}") for table, start in (
-        ("device_notification_rule", "UPDATE device_notification_rule SET"), ("guest_stay", "UPDATE guest_stay SET")) for rule, facts in (
-        ("notify_entity_domain_words", "notify_entity_id = 1, notify_entity_domain = 'light'"), ("notify_entity_complete", "notify_entity_id = 1"),
-        ("has_one_target", "notify_entity_id = 1, notify_entity_domain = 'notify', home_assistant_notify_action = 'notify.x'"))],
-    ("device_notification_rule_states_something", "INSERT INTO device_notification_rule (device_id) VALUES (3)"),
+    ("notification_recipient_notify_entity_domain_words", "INSERT INTO notification_recipient (notify_entity_id, notify_entity_domain) VALUES (1, 'light')"),
+    ("notification_recipient_notify_entity_complete", "INSERT INTO notification_recipient (notify_entity_id) VALUES (1)"),
+    ("notification_recipient_has_one_way", "INSERT INTO notification_recipient (receives_alarms) VALUES (1)"),
+    ("notification_recipient_has_one_way", "INSERT INTO notification_recipient (home_assistant_notify_action, email_address) VALUES ('notify.x', 'made-up address')"),
     ("identifier_advertised_identity_parts_fit_type", "UPDATE identifier_advertised_identity SET identity_type = 'eddystone' WHERE id = 1"),
     ("identifier_advertised_identity_parts_fit_type", "UPDATE identifier_advertised_identity SET minor = NULL WHERE id = 1"),
     *[("identifier_ingest_rule_value_fits_property",
@@ -347,7 +346,7 @@ CASES = [
     # The entities that a setting references.
     ("entity_house_job_house_job_words", "INSERT INTO entity_house_job (house_job, entity_id, entity_domain) VALUES ('siren', 2, 'light')"),
     *[("entity_house_job_domain_fits_job", f"INSERT INTO entity_house_job (house_job, entity_id, entity_domain) VALUES ('{job}', 2, 'light')") for job in (
-        "rain_sensor", "weather", "weather_warning", "text_to_speech", "ai_task", "second_ai_task", "notification_target", "morning_message_target", "guest_notification_target")],
+        "rain_sensor", "weather", "weather_warning", "text_to_speech", "ai_task", "second_ai_task")],
     ("entity_media_source_states_something", "INSERT INTO entity_media_source (entity_id, source_name) VALUES (1, 'Radio')"),
     # The calibration.
     ("calibration_point_standstill_needs_outing", POINT + "vacuum_standstill_id) VALUES (1, 1, 1, 1, 'vacuum', 1)"),

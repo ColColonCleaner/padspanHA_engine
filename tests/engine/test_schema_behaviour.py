@@ -431,6 +431,8 @@ def test_the_known_devices_are_the_ones_that_a_row_of_a_person_references(db) ->
 
 @pytest.mark.parametrize(("table", "key", "child", "setup"), [
     ("device_notification_rule", "device_id", "device_notification_rule_room", "INSERT INTO device_notification_rule (device_id, notifies_on_arrival) VALUES (2, 1); INSERT INTO device_notification_rule_room (device_id, room_id) VALUES (2, 1), (2, 2);"),
+    ("device_notification_rule", "device_id", "device_notification_rule_recipient", "INSERT INTO notification_recipient (id, home_assistant_notify_action) VALUES (1, 'notify.one'), (2, 'notify.two');"
+     " INSERT INTO device_notification_rule (device_id) VALUES (2); INSERT INTO device_notification_rule_recipient (device_id, notification_recipient_id) VALUES (2, 1), (2, 2);"),
     ("light_room_rule", "room_id", "light_room_rule_entity", "INSERT INTO light_room_rule (room_id) VALUES (2); INSERT INTO light_room_rule_entity (room_id, entity_id, entity_domain) VALUES (2, 1, 'light'), (2, 2, 'light');"),
 ])
 def test_a_merge_gives_a_row_with_its_own_rows_to_the_kept_thing(db, table, key, child, setup) -> None:
@@ -533,13 +535,30 @@ def test_a_wled_light_stays_until_it_has_its_own_sync_settings_again(db) -> None
     db.executescript("DELETE FROM light_wled_original_sync; DELETE FROM light_wled;")
 
 
-def test_a_notification_goes_to_one_notify_entity_or_one_action(db) -> None:
+def test_a_recipient_is_one_place_and_each_place_is_one_recipient(db) -> None:
     db.execute("INSERT INTO entity (id, home_assistant_entity_id) VALUES (7, 'notify.made_up_phone')")
-    db.execute("INSERT INTO device_notification_rule (device_id, notify_entity_id, notify_entity_domain) VALUES (1, 7, 'notify')")
-    assert refused(db, "UPDATE device_notification_rule SET home_assistant_notify_action = 'notify.x'") == "CHECK constraint failed: device_notification_rule_has_one_target"
+    db.execute("INSERT INTO notification_recipient (id, notify_entity_id, notify_entity_domain) VALUES (1, 7, 'notify')")
+    both = "UPDATE notification_recipient SET home_assistant_notify_action = 'notify.x'"
+    assert refused(db, both) == "CHECK constraint failed: notification_recipient_has_one_way"
+    again = "INSERT INTO notification_recipient (notify_entity_id, notify_entity_domain) VALUES (7, 'notify')"
+    assert refused(db, again) == "UNIQUE constraint failed: notification_recipient.notify_entity_id"
     # Entity 2 is a light, and the row says that it is a notify entity.
-    assert refused(db, "UPDATE device_notification_rule SET notify_entity_id = 2") == "FOREIGN KEY constraint failed"
-    db.execute("INSERT INTO entity_house_job (house_job, entity_id, entity_domain) VALUES ('guest_notification_target', 7, 'notify')")
+    assert refused(db, "UPDATE notification_recipient SET notify_entity_id = 2") == "FOREIGN KEY constraint failed"
+
+
+def test_a_recipient_stays_while_a_rule_or_a_stay_sends_to_it(db) -> None:
+    db.executescript("""
+        INSERT INTO notification_recipient (id, home_assistant_notify_action) VALUES (1, 'notify.one'), (2, 'notify.two');
+        INSERT INTO device_notification_rule (device_id, notifies_on_arrival) VALUES (1, 1);
+        INSERT INTO device_notification_rule_recipient (device_id, notification_recipient_id) VALUES (1, 1), (1, 2);
+        INSERT INTO guest_stay (id, name, start_ms, end_ms, end_reason) VALUES (1, 'Made-up guest', 1, 90, 'person');
+        INSERT INTO guest_stay_recipient (guest_stay_id, notification_recipient_id) VALUES (1, 2);""")
+    assert refused(db, "DELETE FROM notification_recipient WHERE id = 1") == "FOREIGN KEY constraint failed"
+    db.execute("DELETE FROM device_notification_rule")
+    db.execute("DELETE FROM notification_recipient WHERE id = 1")
+    assert refused(db, "DELETE FROM notification_recipient WHERE id = 2") == "FOREIGN KEY constraint failed"
+    db.execute("DELETE FROM guest_stay")
+    db.execute("DELETE FROM notification_recipient WHERE id = 2")
 
 
 def test_the_old_key_of_a_device_goes_with_the_device(db) -> None:

@@ -42,7 +42,7 @@ DELETED = {
         "identifier_address_guess.device_id identifier_address_question.device_id identifier_address_refusal.device_id "
         "identifier_advertised_identity_device.device_id identifier_entity.device_id upgrade_device_key.device_id"
     ),
-    "device_notification_rule": "device_notification_rule_room.device_id",
+    "device_notification_rule": "device_notification_rule_recipient.device_id device_notification_rule_room.device_id",
     "identifier_address": "identifier_address_guess.identifier_address_id identifier_address_payload.identifier_address_id identifier_address_question.identifier_address_id",
     "identifier_advertised_identity": "identifier_advertised_identity_device.identifier_advertised_identity_id",
     "scanner": "accuracy_finding_answer.scanner_id calibration_radio_scanner_line.scanner_id",
@@ -66,7 +66,7 @@ DELETED = {
     "capture_device": "capture_device_address.capture_device_id capture_device_location.capture_device_id capture_statement.capture_device_id+capture_id",
     "capture_device_address": "capture_rssi_report.capture_device_address_id",
     "subzone": "subzone_corner.subzone_id",
-    "guest_stay": "guest_stay_earlier_total.guest_stay_id guest_stay_off_limits_room.guest_stay_id guest_stay_room.guest_stay_id",
+    "guest_stay": "guest_stay_earlier_total.guest_stay_id guest_stay_off_limits_room.guest_stay_id guest_stay_recipient.guest_stay_id guest_stay_room.guest_stay_id",
     "guest_stay_room": "guest_stay_notification.guest_stay_room_id",
     "guest_stay_earlier_total": "guest_stay_earlier_total_room.guest_stay_id",
     "furniture_model": "furniture_model_file.furniture_model_id furniture_model_rotation.furniture_model_id",

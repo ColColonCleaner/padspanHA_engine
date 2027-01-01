@@ -98,12 +98,7 @@ This is the list of the keys of the table `setting` ([4.4.7 Settings](../04_DATA
 
 | Key | Value | Default | Function | Old key |
 |---|---|---|---|---|
-| `notify_action` | text, the name of an action of Home Assistant. A notify entity is a row of `entity_house_job` instead | none | FN170 | none |
-| `guest_notify_action` | text, as for `notify_action`. The engine sets it at the start of each stay, for the next one | none | FN044 | none |
-| `alarm_notification_enabled` | mark | 1 | FN192 | `emergency_notify` |
-| `morning_message_enabled` | mark | 0 | FN172 | `yesterday_home_enabled` |
 | `morning_message_minute_of_day` | 0 to 1439, min | 480 | FN172 | `yesterday_home_time` |
-| `morning_message_notify_action` | text, as for `notify_action` | none | FN172 | `yesterday_home_target` |
 | `morning_message_has_arrivals` | mark | 1 | FN172 | `yesterday_home_lines` |
 | `morning_message_has_guests` | mark | 1 | FN172 | `yesterday_home_lines` |
 | `morning_message_has_empty_rooms` | mark | 1 | FN172 | `yesterday_home_lines` |
@@ -254,6 +249,7 @@ The settings file of the pre-engine version also has these keys. Each one goes t
 | `room_audio_matches`, `room_audio_sources`, `room_audio_limits` | `entity_media_player`, `entity_media_source` |
 | `door_opener_ids`, `light_shapes`, `light_type_overrides`, `lights_hidden`, `atlas_excluded_entities`, `atlas_included_entities`, `leak_not_sensors`, `leak_count_anyway`, `leak_sensor_choice`, `energy_always_on`, `vacation_mode_anchors` | Columns of `entity` |
 | `door_composites` | `relay_build`, `relay_build_part` |
+| `emergency_notify`, `yesterday_home_enabled`, `yesterday_home_target` | The marks of `notification_recipient` |
 | `tell_tts_entity`, `atlas_weather_rain_entity`, `atlas_weather_condition_entity`, `atlas_weather_warning_entity`, `atlas_3d_ai_task_entity`, `atlas_3d_ai_task_backup_entity` | `entity_house_job` |
 | `lights_showcase_presets`, `lights_fit_rooms`, `lights_isolux`, `lights_hide_untouched`, `lights_hide_device_codes`, `lights_show_beacons`, `lights_automorph_enabled`, `lights_automorph_room_pct`, `lights_automorph_hardness`, `lights_automorph_style`, `lights_automorph_subtlety`, `lights_showcase`, `lights_showcase_theme`, `atlas_live_colours`, `atlas_weather_enabled`, `atlas_weather_strength`, `atlas_3d_people`, `atlas_3d_tags`, `atlas_3d_weather`, `atlas_3d_sun_follow`, `atlas_3d_sun_angle`, `atlas_3d_look`, `atlas_3d_contrast`, `overview_show_walls`, `overview_show_outdoor`, `overview_show_trails`, `overview_persistent_pins` | `viewer_appearance`, and `viewer_appearance_layer` for each layer |
 | `atlas_shades_enabled`, `atlas_audio_enabled`, `atlas_thermostats_enabled`, `atlas_energy_enabled`, `atlas_heatmap_enabled`, `atlas_alert_pulse`, `radio_map_enabled`, `distortion_map_enabled` | `viewer_appearance_layer`, one row for each layer that was on |

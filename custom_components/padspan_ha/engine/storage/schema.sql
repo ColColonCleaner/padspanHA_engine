@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 38. This one script creates all tables, indexes and triggers.
+-- The PadSpan engine's database, schema version 39. This one script creates all tables, indexes and triggers.
 --
 -- The parts of the script, in order:
 --    1. The authors, and the history of the configuration for each undo
@@ -127,6 +127,7 @@
 --                    `device_known` lists these devices
 --       alarm        a state that needs a person now, such as smoke, or a tag that fell off a vacuum
 --       notification rule   what says when the engine sends a person a notification about the move of a device
+--       recipient    a place to which PadSpan sends notifications, such as a phone or an e-mail address
 --       notice       a text on a screen that a person can dismiss
 --       tip          a notice about a feature of PadSpan or about its accuracy. The client has the list of all tips
 --       shared library   the furniture that houses share over a server. A furniture library is a file that a person imported
@@ -446,7 +447,8 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --   needs an act: a change without an open act is an error, so the history contains every change of the configuration.
 --     floor room room_corner floorplan floorplan_known_length floorplan_file floorplan_file_omitted_part floorplan_file_room
 --     floorplan_file_room_corner floorplan_file_wall_end floorplan_file_piece building_element building_element_point
---     building_element_door building_element_entity device_notification_rule device_notification_rule_room person
+--     building_element_door building_element_entity notification_recipient device_notification_rule
+--     device_notification_rule_room device_notification_rule_recipient person
 --     person_figure entity entity_media_player entity_media_source
 --     entity_house_job house_scene house_scene_light house_scene_fan light_room_rule light_room_rule_entity light_day_curve
 --     light_day_curve_sun_event light_group light_group_member light_group_wake_up light_group_wake_up_weekday
@@ -476,7 +478,8 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --     history_room_span history_heard_span history_heard_span_scanner capture capture_device capture_device_address
 --     capture_rssi_report capture_device_location capture_input_change capture_statement accuracy_daily_statistic
 --     accuracy_occupancy_check guest_stay guest_stay_room guest_stay_earlier_total guest_stay_earlier_total_room
---     guest_stay_off_limits_room guest_stay_notification furniture_model_library furniture_model furniture_model_rotation
+--     guest_stay_off_limits_room guest_stay_recipient guest_stay_notification furniture_model_library furniture_model
+--     furniture_model_rotation
 --     furniture_model_file client_notice vacuum_tag_alarm vacuum_error_stop vacuum_map_read vacuum_outing
 --     vacuum_outing_track vacuum_standstill vacuum_wifi_signal_strength vacuum_survey_spot vacuum_room_offset_batch
 --     vacuum_room_offset upgrade_store_file upgrade_note upgrade_unique_id
@@ -1645,32 +1648,39 @@ WHERE name IS NOT NULL OR tracking_choice IS NOT NULL OR stationary = 1 OR guest
              UNION ALL SELECT device_id FROM guest_stay WHERE end_ms IS NULL
              UNION ALL SELECT merged_into FROM device WHERE merged_into IS NOT NULL);
 
--- The rule for the notifications of a device: when a message goes to a person because the device moved, and where it goes. A
--- device with no row sends none. While a guest has the device in a running stay, this rule is quiet, and the stay has its
--- own.
-CREATE TABLE device_notification_rule (
-    -- The device.
-    device_id                    INTEGER PRIMARY KEY REFERENCES device (id) ON DELETE RESTRICT,
-    -- ---- when the engine sends the notification
-    -- 1: when the device changes its room.
-    notifies_on_room_change      INTEGER NOT NULL DEFAULT 0 CHECK (notifies_on_room_change IN (0, 1)),
-    -- 1: when the device arrives at the house.
-    notifies_on_arrival          INTEGER NOT NULL DEFAULT 0 CHECK (notifies_on_arrival IN (0, 1)),
-    -- 1: when the device leaves the house.
-    notifies_on_departure        INTEGER NOT NULL DEFAULT 0 CHECK (notifies_on_departure IN (0, 1)),
-    -- ---- where the engine sends the notification
-    -- The e-mail address. The engine gives it to the bridge with each request to send. No support report and no log holds
-    -- it. NULL: the engine sends no e-mail. When the rule has no address, no notify entity and no action, the notification
-    -- goes to the target of the house: the entity with the job 'notification_target', or else the action in the setting
-    -- 'notify_action'.
-    email_address                TEXT CONSTRAINT device_notification_rule_email_address_limit CHECK (length(email_address) BETWEEN 3 AND 254),
-    -- The notify entity of Home Assistant that gets it. NULL: none.
-    notify_entity_id             INTEGER,
+-- A recipient: a place to which PadSpan sends notifications, such as a phone or an e-mail address. A person adds each one
+-- once. The notification rule of a device and the stay of a guest then choose from these recipients, and the marks here say
+-- which notifications of the whole house each one receives. So a new phone updates one row, and all notifications follow.
+--
+-- A kind of notification that no row receives is off. Only `receives_by_default` has a substitute: when no row has that
+-- mark, the recipient that was added first has its role, and the screen names it. While the table has no row at all, the
+-- bridge picks a phone that Home Assistant knows, so that an alarm reaches somebody.
+CREATE TABLE notification_recipient (
+    -- The key of the row.
+    id                           INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- ---- how a notification gets there: exactly one of the three ways
+    -- The notify entity of Home Assistant, such as the one of a phone. Each entity is one recipient at most. NULL: another
+    -- way.
+    notify_entity_id             INTEGER UNIQUE,
     -- The domain of that entity. The one value refuses an entity of another domain. NULL: no entity.
-    notify_entity_domain         TEXT CONSTRAINT device_notification_rule_notify_entity_domain_words CHECK (notify_entity_domain IN ('notify')),
+    notify_entity_domain         TEXT CONSTRAINT notification_recipient_notify_entity_domain_words CHECK (notify_entity_domain IN ('notify')),
     -- The action of Home Assistant that sends it, by its name, such as `notify.mobile_app_phone`. Older integrations have
-    -- only such an action and no notify entity. NULL: none.
-    home_assistant_notify_action TEXT CONSTRAINT device_notification_rule_home_assistant_notify_action_limit CHECK (length(home_assistant_notify_action) >= 1),
+    -- only such an action and no notify entity. Each action is one recipient at most. NULL: another way.
+    home_assistant_notify_action TEXT UNIQUE CONSTRAINT notification_recipient_home_assistant_notify_action_limit CHECK (length(home_assistant_notify_action) >= 1),
+    -- The e-mail address. The engine gives it to the bridge with each request to send. No support report and no log holds
+    -- it. Each address is one recipient at most. NULL: another way.
+    email_address                TEXT UNIQUE CONSTRAINT notification_recipient_email_address_limit CHECK (length(email_address) BETWEEN 3 AND 254),
+    -- ---- which notifications it receives
+    -- 1: it receives each notification of a rule or a stay that has no recipient of its own.
+    receives_by_default          INTEGER NOT NULL DEFAULT 0 CHECK (receives_by_default IN (0, 1)),
+    -- 1: it receives a notification when an alarm in the house starts, when it ends, and when it lasts too long. The engine
+    -- accepts this mark for 5 recipients at most, and the next one too.
+    receives_alarms              INTEGER NOT NULL DEFAULT 1 CHECK (receives_alarms IN (0, 1)),
+    -- 1: it receives the other notifications about the house: that the vacation mode ended, and that a tag fell off a
+    -- vacuum.
+    receives_house_notifications INTEGER NOT NULL DEFAULT 1 CHECK (receives_house_notifications IN (0, 1)),
+    -- 1: it receives the message of each morning about the day before. No row with this mark: the engine creates no message.
+    receives_morning_message     INTEGER NOT NULL DEFAULT 0 CHECK (receives_morning_message IN (0, 1)),
     created_ms                   INTEGER NOT NULL,
     created_by                   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                   INTEGER NOT NULL,
@@ -1678,13 +1688,29 @@ CREATE TABLE device_notification_rule (
     -- It holds the domain too, so a notification goes to no other entity.
     FOREIGN KEY (notify_entity_id, notify_entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT,
     -- The reference and its domain are both set or both NULL, because the foreign key uses both.
-    CONSTRAINT device_notification_rule_notify_entity_complete CHECK ((notify_entity_id IS NULL) = (notify_entity_domain IS NULL)),
-    -- A person chooses a notify entity or an action, and not both.
-    CONSTRAINT device_notification_rule_has_one_target CHECK (notify_entity_id IS NULL OR home_assistant_notify_action IS NULL),
-    -- A rule that sends nothing and names no target needs no row.
-    CONSTRAINT device_notification_rule_states_something
-        CHECK (notifies_on_room_change = 1 OR notifies_on_arrival = 1 OR notifies_on_departure = 1 OR email_address IS NOT NULL
-               OR notify_entity_id IS NOT NULL OR home_assistant_notify_action IS NOT NULL)
+    CONSTRAINT notification_recipient_notify_entity_complete CHECK ((notify_entity_id IS NULL) = (notify_entity_domain IS NULL)),
+    -- A recipient is one place. A person who wants a message on the phone and by e-mail has two recipients.
+    CONSTRAINT notification_recipient_has_one_way
+        CHECK ((notify_entity_id IS NOT NULL) + (home_assistant_notify_action IS NOT NULL) + (email_address IS NOT NULL) = 1)
+) STRICT;
+
+-- The rule for the notifications of a device: when the engine sends one because the device moved. Its recipients are in
+-- `device_notification_rule_recipient`. A device with no row sends none. A row with no mark sends none either, and keeps the
+-- rooms and the recipients for the time when a person turns it on again. While a guest has the device in a running stay,
+-- this rule is quiet, and the stay has its own notifications.
+CREATE TABLE device_notification_rule (
+    -- The device.
+    device_id               INTEGER PRIMARY KEY REFERENCES device (id) ON DELETE RESTRICT,
+    -- 1: when the device changes its room.
+    notifies_on_room_change INTEGER NOT NULL DEFAULT 0 CHECK (notifies_on_room_change IN (0, 1)),
+    -- 1: when the device arrives at the house.
+    notifies_on_arrival     INTEGER NOT NULL DEFAULT 0 CHECK (notifies_on_arrival IN (0, 1)),
+    -- 1: when the device leaves the house.
+    notifies_on_departure   INTEGER NOT NULL DEFAULT 0 CHECK (notifies_on_departure IN (0, 1)),
+    created_ms              INTEGER NOT NULL,
+    created_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms              INTEGER NOT NULL,
+    updated_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
 -- A room that the rule watches. A rule without a row here watches every room. A retired room stays in the list and matches
@@ -1701,6 +1727,23 @@ CREATE TABLE device_notification_rule_room (
     -- A rule lists each room only once.
     PRIMARY KEY (device_id, room_id)
 ) STRICT, WITHOUT ROWID;
+
+-- A recipient of the notifications of a rule. A rule with no row here sends them to each recipient with the mark
+-- `receives_by_default`.
+CREATE TABLE device_notification_rule_recipient (
+    -- The device that has the rule.
+    device_id                 INTEGER NOT NULL REFERENCES device_notification_rule (device_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    -- The recipient. Before a person deletes a recipient, the screen names each rule that loses it.
+    notification_recipient_id INTEGER NOT NULL REFERENCES notification_recipient (id) ON DELETE RESTRICT,
+    created_ms                INTEGER NOT NULL,
+    created_by                INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms                INTEGER NOT NULL,
+    updated_by                INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A rule has each recipient only once.
+    PRIMARY KEY (device_id, notification_recipient_id)
+) STRICT, WITHOUT ROWID;
+-- The rules that send to a recipient, for its delete.
+CREATE INDEX device_notification_rule_recipient_by_recipient ON device_notification_rule_recipient (notification_recipient_id);
 
 -- ====================================================================== 6. The identifiers of a device
 -- An identifier is a value by which the engine recognizes a device. Each kind has its own table, and each
@@ -2296,12 +2339,6 @@ CREATE TABLE entity_media_source (
 --   'weather_warning': says that an official warning is active. No row: the bridge looks for the sensor of an
 --     integration that it knows.
 --   'text_to_speech': speaks an announcement to a person on a media player. No row: the first entity of the domain `tts`.
---   'notification_target': gets each notification that has no target of its own. No row: the action in the setting
---     'notify_action'.
---   'morning_message_target': gets the morning message. No row: the action in the setting 'morning_message_notify_action',
---     or else the target of the house.
---   'guest_notification_target': the target that the screen proposes for the next stay, which is the one of the last stay.
---     No row: the action in the setting 'guest_notify_action', or else the target of the house.
 --   'ai_task': the AI Task that reads a photo of furniture and a floorplan. No row: these functions are off.
 --   'second_ai_task': the AI Task that PadSpan asks when the first one gives no answer. No row: there is no second one.
 --
@@ -2310,7 +2347,7 @@ CREATE TABLE entity_media_source (
 -- `setting` could not do that. And a new job needs only a new word in the list, and no new column.
 CREATE TABLE entity_house_job (
     -- The job.
-    house_job     TEXT PRIMARY KEY CONSTRAINT entity_house_job_house_job_words CHECK (house_job IN ('rain_sensor', 'weather', 'weather_warning', 'text_to_speech', 'ai_task', 'second_ai_task', 'notification_target', 'morning_message_target', 'guest_notification_target')),
+    house_job     TEXT PRIMARY KEY CONSTRAINT entity_house_job_house_job_words CHECK (house_job IN ('rain_sensor', 'weather', 'weather_warning', 'text_to_speech', 'ai_task', 'second_ai_task')),
     -- The entity that a person picked for it.
     entity_id     INTEGER NOT NULL,
     -- The domain of that entity. The rule below says which domains can do which job, so that a light is never the voice.
@@ -2323,8 +2360,7 @@ CREATE TABLE entity_house_job (
     CONSTRAINT entity_house_job_domain_fits_job
         CHECK ((house_job IN ('rain_sensor', 'weather_warning') AND entity_domain IN ('binary_sensor', 'sensor'))
                OR (house_job = 'weather' AND entity_domain = 'weather') OR (house_job = 'text_to_speech' AND entity_domain = 'tts')
-               OR (house_job IN ('ai_task', 'second_ai_task') AND entity_domain = 'ai_task')
-               OR (house_job IN ('notification_target', 'morning_message_target', 'guest_notification_target') AND entity_domain = 'notify')),
+               OR (house_job IN ('ai_task', 'second_ai_task') AND entity_domain = 'ai_task')),
     -- It holds the domain too, so the check above can compare it with the job.
     FOREIGN KEY (entity_id, entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT
 ) STRICT, WITHOUT ROWID;
@@ -3819,14 +3855,6 @@ CREATE TABLE guest_stay (
     notifies_on_departure           INTEGER NOT NULL DEFAULT 1 CHECK (notifies_on_departure IN (0, 1)),
     -- 1: the bridge also shows each notification in Home Assistant itself, as a persistent notification.
     sends_persistent_notification   INTEGER NOT NULL DEFAULT 1 CHECK (sends_persistent_notification IN (0, 1)),
-    -- The notify entity of Home Assistant that gets each notification. NULL: none.
-    notify_entity_id                INTEGER,
-    -- The domain of that entity. The one value refuses an entity of another domain. NULL: no entity.
-    notify_entity_domain            TEXT CONSTRAINT guest_stay_notify_entity_domain_words CHECK (notify_entity_domain IN ('notify')),
-    -- The action of Home Assistant that sends each notification, by its name, such as `notify.mobile_app_phone`. Older
-    -- integrations have only such an action. The engine gives the name to the bridge with each one. NULL: none. When the
-    -- stay has no entity and no action, the notification goes to the target of the house.
-    home_assistant_notify_action    TEXT CONSTRAINT guest_stay_home_assistant_notify_action_limit CHECK (length(home_assistant_notify_action) >= 1),
     -- The start of the hours with no notification, as minutes after midnight in local time. The span can pass
     -- midnight. NULL in both columns: no quiet hours.
     quiet_hours_start_minute_of_day INTEGER CONSTRAINT guest_stay_quiet_hours_start_minute_of_day_limit CHECK (quiet_hours_start_minute_of_day BETWEEN 0 AND 1439),
@@ -3839,12 +3867,6 @@ CREATE TABLE guest_stay (
     created_by                      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                      INTEGER NOT NULL,
     updated_by                      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- It holds the domain too, so a notification goes to no other entity.
-    FOREIGN KEY (notify_entity_id, notify_entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT,
-    -- The reference and its domain are both set or both NULL, because the foreign key uses both.
-    CONSTRAINT guest_stay_notify_entity_complete CHECK ((notify_entity_id IS NULL) = (notify_entity_domain IS NULL)),
-    -- A person chooses a notify entity or an action, and not both.
-    CONSTRAINT guest_stay_has_one_target CHECK (notify_entity_id IS NULL OR home_assistant_notify_action IS NULL),
     -- It holds the mark too, so only a guest tag has a stay that runs.
     FOREIGN KEY (device_id, needs_guest_tag) REFERENCES device (id, guest_tag) ON DELETE RESTRICT,
     -- A stay runs with its guest tag. Only an ended one can lose the device.
@@ -3949,6 +3971,23 @@ CREATE TABLE guest_stay_off_limits_room (
     -- A stay lists each room only once.
     PRIMARY KEY (guest_stay_id, room_id)
 ) STRICT, WITHOUT ROWID;
+
+-- A recipient of the notifications of a stay. A stay with no row here sends them to each recipient with the mark
+-- `receives_by_default`. For a new stay, the screen proposes the recipients of the newest one.
+CREATE TABLE guest_stay_recipient (
+    -- The stay.
+    guest_stay_id             INTEGER NOT NULL REFERENCES guest_stay (id) ON DELETE CASCADE,
+    -- The recipient. When a person deletes a recipient, the engine first deletes its rows of the stays that ended.
+    notification_recipient_id INTEGER NOT NULL REFERENCES notification_recipient (id) ON DELETE RESTRICT,
+    created_ms                INTEGER NOT NULL,
+    created_by                INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms                INTEGER NOT NULL,
+    updated_by                INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A stay has each recipient only once.
+    PRIMARY KEY (guest_stay_id, notification_recipient_id)
+) STRICT, WITHOUT ROWID;
+-- The stays that send to a recipient, for its delete.
+CREATE INDEX guest_stay_recipient_by_recipient ON guest_stay_recipient (notification_recipient_id);
 
 -- A notification about one period of the guest in a room, which the engine asked the bridge to send. The engine creates the
 -- row when it asks. The notification that the engine ended a stay by itself has no row here, because `guest_stay` holds the
