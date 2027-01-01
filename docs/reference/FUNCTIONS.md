@@ -836,7 +836,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN172 Tell each morning about yesterday at home
 
-- **Does:** An administrator switches on one message each morning about the day before: who came and went and when, the guest tags, the rooms that were empty longest, and the lights that were on in empty rooms. The administrator picks the lines, the time and the target. The message ends with a link that plays that day back.
+- **Does:** An administrator switches on one message each morning about the day before: who came and went and when, the guest tags, the rooms that were empty longest, the lights that were on in empty rooms, and the energy while the Energy screen is on. The administrator picks the lines, the time and the target. The message ends with a link that plays that day back.
 - **Remembers:**
   - whether it is on, the time, the target, and which lines it has. An administrator sets them. One for the house. It is off by default.
   - the last day that it told, so that no day comes two times.
@@ -1424,6 +1424,7 @@ An administrator is a person whose Home Assistant account has administrator righ
   - whether it is on. A person sets it. One for the house. It is off by default.
   - which metered devices are expected to run always. An administrator sets them. Their power does not count for an empty room.
   - after how long a room counts as empty, and whether the screen shows who was home at a jump of the power. A person sets them.
+  - whether the classic layout of the Atlas shows the power of each room. A person sets it. One for the house. It is off by default.
   - for the standby power, the power of the house each 5 minutes while everyone is out or Vacation Mode is on, for the last 14 days.
 - **Limits:** It needs a Pro key or the add-on for energy. A room counts as empty after 1 to 240 minutes, with 15 by default. The jumps cover 7 days, and only administrators see who was home.
 - **Outside:** Home Assistant's Energy setup.

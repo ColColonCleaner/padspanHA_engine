@@ -135,6 +135,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 - For each entity id, the upgrade creates one row of `entity`, or finds it.
 - **A light in a saved state of the house** gets the color only in the form that its color mode uses. The old file holds the same color in up to three forms. When a light has no color for its mode, the row keeps only its brightness.
+- A target of a notification becomes a notify entity where the old file names one. The name of an action stays a name.
 - An entity that a setting names becomes a row of `entity_house_job`. It must still fit the rule for its job, such as a sensor for weather warnings that is not a leak sensor. The report lists one that does not fit.
 - **A device of Home Assistant can hold entities of PadSpan and of another integration.** Before Home Assistant 2026.8, two integrations that registered the same Bluetooth address shared one device. They still share that device after the upgrade. So the bridge finds its entities by their unique id, and it never treats such a device as its own.
 - The upgrade omits and lists an automation that can never run: one with an unknown trigger or action, or one that fits no device.
@@ -149,6 +150,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 ### 7.7.1 The viewer
 
+- **A theme that was off** becomes the theme `plain`, which draws the colors of the rooms alone. The report names the old theme, so a person can choose it again.
 - **What a person saved for the flat map** becomes a row of `viewer_appearance`. When it also has a view, that view becomes a row of `viewer_view` with the same name, and the appearance references it. When a saved appearance does not say one of the choices, it takes that choice from the appearance of the house. The gap and the shift between the floors are in pixels in the old store, and the upgrade computes them in meters.
 - **The saved views of the 3D house** are in the storage of each browser, where the engine cannot read them. When a browser opens the new version for the first time, the client sends its views once, and each one becomes a row of `viewer_view`. The browser keeps the choice of its home view.
 - **The appearance of the house** comes from the choices for the flat map, the Overview and the 3D house, which the old version kept separately. Where two of them differ, the choice for the flat map counts, and the report names the other one.

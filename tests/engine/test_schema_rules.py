@@ -41,9 +41,10 @@ BASE = [
     f"INSERT INTO vacuum_outing (id, vacuum_id, outing_type, start_ms, end_ms, end_reason, started_outside) VALUES (1, 1, 'full', {T}, {T + 9}, 'docked', 0)",
     "INSERT INTO vacuum_standstill (id, vacuum_id, vacuum_outing_id, standstill_type) VALUES (1, 1, 1, 'pause')",
     f"INSERT INTO vacuum_room_offset_batch (id, newest_standstill_ms, standstill_count, standstills_sha256) VALUES (1, {T}, 3, '{DIGEST}')",
-    f"INSERT INTO capture (id, start_ms, device_selection, engine_version, data_mode, solver_input_version, solver_input) VALUES (1, {T}, 'known', '0', 'live', 1, '{{}}')",
+    f"INSERT INTO capture (id, start_ms, device_selection, engine_version, solver_input_version, solver_input) VALUES (1, {T}, 'known', '0', 1, '{{}}')",
     f"INSERT INTO capture_statement (id, capture_id, start_ms, room_id) VALUES (1, 1, {T}, 1)",
     "INSERT INTO capture_device (id, capture_id, device_id) VALUES (1, 1, 2)",
+    "INSERT INTO device_notification_rule (device_id, notifies_on_arrival) VALUES (2, 1)",
     f"INSERT INTO guest_stay (id, device_id, name, start_ms) VALUES (1, 1, 'Made-up guest', {T})",
     "INSERT INTO identifier_advertised_identity (id, identity_type, uuid, major, minor) VALUES (1, 'ibeacon', '00000000-0000-0000-0000-000000000000', 1, 1), (2, 'ibeacon', '00000000-0000-0000-0000-000000000000', 1, 2)",
     "INSERT INTO identifier_advertised_identity_device (identifier_advertised_identity_id, device_id) VALUES (1, 1), (2, 2)",
@@ -68,9 +69,9 @@ BASE = [
     " shows_outdoor_rooms, shows_weather, weather_density, shows_light_colors, shows_unchanged_lights, shows_marker_codes, shows_brightness_lines,"
     " lights_fitted_to_room, glow_enabled, glow_style, glow_reach_fraction, glow_edge_smoothness, glow_faintness_fraction) VALUES (1, 'Made-up appearance', 0, 'studio', 0, 1, 1, 0, 0, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 'halo', 0.5, -0.2, 0)",
     "INSERT INTO house_scene (id, name, list_position) VALUES (1, 'Made-up scene', 0)",
-    "INSERT INTO house_scene_light (house_scene_id, entity_id, turned_on, brightness_fraction, color_mode) VALUES (1, 2, 1, 0.5, 'brightness')",
+    "INSERT INTO house_scene_light (house_scene_id, entity_id, is_on, brightness_fraction, color_mode) VALUES (1, 2, 1, 0.5, 'brightness')",
     "INSERT INTO entity (id, home_assistant_entity_id) VALUES (6, 'fan.made_up')",
-    "INSERT INTO house_scene_fan (house_scene_id, entity_id, turned_on, speed_fraction) VALUES (1, 6, 1, 0.5)",
+    "INSERT INTO house_scene_fan (house_scene_id, entity_id, is_on, speed_fraction) VALUES (1, 6, 1, 0.5)",
     "INSERT INTO furniture_model_library (id, library_name) VALUES (1, 'Made-up library')",
     "INSERT INTO furniture_model (id, furniture_model_library_id, library_model_id, name, width_m, depth_m, height_m) VALUES (1, 1, 'sofa', 'Sofa', 2, 1, 1)",
     f"INSERT INTO furniture_model_file (furniture_model_id, file_path, file_type, file_sha256) VALUES (1, 'sofa/sofa.obj', 'mesh', '{DIGEST}')",
@@ -111,6 +112,10 @@ NAMES = ("author", "floorplan", "building_element", "device", "scanner", "entity
 CASES = [
     ("scanner_feed_type_words", "UPDATE scanner SET feed_type = 'zigbee' WHERE id = 1"),
     ("person_entity_domain_words", "UPDATE person SET entity_id = 2, entity_domain = 'light'"),
+    *[(f"{table}_{rule}", f"{start} {facts}") for table, start in (
+        ("device_notification_rule", "UPDATE device_notification_rule SET"), ("guest_stay", "UPDATE guest_stay SET")) for rule, facts in (
+        ("notify_entity_domain_words", "notify_entity_id = 1, notify_entity_domain = 'light'"), ("notify_entity_complete", "notify_entity_id = 1"),
+        ("has_one_target", "notify_entity_id = 1, notify_entity_domain = 'notify', home_assistant_notify_action = 'notify.x'"))],
     ("device_notification_rule_states_something", "INSERT INTO device_notification_rule (device_id) VALUES (3)"),
     ("identifier_advertised_identity_parts_fit_type", "UPDATE identifier_advertised_identity SET identity_type = 'eddystone' WHERE id = 1"),
     ("identifier_advertised_identity_parts_fit_type", "UPDATE identifier_advertised_identity SET minor = NULL WHERE id = 1"),
@@ -213,7 +218,7 @@ CASES = [
     ("floorplan_ai_question_typed_length_needs_answer", QUESTION + ", printed_text, read_length_m, answer, typed_length_m) VALUES (1, 1, 1, 'printed_length', '3m', 3, 'right', 2)"),
     ("floorplan_ai_question_fit_needs_corners", QUESTION + ", other_floorplan_id, corners_did_not_fit) VALUES (1, 1, 1, 'same_corners', 2, 1)"),
     # The scenes and the presets of the flat view.
-    *[("house_scene_light_off_has_no_state", f"UPDATE house_scene_light SET {facts}") for facts in ("turned_on = 0", "turned_on = 0, color_mode = NULL")],
+    *[("house_scene_light_off_has_no_state", f"UPDATE house_scene_light SET {facts}") for facts in ("is_on = 0", "is_on = 0, color_mode = NULL")],
     ("house_scene_light_color_complete", "UPDATE house_scene_light SET color_mode = 'hs', hue_degrees = 30"),
     ("house_scene_light_color_complete", "UPDATE house_scene_light SET color_mode = 'rgbww', rgb_color = '#010101', cold_white_fraction = 1"),
     ("house_scene_light_rgb_color_form", "UPDATE house_scene_light SET color_mode = 'rgb', rgb_color = 'red'"),
@@ -222,7 +227,7 @@ CASES = [
         "color_mode = 'rgb', rgb_color = '#010101', white_fraction = 1")],
     ("house_scene_light_entity_domain_words", "UPDATE house_scene_light SET entity_id = 4, entity_domain = 'lock'"),
     ("house_scene_fan_entity_domain_words", "UPDATE house_scene_fan SET entity_id = 4, entity_domain = 'lock'"),
-    ("house_scene_fan_off_has_no_state", "UPDATE house_scene_fan SET turned_on = 0"),
+    ("house_scene_fan_off_has_no_state", "UPDATE house_scene_fan SET is_on = 0"),
     ("viewer_view_projection_words", "UPDATE viewer_view SET projection = 'isometric'"),
     *[(f"viewer_view_{column}_limit", f"UPDATE viewer_view SET {column} = {value}") for column, value in (
         ("camera_target_z_m", 601), ("camera_tilt_degrees", -1), ("camera_tilt_degrees", 91), ("visible_length_m", 0), ("floor_gap_m", -1), ("floor_shift_m", 101))],
@@ -318,8 +323,8 @@ CASES = [
     ("light_room_rule_off_delay_s_limit", "UPDATE light_room_rule SET off_delay_s = 29"),
     ("light_room_rule_turns_on_when_words", "UPDATE light_room_rule SET turns_on_when = 'never'"),
     ("light_room_rule_illuminance_complete", "UPDATE light_room_rule SET turns_on_when = 'below_illuminance_limit'"),
-    ("light_room_rule_illuminance_complete", "UPDATE light_room_rule SET turns_on_when = 'below_illuminance_limit', light_sensor_id = 2"),
-    ("light_room_rule_illuminance_complete", "UPDATE light_room_rule SET light_sensor_id = 2, illuminance_limit_lux = 5"),
+    ("light_room_rule_illuminance_complete", "UPDATE light_room_rule SET turns_on_when = 'below_illuminance_limit', illuminance_sensor_id = 2"),
+    ("light_room_rule_illuminance_complete", "UPDATE light_room_rule SET illuminance_sensor_id = 2, illuminance_limit_lux = 5"),
     ("light_room_rule_quiet_hours_complete", "UPDATE light_room_rule SET quiet_hours_end_minute_of_day = 5"),
     ("light_room_rule_entity_entity_domain_words", "INSERT INTO light_room_rule_entity (room_id, entity_id, entity_domain) VALUES (1, 4, 'lock')"),
     ("light_group_wall_control_domain_words", GROUP + "wall_control_id = 4, wall_control_domain = 'lock'"),
@@ -353,7 +358,7 @@ CASES = [
     # The entities that a setting references.
     ("entity_house_job_house_job_words", "INSERT INTO entity_house_job (house_job, entity_id, entity_domain) VALUES ('siren', 2, 'light')"),
     *[("entity_house_job_domain_fits_job", f"INSERT INTO entity_house_job (house_job, entity_id, entity_domain) VALUES ('{job}', 2, 'light')") for job in (
-        "rain_sensor", "weather", "weather_warning", "announcement_voice", "ai_task", "second_ai_task")],
+        "rain_sensor", "weather", "weather_warning", "text_to_speech", "ai_task", "second_ai_task", "notification_target", "morning_message_target", "guest_notification_target")],
     ("entity_media_source_states_something", "INSERT INTO entity_media_source (entity_id, source_name) VALUES (1, 'Radio')"),
     # The calibration.
     ("calibration_point_standstill_needs_outing", POINT + "vacuum_standstill_id) VALUES (1, 1, 1, 1, 'vacuum', 1)"),
@@ -369,14 +374,12 @@ CASES = [
     # The history and the captures.
     ("history_device_location_place_complete", "INSERT INTO history_device_location (device_id, solved_ms, x_m, y_m) VALUES (1, 1, 5, 5)"),
     ("history_device_location_before_offset_complete", "INSERT INTO history_device_location (device_id, solved_ms, room_id, before_room_offset_x_m) VALUES (1, 1, 1, 5)"),
-    ("history_device_location_strongest_scanner_complete", "INSERT INTO history_device_location (device_id, solved_ms, room_id, strongest_scanner_id) VALUES (1, 1, 1, 1)"),
     ("history_device_location_has_an_answer", "INSERT INTO history_device_location (device_id, solved_ms) VALUES (1, 1)"),
     ("history_device_location_solve_method_words", "INSERT INTO history_device_location (device_id, solved_ms, room_id, solve_method) VALUES (1, 1, 1, 'guess')"),
     ("history_room_span_ends_after_its_start", "INSERT INTO history_room_span (device_id, start_ms, end_ms, start_reason) VALUES (1, 9, 8, 'arrival')"),
     ("history_heard_span_ends_after_its_start", "INSERT INTO history_heard_span (identifier_address_id, start_ms, end_ms, strongest_rssi_dbm) VALUES (1, 9, 8, -70)"),
     ("capture_end_has_reason", "UPDATE capture SET end_ms = start_ms WHERE id = 1"),
     ("capture_ends_after_its_start", "UPDATE capture SET end_ms = 1, end_reason = 'person' WHERE id = 1"),
-    ("capture_discarded_device_record_count_limit", "UPDATE capture SET discarded_device_record_count = -1 WHERE id = 1"),
     ("capture_device_address_ends_after_its_start", "INSERT INTO capture_device_address (capture_device_id, address_or_espresense_id, start_ms, end_ms) VALUES (1, 'x', 2, 1)"),
     ("capture_device_location_place_complete", SOLVE + ", x_m, y_m) VALUES (1, 1, 1, 1)"),
     ("capture_statement_place_complete", "UPDATE capture_statement SET x_m = 1, y_m = 1 WHERE id = 1"),

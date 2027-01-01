@@ -385,5 +385,5 @@ A home can record which devices its scanners heard, so that a person can search 
 
 - It is off until an administrator turns it on and confirms it.
 - **The time limit of the record still holds after the recording is turned off,** and one button deletes the whole record.
-- A search that goes back before the start of the recording says so.
+- A search that goes back before the start of the recording says so. The setting that enables the recording says since when it is on.
 - Most phones change their address, and an address can be faked. So a result is a lead and not a proof.

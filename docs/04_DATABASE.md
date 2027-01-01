@@ -32,12 +32,13 @@ Each word names one thing. **When Home Assistant's documentation names a thing, 
 | **AI Task** | The entity that reads an image for PadSpan | [AI Task](https://www.home-assistant.io/integrations/ai_task/) |
 | **light group**, **scene**, **automation**, **notification**, **person**, **area** | As in Home Assistant | [Glossary](https://www.home-assistant.io/docs/glossary/) |
 
-Three words look like a word of Home Assistant and name another thing:
+Four words look like a word of Home Assistant and name another thing:
 
 | Word | Home Assistant's word | Why it differs |
 |---|---|---|
 | **device** | device | A device here is a thing that sends Bluetooth signals or that Home Assistant tracks. Home Assistant's own device is an entry in its registry, and a column that holds the id of one is `home_assistant_device_id` |
 | **room** | area | A room is a part of the house with an outline, a bottom and a top. An area is a group of devices and has no outline. A room can represent an area, and a room can also have no area |
+| **entity id** | entity ID | `entity_id` is the `id` of a row of `entity`. Home Assistant's own entity ID is a text such as `light.desk`, and only `entity.home_assistant_entity_id` holds it |
 | **tag** | none | A device that moves with a person, a guest or a vacuum. Home Assistant's `tag` is an NFC tag. These documents always write `NFC tag` for that one |
 
 The other words:
@@ -335,6 +336,7 @@ The engine's code has the list of all settings, with the type, the range and the
 - A list whose items have several facts has its own table, such as `presence_automation`. A choice for a thing is a column of that thing, such as `device.tracking_choice`.
 - A list whose items have only one fact is a group of settings, such as the lines of the morning message.
 - A notice about the whole house has several facts, such as when a screen last showed it and until when a person put it off. So these notices, and the tips among them, have the table `client_notice`.
+- **A notification goes to a notify entity or through an action.** Home Assistant has both, and older integrations have only an action. A rule or a stay references the entity in a column, and the house does it with a row of `entity_house_job`. The name of an action is a text, because Home Assistant gives an action no other id.
 - No setting holds the id of an entity, because a new entity id would break the setting, and nothing would report it. A row of `entity_house_job` references the entity instead.
 
 An older engine never opens a database with a newer schema, so the database never holds a value that its engine does not know.
@@ -497,7 +499,7 @@ Each row gives the choice in the script with its reason, and the alternative.
 
 | The question | In the script, and why | The alternative |
 |---|---|---|
-| Where are the e-mail address and the notify action of a notification rule | In the database, because a person set them up. A delete of a device then also deletes its rule | In the bridge |
+| Where are the e-mail address, the notify entity and the notify action of a notification rule | In the database, because a person set them up. A delete of a device then also deletes its rule | In the bridge |
 | How is the summary of a guest's stay stored | One row for each time in a room, created when it happens. The time in each room is important, and the engine keeps the history for a shorter period than the stay | Totals at the end of the stay, which do not say when the guest was in a room |
 | How are the places of things on a floorplan stored | In meters in the house, with a z. The engine updates them when a floorplan moves | As fractions of the image. Each read would then compute the place, and a thing without a floorplan would need a second form |
 | Which reports does the history keep | Those of known and followed devices, because no function reads the others | Every report of every address, which is about 173 million rows each day for 500 addresses |

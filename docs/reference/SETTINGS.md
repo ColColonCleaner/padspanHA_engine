@@ -4,6 +4,7 @@ This is the list of the keys of the table `setting` ([4.4.7 Settings](../04_DATA
 
 - **Value:** `mark` is 0 or 1. The units follow the head of the script: seconds for a duration, days for how long the engine keeps rows, meters for a length. A range gives the smallest and the largest number with the unit, and both ends are possible. Words in quotation marks are the only possible texts.
 - **Default:** `none` means that the function has no value until a person gives one.
+- **Range:** where a function names no range or no default, they come from the command that set the value in the pre-engine version.
 - **Function:** the number in [FUNCTIONS.md](./FUNCTIONS.md).
 - **Old key:** the key in the settings file of the pre-engine version, for the upgrade. `none` means that the pre-engine version had the value in another place or not at all.
 
@@ -97,7 +98,8 @@ This is the list of the keys of the table `setting` ([4.4.7 Settings](../04_DATA
 
 | Key | Value | Default | Function | Old key |
 |---|---|---|---|---|
-| `notify_action` | text, the name of an action of Home Assistant | none | FN170 | none |
+| `notify_action` | text, the name of an action of Home Assistant. A notify entity is a row of `entity_house_job` instead | none | FN170 | none |
+| `guest_notify_action` | text, as for `notify_action`. The engine sets it at the start of each stay, for the next one | none | FN044 | none |
 | `alarm_notification_enabled` | mark | 1 | FN192 | `emergency_notify` |
 | `morning_message_enabled` | mark | 0 | FN172 | `yesterday_home_enabled` |
 | `morning_message_minute_of_day` | 0 to 1439, min | 480 | FN172 | `yesterday_home_time` |
@@ -159,7 +161,7 @@ This is the list of the keys of the table `setting` ([4.4.7 Settings](../04_DATA
 | `atlas_shows_music` | mark | 0 | FN213 | `atlas_audio_enabled` |
 | `atlas_shows_thermostats` | mark | 0 | FN217 | `atlas_thermostats_enabled` |
 | `atlas_shows_power` | mark | 0 | FN152 | `atlas_energy_enabled` |
-| `atlas_shows_climate_colors` | mark | 0 | FN216 | `atlas_heatmap_enabled` |
+| `atlas_shows_air_colors` | mark | 0 | FN216 | `atlas_heatmap_enabled` |
 | `atlas_shows_open_warning` | mark | 0 | FN194 | `atlas_alert_pulse` |
 | `atlas_shows_emergency_light_test` | mark | 1 | FN227 | `atlas_emergency_button` |
 | `music_other_players_offered` | mark | 0 | FN214 | `room_audio_ha_speakers` |
@@ -199,7 +201,7 @@ This is the list of the keys of the table `setting` ([4.4.7 Settings](../04_DATA
 |---|---|---|---|---|
 | `panel_theme` | 'night', 'graphite', 'ocean', 'dusk', 'high_contrast', 'light' or 'day' | 'night' | FN277 | `theme_palette` |
 | `panel_follows_sun` | mark | 0 | FN277 | `theme_follow_sun` |
-| `panel_style` | '2025' or 'classic' | '2025' | FN277 | `ui_skin` |
+| `panel_style` | 'new' or 'classic' | 'new' | FN277 | `ui_skin` |
 | `panel_lengths_in_feet` | mark | 0 | FN278 | `units_feet` |
 | `panel_shown_edition` | 'free', 'bright' or 'pro' | none | FN325 | `license_tier_override` |
 | `panel_bright_shows_presence` | mark | 0 | FN325 | `bright_reveal_presence` |

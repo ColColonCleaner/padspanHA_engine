@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 34. This one script creates all tables, indexes and triggers.
+-- The PadSpan engine's database, schema version 35. This one script creates all tables, indexes and triggers.
 --
 -- The parts of the script, in order:
 --    1. The authors, and the history of the configuration for each undo
@@ -55,11 +55,13 @@
 --       signal strength   how strongly a scanner hears a signal. The name of such a column contains `rssi`
 --       manufacturer   the company that makes a thing: a device, a model of furniture or a vacuum
 --       announcement   a message that a media player speaks to a person
---     Three words look like a word of Home Assistant and name another thing:
+--     Four words look like a word of Home Assistant and name another thing:
 --       room         a part of the house with an outline, a bottom and a top. It can represent a Home Assistant area,
 --                    which has no outline
 --       device       a thing that sends Bluetooth signals or that Home Assistant tracks. Home Assistant's own device is an
 --                    entry in its registry, and a column that holds the id of one is `home_assistant_device_id`
+--       entity id    `entity_id` is the `id` of a row of `entity`. Home Assistant's own entity id is a text such as
+--                    `light.desk`, and only `entity.home_assistant_entity_id` holds it
 --       tag          a device that moves with a person, a guest or a vacuum. Home Assistant's `tag` is an NFC tag
 --     The other words:
 --       floorplan    an image of one floor
@@ -1666,19 +1668,31 @@ CREATE TABLE device_notification_rule (
     notifies_on_departure        INTEGER NOT NULL DEFAULT 0 CHECK (notifies_on_departure IN (0, 1)),
     -- ---- where the engine sends the notification
     -- The e-mail address. The engine gives it to the bridge with each request to send. No support report and no log holds
-    -- it. NULL: the engine sends no e-mail. When this column and the next one are both NULL, the notification goes where the
-    -- setting 'notify_action' says.
+    -- it. NULL: the engine sends no e-mail. When the rule has no address, no notify entity and no action, the notification
+    -- goes to the target of the house: the entity with the job 'notification_target', or else the action in the setting
+    -- 'notify_action'.
     email_address                TEXT CONSTRAINT device_notification_rule_email_address_limit CHECK (length(email_address) BETWEEN 3 AND 254),
-    -- The action of Home Assistant that sends it, by its name, such as `notify.mobile_app_phone`. NULL: none.
+    -- The notify entity of Home Assistant that gets it. NULL: none.
+    notify_entity_id             INTEGER,
+    -- The domain of that entity. The one value refuses an entity of another domain. NULL: no entity.
+    notify_entity_domain         TEXT CONSTRAINT device_notification_rule_notify_entity_domain_words CHECK (notify_entity_domain IN ('notify')),
+    -- The action of Home Assistant that sends it, by its name, such as `notify.mobile_app_phone`. Older integrations have
+    -- only such an action and no notify entity. NULL: none.
     home_assistant_notify_action TEXT CONSTRAINT device_notification_rule_home_assistant_notify_action_limit CHECK (length(home_assistant_notify_action) >= 1),
     created_ms                   INTEGER NOT NULL,
     created_by                   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                   INTEGER NOT NULL,
     updated_by                   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- It holds the domain too, so a notification goes to no other entity.
+    FOREIGN KEY (notify_entity_id, notify_entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT,
+    -- The reference and its domain are both set or both NULL, because the foreign key uses both.
+    CONSTRAINT device_notification_rule_notify_entity_complete CHECK ((notify_entity_id IS NULL) = (notify_entity_domain IS NULL)),
+    -- A person chooses a notify entity or an action, and not both.
+    CONSTRAINT device_notification_rule_has_one_target CHECK (notify_entity_id IS NULL OR home_assistant_notify_action IS NULL),
     -- A rule that sends nothing and names no target needs no row.
     CONSTRAINT device_notification_rule_states_something
         CHECK (notifies_on_room_change = 1 OR notifies_on_arrival = 1 OR notifies_on_departure = 1 OR email_address IS NOT NULL
-               OR home_assistant_notify_action IS NOT NULL)
+               OR notify_entity_id IS NOT NULL OR home_assistant_notify_action IS NOT NULL)
 ) STRICT;
 
 -- A room that the rule watches. A rule without a row here watches every room. A retired room stays in the list and matches
@@ -1719,9 +1733,6 @@ CREATE TABLE identifier_address (
     -- so the id does not identify a device. A row without a Bluetooth address has this id as its key. NULL: no ESPresense
     -- node named the address.
     espresense_id            TEXT CONSTRAINT identifier_address_espresense_id_limit CHECK (length(espresense_id) >= 1),
-    -- The type of the address, as the radio reported it. NULL: no radio reported it. The rules do not use this column to
-    -- decide whether an address is public. They use the proof in `public_address_proven_ms`.
-    address_type             TEXT CONSTRAINT identifier_address_address_type_words CHECK (address_type IN ('public', 'random')),
     -- ---- the proven device of the address
     -- The device that the address belongs to, by a proof. The engine clears the column before it deletes the device, so
     -- that it keeps the address and its history. NULL: the engine only heard the address, or a rule guessed its device.
@@ -2395,8 +2406,13 @@ CREATE UNIQUE INDEX entity_light_strip_point_by_strip ON entity_light_strip_poin
 --   'weather': says whether it rains or snows. No row: the first entity of the domain `weather`.
 --   'weather_warning': says that an official warning is active. No row: the bridge looks for the sensor of an
 --     integration that it knows.
---   'announcement_voice': speaks an announcement to a person on a media player. No row: the first entity of the domain
---   `tts`.
+--   'text_to_speech': speaks an announcement to a person on a media player. No row: the first entity of the domain `tts`.
+--   'notification_target': gets each notification that has no target of its own. No row: the action in the setting
+--     'notify_action'.
+--   'morning_message_target': gets the morning message. No row: the action in the setting 'morning_message_notify_action',
+--     or else the target of the house.
+--   'guest_notification_target': the target that the screen proposes for the next stay, which is the one of the last stay.
+--     No row: the action in the setting 'guest_notify_action', or else the target of the house.
 --   'ai_task': the AI Task that reads a photo of furniture and a floorplan. No row: these functions are off.
 --   'second_ai_task': the AI Task that PadSpan asks when the first one gives no answer. No row: there is no second one.
 --
@@ -2405,7 +2421,7 @@ CREATE UNIQUE INDEX entity_light_strip_point_by_strip ON entity_light_strip_poin
 -- `setting` could not do that. And a new job needs only a new word in the list, and no new column.
 CREATE TABLE entity_house_job (
     -- The job.
-    house_job     TEXT PRIMARY KEY CONSTRAINT entity_house_job_house_job_words CHECK (house_job IN ('rain_sensor', 'weather', 'weather_warning', 'announcement_voice', 'ai_task', 'second_ai_task')),
+    house_job     TEXT PRIMARY KEY CONSTRAINT entity_house_job_house_job_words CHECK (house_job IN ('rain_sensor', 'weather', 'weather_warning', 'text_to_speech', 'ai_task', 'second_ai_task', 'notification_target', 'morning_message_target', 'guest_notification_target')),
     -- The entity that a person picked for it.
     entity_id     INTEGER NOT NULL,
     -- The domain of that entity. The rule below says which domains can do which job, so that a light is never the voice.
@@ -2417,8 +2433,9 @@ CREATE TABLE entity_house_job (
     -- Each job takes entities of the domains that can do it.
     CONSTRAINT entity_house_job_domain_fits_job
         CHECK ((house_job IN ('rain_sensor', 'weather_warning') AND entity_domain IN ('binary_sensor', 'sensor'))
-               OR (house_job = 'weather' AND entity_domain = 'weather') OR (house_job = 'announcement_voice' AND entity_domain = 'tts')
-               OR (house_job IN ('ai_task', 'second_ai_task') AND entity_domain = 'ai_task')),
+               OR (house_job = 'weather' AND entity_domain = 'weather') OR (house_job = 'text_to_speech' AND entity_domain = 'tts')
+               OR (house_job IN ('ai_task', 'second_ai_task') AND entity_domain = 'ai_task')
+               OR (house_job IN ('notification_target', 'morning_message_target', 'guest_notification_target') AND entity_domain = 'notify')),
     -- It holds the domain too, so the check above can compare it with the job.
     FOREIGN KEY (entity_id, entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT
 ) STRICT, WITHOUT ROWID;
@@ -2449,7 +2466,7 @@ CREATE TABLE house_scene_light (
     -- The domain of that entity. The one value refuses an entity of another domain.
     entity_domain            TEXT NOT NULL DEFAULT 'light' CONSTRAINT house_scene_light_entity_domain_words CHECK (entity_domain IN ('light')),
     -- 1: the light is on.
-    turned_on                INTEGER NOT NULL CHECK (turned_on IN (0, 1)),
+    is_on                    INTEGER NOT NULL CHECK (is_on IN (0, 1)),
     -- The brightness. NULL: the light is off, or it has no brightness.
     brightness_fraction      REAL CONSTRAINT house_scene_light_brightness_fraction_limit CHECK (brightness_fraction BETWEEN 0 AND 1),
     -- The effect, by the light's own word. NULL: none.
@@ -2485,7 +2502,7 @@ CREATE TABLE house_scene_light (
     FOREIGN KEY (entity_id, entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT,
     -- A light that is off has no brightness, no effect and no color.
     CONSTRAINT house_scene_light_off_has_no_state
-        CHECK (turned_on = 1 OR (brightness_fraction IS NULL AND effect IS NULL AND color_mode IS NULL)),
+        CHECK (is_on = 1 OR (brightness_fraction IS NULL AND effect IS NULL AND color_mode IS NULL)),
     -- A color in one form has all numbers of that form.
     CONSTRAINT house_scene_light_color_complete
         CHECK ((hue_degrees IS NULL) = (saturation_fraction IS NULL) AND (chromaticity_x IS NULL) = (chromaticity_y IS NULL)
@@ -2500,7 +2517,7 @@ CREATE TABLE house_scene_light (
                AND (cold_white_fraction IS NOT NULL) = (ifnull(color_mode, '') = 'rgbww'))
 ) STRICT, WITHOUT ROWID;
 
--- The state of one fan in a scene, by the names of Home Assistant's fan.
+-- The state of one fan in a scene.
 CREATE TABLE house_scene_fan (
     -- The scene.
     house_scene_id INTEGER NOT NULL REFERENCES house_scene (id) ON DELETE CASCADE,
@@ -2509,7 +2526,7 @@ CREATE TABLE house_scene_fan (
     -- The domain of that entity. The one value refuses an entity of another domain.
     entity_domain  TEXT NOT NULL DEFAULT 'fan' CONSTRAINT house_scene_fan_entity_domain_words CHECK (entity_domain IN ('fan')),
     -- 1: the fan is on.
-    turned_on      INTEGER NOT NULL CHECK (turned_on IN (0, 1)),
+    is_on          INTEGER NOT NULL CHECK (is_on IN (0, 1)),
     -- The speed, where 1 is the highest one. NULL: the fan is off, or it has one speed.
     speed_fraction REAL CONSTRAINT house_scene_fan_speed_fraction_limit CHECK (speed_fraction BETWEEN 0 AND 1),
     -- The mode of the fan, by the fan's own word, such as `auto`. NULL: none.
@@ -2528,7 +2545,7 @@ CREATE TABLE house_scene_fan (
     FOREIGN KEY (entity_id, entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT,
     -- A fan that is off has no speed, no preset and no direction.
     CONSTRAINT house_scene_fan_off_has_no_state
-        CHECK (turned_on = 1 OR (speed_fraction IS NULL AND preset_mode IS NULL AND oscillating IS NULL AND direction IS NULL))
+        CHECK (is_on = 1 OR (speed_fraction IS NULL AND preset_mode IS NULL AND oscillating IS NULL AND direction IS NULL))
 ) STRICT, WITHOUT ROWID;
 
 -- ------------------------------------------------ the lights that PadSpan switches
@@ -2547,7 +2564,7 @@ CREATE TABLE light_room_rule (
     -- When PadSpan turns the lights on: always, only after sunset, or only while the light sensor is below its limit.
     turns_on_when                   TEXT NOT NULL DEFAULT 'always' CONSTRAINT light_room_rule_turns_on_when_words CHECK (turns_on_when IN ('always', 'after_sunset', 'below_illuminance_limit')),
     -- The light sensor, of the domain 'sensor'. NULL: the rule uses none.
-    light_sensor_id                 INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
+    illuminance_sensor_id           INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
     -- The illuminance at that sensor below which PadSpan turns the lights on.
     illuminance_limit_lux           REAL CONSTRAINT light_room_rule_illuminance_limit_lux_limit CHECK (illuminance_limit_lux > 0),
     -- The start of the hours in which PadSpan turns no light on, as minutes after midnight in local time. The span can pass
@@ -2561,7 +2578,7 @@ CREATE TABLE light_room_rule (
     updated_by                      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- A rule by the light in the room names its sensor and its limit.
     CONSTRAINT light_room_rule_illuminance_complete
-        CHECK ((turns_on_when = 'below_illuminance_limit') = (light_sensor_id IS NOT NULL) AND (light_sensor_id IS NULL) = (illuminance_limit_lux IS NULL)),
+        CHECK ((turns_on_when = 'below_illuminance_limit') = (illuminance_sensor_id IS NOT NULL) AND (illuminance_sensor_id IS NULL) = (illuminance_limit_lux IS NULL)),
     -- Quiet hours have a start and an end.
     CONSTRAINT light_room_rule_quiet_hours_complete CHECK ((quiet_hours_start_minute_of_day IS NULL) = (quiet_hours_end_minute_of_day IS NULL))
 ) STRICT;
@@ -3302,10 +3319,6 @@ CREATE TABLE history_device_location (
     -- The radius of the smallest sphere round the place that holds the device with a stated confidence. NULL: the solver
     -- gave no place.
     confidence_radius_m      REAL CONSTRAINT history_device_location_confidence_radius_m_limit CHECK (confidence_radius_m >= 0),
-    -- The scanner with the strongest signal at the solve. NULL: the row holds none.
-    strongest_scanner_id     INTEGER REFERENCES scanner (id) ON DELETE RESTRICT,
-    -- That scanner's signal strength.
-    strongest_rssi_dbm       REAL CONSTRAINT history_device_location_strongest_rssi_dbm_limit CHECK (strongest_rssi_dbm > -127 AND strongest_rssi_dbm <= 20 AND strongest_rssi_dbm <> 0),
     -- ---- how the solver found the place. The scores of a vacuum's standstills read the three columns. NULL in the three
     -- ---- columns: the device is not the tag of a vacuum. The two columns of the offset are also NULL when no offset moved
     -- ---- the place.
@@ -3324,10 +3337,7 @@ CREATE TABLE history_device_location (
     -- A solve with no floor, no room and no place needs no row.
     CONSTRAINT history_device_location_has_an_answer CHECK (floor_id IS NOT NULL OR room_id IS NOT NULL OR x_m IS NOT NULL),
     -- An offset moves the x and the y together.
-    CONSTRAINT history_device_location_before_offset_complete CHECK ((before_room_offset_x_m IS NULL) = (before_room_offset_y_m IS NULL)),
-    -- A row has both the strongest scanner and its signal strength, or neither.
-    CONSTRAINT history_device_location_strongest_scanner_complete
-        CHECK ((strongest_scanner_id IS NULL) = (strongest_rssi_dbm IS NULL))
+    CONSTRAINT history_device_location_before_offset_complete CHECK ((before_room_offset_x_m IS NULL) = (before_room_offset_y_m IS NULL))
 ) STRICT, WITHOUT ROWID;
 
 -- A period in which a device was in one room of the house, after the solver's delay for a change of room. The previous span
@@ -3379,7 +3389,8 @@ CREATE INDEX history_room_span_by_end ON history_room_span (end_ms);
 -- A span of time in which the house heard one address, by whichever scanner. A new span starts when no scanner heard the
 -- address for more than 300s. The scanners of a span are its rows of `history_heard_span_scanner`. The search for the
 -- addresses that were present in a time reads both. The engine creates the rows only while the setting
--- 'history_heard_span_enabled' is 1.
+-- 'history_heard_span_enabled' is 1. The recording started at `updated_ms` of that setting's row, or at the start of the
+-- oldest span when that is earlier. A search that goes back before that time says so.
 CREATE TABLE history_heard_span (
     -- The address. Its span refuses the delete of the address.
     identifier_address_id INTEGER NOT NULL REFERENCES identifier_address (id) ON DELETE RESTRICT,
@@ -3431,31 +3442,26 @@ CREATE TABLE history_heard_span_scanner (
 -- days after its end. A setting holds the number of days, with a default of 14, because a capture shows where people were.
 CREATE TABLE capture (
     -- The key of the row.
-    id                            INTEGER PRIMARY KEY AUTOINCREMENT,
+    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The name that a person gave the capture. NULL: none.
-    name                          TEXT CONSTRAINT capture_name_limit CHECK (length(name) >= 1),
+    name                 TEXT CONSTRAINT capture_name_limit CHECK (length(name) >= 1),
     -- ---- the span
     -- The time of the start.
-    start_ms                      INTEGER NOT NULL,
+    start_ms             INTEGER NOT NULL,
     -- The time of the end. NULL: the capture runs.
-    end_ms                        INTEGER,
+    end_ms               INTEGER,
     -- Why the capture ended. 'person': a person ended it. 'planned_end': its planned time was over. 'size_limit':
     -- its count of rows in `capture_rssi_report` reached the engine's limit. 'engine_stop': the engine's own stop
     -- ended it. 'engine_restart': the engine stopped with no end, and it ended the capture at its next start. NULL: the
     -- capture runs.
-    end_reason                    TEXT CONSTRAINT capture_end_reason_words CHECK (end_reason IN ('person', 'planned_end', 'size_limit', 'engine_restart', 'engine_stop')),
-    -- The count of records of a device that the engine discarded, because a solve had more devices than its limit.
-    discarded_device_record_count INTEGER NOT NULL DEFAULT 0 CONSTRAINT capture_discarded_device_record_count_limit CHECK (discarded_device_record_count >= 0),
+    end_reason           TEXT CONSTRAINT capture_end_reason_words CHECK (end_reason IN ('person', 'planned_end', 'size_limit', 'engine_restart', 'engine_stop')),
     -- ---- what a replay needs
     -- Which devices the capture holds. 'picked': the ones that a person picked for it. 'known': each known device.
-    device_selection              TEXT NOT NULL CONSTRAINT capture_device_selection_words CHECK (device_selection IN ('picked', 'known')),
+    device_selection     TEXT NOT NULL CONSTRAINT capture_device_selection_words CHECK (device_selection IN ('picked', 'known')),
     -- The engine's version.
-    engine_version                TEXT NOT NULL CONSTRAINT capture_engine_version_limit CHECK (length(engine_version) >= 1),
-    -- The house that the engine served: 'live' is the person's own house, and 'sample' is the sample house with invented
-    -- signals. A replay must not take a sample for a real house.
-    data_mode                     TEXT NOT NULL CONSTRAINT capture_data_mode_words CHECK (data_mode IN ('live', 'sample')),
+    engine_version       TEXT NOT NULL CONSTRAINT capture_engine_version_limit CHECK (length(engine_version) >= 1),
     -- The version of the form of `solver_input`, by the solver's own count.
-    solver_input_version          INTEGER NOT NULL,
+    solver_input_version INTEGER NOT NULL,
     -- Each input of the solver at the start, except the signals: each setting that it reads, the time between two solves,
     -- the count of solves that a change of room needs, the calibration points, and the house as the solver sees it: each
     -- scanner's place, room, floor and signal offsets, each room's center, the bottom and the top of each floor, the
@@ -3463,11 +3469,11 @@ CREATE TABLE capture (
     -- the start. Where not, the value has a hash of them, so that a replay says when the points of the house are others now.
     -- A person can change the house after the capture, so a replay reads this value whole. The form belongs to the solver's
     -- version, and no query reads inside.
-    solver_input                  TEXT NOT NULL CHECK (json_valid(solver_input)),
-    created_ms                    INTEGER NOT NULL,
-    created_by                    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms                    INTEGER NOT NULL,
-    updated_by                    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    solver_input         TEXT NOT NULL CHECK (json_valid(solver_input)),
+    created_ms           INTEGER NOT NULL,
+    created_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms           INTEGER NOT NULL,
+    updated_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- A capture that ended says why, and a running one has no reason.
     CONSTRAINT capture_end_has_reason CHECK ((end_ms IS NULL) = (end_reason IS NULL)),
     -- No capture ends before its start.
@@ -3845,33 +3851,33 @@ CREATE INDEX accuracy_finding_answer_by_point ON accuracy_finding_answer (calibr
 -- corners of the outline. The room of the subzone is the room that contains the middle of its outline.
 CREATE TABLE subzone (
     -- The key of the row.
-    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The floor that the subzone is on.
-    floor_id           INTEGER NOT NULL REFERENCES floor (id) ON DELETE RESTRICT,
+    floor_id            INTEGER NOT NULL REFERENCES floor (id) ON DELETE RESTRICT,
     -- The name that a person gave the subzone.
-    name               TEXT NOT NULL CONSTRAINT subzone_name_limit CHECK (length(name) >= 1),
+    name                TEXT NOT NULL CONSTRAINT subzone_name_limit CHECK (length(name) >= 1),
     -- ---- the bottom and the top
     -- The z of the bottom. NULL: the surface of the floor there.
-    bottom_z_m         REAL CONSTRAINT subzone_bottom_z_m_limit CHECK (bottom_z_m BETWEEN -50 AND 600),
+    bottom_z_m          REAL CONSTRAINT subzone_bottom_z_m_limit CHECK (bottom_z_m BETWEEN -50 AND 600),
     -- The z of the top. NULL: the ceiling there.
-    top_z_m            REAL CONSTRAINT subzone_top_z_m_limit CHECK (top_z_m BETWEEN -50 AND 600),
+    top_z_m             REAL CONSTRAINT subzone_top_z_m_limit CHECK (top_z_m BETWEEN -50 AND 600),
     -- ---- the rule for a device in the subzone
     -- How far inside the outline a device must be to enter.
-    enter_margin_m     REAL NOT NULL DEFAULT 0.1 CONSTRAINT subzone_enter_margin_m_limit CHECK (enter_margin_m BETWEEN 0 AND 3),
+    enter_margin_m      REAL NOT NULL DEFAULT 0.1 CONSTRAINT subzone_enter_margin_m_limit CHECK (enter_margin_m BETWEEN 0 AND 3),
     -- How far outside the outline a device must be to leave.
-    leave_margin_m     REAL NOT NULL DEFAULT 0.3 CONSTRAINT subzone_leave_margin_m_limit CHECK (leave_margin_m BETWEEN 0 AND 3),
+    leave_margin_m      REAL NOT NULL DEFAULT 0.3 CONSTRAINT subzone_leave_margin_m_limit CHECK (leave_margin_m BETWEEN 0 AND 3),
     -- How long a device must be inside before it counts as in the subzone, and outside before it no longer does.
-    dwell_s            REAL NOT NULL DEFAULT 5 CONSTRAINT subzone_dwell_s_limit CHECK (dwell_s BETWEEN 0 AND 600),
-    -- A presence sensor of the subzone, of the domain 'binary_sensor'. While it is on, a device in the subzone's room is in
-    -- the subzone. A sensor on a subzone outside each room has no effect. NULL: no sensor.
-    sensor_id          INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
+    dwell_s             REAL NOT NULL DEFAULT 5 CONSTRAINT subzone_dwell_s_limit CHECK (dwell_s BETWEEN 0 AND 600),
+    -- An occupancy sensor of the subzone, of the domain 'binary_sensor'. While it is on, a device in the subzone's room is
+    -- in the subzone. A sensor on a subzone outside each room has no effect. NULL: no sensor.
+    occupancy_sensor_id INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
     -- ---- the furniture
     -- The piece of furniture that the subzone belongs to, such as the desk. NULL: none, or the piece was deleted.
-    furniture_piece_id INTEGER REFERENCES furniture_piece (id) ON DELETE SET NULL,
-    created_ms         INTEGER NOT NULL,
-    created_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms         INTEGER NOT NULL,
-    updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    furniture_piece_id  INTEGER REFERENCES furniture_piece (id) ON DELETE SET NULL,
+    created_ms          INTEGER NOT NULL,
+    created_by          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms          INTEGER NOT NULL,
+    updated_by          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- The top is above the bottom.
     CONSTRAINT subzone_top_above_bottom CHECK (bottom_z_m IS NULL OR top_z_m IS NULL OR top_z_m > bottom_z_m)
 ) STRICT;
@@ -3929,8 +3935,13 @@ CREATE TABLE guest_stay (
     notifies_on_departure           INTEGER NOT NULL DEFAULT 1 CHECK (notifies_on_departure IN (0, 1)),
     -- 1: the bridge also shows each notification in Home Assistant itself, as a persistent notification.
     sends_persistent_notification   INTEGER NOT NULL DEFAULT 1 CHECK (sends_persistent_notification IN (0, 1)),
-    -- The action of Home Assistant that sends each notification, by its name, such as `notify.mobile_app_phone`. The engine
-    -- gives the name to the bridge with each one. NULL: the one in the setting 'notify_action'.
+    -- The notify entity of Home Assistant that gets each notification. NULL: none.
+    notify_entity_id                INTEGER,
+    -- The domain of that entity. The one value refuses an entity of another domain. NULL: no entity.
+    notify_entity_domain            TEXT CONSTRAINT guest_stay_notify_entity_domain_words CHECK (notify_entity_domain IN ('notify')),
+    -- The action of Home Assistant that sends each notification, by its name, such as `notify.mobile_app_phone`. Older
+    -- integrations have only such an action. The engine gives the name to the bridge with each one. NULL: none. When the
+    -- stay has no entity and no action, the notification goes to the target of the house.
     home_assistant_notify_action    TEXT CONSTRAINT guest_stay_home_assistant_notify_action_limit CHECK (length(home_assistant_notify_action) >= 1),
     -- The start of the hours with no notification, as minutes after midnight in local time. The span can pass
     -- midnight. NULL in both columns: no quiet hours.
@@ -3944,6 +3955,12 @@ CREATE TABLE guest_stay (
     created_by                      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                      INTEGER NOT NULL,
     updated_by                      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- It holds the domain too, so a notification goes to no other entity.
+    FOREIGN KEY (notify_entity_id, notify_entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT,
+    -- The reference and its domain are both set or both NULL, because the foreign key uses both.
+    CONSTRAINT guest_stay_notify_entity_complete CHECK ((notify_entity_id IS NULL) = (notify_entity_domain IS NULL)),
+    -- A person chooses a notify entity or an action, and not both.
+    CONSTRAINT guest_stay_has_one_target CHECK (notify_entity_id IS NULL OR home_assistant_notify_action IS NULL),
     -- It holds the mark too, so only a guest tag has a stay that runs.
     FOREIGN KEY (device_id, needs_guest_tag) REFERENCES device (id, guest_tag) ON DELETE RESTRICT,
     -- A stay runs with its guest tag. Only an ended one can lose the device.
@@ -5425,7 +5442,7 @@ CREATE TABLE vacuum_room_offset (
 
 -- ====================================================================== 20. The upgrade from the pre-engine version
 -- The pre-engine version of PadSpan HA kept its data in Home Assistant's store files. When a home installs this version over
--- it, the upgrade reads those files once and creates the rows of this database. These three tables are only for that
+-- it, the upgrade reads those files once and creates the rows of this database. The tables of this part are only for that
 -- upgrade, and a later version of the schema drops them.
 
 -- One row for each store file of the pre-engine version that the upgrade read.

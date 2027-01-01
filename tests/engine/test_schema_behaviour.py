@@ -288,7 +288,7 @@ def identified(db):
         INSERT INTO device_notification_rule_room (device_id, room_id) VALUES (1, 1);
         INSERT INTO calibration_point (id, x_m, y_m, measured_ms, creation_method, calibration_sender_id) VALUES (1, 1, 1, 1, 'stationary_beacon', 1), (2, 1, 1, 1, 'spot', 1);
         INSERT INTO presence_automation (id, trigger_event, device_id, entity_action, entity_id, entity_domain) VALUES (1, 'arrival', 1, 'turn_on', 2, 'light'), (2, 'arrival', 2, 'turn_on', 2, 'light');
-        INSERT INTO capture (id, start_ms, device_selection, engine_version, data_mode, solver_input_version, solver_input) VALUES (1, 1, 'picked', '0', 'live', 1, '{}');
+        INSERT INTO capture (id, start_ms, device_selection, engine_version, solver_input_version, solver_input) VALUES (1, 1, 'picked', '0', 1, '{}');
         INSERT INTO capture_device (id, capture_id, device_id, device_name) VALUES (1, 1, 1, 'Keys');
         INSERT INTO history_room_span (device_id, start_ms, end_ms, room_id, start_reason) VALUES (1, 1, 2, 1, 'arrival');""")
     return db
@@ -533,6 +533,15 @@ def test_a_wled_light_stays_until_it_has_its_own_sync_settings_again(db) -> None
         INSERT INTO light_wled_original_sync (light_wled_id, sync_settings) VALUES (1, '{}');""")
     assert refused(db, "DELETE FROM light_wled") == "FOREIGN KEY constraint failed"
     db.executescript("DELETE FROM light_wled_original_sync; DELETE FROM light_wled;")
+
+
+def test_a_notification_goes_to_one_notify_entity_or_one_action(db) -> None:
+    db.execute("INSERT INTO entity (id, home_assistant_entity_id) VALUES (7, 'notify.made_up_phone')")
+    db.execute("INSERT INTO device_notification_rule (device_id, notify_entity_id, notify_entity_domain) VALUES (1, 7, 'notify')")
+    assert refused(db, "UPDATE device_notification_rule SET home_assistant_notify_action = 'notify.x'") == "CHECK constraint failed: device_notification_rule_has_one_target"
+    # Entity 2 is a light, and the row says that it is a notify entity.
+    assert refused(db, "UPDATE device_notification_rule SET notify_entity_id = 2") == "FOREIGN KEY constraint failed"
+    db.execute("INSERT INTO entity_house_job (house_job, entity_id, entity_domain) VALUES ('guest_notification_target', 7, 'notify')")
 
 
 def test_the_old_key_of_a_device_goes_with_the_device(db) -> None:
