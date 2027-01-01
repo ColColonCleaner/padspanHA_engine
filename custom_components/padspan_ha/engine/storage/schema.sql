@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 28. This one script creates all tables, indexes and triggers.
+-- The PadSpan engine's database, schema version 29. This one script creates all tables, indexes and triggers.
 --
 -- The parts of the script, in order:
 --    1. The authors, and the history of the configuration for each undo
@@ -89,12 +89,11 @@
 --       segment      an area of a robovac's map that the robovac cleans as one
 --       group        several lights that work as one light, as in Home Assistant
 --       scene        the states of lights and fans that a person saved under one name (`house_scene`)
---       view         where the camera of the viewer is, and which floors it shows. A person can save one under a name
---                    (`viewer_saved_view`)
+--       view         from where the viewer shows the house: the place of its camera, and the floors (`viewer_view`)
 --       preset       things that a person saved under one name: rooms for a robovac to clean (`robovac_preset`).
 --                    Valetudo also uses `preset` for a setting such as the fan speed, and this schema never does. The
 --                    `preset_mode` of a fan is Home Assistant's own word
---       look         the theme, the glow and the markers that the viewer has on every screen (`viewer_look`)
+--       look         what the viewer draws and how: the theme, the light, and which things it shows (`viewer_look`)
 --       automation   an action that an event starts. A `presence_automation` is PadSpan's own, and it is not in Home
 --                    Assistant's list of automations
 --       wall control a dimmer or a switch on the wall that controls smart bulbs
@@ -209,7 +208,7 @@
 --       accuracy_finding_answer robovac_map_placement
 --     And these keep their z. The first three are records of the past. The last one holds the point at which a camera looks,
 --     and that point does not belong to a thing:
---       history_device_location capture_device_location capture_statement viewer_saved_view
+--       history_device_location capture_device_location capture_statement viewer_view
 --     The floor of a thing says to which storey it belongs. The viewer draws the thing with that storey, and the solver
 --     counts the floors that a signal crosses from it. The z cannot give the storey: a lamp under a gallery hangs higher
 --     than the surface of the gallery, but it belongs to the hall.
@@ -351,8 +350,7 @@
 --
 --   What an undo needs.
 --     The history in part 1 holds each change of the configuration, with the value before and after it. So no table has a
---     column for an undo, and when a person deletes a thing, its row is really deleted. Only a batch of room offsets has its
---     own mark for an undo, because the engine computes the batches and judges each one (`robovac_room_offset_batch`).
+--     column for an undo, and when a person deletes a thing, its row is really deleted.
 --
 --   Rules in the schema.
 --     A list of allowed words, a limit, and a rule for several columns are each a CHECK with a name. An error contains that
@@ -411,7 +409,9 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --   - A deleted row can reference a row that an undo cannot create again, such as a device that the engine deleted. The
 --     delete rule of that foreign key then decides: the engine clears the reference, or does not create the row, or refuses
 --     the undo.
---   - An undo cannot create a deleted measured history again, and no row of the third list.
+--   - An undo cannot create a deleted measured history again, and no row of the third list. It also does not give back a
+--     reference that the act cleared in a row of that list: the device of an ended stay, the device of a capture, the
+--     preset of an outing, and the room of an alarm or an error of a robovac.
 --   - Before the undo of a device's delete, the engine deletes each device that nobody identified and that got an
 --     identifier of the deleted device since then. So the device gets its identifiers back.
 -- After an undo, the engine computes the results of the updated rows again, such as the calibration points of a robovac's
@@ -428,7 +428,7 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --     light_day_curve_sun_event light_group light_group_member light_group_wake_up light_group_wake_up_weekday
 --     light_group_bedtime light_group_bedtime_weekday light_wled_group light_wled relay_build relay_build_part subzone
 --     subzone_corner presence_automation identifier_ingest_rule furniture_piece thing_form thing_form_color
---     viewer_director_subject viewer_director_subject_room viewer_director_alarm viewer_saved_view viewer_look
+--     viewer_director_subject viewer_director_subject_room viewer_director_alarm viewer_view viewer_look
 --     robovac_map_placement robovac_preset robovac_preset_room accuracy_finding_answer
 --
 --   recorded with an act: the engine also creates and updates these rows by itself, and that is not a change of the
@@ -552,9 +552,6 @@ CREATE TABLE floor (
     -- ---- how the viewer draws the floor
     -- The color of the floor's outside walls. NULL: the default color.
     outside_wall_color      TEXT CONSTRAINT floor_outside_wall_color_form CHECK (outside_wall_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
-    -- 1: a person chose that the viewer shows only this floor. One floor at most has the value 1. When no floor has it, the
-    -- viewer shows all floors. It is a column and no setting, because a setting cannot reference a floor.
-    shown_alone             INTEGER NOT NULL DEFAULT 0 CHECK (shown_alone IN (0, 1)),
     -- ---- the life of the row
     -- The time at which the engine retired the floor. NULL: the floor is in use.
     retired_ms              INTEGER,
@@ -565,8 +562,6 @@ CREATE TABLE floor (
     -- A storey ends above its own surface.
     CONSTRAINT floor_top_above_bottom CHECK (top_z_m > bottom_z_m)
 ) STRICT;
--- A person can choose only one floor to show alone.
-CREATE UNIQUE INDEX floor_shown_alone ON floor (shown_alone) WHERE shown_alone = 1;
 -- Only one floor in use can represent a Home Assistant floor. A retired floor can have the same id, because Home Assistant
 -- computes the id from the name. So a new floor with the name of a deleted one gets the same id.
 CREATE UNIQUE INDEX floor_home_assistant_floor ON floor (home_assistant_floor_id) WHERE retired_ms IS NULL;
@@ -862,7 +857,11 @@ CREATE TABLE floorplan_file (
     updated_ms             INTEGER NOT NULL,
     updated_by             INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- It includes the type, so only a floorplan from a file has such a row.
-    FOREIGN KEY (floorplan_id, floorplan_type) REFERENCES floorplan (id, floorplan_type) ON DELETE CASCADE
+    FOREIGN KEY (floorplan_id, floorplan_type) REFERENCES floorplan (id, floorplan_type) ON DELETE CASCADE,
+    -- Only a room scan can need such a rotation.
+    CONSTRAINT floorplan_file_quarter_turn_needs_scan CHECK (quarter_turn_uncertain = 0 OR floorplan_type = 'scan'),
+    -- The parent key of the pieces.
+    UNIQUE (floorplan_id, floorplan_type)
 ) STRICT;
 
 -- How many parts of one type the import omitted from the file. The screen of the floorplan shows it.
@@ -947,7 +946,9 @@ CREATE TABLE floorplan_file_wall_end (
 -- A piece of furniture from a room scan that a person can place in the house. Its row of `thing_form` holds its form.
 CREATE TABLE floorplan_file_piece (
     -- The floorplan from the file.
-    floorplan_id      INTEGER NOT NULL REFERENCES floorplan_file (floorplan_id) ON DELETE CASCADE,
+    floorplan_id      INTEGER NOT NULL,
+    -- The type of that floorplan. Only a room scan can have pieces. The import omits the furniture of a drawing file.
+    floorplan_type    TEXT NOT NULL DEFAULT 'scan' CONSTRAINT floorplan_file_piece_floorplan_type_words CHECK (floorplan_type IN ('scan')),
     -- The number of the piece in the file's order, from 1.
     file_piece_number INTEGER NOT NULL CONSTRAINT floorplan_file_piece_file_piece_number_limit CHECK (file_piece_number >= 1),
     -- The name that the file gives the piece. NULL: the file gives none.
@@ -963,7 +964,9 @@ CREATE TABLE floorplan_file_piece (
     updated_ms        INTEGER NOT NULL,
     updated_by        INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- The pieces of a file have the numbers of their order in it.
-    PRIMARY KEY (floorplan_id, file_piece_number)
+    PRIMARY KEY (floorplan_id, file_piece_number),
+    -- It includes the type, so only a room scan has pieces.
+    FOREIGN KEY (floorplan_id, floorplan_type) REFERENCES floorplan_file (floorplan_id, floorplan_type) ON DELETE CASCADE
 ) STRICT, WITHOUT ROWID;
 
 -- ------------------------------------------------ what an AI read and proposed
@@ -1205,7 +1208,9 @@ CREATE INDEX floorplan_ai_suggestion_by_floorplan ON floorplan_ai_suggestion (fl
 -- A point of a suggestion on the image: an end of a known length, of a door or of a window, or a corner of a room.
 CREATE TABLE floorplan_ai_suggestion_point (
     -- The suggestion.
-    floorplan_ai_suggestion_id INTEGER NOT NULL REFERENCES floorplan_ai_suggestion (id) ON DELETE CASCADE,
+    floorplan_ai_suggestion_id INTEGER NOT NULL,
+    -- The type of that suggestion. Only a suggestion of these types can have points.
+    suggestion_type            TEXT NOT NULL CONSTRAINT floorplan_ai_suggestion_point_suggestion_type_words CHECK (suggestion_type IN ('known_length', 'room', 'door', 'window')),
     -- The position of the point in the line or in the outline, from 0.
     line_position              INTEGER NOT NULL CONSTRAINT floorplan_ai_suggestion_point_line_position_limit CHECK (line_position >= 0),
     -- The x of the point.
@@ -1217,7 +1222,9 @@ CREATE TABLE floorplan_ai_suggestion_point (
     updated_ms                 INTEGER NOT NULL,
     updated_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- A suggestion has one point at each position.
-    PRIMARY KEY (floorplan_ai_suggestion_id, line_position)
+    PRIMARY KEY (floorplan_ai_suggestion_id, line_position),
+    -- It includes the type, so a suggestion with one place has no points.
+    FOREIGN KEY (floorplan_ai_suggestion_id, suggestion_type) REFERENCES floorplan_ai_suggestion (id, suggestion_type) ON DELETE CASCADE
 ) STRICT, WITHOUT ROWID;
 
 -- The placement that a suggestion of the type 'placement' proposes for its floorplan. The columns are the ones of
@@ -3143,8 +3150,10 @@ CREATE TABLE calibration_radio_model (
 --   device                                                           holds the proof.
 --   device that was merged        the limit of the acts              A device that the history, a capture or a stay
 --                                                                    references. The engine keeps no newest row for it.
+--   identifier_address_refusal    the newest 64 of a device          Nothing.
 --   guest_stay that ended         a setting                          Nothing.
 --   configuration_act             a setting, 365 days at first       Nothing. CASCADE deletes its changes.
+--   floorplan_ai_session          the newest 10                      Each suggestion that a person called wrong.
 --   floorplan_image that no       at once                            An image that a value in the history references.
 --   floorplan references
 --   capture that ended            a setting, 14 days at first        Nothing. CASCADE deletes each of its rows.
@@ -3152,6 +3161,8 @@ CREATE TABLE calibration_radio_model (
 --   robovac_map_read              the newest 6 of a map              The first one since the line-up.
 --   robovac_wifi_level            the newest 2000 from standstills   Nothing.
 --                                 and the newest 5000 others
+--   robovac_room_offset_batch     the newest 20                      Nothing. CASCADE deletes its offsets.
+--   accuracy_occupancy_check      the newest 100                     Nothing.
 --   accuracy_daily_statistic      none                               Each row. It is the summary of days that the
 --                                                                    history no longer has.
 --
@@ -3988,7 +3999,7 @@ CREATE TABLE presence_automation (
 -- ====================================================================== 17. The furniture, and what the viewer shows
 -- The viewer draws the floors, the rooms, the building elements and all other things from the same places that the solver
 -- and the rules use. The tables here hold the furniture, the form of each thing that has one, what the director follows, and
--- the saved views and looks.
+-- the views and looks.
 
 -- A furniture library that a person imported from a file. Nothing but an import updates the row, so `updated_ms` is the time
 -- of the last import.
@@ -4223,22 +4234,26 @@ CREATE TABLE viewer_director_subject (
     person_id     INTEGER UNIQUE REFERENCES person (id) ON DELETE RESTRICT,
     -- The device that the camera follows. NULL: the subject is a person.
     device_id     INTEGER UNIQUE REFERENCES device (id) ON DELETE RESTRICT,
-    -- 'room_change': the camera moves to the subject when it enters a room. 'arrival': when it arrives at the house. A
-    -- subject for its arrival has no list of rooms.
+    -- 'room_change': the camera moves to the subject when it enters a room. 'arrival': when it arrives at the house. Before
+    -- a subject gets the word 'arrival', the engine deletes its list of rooms.
     trigger_event TEXT NOT NULL DEFAULT 'room_change' CONSTRAINT viewer_director_subject_trigger_event_words CHECK (trigger_event IN ('room_change', 'arrival')),
     created_ms    INTEGER NOT NULL,
     created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms    INTEGER NOT NULL,
     updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- A subject is a person or a device.
-    CONSTRAINT viewer_director_subject_references_one_thing CHECK ((person_id IS NULL) <> (device_id IS NULL))
+    CONSTRAINT viewer_director_subject_references_one_thing CHECK ((person_id IS NULL) <> (device_id IS NULL)),
+    -- The parent key of the rooms.
+    UNIQUE (id, trigger_event)
 ) STRICT;
 
 -- A room in which the camera moves to a subject. A retired room is still in the list and matches nothing, so the camera
 -- never starts to follow the subject in each room.
 CREATE TABLE viewer_director_subject_room (
     -- The subject.
-    viewer_director_subject_id INTEGER NOT NULL REFERENCES viewer_director_subject (id) ON DELETE CASCADE,
+    viewer_director_subject_id INTEGER NOT NULL,
+    -- What starts the move of the camera to that subject. Only a subject with this word can have a list of rooms.
+    trigger_event              TEXT NOT NULL DEFAULT 'room_change' CONSTRAINT viewer_director_subject_room_trigger_event_words CHECK (trigger_event IN ('room_change')),
     -- A room in which the camera moves to the subject.
     room_id                    INTEGER NOT NULL REFERENCES room (id) ON DELETE RESTRICT,
     created_ms                 INTEGER NOT NULL,
@@ -4246,7 +4261,9 @@ CREATE TABLE viewer_director_subject_room (
     updated_ms                 INTEGER NOT NULL,
     updated_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- A subject lists each room only once.
-    PRIMARY KEY (viewer_director_subject_id, room_id)
+    PRIMARY KEY (viewer_director_subject_id, room_id),
+    -- It includes the word, so a subject for its arrival has no rooms.
+    FOREIGN KEY (viewer_director_subject_id, trigger_event) REFERENCES viewer_director_subject (id, trigger_event) ON DELETE CASCADE
 ) STRICT, WITHOUT ROWID;
 
 -- An entity to whose alarm the director moves the camera, such as a doorbell or a flood sensor. The house has 12 at most.
@@ -4263,99 +4280,138 @@ CREATE TABLE viewer_director_alarm (
     updated_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
--- A view of the house that a person saved under a name: where the camera of the viewer is, and which floors it shows. When a
--- person chooses the view, only the screen in front of them changes. Each browser remembers which view is its home view.
-CREATE TABLE viewer_saved_view (
+-- A view of the house: from where the viewer shows it, and which floors. The row with no name is the view of the house, with
+-- which each screen starts. Every other row is a view that a person saved under a name. When a person chooses one, only the
+-- screen in front of them changes. Each browser can remember one of the rows as its home view. When there is no row with no
+-- name, a screen starts with all floors in the client's default view.
+CREATE TABLE viewer_view (
     -- The key of the row.
     id                      INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The name of the view. The client proposes the name of the room at which the camera looks.
-    name                    TEXT NOT NULL CONSTRAINT viewer_saved_view_name_limit CHECK (length(name) BETWEEN 1 AND 60),
-    -- The position of the view in the list.
-    list_position           INTEGER NOT NULL CONSTRAINT viewer_saved_view_list_position_limit CHECK (list_position >= 0),
+    -- The name of the view. The client proposes the name of the room at which the camera looks. NULL: the view of the house.
+    name                    TEXT CONSTRAINT viewer_view_name_limit CHECK (length(name) BETWEEN 1 AND 60),
+    -- The position of a saved view in the list. NULL: the view of the house.
+    list_position           INTEGER CONSTRAINT viewer_view_list_position_limit CHECK (list_position >= 0),
     -- ---- the camera
     -- 'orthographic': parallel lines stay parallel, as on a plan. 'perspective': what is farther away is smaller.
-    projection              TEXT NOT NULL CONSTRAINT viewer_saved_view_projection_words CHECK (projection IN ('orthographic', 'perspective')),
-    -- The point in the house at which the camera looks: its x, its y and its z. It is in the middle of the picture.
-    camera_target_x_m       REAL NOT NULL,
-    -- Its y.
-    camera_target_y_m       REAL NOT NULL,
-    -- Its z.
-    camera_target_z_m       REAL NOT NULL CONSTRAINT viewer_saved_view_camera_target_z_m_limit CHECK (camera_target_z_m BETWEEN -100 AND 600),
+    projection              TEXT NOT NULL CONSTRAINT viewer_view_projection_words CHECK (projection IN ('orthographic', 'perspective')),
     -- The direction in which the camera looks, as seen from above. At 0, the house's y goes down the screen.
     camera_rotation_degrees REAL NOT NULL,
     -- How steeply the camera looks down: 90 is the plan from straight above, and 0 is a look from the side.
-    camera_tilt_degrees     REAL NOT NULL CONSTRAINT viewer_saved_view_camera_tilt_degrees_limit CHECK (camera_tilt_degrees BETWEEN 0 AND 90),
+    camera_tilt_degrees     REAL NOT NULL CONSTRAINT viewer_view_camera_tilt_degrees_limit CHECK (camera_tilt_degrees BETWEEN 0 AND 90),
+    -- The point in the house at which the camera looks: its x, its y and its z. It is in the middle of the picture. NULL in
+    -- the x, the y, the z and the length below: the viewer fits all that the view shows into the picture. So the view stays
+    -- right when the house gets another room.
+    camera_target_x_m       REAL,
+    -- Its y.
+    camera_target_y_m       REAL,
+    -- Its z.
+    camera_target_z_m       REAL CONSTRAINT viewer_view_camera_target_z_m_limit CHECK (camera_target_z_m BETWEEN -100 AND 600),
     -- The length that fits into the shorter side of the picture, measured at the point at which the camera looks. It has the
     -- same meaning in both projections. In a perspective, it gives the distance of the camera from that point.
-    visible_length_m        REAL NOT NULL CONSTRAINT viewer_saved_view_visible_length_m_limit CHECK (visible_length_m > 0),
+    visible_length_m        REAL CONSTRAINT viewer_view_visible_length_m_limit CHECK (visible_length_m > 0),
     -- ---- the floors
     -- The one floor that the view shows. NULL: it shows every floor.
     floor_id                INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
     -- How far the viewer lifts each floor above the one below it, so that both are free to see. At 0, the floors are where
     -- they are in the house.
-    floor_gap_m             REAL NOT NULL CONSTRAINT viewer_saved_view_floor_gap_m_limit CHECK (floor_gap_m BETWEEN 0 AND 50),
+    floor_gap_m             REAL NOT NULL CONSTRAINT viewer_view_floor_gap_m_limit CHECK (floor_gap_m BETWEEN 0 AND 50),
     -- How far the viewer moves each floor to the side of the one below it, along the house's x.
-    floor_shift_m           REAL NOT NULL CONSTRAINT viewer_saved_view_floor_shift_m_limit CHECK (floor_shift_m BETWEEN -100 AND 100),
-    created_ms              INTEGER NOT NULL,
-    created_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms              INTEGER NOT NULL,
-    updated_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
-) STRICT;
-
--- A look of the viewer: its theme, its markers and its glow. The row with no name is the look in use, which every screen
--- shows. Every other row is a look that a person saved under a name. When a person chooses a saved look, the engine copies
--- its values into the row with no name. When there is no such row, the viewer has the client's default look.
-CREATE TABLE viewer_look (
-    -- The key of the row.
-    id                      INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The name that the person gave the look. NULL: the look in use.
-    name                    TEXT CONSTRAINT viewer_look_name_limit CHECK (length(name) BETWEEN 1 AND 60),
-    -- The position of a saved look in the list. NULL: the look in use.
-    list_position           INTEGER CONSTRAINT viewer_look_list_position_limit CHECK (list_position >= 0),
-    -- ---- the theme and the markers
-    -- 1: the viewer is in its show mode, which draws it with the theme.
-    theme_enabled           INTEGER NOT NULL CHECK (theme_enabled IN (0, 1)),
-    -- The theme, by the client's word, such as `classic`. The client draws a theme that it does not know as `classic`, so
-    -- the list is open.
-    theme                   TEXT NOT NULL CONSTRAINT viewer_look_theme_limit CHECK (length(theme) BETWEEN 1 AND 40),
-    -- 1: the viewer draws each light in the color that the light has now. 0: in amber.
-    shows_light_colors      INTEGER NOT NULL CHECK (shows_light_colors IN (0, 1)),
-    -- 1: the client draws no light larger than its room.
-    lights_fitted_to_room   INTEGER NOT NULL CHECK (lights_fitted_to_room IN (0, 1)),
-    -- 1: the viewer shows lines of equal brightness round the lights.
-    shows_brightness_lines  INTEGER NOT NULL CHECK (shows_brightness_lines IN (0, 1)),
-    -- 1: the viewer shows the beacons that work.
-    shows_beacons           INTEGER NOT NULL CHECK (shows_beacons IN (0, 1)),
-    -- 1: each marker shows its short code, such as `A01`.
-    shows_marker_codes      INTEGER NOT NULL CHECK (shows_marker_codes IN (0, 1)),
-    -- 1: the viewer also shows each light for which nobody set a form, a rotation or a marker.
-    shows_unchanged_lights  INTEGER NOT NULL CHECK (shows_unchanged_lights IN (0, 1)),
-    -- ---- the glow of a light into its room
-    -- 1: the client draws the glow.
-    glow_enabled            INTEGER NOT NULL CHECK (glow_enabled IN (0, 1)),
-    -- The style of the glow, by the client's word, such as `glow`, `halo` or `honeycomb`. The client draws a style that it
-    -- does not know as `glow`, so the list is open.
-    glow_style              TEXT NOT NULL CONSTRAINT viewer_look_glow_style_limit CHECK (length(glow_style) BETWEEN 1 AND 40),
-    -- How far the glow reaches from the light to the shape of its room. At 1 it has that shape.
-    glow_reach_fraction     REAL NOT NULL CONSTRAINT viewer_look_glow_reach_fraction_limit CHECK (glow_reach_fraction BETWEEN 0 AND 1),
-    -- How smooth the edge of the glow is, from -1 for sharp points to 1 for a round line. At 0 the edge is straight.
-    glow_edge_smoothness    REAL NOT NULL CONSTRAINT viewer_look_glow_edge_smoothness_limit CHECK (glow_edge_smoothness BETWEEN -1 AND 1),
-    -- How faint the glow is. At 1 a person almost does not see it.
-    glow_faintness_fraction REAL NOT NULL CONSTRAINT viewer_look_glow_faintness_fraction_limit CHECK (glow_faintness_fraction BETWEEN 0 AND 1),
-    -- ---- the view
-    -- The view that the screen in front of the person takes too. NULL: the look moves no camera.
-    viewer_saved_view_id    INTEGER REFERENCES viewer_saved_view (id) ON DELETE SET NULL,
+    floor_shift_m           REAL NOT NULL CONSTRAINT viewer_view_floor_shift_m_limit CHECK (floor_shift_m BETWEEN -100 AND 100),
     created_ms              INTEGER NOT NULL,
     created_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms              INTEGER NOT NULL,
     updated_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A saved view has a name and a position in the list.
+    CONSTRAINT viewer_view_saved_complete CHECK ((name IS NULL) = (list_position IS NULL)),
+    -- The camera looks at a point from a distance, or the viewer computes both.
+    CONSTRAINT viewer_view_target_complete
+        CHECK ((camera_target_x_m IS NULL) = (camera_target_y_m IS NULL) AND (camera_target_x_m IS NULL) = (camera_target_z_m IS NULL)
+               AND (camera_target_x_m IS NULL) = (visible_length_m IS NULL))
+) STRICT;
+-- The house has one view of its own.
+CREATE UNIQUE INDEX viewer_view_of_house ON viewer_view ((name IS NULL)) WHERE name IS NULL;
+
+-- A look of the viewer: what it draws, and how. The row with no name is the look of the house. Every other row is a look
+-- that a person saved under a name. When a person chooses a saved look for the house, the engine copies its values into the
+-- row with no name, so a later change there does not change the saved look. When there is no row with no name, the viewer
+-- has the client's default look.
+--
+-- Each screen shows the look of the house. Its browser can remember a saved look for that one screen in its place, and
+-- another one for the time after sunset.
+--
+-- The marks say what the look always shows. A layer that a person turns on for a moment, such as the strength of the
+-- signal, is a choice of one screen, and no row holds it. An alarm shows in every look.
+CREATE TABLE viewer_look (
+    -- The key of the row.
+    id                          INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- The name that the person gave the look. NULL: the look of the house.
+    name                        TEXT CONSTRAINT viewer_look_name_limit CHECK (length(name) BETWEEN 1 AND 60),
+    -- The position of a saved look in the list. NULL: the look of the house.
+    list_position               INTEGER CONSTRAINT viewer_look_list_position_limit CHECK (list_position >= 0),
+    -- ---- the theme and the sun
+    -- The theme, by the client's word: `plain` for the colors of the rooms alone, `studio` for a stage with soft shadows, or
+    -- another one. The client draws a theme that it does not know as `plain`, so the list is open.
+    theme                       TEXT NOT NULL CONSTRAINT viewer_look_theme_limit CHECK (length(theme) BETWEEN 1 AND 40),
+    -- 1: the viewer draws deeper shadows and softer bright areas.
+    strong_contrast             INTEGER NOT NULL CHECK (strong_contrast IN (0, 1)),
+    -- The fixed height of the sun above the horizon, in the south. NULL: the sun of the viewer follows the real one.
+    fixed_sun_elevation_degrees REAL CONSTRAINT viewer_look_fixed_sun_elevation_degrees_limit CHECK (fixed_sun_elevation_degrees BETWEEN 0 AND 90),
+    -- ---- what the viewer shows
+    -- 1: the viewer shows the people.
+    shows_people                INTEGER NOT NULL CHECK (shows_people IN (0, 1)),
+    -- 1: the viewer shows each device that has a name. 0: only the devices that a person follows.
+    shows_devices               INTEGER NOT NULL CHECK (shows_devices IN (0, 1)),
+    -- 1: the viewer shows a device that is away, at the last place that it had in the house.
+    shows_away_devices          INTEGER NOT NULL CHECK (shows_away_devices IN (0, 1)),
+    -- 1: the viewer shows the path of each person and each device in the last 30 minutes.
+    shows_trails                INTEGER NOT NULL CHECK (shows_trails IN (0, 1)),
+    -- 1: the viewer shows the receivers.
+    shows_receivers             INTEGER NOT NULL CHECK (shows_receivers IN (0, 1)),
+    -- 1: the viewer shows the built walls that weaken a signal, also in the plan.
+    shows_built_walls           INTEGER NOT NULL CHECK (shows_built_walls IN (0, 1)),
+    -- 1: the viewer shows the rooms that are outdoors, such as a deck or a garden.
+    shows_outdoor_rooms         INTEGER NOT NULL CHECK (shows_outdoor_rooms IN (0, 1)),
+    -- 1: the viewer shows rain and snow around the house while it rains or snows.
+    shows_weather               INTEGER NOT NULL CHECK (shows_weather IN (0, 1)),
+    -- How dense that rain and snow is. 1 is the usual density.
+    weather_density             REAL NOT NULL CONSTRAINT viewer_look_weather_density_limit CHECK (weather_density BETWEEN 0.5 AND 1.5),
+    -- ---- the lights
+    -- 1: the viewer draws each light in the color that the light has now. 0: in amber.
+    shows_light_colors          INTEGER NOT NULL CHECK (shows_light_colors IN (0, 1)),
+    -- 1: the viewer also shows each light for which nobody set a form, a rotation or a marker.
+    shows_unchanged_lights      INTEGER NOT NULL CHECK (shows_unchanged_lights IN (0, 1)),
+    -- 1: each marker shows its short code, such as `A01`.
+    shows_marker_codes          INTEGER NOT NULL CHECK (shows_marker_codes IN (0, 1)),
+    -- 1: the viewer shows lines of equal brightness round the lights.
+    shows_brightness_lines      INTEGER NOT NULL CHECK (shows_brightness_lines IN (0, 1)),
+    -- 1: the client draws no light larger than its room.
+    lights_fitted_to_room       INTEGER NOT NULL CHECK (lights_fitted_to_room IN (0, 1)),
+    -- ---- the glow of a light into its room
+    -- 1: the client draws the glow. The four columns below keep their values while it is 0.
+    glow_enabled                INTEGER NOT NULL CHECK (glow_enabled IN (0, 1)),
+    -- The style of the glow, by the client's word, such as `glow`, `halo` or `honeycomb`. The client draws a style that it
+    -- does not know as `glow`, so the list is open.
+    glow_style                  TEXT NOT NULL CONSTRAINT viewer_look_glow_style_limit CHECK (length(glow_style) BETWEEN 1 AND 40),
+    -- How far the glow reaches from the light to the shape of its room. At 1 it has that shape.
+    glow_reach_fraction         REAL NOT NULL CONSTRAINT viewer_look_glow_reach_fraction_limit CHECK (glow_reach_fraction BETWEEN 0 AND 1),
+    -- How smooth the edge of the glow is, from -1 for sharp points to 1 for a round line. At 0 the edge is straight.
+    glow_edge_smoothness        REAL NOT NULL CONSTRAINT viewer_look_glow_edge_smoothness_limit CHECK (glow_edge_smoothness BETWEEN -1 AND 1),
+    -- How faint the glow is. At 1 a person almost does not see it.
+    glow_faintness_fraction     REAL NOT NULL CONSTRAINT viewer_look_glow_faintness_fraction_limit CHECK (glow_faintness_fraction BETWEEN 0 AND 1),
+    -- ---- the view
+    -- The view that the screen in front of the person takes too. NULL: the look moves no camera.
+    viewer_view_id              INTEGER REFERENCES viewer_view (id) ON DELETE SET NULL,
+    created_ms                  INTEGER NOT NULL,
+    created_by                  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms                  INTEGER NOT NULL,
+    updated_by                  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- A saved look has a name and a position in the list.
     CONSTRAINT viewer_look_saved_complete CHECK ((name IS NULL) = (list_position IS NULL)),
-    -- Only a saved look takes a view with it.
-    CONSTRAINT viewer_look_view_needs_name CHECK (viewer_saved_view_id IS NULL OR name IS NOT NULL)
+    -- Only a saved look takes a view with it. The house has a view of its own.
+    CONSTRAINT viewer_look_view_needs_name CHECK (viewer_view_id IS NULL OR name IS NOT NULL)
 ) STRICT;
--- One look is in use.
-CREATE UNIQUE INDEX viewer_look_in_use ON viewer_look ((name IS NULL)) WHERE name IS NULL;
+-- The house has one look of its own.
+CREATE UNIQUE INDEX viewer_look_of_house ON viewer_look ((name IS NULL)) WHERE name IS NULL;
 
 -- ====================================================================== 18. The settings
 
@@ -4378,6 +4434,8 @@ CREATE UNIQUE INDEX viewer_look_in_use ON viewer_look ((name IS NULL)) WHERE nam
 --   guest_: whether guest tags are on, how long the engine keeps an ended stay, and where the last stay sent its
 --     notifications, because the retention can delete that stay before the next one starts.
 --   learning_start_ms: the time from which the learning counts. A person's delete of the learning sets it.
+--   room_offset_start_ms: the time from which a standstill counts for the room offsets of the robovacs. It is set when a
+--     person discards the offsets.
 --   shared_library_: the terms of the shared library that a person accepted, their time, and the house's prefix.
 --   main_list_: a switch for each expert screen that a person moved into the main list.
 --   purpose_: the answer to the first question, one key for each purpose. The value is its number in the order in
@@ -4931,7 +4989,9 @@ CREATE TABLE robovac_outing (
     -- No pause waits in an outing that ended.
     CONSTRAINT robovac_outing_pause_needs_running_outing CHECK (pause_ordered_ms IS NULL OR end_ms IS NULL),
     -- It includes the robovac, so an outing can only be on a map of its own robovac.
-    FOREIGN KEY (robovac_map_id, robovac_id) REFERENCES robovac_map (id, robovac_id) ON DELETE RESTRICT
+    FOREIGN KEY (robovac_map_id, robovac_id) REFERENCES robovac_map (id, robovac_id) ON DELETE RESTRICT,
+    -- The parent key of the accuracy of a room location run.
+    UNIQUE (id, outing_type)
 ) STRICT;
 -- The outings of a robovac, in the order of time.
 CREATE INDEX robovac_outing_by_robovac ON robovac_outing (robovac_id, start_ms);
@@ -4964,7 +5024,9 @@ CREATE TABLE robovac_outing_track (
 -- changed. The points change later, so no query can compute the two values again.
 CREATE TABLE robovac_outing_accuracy (
     -- The run.
-    robovac_outing_id  INTEGER NOT NULL REFERENCES robovac_outing (id) ON DELETE CASCADE,
+    robovac_outing_id  INTEGER NOT NULL,
+    -- The type of that outing. Only a room location run can have such a test.
+    outing_type        TEXT NOT NULL DEFAULT 'target' CONSTRAINT robovac_outing_accuracy_outing_type_words CHECK (outing_type IN ('target')),
     -- When the engine tested: before the run, or after it created the run's points.
     test_moment        TEXT NOT NULL CONSTRAINT robovac_outing_accuracy_test_moment_words CHECK (test_moment IN ('before', 'after')),
     -- The method to compute a place that the test judged, as in `calibration_accuracy_test_point`.
@@ -4980,7 +5042,9 @@ CREATE TABLE robovac_outing_accuracy (
     updated_ms         INTEGER NOT NULL,
     updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- One result for each method, before the run and after it.
-    PRIMARY KEY (robovac_outing_id, test_moment, test_method)
+    PRIMARY KEY (robovac_outing_id, test_moment, test_method),
+    -- It includes the type, so only a room location run has such a row.
+    FOREIGN KEY (robovac_outing_id, outing_type) REFERENCES robovac_outing (id, outing_type) ON DELETE CASCADE
 ) STRICT, WITHOUT ROWID;
 
 -- One standstill of a robovac: a period in which it did not move, and the engine measured its tag. A standstill on the dock
@@ -5197,9 +5261,10 @@ CREATE TABLE robovac_survey_spot (
 -- places there on average, and the solver moves each later answer in that room by that much. A batch holds the offset of
 -- each room, from each standstill that counted at that time.
 --
--- The engine keeps the newest 20 batches. When a person undoes the room offsets, the engine retires each batch, and it
--- keeps the batches of the newest 5 such undos. The engine still creates no new batch from the standstills of a retired
--- one. The batch in use is the newest one that is not undone and not retired.
+-- The batch in use is the newest one that is not retired. When a person goes back to the batch before it, the engine
+-- retires the batch in use. When a person discards the room offsets, the engine retires every batch, and it sets the
+-- setting 'room_offset_start_ms', so that no later batch uses an earlier standstill. The engine keeps the newest 20
+-- batches.
 --
 -- The solver applies the batch in use only while a setting of the house says that the room offsets are on. It applies
 -- no offset in a room where the later answers were worse with the batches. The engine computes those rooms from the
@@ -5216,10 +5281,8 @@ CREATE TABLE robovac_room_offset_batch (
     -- both are equal, the engine creates no new batch. The batch references none of them: its rows in `robovac_room_offset`
     -- are the result, and no query asks for its standstills.
     standstills_sha256   TEXT NOT NULL CONSTRAINT robovac_room_offset_batch_standstills_sha256_form CHECK (length(standstills_sha256) = 64 AND standstills_sha256 NOT GLOB '*[^0-9a-f]*'),
-    -- 1: a person undid this batch, and the batch before it is in use again. The next batch can use the standstills of an
-    -- undone batch again. It cannot use those of a retired batch.
-    undone               INTEGER NOT NULL DEFAULT 0 CHECK (undone IN (0, 1)),
-    -- The time at which a person undid the room offsets, and the engine retired the batch. NULL: it is not retired.
+    -- The time at which the engine retired the batch, because a person went back to an earlier batch or discarded the room
+    -- offsets. NULL: it is not retired.
     retired_ms           INTEGER,
     created_ms           INTEGER NOT NULL,
     created_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,

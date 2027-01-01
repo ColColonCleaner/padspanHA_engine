@@ -148,8 +148,10 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 ### 7.7.1 The viewer
 
-- **A saved look of the flat map** becomes a row of `viewer_look`. When it also has a view, that view becomes a row of `viewer_saved_view` with the same name, and the look references it. The look that the flat map has at the upgrade becomes the row with no name. When a saved look does not say one of the choices, it takes that choice from this row. The gap and the shift between the floors are in pixels in the old store, and the upgrade computes them in meters.
-- **The saved views of the 3D house** are in the storage of each browser, where the engine cannot read them. When a browser opens the new version for the first time, the client sends its views once, and each one becomes a row of `viewer_saved_view`. The browser keeps the choice of its home view.
+- **A saved look of the flat map** becomes a row of `viewer_look`. When it also has a view, that view becomes a row of `viewer_view` with the same name, and the look references it. When a saved look does not say one of the choices, it takes that choice from the look of the house. The gap and the shift between the floors are in pixels in the old store, and the upgrade computes them in meters.
+- **The saved views of the 3D house** are in the storage of each browser, where the engine cannot read them. When a browser opens the new version for the first time, the client sends its views once, and each one becomes a row of `viewer_view`. The browser keeps the choice of its home view.
+- **The look of the house** comes from the choices for the flat map, the Overview and the 3D house, which the old version kept separately. Where two of them differ, the choice for the flat map counts, and the report names the other one.
+- **The view of the house** comes from the floor, the gap and the shift that a person saved for the Overview. It fits the house into the picture.
 
 ## 7.8 Calibration
 

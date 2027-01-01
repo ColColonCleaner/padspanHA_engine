@@ -71,7 +71,8 @@ The other words:
 | **group** | Several lights that work as one light |
 | **scene** | The states of lights and fans that a person saved under one name |
 | **preset** | The rooms for a robovac to clean, which a person saved under one name |
-| **look** | The theme, the glow and the markers that the viewer has on every screen |
+| **view** | From where the viewer shows the house: the place of its camera, and the floors |
+| **look** | What the viewer draws and how: the theme, the light, and which things it shows |
 | **strip** | A light that is a line of lights: a strip of LEDs or a string of bulbs |
 | **piece** | A piece of furniture, a set of stairs or a model that stands in the house |
 | **form** | How a thing looks in the house: its type, its size and its colors |
@@ -173,7 +174,7 @@ These rules hold for the places in the house:
 | The furniture, and the form of each piece, light, device and receiver that has one | `furniture_piece`, `thing_form` with `thing_form_color` |
 | Imported furniture libraries | `furniture_model_library`, `furniture_model`, `furniture_model_rotation`, `furniture_model_file` |
 | What the camera of the viewer follows by itself | `viewer_director_subject`, `viewer_director_subject_room`, `viewer_director_alarm` |
-| The views of the viewer that a person saved, the look in use, and the looks that a person saved | `viewer_saved_view`, `viewer_look` |
+| The view and the look of the house, and the ones that a person saved | `viewer_view`, `viewer_look` |
 
 - **Each thing has at most one form.** `thing_form` holds the type, the size and the colors of a piece of furniture, a light, a tag or a receiver, so the viewer reads one table. For a light, the type is a word such as `pendant`.
 - **The entities of doors and windows are rows,** one for each job: the state, the opener and the lock. When a door becomes a window, its entities stay.
@@ -183,8 +184,9 @@ These rules hold for the places in the house:
 - **No column holds the room of a lamp, a beacon, a receiver, a calibration point or a subzone.** The engine computes the room from the place, so it is still right when somebody changes an outline. When a receiver has no place, the engine uses the area of its device in Home Assistant.
 - **A room that a person stated has its own column.** Examples are the room in which a person walks for the calibration, the room that a robovac's segment represents, and the room where the keys belong. NULL means that nobody stated it.
 - **A suggestion from an AI has no effect until a person accepts it.** Its row holds the person's answer. When a person called a suggestion wrong, the engine keeps that row after the session ends, so that no later session proposes the same thing again.
-- **A saved view moves the camera of one screen, and a look applies to every screen.** So they are two tables. A saved look can reference a saved view. Each browser remembers which view is its home view.
-- **The look in use is the one row of `viewer_look` that has no name.** When a person chooses a saved look, the engine copies its values into that row. So a later change of the look in use changes no saved look.
+- **A view says from where the viewer shows the house, and a look says what it draws and how.** So they are two tables of the same form. In each table, the one row with no name belongs to the house, and every other row is one that a person saved under a name.
+- **Each screen starts with the view and the look of the house.** A browser can remember a saved view as its home view, a saved look for its screen, and another look for the time after sunset.
+- **Each choice of how the viewer draws the house is a column of `viewer_look`,** and no setting. So a saved look brings all of them back together. Two groups of choices stay settings. The quality depends on the speed of the screen's graphics chip, and the options of the signal maps belong to the tools for the calibration.
 
 The engine never deletes a room, a floor or a receiver that the history, the calibration or another thing in the house references. It retires them. A person can delete a room, a floor or a receiver that nothing references, such as a room that the house never used. The engine then also deletes its parts and what it learned about it. That delete reads the whole history once, and it is rare.
 
@@ -335,7 +337,7 @@ One history records every change to what a person or an AI set up. Its three tab
 - **An undo is an act too,** so a person can undo it.
 - **The undo of an older act does not destroy later work.** When a later act updated the same columns of a row, the engine does not change that row, and the screen lists it.
 - **An undo can remove a thing that a measured history references,** such as a room in which a device was. The engine then retires the thing and does not delete it.
-- **An undo cannot create some rows again,** such as a phone key that a person deleted. When a restored row references such a row, the rule of that foreign key decides. The engine clears the reference, or does not create the row, or refuses the undo.
+- **An undo cannot create some rows again,** such as a phone key that a person deleted. It also does not give back a reference that the delete cleared in a measured history, such as the device of an ended stay. A test holds the list of these references. When a restored row references such a row, the rule of that foreign key decides. The engine clears the reference, or does not create the row, or refuses the undo.
 - **The undo of a device's delete gives the device its identifiers back.** The thing can send on after the delete, and the engine then creates a new device that nobody identified. Before the undo, the engine deletes that new device, so its identifiers are free.
 - **Each row says who created it and who last updated it.** Each table has `created_ms`, `created_by`, `updated_ms` and `updated_by`, so a reader does not need to search the history. Nine tables do not have these columns. Four of them are `author` and the three tables of the history, where the act already has an author and a time. The other five have one row for each measurement or solve. Only the engine creates their rows, it never updates them, each row has its own time, and the columns would make `history_rssi_report` 60% larger.
 - **Some acts can be undone only after another one.** For example, the calibration points on a floorplan depend on its first measurement. So the engine refuses to undo that measurement while a later calibration point references the floorplan. The screen lists what a person must undo first.
@@ -344,7 +346,7 @@ Each table is in one of three lists in part 1 of the script, and a test checks t
 
 | The list | Its tables | Why |
 |---|---|---|
-| Needs an act | The house, the floorplans, the receivers, the notification rules, the lights, the presence automations, the scenes, the saved views, the looks and the cleaning presets | A change without an open act is an error |
+| Needs an act | The house, the floorplans, the receivers, the notification rules, the lights, the presence automations, the scenes, the views, the looks and the cleaning presets | A change without an open act is an error |
 | Recorded with an act | The devices, their identifiers, the calibration points, the robovacs and the settings | The engine also creates and updates these by itself, and that is not a change of the configuration |
 | Never recorded | What the engine measured or learned, the recordings, the stays of guests, the files of images and models, and the phone keys | It is a measurement or a large file, or a person must be able to delete it permanently |
 

@@ -61,10 +61,11 @@ BASE = [
     "INSERT INTO light_group (id, name, light_day_curve_id) VALUES (1, 'Made-up group', 1)",
     "INSERT INTO light_wled_group (id, name) VALUES (1, 'Made-up group')",
     "INSERT INTO light_wled (id, mac_address, wled_sync_controls) VALUES (1, '5A:5A:5A:00:00:21', 1)",
-    "INSERT INTO viewer_saved_view (id, name, list_position, projection, camera_target_x_m, camera_target_y_m, camera_target_z_m, camera_rotation_degrees, camera_tilt_degrees, visible_length_m, floor_gap_m,"
+    "INSERT INTO viewer_view (id, name, list_position, projection, camera_target_x_m, camera_target_y_m, camera_target_z_m, camera_rotation_degrees, camera_tilt_degrees, visible_length_m, floor_gap_m,"
     " floor_shift_m) VALUES (1, 'Made-up view', 0, 'perspective', 1, 2, 0, 45, 35, 12, 0, 0)",
-    "INSERT INTO viewer_look (id, name, list_position, theme_enabled, theme, shows_light_colors, lights_fitted_to_room, shows_brightness_lines, shows_beacons, shows_marker_codes,"
-    " shows_unchanged_lights, glow_enabled, glow_style, glow_reach_fraction, glow_edge_smoothness, glow_faintness_fraction) VALUES (1, 'Made-up preset', 0, 1, 'classic', 1, 0, 0, 1, 0, 0, 1, 'halo', 0.5, -0.2, 0)",
+    "INSERT INTO viewer_look (id, name, list_position, theme, strong_contrast, shows_people, shows_devices, shows_away_devices, shows_trails, shows_receivers, shows_built_walls,"
+    " shows_outdoor_rooms, shows_weather, weather_density, shows_light_colors, shows_unchanged_lights, shows_marker_codes, shows_brightness_lines,"
+    " lights_fitted_to_room, glow_enabled, glow_style, glow_reach_fraction, glow_edge_smoothness, glow_faintness_fraction) VALUES (1, 'Made-up look', 0, 'studio', 0, 1, 1, 0, 0, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 'halo', 0.5, -0.2, 0)",
     "INSERT INTO house_scene (id, name, list_position) VALUES (1, 'Made-up scene', 0)",
     "INSERT INTO house_scene_light (house_scene_id, entity_id, turned_on, brightness_fraction, color_mode) VALUES (1, 2, 1, 0.5, 'brightness')",
     "INSERT INTO entity (id, home_assistant_entity_id) VALUES (6, 'fan.made_up')",
@@ -103,7 +104,7 @@ MEASURE = ("INSERT INTO floorplan_known_length (floorplan_id, known_length_numbe
 REAL = "UPDATE floorplan SET placement_is_provisional = 0 WHERE id = 1"
 NAMES = {"author": 255, "floor": 80, "room": 100, "floorplan": 120, "building_element": 200, "device": 48, "receiver": 120, "entity": 120,
          "capture": 60, "subzone": 40, "furniture_piece": 60, "guest_stay": 60, "robovac": 40,
-         "robovac_segment": 100, "robovac_preset": 40, "light_group": 60, "light_day_curve": 60, "light_wled_group": 60, "viewer_look": 60, "viewer_saved_view": 60,
+         "robovac_segment": 100, "robovac_preset": 40, "light_group": 60, "light_day_curve": 60, "light_wled_group": 60, "viewer_look": 60, "viewer_view": 60,
          "furniture_model_library": 120, "furniture_model": 200}
 
 # (the rule's or the trigger's name, the statements)
@@ -142,6 +143,9 @@ CASES = [
     ("floorplan_image_image_limit", "UPDATE floorplan_image SET image = x'' WHERE id = 1"),
     *[(f"floorplan_image_{side}_pixels_limit", f"UPDATE floorplan_image SET {side}_pixels = 0 WHERE id = 1") for side in ("width", "height")],
     ("floorplan_file_floorplan_type_words", "INSERT INTO floorplan_file (floorplan_id, floorplan_type) VALUES (1, 'scale_drawing')"),
+    ("floorplan_file_quarter_turn_needs_scan", "UPDATE floorplan_file SET floorplan_type = 'drawing_file', quarter_turn_uncertain = 1"),
+    ("floorplan_file_piece_floorplan_type_words", "INSERT INTO floorplan_file_piece (floorplan_id, floorplan_type, file_piece_number, x_fraction, y_fraction) VALUES (2, 'drawing_file', 1, 0.5, 0.5)"),
+    ("floorplan_ai_suggestion_point_suggestion_type_words", "INSERT INTO floorplan_ai_suggestion_point (floorplan_ai_suggestion_id, suggestion_type, line_position, x_fraction, y_fraction) VALUES (1, 'light', 0, 0, 0)"),
     ("floorplan_known_length_has_two_points", REAL, MEASURE + "(1, 1, 0.5, 0.5, 0.5, 0.5, 1)"),
     ("floorplan_known_length_length_m_limit", REAL, MEASURE + "(1, 1, 0.5, 0.5, 0.6, 0.5, 0)"),
     ("floorplan_known_length_needs_measured_place", REAL, MEASURE + "(1, 1, 0.5, 0.5, 0.6, 0.5, 1)", "UPDATE floorplan_known_length SET placement_is_provisional = 1"),
@@ -197,8 +201,8 @@ CASES = [
     ("house_scene_light_entity_domain_words", "UPDATE house_scene_light SET entity_id = 4, entity_domain = 'lock'"),
     ("house_scene_fan_entity_domain_words", "UPDATE house_scene_fan SET entity_id = 4, entity_domain = 'lock'"),
     ("house_scene_fan_off_has_no_state", "UPDATE house_scene_fan SET turned_on = 0"),
-    ("viewer_saved_view_projection_words", "UPDATE viewer_saved_view SET projection = 'isometric'"),
-    *[(f"viewer_saved_view_{column}_limit", f"UPDATE viewer_saved_view SET {column} = {value}") for column, value in (
+    ("viewer_view_projection_words", "UPDATE viewer_view SET projection = 'isometric'"),
+    *[(f"viewer_view_{column}_limit", f"UPDATE viewer_view SET {column} = {value}") for column, value in (
         ("camera_target_z_m", 601), ("camera_tilt_degrees", -1), ("camera_tilt_degrees", 91), ("visible_length_m", 0), ("floor_gap_m", -1), ("floor_shift_m", 101))],
     ("thing_form_color_color_position_limit", "INSERT INTO thing_form_color (thing_form_id, color_position, color) VALUES (1, 6, '#5b6b7a')"),
     ("thing_form_color_color_form", "INSERT INTO thing_form_color (thing_form_id, color_position, color) VALUES (1, 0, 'red')"),
@@ -401,10 +405,17 @@ CASES = [
     ("thing_form_has_one_owner", FORM + ") VALUES ('x', 1, 1, 1)"),
     ("thing_form_has_one_owner", FORM + ", device_id, receiver_id) VALUES ('x', 1, 1, 1, 1, 1)"),
     ("viewer_director_subject_references_one_thing", "INSERT INTO viewer_director_subject (list_position, person_id, device_id) VALUES (0, 1, 1)"),
+    ("viewer_director_subject_room_trigger_event_words",
+     "INSERT INTO viewer_director_subject_room (viewer_director_subject_id, trigger_event, room_id) VALUES (1, 'arrival', 1)"),
     ("viewer_director_subject_trigger_event_words", "INSERT INTO viewer_director_subject (list_position, person_id, trigger_event) VALUES (0, 1, 'departure')"),
     *[("client_tip_tip_id_form", f"INSERT INTO client_tip (tip_id, dismissed) VALUES ('{v}', 1)") for v in ("", "Guest tags")],
     ("viewer_look_saved_complete", "UPDATE viewer_look SET name = NULL"),
-    ("viewer_look_view_needs_name", "UPDATE viewer_look SET name = NULL, list_position = NULL, viewer_saved_view_id = 1"),
+    ("viewer_look_view_needs_name", "UPDATE viewer_look SET name = NULL, list_position = NULL, viewer_view_id = 1"),
+    ("viewer_look_weather_density_limit", "UPDATE viewer_look SET weather_density = 2"),
+    ("viewer_look_fixed_sun_elevation_degrees_limit", "UPDATE viewer_look SET fixed_sun_elevation_degrees = 91"),
+    ("viewer_view_saved_complete", "UPDATE viewer_view SET name = NULL"),
+    ("viewer_view_list_position_limit", "UPDATE viewer_view SET list_position = -1"),
+    *[("viewer_view_target_complete", f"UPDATE viewer_view SET {column} = NULL") for column in ("camera_target_x_m", "camera_target_y_m", "camera_target_z_m", "visible_length_m")],
     ("viewer_look_list_position_limit", "UPDATE viewer_look SET list_position = -1"),
     ("client_tip_states_something", "INSERT INTO client_tip (tip_id) VALUES ('guest_tags')"),
     ("client_tip_shown_complete", "INSERT INTO client_tip (tip_id, first_shown_ms) VALUES ('guest_tags', 5)"),
@@ -413,6 +424,8 @@ CASES = [
     *[("setting_value_is_one_value", f"INSERT INTO setting (setting_key, value) VALUES ('quiet_mode', {value})") for value in ("x'00'", "printf('%1001d', 1)")],
     ("calibration_point_walk_needs_room", "INSERT INTO calibration_point (x_m, y_m, measured_ms, creation_method) VALUES (1, 1, 1, 'room_walk')"),
     # The robovacs.
+    ("robovac_outing_accuracy_outing_type_words",
+     "INSERT INTO robovac_outing_accuracy (robovac_outing_id, outing_type, test_moment, test_method, test_spot_count, correct_room_count) VALUES (1, 'full', 'before', 'nearest_points', 5, 5)"),
     ("robovac_beacon_program_enabled_has_no_disabled_reason", "INSERT INTO robovac_beacon_program (robovac_id, enabled, disabled_reason) VALUES (1, 1, 'first_pause')"),
     ("robovac_map_backup_complete", "UPDATE robovac_map SET maker_backup_id = 'x' WHERE id = 1"),
     ("robovac_map_placement_line_up_method_words", LINE_UP + ") VALUES (1, 1, 0, 0, 0, 0, 'guess', 5)"),
@@ -497,6 +510,19 @@ def test_a_statement_that_breaks_a_rule_is_refused_with_the_rules_name(house, ru
         house.execute("RELEASE one_case")
 
 
+def test_a_table_for_one_type_of_its_parent_refuses_each_other_type(house) -> None:
+    house.execute("SAVEPOINT types")
+    house.execute("INSERT INTO viewer_director_subject (id, list_position, person_id, trigger_event) VALUES (1, 0, 1, 'arrival')")
+    for statement in (
+        "INSERT INTO viewer_director_subject_room (viewer_director_subject_id, room_id) VALUES (1, 1)",
+        "INSERT INTO robovac_outing_accuracy (robovac_outing_id, test_moment, test_method, test_spot_count, correct_room_count) VALUES (1, 'before', 'nearest_points', 5, 5)",
+    ):
+        with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY constraint failed"):
+            house.execute(statement)
+    house.execute("ROLLBACK TO types")
+    house.execute("RELEASE types")
+
+
 def test_a_comment_names_no_value_that_its_column_refuses() -> None:
     text = SCHEMA.read_text(encoding="utf-8")
     values: dict[str, set[str]] = {}
@@ -510,6 +536,20 @@ def test_a_comment_names_no_value_that_its_column_refuses() -> None:
     for note, column, rule in re.findall(r"((?:^    --.*\n)+)    (\w+) +TEXT(.*(?:\n {8,}.*)*)", text, re.M):
         if f"{column} IN (" in rule:
             assert set(re.findall(r"(?<!\w)'([a-z0-9_]+)'", note)) <= values[column], column
+
+
+def test_the_table_of_the_retention_holds_each_limit_that_a_comment_names() -> None:
+    script = SCHEMA.read_text(encoding="utf-8")
+    retention = script.partition("-- The retention for the whole database.")[2].partition("-- The engine never deletes a row of")[0]
+    limits = {}
+    for comment, table in re.findall(r"((?:^--[^\n]*\n)+)CREATE TABLE (\w+)", script, re.M):
+        if found := re.findall(r"newest (\d+)", re.sub(r"\n--", "", comment)):
+            limits[table] = set(found)
+    assert len(limits) >= 5
+    for table, numbers in limits.items():
+        rows = re.search(rf"^--   {table}\b.*\n(?:--    .*\n)*", retention, re.M)
+        assert rows, f"the table of the retention lacks {table}"
+        assert numbers <= set(re.findall(r"newest (\d+)", rows[0])), table
 
 
 def test_each_json_text_is_in_the_list_of_the_scripts_head(house) -> None:

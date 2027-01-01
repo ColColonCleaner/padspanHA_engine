@@ -25,13 +25,13 @@ DELETED = {
         "floorplan_ai_suggestion.floorplan_id floorplan_file.floorplan_id+floorplan_type "
         "floorplan_known_length.floorplan_id+placement_is_provisional"
     ),
-    "floorplan_file": "floorplan_file_omitted_part.floorplan_id floorplan_file_piece.floorplan_id floorplan_file_room.floorplan_id floorplan_file_wall_end.floorplan_id",
+    "floorplan_file": "floorplan_file_omitted_part.floorplan_id floorplan_file_piece.floorplan_id+floorplan_type floorplan_file_room.floorplan_id floorplan_file_wall_end.floorplan_id",
     "floorplan_file_room": "floorplan_file_room_corner.floorplan_id+file_room_number",
     "floorplan_file_piece": "thing_form.file_floorplan_id+file_piece_number",
     "floorplan_ai_session": "floorplan_ai_question.floorplan_ai_session_id floorplan_ai_read.floorplan_ai_session_id",
     "floorplan_ai_question": "floorplan_ai_question_point.floorplan_ai_session_id+question_number",
     "floorplan_ai_suggestion": (
-        "floorplan_ai_suggestion_placement.floorplan_ai_suggestion_id+suggestion_type floorplan_ai_suggestion_point.floorplan_ai_suggestion_id "
+        "floorplan_ai_suggestion_placement.floorplan_ai_suggestion_id+suggestion_type floorplan_ai_suggestion_point.floorplan_ai_suggestion_id+suggestion_type "
         "floorplan_ai_suggestion_stairs.floorplan_ai_suggestion_id+suggestion_type"
     ),
     "building_element": (
@@ -73,11 +73,11 @@ DELETED = {
     "furniture_model": "furniture_model_file.furniture_model_id furniture_model_rotation.furniture_model_id",
     "furniture_piece": "thing_form.furniture_piece_id",
     "thing_form": "thing_form_color.thing_form_id",
-    "viewer_director_subject": "viewer_director_subject_room.viewer_director_subject_id",
+    "viewer_director_subject": "viewer_director_subject_room.viewer_director_subject_id+trigger_event",
     "robovac": "robovac_beacon_program.robovac_id robovac_error_stop.robovac_id robovac_preset.robovac_id robovac_tag_alarm.robovac_id robovac_wifi_level.robovac_id",
     "robovac_map": "robovac_map_read.robovac_map_id",
     "robovac_preset": "robovac_preset_room.robovac_preset_id+robovac_id",
-    "robovac_outing": "robovac_outing_accuracy.robovac_outing_id robovac_outing_track.robovac_outing_id",
+    "robovac_outing": "robovac_outing_accuracy.robovac_outing_id+outing_type robovac_outing_track.robovac_outing_id",
     "robovac_room_offset_batch": "robovac_room_offset.robovac_room_offset_batch_id",
     "upgrade_store_file": "upgrade_note.store_file_name",
 }
@@ -94,7 +94,7 @@ CLEARED = {
     "person": "device.person_id",
     "furniture_piece": "entity_light_strip.furniture_piece_id floorplan_ai_suggestion.furniture_piece_id subzone.furniture_piece_id",
     "robovac_preset": "robovac_outing.robovac_preset_id",
-    "viewer_saved_view": "viewer_look.viewer_saved_view_id",
+    "viewer_view": "viewer_look.viewer_view_id",
 }
 
 

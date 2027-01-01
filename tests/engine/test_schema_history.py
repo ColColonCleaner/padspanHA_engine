@@ -88,6 +88,26 @@ def test_the_history_holds_no_large_file_and_no_phone_key(db) -> None:
     assert "identifier_phone_key" in named["never recorded"]
 
 
+# Each reference by which a delete of a recorded row changes a row that the history does not record, with what then happens.
+NO_UNDO_GIVES_BACK = {
+    "the engine measures, computes or asks it again": {
+        "identifier_address_payload.identifier_address_id", "identifier_address_question.identifier_address_id", "identifier_address_question.device_id",
+        "light_wled_state.light_wled_id", "calibration_radio_sender_level.calibration_sender_id", "calibration_radio_receiver_line.receiver_id",
+        "calibration_accuracy_test_point.calibration_point_id", "robovac_map_read.robovac_map_id", "robovac_wifi_level.robovac_id", "robovac_room_offset.room_id"},
+    "what the AI answered is already in its suggestions": {"floorplan_ai_read.floorplan_id", "floorplan_ai_read.floorplan_ai_session_id"},
+    "the alarm or the error is over": {"robovac_tag_alarm.robovac_id", "robovac_error_stop.robovac_id"},
+    "the comment of the history names the lost reference": {
+        "capture_device.device_id", "guest_stay.device_id", "robovac_outing.robovac_preset_id", "robovac_tag_alarm.room_id", "robovac_error_stop.room_id"},
+}
+
+
+def test_each_row_that_no_undo_gives_back_is_known(db) -> None:
+    named = lists()
+    found = {f"{table}.{key[3]}" for table in named["never recorded"] for key in db.execute(f"PRAGMA foreign_key_list({table})")
+             if key[6] != "RESTRICT" and key[2] not in named["never recorded"]}
+    assert found == set().union(*NO_UNDO_GIVES_BACK.values())
+
+
 def test_a_change_holds_the_value_before_it_and_after_it(db) -> None:
     with act(db, "receiver_change") as number:
         db.execute("UPDATE receiver SET placed_x_m = 0.123456789012345, name = 'Shelf' WHERE id = 1")

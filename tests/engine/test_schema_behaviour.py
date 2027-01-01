@@ -137,7 +137,7 @@ def test_each_place_in_the_house_has_three_numbers(db) -> None:
     flat = set()
     for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
         columns = {column[1] for column in db.execute(f"PRAGMA table_info({table})")}
-        assert not [c for c in columns if "above_floor" in c or "elevation" in c], f"{table} has a height that counts from a floor"
+        assert not [c for c in columns if "above_floor" in c or "elevation_m" in c], f"{table} has a height that counts from a floor"
         for x in columns:
             if x.endswith("x_m") and not x.startswith(("map_", "before_room_offset_")) and x[:-3] + "z_m" not in columns:
                 flat.add(table)
@@ -230,6 +230,8 @@ def test_a_suggestion_has_the_facts_of_its_own_type_alone(proposed) -> None:
     placement = ("INSERT INTO floorplan_ai_suggestion_placement (floorplan_ai_suggestion_id, placed_origin_x_m, placed_origin_y_m, placed_width_m, placed_depth_m,"
                  " placed_rotation_degrees, placed_shear_degrees) VALUES (1, 0, 0, 10, 8, 90, 0)")
     assert refused(proposed, placement) == "FOREIGN KEY constraint failed"
+    point = "INSERT INTO floorplan_ai_suggestion_point (floorplan_ai_suggestion_id, suggestion_type, line_position, x_fraction, y_fraction) VALUES (1, 'door', 0, 0.5, 0.5)"
+    assert refused(proposed, point) == "FOREIGN KEY constraint failed"
     assert refused(proposed, "UPDATE floorplan_ai_suggestion SET suggestion_type = 'railing' WHERE id = 1") == "FOREIGN KEY constraint failed"
 
 
@@ -502,11 +504,6 @@ def test_a_room_can_have_no_floor_until_a_person_draws_it(db) -> None:
     db.execute("UPDATE room SET floor_id = 1, outline_creation_method = 'drawn' WHERE id = 3")
 
 
-def test_the_house_shows_one_floor_alone_at_most(db) -> None:
-    db.execute("UPDATE floor SET shown_alone = 1 WHERE id = 2")
-    assert refused(db, "UPDATE floor SET shown_alone = 1 WHERE id = 1") == "UNIQUE constraint failed: floor.shown_alone"
-
-
 def test_each_user_has_one_device_that_they_carry_on_the_locate_screen(db) -> None:
     db.execute("INSERT INTO author (id, author_type, home_assistant_user_id, name) VALUES (2, 'person', 'made-up-user-2', 'Second made-up person')")
     choice = "INSERT INTO client_locate_device (author_id, device_id) VALUES "
@@ -627,14 +624,22 @@ def test_a_strip_keeps_its_points_after_the_delete_of_its_piece(db) -> None:
                    " FROM entity_light_strip s WHERE entity_id = 2") == (None, 2)
 
 
-def test_one_look_is_in_use_and_it_has_no_name(db) -> None:
-    look = ("INSERT INTO viewer_look (name, list_position, theme_enabled, theme, shows_light_colors, lights_fitted_to_room, shows_brightness_lines, shows_beacons, shows_marker_codes,"
-            " shows_unchanged_lights, glow_enabled, glow_style, glow_reach_fraction, glow_edge_smoothness, glow_faintness_fraction)"
-            " VALUES ({}, 1, 'classic', 1, 0, 0, 1, 1, 1, 1, 'halo', 0.5, 0, 0)")
+def test_the_house_has_one_look_and_it_has_no_name(db) -> None:
+    look = ("INSERT INTO viewer_look (name, list_position, theme, strong_contrast, shows_people, shows_devices, shows_away_devices, shows_trails, shows_receivers, shows_built_walls,"
+            " shows_outdoor_rooms, shows_weather, weather_density, shows_light_colors, shows_unchanged_lights, shows_marker_codes, shows_brightness_lines,"
+            " lights_fitted_to_room, glow_enabled, glow_style, glow_reach_fraction, glow_edge_smoothness, glow_faintness_fraction)"
+            " VALUES ({}, 'studio', 0, 1, 1, 0, 0, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 'halo', 0.5, -0.2, 0)")
     db.execute(look.format("NULL, NULL"))
     db.execute(look.format("'Evening', 0"))
     db.execute(look.format("'Party', 1"))
-    assert "viewer_look_in_use" in refused(db, look.format("NULL, NULL"))
+    assert "viewer_look_of_house" in refused(db, look.format("NULL, NULL"))
+
+
+def test_the_house_has_one_view_and_it_can_show_one_floor(db) -> None:
+    view = "INSERT INTO viewer_view (name, list_position, projection, camera_rotation_degrees, camera_tilt_degrees, floor_id, floor_gap_m, floor_shift_m) VALUES ({}, 'orthographic', 45, 35, {}, 3, 0)"
+    db.execute(view.format("NULL, NULL", "2"))
+    db.execute(view.format("'Whole house', 0", "NULL"))
+    assert "viewer_view_of_house" in refused(db, view.format("NULL, NULL", "NULL"))
 
 
 def test_a_light_has_a_form_with_no_size(db) -> None:

@@ -302,9 +302,10 @@ What a person set up is in the database of the engine ([4.4.3 Home Assistant's e
 | The last command to each WLED light, with its result | The light has the correct state after a power cut | No |
 | How often the bridge sent a robovac home after an error, and when | It sends at most two such orders | No |
 | The vacation mode: whether it runs, since when and by whom, the routine that it learned, the earlier vacations, and what it switched | The routine never learns from an empty house | No. A restore leaves it as it is |
-| The power of the house while everyone was out, for 14 days | The standby power comes from it | No |
 | The reads of an AI in each month, with the estimate of their cost | One notification for each month | No |
 | A notice that went out or that a person closed, such as the one about copies of a file | A person gets it only once | No |
 | What the bridge created in Home Assistant for itself | It can delete each part | Yes |
+
+**The bridge stores no copy of a measurement that Home Assistant has.** For example, the standby power of the house comes from Home Assistant's long-term statistics. They hold the average, the lowest and the highest power for each hour, and Home Assistant never deletes them by itself. The bridge reads the hours in which nobody was home.
 
 When an entity gets a new id, the bridge updates its own stores by itself, because Home Assistant tells the bridge first.
