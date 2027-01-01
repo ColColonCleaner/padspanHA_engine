@@ -180,9 +180,9 @@ These rules hold for all places:
 
 ## 4.4 The tables
 
-![1000](./images/database.png)
+![1000](./04_DATABASE.png)
 
-The title of the picture says which version of the script it shows. [The same picture as an SVG](./images/database.svg) is sharp at any size, and [the draw.io file](./images/database.drawio) is the one to edit. The tables in the file of a capture are not in it. Each box is a table, and each line of text in it is a column. An arrow goes from a foreign key to the key that it references. For a column with a fixed list of values, the box shows the values. Below its columns, a box shows the indexes and the checks of the whole table. The four columns that say who created and updated a row, and when, share one line of text, and the picture draws no arrows for them.
+The title of the picture says which version of the script it shows. [The same picture as an SVG](./04_DATABASE.svg) is sharp at any size, and [the draw.io file](./04_DATABASE.drawio) is the one to edit. The tables in the file of a capture are not in it. Each box is a table, and each line of text in it is a column. An arrow goes from a foreign key to the key that it references. For a column with a fixed list of values, the box shows the values. Below its columns, a box shows the indexes and the checks of the whole table. The four columns that say who created and updated a row, and when, share one line of text, and the picture draws no arrows for them.
 
 The tables have 13 parts. The script has the same parts in the same order, and a check compares the two.
 
