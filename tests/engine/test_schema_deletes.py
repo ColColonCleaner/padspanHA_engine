@@ -28,7 +28,7 @@ DELETED = {
     "floorplan_file": "floorplan_file_omitted_part.floorplan_id floorplan_file_piece.floorplan_id+floorplan_type floorplan_file_room.floorplan_id floorplan_file_wall_end.floorplan_id",
     "floorplan_file_room": "floorplan_file_room_corner.floorplan_id+file_room_number",
     "floorplan_file_piece": "thing_form.file_floorplan_id+file_piece_number",
-    "floorplan_ai_session": "floorplan_ai_question.floorplan_ai_session_id floorplan_ai_read.floorplan_ai_session_id",
+    "floorplan_ai_session": "floorplan_ai_question.floorplan_ai_session_id+session_type floorplan_ai_read.floorplan_ai_session_id",
     "floorplan_ai_question": "floorplan_ai_question_point.floorplan_ai_session_id+question_number",
     "floorplan_ai_suggestion": (
         "floorplan_ai_suggestion_placement.floorplan_ai_suggestion_id+suggestion_type floorplan_ai_suggestion_point.floorplan_ai_suggestion_id+suggestion_type "
@@ -91,10 +91,11 @@ CLEARED = {
     "floorplan_ai_suggestion": "floorplan_ai_suggestion.stairs_suggestion_id",
     "device": "calibration_sender.device_id capture_device.device_id guest_stay.device_id receiver.device_id",
     "entity": "floorplan_ai_suggestion.entity_id",
+    "building_element": "floorplan_ai_suggestion.building_element_id",
     "person": "device.person_id",
     "furniture_piece": "entity_light_strip.furniture_piece_id floorplan_ai_suggestion.furniture_piece_id subzone.furniture_piece_id",
     "robovac_preset": "robovac_outing.robovac_preset_id",
-    "viewer_view": "viewer_look.viewer_view_id",
+    "viewer_view": "viewer_appearance.viewer_view_id",
 }
 
 

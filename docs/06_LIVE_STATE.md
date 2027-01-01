@@ -68,6 +68,7 @@ A handler that fails for one record counts the fault, logs it and goes on with t
 One writer thread owns the connection that writes ([5.3.1 One connection writes](./05_SQLITE_RULES.md#5.3.1%20One%20connection%20writes)). The loop gives it jobs in a queue. The kind of event decides what comes first, the live state or the database:
 
 - **A person's change goes to the database first.** The command checks the request against the live state, gives the writer one transaction and waits. After the commit it changes the live state in one step and answers. When the write fails, nothing changed, and the answer reports the failure. The command keeps a lock from the check to the change, so two such commands never overlap. No command waits for the bridge while it has the lock.
+- **An order to pause a robovac goes to the database first too.** After a restart, the engine must know that the pause was its own. So it commits the time of the order before the bridge sends it.
 - **Every other event changes the live state first.** Its rows go to the database with the next batch. They are history, or the engine can work them out again.
 
 ### 6.2.11 The live state decides what the retention deletes
@@ -127,6 +128,8 @@ Each solve looks at every device, even a silent one, because the answer for a si
 |---|---|---|
 | Each thing that a person creates, updates or deletes | At its command, before the answer | Nothing |
 | The end of a stay, a change of room, a notification that the engine sent | When it happens | Nothing |
+| The start and the end of a robovac's outing, a standstill that ended, the alarm of a fallen tag, a stop by an error | When it happens | Nothing. The standstill that runs is lost |
+| The start and the end of a capture, of a session of an AI and of each of its reads | When it happens | Nothing |
 | A new address or device | With the next batch, or at once when a command names it | It is heard again |
 | The history of locations and reports, which also says where each device was last | Every 300s (proposed) | 300s of history. A device in the house gets a new location at the first solves |
 | What the solver learned | Never. The engine learns it again from the history at its start | Nothing |

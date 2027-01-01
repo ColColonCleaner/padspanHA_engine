@@ -47,6 +47,7 @@ HARD_PHRASES = (
     (re.compile(r"(?<!there )\b(?:is|are|was|were) no (?!larger|later|longer|more|smaller)[a-z]+", re.I), "is not a"),
     (re.compile(r"\bwith no word\b", re.I), "silently"),
     (re.compile(r"\bname of then\b", re.I), "the name that it had"),
+    (re.compile(r"\b(?:an?|another|its|own|same|saved|the) looks?\b", re.I), "appearance"),
 )
 NAME = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*(?:\.[a-z][a-z0-9_]*)?")
 

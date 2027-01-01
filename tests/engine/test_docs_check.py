@@ -83,7 +83,7 @@ def test_a_list_of_tables_names_each_table_and_no_other_one(found, tmp_path) -> 
 
 
 @pytest.mark.parametrize(("text", "plain"), [
-    ("It updates each other row.", "every other"), ("It runs one time each day.", "once"), ("A tag is no person.", "is not a"),
+    ("It updates each other row.", "every other"), ("It runs one time each day.", "once"), ("A person saved the look.", "appearance"), ("A tag is no person.", "is not a"),
     ("The row is deleted with no word.", "silently"), ("It shows the name of then.", "the name that it had"),
 ])
 def test_a_phrase_that_stops_a_reader_is_a_finding(found, text, plain) -> None:
@@ -100,7 +100,7 @@ def test_a_hard_phrase_in_a_comment_of_the_script_is_a_finding(found, tmp_path) 
 
 
 def test_the_plain_sense_of_the_same_words_is_no_finding(found) -> None:
-    text = "Two rooms are in use at one time. There is no area. It is no longer here. They tell each other."
+    text = "Two rooms are in use at one time. There is no area. It is no longer here. They tell each other. The screens look the same."
     assert found(**{"01_HOUSE": ONE + f"\n{text}\n"}) == []
 
 

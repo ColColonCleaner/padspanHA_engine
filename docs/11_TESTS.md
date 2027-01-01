@@ -123,7 +123,7 @@ The machine has 2 cores and 4 threads, which is the class of a small server for 
 
 No measurement supports these targets yet. When a measurement shows that a target is wrong, the target changes, and the document cites that measurement next to it.
 
-## 11.7 The look
+## 11.7 The appearance of the screens
 
 The rebuilt screens look like the ones of the pre-engine version. Both versions draw the same made-up house, with animations off and a fixed clock, on a desktop, a phone and a wall screen, in both skins. The tolerance comes from two pictures that show the same screen, so it equals the noise in the comparison method. Each intentional difference is on a list, and a person looks at each screen.
 

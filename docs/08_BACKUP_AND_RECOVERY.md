@@ -26,10 +26,11 @@ Everything is in `padspan_ha/` below Home Assistant's config folder, because eac
 
 ### 8.2.2 What a snapshot holds
 
-A snapshot holds the setup of the house with the history of its changes, and the results of the calibration. So it has all tables except three groups:
+A snapshot holds the setup of the house with the history of its changes, and the results of the calibration. So it has all tables except four groups:
 
 - **The history:** the reports, the locations, the times in the rooms, and the times at which the home heard an address. The snapshot still has the newest location of each device and its newest time in a room, because they say where a thing was last.
 - **The recordings.**
+- **The track of a robovac in each outing,** because of its size. The snapshot has the outings and the standstills.
 - **The stays of the guests,** because a restore must never bring back the name of a guest that a person deleted.
 
 The database script lists these tables. A snapshot contains the images of the floorplans. It does not contain the files of the furniture libraries, because one library can have 400MB. In a test with a history of 6 million reports, a snapshot had 16MB and took 0.2s, and a whole copy had 263MB.

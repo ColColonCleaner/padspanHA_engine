@@ -107,7 +107,7 @@ When one part of a screen fails, the error appears in that part, with a button t
 - An alarm in the real home also appears while the sample house is on the screen.
 - A setup step is complete when the home's own data shows that it is. A press on a button does not complete it.
 - **There is one model of the house.** When a person draws a room, the room is part of the house at once, with no second step.
-- A floorplan needs one known length before the client can compute a position on it. The screen asks for a long wall, because a small error matters less on a long wall. It also asks for a second length at a right angle to the first, which shows whether the image is stretched.
+- A floorplan needs one known length before the client can compute a place on it. The screen asks for a long wall, because a small error matters less on a long wall. It also asks for a second length at a right angle to the first, which shows whether the image is stretched.
 - When only some rooms are drawn, the screen still lists every device, also one in a room that is not drawn.
 - **A person chooses a new receiver from the list of receivers that the home hears,** and then sets its place. A click in the viewer never creates a receiver, because a receiver that does not exist in the home cannot hear anything.
 - **When PadSpan put a receiver in the middle of its room, its place is a guess.** The screen marks the receiver until a person moves it or confirms its place. The same applies to receivers that all have the default height of 2.4m.
@@ -117,7 +117,7 @@ When one part of a screen fails, the error appears in that part, with a button t
 
 ## 10.5 The viewer
 
-The viewer is the one component that draws the house, on every screen. It has one scene with one model of the house. A plan from above, a view at an angle and a walk through the rooms are three positions of its camera, and not three drawings. The pre-engine version has one program for the flat map and another one for the 3D house, and each of them draws the rooms, the people, the weather and the trees in its own way.
+The viewer is the one component that draws the house, on every screen. It has one scene with one model of the house. A view from above, a view at an angle and a walk through the rooms are three views of its camera, and not three drawings. The pre-engine version has one program for the flat map and another one for the 3D house, and each of them draws the rooms, the people, the weather and the trees in its own way.
 
 ### 10.5.1 The camera
 
@@ -125,13 +125,13 @@ The camera has two projections, as in a CAD program:
 
 | Projection | What it shows | What it is for |
 |---|---|---|
-| Orthographic | A meter has the same length everywhere in the picture | The plan from straight above, and a view of the house or of its separated floors at an angle |
+| Orthographic | A meter has the same length everywhere in the picture | The view from straight above, and a view of the house or of its separated floors at an angle |
 | Perspective | Near things look larger than far things, as in a photo | The 3D house, and a view from inside a room |
 
-- **The camera moves smoothly between any two views.** A person sees the plan tilt into the view at an angle, and so they never lose the thing that they looked at.
+- **The camera moves smoothly between any two views.** A person sees the view from above tilt into the view at an angle, and so they never lose the thing that they looked at.
 - **The change of projection is smooth too.** The camera moves away from the house while its angle of view gets narrower, so the house keeps its size on the screen. At a very narrow angle the two projections look the same, and the viewer then changes to the other one.
-- **A person can turn the camera with a small cube in the corner of the viewer.** A click on a side of the cube shows the house from that side. There is also a button for the plan, one for the view at an angle and one for the 3D house.
-- **In the plan, a drag moves the house and does not turn it.** An edit of a wall or a room starts in the plan, and it also works in every other orthographic view from above.
+- **A person can turn the camera with a small cube in the corner of the viewer.** A click on a side of the cube shows the house from that side. There is also a button for the view from above, one for the view at an angle and one for the 3D house.
+- **In the view from above, a drag moves the house and does not turn it.** An edit of a wall or a room starts in this view, and it also works in every other orthographic view that looks down.
 - **A pinch and `Ctrl` with the wheel zoom in both projections.** A plain wheel scrolls the page.
 - A person who set their device to less motion gets each new view at once, without the movement.
 
@@ -139,10 +139,10 @@ The camera has two projections, as in a CAD program:
 
 A layer is a group of things that a person can show or hide, such as the floorplans, the walls, the furniture, the receivers, the signal strength, the weather or the people. The viewer does no work for a hidden layer.
 
-- **A layer works in every view.** A person can look at the signal strength in the plan, at an angle, or in the 3D house.
-- **A screen is a choice of layers, a camera position and a set of tools.** The Overview, the Atlas and the 3D house all use the same viewer with different choices.
-- **A person can save a view under a name,** in the plan, at an angle or in the 3D house, and go back to it on any screen. Each screen has its own home view, and it returns to that view when nobody uses it for some time.
-- **The house has one look, and a person can save others under a name.** The look holds the theme, the light of the sun, which things show, and the glow of the lights. Each screen shows the look of the house. A person can give one screen another saved look, and one for the time after sunset ([4.4.1 The house](./04_DATABASE.md#4.4.1%20The%20house)).
+- **A layer works in every view.** A person can look at the signal strength from above, at an angle, or in the 3D house.
+- **A screen is a choice of layers, a view and a set of tools.** The Overview, the Atlas and the 3D house all use the same viewer with different choices.
+- **A person can save a view under a name,** from above, at an angle or in the 3D house, and go back to it on any screen. Each screen has its own home view, and it returns to that view when nobody uses it for some time.
+- **The viewer has one appearance for the house, and a person can save others under a name.** An appearance holds the theme, the light of the sun, which things show, and the glow of the lights. Each screen shows the appearance of the house. A person can give one screen another saved appearance, and one for the time after sunset ([4.4.1 The house](./04_DATABASE.md#4.4.1%20The%20house)).
 - **All floors use the same scale of color.** If each floor had its own scale, a floor with bad coverage would look good.
 - **A quantity has the same scale of color on every screen.** So 23°C never looks hot on one screen and mild on another one.
 - **A colored layer does not blend through a wall.** The color of a room comes only from the sensors in that room.
@@ -170,7 +170,7 @@ A layer is a group of things that a person can show or hide, such as the floorpl
 - **A change updates only the objects that it affects.** The viewer never builds the whole scene again because one light changed.
 - **When the graphics chip is too slow, the viewer lowers the quality step by step.** It first draws fewer pixels while the camera moves, then fewer pixels at all times, and then it removes shadows and effects. The layers and the markers stay.
 - **Less motion removes the movement and keeps the information.** On a device with that setting, the viewer still shows that it rains.
-- **A measurement on the weakest wall screen comes before the build of the viewer.** It gives the time for a frame in the plan and in the 3D house, and the number of texts that the screen can move without a delay. It decides whether the texts are elements of the page or a part of the picture.
+- **A measurement on the weakest wall screen comes before the build of the viewer.** It gives the time for a frame in the view from above and in the 3D house, and the number of texts that the screen can move without a delay. It decides whether the texts are elements of the page or a part of the picture.
 
 ### 10.5.6 The list of the rooms
 
@@ -184,7 +184,7 @@ There is no second map for that case, because a second map would need its own co
 
 ### 10.5.7 How a drawing is checked
 
-A person looks at each new drawing before it is complete. A test that reads the page cannot see that a rotated room is in the wrong corner. The tests of the logic check the camera's positions, the coordinates and the content of each layer without a screen.
+A person looks at each new drawing before it is complete. A test that reads the page cannot see that a rotated room is in the wrong corner. The tests of the logic check the places of the camera, the coordinates and the content of each layer without a screen.
 
 ## 10.6 The parts from outside
 

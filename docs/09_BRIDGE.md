@@ -137,7 +137,7 @@ A phone's key, the license key, the sign-in data of a robovac, and the token of 
 - **The bridge does each action once.** The bridge marks a daily action, such as the morning message, as done before it sends it. A restart then never does it twice.
 - **A missing state is not `off`.** `unavailable` and `unknown` never end an alarm, never mean `dry` and never mean `closed`.
 - When the bridge changes a setting on another device, it stores the old value and restores it at the end. The sync of a WLED light is such a setting.
-- **What the bridge creates in Home Assistant** is on a list: a script, a helper, an entry of Private BLE Device. With the list, the bridge can delete each one.
+- **What the bridge creates in Home Assistant** is always on one list, so the bridge can delete each one. The parts of a relay are rows of `relay_build_part`. An entry of Private BLE Device belongs to its phone key in `identifier_phone_key`. The bridge's own list holds everything else.
 
 ### 9.5.2 Lights
 
@@ -169,7 +169,7 @@ A phone's key, the license key, the sign-in data of a robovac, and the token of 
 - One message goes out when the alarm starts and one when it ends, however often the sensor changes.
 - An alarm depends on this integration. The screen says that an automation of Home Assistant on the sensor itself is the safer way.
 - An alarm and the unlock of a door never depend on a license.
-- **The end of a test of the emergency lights can end a real emergency.** When an automation for an emergency ran since the test started, the end of the test switches nothing off. A look at whether it still runs is not enough, because such an automation often ends at once.
+- **The end of a test of the emergency lights can end a real emergency.** When an automation for an emergency ran since the test started, the end of the test switches nothing off. To check whether it still runs is not enough, because such an automation often ends at once.
 
 ### 9.5.5 Messages
 
@@ -191,7 +191,7 @@ The bridge has one driver for each maker. All drivers have the same interface, w
 The driver of a robovac with Valetudo passes all of this on as it comes. The engine decides where a run goes, when a pause comes and what a map means, and the driver acts. A command names a capability, and a screen shows a control only when the robovac has that capability. The bridge stores the user and the password of a robovac, and its orders after an error. It gets the address from the engine. It stores nothing else about it.
 
 - **The map can change.** A robovac can lose its map and create a new one with a different rotation. Before each use, the engine checks that the map is still the one that was lined up. The engine never lines up a map that the robovac did not save.
-- **The bridge identifies a segment by its number, its name and its size.** When one value shows that the segment is now a different area, the bridge refuses the whole clean, and never only a part. Home Assistant silently leaves such a room out.
+- **A segment can become another area and keep its id.** The engine compares each new map with the one before and then retires the old segment. When a clean names a retired segment, the engine refuses the whole clean, and never only a part. Home Assistant silently leaves such a room out.
 - **An order that the robovac accepted does not prove a start.** After a minute, the bridge checks whether the robovac cleans.
 - **A robovac that the bridge paused never stays paused:** the bridge lets it go on before an unload, before Home Assistant stops, and at a low battery. Each order to pause has an end time, and at that time the bridge lets the robovac go on by itself, even when the engine does not answer. After a restart, the engine says which pause was its own.
 - **A run starts on the charging dock with 40% or more,** and it ends below 20%.
@@ -200,14 +200,14 @@ The driver of a robovac with Valetudo passes all of this on as it comes. The eng
 - **An entity that is disabled stays disabled.** The rooms of some robovacs need a camera with map data that is off by default. The screen names it, and a person turns it on.
 - **A robovac takes a limited number of zones in one order:** four, and five for a Roborock. Home Assistant's integration for Shark takes a room's name only in title case.
 - **A robovac that stopped with an error goes home at most two times** by the bridge's order. After that it needs help from a person, and the screen reports that.
-- **After its first pause, the bridge looks whether the same clean goes on.** Some robovacs start a new one. The bridge then ends such pauses for that home.
+- **After a robovac's first pause, the engine looks whether the same clean goes on.** Some robovacs start a new one. The engine then disables the Beacon program of that robovac.
 
 ### 9.5.7 Music
 
 - **Some players cannot be turned off.** The bridge then uses the first of these actions that the player supports: pause, stop, mute.
 - **Some players change their volume only in steps and accept no level,** and the `On` of some rooms can start a TV. So the screen offers only what a player can do.
 - **A volume limit applies to every control that sets the volume,** because the bridge applies the limit, and not a single control.
-- **Home Assistant does not know the room of a zone in a whole-house system.** The bridge guesses once, from the area and the name. A second guess could bring back a player that a person removed from the room. When Home Assistant does not show a player at the moment, its link stays, because the player can load later.
+- **Home Assistant does not know the room of a zone in a whole-house system.** The engine guesses it from the area and the name at each read, until a person chooses a room or chooses none. So no later guess brings back a player that a person took out of a room. When Home Assistant does not show a player at the moment, its link stays, because the player can load later.
 
 ### 9.5.8 Rain
 
@@ -241,11 +241,11 @@ The relay that opens and the relay that closes must be different, and the form c
 ### 9.6.1 A read by an AI
 
 - **It needs Home Assistant 2025.8,** and PadSpan HA runs from 2024.8. So the feature has a check of its own.
-- **A small read with no plan comes first.** A person then finds out about an account with no credit before they measure their plan.
+- **A small read without a floorplan comes first.** A person then finds out about an account with no credit before they measure their floorplan.
 - **An AI Task can hide which model it uses,** so the bridge takes a model only by its full name. Home Assistant does not pass on what a read used, so each cost is an estimate, and the screen marks it as an estimate.
 - An image reaches the AI Task through Home Assistant's media folder. The bridge removes it when the call ends, and it says so when that folder is read only.
-- **Rooms are matched by their place on the plan,** and never by the names printed on it.
-- Two reads of one plan show where the AI is not sure. Only what both found is chosen in advance, and a third read can decide.
+- **Rooms are matched by their place on the floorplan,** and never by the names printed on it.
+- Two reads of one floorplan show where the AI is not sure. Only what both found is selected in advance, and a third read can decide ([3.9.8 The sessions of an AI](./03_ENGINE.md#3.9.8%20The%20sessions%20of%20an%20AI)).
 - A photo of a person needs the yes of that person first.
 - What a read found before it failed or ran out of time is kept.
 
@@ -303,8 +303,8 @@ What a person set up is in the database of the engine ([4.4.3 Home Assistant's e
 | How often the bridge sent a robovac home after an error, and when | It sends at most two such orders | No |
 | The vacation mode: whether it runs, since when and by whom, the routine that it learned, the earlier vacations, and what it switched | The routine never learns from an empty house | No. A restore leaves it as it is |
 | The reads of an AI in each month, with the estimate of their cost | One notification for each month | No |
-| A notice that went out or that a person closed, such as the one about copies of a file | A person gets it only once | No |
-| What the bridge created in Home Assistant for itself | It can delete each part | Yes |
+| A notice of the bridge itself that it sent or that a person dismissed, such as the one about copies of a file. The client's notices are in the engine's database | A person gets it only once, also while the engine does not run | No |
+| What the bridge created in Home Assistant for itself, without the parts of a relay and the entries of Private BLE Device | It can delete each part | Yes |
 
 **The bridge stores no copy of a measurement that Home Assistant has.** For example, the standby power of the house comes from Home Assistant's long-term statistics. They hold the average, the lowest and the highest power for each hour, and Home Assistant never deletes them by itself. The bridge reads the hours in which nobody was home.
 

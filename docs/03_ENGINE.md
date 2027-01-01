@@ -226,7 +226,7 @@ A calibration point is a known place with the levels that each receiver heard th
 - **After a receiver moves, the points near it are wrong.** So the engine compares measurements of the same spot from different days. When the level of one receiver jumps at a date and the levels of the others do not, that receiver changed at that date. The engine then lists the points from before that date. A new place on the floorplan does not prove such a change, because a person often only corrects the drawing. The engine checks the receivers first and the points second, because a moved receiver makes good points look bad.
 - **The points can show that a receiver is in the wrong room.** When most of the spots that a receiver hears best are in one other room, the engine asks a person. It never changes the area by itself. The engine asks only when the receiver's own room has some points, because it cannot separate a room without points from the next one.
 - **A device that moves gets no fixed place,** even when a person selects it for one. A phone with a key and a followed tag are such devices.
-- **When a person deletes a point, the engine never creates it again.** This holds for a later rule, for a new choice about the points of a robovac, and for the undo of another act. Only the undo of that delete creates the point again.
+- **When a person deletes a point, the engine never creates it again.** This holds for a later rule, for a new choice about the points of a robovac, and for the undo of another act. Only the undo of that delete creates the point again. For a robovac, the row of the standstill keeps the decision. A stationary beacon has no such row, because each later measurement of it is a new point. So a person who wants no more points from stationary beacons turns their measurement off.
 
 ### 3.5.2 A test leaves out whole places
 
@@ -251,7 +251,7 @@ A robovac knows its own place, so each standstill gives a known place with a mea
 - **When the robovac moved during a standstill,** that standstill gives no point.
 - **A person chooses the weight of these points.** They never change a point that a person measured, and a person can delete all points of one outing together.
 - **The engine learns nothing from one stop in four.** Only the spots of these stops give an honest score.
-- **When the engine learned a correction for a room,** that correction ends at once when a receiver, a building element or the radio model changes.
+- **When the engine computed an offset for a room,** that offset ends at once when a receiver, a building element or the radio model changes.
 - **One sign that a receiver has the wrong place is not a proof,** because a wall that nobody drew gives the same sign. So the engine names a receiver only when two of three independent checks agree, or when one of them is very strong.
 
 ### 3.5.5 The daily check
@@ -308,7 +308,7 @@ When a home has no floorplan, a person can ask for a starter house. It has one b
 - **The place of a thing decides which floorplans show it.** The database stores no link from a thing to a floorplan. So a person can drag a thing to another floorplan or to another floor.
 - **When a person changes the place, the size, the rotation or the shear of a floorplan, they choose what moves:** only the image, or the image with the things on it. Before the save, the screen lists the things, and it lists the calibration points separately ([4.3 Places](./04_DATABASE.md#4.3%20Places)).
 - **When an AI lines up an image, only the image moves.** Each thing on the image keeps its place.
-- The engine refuses a line-up that puts more than half of the floorplan's calibration points outside the map.
+- The engine refuses a line-up that puts more than half of the floorplan's calibration points outside the image.
 
 ### 3.9.4 A file from another program
 
@@ -328,7 +328,7 @@ The engine has one model for all robovacs, with the words and the units of Valet
 - **When a person undoes a line-up,** the map gets its earlier placement back from the history, and the engine computes the two results again. If there is no earlier placement, the map has no place in the house, and the engine uses nothing on that map until it has one.
 - **A survey spot never moves on its map.** The scores need places that the calibration never used. If the spots were stored in the house, a better placement could move a calibration point into such a spot.
 - **A map moves with the rooms that it covers.** When all of these rooms move by the same amount, the map moves with them. When only some of them move, the engine lines up the map again, and a person checks it.
-- **A segment is not a room.** A person can split a room into two segments, and a segment can cover two rooms. So the engine stores the link from a segment to a room separately, with the source of the link. An automatic match never replaces a link that a person set.
+- **A segment is not a room.** A person can split a room into two segments, and a segment can cover two rooms. So a segment has a room only when a person assigned one. For every other segment, the engine computes the room at each read, and nothing stores it. So an automatic match never replaces a person's choice.
 - **After a split, a merge or a new map, the same number can name a different segment.** A preset that references the old segment is then out of date, and a person corrects it.
 - **The engine lines up only a map that the robovac saved.** The robovac draws an unsaved map again in each run, and that map can have another rotation. The robovac saves a map when it returns to its dock by itself.
 - **The engine lines up a map by itself only when it is sure:** the fit is good, nearly all of the robovac's floor is inside the rooms, and no other floor fits nearly as well. In every other case, a person checks the line-up and accepts it.
@@ -343,19 +343,35 @@ The engine has one model for all robovacs, with the words and the units of Valet
 
 ### 3.9.7 A proposal that waits for a person
 
-A line-up, an outline from an AI and a set of doors from a file are proposals. A person checks them, sometimes minutes or days later.
+A line-up and an outline from an AI are proposals. A person checks them, sometimes minutes or days later. The doors and the windows of a file do not wait. A person picks them at the import, and the engine stores only these.
 
 - **The house can change in the meantime.** So a proposal records the data from which it was computed, and the engine refuses to save it when that data changed.
-- **When a proposed door already exists, the screen offers a correction,** and never a second door.
+- **When a proposed door already exists, the screen offers to change that door,** and never creates a second one.
 - **When an outline leaves half of a room's calibration points outside, the screen does not select it in advance.** The person sees the count for each room.
 - **The undo of a whole session does not change later work** ([4.5.2 The history of the configuration](./04_DATABASE.md#4.5.2%20The%20history%20of%20the%20configuration)).
+
+### 3.9.8 The sessions of an AI
+
+A session has one of four types. The type says what the AI reads, what the session asks, and what it suggests:
+
+| The type | What the AI reads | What the session asks | What it suggests |
+|---|---|---|---|
+| `scale` | One floorplan | Nothing | A known length, with its two ends |
+| `line_up` | The floorplans of one floor | At most 3 questions: whether it read a printed length correctly, and where one corner of the house is on two floorplans | For a floorplan, a new placement or another floor |
+| `rooms` | One floorplan, two times or more | Nothing | Rooms, doors and windows |
+| `stairs_and_lights` | One floorplan | Nothing | Stairs, their railings and the types of lights |
+
+- **A question is about the next step of the session, and a suggestion is about the house.** The answer to a question only helps the engine to compute a better suggestion. So a printed length in a question never becomes a known length of the floorplan.
+- **For the rooms, the screen selects in advance only what two reads found.** Each suggestion holds the count of the reads that found it.
+- **An accepted suggestion is one act,** and all acts of a session are one group. So a person can undo one suggestion or the whole session.
+- **A read that failed can have an answer too.** The engine uses the part that the AI gave before the failure.
 
 ## 3.10 Guests
 
 A person can lend a tag to a guest for a stay.
 
 - **The guest's name belongs to the stay, and not to the tag.** The tag's entity stays the same for every guest, so an automation continues to work.
-- **A guest who only passes a doorway was not in the room.** So the engine sends the notification for a forbidden room only after the guest was in it for half a minute.
+- **A guest who only passes a doorway was not in the room.** So the engine sends the notification for a room that is off limits only after the guest was in it for half a minute.
 - **While the stay runs, the tag's own notification rule is off,** and the stay sends its own notifications.
 - **People forget to end a stay.** So it ends by itself when nobody heard the tag for a week.
 - **The stay keeps its own record of the time in each room.** The engine writes this record during the stay, in addition to the history. The summary of the stay is a query of these rows: the first arrival, the last departure, each absence, and the time in each room. So the summary stays right when the engine deletes old history, and when a person deletes the tag.

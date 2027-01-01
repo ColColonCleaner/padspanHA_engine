@@ -25,7 +25,7 @@ PadSpan HA is a custom integration for Home Assistant. It shows a home on its fl
 
 ### 1.1.1 The goals of the rebuild
 
-1. **The same product with a better structure.** Each feature that works in the pre-engine version works here, with the same look.
+1. **The same product with a better structure.** Each feature that works in the pre-engine version works here, and the screens have the same appearance.
 2. **Home Assistant stays responsive.** The heavy work runs in a process of its own, and not on the event loop of Home Assistant.
 3. **A screen updates in place.** The engine sends a message when a value changes, and the screen redraws only the element that shows this value. No screen asks for data on a timer, and no screen is built again from nothing.
 4. **The data is safe.** The engine's data is in one SQLite database with automatic snapshots, and it is part of each Home Assistant backup.
@@ -152,7 +152,7 @@ A person or another program sees some engine names without any context: the name
 
 ### 1.6.1 One place for each fact
 
-- Each place in the house is stored once, in meters. The position on an image is computed from it ([4.3 Places](./04_DATABASE.md#4.3%20Places)).
+- Each place in the house is stored once, in meters. The place on an image is computed from it ([4.3 Places](./04_DATABASE.md#4.3%20Places)).
 - Code that stores data never reads a value that exists only for drawing. So an error in a drawing never becomes a stored fact.
 - Each write goes through the owner of the data. Other code that writes directly does not know what else must change. For example, a deleted room would then still appear on a screen and in a count.
 

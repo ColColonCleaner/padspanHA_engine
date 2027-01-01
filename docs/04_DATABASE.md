@@ -35,10 +35,10 @@ The other words:
 | **place** | Where a thing is in the house, in three dimensions: its x, its y and its z |
 | **placement** | The place, the size and the rotation of a floorplan or of a robovac's map in the house |
 | **position** | The number of a thing in an order, such as in a list. It never says where a thing is |
-| **viewer** | The one picture of the house on a screen. A person moves its camera: straight above the house for the plan, at an angle, or into a room ([10.5 The viewer](./10_CLIENT.md#10.5%20The%20viewer)) |
+| **viewer** | The one picture of the house on a screen. A person moves its camera: straight above the house, at an angle, or into a room ([10.5 The viewer](./10_CLIENT.md#10.5%20The%20viewer)) |
 | **view** | Where the camera of the viewer is, and which floors it shows |
 | **layer** | A group of things that the viewer can show or hide, such as the furniture or the floorplans |
-| **marker** | A flat sign that the viewer shows at the place of a thing |
+| **marker** | A flat sign that the viewer or a floorplan's image shows at the place of a thing |
 | **width, depth and height** | The size of a thing: its two sides seen from above, and how high it is |
 | **volume** | A floor, a room, a subzone or a building element: its outline or its line, with a bottom and a top |
 | **outline** | The closed line around a room or a subzone, as seen from above. A **corner** is a point of it. An outline with exactly two corners is a circle: its center, and a point on it |
@@ -64,6 +64,7 @@ The other words:
 | **notice** | A text on a screen that a person can dismiss |
 | **tip** | A notice about a feature of PadSpan or about its accuracy. The client has the list of all tips |
 | **span** | A period with a start and an end |
+| **snapshot** | A copy of the database that the engine creates, without the history, the recordings and the stays of guests ([8.2 Snapshots](./08_BACKUP_AND_RECOVERY.md#8.2%20Snapshots)) |
 | **outing** | One trip of a robovac from its start to its end: a clean, a mapping pass, or a room location run |
 | **standstill** | A period in which a robovac did not move |
 | **map** | A robovac's own map, and nothing else |
@@ -72,7 +73,7 @@ The other words:
 | **scene** | The states of lights and fans that a person saved under one name |
 | **preset** | The rooms for a robovac to clean, which a person saved under one name |
 | **view** | From where the viewer shows the house: the place of its camera, and the floors |
-| **look** | What the viewer draws and how: the theme, the light, and which things it shows |
+| **appearance** | What the viewer draws and how: the theme, the light, and which things it shows |
 | **strip** | A light that is a line of lights: a strip of LEDs or a string of bulbs |
 | **piece** | A piece of furniture, a set of stairs or a model that stands in the house |
 | **form** | How a thing looks in the house: its type, its size and its colors |
@@ -115,7 +116,7 @@ The other words:
 | **move** | Gives a thing another place |
 | **line up** | Gives a floorplan or a robovac's map its placement |
 | **install** | Puts a version of PadSpan into Home Assistant. No text calls a new version an update, because an update changes a row |
-| **upgrade** | Creates the rows of this database once, from the files of the pre-engine version |
+| **upgrade** | Moves a home and its data to a later version. The upgrade from the pre-engine version creates the rows of this database from the files of that version |
 
 The names follow these rules:
 
@@ -174,9 +175,9 @@ These rules hold for the places in the house:
 | The furniture, and the form of each piece, light, device and receiver that has one | `furniture_piece`, `thing_form` with `thing_form_color` |
 | Imported furniture libraries | `furniture_model_library`, `furniture_model`, `furniture_model_rotation`, `furniture_model_file` |
 | What the camera of the viewer follows by itself | `viewer_director_subject`, `viewer_director_subject_room`, `viewer_director_entity` |
-| The view and the look of the house, and the ones that a person saved | `viewer_view`, `viewer_look` |
+| The view and the appearance of the house, and the ones that a person saved | `viewer_view`, `viewer_appearance` |
 
-- **Each thing has at most one form.** `thing_form` holds the type, the size and the colors of a piece of furniture, a light, a tag or a receiver, so the viewer reads one table. For a light, the type is a word such as `pendant`.
+- **Each thing has at most one form.** `thing_form` holds the type, the size and the colors of a piece of furniture, a light, a tag, a receiver or a piece that a room scan saw, so the viewer reads one table. For a light, the type is a word such as `pendant`.
 - **The entities of doors and windows are rows,** one for each job: the state, the opener and the lock. When a door becomes a window, its entities stay.
 - **A room in a file is only an outline.** `floorplan_file_room` holds the outline's name in the file and the room of the house that it represents. When a person corrects a floorplan, the engine compares the two.
 - **`floorplan_image` holds the width and the height of the image in pixels,** even when the image file is missing. The floorplan holds the size of the area that the image shows, in meters.
@@ -184,9 +185,9 @@ These rules hold for the places in the house:
 - **No column holds the room of a lamp, a beacon, a receiver, a calibration point or a subzone.** The engine computes the room from the place, so it is still right when somebody changes an outline. When a receiver has no place, the engine uses the area of its device in Home Assistant.
 - **A room that a person stated has its own column.** Examples are the room in which a person walks for the calibration, the room that a robovac's segment represents, and the room where the keys belong. NULL means that nobody stated it.
 - **A suggestion from an AI has no effect until a person accepts it.** Its row holds the person's answer. When a person called a suggestion wrong, the engine keeps that row after the session ends, so that no later session proposes the same thing again.
-- **A view says from where the viewer shows the house, and a look says what it draws and how.** So they are two tables of the same form. In each table, the one row with no name belongs to the house, and every other row is one that a person saved under a name.
-- **Each screen starts with the view and the look of the house.** A browser can remember a saved view as its home view, a saved look for its screen, and another look for the time after sunset.
-- **Each choice of how the viewer draws the house is a column of `viewer_look`,** and no setting. So a saved look brings all of them back together. Two groups of choices stay settings. The quality depends on the speed of the screen's graphics chip, and the options of the signal maps belong to the tools for the calibration.
+- **A view says from where the viewer shows the house, and an appearance says what it draws and how.** So they are two tables of the same form. In each table, the one row with no name belongs to the house, and every other row is one that a person saved under a name.
+- **Each screen starts with the view and the appearance of the house.** A browser can remember a saved view as its home view, a saved appearance for its screen, and another one for the time after sunset.
+- **Each choice of how the viewer draws the house is a column of `viewer_appearance`,** and no setting. So a saved appearance brings all of them back together. Two groups of choices stay settings. The quality depends on the speed of the screen's graphics chip, and the options for the picture of the signal strength belong to the tools for the calibration.
 
 The engine never deletes a room, a floor or a receiver that the history, the calibration or another thing in the house references. It retires them. A person can delete a room, a floor or a receiver that nothing references, such as a room that the house never used. The engine then also deletes its parts and what it learned about it. That delete reads the whole history once, and it is rare.
 
@@ -348,8 +349,8 @@ Each table is in one of three lists in part 1 of the script, and a test checks t
 
 | The list | Its tables | Why |
 |---|---|---|
-| Needs an act | The house, the floorplans, the notification rules, the lights, the presence automations, the scenes, the views, the looks and the cleaning presets | A change without an open act is an error |
-| Recorded with an act | The devices, the receivers, the identifiers, the calibration points, the robovacs and the settings | The engine also creates and updates these by itself, and that is not a change of the configuration |
+| Needs an act | The house, the floorplans, the notification rules, the lights, the presence automations, the scenes, the views, the appearances and the cleaning presets | A change without an open act is an error |
+| Recorded with an act | The devices, the receivers, the identifiers, the calibration points, the robovacs, the settings, what an AI asked and proposed, and the keys from the upgrade | The engine also creates and updates these by itself, and that is not a change of the configuration |
 | Never recorded | What the engine measured or learned, the recordings, the stays of guests, the files of images and models, and the phone keys | It is a measurement or a large file, or a person must be able to delete it permanently |
 
 The history can contain the e-mail address of a notification rule. So a support report contains the acts, the tables and the columns, and never a value.
@@ -363,11 +364,19 @@ A merge is one transaction, and a person chooses which of the two things stays. 
   - **A device can have only one place, one form and one notification rule.** The kept device gets those of the other one only when it has none. The rooms of a notification rule move only together with the rule, because a rule without rooms watches every room.
   - **A phone key** goes to the kept device. The history does not record keys, so an undo leaves the key there. The screen says so before the merge.
   - **The engine deletes a merged device** when the act of the merge is deleted because of its age and no row references the device.
-- **Two rooms:** the kept room gets an outline around both, and the engine retires the other room. Three things happen to the rows that reference the retired room.
-  - **Rows that apply from now on** get the kept room: the devices that belong in it, the media players, the lists of rooms, and the rooms that people stated at calibration points. When both rooms have lights that follow people, the kept room gets all of these lights, and it keeps its own delay and hours.
-  - **Rows about the past** keep the retired room, and a screen shows the name that it had: the history, the captures, the stays of guests and the scores.
-  - **The engine deletes what it learned** about the two rooms, because it learns it again.
+- **Two rooms:** the kept room gets an outline around both, and the engine retires the other room. Three things happen to the rows that reference the retired room. The table after this list names each table, and a test compares it with the foreign keys.
+  - **Rows that apply from now on** get the kept room: the devices that belong in it, the media players, the segments of a robovac, the lists of rooms, and the rooms that people stated at calibration points. When both rooms have lights that follow people, the kept room gets all of these lights, and it keeps its own delay and hours.
+  - **Rows about the past** keep the retired room, and a screen shows the name that it had: the history, the captures, the stays of guests, the scores, the answers to a finding, and the last alarm and the last error of a robovac.
+  - **The engine deletes the offsets** that it computed for the retired room, because it computes them again.
 - **Two entities:** when Home Assistant gives one entity the id of another, the engine updates every reference to one row and deletes the other row.
+
+What a merge of two rooms does to each table that references a room:
+
+| What happens | The tables |
+|---|---|
+| The row gets the kept room | `floorplan_file_room`, `floorplan_ai_suggestion`, `device`, `device_notification_rule_room`, `entity_media_player`, `light_room_rule`, `calibration_point`, `guest_stay_off_limits_room`, `viewer_director_subject_room`, `robovac_segment`, `robovac_preset_room` |
+| The row keeps the retired room | `room_corner`, `calibration_accuracy_test_point`, `history_device_location`, `history_room_span`, `capture_device_location`, `capture_statement`, `accuracy_finding_answer`, `guest_stay_room`, `guest_stay_earlier_total_room`, `robovac_tag_alarm`, `robovac_error_stop` |
+| The engine deletes the row and computes it again | `robovac_room_offset` |
 
 ### 4.5.4 What a delete also deletes
 
@@ -389,7 +398,7 @@ The database enforces the rules. It refuses a delete that would lose something, 
 
 | The delete | What the engine's code does first | What the foreign keys also delete |
 |---|---|---|
-| A device | It clears the device in its addresses, and keeps the addresses with their signal. It deletes the devices that were merged into it, the notification rule, the phone keys, the presence automations, its form in the viewer, the choice of a user on the Locate screen, the history and the automatic calibration points | The other identifiers, the guesses and the refusals |
+| A device | It clears the device in its addresses, and keeps the addresses with their signal. It deletes the devices that were merged into it, the notification rule, the phone keys, the presence automations, its form in the viewer, its line in the list that the camera follows, the choice of a user on the Locate screen, the history and the automatic calibration points | The other identifiers, the guesses and the refusals |
 | A device that nobody identified | It clears the addresses and deletes the history. Its code names no table with a person's work | The same |
 | A measured floorplan | Nothing. Each thing on it keeps its place | The known lengths, the content of its file, and what an AI read. The engine keeps the image as long as an undo can need it |
 | A floorplan that nobody measured | It deletes each outline and each place that is only on this floorplan, because nobody measured them | The same |
@@ -426,7 +435,9 @@ A column holds a JSON text only when three things are true: another program defi
 
 **No row holds a text that PadSpan itself writes.** The row holds the id of the text and the values in it, and the catalog of each language holds the words ([10.3.2 The words](./10_CLIENT.md#10.3.2%20The%20words)). So a person reads an old row in the language that they use now, and a corrected sentence is also correct for old rows. A notice has `client_notice.notice_id`, an act of the configuration has `configuration_act.act_type`, and a note of the upgrade has `upgrade_note.note_type` with the name and the two values that its sentence shows.
 
-**An id, a path or a word from another system has no maximum length.** Nothing says how long it can be, and a shortened id would be a different id. So the engine never shortens one. A name that only a person reads has a maximum length, and so has a text that a person types.
+**A word of PadSpan's own code has one form.** An act, a theme or a reason of a failure is lower case English with underscores. When a later version adds words to such a list, the `CHECK` holds only the form, and no number of characters.
+
+**An id, a path or a word from another system has no maximum length.** Nothing says how long it can be, and a shortened id would be a different id. So the engine never shortens one. A name that another program sent and that only a person reads has a maximum length, because a sender could send too much. A text that a person types has the maximum length of its field.
 
 ## 4.7 How much the engine writes
 

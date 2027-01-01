@@ -32,7 +32,7 @@ The source is SQLite's [release history](https://www.sqlite.org/changes.html), a
 
 ### 5.2.1 Keys
 
-- **Each table is `STRICT`.** SQLite then refuses a value of a wrong type. One column has the type `ANY`, the value of a setting.
+- **Each table is `STRICT`.** SQLite then refuses a value of a wrong type. Three columns have the type `ANY`: the value of a setting, and the value before and after a change in the history of the configuration.
 - **A thing that other rows reference, and a point that a person edits, has `id INTEGER PRIMARY KEY AUTOINCREMENT`.** All foreign keys then have the same form, and SQLite never gives the same id twice ([4.5.1 SQLite never reuses an id](./04_DATABASE.md#4.5.1%20SQLite%20never%20reuses%20an%20id)).
 - **A small table with a key of several columns is `WITHOUT ROWID`.** The option changes only how SQLite stores the rows. So the data's meaning decides the key, and the option never does.
 - **The key of a history table has the thing first and the time second.** A key with the time first writes fewer pages, but a delete of one address then reads the whole table. So the batch size limits the writes, and the key order does not.

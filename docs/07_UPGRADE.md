@@ -93,7 +93,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 ### 7.5.2 Floorplans
 
-- The database holds the bytes of the image. A floorplan with a missing file keeps its size, and it references no image.
+- The database holds the bytes of the image. A floorplan with a missing file keeps its size: it references a row of `floorplan_image` that has the width and the height and no bytes.
 - A floorplan with no scale gets a provisional placement over the rooms of its floor.
 - The upgrade stores a mirrored floorplan as a rotation and a shear that give the same result. The reason is that each length in the schema is above 0.
 - **The upgrade omits the link between two floorplans.** It also omits the empty margins that the pre-engine version added to an image so that things from another floorplan had space on it. Each floorplan now has its own placement in the house, so a thing can be outside of an image.
@@ -119,7 +119,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - A device with a name or a mark from a person becomes a known device. Every other device becomes an address with no device, or a device that nobody identified.
 - A proof with no time gets the time at which the address was first heard.
 - When several devices send the same iBeacon identity, the identity gets one row, and each of the devices gets a row that links it to the identity.
-- When several marks disable a receiver, the upgrade prefers the mark `lost`.
+- A receiver with the mark `lost` becomes a retired one. A receiver that another mark disables becomes a disabled one.
 - **A device that a person pinned, or marked as one that never moves,** becomes a stationary device. The pre-engine version had two lists for that one fact.
 - **The devices that a person carries** become `device.person_id`. When a device was in two lists, the pre-engine version gave it to the first person, and so does the upgrade. For a person with no list, the pre-engine version used a device that had the person's own name. The upgrade gives such a device to that person, because a name alone no longer decides anything.
 - **The new database does not store the order of a person's devices.** The device that moved last gives the person's place, and not the first device in a list.
@@ -148,9 +148,9 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 ### 7.7.1 The viewer
 
-- **A saved look of the flat map** becomes a row of `viewer_look`. When it also has a view, that view becomes a row of `viewer_view` with the same name, and the look references it. When a saved look does not say one of the choices, it takes that choice from the look of the house. The gap and the shift between the floors are in pixels in the old store, and the upgrade computes them in meters.
+- **What a person saved for the flat map** becomes a row of `viewer_appearance`. When it also has a view, that view becomes a row of `viewer_view` with the same name, and the appearance references it. When a saved appearance does not say one of the choices, it takes that choice from the appearance of the house. The gap and the shift between the floors are in pixels in the old store, and the upgrade computes them in meters.
 - **The saved views of the 3D house** are in the storage of each browser, where the engine cannot read them. When a browser opens the new version for the first time, the client sends its views once, and each one becomes a row of `viewer_view`. The browser keeps the choice of its home view.
-- **The look of the house** comes from the choices for the flat map, the Overview and the 3D house, which the old version kept separately. Where two of them differ, the choice for the flat map counts, and the report names the other one.
+- **The appearance of the house** comes from the choices for the flat map, the Overview and the 3D house, which the old version kept separately. Where two of them differ, the choice for the flat map counts, and the report names the other one.
 - **The view of the house** comes from the floor, the gap and the shift that a person saved for the Overview. It fits the house into the picture.
 
 ## 7.8 Calibration
@@ -164,10 +164,10 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 The pre-engine version keeps one store for each robovac, and its clean records in a separate store.
 
-- **The link of a map to a floorplan** becomes a map with a placement. Its six numbers become a place and a rotation. When they also contain a different scale or a shear, the report records that, and the screen asks for a new line-up.
+- **The link of a map to a floorplan** becomes a map with a placement. Its six numbers become a place and a rotation. The method of the line-up is `fit` where the store says that the engine did it, and `person` otherwise. When they also contain a different scale or a shear, the report records that, and the screen asks for a new line-up.
 - **A place of an outing** is a place in the house in the old store. The upgrade computes its place on the robovac's map from the line-up that gave it. When the store does not say which line-up that was, the outing keeps its times and has no places, because a guess could be wrong and nothing would show the error.
 - **A direction in a robovac's own axes** becomes one on its map.
-- **A room location run and a clean** each become an outing. The stops of a run become standstills of the type `target`.
+- **A room location run and a clean** each become an outing. The stops of a run become standstills of the type `target`. When the store does not say how many targets the run planned, its two counts of targets stay NULL.
 - **The room of a segment** gets no row, because the store does not say whether a person confirmed it. The engine computes it from the placement at each read. The screen shows the pairs, and a person can correct each one.
 - **A preset names rooms by their names.** Each name finds its room, and the report lists a name that finds none, with the preset.
 - **A rename or a delete of a room did not reach these stores.** So each name in them can be out of date, and the upgrade treats none as proof.
@@ -181,7 +181,7 @@ The pre-engine version keeps one store for each robovac, and its clean records i
 - Two successive changes of room become one span.
 - **The last room of a device,** which the old store holds in addition to the log, becomes the end of its newest span. When the log has no span in that room, the upgrade creates one with the same start and end, and it does not count as an arrival. The last place goes into `history_device_location`.
 - A record of the past can name a room that no longer exists. 7.5.1 says what the upgrade creates for it.
-- **The upgrade keeps the whole report of a guest's stay.** The pre-engine version kept totals and counts, and not each period in a room. So `guest_stay_earlier_total` and `guest_stay_earlier_total_room` hold the first arrival, the last departure, the two counts and the time in each room. The summary of the stay adds them to the new rows, even for a stay that is running at the upgrade. An old visit to a room that is off limits becomes a row of half a minute. When the home no longer has that room, the upgrade creates a retired room, so the summary still has its name.
+- **The upgrade keeps the whole report of a guest's stay.** The pre-engine version kept totals and counts, and not each period in a room. So `guest_stay_earlier_total` and `guest_stay_earlier_total_room` hold the first arrival, the last departure, the two counts and the time in each room. The summary of the stay adds them to the new rows, even for a stay that is running at the upgrade. When the guest was in a room that is off limits, that becomes a row of half a minute. The summary does not add its time, because the total of that room has it already. When the home no longer has that room, the upgrade creates a retired room, so the summary still has its name.
 
 ## 7.10 The ids in Home Assistant
 

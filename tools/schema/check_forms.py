@@ -44,7 +44,7 @@ SCHEMA = Path(__file__).resolve().parents[2] / "custom_components" / "padspan_ha
 COMMENT_WIDTH = 125
 # The words that the verbs in the script's head replace: create, delete, reference and drop.
 OLD_WORDS = "made|gone|links?|linked|removes|removed|(?<!to )remove"      # "to remove" is in the list, where it explains two verbs
-SHORT_WORDS = "config|digest|hash"       # a shortened word, and two other words for a hash
+SHORT_WORDS = "config|digest|hash|look"  # a shortened word, two other words for a hash, and another word for an appearance
 BRITISH = re.compile(r"(?<![a-z])(?:[a-z]*(?:colour|favour|behaviour|neighbour|honour)[a-z]*|(?:centi|milli|kilo)?metres?|centres?|centred|grey|licences?|judgement|"
                      r"catalogues?|analys(?:e|ed|es)|(?:recogn|organ|real|normal|optim|minim|maxim|summar|synchron|initial|visual|categor)is(?:e|ed|es|ing|ation)|"
                      r"travell(?:ed|er|ing)|cancell(?:ed|ing)|labell(?:ed|ing)|modell(?:ed|ing)|programmes?|learnt)(?![a-z])", re.I)

@@ -196,10 +196,10 @@ def proposed(measured):
         INSERT INTO configuration_act (id, act_type, author_id, acted_ms) VALUES (1, 'floorplan_ai_accept', 1, 8);
         INSERT INTO floorplan_ai_session (id, session_type, first_act_id, start_ms) VALUES (1, 'stairs_and_lights', 1, 1);
         INSERT INTO floorplan_ai_read (floorplan_ai_session_id, read_number, floorplan_id, start_ms) VALUES (1, 1, 1, 1), (1, 2, 2, 1);
-        INSERT INTO floorplan_ai_suggestion (id, floorplan_ai_session_id, floorplan_id, suggestion_number, suggestion_type, x_fraction, y_fraction, seen_sha256, furniture_piece_id, answer,
+        INSERT INTO floorplan_ai_suggestion (id, floorplan_ai_session_id, floorplan_id, suggestion_number, suggestion_type, found_in_read_count, x_fraction, y_fraction, seen_sha256, furniture_piece_id, answer,
                 light_form_type)
-            VALUES (1, 1, 1, 1, 'stairs', 0.5, 0.5, printf('%064d', 0), 1, 'new', NULL),
-                (2, 1, 2, 2, 'light', 0.2, 0.2, printf('%064d', 0), NULL, 'wrong', 'pendant');
+            VALUES (1, 1, 1, 1, 'stairs', 1, 0.5, 0.5, printf('%064d', 0), 1, 'new', NULL),
+                (2, 1, 2, 2, 'light', 1, 0.2, 0.2, printf('%064d', 0), NULL, 'wrong', 'pendant');
         INSERT INTO floorplan_ai_suggestion_stairs (floorplan_ai_suggestion_id, width_m, depth_m, rotation_degrees, stairs_shape) VALUES (1, 1, 3, 0, 'straight');
         DELETE FROM entity_light_strip WHERE furniture_piece_id = 1;""")
     return measured
@@ -237,12 +237,34 @@ def test_a_suggestion_has_the_facts_of_its_own_type_alone(proposed) -> None:
 
 def test_a_wrong_railing_outlives_the_suggested_stairs_that_it_stands_beside(proposed) -> None:
     proposed.executescript("""
-        INSERT INTO floorplan_ai_suggestion (id, floorplan_ai_session_id, floorplan_id, suggestion_number, suggestion_type, x_fraction, y_fraction, seen_sha256,
+        INSERT INTO floorplan_ai_suggestion (id, floorplan_ai_session_id, floorplan_id, suggestion_number, suggestion_type, found_in_read_count, x_fraction, y_fraction, seen_sha256,
                 stairs_suggestion_id, answer, wrong_reason)
-            VALUES (3, 1, 1, 3, 'railing', 0.5, 0.5, printf('%064d', 0), 1, 'wrong', 'nothing_there');
+            VALUES (3, 1, 1, 3, 'railing', 1, 0.5, 0.5, printf('%064d', 0), 1, 'wrong', 'nothing_there');
         DELETE FROM floorplan_ai_suggestion WHERE answer IS NOT 'wrong';
         DELETE FROM floorplan_ai_session;""")
     assert row(proposed, "SELECT floorplan_ai_session_id, stairs_suggestion_id, wrong_reason FROM floorplan_ai_suggestion WHERE id = 3") == (None, None, "nothing_there")
+
+
+def test_a_read_that_failed_keeps_the_part_that_the_ai_gave(proposed) -> None:
+    proposed.execute("UPDATE floorplan_ai_read SET end_ms = 9, ai_answer = '{}', failure_code = 'timeout' WHERE read_number = 1")
+    proposed.execute("UPDATE floorplan_ai_read SET end_ms = 9, failure_code = 'timeout' WHERE read_number = 2")
+
+
+def test_only_a_session_that_lines_up_floorplans_asks_a_question(proposed) -> None:
+    question = "INSERT INTO floorplan_ai_question (floorplan_ai_session_id, question_number, floorplan_id, question_type, other_floorplan_id) VALUES ({}, 1, 1, 'same_corners', 2)"
+    assert refused(proposed, question.format(1)) == "FOREIGN KEY constraint failed"
+    proposed.execute("INSERT INTO floorplan_ai_session (id, session_type, start_ms) VALUES (2, 'line_up', 1)")
+    proposed.execute(question.format(2))
+
+
+def test_a_suggestion_outlives_the_door_that_it_became(proposed) -> None:
+    proposed.executescript("""
+        INSERT INTO building_element (id, floor_id, building_element_type, top_z_m) VALUES (91, 1, 'door', 2.1);
+        INSERT INTO floorplan_ai_suggestion (id, floorplan_ai_session_id, floorplan_id, suggestion_number, suggestion_type, found_in_read_count, x_fraction, y_fraction, seen_sha256,
+                building_element_id, answer)
+            VALUES (4, 1, 1, 4, 'door', 2, 0.5, 0.5, printf('%064d', 0), 91, 'new');
+        DELETE FROM building_element WHERE id = 91;""")
+    assert row(proposed, "SELECT building_element_id, answer FROM floorplan_ai_suggestion WHERE id = 4") == (None, "new")
 
 
 def test_a_suggestion_outlives_the_stairs_that_it_became(proposed) -> None:
@@ -640,15 +662,24 @@ def test_a_strip_keeps_its_points_after_the_delete_of_its_piece(db) -> None:
                    " FROM entity_light_strip s WHERE entity_id = 2") == (None, 2)
 
 
-def test_the_house_has_one_look_and_it_has_no_name(db) -> None:
-    look = ("INSERT INTO viewer_look (name, list_position, theme, strong_contrast, shows_people, shows_devices, shows_away_devices, shows_trails, shows_receivers, shows_built_walls,"
+def test_each_reference_to_a_room_is_in_one_list_for_a_merge(db) -> None:
+    # A new table with a room must say what a merge of two rooms does to its rows.
+    document = (SCHEMA.parents[4] / "docs" / "04_DATABASE.md").read_text(encoding="utf-8")
+    table = document.partition("What a merge of two rooms does to each table that references a room:\n\n")[2].partition("\n\n")[0]
+    named = re.findall(r"`(\w+)`", table)
+    tables = [name for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+    assert sorted(named) == sorted({table for table in tables for key in db.execute(f"PRAGMA foreign_key_list({table})") if key[2] == "room" and table != "room"})
+
+
+def test_the_viewer_has_one_appearance_for_the_house_and_it_has_no_name(db) -> None:
+    saved = ("INSERT INTO viewer_appearance (name, list_position, theme, strong_contrast, shows_people, shows_devices, shows_away_devices, shows_trails, shows_receivers, shows_built_walls,"
             " shows_outdoor_rooms, shows_weather, weather_density, shows_light_colors, shows_unchanged_lights, shows_marker_codes, shows_brightness_lines,"
             " lights_fitted_to_room, glow_enabled, glow_style, glow_reach_fraction, glow_edge_smoothness, glow_faintness_fraction)"
             " VALUES ({}, 'studio', 0, 1, 1, 0, 0, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 'halo', 0.5, -0.2, 0)")
-    db.execute(look.format("NULL, NULL"))
-    db.execute(look.format("'Evening', 0"))
-    db.execute(look.format("'Party', 1"))
-    assert "viewer_look_of_house" in refused(db, look.format("NULL, NULL"))
+    db.execute(saved.format("NULL, NULL"))
+    db.execute(saved.format("'Evening', 0"))
+    db.execute(saved.format("'Party', 1"))
+    assert "viewer_appearance_of_house" in refused(db, saved.format("NULL, NULL"))
 
 
 def test_the_house_has_one_view_and_it_can_show_one_floor(db) -> None:
@@ -693,7 +724,7 @@ def mapped(measured):
     measured.executescript("""
         UPDATE floorplan SET floorplan_type = 'robovac_map' WHERE id = 1;
         INSERT INTO entity (id, home_assistant_entity_id) VALUES (9, 'vacuum.made_up');
-        INSERT INTO robovac (id, list_position, entity_id) VALUES (1, 0, 9);
+        INSERT INTO robovac (id, list_position, entity_id, entity_domain) VALUES (1, 0, 9, 'vacuum');
         INSERT INTO robovac_map (id, robovac_id, maker_map_id, floorplan_id, floorplan_type) VALUES (1, 1, '7', 1, 'robovac_map');
         INSERT INTO robovac_map_placement (robovac_map_id, floor_id, placed_origin_x_m, placed_origin_y_m, placed_origin_z_m, placed_rotation_degrees, line_up_method, placed_ms)
             VALUES (1, 1, 1, 1, 0, 0, 'fit', 5);
@@ -755,6 +786,19 @@ def test_a_preset_names_segments_of_its_own_robovac_alone(mapped) -> None:
     mapped.execute("INSERT INTO robovac_segment (id, robovac_map_id, robovac_id, maker_segment_id) VALUES (2, 2, 2, '4')")
     for robovac in (1, 2):
         assert refused(mapped, f"INSERT INTO robovac_preset_room (robovac_preset_id, robovac_id, list_position, room_id, robovac_segment_id) VALUES (1, {robovac}, 2, NULL, 2)") == "FOREIGN KEY constraint failed"
+
+
+def test_the_rooms_of_a_preset_get_a_new_order_in_one_update_and_each_is_there_once(mapped) -> None:
+    mapped.execute("UPDATE robovac_preset_room SET list_position = 1 - list_position")
+    assert mapped.execute("SELECT room_id, robovac_segment_id FROM robovac_preset_room ORDER BY list_position").fetchall() == [(2, None), (None, 1)]
+    again = "INSERT INTO robovac_preset_room (robovac_preset_id, robovac_id, list_position, room_id, robovac_segment_id) VALUES (1, 1, 2, {})"
+    for entry in ("2, NULL", "NULL, 1"):
+        assert refused(mapped, again.format(entry)).startswith("UNIQUE constraint failed")
+
+
+def test_a_run_from_the_upgrade_can_have_no_count_of_its_targets(mapped) -> None:
+    mapped.execute("INSERT INTO robovac_outing (robovac_id, outing_type, start_ms, end_ms, end_reason, started_outside) VALUES (2, 'target', 1, 2, 'finished', 0)")
+    assert row(mapped, "SELECT target_count, cleaning_duration_ms FROM robovac_outing WHERE robovac_id = 2") == (None, None)
 
 
 def test_a_preset_that_goes_leaves_its_outings(mapped) -> None:

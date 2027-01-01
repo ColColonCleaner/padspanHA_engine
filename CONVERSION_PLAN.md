@@ -27,7 +27,7 @@ This file says how PadSpan HA becomes an engine in its own process, a thin integ
 
 ## 3. Goals
 
-1. **The same product with a better structure.** Each feature that works before works after, with the same look, on each install type. No home loses a function or a fact that matters to a person by the upgrade.
+1. **The same product with a better structure.** Each feature that works before works after, and the screens have the same appearance, on each install type. No home loses a function or a fact that matters to a person by the upgrade.
 2. **Home Assistant stays responsive.** The heavy work leaves its event loop and runs in a process of its own.
 3. **Screens update in place.** They take changes as a stream. No screen polls, and none builds its content again at each update.
 4. **The data is safe.** It lies in one SQLite database with snapshots, and each backup of Home Assistant holds it. A power loss takes nothing that PadSpan called saved. The upgrade leaves the store files as they are.
@@ -218,7 +218,7 @@ In this order, because each step stands on the one before it:
 
 ### 7.6 Phase 5, the parts together
 
-The three parts run together for the first time, on machines that can be thrown away. This phase finds what does not fit, and it repairs it. It writes the tests of [11.2.1 The workflow tests](./docs/11_TESTS.md#11.2.1%20The%20workflow%20tests) and of [11.2.2 The tests of the screens](./docs/11_TESTS.md#11.2.2%20The%20tests%20of%20the%20screens), the fake Bluetooth home, the comparison of the look, and the manual for the user.
+The three parts run together for the first time, on machines that can be thrown away. This phase finds what does not fit, and it repairs it. It writes the tests of [11.2.1 The workflow tests](./docs/11_TESTS.md#11.2.1%20The%20workflow%20tests) and of [11.2.2 The tests of the screens](./docs/11_TESTS.md#11.2.2%20The%20tests%20of%20the%20screens), the fake Bluetooth home, the comparison of the appearance, and the manual for the user.
 
 **The gate:**
 

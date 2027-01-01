@@ -63,9 +63,9 @@ BASE = [
     "INSERT INTO light_wled (id, mac_address, wled_sync_controls) VALUES (1, '5A:5A:5A:00:00:21', 1)",
     "INSERT INTO viewer_view (id, name, list_position, projection, camera_target_x_m, camera_target_y_m, camera_target_z_m, camera_rotation_degrees, camera_tilt_degrees, visible_length_m, floor_gap_m,"
     " floor_shift_m) VALUES (1, 'Made-up view', 0, 'perspective', 1, 2, 0, 45, 35, 12, 0, 0)",
-    "INSERT INTO viewer_look (id, name, list_position, theme, strong_contrast, shows_people, shows_devices, shows_away_devices, shows_trails, shows_receivers, shows_built_walls,"
+    "INSERT INTO viewer_appearance (id, name, list_position, theme, strong_contrast, shows_people, shows_devices, shows_away_devices, shows_trails, shows_receivers, shows_built_walls,"
     " shows_outdoor_rooms, shows_weather, weather_density, shows_light_colors, shows_unchanged_lights, shows_marker_codes, shows_brightness_lines,"
-    " lights_fitted_to_room, glow_enabled, glow_style, glow_reach_fraction, glow_edge_smoothness, glow_faintness_fraction) VALUES (1, 'Made-up look', 0, 'studio', 0, 1, 1, 0, 0, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 'halo', 0.5, -0.2, 0)",
+    " lights_fitted_to_room, glow_enabled, glow_style, glow_reach_fraction, glow_edge_smoothness, glow_faintness_fraction) VALUES (1, 'Made-up appearance', 0, 'studio', 0, 1, 1, 0, 0, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 'halo', 0.5, -0.2, 0)",
     "INSERT INTO house_scene (id, name, list_position) VALUES (1, 'Made-up scene', 0)",
     "INSERT INTO house_scene_light (house_scene_id, entity_id, turned_on, brightness_fraction, color_mode) VALUES (1, 2, 1, 0.5, 'brightness')",
     "INSERT INTO entity (id, home_assistant_entity_id) VALUES (6, 'fan.made_up')",
@@ -95,8 +95,9 @@ CURVE = "UPDATE light_day_curve SET "
 GROUP_MEMBER = "INSERT INTO light_group_member (light_group_id, entity_id, member_role"
 SESSION = "INSERT INTO floorplan_ai_session (session_type, start_ms"
 READ = "INSERT INTO floorplan_ai_read (floorplan_ai_session_id, read_number, floorplan_id, start_ms"
-PROPOSAL = "INSERT INTO floorplan_ai_suggestion (seen_sha256, floorplan_id, suggestion_number, suggestion_type"
-SEEN = f") VALUES ('{DIGEST}', 1, 1, "
+PROPOSAL = "INSERT INTO floorplan_ai_suggestion (seen_sha256, floorplan_id, suggestion_number, found_in_read_count, x_fraction, y_fraction, suggestion_type"
+SEEN = f") VALUES ('{DIGEST}', 1, 1, 1, 0.5, 0.5, "
+WHOLE = PROPOSAL.replace(", x_fraction, y_fraction", "")       # a suggestion with no marker
 QUESTION = "INSERT INTO floorplan_ai_question (floorplan_ai_session_id, question_number, floorplan_id, question_type"
 KEY = "INSERT INTO identifier_phone_key (identity_resolving_key, device_id, phone_name, "
 MEASURE = ("INSERT INTO floorplan_known_length (floorplan_id, known_length_number, first_point_x_fraction, first_point_y_fraction,"
@@ -104,7 +105,7 @@ MEASURE = ("INSERT INTO floorplan_known_length (floorplan_id, known_length_numbe
 REAL = "UPDATE floorplan SET placement_is_provisional = 0 WHERE id = 1"
 NAMES = {"author": 255, "floor": 80, "room": 100, "floorplan": 120, "building_element": 200, "device": 48, "receiver": 120, "entity": 120,
          "capture": 60, "subzone": 40, "furniture_piece": 60, "guest_stay": 60, "robovac": 40,
-         "robovac_segment": 100, "robovac_preset": 40, "light_group": 60, "light_day_curve": 60, "light_wled_group": 60, "viewer_look": 60, "viewer_view": 60,
+         "robovac_segment": 100, "robovac_preset": 40, "light_group": 60, "light_day_curve": 60, "light_wled_group": 60, "viewer_appearance": 60, "viewer_view": 60,
          "furniture_model_library": 120, "furniture_model": 200}
 
 # (the rule's or the trigger's name, the statements)
@@ -117,10 +118,10 @@ CASES = [
     ("author_home_assistant_user_id_limit", "UPDATE author SET home_assistant_user_id = ''"),
     ("author_name_needs_user", "UPDATE author SET home_assistant_user_id = NULL"),
     ("author_engine_has_no_user", "UPDATE author SET author_type = 'engine'"),
-    *[("configuration_act_act_type_limit", f"UPDATE configuration_act SET act_type = '{v}'") for v in ("", "a" * 61)],
-    ("configuration_change_table_name_limit", CHANGE + "(1, '', '[1]', 'update')"),
+    *[("configuration_act_act_type_form", f"UPDATE configuration_act SET act_type = '{v}'") for v in ("", "Room", "a room", "_x")],
+    ("configuration_change_table_name_form", CHANGE + "(1, '', '[1]', 'update')"),
     ("configuration_change_change_type_words", CHANGE + "(1, 'room', '[1]', 'insert')"),
-    ("configuration_change_value_column_name_limit", VALUE + "(1, '', 1, 2)"),
+    ("configuration_change_value_column_name_form", VALUE + "(1, '', 1, 2)"),
     *[("configuration_change_value_states_a_change", VALUE + f"(1, 'name', {v}, {v})") for v in ("NULL", "'Hall'", "0.5")],
     # The house.
     ("room_outline_needs_floor", "UPDATE room SET floor_id = NULL, outline_creation_method = 'drawn' WHERE id = 2"),
@@ -149,7 +150,7 @@ CASES = [
     ("floorplan_known_length_has_two_points", REAL, MEASURE + "(1, 1, 0.5, 0.5, 0.5, 0.5, 1)"),
     ("floorplan_known_length_length_m_limit", REAL, MEASURE + "(1, 1, 0.5, 0.5, 0.6, 0.5, 0)"),
     ("floorplan_known_length_needs_measured_place", REAL, MEASURE + "(1, 1, 0.5, 0.5, 0.6, 0.5, 1)", "UPDATE floorplan_known_length SET placement_is_provisional = 1"),
-    *[("building_element_material_form", f"UPDATE building_element SET material = '{v}' WHERE id = 1") for v in ("", "Metal", "my brick wall", "_x", "a" * 25)],
+    *[("building_element_material_form", f"UPDATE building_element SET material = '{v}' WHERE id = 1") for v in ("", "Metal", "my brick wall", "_x")],
     ("floorplan_file_room_file_room_name_limit", "INSERT INTO floorplan_file_room (floorplan_id, file_room_number, file_room_name) VALUES (2, 1, '')"),
     *[("floorplan_file_room_file_room_number_limit", f"INSERT INTO floorplan_file_room (floorplan_id, file_room_number) VALUES (2, {v})") for v in (0, 61)],
     # The sessions of the AI.
@@ -159,18 +160,23 @@ CASES = [
     ("floorplan_ai_session_ends_after_its_start", SESSION + ", end_ms, end_reason) VALUES ('scale', 5, 4, 'person')"),
     ("floorplan_ai_session_wait_needs_open_session", SESSION + ", end_ms, end_reason, waits_for_new_scale) VALUES ('rooms', 5, 6, 'person', 1)"),
     ("floorplan_ai_read_ends_after_its_start", "INSERT INTO floorplan_ai_read (floorplan_ai_session_id, read_number, floorplan_id, start_ms, end_ms) VALUES (1, 1, 1, 5, 4)"),
-    ("floorplan_ai_read_ends_with_answer_or_failure", READ + ", end_ms) VALUES (1, 1, 1, 5, 6)"),
-    ("floorplan_ai_read_ends_with_answer_or_failure", READ + ", ai_answer) VALUES (1, 1, 1, 5, '{}')"),
-    ("floorplan_ai_read_ends_with_answer_or_failure", READ + ", end_ms, ai_answer, failure_code) VALUES (1, 1, 1, 5, 6, '{}', 'timeout')"),
+    ("floorplan_ai_read_end_has_answer_or_failure", READ + ", end_ms) VALUES (1, 1, 1, 5, 6)"),
+    ("floorplan_ai_read_end_has_answer_or_failure", READ + ", ai_answer) VALUES (1, 1, 1, 5, '{}')"),
+    ("floorplan_ai_read_end_has_answer_or_failure", READ + ", failure_code) VALUES (1, 1, 1, 5, 'timeout')"),
+    ("floorplan_ai_suggestion_marker_fits_type", WHOLE + f", floorplan_ai_session_id) VALUES ('{DIGEST}', 1, 1, 1, 'door', 1)"),
+    ("floorplan_ai_suggestion_marker_fits_type", PROPOSAL + ", floorplan_ai_session_id" + SEEN + "'placement', 1)"),
+    ("floorplan_ai_suggestion_found_in_read_count_limit", WHOLE + f", floorplan_ai_session_id) VALUES ('{DIGEST}', 1, 1, 0, 'placement', 1)"),
+    ("floorplan_ai_suggestion_no_room_needs_room", PROPOSAL + ", floorplan_ai_session_id, answer" + SEEN + "'door', 1, 'no_room')"),
+    ("floorplan_ai_suggestion_reference_fits_type", PROPOSAL + ", floorplan_ai_session_id, building_element_id" + SEEN + "'room', 1, 1)"),
     ("floorplan_ai_suggestion_wrong_reason_words", PROPOSAL + ", floorplan_ai_session_id, answer, wrong_reason" + SEEN + "'door', 1, 'wrong', 'ugly')"),
     ("floorplan_ai_suggestion_reason_needs_wrong", PROPOSAL + ", floorplan_ai_session_id, answer, wrong_reason" + SEEN + "'door', 1, 'right', 'wrong_place')"),
     ("floorplan_ai_suggestion_reference_fits_type", PROPOSAL + ", floorplan_ai_session_id, stairs_suggestion_id" + SEEN + "'door', 1, 1)"),
     ("floorplan_ai_suggestion_suggestion_type_words", PROPOSAL + ", floorplan_ai_session_id" + SEEN + "'sofa', 1)"),
     ("floorplan_ai_suggestion_answer_words", PROPOSAL + ", floorplan_ai_session_id, answer" + SEEN + "'door', 1, 'maybe')"),
-    ("floorplan_ai_suggestion_place_complete", PROPOSAL + ", floorplan_ai_session_id, x_fraction" + SEEN + "'door', 1, 0.5)"),
+    ("floorplan_ai_suggestion_place_complete", WHOLE + f", floorplan_ai_session_id, x_fraction) VALUES ('{DIGEST}', 1, 1, 1, 'door', 1, 0.5)"),
     ("floorplan_ai_suggestion_without_session_is_wrong", PROPOSAL + "" + SEEN + "'door')"),
     ("floorplan_ai_suggestion_without_session_is_wrong", PROPOSAL + ", answer" + SEEN + "'door', 'right')"),
-    ("floorplan_ai_suggestion_reference_fits_type", PROPOSAL + ", floorplan_ai_session_id" + SEEN + "'floor', 1)"),
+    ("floorplan_ai_suggestion_reference_fits_type", WHOLE + f", floorplan_ai_session_id) VALUES ('{DIGEST}', 1, 1, 1, 'floor', 1)"),
     *[("floorplan_ai_suggestion_reference_fits_type", PROPOSAL + f", floorplan_ai_session_id, {link}" + SEEN + "'door', 1, 1)") for link in (
         "floor_id", "room_id", "entity_id", "furniture_piece_id")],
     *[("floorplan_ai_suggestion_proposal_fits_type", PROPOSAL + f", floorplan_ai_session_id{column}" + SEEN + f"'{kind}', 1{value})") for kind, column, value in (
@@ -182,6 +188,7 @@ CASES = [
        f" stairs_shape, direction) VALUES (1, {values})") for name, values in (
         ("suggestion_type_words", "'light', 1, 3, 0, 'straight', 'up'"), ("width_m_limit", "'stairs', 0, 3, 0, 'straight', 'up'"),
         ("direction_words", "'stairs', 1, 3, 0, 'straight', 'left'"))],
+    ("floorplan_ai_question_session_type_words", QUESTION + ", other_floorplan_id, session_type) VALUES (1, 1, 1, 'same_corners', 2, 'rooms')"),
     ("floorplan_ai_question_facts_fit_type", QUESTION + ") VALUES (1, 1, 1, 'printed_length')"),
     ("floorplan_ai_question_facts_fit_type", QUESTION + ") VALUES (1, 1, 1, 'same_corners')"),
     ("floorplan_ai_question_facts_fit_type", QUESTION + ", printed_text) VALUES (1, 1, 1, 'printed_length', '3m')"),
@@ -408,14 +415,14 @@ CASES = [
      "INSERT INTO viewer_director_subject_room (viewer_director_subject_id, trigger_event, room_id) VALUES (1, 'arrival', 1)"),
     ("viewer_director_subject_trigger_event_words", "INSERT INTO viewer_director_subject (list_position, person_id, trigger_event) VALUES (0, 1, 'departure')"),
     *[("client_notice_notice_id_form", f"INSERT INTO client_notice (notice_id, dismissed) VALUES ('{v}', 1)") for v in ("", "Guest tags")],
-    ("viewer_look_saved_complete", "UPDATE viewer_look SET name = NULL"),
-    ("viewer_look_view_needs_name", "UPDATE viewer_look SET name = NULL, list_position = NULL, viewer_view_id = 1"),
-    ("viewer_look_weather_density_limit", "UPDATE viewer_look SET weather_density = 2"),
-    ("viewer_look_fixed_sun_elevation_degrees_limit", "UPDATE viewer_look SET fixed_sun_elevation_degrees = 91"),
+    ("viewer_appearance_saved_complete", "UPDATE viewer_appearance SET name = NULL"),
+    ("viewer_appearance_view_needs_name", "UPDATE viewer_appearance SET name = NULL, list_position = NULL, viewer_view_id = 1"),
+    ("viewer_appearance_weather_density_limit", "UPDATE viewer_appearance SET weather_density = 2"),
+    ("viewer_appearance_fixed_sun_elevation_degrees_limit", "UPDATE viewer_appearance SET fixed_sun_elevation_degrees = 91"),
     ("viewer_view_saved_complete", "UPDATE viewer_view SET name = NULL"),
     ("viewer_view_list_position_limit", "UPDATE viewer_view SET list_position = -1"),
     *[("viewer_view_target_complete", f"UPDATE viewer_view SET {column} = NULL") for column in ("camera_target_x_m", "camera_target_y_m", "camera_target_z_m", "visible_length_m")],
-    ("viewer_look_list_position_limit", "UPDATE viewer_look SET list_position = -1"),
+    ("viewer_appearance_list_position_limit", "UPDATE viewer_appearance SET list_position = -1"),
     ("client_notice_states_something", "INSERT INTO client_notice (notice_id) VALUES ('guest_tags')"),
     ("client_notice_put_off_complete", "INSERT INTO client_notice (notice_id, put_off_count) VALUES ('floorplan_helper', 1)"),
     ("client_notice_put_off_complete", "INSERT INTO client_notice (notice_id, dismissed, put_off_until_ms) VALUES ('floorplan_helper', 1, 5)"),
@@ -426,12 +433,16 @@ CASES = [
      "INSERT INTO calibration_accuracy_score (robovac_outing_id, test_moment, test_method, test_spot_count, correct_room_count) VALUES (1, 'before', 'nearest_points', 5, 5)"),
     ("client_notice_shown_complete", "INSERT INTO client_notice (notice_id, first_shown_ms) VALUES ('guest_tags', 5)"),
     ("client_notice_shown_complete", "INSERT INTO client_notice (notice_id, first_shown_ms, last_shown_ms) VALUES ('guest_tags', 5, 4)"),
-    *[("setting_setting_key_form", f"INSERT INTO setting (setting_key, value) VALUES ('{key}', 1)") for key in ("", "Quiet", "quiet mode", "1st", "a" * 81)],
-    *[("setting_value_is_one_value", f"INSERT INTO setting (setting_key, value) VALUES ('quiet_mode', {value})") for value in ("x'00'", "printf('%1001d', 1)")],
+    *[("setting_setting_key_form", f"INSERT INTO setting (setting_key, value) VALUES ('{key}', 1)") for key in ("", "Quiet", "quiet mode", "1st")],
+    *[("setting_value_is_one_value", f"INSERT INTO setting (setting_key, value) VALUES ('quiet_mode', {value})") for value in ("x'00'", "''")],
     ("calibration_point_walk_needs_room", "INSERT INTO calibration_point (x_m, y_m, measured_ms, creation_method) VALUES (1, 1, 1, 'room_walk')"),
     # The robovacs.
     ("calibration_accuracy_score_outing_type_words",
      "INSERT INTO calibration_accuracy_score (robovac_outing_id, outing_type, test_moment, test_method, test_spot_count, correct_room_count) VALUES (1, 'full', 'before', 'nearest_points', 5, 5)"),
+    ("floorplan_robovac_map_has_no_shear", "UPDATE floorplan SET floorplan_type = 'robovac_map', placed_shear_degrees = 180 WHERE id = 1"),
+    ("robovac_entity_has_domain", "UPDATE robovac SET entity_domain = 'vacuum' WHERE id = 1"),
+    ("robovac_accepted_run_driver_limit", "UPDATE robovac SET accepted_run_driver = '' WHERE id = 1"),
+    ("robovac_beacon_program_failed_pause_needs_enabled", "INSERT INTO robovac_beacon_program (robovac_id, last_pause_not_resumed) VALUES (1, 1)"),
     ("robovac_beacon_program_enabled_has_no_disabled_reason", "INSERT INTO robovac_beacon_program (robovac_id, enabled, disabled_reason) VALUES (1, 1, 'first_pause')"),
     ("robovac_map_backup_complete", "UPDATE robovac_map SET maker_backup_id = 'x' WHERE id = 1"),
     ("robovac_map_placement_line_up_method_words", LINE_UP + ") VALUES (1, 1, 0, 0, 0, 0, 'guess', 5)"),
@@ -448,9 +459,10 @@ CASES = [
     ("robovac_outing_failure_has_code", OUTING + ") VALUES (1, 5, 6, 'failed', 0)"),
     ("robovac_outing_failure_has_code", OUTING + ", failure_code) VALUES (1, 5, NULL, NULL, 0, 'unreachable')"),
     ("robovac_outing_tag_end_needs_fall", OUTING + ") VALUES (1, 5, 6, 'tag_fell_off', 0)"),
-    ("robovac_outing_run_has_targets", OUTING + ", outing_type) VALUES (1, 5, 6, 'finished', 0, 'target')"),
-    ("robovac_outing_run_has_targets", OUTING + ", outing_type, target_count, unreached_target_count) VALUES (1, 5, 6, 'docked', 0, 'full', 3, 0)"),
-    ("robovac_outing_run_has_targets", OUTING + ", target_count, unreached_target_count) VALUES (1, 5, 6, 'docked', 0, 3, 0)"),
+    ("robovac_outing_home_command_needs_run", OUTING + ", outing_type, home_command_failed) VALUES (1, 5, 6, 'docked', 0, 'full', 1)"),
+    ("robovac_outing_targets_need_run", OUTING + ", outing_type, target_count) VALUES (1, 5, 6, 'finished', 0, 'target', 3)"),
+    ("robovac_outing_targets_need_run", OUTING + ", outing_type, target_count, unreached_target_count) VALUES (1, 5, 6, 'docked', 0, 'full', 3, 0)"),
+    ("robovac_outing_targets_need_run", OUTING + ", target_count, unreached_target_count) VALUES (1, 5, 6, 'docked', 0, 3, 0)"),
     ("robovac_outing_unreached_target_count_limit", OUTING + ", outing_type, target_count, unreached_target_count) VALUES (1, 5, 6, 'finished', 0, 'target', 3, 4)"),
     ("robovac_outing_pause_needs_running_outing", OUTING + ", pause_ordered_ms) VALUES (1, 5, 6, 'idle', 0, 5)"),
     ("robovac_in_use_can_be_reached", "UPDATE robovac SET network_address = NULL WHERE id = 1"),
@@ -478,7 +490,7 @@ CASES = [
     ("robovac_standstill_times_in_order", STILL + ", start_ms, end_ms) VALUES (1, 1, 'still', 4, 3)"),
     ("robovac_standstill_place_choice_needs_pause", STILL + ", place_choice_reason) VALUES (1, 1, 'still', 'probe')"),
     ("robovac_standstill_check_needs_no_outing", STILL + ", placement_check) VALUES (1, 1, 'still', 'fits')"),
-    ("robovac_standstill_alarm_and_dock", STILL + ", tag_fell_off_alarm) VALUES (1, 1, 'still', 0)"),
+    ("robovac_standstill_alarm_needs_dock", STILL + ", tag_fell_off_alarm) VALUES (1, 1, 'still', 0)"),
     ("robovac_standstill_no_outing_only_at_dock", STILL + ") VALUES (1, NULL, 'still')"),
     ("robovac_room_offset_offset_and_state", OFFSET + ", unlimited_offset_m, cell_disagreement_m) VALUES (1, 1, 1, 1, 1, 0.5, 'ready', 1, 1)"),
     ("robovac_room_offset_unlimited_offset_and_state", OFFSET + ", unlimited_offset_m) VALUES (1, 1, 1, 1, 1, 0.5, 'close', 1)"),
@@ -566,6 +578,14 @@ def test_each_json_text_is_in_the_list_of_the_scripts_head(house) -> None:
         ("configuration_change", "row_key"), ("floorplan_ai_read", "ai_answer"), ("light_wled", "original_sync_settings"), ("light_wled_state", "saved_state"),
         ("light_wled_state", "led_setup"), ("robovac_map_read", "map_data"), ("capture", "solver_input"), ("capture_device", "solver_state"),
         ("capture_input_change", "changed_solver_input"), ("thing_form", "parameters"), ("thing_form", "details")}
+
+
+def test_a_word_from_an_open_list_has_one_form_and_no_limit_on_its_length() -> None:
+    # No fact says how long a word of a later version is, so a number would be a guess.
+    columns = re.findall(r"((?:^    --.*\n)+)    (\w+) +TEXT(.*(?:\n {8,}.*)*)", SCHEMA.read_text(encoding="utf-8"), re.M)
+    words = [(column, rule) for note, column, rule in columns if "list is open" in re.sub(r"\s*\n *-- *", " ", note)]
+    assert len(words) >= 8
+    assert [column for column, rule in words if f"CHECK ({column} GLOB '[a-z]*' AND {column} NOT GLOB '*[^a-z0-9_]*')" not in rule] == []
 
 
 def test_an_id_or_a_path_of_another_system_is_never_too_long(house) -> None:
