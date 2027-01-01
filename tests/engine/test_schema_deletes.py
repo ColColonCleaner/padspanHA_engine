@@ -19,7 +19,7 @@ from schema_db import new_database
 DELETED = {
     "configuration_act": "configuration_change.configuration_act_id",
     "configuration_change": "configuration_change_value.configuration_change_id",
-    "room": "accuracy_finding_answer.other_room_id accuracy_finding_answer.room_id room_corner.room_id vacuum_room_offset.room_id",
+    "room": "accuracy_finding_answer.other_room_id accuracy_finding_answer.room_id room_corner.room_id+outline_shape vacuum_room_offset.room_id",
     "floor": "accuracy_finding_answer.floor_id",
     "floorplan": (
         "floorplan_ai_question.floorplan_id floorplan_ai_question.other_floorplan_id floorplan_ai_read.floorplan_id "
@@ -57,7 +57,7 @@ DELETED = {
     "calibration_walk": "accuracy_calibration_score.calibration_walk_id calibration_point.calibration_walk_id",
     "calibration_point": "accuracy_finding_answer.calibration_point_id accuracy_test_point.calibration_point_id calibration_point_signal_strength.calibration_point_id",
     "history_heard_span": "history_heard_span_scanner.identifier_address_id+start_ms",
-    "subzone": "subzone_corner.subzone_id",
+    "subzone": "subzone_corner.subzone_id+outline_shape",
     "guest_stay": "guest_stay_earlier_total.guest_stay_id guest_stay_off_limits_room.guest_stay_id guest_stay_recipient.guest_stay_id guest_stay_room.guest_stay_id",
     "guest_stay_room": "guest_stay_notification.guest_stay_room_id",
     "guest_stay_earlier_total": "guest_stay_earlier_total_room.guest_stay_id",

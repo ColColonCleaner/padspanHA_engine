@@ -19,7 +19,7 @@ HOUSE = """
     INSERT INTO floorplan_image (id, width_pixels, height_pixels, image) VALUES (1, 100, 80, x'00'), (2, 100, 80, NULL);
     INSERT INTO floorplan (id, name, floor_id, floorplan_image_id, floorplan_type, placement_is_provisional, placed_origin_x_m, placed_origin_y_m, placed_width_m,
             placed_depth_m, placed_rotation_degrees, placed_shear_degrees) VALUES (1, 'One', 1, 1, 'scale_drawing', 1, 0, 0, 10, 8, 0, 0), (2, 'Two', 1, 2, 'scan', 1, 0, 0, 10, 8, 0, 0);
-    INSERT INTO room (id, floor_id, name, outline_creation_method) VALUES (1, 1, 'Kitchen', 'drawn'), (2, 1, 'Hall', 'drawn');
+    INSERT INTO room (id, floor_id, name, outline_creation_method, outline_shape) VALUES (1, 1, 'Kitchen', 'drawn', 'polygon'), (2, 1, 'Hall', 'drawn', 'polygon');
     INSERT INTO room_corner (room_id, outline_position, x_m, y_m) VALUES (1, 0, 0, 0), (1, 1, 1, 0), (1, 2, 1, 1), (2, 0, 5, 5), (2, 1, 6, 5), (2, 2, 6, 6);
     INSERT INTO entity (id, home_assistant_entity_id) VALUES (1, 'light.strip'), (2, 'light.desk'), (3, 'binary_sensor.door'), (4, 'sensor.shelf'), (5, 'sensor.desk'),
             (6, 'person.made_up');
@@ -537,8 +537,8 @@ def test_two_vacuums_in_use_have_two_tags(db) -> None:
 
 def test_a_room_can_have_no_floor_until_a_person_draws_it(db) -> None:
     db.execute("INSERT INTO room (id, name, home_assistant_area_id) VALUES (3, 'Garage', 'garage')")
-    assert refused(db, "UPDATE room SET outline_creation_method = 'drawn' WHERE id = 3") == "CHECK constraint failed: room_outline_needs_floor"
-    db.execute("UPDATE room SET floor_id = 1, outline_creation_method = 'drawn' WHERE id = 3")
+    assert refused(db, "UPDATE room SET outline_creation_method = 'drawn', outline_shape = 'polygon' WHERE id = 3") == "CHECK constraint failed: room_outline_needs_floor"
+    db.execute("UPDATE room SET floor_id = 1, outline_creation_method = 'drawn', outline_shape = 'polygon' WHERE id = 3")
 
 
 def test_a_wled_light_stays_until_it_has_its_own_sync_settings_again(db) -> None:
@@ -973,6 +973,24 @@ def test_the_cell_of_a_standstill_is_the_square_that_holds_its_place(mapped) -> 
 
 
 # -- the other rules -----------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize(("table", "part", "key"), [("room", "room_corner", "room_id"), ("subzone", "subzone_corner", "subzone_id")])
+def test_a_circle_has_a_center_and_one_point(db, table, part, key) -> None:
+    # A polygon becomes a circle only after its third corner went, and the corners take the new shape.
+    circle = f"UPDATE {table} SET outline_shape = 'circle' WHERE id = 1"
+    assert refused(db, circle) == f"CHECK constraint failed: {part}_circle_has_two"
+    db.execute(f"DELETE FROM {part} WHERE {key} = 1 AND outline_position = 2")
+    db.execute(circle)
+    assert db.execute(f"SELECT DISTINCT outline_shape FROM {part} WHERE {key} = 1").fetchall() == [("circle",)]
+    third = f"INSERT INTO {part} ({key}, outline_shape, outline_position, x_m, y_m) VALUES (1, '{{}}', 2, 1, 1)"
+    assert refused(db, third.format("circle")) == f"CHECK constraint failed: {part}_circle_has_two"
+    assert refused(db, third.format("polygon")) == "FOREIGN KEY constraint failed"
+
+
+def test_a_room_with_no_outline_has_no_corner(db) -> None:
+    db.execute("INSERT INTO room (id, floor_id, name) VALUES (9, 1, 'Made-up room')")
+    assert refused(db, "INSERT INTO room_corner (room_id, outline_position, x_m, y_m) VALUES (9, 0, 1, 1)") == "FOREIGN KEY constraint failed"
+
 
 def test_two_texts_that_differ_by_the_letter_case_alone_are_one_ingest_rule(db) -> None:
     insert = "INSERT INTO identifier_ingest_rule (list_position, matched_property, matched_value, rule_action) VALUES "

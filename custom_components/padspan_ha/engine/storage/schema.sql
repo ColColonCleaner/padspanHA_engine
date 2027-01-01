@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 51. This one script creates all tables, indexes and triggers.
+-- The PadSpan engine's database, schema version 52. This one script creates all tables, indexes and triggers.
 --
 -- The parts of the script, in order:
 --    1. The authors, and the history of the configuration for each undo
@@ -337,11 +337,11 @@
 --     position occurs twice. So before the engine creates a point between two others, it increases the position of each
 --     later point by 1, one row at a time, from the last point back. After a delete, it lowers them, from the first later
 --     point on. The points from a file or an AI have no `id`, because nobody edits them.
---     An outline has three corners or more, or exactly two. An outline with two corners is a circle: the corner at the
---     position 0 is its center, and the corner at the position 1 is a point on the circle. No other outline can have two
---     corners, because a closed line with two corners has no area. One engine function gives the outline of a room or a
---     subzone to every reader, and it computes the circle. When a person moves the center, both corners move.
---     When an outline has three corners, the engine refuses to delete one, because the other two would become a circle.
+--     The outline of a room or a subzone has a shape (`outline_shape`). A 'polygon' has three corners or more. A 'circle'
+--     has two rows: the corner at the position 0 is its center, and the corner at the position 1 is a point on the circle.
+--     Each corner repeats the shape, so a circle never has a third corner. One engine function gives the outline to every
+--     reader, and it computes the circle. When a person moves the center, both corners move. The engine refuses a polygon
+--     with fewer than three corners.
 --
 --   Rows that the engine keeps.
 --     The engine never deletes a row of `vacuum_outing` or `vacuum_standstill`. It keeps a row of `floor`, `room`,
@@ -629,6 +629,8 @@ CREATE TABLE room (
     -- house or from another program. 'starter_house': the starter house created the room as a box from a Home Assistant
     -- area, and nobody changed the box since then. NULL: the room has no outline, and so it has no corners.
     outline_creation_method TEXT CONSTRAINT room_outline_creation_method_words CHECK (outline_creation_method IN ('drawn', 'import', 'starter_house')),
+    -- The shape of the outline. NULL: the room has none.
+    outline_shape           TEXT CONSTRAINT room_outline_shape_words CHECK (outline_shape IN ('polygon', 'circle')),
     -- ---- the bottom and the top of the room
     -- The z of the room's floor, when it is some steps above or below the surface of its floor. A person types the height
     -- difference, and the engine computes the z. NULL: `floor.bottom_z_m`.
@@ -668,6 +670,10 @@ CREATE TABLE room (
     created_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms              INTEGER NOT NULL,
     updated_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- An outline has a shape and the way in which it was created.
+    CONSTRAINT room_outline_complete CHECK ((outline_shape IS NULL) = (outline_creation_method IS NULL)),
+    -- The parent key of a corner.
+    UNIQUE (id, outline_shape),
     -- A room without a floor cannot have an outline.
     CONSTRAINT room_outline_needs_floor CHECK (outline_creation_method IS NULL OR floor_id IS NOT NULL),
     -- A person types a height above or below the floor's surface, so a room without a floor cannot have a z.
@@ -691,8 +697,8 @@ CREATE UNIQUE INDEX room_home_assistant_area ON room (home_assistant_area_id) WH
 CREATE UNIQUE INDEX room_espresense_room ON room (espresense_room_id) WHERE retired_ms IS NULL;
 
 -- One corner of a room's outline. The corners, in the order of `outline_position`, form the outline, and the last corner
--- connects to the first one. An outline has three corners or more. A round room has exactly two: the center of the circle,
--- and a point on it. The floor of a room is flat, so all corners share the bottom and the top in `room`.
+-- connects to the first one. A room with no outline has no corner. The floor of a room is flat, so all corners share the
+-- bottom and the top in `room`.
 --
 -- A wall of the room goes from one corner to the next one. So a corner holds the color, the material and the loss of the
 -- wall that starts there, and a client names a wall by the `id` of that corner. When a person adds a corner to a wall, the
@@ -708,7 +714,9 @@ CREATE TABLE room_corner (
     -- The key of the row.
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The room.
-    room_id             INTEGER NOT NULL REFERENCES room (id) ON DELETE CASCADE,
+    room_id             INTEGER NOT NULL,
+    -- The shape of that room's outline. It is updated with the room.
+    outline_shape       TEXT NOT NULL DEFAULT 'polygon',
     -- The position of the corner in the order around the outline, from 0.
     outline_position    INTEGER NOT NULL CONSTRAINT room_corner_outline_position_limit CHECK (outline_position >= 0),
     -- The x of the corner's place in the house.
@@ -726,7 +734,11 @@ CREATE TABLE room_corner (
     created_ms          INTEGER NOT NULL,
     created_by          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms          INTEGER NOT NULL,
-    updated_by          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    updated_by          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- It holds the shape too, so a room with no outline has no corner, and a corner follows a change of the shape.
+    FOREIGN KEY (room_id, outline_shape) REFERENCES room (id, outline_shape) ON DELETE CASCADE ON UPDATE CASCADE,
+    -- A circle has its center and one point.
+    CONSTRAINT room_corner_circle_has_two CHECK (outline_shape = 'polygon' OR outline_position <= 1)
 ) STRICT;
 -- Finds the corners of a room in their order. Two corners cannot have the same position.
 CREATE UNIQUE INDEX room_corner_by_room ON room_corner (room_id, outline_position);
@@ -3638,6 +3650,8 @@ CREATE TABLE subzone (
     floor_id            INTEGER NOT NULL REFERENCES floor (id) ON DELETE RESTRICT,
     -- The name that a person gave the subzone.
     name                TEXT NOT NULL CONSTRAINT subzone_name_limit CHECK (length(name) >= 1),
+    -- The shape of the outline.
+    outline_shape       TEXT NOT NULL DEFAULT 'polygon' CONSTRAINT subzone_outline_shape_words CHECK (outline_shape IN ('polygon', 'circle')),
     -- ---- the bottom and the top
     -- The z of the bottom. NULL: the surface of the floor there.
     bottom_z_m          REAL CONSTRAINT subzone_bottom_z_m_limit CHECK (bottom_z_m BETWEEN -50 AND 600),
@@ -3662,16 +3676,19 @@ CREATE TABLE subzone (
     updated_ms          INTEGER NOT NULL,
     updated_by          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- The top is above the bottom.
-    CONSTRAINT subzone_top_above_bottom CHECK (bottom_z_m IS NULL OR top_z_m IS NULL OR top_z_m > bottom_z_m)
+    CONSTRAINT subzone_top_above_bottom CHECK (bottom_z_m IS NULL OR top_z_m IS NULL OR top_z_m > bottom_z_m),
+    -- The parent key of a corner.
+    UNIQUE (id, outline_shape)
 ) STRICT;
 
--- One corner of a subzone's outline. A subzone has 64 corners at most. A round one has two rows: the center of the circle,
--- and a point on it.
+-- One corner of a subzone's outline. A subzone has 64 corners at most.
 CREATE TABLE subzone_corner (
     -- The key of the row.
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The subzone.
-    subzone_id       INTEGER NOT NULL REFERENCES subzone (id) ON DELETE CASCADE,
+    subzone_id       INTEGER NOT NULL,
+    -- The shape of that subzone's outline. It is updated with the subzone.
+    outline_shape    TEXT NOT NULL DEFAULT 'polygon',
     -- The position of the corner in the order around the outline, from 0.
     outline_position INTEGER NOT NULL CONSTRAINT subzone_corner_outline_position_limit CHECK (outline_position BETWEEN 0 AND 63),
     -- The x of the corner's place in the house.
@@ -3681,7 +3698,11 @@ CREATE TABLE subzone_corner (
     created_ms       INTEGER NOT NULL,
     created_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms       INTEGER NOT NULL,
-    updated_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    updated_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- It holds the shape too, and it follows a change of the shape.
+    FOREIGN KEY (subzone_id, outline_shape) REFERENCES subzone (id, outline_shape) ON DELETE CASCADE ON UPDATE CASCADE,
+    -- A circle has its center and one point.
+    CONSTRAINT subzone_corner_circle_has_two CHECK (outline_shape = 'polygon' OR outline_position <= 1)
 ) STRICT;
 -- The corners of a subzone, in their order. No two corners have one position.
 CREATE UNIQUE INDEX subzone_corner_by_subzone ON subzone_corner (subzone_id, outline_position);

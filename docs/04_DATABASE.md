@@ -53,7 +53,7 @@ The other words:
 | **layer** | A group of things that the viewer can show or hide, such as the furniture or the floorplans |
 | **marker** | A flat sign that the viewer or a floorplan's image shows at the place of a thing |
 | **width, depth and height** | The size of a thing: its two sides seen from above, and how high it is |
-| **outline** | The closed line around a room or a subzone, as seen from above. A **corner** is a point of it. An outline with exactly two corners is a circle: its center, and a point on it |
+| **outline** | The closed line around a room or a subzone, as seen from above. A **corner** is a point of it. A round outline has two rows: its center, and a point on the circle |
 | **wall** | One straight side of a room, from one corner to the next one |
 | **building element** | A built wall, a door, a window, a doorway or an open edge. It is an upright surface with a place in the house. The term comes from the built element in [IFC](https://standards.buildingsmart.org/IFC/DEV/IFC4_3/HTML/lexical/IfcBuiltElement.html), the standard of the building industry |
 | **entity** | A Home Assistant entity |
@@ -167,7 +167,7 @@ These rules hold for the places in the house:
 - **When nobody gave a height, the row says so.** The engine uses the usual height for that type of thing and sets a mark that ends in `_is_provisional`. So each reader gets a complete place, and a screen can ask for the real height. A size is different: a light or a tag can have a form with no size. The column is then NULL, and the client draws the usual size of that type.
 - **The floor of a thing is a fact of its own.** The z cannot give it. For example, a lamp under a gallery hangs higher than the surface of the gallery, but it belongs to the hall.
 - **A thing that stands in the house has its place once, in its object.** When an object represents a lamp, the place of the object is the place of the lamp, for the rules and in the viewer.
-- **A round room or subzone has two corners:** the center of the circle and a point on it. No other outline can have two corners, because a closed line with two corners has no area. One engine function computes the circle for every reader. A person moves the circle by its center and changes its size with the other point.
+- **The outline of a room or a subzone says its shape.** A circle has two rows: its center and a point on it. Each corner repeats the shape, so the database refuses a third corner of a circle, and a corner in a room with no outline. One engine function computes the circle for every reader. A person moves the circle by its center and changes its size with the other point.
 
 ## 4.4 The tables
 
