@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 53. This one script creates all tables, indexes and triggers.
+-- The PadSpan engine's database, schema version 54. This one script creates all tables, indexes and triggers.
 --
 -- The parts of the script, in order:
 --    1. The authors, and the history of the configuration for each undo
@@ -14,13 +14,12 @@
 --    9. The calibration
 --   10. The history
 --   11. The accuracy
---   12. The subzones
+--   12. The occupancy: the subzones, and the presence automations
 --   13. The guests
---   14. The presence automations
---   15. The viewer: what its director follows, and the saved views and appearances
---   16. The settings, and what the client keeps for the house
---   17. The vacuums
---   18. The upgrade from the pre-engine version
+--   14. The viewer: what its director follows, and the saved views and styles
+--   15. The settings, and what the client keeps for the house
+--   16. The vacuums
+--   17. The upgrade from the pre-engine version
 --
 -- Rules for all tables:
 --
@@ -63,16 +62,16 @@
 --       tag          a device that moves with a person, a guest or a vacuum. Home Assistant's `tag` is an NFC tag
 --     The other words:
 --       floorplan    an image of one floor, or a blank area of it
---       place        where a thing is in the house, in three dimensions: its x, its y and its z
+--       place        where a thing is on its floor, in three dimensions: its x, its y and its z
 --       viewer       the one picture of the house on a screen. One renderer draws one scene, and a person moves its camera:
 --                    straight above the house, at an angle, or into a room. The camera is orthographic, as in a
 --                    CAD program, or it has a perspective. All tables and columns apply to every one of these views
 --       layer        a group of things that the viewer can show or hide, such as the furniture or the floorplans
---                    (`viewer_appearance_layer`)
+--                    (`viewer_style_layer`)
 --       marker       a flat sign that the viewer or a floorplan's image shows at the place of a thing. A `mark` is something
 --                    else: a fact that is 0 or 1
 --       position     the number of a thing in an order, such as in a list or along a line. It never says where a thing is
---       placement    the place, the size and the rotation of a floorplan or of a vacuum's map in the house
+--       placement    the place, the size and the rotation of a floorplan or of a vacuum's map on its floor
 --       width, depth and height   the size of a thing: its two sides seen from above, and how high it is
 --       floor material   the material of a room's floor, indoors and outdoors
 --       line-up      the act that gives a floorplan or a vacuum's map its placement, by a person or by the engine
@@ -102,7 +101,8 @@
 --       preset       things that a person saved under one name: rooms for a vacuum to clean (`vacuum_preset`).
 --                    Valetudo also uses `preset` for a setting such as the fan speed, and this schema never does. The
 --                    `preset_mode` of a fan is Home Assistant's own word
---       appearance   what the viewer draws and how: the theme, the light, and which things it shows (`viewer_appearance`)
+--       style   what the viewer draws and how: the theme, the light, and which things it shows (`viewer_style`). A column
+--                    such as `stairs_style` names the style of that one thing
 --       automation   an action that an event starts. A `presence_automation` is PadSpan's own, and it is not in Home
 --                    Assistant's list of automations
 --       wall control a dimmer or a switch on the wall that controls smart bulbs
@@ -205,37 +205,42 @@
 --     code checks the domain when it saves the row. A column of `entity` that applies to only one domain has a CHECK.
 --
 --   Places.
---     The house has one coordinate system in meters, with an x, a y and a z that points up. The z is 0 at the surface of the
---     ground floor, unless a person gave that floor another z. The place of each thing is stored once. The solver, the
---     calibration, the rules and the viewer all read that place. The type and the size of a thing are stored once too. The
---     name of a table starts with `viewer_` only when its facts are about the picture and not about the thing.
+--     The house has one coordinate system in meters, with an x, a y and a z that points up. Each floor has a place in it:
+--     the x, the y and the z of the floor's origin, and a rotation. Everything on a floor is tied to that floor. Its row
+--     names the floor, or belongs to a row that does, and its place is in the coordinates of the floor. There, the z is 0
+--     at the finished surface of the floor. So when a person lines up a floor or corrects its height, the engine updates
+--     the one row of the floor, and everything on it moves with it: the rooms, the floor components, the objects, the
+--     subzones, the floorplans, the maps of the vacuums, the calibration points and the recorded locations.
+--     The place of each thing is stored once. One engine function computes its place in the house from the row and its
+--     floor, and the solver, the calibration, the rules and the viewer all read that place. The type and the size of a
+--     thing are stored once too. The name of a table starts with `viewer_` only when its facts are about the picture and
+--     not about the thing.
+--     In these tables, a row can have no floor. Its place is then in the coordinates of the house:
+--       floorplan calibration_point history_device_location viewer_view
 --     A place always has all three numbers. When a row is itself a place, such as a calibration point, its columns are
 --     `x_m`, `y_m` and `z_m`. When the place is one of several facts about a thing, its columns are `placed_x_m`,
 --     `placed_y_m` and `placed_z_m`. When nobody gave the height of a thing, the engine uses the usual height for its type
 --     and sets a mark that ends in `_is_provisional`. So each reader gets a complete place, and a screen can ask for the
 --     real height. A scanner, an entity and a device that lies somewhere have no place of their own. Their place is the
 --     one of the object that represents them (`house_object`).
---     A floor, a room, a subzone and a floor component have a bottom and a top: `bottom_z_m` and `top_z_m`. When a subzone
+--     A room, a subzone and a floor component have a bottom and a top: `bottom_z_m` and `top_z_m`. When a subzone
 --     or a floor component has none of its own, it gets them from its room, and outside of a room from its floor. When a
---     room has none of its own, it gets them from its floor. One engine function gives them to every reader.
---     No column holds a height above a floor. A person types and reads such a height, and the engine computes the z from
---     it and from the surface at that place. A column that ends in `height_m` is a size.
---     When the bottom of a floor or a room changes, the engine moves each thing on it by the same difference, in the same
---     transaction. When a thing moves to another floor, its z changes by the difference between the two surfaces. When the
---     top of a floor changes, a room with its own top keeps that top.
---     These tables have a z that moves with its floor:
---       room floor_component subzone house_object calibration_point accuracy_finding_answer vacuum_map_placement
---     And these keep their z. The first one is a record of the past. The last one holds the point at which a camera looks,
---     and that point does not belong to a thing:
---       history_device_location viewer_view
+--     room has none of its own, its bottom is 0 and its top is the height of the floor. One engine function gives them to
+--     every reader. A column that ends in `height_m` is a size. The z of a thing on a floor is its height above the surface
+--     of that floor, and a person types and reads that number. In a room that is some steps higher or lower, a screen shows
+--     the height above the surface of the room.
+--     When a thing moves to another floor, its z stays. Where the two floors have different places in the house, the engine
+--     converts its x, its y and its rotation, so that the thing stays below or above the point where it was. When the
+--     bottom of a room changes, the engine moves each thing in the room by the same difference, in the same transaction,
+--     because a thing is tied to its floor and not to a room.
 --     The floor of a thing is a fact of its own. The viewer draws the thing with that floor, and the solver
 --     counts the floors that a signal crosses from it. The z cannot give the floor: a lamp under a gallery hangs higher
 --     than the surface of the gallery, but it belongs to the hall.
---     Three kinds of place are stored in coordinates of their own. The engine computes the place in the house from them:
+--     Three kinds of place are in other coordinates. The engine computes the place on the floor from them:
 --       - a place on an image, as a fraction of its width and height: the two ends of a known length, the places in an
 --         imported file, and the places that an AI proposed
 --       - a place on a vacuum's own map, in meters from the map's origin (`map_x_m` and `map_y_m`). The placement of the
---         map gives the place in the house with its z, so a better placement corrects all of these places.
+--         map gives the place on the floor with its z, so a better placement corrects all of these places.
 --       - a point of an object that is a line, in meters from the place of the object (`object_x_m`, `object_y_m` and
 --         `object_z_m`). So a move or a rotation of the object moves all of its points.
 --     So a calibration point from a standstill of a vacuum has no place of its own. One engine function gives the place of
@@ -243,8 +248,9 @@
 --     No column says on which floorplan a thing is. A floorplan shows each thing on its floor whose place is inside the part
 --     of the image that shows. For an outline or the line of a floor component, the place is its middle. So a person can
 --     drag a thing to another floorplan or to another floor, and the engine updates only its place and its floor.
---     When a person changes the place, the size, the rotation or the shear of a floorplan, they choose what moves: only the
---     image, or the image with the things on it. The screen lists the things. The engine then updates these places in the
+--     When a person lines up two floors, the engine updates only the place of one of the floors. When a person changes the
+--     place, the size, the rotation or the shear of one floorplan on its floor, they choose what moves: only the image, or
+--     the image with the things on it. The screen lists the things. The engine then updates these places in the
 --     same transaction, so that each thing stays at the same point of the image. The rotation of the things changes too, and
 --     when the image is mirrored, the hinges of a door change sides. When a thing is also on another measured floorplan, the
 --     engine does not move it unless the person selects it, because its place fits the other floorplan.
@@ -456,7 +462,7 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --     light_group_wake_up_weekday light_group_bedtime light_group_bedtime_weekday light_wled
 --     relay relay_part subzone subzone_corner presence_automation identifier_ingest_rule house_object
 --     house_object_color house_object_stairs house_object_strip house_object_strip_point viewer_director_subject
---     viewer_director_subject_room viewer_view viewer_appearance viewer_appearance_layer vacuum_map_placement
+--     viewer_director_subject_room viewer_view viewer_style viewer_style_layer vacuum_map_placement
 --     vacuum_preset vacuum_preset_room accuracy_finding_answer
 --
 --   recorded with an act: the engine also creates and updates these rows by itself, and that is not a change of the
@@ -567,17 +573,26 @@ CREATE TABLE floor (
     -- order of the floors when one of them has no level. The order by the level is always the order by the z of the
     -- surfaces, and the engine refuses a save that breaks this.
     level                   INTEGER NOT NULL CONSTRAINT floor_level_limit CHECK (level BETWEEN -1000 AND 1000),
-    -- The z of the floor's finished surface. The usual ground floor has 0.
-    bottom_z_m              REAL NOT NULL CONSTRAINT floor_bottom_z_m_limit CHECK (bottom_z_m BETWEEN -50 AND 500),
+    -- The x of the floor's origin in the house. All places on the floor count from this origin.
+    placed_x_m              REAL NOT NULL DEFAULT 0,
+    -- The y of the floor's origin in the house.
+    placed_y_m              REAL NOT NULL DEFAULT 0,
+    -- The z of the floor's finished surface in the house. The usual ground floor has 0.
+    placed_z_m              REAL NOT NULL CONSTRAINT floor_placed_z_m_limit CHECK (placed_z_m BETWEEN -50 AND 500),
     -- 1: nobody gave that z. It is then the top of the next floor down, and the engine computes it again when a floor below
-    -- changes. The z is stored anyway, because the z of each thing on the floor was computed from it, and a later version
-    -- of the engine can have another usual height.
-    bottom_z_is_provisional INTEGER NOT NULL DEFAULT 1 CHECK (bottom_z_is_provisional IN (0, 1)),
-    -- The z at which the floor ends. It is the ceiling of each room that has no top of its own. A person gives it as the
-    -- height of the floor. It is not always the surface of the next floor: a hall ends above the surface of its gallery.
-    top_z_m                 REAL NOT NULL CONSTRAINT floor_top_z_m_limit CHECK (top_z_m BETWEEN -50 AND 600),
+    -- changes.
+    placed_z_is_provisional INTEGER NOT NULL DEFAULT 1 CHECK (placed_z_is_provisional IN (0, 1)),
+    -- The rotation of the floor in the house, around its origin. Two floors can need different ones, because each scan and
+    -- each drawing has its own direction.
+    placed_rotation_degrees REAL NOT NULL DEFAULT 0,
+    -- 1: nobody lined up the floor with the other floors. The engine put its rooms over theirs, and the setup asks a person
+    -- for the line-up. The first floor of the house has 0, because the other floors are lined up with it.
+    line_up_is_provisional  INTEGER NOT NULL DEFAULT 1 CHECK (line_up_is_provisional IN (0, 1)),
+    -- The height of the floor, from its surface to the ceiling of each room that has no top of its own. It is not always the
+    -- distance to the surface of the next floor: a hall ends above the surface of its gallery.
+    height_m                REAL NOT NULL CONSTRAINT floor_height_m_limit CHECK (height_m > 0),
     -- 1: nobody gave the height of the floor, so the engine uses the usual 2.8m. The setup asks for the real height.
-    top_z_is_provisional    INTEGER NOT NULL DEFAULT 1 CHECK (top_z_is_provisional IN (0, 1)),
+    height_is_provisional   INTEGER NOT NULL DEFAULT 1 CHECK (height_is_provisional IN (0, 1)),
     -- ---- how the viewer draws the floor
     -- The color of the floor's outside walls. NULL: the default color.
     outside_wall_color      TEXT CONSTRAINT floor_outside_wall_color_form CHECK (outside_wall_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
@@ -587,23 +602,21 @@ CREATE TABLE floor (
     created_ms              INTEGER NOT NULL,
     created_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms              INTEGER NOT NULL,
-    updated_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A floor ends above its own surface.
-    CONSTRAINT floor_top_above_bottom CHECK (top_z_m > bottom_z_m)
+    updated_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 -- Only one floor in use can represent a Home Assistant floor. A retired floor can have the same id, because Home Assistant
 -- computes the id from the name. So a new floor with the name of a deleted one gets the same id.
 CREATE UNIQUE INDEX floor_home_assistant_floor ON floor (home_assistant_floor_id) WHERE retired_ms IS NULL;
 
--- One room of the house: a named area on one floor. It has an outline, a bottom and a top, in meters in the house, or no
--- outline when nobody drew it yet. `room_corner` holds the corners of the outline. Every floorplan of the floor shows the
--- outline at the place where it is in the house.
+-- One room of the house: a named area on one floor. It has an outline, a bottom and a top, in the coordinates of its floor,
+-- or no outline when nobody drew it yet. `room_corner` holds the corners of the outline. Every floorplan of the floor shows
+-- the outline at its place on the floor.
 --
 -- The floor of a room is the floor of its area in Home Assistant. When a person assigns the room to another floor in
--- PadSpan, the bridge first updates the area, so the two never differ. The outline keeps its x and its y, because all floors
--- have the same coordinate system. In the same transaction, the engine updates the floor of each thing inside the outline or
--- on one of its sides, and it changes the z of the thing by the difference between the two surfaces. These things are the
--- subzones, the objects, and the doors and windows.
+-- PadSpan, the bridge first updates the area, so the two never differ. The outline stays at the same place as seen from
+-- above. In the same transaction, the engine updates the floor of each thing inside the outline or on one of its sides, and
+-- each of them keeps its z, which is a height above the floor. These things are the subzones, the objects, and the doors and
+-- windows.
 --
 -- A Home Assistant area can have no floor. In a home with only one floor, the room is on that floor. In any other home, the
 -- room has no floor until a person draws it or assigns it to one. Until then a person can draw it on any floorplan, and no
@@ -632,11 +645,11 @@ CREATE TABLE room (
     -- The shape of the outline. NULL: the room has none.
     outline_shape           TEXT CONSTRAINT room_outline_shape_words CHECK (outline_shape IN ('polygon', 'circle')),
     -- ---- the bottom and the top of the room
-    -- The z of the room's floor, when it is some steps above or below the surface of its floor. A person types the height
-    -- difference, and the engine computes the z. NULL: `floor.bottom_z_m`.
-    bottom_z_m              REAL CONSTRAINT room_bottom_z_m_limit CHECK (bottom_z_m BETWEEN -50 AND 500),
-    -- The z of the room's ceiling, when it differs from `floor.top_z_m`, such as in a hall. NULL: `floor.top_z_m`.
-    top_z_m                 REAL CONSTRAINT room_top_z_m_limit CHECK (top_z_m BETWEEN -50 AND 600),
+    -- The z of the room's own surface, when it is some steps above or below the surface of its floor. NULL: 0, the surface
+    -- of the floor.
+    bottom_z_m              REAL CONSTRAINT room_bottom_z_m_limit CHECK (bottom_z_m BETWEEN -50 AND 100),
+    -- The z of the room's ceiling, when it differs from `floor.height_m`, such as in a hall. NULL: `floor.height_m`.
+    top_z_m                 REAL CONSTRAINT room_top_z_m_limit CHECK (top_z_m BETWEEN -50 AND 100),
     -- ---- the type of space
     -- 'indoor', 'open' (a deck or a patio under the sky) or 'covered' (a roof over it and open sides), as a person set it.
     -- NULL: nobody set it. The engine then computes it at each read, from the name and from the rooms on the floor above.
@@ -676,7 +689,7 @@ CREATE TABLE room (
     UNIQUE (id, outline_shape),
     -- A room without a floor cannot have an outline.
     CONSTRAINT room_outline_needs_floor CHECK (outline_creation_method IS NULL OR floor_id IS NOT NULL),
-    -- A person types a height above or below the floor's surface, so a room without a floor cannot have a z.
+    -- A z is a height above or below the surface of the floor, so a room without a floor cannot have one.
     CONSTRAINT room_z_needs_floor CHECK (floor_id IS NOT NULL OR (bottom_z_m IS NULL AND top_z_m IS NULL)),
     -- The ceiling is above the floor.
     CONSTRAINT room_top_above_bottom CHECK (bottom_z_m IS NULL OR top_z_m IS NULL OR top_z_m > bottom_z_m)
@@ -719,9 +732,9 @@ CREATE TABLE room_corner (
     outline_shape       TEXT NOT NULL DEFAULT 'polygon',
     -- The position of the corner in the order around the outline, from 0.
     outline_position    INTEGER NOT NULL CONSTRAINT room_corner_outline_position_limit CHECK (outline_position >= 0),
-    -- The x of the corner's place in the house.
+    -- The x of the corner on the floor.
     x_m                 REAL NOT NULL,
-    -- The y of the corner's place in the house.
+    -- The y of the corner on the floor.
     y_m                 REAL NOT NULL,
     -- The color, inside the room, of the wall that starts at this corner. In a round room, the point on the circle holds the
     -- color of the whole wall, and the center has none. NULL: `room.wall_color`.
@@ -789,12 +802,12 @@ CREATE TABLE floor_component (
     -- ---- the bottom and the top
     -- The z of the bottom, for a window's sill or for a built wall that does not start at the floor. NULL: the surface of
     -- the floor there.
-    bottom_z_m              REAL CONSTRAINT floor_component_bottom_z_m_limit CHECK (bottom_z_m BETWEEN -50 AND 600),
+    bottom_z_m              REAL CONSTRAINT floor_component_bottom_z_m_limit CHECK (bottom_z_m BETWEEN -50 AND 100),
     -- 1: nobody gave the height of the window's sill, and the engine took the usual one.
     bottom_z_is_provisional INTEGER NOT NULL DEFAULT 0 CHECK (bottom_z_is_provisional IN (0, 1)),
     -- The z of the top. Every door, window and doorway has one. NULL: a built wall that goes up to the ceiling, or an open
     -- edge.
-    top_z_m                 REAL CONSTRAINT floor_component_top_z_m_limit CHECK (top_z_m BETWEEN -50 AND 600),
+    top_z_m                 REAL CONSTRAINT floor_component_top_z_m_limit CHECK (top_z_m BETWEEN -50 AND 100),
     -- 1: nobody gave the height of the opening, and the engine took the usual one.
     top_z_is_provisional    INTEGER NOT NULL DEFAULT 0 CHECK (top_z_is_provisional IN (0, 1)),
     created_ms              INTEGER NOT NULL,
@@ -834,9 +847,9 @@ CREATE TABLE floor_component_point (
     floor_component_type TEXT NOT NULL,
     -- The position of the point along the line, from 0.
     line_position        INTEGER NOT NULL CONSTRAINT floor_component_point_line_position_limit CHECK (line_position BETWEEN 0 AND 999),
-    -- The x of the point's place in the house.
+    -- The x of the point on the floor.
     x_m                  REAL NOT NULL,
-    -- The y of the point's place in the house.
+    -- The y of the point on the floor.
     y_m                  REAL NOT NULL,
     created_ms           INTEGER NOT NULL,
     created_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
@@ -988,8 +1001,9 @@ CREATE TABLE furniture_model (
 -- device and a scanner have one at most. When an entity goes from Home Assistant, its object stays. An object that
 -- represents nothing is only a thing, such as a table.
 --
--- An object without a place has only a form. The engine then gives the place: the solver finds a tag that a person carries,
--- and an entity is in the room of its area. A person has a figure and no object (`person_figure`).
+-- Each object with a place is on a floor, and it moves with that floor. An object that nobody placed has only a form, and no
+-- floor. The engine then gives the place: the solver finds a tag that a person carries, and an entity is in the room of its
+-- area. A person has a figure and no object (`person_figure`).
 CREATE TABLE house_object (
     -- The key of the row.
     id                           INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1008,22 +1022,24 @@ CREATE TABLE house_object (
     device_id                    INTEGER UNIQUE REFERENCES device (id) ON DELETE RESTRICT,
     -- The scanner. A scanner has one object at most. NULL: it represents none.
     scanner_id                   INTEGER UNIQUE REFERENCES scanner (id) ON DELETE RESTRICT,
-    -- ---- the place in the house
-    -- The floor that the object is on. NULL in the floor, the x, the y and the z: nobody gave the object a place.
-    placed_floor_id              INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
-    -- The x of the place.
+    -- ---- the place
+    -- The floor that the object is on. The object moves with it. NULL in the floor, the x, the y and the z: nobody placed
+    -- the object.
+    floor_id                     INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
+    -- The x of the place on the floor.
     placed_x_m                   REAL,
-    -- The y of the place.
+    -- The y of the place on the floor.
     placed_y_m                   REAL,
-    -- The z of the place. For an object that stands on something, it is the z of its bottom.
-    placed_z_m                   REAL CONSTRAINT house_object_placed_z_m_limit CHECK (placed_z_m BETWEEN -100 AND 600),
+    -- The z of the place: its height above the surface of the floor. For an object that stands on something, it is the z of
+    -- its bottom.
+    placed_z_m                   REAL CONSTRAINT house_object_placed_z_m_limit CHECK (placed_z_m BETWEEN -50 AND 100),
     -- 1: the engine chose the x and the y, such as the middle of the room for a new scanner. The screen marks the object
     -- until a person moves it or says that the place is right.
     placed_x_y_is_provisional    INTEGER NOT NULL DEFAULT 0 CHECK (placed_x_y_is_provisional IN (0, 1)),
     -- 1: nobody gave the height, and the engine took the usual one for the type of object, such as 2.4m above the floor for
     -- a scanner. The screen asks for the real one.
     placed_z_is_provisional      INTEGER NOT NULL DEFAULT 0 CHECK (placed_z_is_provisional IN (0, 1)),
-    -- The rotation of the object.
+    -- The rotation of the object on the floor.
     placed_rotation_degrees      REAL NOT NULL DEFAULT 0,
     -- The object that this one stands on or hangs on, such as the shelf above a strip of lights. When a person moves or
     -- rotates that object, the engine moves this one with it. NULL: it is attached to none, or that object was deleted.
@@ -1070,19 +1086,19 @@ CREATE TABLE house_object (
     -- them. Only for other objects can the engine and the client compute what is missing.
     CONSTRAINT house_object_alone_is_complete
         CHECK (entity_id IS NOT NULL OR device_id IS NOT NULL OR scanner_id IS NOT NULL
-               OR (placed_floor_id IS NOT NULL AND form_type IS NOT NULL
+               OR (floor_id IS NOT NULL AND form_type IS NOT NULL
                    AND (furniture_model_id IS NOT NULL OR (width_m IS NOT NULL AND depth_m IS NOT NULL)))),
     -- A place has a floor and all three numbers, or the object has no place.
     CONSTRAINT house_object_place_complete
-        CHECK ((placed_x_m IS NULL) = (placed_floor_id IS NULL) AND (placed_y_m IS NULL) = (placed_floor_id IS NULL)
-               AND (placed_z_m IS NULL) = (placed_floor_id IS NULL)),
+        CHECK ((placed_x_m IS NULL) = (floor_id IS NULL) AND (placed_y_m IS NULL) = (floor_id IS NULL)
+               AND (placed_z_m IS NULL) = (floor_id IS NULL)),
     -- Only an object from the shared library can name an item of it.
     CONSTRAINT house_object_library_item_fits_method CHECK (shared_library_item_id IS NULL OR creation_method = 'shared_library'),
     -- A mark for a place that the engine chose needs the place.
     CONSTRAINT house_object_provisional_needs_place
-        CHECK (placed_floor_id IS NOT NULL OR (placed_x_y_is_provisional = 0 AND placed_z_is_provisional = 0)),
+        CHECK (floor_id IS NOT NULL OR (placed_x_y_is_provisional = 0 AND placed_z_is_provisional = 0)),
     -- Only an object with a place can be attached, and not to itself.
-    CONSTRAINT house_object_attached_needs_place CHECK (attached_to IS NULL OR (attached_to <> id AND placed_floor_id IS NOT NULL)),
+    CONSTRAINT house_object_attached_needs_place CHECK (attached_to IS NULL OR (attached_to <> id AND floor_id IS NOT NULL)),
     -- The parent key of the facts about stairs.
     UNIQUE (id, form_type)
 ) STRICT;
@@ -1187,10 +1203,10 @@ CREATE UNIQUE INDEX house_object_strip_point_by_line ON house_object_strip_point
 -- ====================================================================== 3. The floorplans
 
 -- A floorplan: one image of one floor, or a blank area of it, on which a person draws the rooms and places the scanners. A
--- floor can have several floorplans. The row holds the placement of the image in the house and the part of it that shows,
+-- floor can have several floorplans. The row holds the placement of the image on its floor and the part of it that shows,
 -- and `floorplan_image` holds the image and its size. The image lies on the surface of its floor, so its placement needs no
--- z. When a person draws or places a thing on the image, the engine uses the placement to compute the place in meters, and
--- it stores only that. The z of the thing comes from its height above the surface at that place.
+-- z. When a person draws or places a thing on the image, the engine uses the placement to compute the place on the floor,
+-- and it stores only that.
 --
 -- A new floorplan has a provisional placement, because an image does not say how large the floor is. The engine uses a usual
 -- size and lines up the image with the rooms of the floor. When nothing on the floor is measured, a person can draw at once.
@@ -1202,9 +1218,13 @@ CREATE UNIQUE INDEX house_object_strip_point_by_line ON house_object_strip_point
 -- When a person puts another image into a measured floorplan, the things keep their measured places. When the new image does
 -- not show the same area, only the image needs a new line-up (`image_needs_line_up`), and that line-up moves no thing.
 --
--- When a person moves a measured floorplan or changes its scale, they choose whether the things on it move too, as the
--- comment at the top of this script says. The screen lists the things before the save, and it lists the calibration points
--- separately. When an AI lines up a floorplan, only the image moves.
+-- When a person lines up a floorplan with one of another floor, the whole floor moves: its floorplans, and everything on it.
+-- The engine updates only `floor.placed_x_m`, `floor.placed_y_m` and `floor.placed_rotation_degrees`. When the scale of the
+-- floorplan is wrong too, the engine first corrects the floorplan on its floor.
+--
+-- When a person moves a measured floorplan on its floor or changes its scale, they choose whether the things on it move too,
+-- as the comment at the top of this script says. The screen lists the things before the save, and it lists the calibration
+-- points separately. When an AI lines up a floorplan, only the image moves.
 --
 -- What a vacuum measured is stored on its own map. When a person moves the floorplan of such a map, the engine updates the
 -- placement of the map. When the rooms that the map covers move, the map gets a new placement in the same transaction. When
@@ -1212,7 +1232,7 @@ CREATE UNIQUE INDEX house_object_strip_point_by_line ON house_object_strip_point
 -- map with the rooms again, and a person checks it. The measured places on the map never change (`vacuum_map_placement`).
 --
 -- When a person assigns a floorplan to another floor, they also choose whether the things on it move too. For each such
--- thing, the engine updates the floor and changes the z by the difference between the two surfaces.
+-- thing, the engine updates the floor, and the thing keeps its z.
 --
 -- The engine deletes a floorplan in one transaction. Before that, the screen lists what the engine will delete, and the
 -- engine creates a snapshot.
@@ -1239,22 +1259,22 @@ CREATE TABLE floorplan (
     -- 1: a person hid the floorplan. The viewer does not draw its image, and the lists show it only on request. The things
     -- on it stay in the house. A person can show it again.
     hidden                   INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1)),
-    -- ---- the placement of the whole image in the house. At a rotation of 0, the house's x goes to the right of the image,
+    -- ---- the placement of the whole image on its floor. At a rotation of 0, the floor's x goes to the right of the image,
     -- ---- and its y goes down it. A positive rotation goes from the x axis to the y axis. A mirrored image has a shear of
     -- ---- 180. When a client saves a line-up, it also sends the old numbers that it saw. When one of them differs from the
     -- ---- row, somebody else moved the floorplan in the meantime, and the engine refuses the save. NULL in the six columns:
     -- ---- the image is the one of a vacuum's map. The engine computes its placement from the one of the map
     -- ---- (`floorplan_vacuum_map`).
-    -- The x of the place in the house of the image's top left corner.
+    -- The x of the image's top left corner on the floor.
     placed_origin_x_m        REAL,
-    -- The y of the place in the house of the image's top left corner.
+    -- The y of the image's top left corner on the floor.
     placed_origin_y_m        REAL,
-    -- The width of the area in the house that the image shows.
+    -- The width of the area that the image shows.
     placed_width_m           REAL CONSTRAINT floorplan_placed_width_m_limit CHECK (placed_width_m > 0),
-    -- The depth of the area in the house that the image shows, along the height of the image. When the image is not to
-    -- scale, the two lengths do not have the same proportion as the image.
+    -- The depth of the area that the image shows, along the height of the image. When the image is not to scale, the two
+    -- lengths do not have the same proportion as the image.
     placed_depth_m           REAL CONSTRAINT floorplan_placed_depth_m_limit CHECK (placed_depth_m > 0),
-    -- The rotation of the image in the house.
+    -- The rotation of the image on the floor.
     placed_rotation_degrees  REAL,
     -- The shear of the image's vertical axis against its horizontal axis. At 90 and at 270, the two axes would be one line,
     -- and the image would have no area.
@@ -1283,8 +1303,8 @@ CREATE TABLE floorplan (
     floorplan_image_id       INTEGER UNIQUE REFERENCES floorplan_image (id) ON DELETE RESTRICT,
     -- ---- the part of the image that shows, as fractions of the whole image. A person cuts the image with them, and can
     -- ---- take the cut back at any time. A cut changes neither the image nor its placement. So each place on the image
-    -- ---- stays right, such as the end of a known length. To turn the image, a person changes its rotation in the house. An
-    -- ---- AI gets only this part, in the quarter turn nearest to its rotation in the house. The engine converts the AI's
+    -- ---- stays right, such as the end of a known length. To turn the image, a person changes its rotation on the floor. An
+    -- ---- AI gets only this part, in the quarter turn nearest to its rotation on the floor. The engine converts the AI's
     -- ---- places to the whole image
     -- The left edge of the part.
     shown_left_fraction      REAL NOT NULL DEFAULT 0 CONSTRAINT floorplan_shown_left_fraction_limit CHECK (shown_left_fraction BETWEEN 0 AND 1),
@@ -1820,7 +1840,7 @@ CREATE TABLE floorplan_suggestion_placement (
     floorplan_suggestion_id INTEGER PRIMARY KEY,
     -- The type of that suggestion. Only a suggestion of this type can have a row here.
     suggestion_type         TEXT NOT NULL DEFAULT 'placement' CONSTRAINT floorplan_suggestion_placement_suggestion_type_words CHECK (suggestion_type IN ('placement')),
-    -- The x of the place in the house of the image's top left corner.
+    -- The x of the image's top left corner, on the floor that the floorplan has.
     placed_origin_x_m       REAL NOT NULL,
     -- The y of that place.
     placed_origin_y_m       REAL NOT NULL,
@@ -3260,7 +3280,7 @@ CREATE INDEX calibration_walk_by_room ON calibration_walk (room_id) WHERE room_i
 -- that contains its place, so it is still right when somebody changes an outline.
 --
 -- A point from a standstill of a vacuum has the place of that standstill, which is on the vacuum's map. The engine computes
--- its floor and its place in the house from the placement of the map (`vacuum_map_placement`), and adds the usual height of
+-- its floor and its place on that floor from the placement of the map (`vacuum_map_placement`), and adds the usual height of
 -- a tag on a vacuum, which is 0.1m. So a new line-up, and its undo, also correct the points, and they update no point. While
 -- a map has no placement, no fit uses its points. Only an old point from the upgrade can be from a vacuum and have its own
 -- place.
@@ -3279,20 +3299,21 @@ CREATE TABLE calibration_point (
     -- 'vacuum': a vacuum.
     creation_method       TEXT NOT NULL DEFAULT 'spot' CONSTRAINT calibration_point_creation_method_words CHECK (creation_method IN ('spot', 'stationary_beacon', 'walk', 'beacon_tune', 'vacuum')),
     -- ---- the place. NULL in the floor, the x, the y and the z: the standstill of a vacuum gives it
-    -- The floor of the place. NULL beside an x: nothing says which floor, as at an old point from the upgrade.
+    -- The floor of the place. The point moves with it. NULL beside an x: nothing says which floor, as at an old point from
+    -- the upgrade. The x and the y are then in the coordinates of the house.
     floor_id              INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
     -- The room in which a person said they were at the measurement at a spot. It is a second fact beside the place, and the
     -- list of findings shows the points where the two say another room, because then an outline can be wrong. It is the room
     -- of the point only where the floor is not known. NULL: nobody said a room, as at a point of a stationary beacon or of a
     -- vacuum, or the point is from a walk, whose own row says the room.
     stated_room_id        INTEGER REFERENCES room (id) ON DELETE RESTRICT,
-    -- The x of the place in the house.
+    -- The x of the place on the floor.
     x_m                   REAL,
-    -- The y of the place in the house.
+    -- The y of the place on the floor.
     y_m                   REAL,
-    -- The z of the place in the house: where the sender was during the measurement. NULL beside an x: the floor is not
+    -- The z of the place on the floor: where the sender was during the measurement. NULL beside an x: the floor is not
     -- known. The fit then uses only the x and the y.
-    z_m                   REAL CONSTRAINT calibration_point_z_m_limit CHECK (z_m BETWEEN -100 AND 600),
+    z_m                   REAL CONSTRAINT calibration_point_z_m_limit CHECK (z_m BETWEEN -50 AND 100),
     -- 1: nobody gave the height of the sender, and the engine took the one that the house has for a carried device.
     z_is_provisional      INTEGER NOT NULL DEFAULT 0 CHECK (z_is_provisional IN (0, 1)),
     -- ---- the measurement
@@ -3577,16 +3598,17 @@ CREATE TABLE history_device_location (
     device_id                INTEGER NOT NULL REFERENCES device (id) ON DELETE RESTRICT,
     -- The time of the solve.
     solved_ms                INTEGER NOT NULL,
-    -- The floor of the place. NULL: the solver gave no floor.
+    -- The floor of the place. When a person lines up the floor better later, the old places stay right, because they move
+    -- with it. NULL: the solver gave no floor, and the place is in the coordinates of the house.
     floor_id                 INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
     -- The room of this one answer, before the solver's delay for a change of room. Only `history_room_span` holds the room
     -- that the screens showed at that time. NULL: the solver gave no room.
     room_id                  INTEGER REFERENCES room (id) ON DELETE RESTRICT,
-    -- The x of the place in the house. NULL in the x, the y and the z: the solver gave no place.
+    -- The x of the place on the floor. NULL in the x, the y and the z: the solver gave no place.
     x_m                      REAL,
-    -- The y of the place in the house.
+    -- The y of the place on the floor.
     y_m                      REAL,
-    -- The z of the place in the house.
+    -- The z of the place on the floor.
     z_m                      REAL,
     -- The solver's confidence in the room. NULL: the solver gave no room.
     room_confidence_fraction REAL CONSTRAINT history_device_location_room_confidence_fraction_limit CHECK (room_confidence_fraction BETWEEN 0 AND 1),
@@ -3860,11 +3882,11 @@ CREATE TABLE accuracy_finding_answer (
     floor_component_id   INTEGER REFERENCES floor_component (id) ON DELETE CASCADE,
     -- The floor of the place. NULL: the finding has no place.
     floor_id             INTEGER REFERENCES floor (id) ON DELETE CASCADE,
-    -- The x of the place in the house. NULL in the x, the y and the z: the finding has no place.
+    -- The x of the place on the floor. NULL in the x, the y and the z: the finding has no place.
     x_m                  REAL,
-    -- The y of the place in the house.
+    -- The y of the place on the floor.
     y_m                  REAL,
-    -- The z of the place in the house, on the surface on which the vacuum drives.
+    -- The z of the place on the floor, at the surface on which the vacuum drives.
     z_m                  REAL,
     -- ---- the answer
     -- 'ignore': the list never shows the finding again. 'later': the list shows it again after 7 days. 'right': the scanner
@@ -3902,7 +3924,11 @@ CREATE INDEX accuracy_finding_answer_by_scanner ON accuracy_finding_answer (scan
 -- The answers about a calibration point, for the delete of the point.
 CREATE INDEX accuracy_finding_answer_by_point ON accuracy_finding_answer (calibration_point_id) WHERE calibration_point_id IS NOT NULL;
 
--- ====================================================================== 12. The subzones
+-- ====================================================================== 12. The occupancy
+-- Who or what is in a part of the house, and what PadSpan then does. The occupancy of a whole room needs no table of its
+-- own: the history has each time of a device in a room (`history_room_span`).
+
+-- ------------------------------------------------ the subzones
 
 -- A subzone: a part of a room or of a floor, such as a desk or the upper one of two beds, with a rule for when a device is
 -- in it. The engine compares the place of a device with its outline, its bottom and its top. `subzone_corner` holds the
@@ -3918,9 +3944,9 @@ CREATE TABLE subzone (
     outline_shape       TEXT NOT NULL DEFAULT 'polygon' CONSTRAINT subzone_outline_shape_words CHECK (outline_shape IN ('polygon', 'circle')),
     -- ---- the bottom and the top
     -- The z of the bottom. NULL: the surface of the floor there.
-    bottom_z_m          REAL CONSTRAINT subzone_bottom_z_m_limit CHECK (bottom_z_m BETWEEN -50 AND 600),
+    bottom_z_m          REAL CONSTRAINT subzone_bottom_z_m_limit CHECK (bottom_z_m BETWEEN -50 AND 100),
     -- The z of the top. NULL: the ceiling there.
-    top_z_m             REAL CONSTRAINT subzone_top_z_m_limit CHECK (top_z_m BETWEEN -50 AND 600),
+    top_z_m             REAL CONSTRAINT subzone_top_z_m_limit CHECK (top_z_m BETWEEN -50 AND 100),
     -- ---- the rule for a device in the subzone
     -- How far inside the outline a device must be to enter.
     enter_margin_m      REAL NOT NULL DEFAULT 0.1 CONSTRAINT subzone_enter_margin_m_limit CHECK (enter_margin_m BETWEEN 0 AND 3),
@@ -3955,9 +3981,9 @@ CREATE TABLE subzone_corner (
     outline_shape    TEXT NOT NULL DEFAULT 'polygon',
     -- The position of the corner in the order around the outline, from 0.
     outline_position INTEGER NOT NULL CONSTRAINT subzone_corner_outline_position_limit CHECK (outline_position BETWEEN 0 AND 63),
-    -- The x of the corner's place in the house.
+    -- The x of the corner on the floor.
     x_m              REAL NOT NULL,
-    -- The y of the corner's place in the house.
+    -- The y of the corner on the floor.
     y_m              REAL NOT NULL,
     created_ms       INTEGER NOT NULL,
     created_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
@@ -3970,6 +3996,42 @@ CREATE TABLE subzone_corner (
 ) STRICT;
 -- The corners of a subzone, in their order. No two corners have one position.
 CREATE UNIQUE INDEX subzone_corner_by_subzone ON subzone_corner (subzone_id, outline_position);
+
+-- ------------------------------------------------ the presence automations
+
+-- A presence automation: an action on a Home Assistant entity that an arrival or a departure of a device starts. It is
+-- PadSpan's own, and it is not in Home Assistant's list of automations. The engine runs it while no person is present. For
+-- security, the row allows only some actions and some domains. An automation refuses the delete of its device, so it is
+-- never deleted unnoticed.
+CREATE TABLE presence_automation (
+    -- The key of the row.
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- The device that starts the automation.
+    device_id     INTEGER NOT NULL REFERENCES device (id) ON DELETE RESTRICT,
+    -- 0: a person disabled the automation.
+    enabled       INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+    -- ---- the trigger
+    -- 'arrival': the device arrives at the house. 'departure': the device leaves the house.
+    trigger_event TEXT NOT NULL CONSTRAINT presence_automation_trigger_event_words CHECK (trigger_event IN ('arrival', 'departure')),
+    -- ---- the action
+    -- The action on the entity.
+    entity_action TEXT NOT NULL CONSTRAINT presence_automation_entity_action_words CHECK (entity_action IN ('turn_on', 'turn_off')),
+    -- The entity that the action is for.
+    entity_id     INTEGER NOT NULL,
+    -- The domain of that entity: a light, a switch, a scene or a script. No action turns a scene off. This is the security
+    -- rule.
+    entity_domain TEXT NOT NULL CONSTRAINT presence_automation_entity_domain_words CHECK (entity_domain IN ('light', 'switch', 'scene', 'script')),
+    created_ms    INTEGER NOT NULL,
+    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms    INTEGER NOT NULL,
+    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A device starts one action on an entity at each of its two events.
+    UNIQUE (device_id, trigger_event, entity_id),
+    -- Home Assistant cannot turn a scene off.
+    CONSTRAINT presence_automation_scene_turns_on_alone CHECK (entity_domain <> 'scene' OR entity_action = 'turn_on'),
+    -- It holds the domain too, so an automation switches no other type of entity.
+    FOREIGN KEY (entity_id, entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT
+) STRICT;
 
 -- ====================================================================== 13. The guests
 
@@ -4153,46 +4215,10 @@ CREATE TABLE guest_stay_notification (
     PRIMARY KEY (guest_stay_room_id, notification_type)
 ) STRICT, WITHOUT ROWID;
 
--- ====================================================================== 14. The presence automations
-
--- A presence automation: an action on a Home Assistant entity that an arrival or a departure of a device starts. It is
--- PadSpan's own, and it is not in Home Assistant's list of automations. The engine runs it while no person is present. For
--- security, the row allows only some actions and some domains. An automation refuses the delete of its device, so it is
--- never deleted unnoticed.
-CREATE TABLE presence_automation (
-    -- The key of the row.
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The device that starts the automation.
-    device_id     INTEGER NOT NULL REFERENCES device (id) ON DELETE RESTRICT,
-    -- 0: a person disabled the automation.
-    enabled       INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
-    -- ---- the trigger
-    -- 'arrival': the device arrives at the house. 'departure': the device leaves the house.
-    trigger_event TEXT NOT NULL CONSTRAINT presence_automation_trigger_event_words CHECK (trigger_event IN ('arrival', 'departure')),
-    -- ---- the action
-    -- The action on the entity.
-    entity_action TEXT NOT NULL CONSTRAINT presence_automation_entity_action_words CHECK (entity_action IN ('turn_on', 'turn_off')),
-    -- The entity that the action is for.
-    entity_id     INTEGER NOT NULL,
-    -- The domain of that entity: a light, a switch, a scene or a script. No action turns a scene off. This is the security
-    -- rule.
-    entity_domain TEXT NOT NULL CONSTRAINT presence_automation_entity_domain_words CHECK (entity_domain IN ('light', 'switch', 'scene', 'script')),
-    created_ms    INTEGER NOT NULL,
-    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms    INTEGER NOT NULL,
-    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A device starts one action on an entity at each of its two events.
-    UNIQUE (device_id, trigger_event, entity_id),
-    -- Home Assistant cannot turn a scene off.
-    CONSTRAINT presence_automation_scene_turns_on_alone CHECK (entity_domain <> 'scene' OR entity_action = 'turn_on'),
-    -- It holds the domain too, so an automation switches no other type of entity.
-    FOREIGN KEY (entity_id, entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT
-) STRICT;
-
--- ====================================================================== 15. The viewer
+-- ====================================================================== 14. The viewer
 -- The viewer has one model of the house, and it is the part `The house` of this script: the floors, the rooms, the floor
 -- components and the objects. The solver and the rules read the places from the same rows. The tables here hold what the
--- director follows, and the saved views and appearances.
+-- director follows, and the saved views and styles.
 
 -- A thing to which the director moves the camera by itself: a person or a device that enters a room or arrives at the house,
 -- or an entity at which something happens, such as a ring of a doorbell, an open door or a flood alarm. All of them are in
@@ -4262,13 +4288,14 @@ CREATE TABLE viewer_view (
     -- ---- the camera
     -- 'orthographic': parallel lines stay parallel, as on a technical drawing. 'perspective': far things are smaller.
     projection              TEXT NOT NULL CONSTRAINT viewer_view_projection_words CHECK (projection IN ('orthographic', 'perspective')),
-    -- The direction in which the camera looks, as seen from above. At 0, the house's y goes down the screen.
+    -- The direction in which the camera looks, as seen from above. At 0, the y goes down the screen. A view of one floor
+    -- counts it from that floor, and a view of every floor counts it from the house.
     camera_rotation_degrees REAL NOT NULL,
     -- How steeply the camera looks down: at 90 it looks straight down, and at 0 it looks from the side.
     camera_tilt_degrees     REAL NOT NULL CONSTRAINT viewer_view_camera_tilt_degrees_limit CHECK (camera_tilt_degrees BETWEEN 0 AND 90),
-    -- The point in the house at which the camera looks: its x, its y and its z. It is in the middle of the picture. NULL in
-    -- the x, the y, the z and the length below: the viewer fits all that the view shows into the picture. So the view stays
-    -- right when the house gets another room.
+    -- The point at which the camera looks: its x, its y and its z, in the same coordinates as the direction. So a view of
+    -- one floor moves with that floor. It is in the middle of the picture. NULL in the x, the y, the z and the length below:
+    -- the viewer fits all that the view shows into the picture. So the view stays right when the house gets another room.
     camera_target_x_m       REAL,
     -- Its y.
     camera_target_y_m       REAL,
@@ -4299,70 +4326,70 @@ CREATE TABLE viewer_view (
 -- The house has one view of its own.
 CREATE UNIQUE INDEX viewer_view_of_house ON viewer_view ((name IS NULL)) WHERE name IS NULL;
 
--- The appearance of the viewer: what it draws, and how. The row with no name is the appearance that the house has. Every
--- other row is an appearance that a person saved under a name. When a person chooses a saved one for the house, the engine
--- copies its values into the row with no name, so a later change there does not change the saved one. When there is no row
--- with no name, the viewer has the client's default appearance.
+-- The style of the viewer: what it draws, and how. The row with no name is the style that the house has. Every other row is
+-- a style that a person saved under a name. When a person chooses a saved one for the house, the engine copies its values
+-- into the row with no name, so a later change there does not change the saved one. When there is no row with no name, the
+-- viewer has the client's default style.
 --
--- Each screen shows the appearance of the house. Its browser can remember a saved appearance for that one screen in its
--- place, and another one for the time after sunset.
+-- Each screen shows the style of the house. Its browser can remember a saved style for that one screen in its place, and
+-- another one for the time after sunset.
 --
--- The layers that the viewer shows with this appearance are in `viewer_appearance_layer`. The columns here say how the
--- viewer draws. They keep their values while their layer does not show.
-CREATE TABLE viewer_appearance (
+-- The layers that the viewer shows with this style are in `viewer_style_layer`. The columns here say how the viewer draws.
+-- They keep their values while their layer does not show.
+CREATE TABLE viewer_style (
     -- The key of the row.
     id                          INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The name that the person gave the appearance. NULL: the appearance of the house.
-    name                        TEXT CONSTRAINT viewer_appearance_name_limit CHECK (length(name) >= 1),
-    -- The position of a saved appearance in the list. NULL: the appearance of the house.
-    list_position               INTEGER CONSTRAINT viewer_appearance_list_position_limit CHECK (list_position >= 0),
+    -- The name that the person gave the style. NULL: the style of the house.
+    name                        TEXT CONSTRAINT viewer_style_name_limit CHECK (length(name) >= 1),
+    -- The position of a saved style in the list. NULL: the style of the house.
+    list_position               INTEGER CONSTRAINT viewer_style_list_position_limit CHECK (list_position >= 0),
     -- ---- the theme and the sun
     -- The theme, by the client's word: `plain` for the colors of the rooms alone, `studio` for a stage with soft shadows, or
     -- another one. The client draws a theme that it does not know as `plain`, so the list is open.
-    theme                       TEXT NOT NULL CONSTRAINT viewer_appearance_theme_form CHECK (theme GLOB '[a-z]*' AND theme NOT GLOB '*[^a-z0-9_]*'),
+    theme                       TEXT NOT NULL CONSTRAINT viewer_style_theme_form CHECK (theme GLOB '[a-z]*' AND theme NOT GLOB '*[^a-z0-9_]*'),
     -- 1: the viewer draws deeper shadows and softer bright areas.
     strong_contrast             INTEGER NOT NULL CHECK (strong_contrast IN (0, 1)),
     -- The fixed height of the sun above the horizon, in the south. NULL: the sun of the viewer follows the real one.
-    fixed_sun_elevation_degrees REAL CONSTRAINT viewer_appearance_fixed_sun_elevation_degrees_limit CHECK (fixed_sun_elevation_degrees BETWEEN 0 AND 90),
+    fixed_sun_elevation_degrees REAL CONSTRAINT viewer_style_fixed_sun_elevation_degrees_limit CHECK (fixed_sun_elevation_degrees BETWEEN 0 AND 90),
     -- ---- how the viewer draws its layers
     -- How dense the rain and the snow of the layer 'weather' are. 1 is the usual density.
-    weather_density             REAL NOT NULL CONSTRAINT viewer_appearance_weather_density_limit CHECK (weather_density BETWEEN 0.5 AND 1.5),
+    weather_density             REAL NOT NULL CONSTRAINT viewer_style_weather_density_limit CHECK (weather_density BETWEEN 0.5 AND 1.5),
     -- 1: the viewer draws each light in the color that the light has now. 0: in amber.
     light_colors_enabled        INTEGER NOT NULL CHECK (light_colors_enabled IN (0, 1)),
     -- 1: the client draws no light larger than its room.
     lights_fitted_to_room       INTEGER NOT NULL CHECK (lights_fitted_to_room IN (0, 1)),
     -- ---- the layer 'glow': the glow of a light into its room
-    -- The style of the glow, by the client's word, such as `glow`, `halo` or `honeycomb`. The client draws a style that it
+    -- The shape of the glow, by the client's word, such as `glow`, `halo` or `honeycomb`. The client draws a shape that it
     -- does not know as `glow`, so the list is open.
-    glow_style                  TEXT NOT NULL CONSTRAINT viewer_appearance_glow_style_form CHECK (glow_style GLOB '[a-z]*' AND glow_style NOT GLOB '*[^a-z0-9_]*'),
+    glow_shape                  TEXT NOT NULL CONSTRAINT viewer_style_glow_shape_form CHECK (glow_shape GLOB '[a-z]*' AND glow_shape NOT GLOB '*[^a-z0-9_]*'),
     -- How far the glow reaches from the light to the shape of its room. At 1 it has that shape.
-    glow_reach_fraction         REAL NOT NULL CONSTRAINT viewer_appearance_glow_reach_fraction_limit CHECK (glow_reach_fraction BETWEEN 0 AND 1),
+    glow_reach_fraction         REAL NOT NULL CONSTRAINT viewer_style_glow_reach_fraction_limit CHECK (glow_reach_fraction BETWEEN 0 AND 1),
     -- How smooth the edge of the glow is, from -1 for sharp points to 1 for a round line. At 0 the edge is straight.
-    glow_edge_smoothness        REAL NOT NULL CONSTRAINT viewer_appearance_glow_edge_smoothness_limit CHECK (glow_edge_smoothness BETWEEN -1 AND 1),
+    glow_edge_smoothness        REAL NOT NULL CONSTRAINT viewer_style_glow_edge_smoothness_limit CHECK (glow_edge_smoothness BETWEEN -1 AND 1),
     -- How faint the glow is. At 1 a person almost does not see it.
-    glow_faintness_fraction     REAL NOT NULL CONSTRAINT viewer_appearance_glow_faintness_fraction_limit CHECK (glow_faintness_fraction BETWEEN 0 AND 1),
+    glow_faintness_fraction     REAL NOT NULL CONSTRAINT viewer_style_glow_faintness_fraction_limit CHECK (glow_faintness_fraction BETWEEN 0 AND 1),
     -- ---- the view
-    -- The view that the screen in front of the person takes too. NULL: the appearance moves no camera.
+    -- The view that the screen in front of the person takes too. NULL: the style moves no camera.
     viewer_view_id              INTEGER REFERENCES viewer_view (id) ON DELETE SET NULL,
     created_ms                  INTEGER NOT NULL,
     created_by                  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                  INTEGER NOT NULL,
     updated_by                  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A saved appearance has a name and a position in the list.
-    CONSTRAINT viewer_appearance_saved_complete CHECK ((name IS NULL) = (list_position IS NULL)),
-    -- Only a saved appearance takes a view with it. The house has a view of its own.
-    CONSTRAINT viewer_appearance_view_needs_name CHECK (viewer_view_id IS NULL OR name IS NOT NULL)
+    -- A saved style has a name and a position in the list.
+    CONSTRAINT viewer_style_saved_complete CHECK ((name IS NULL) = (list_position IS NULL)),
+    -- Only a saved style takes a view with it. The house has a view of its own.
+    CONSTRAINT viewer_style_view_needs_name CHECK (viewer_view_id IS NULL OR name IS NOT NULL)
 ) STRICT;
--- The house has one appearance of its own.
-CREATE UNIQUE INDEX viewer_appearance_of_house ON viewer_appearance ((name IS NULL)) WHERE name IS NULL;
+-- The house has one style of its own.
+CREATE UNIQUE INDEX viewer_style_of_house ON viewer_style ((name IS NULL)) WHERE name IS NULL;
 
--- A layer that the viewer shows with an appearance. A layer with no row does not show. Each layer works at every position of
--- the camera. A person can turn a layer on or off on one screen, and the browser of that screen remembers it. An alarm is
--- not a layer: the viewer always shows it. This is a table and not one mark for each layer, because a later version adds
--- layers, and a new layer then needs only a word.
-CREATE TABLE viewer_appearance_layer (
-    -- The appearance.
-    viewer_appearance_id INTEGER NOT NULL REFERENCES viewer_appearance (id) ON DELETE CASCADE,
+-- A layer that the viewer shows with a style. A layer with no row does not show. Each layer works at every position of the
+-- camera. A person can turn a layer on or off on one screen, and the browser of that screen remembers it. An alarm is not a
+-- layer: the viewer always shows it. This is a table and not one mark for each layer, because a later version adds layers,
+-- and a new layer then needs only a word.
+CREATE TABLE viewer_style_layer (
+    -- The style.
+    viewer_style_id INTEGER NOT NULL REFERENCES viewer_style (id) ON DELETE CASCADE,
     -- The layer. What the house is:
     --   'floorplans': the images of the floorplans. 'furniture': the objects that represent nothing, such as a table,
     --   without the stairs.
@@ -4386,21 +4413,21 @@ CREATE TABLE viewer_appearance_layer (
     --     devices hear the Wi-Fi.
     -- What waits for an answer:
     --   'suggestions': what a file or an AI proposes for the house, such as the furniture of a room scan.
-    layer                TEXT NOT NULL CONSTRAINT viewer_appearance_layer_layer_words CHECK (layer IN ('floorplans', 'furniture', 'built_walls', 'outdoor_rooms',
+    layer           TEXT NOT NULL CONSTRAINT viewer_style_layer_layer_words CHECK (layer IN ('floorplans', 'furniture', 'built_walls', 'outdoor_rooms',
                              'room_outlines', 'room_names', 'doors', 'windows', 'railings', 'stairs',
                              'people', 'devices', 'away_devices', 'trails', 'scanners', 'lights', 'strips', 'unplaced_lights',
                              'fans', 'locks', 'motion_sensors', 'readings',
                              'marker_codes', 'shades', 'music', 'thermostats', 'power', 'glow', 'brightness_lines', 'weather', 'open_warnings', 'air_colors',
                              'signal_strength', 'signal_difference', 'wifi_signal_strength', 'suggestions')),
-    created_ms           INTEGER NOT NULL,
-    created_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- An appearance has each layer once.
-    PRIMARY KEY (viewer_appearance_id, layer)
+    created_ms      INTEGER NOT NULL,
+    created_by      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms      INTEGER NOT NULL,
+    updated_by      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A style has each layer once.
+    PRIMARY KEY (viewer_style_id, layer)
 ) STRICT, WITHOUT ROWID;
 
--- ================================================= 16. The settings, and what the client keeps for the house
+-- ================================================= 15. The settings, and what the client keeps for the house
 
 -- A setting with one value: a number, a text or a mark. It is a choice of a person for the whole house. What the engine
 -- learns or computes is not a setting, and the part that it belongs to has a table for it.
@@ -4476,7 +4503,7 @@ CREATE TABLE client_locate_device (
     FOREIGN KEY (used_by, author_type) REFERENCES author (id, author_type) ON DELETE RESTRICT
 ) STRICT;
 
--- ====================================================================== 17. The vacuums
+-- ====================================================================== 16. The vacuums
 --
 -- A vacuum knows its place on its own map, and a tag on the vacuum sends a Bluetooth signal. So each standstill gives a
 -- known place with a measured signal. The Beacon program compares that place with the solver's answer for the tag.
@@ -4670,19 +4697,19 @@ CREATE TABLE vacuum_map (
 -- A vacuum has one map with one id.
 CREATE UNIQUE INDEX vacuum_map_manufacturer_map ON vacuum_map (vacuum_id, manufacturer_map_id) WHERE retired_ms IS NULL AND manufacturer_map_id IS NOT NULL;
 
--- The placement of a vacuum's map in the house. The vacuum's laser measures real lengths, so the map needs no scale, and the
--- placement has only four numbers. To get the place of a point on the map, the engine rotates it around the map's origin by
--- `placed_rotation_degrees`, and then adds the other three numbers. So a point of the flat map gets a place in three
--- dimensions. The tag is 0.1m higher than that, which is the usual height of a tag on a vacuum. No person types this height,
--- so the engine's code has the number.
+-- The placement of a vacuum's map on a floor, with which it moves. The vacuum's laser measures real lengths, so the map
+-- needs no scale, and the placement has only four numbers. To get the place of a point on the map, the engine rotates it
+-- around the map's origin by `placed_rotation_degrees`, and then adds the other three numbers. So a point of the flat map
+-- gets a place in three dimensions. The tag is 0.1m higher than that, which is the usual height of a tag on a vacuum. No
+-- person types this height, so the engine's code has the number.
 --
 -- What the vacuum measured stays on the map: its tracks, its standstills with their calibration points, its Wi-Fi signal
--- strengths and the survey spots. The engine computes their places in the house from the placement. So a new line-up updates
+-- strengths and the survey spots. The engine computes their places on the floor from the placement. So a new line-up updates
 -- only one row, and it also corrects the earlier outings and the calibration. When a map has no row here, nothing on it has
 -- a place in the house, and the engine does not use it. When a vacuum draws a new map, the engine creates a new row of
 -- `vacuum_map`, and the old map keeps its last placement. The history of the configuration holds the earlier placements.
 --
--- An old calibration point of a vacuum that names no standstill has its own place in the house. At a new line-up, the engine
+-- An old calibration point of a vacuum that names no standstill has its own place on the floor. At a new line-up, the engine
 -- moves it by the difference between the two placements. No table holds the part of the floor that a vacuum reached. The
 -- engine computes it in the background, at its start and after a new line-up, and keeps it in memory.
 CREATE TABLE vacuum_map_placement (
@@ -4690,14 +4717,14 @@ CREATE TABLE vacuum_map_placement (
     vacuum_map_id           INTEGER PRIMARY KEY REFERENCES vacuum_map (id) ON DELETE RESTRICT,
     -- The floor that the map shows.
     floor_id                INTEGER NOT NULL REFERENCES floor (id) ON DELETE RESTRICT,
-    -- ---- the placement of the map in the house
+    -- ---- the placement of the map on the floor
     -- The x of the map's origin.
     placed_origin_x_m       REAL NOT NULL,
     -- The y of the map's origin.
     placed_origin_y_m       REAL NOT NULL,
-    -- The z of the surface on which the vacuum drives: the bottom of its floor, or of a room whose floor is higher or lower
-    -- than it. A vacuum takes no steps, so a map has one.
-    placed_origin_z_m       REAL NOT NULL CONSTRAINT vacuum_map_placement_placed_origin_z_m_limit CHECK (placed_origin_z_m BETWEEN -50 AND 500),
+    -- The z of the surface on which the vacuum drives: 0 at the surface of the floor, or the bottom of a room that is higher
+    -- or lower. A vacuum takes no steps, so a map has one.
+    placed_origin_z_m       REAL NOT NULL CONSTRAINT vacuum_map_placement_placed_origin_z_m_limit CHECK (placed_origin_z_m BETWEEN -50 AND 100),
     -- The rotation of the map.
     placed_rotation_degrees REAL NOT NULL,
     -- How the map was lined up. 'user': a person did it, also by a move of the map's floorplan, or checked the line-up and
@@ -5260,8 +5287,8 @@ CREATE TABLE vacuum_room_offset (
     -- 'waiting': too few standstills, cells or cleans. 'disagree': the cells disagree. 'close': the answer is
     -- close already. 'ready': the solver moves each answer in the room by the two offset columns.
     offset_state                TEXT NOT NULL CONSTRAINT vacuum_room_offset_offset_state_words CHECK (offset_state IN ('waiting', 'disagree', 'close', 'ready')),
-    -- The x of the offset that the solver adds to each answer in the room. An offset has no z, because a vacuum never
-    -- measures at two heights. NULL: the state is not 'ready'.
+    -- The x of the offset that the solver adds to each answer in the room, in the coordinates of the room's floor. An offset
+    -- has no z, because a vacuum never measures at two heights. NULL: the state is not 'ready'.
     offset_x_m                  REAL,
     -- The y of that offset.
     offset_y_m                  REAL,
@@ -5289,7 +5316,7 @@ CREATE TABLE vacuum_room_offset (
     CONSTRAINT vacuum_room_offset_limited_needs_offset CHECK (offset_limited = 0 OR offset_state = 'ready')
 ) STRICT, WITHOUT ROWID;
 
--- ====================================================================== 18. The upgrade from the pre-engine version
+-- ====================================================================== 17. The upgrade from the pre-engine version
 -- The pre-engine version of PadSpan HA kept its data in Home Assistant's store files. When a home installs this version over
 -- it, the upgrade reads those files once and creates the rows of this database. The tables of this part are only for that
 -- upgrade, and a later version of the schema drops them.

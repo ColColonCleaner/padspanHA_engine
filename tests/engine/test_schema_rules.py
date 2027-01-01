@@ -20,7 +20,7 @@ DIGEST = "0" * 64                   # a sha256
 PLAN = ("INSERT INTO floorplan (id, name, floor_id, floorplan_image_id, floorplan_type, placed_origin_x_m, placed_origin_y_m, placed_width_m, placed_depth_m,"
         " placed_rotation_degrees, placed_shear_degrees) VALUES ")
 BASE = [
-    "INSERT INTO floor (id, name, level, bottom_z_m, top_z_m) VALUES (1, 'Ground', 0, 0, 2.8), (2, 'Upstairs', 1, 2.8, 5.6)",
+    "INSERT INTO floor (id, name, level, placed_z_m, height_m) VALUES (1, 'Ground', 0, 0, 2.8), (2, 'Upstairs', 1, 2.8, 2.8)",
     "INSERT INTO floorplan_image (id, width_pixels, height_pixels) VALUES (1, 1000, 800), (2, 1000, 800)",
     PLAN + "(1, 'Floorplan', 1, 1, 'scale_drawing', 0, 0, 10, 8, 0, 0), (2, 'Scan', 1, 2, 'scan', 0, 0, 10, 8, 0, 0)",
     "INSERT INTO room (id, floor_id, name) VALUES (1, 1, 'Kitchen'), (2, 1, 'Hall')",
@@ -28,7 +28,7 @@ BASE = [
     "UPDATE device SET guest_tag = 1 WHERE id = 1",
     f"INSERT INTO identifier_address (id, address, first_heard_ms, last_heard_ms) VALUES (1, '5A:5A:5A:00:00:11', {T}, {T}), (2, '5A:5A:5A:00:00:12', {T}, {T})",
     "INSERT INTO scanner (id, feed_type, feed_source_id) VALUES (1, 'espresense', 'made-up-1'), (2, 'espresense', 'made-up-2')",
-    "INSERT INTO house_object (id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m, form_type, width_m, depth_m) VALUES (1, 1, 1, 1, 0, 'sofa', 2, 1)",
+    "INSERT INTO house_object (id, floor_id, placed_x_m, placed_y_m, placed_z_m, form_type, width_m, depth_m) VALUES (1, 1, 1, 1, 0, 'sofa', 2, 1)",
     "INSERT INTO entity (id, home_assistant_entity_id) VALUES (1, 'media_player.made_up'), (2, 'light.made_up'), (3, 'scene.made_up'), (4, 'lock.made_up'), (5, 'person.made_up')",
     "INSERT INTO person (id, entity_id) VALUES (1, 5)",
     "INSERT INTO floor_component (id, floor_id, name, floor_component_type, attenuation_db, bottom_z_m, top_z_m) VALUES (1, 1, 'Wall', 'built_wall', 4, NULL, NULL), (2, 1, 'Door', 'door', NULL, NULL, 2.1), (3, 1, 'Window', 'window', NULL, 0.9, 2.1)",
@@ -62,7 +62,7 @@ BASE = [
     "INSERT INTO light_wled (id, mac_address, wled_sync_controls) VALUES (1, '5A:5A:5A:00:00:21', 1)",
     "INSERT INTO viewer_view (id, name, list_position, projection, camera_target_x_m, camera_target_y_m, camera_target_z_m, camera_rotation_degrees, camera_tilt_degrees, visible_length_m, floor_gap_m,"
     " floor_shift_m) VALUES (1, 'Made-up view', 0, 'perspective', 1, 2, 0, 45, 35, 12, 0, 0)",
-    "INSERT INTO viewer_appearance (id, name, list_position, theme, strong_contrast, weather_density, light_colors_enabled, lights_fitted_to_room, glow_style, glow_reach_fraction, glow_edge_smoothness, glow_faintness_fraction)"
+    "INSERT INTO viewer_style (id, name, list_position, theme, strong_contrast, weather_density, light_colors_enabled, lights_fitted_to_room, glow_shape, glow_reach_fraction, glow_edge_smoothness, glow_faintness_fraction)"
     " VALUES (1, 'Made-up appearance', 0, 'studio', 0, 1, 1, 0, 'halo', 0.5, -0.2, 0)",
     "INSERT INTO house_scene (id, name, list_position) VALUES (1, 'Made-up scene', 0)",
     "INSERT INTO house_scene_light (house_scene_id, entity_id, is_on, brightness_fraction, color_mode) VALUES (1, 2, 1, 0.5, 'brightness')",
@@ -103,7 +103,7 @@ MEASURE = ("INSERT INTO floorplan_known_length (floorplan_id, known_length_numbe
            " second_point_x_fraction, second_point_y_fraction, length_m) VALUES ")
 REAL = "UPDATE floorplan SET placement_is_provisional = 0 WHERE id = 1"
 NAMES = ("author", "floorplan", "floor_component", "device", "subzone", "house_object", "guest_stay", "vacuum",
-         "vacuum_preset", "light_group", "light_day_curve", "viewer_appearance", "viewer_view", "furniture_model")
+         "vacuum_preset", "light_group", "light_day_curve", "viewer_style", "viewer_view", "furniture_model")
 
 # (the rule's or the trigger's name, the statements)
 CASES = [
@@ -138,7 +138,8 @@ CASES = [
     # The house.
     ("room_outline_needs_floor", "UPDATE room SET floor_id = NULL, outline_creation_method = 'drawn', outline_shape = 'polygon' WHERE id = 2"),
     ("room_outline_creation_method_words", "UPDATE room SET outline_creation_method = 'reconcile', outline_shape = 'polygon' WHERE id = 1"),
-    ("floor_top_above_bottom", "UPDATE floor SET top_z_m = bottom_z_m WHERE id = 1"),
+    ("floor_height_m_limit", "UPDATE floor SET height_m = 0 WHERE id = 1"),
+    ("floor_placed_z_m_limit", "UPDATE floor SET placed_z_m = 501 WHERE id = 1"),
     ("room_z_needs_floor", "UPDATE room SET floor_id = NULL, top_z_m = 3 WHERE id = 2"),
     ("room_top_above_bottom", "UPDATE room SET bottom_z_m = 0.3, top_z_m = 0.3 WHERE id = 1"),
     ("room_outline_complete", "UPDATE room SET outline_shape = 'circle' WHERE id = 1"),
@@ -294,9 +295,9 @@ CASES = [
     ("identifier_advertised_identity_device_insert_needs_proof", "INSERT INTO identifier_advertised_identity_device (identifier_advertised_identity_id, device_id) VALUES (1, 2)"),
     ("identifier_identity_resolving_key_tie_needs_device", KEY + "home_assistant_device_tied_ms) VALUES ('" + "0" * 32 + "', 1, 'Phone', 1)"),
     # The scanners, and the places and the signal strengths.
-    *[("house_object_placed_z_m_limit", f"UPDATE house_object SET placed_z_m = {v} WHERE id = 1") for v in (-101, 601)],
+    *[("house_object_placed_z_m_limit", f"UPDATE house_object SET placed_z_m = {v} WHERE id = 1") for v in (-51, 101)],
     *[("house_object_place_complete", f"INSERT INTO house_object (scanner_id, {names}) VALUES (1, {values})") for names, values in (
-        ("placed_x_m", "1"), ("placed_floor_id", "1"), ("placed_x_m, placed_y_m", "1, 1"), ("placed_floor_id, placed_x_m, placed_y_m", "1, 1, 1"))],
+        ("placed_x_m", "1"), ("floor_id", "1"), ("placed_x_m, placed_y_m", "1, 1"), ("floor_id, placed_x_m, placed_y_m", "1, 1, 1"))],
     *[("house_object_provisional_needs_place", f"INSERT INTO house_object (scanner_id, {mark}) VALUES (1, 1)") for mark in ("placed_x_y_is_provisional", "placed_z_is_provisional")],
     ("house_object_attached_needs_place", "UPDATE house_object SET attached_to = 1 WHERE id = 1"),
     ("house_object_attached_needs_place", "INSERT INTO house_object (entity_id, attached_to) VALUES (2, 1)"),
@@ -441,15 +442,15 @@ CASES = [
      "INSERT INTO viewer_director_subject_room (viewer_director_subject_id, trigger_event, room_id) VALUES (1, 'arrival', 1)"),
     ("viewer_director_subject_trigger_event_words", "INSERT INTO viewer_director_subject (list_position, person_id, trigger_event) VALUES (0, 1, 'departure')"),
     *[("client_notice_notice_id_form", f"INSERT INTO client_notice (notice_id, dismissed) VALUES ('{v}', 1)") for v in ("", "Guest tags")],
-    ("viewer_appearance_layer_layer_words", "INSERT INTO viewer_appearance_layer (viewer_appearance_id, layer) VALUES (1, 'alarms')"),
-    ("viewer_appearance_saved_complete", "UPDATE viewer_appearance SET name = NULL"),
-    ("viewer_appearance_view_needs_name", "UPDATE viewer_appearance SET name = NULL, list_position = NULL, viewer_view_id = 1"),
-    ("viewer_appearance_weather_density_limit", "UPDATE viewer_appearance SET weather_density = 2"),
-    ("viewer_appearance_fixed_sun_elevation_degrees_limit", "UPDATE viewer_appearance SET fixed_sun_elevation_degrees = 91"),
+    ("viewer_style_layer_layer_words", "INSERT INTO viewer_style_layer (viewer_style_id, layer) VALUES (1, 'alarms')"),
+    ("viewer_style_saved_complete", "UPDATE viewer_style SET name = NULL"),
+    ("viewer_style_view_needs_name", "UPDATE viewer_style SET name = NULL, list_position = NULL, viewer_view_id = 1"),
+    ("viewer_style_weather_density_limit", "UPDATE viewer_style SET weather_density = 2"),
+    ("viewer_style_fixed_sun_elevation_degrees_limit", "UPDATE viewer_style SET fixed_sun_elevation_degrees = 91"),
     ("viewer_view_saved_complete", "UPDATE viewer_view SET name = NULL"),
     ("viewer_view_list_position_limit", "UPDATE viewer_view SET list_position = -1"),
     *[("viewer_view_target_complete", f"UPDATE viewer_view SET {column} = NULL") for column in ("camera_target_x_m", "camera_target_y_m", "camera_target_z_m", "visible_length_m")],
-    ("viewer_appearance_list_position_limit", "UPDATE viewer_appearance SET list_position = -1"),
+    ("viewer_style_list_position_limit", "UPDATE viewer_style SET list_position = -1"),
     ("client_notice_states_something", "INSERT INTO client_notice (notice_id) VALUES ('guest_tags')"),
     ("client_notice_put_off_complete", "INSERT INTO client_notice (notice_id, put_off_count) VALUES ('floorplan_helper', 1)"),
     ("client_notice_put_off_complete", "INSERT INTO client_notice (notice_id, dismissed, put_off_until_ms) VALUES ('floorplan_helper', 1, 5)"),

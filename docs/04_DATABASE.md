@@ -86,7 +86,7 @@ The other words:
 | **scene** | The states of lights and fans that a person saved under one name |
 | **preset** | The rooms for a vacuum to clean, which a person saved under one name |
 | **view** | From where the viewer shows the house: the place of its camera, and the floors |
-| **appearance** | What the viewer draws and how: the theme, the light, and which things it shows |
+| **style** | What the viewer draws and how: the theme, the light, and which things it shows |
 | **strip** | An object that is a line of lights: a strip of LEDs or a string of bulbs |
 | **object** | A thing that stands, hangs or lies in the house: furniture, stairs, a lamp, a sensor, a scanner or a beacon. It can represent an entity, a device or a scanner |
 | **piece** | A piece of furniture in the file of a room scan |
@@ -145,25 +145,32 @@ The names follow these rules:
 
 ## 4.3 Places
 
-**The house is three-dimensional, and so is each place in it.** The house has one coordinate system in meters, with an x, a y and a z that points up. The z is 0 at the surface of the ground floor, unless a person gave that floor another z. The database stores the place of each thing once. The solver, the calibration, the rules and the viewer all read that place.
+**The house is three-dimensional, and so is each place in it.** The house has one coordinate system in meters, with an x, a y and a z that points up. Each floor has a place in it: the x, the y and the z of the floor's origin, and a rotation.
 
-Three kinds of place are not stored in the house's coordinates, but in coordinates of their own. The engine computes the place in the house from them:
+**Everything on a floor is tied to that floor.** A room, a wall, a door, an object, a subzone, a floorplan, the map of a vacuum, a calibration point and a recorded location each have their place in the coordinates of their floor, where the z is 0 at the floor's surface. So when a person lines up two floors or corrects the height of a floor, the engine updates one row, and everything on the floor moves with it. The history then has one change, and an undo updates one row too.
+
+**Each thing still has one place, in three dimensions.** The database stores it once. One engine function adds the place of the floor, and the solver, the calibration, the rules and the viewer all read the result. The engine keeps these results in memory and computes them again only after a change.
+
+Three kinds of place are in other coordinates. The engine computes the place on the floor from them:
 
 - **A place on an image** is stored as a fraction of the image's width and height. These are the two ends of a known length, the places in an imported file, and the places that an AI proposed.
 - **A place that a vacuum measured** is stored on the vacuum's own map, in meters from the map's origin ([3.9.5 The map of a vacuum](./03_ENGINE.md#3.9.5%20The%20map%20of%20a%20vacuum)). A calibration point of a vacuum takes its place from there too, through its standstill.
 - **A point of a strip** is stored in meters from the place of its object. So a move or a rotation of the strip updates one row.
 
-These rules hold for the places in the house:
+These rules hold for all places:
 
 - **The place of a thing decides which floorplans show it,** and no column links a thing to a floorplan. A floorplan shows each thing on its floor whose place is inside the part of the image that shows. So a person can drag a thing to another floorplan or to another floor, and the engine updates only its place and its floor.
-- **When a person changes the place, the size, the rotation or the shear of a floorplan, they choose what moves:** only the image, or the image with the things on it. The screen lists the things. The engine then updates each of these places in the same transaction, so that each thing stays at the same point of the image. The rotation of the things changes too, and when the image is mirrored, the hinges of a door change sides. When a thing is also on another measured floorplan, the engine does not move it unless the person selects it, because its place fits the other floorplan.
+- **When a person lines up a floorplan with one of another floor, the whole floor moves.** That is how two floors get the right place to each other. `floor.line_up_is_provisional` says that nobody did it yet.
+- **When a person changes the place, the size, the rotation or the shear of a floorplan on its floor, they choose what moves:** only the image, or the image with the things on it. The screen lists the things. The engine then updates each of these places in the same transaction, so that each thing stays at the same point of the image. The rotation of the things changes too, and when the image is mirrored, the hinges of a door change sides. When a thing is also on another measured floorplan, the engine does not move it unless the person selects it, because its place fits the other floorplan.
 - **A place is in meters and not a fraction of an image,** for three reasons. A thing can be in the house without any floorplan. Several floorplans can show the same room. And the solver compares places from all floorplans. So the engine computes the places once when a floorplan moves, and not at each read.
-- **A cut or a turn of an image updates one row.** The placement of a floorplan is the one of its whole image, and four fractions say which part of the image shows. So a cut moves no place on the image, and a turn is a new rotation in the house.
+- **A cut or a turn of an image updates one row.** The placement of a floorplan is the one of its whole image, and four fractions say which part of the image shows. So a cut moves no place on the image, and a turn is a new rotation on the floor.
 - **A share of a whole is a fraction from 0 to 1,** such as the confidence in a room or a brightness. No column holds a percentage.
 - **The engine does not round.** It stores and computes each value in full precision, and only a screen rounds. A computation uses a whole number only where its method needs one, such as the column of a cell in a grid. SQLite stores a number with a fraction in 8 bytes, so a rounded number would need the same space ([Datatypes in SQLite](https://www.sqlite.org/datatype3.html)).
 - **A floorplan that nobody measured has a provisional placement.** When only such floorplans show a thing, its x and its y are a guess. The same holds for a thing that no floorplan shows, when its floor has only such floorplans. On a floor with no floorplan, each place counts. No solve uses it, and the engine creates no calibration point there. This is not the same as a mark such as `z_is_provisional` at a thing, which says only that one number is the usual one. When a person deletes such a floorplan, the engine deletes these places too. When a person deletes a measured floorplan, each thing keeps its place.
-- **A floor, a room, a subzone and a floor component have a bottom and a top.** When a subzone or a floor component has none of its own, it gets them from its room, and outside of a room from its floor. When a room has none of its own, it gets them from its floor. So sunken rooms, galleries and half-high walls are possible. One engine function gives these heights to every reader.
-- **No column holds a height above a floor.** A person types and reads such a height, and the engine computes the z from it. When the bottom of a floor changes, the engine moves each thing on that floor by the same difference.
+- **A room, a subzone and a floor component have a bottom and a top.** When a subzone or a floor component has none of its own, it gets them from its room, and outside of a room from its floor. When a room has none of its own, its bottom is the surface of the floor, and its top is the height of the floor. So sunken rooms, galleries and half-high walls are possible. One engine function gives these heights to every reader.
+- **The z of a thing is its height above the surface of its floor.** A person types and reads the same number. When the bottom of a room changes, such as of a sunken room, the engine moves each thing in that room by the same difference, because a thing is tied to its floor and not to a room.
+- **An object that is attached to another one has its own place on the floor.** When a person moves the shelf, the engine moves the strip below it in the same transaction. If the place of the strip counted from the shelf, the same column would have two meanings, and a delete of the shelf would leave a wrong place.
+- **A row with no floor has its place in the coordinates of the house.** That is a floorplan that nobody assigned, an old calibration point, a location for which the solver gave no floor, and a view of all floors.
 - **When nobody gave a height, the row says so.** The engine uses the usual height for that type of thing and sets a mark that ends in `_is_provisional`. So each reader gets a complete place, and a screen can ask for the real height. A size is different: a light or a tag can have a form with no size. The column is then NULL, and the client draws the usual size of that type.
 - **The floor of a thing is a fact of its own.** The z cannot give it. For example, a lamp under a gallery hangs higher than the surface of the gallery, but it belongs to the hall.
 - **A thing that stands in the house has its place once, in its object.** When an object represents a lamp, the place of the object is the place of the lamp, for the rules and in the viewer.
@@ -173,7 +180,7 @@ These rules hold for the places in the house:
 
 ![1000](./images/database.png)
 
-The picture shows version 52 of the script. Since then, the tables `floor_component` and `relay` have new names, and the WLED lights are members of the light groups. The tables in the file of a capture are not in it. [The same picture as an SVG](./images/database.svg) is sharp at any size. Each box is a table, and each line of text in it is a column. An arrow goes from a foreign key to the key that it references. For a column with a fixed list of values, the box shows the values. Below its columns, a box shows the indexes and the checks of the whole table. The four columns that say who created and updated a row, and when, share one line of text, and the picture draws no arrows for them.
+The picture shows version 52 of the script. Since then, some tables have new names, such as `floor_component`, `relay` and `viewer_style`, the WLED lights are members of the light groups, and each floor has a place in the house. The tables in the file of a capture are not in it. [The same picture as an SVG](./images/database.svg) is sharp at any size. Each box is a table, and each line of text in it is a column. An arrow goes from a foreign key to the key that it references. For a column with a fixed list of values, the box shows the values. Below its columns, a box shows the indexes and the checks of the whole table. The four columns that say who created and updated a row, and when, share one line of text, and the picture draws no arrows for them.
 
 ### 4.4.1 The house
 
@@ -190,10 +197,9 @@ The picture shows version 52 of the script. Since then, the tables `floor_compon
 | The file of a room scan or of a drawing: the ends of its walls, and what the import omitted | `floorplan_file`, `floorplan_file_wall_end`, `floorplan_file_omitted_part` |
 | What an AI read and asked | `floorplan_ai_session`, `floorplan_ai_read`, and `floorplan_ai_question` with `floorplan_ai_question_point` |
 | What a file or an AI proposes for the house | `floorplan_suggestion` with `floorplan_suggestion_point`. `floorplan_suggestion_placement` holds what only a proposed placement has |
-| Subzones | `subzone`, `subzone_corner` |
 | Scanners | `scanner` |
 | What the camera of the viewer follows by itself: a person, a device or an entity, in one list | `viewer_director_subject`, `viewer_director_subject_room` |
-| The view and the appearance of the house, and the ones that a person saved, with the layers that each appearance shows | `viewer_view`, `viewer_appearance`, `viewer_appearance_layer` |
+| The view and the style of the house, and the ones that a person saved, with the layers that each style shows | `viewer_view`, `viewer_style`, `viewer_style_layer` |
 
 - **Each thing that stands in the house is an object.** `house_object` holds the place, the type, the size and the colors of a piece of furniture, a lamp, a sensor, a scanner or a beacon. The viewer draws it from one row at each position of its camera, and the solver reads the same place.
 - **An object can represent an entity, a device or a scanner.** It then shows the state of that thing, and the thing is where its object is. So no other table has a place for them. An entity can have several objects, such as three lamps on one switch.
@@ -210,10 +216,10 @@ The picture shows version 52 of the script. Since then, the tables `floor_compon
 - **A suggestion has no effect until a person accepts it.** It is a room, a piece of furniture, stairs or another thing that a file or an AI proposes, and its row holds the person's answer. So a screen has one list and one form for all of them. When a person called a suggestion of an AI wrong, the engine keeps that row after the session ends, so that no later session proposes the same thing again.
 - **A row holds a loss only when a person typed it.** The material of a wall says the usual loss, so the two can never disagree.
 - **A wall of a room is a side of its outline, with its color, its material and its loss.** So a wall follows each change of the outline, and the viewer and the solver read the same wall. A built wall is a separate thing, for a wall that is not a side of a room.
-- **A view says from where the viewer shows the house, and an appearance says what it draws and how.** So they are two tables of the same form. In each table, the one row with no name belongs to the house, and every other row is one that a person saved under a name.
-- **Each screen starts with the view and the appearance of the house.** A browser can remember a saved view as its home view, a saved appearance for its screen, and another one for the time after sunset.
-- **Each layer that an appearance shows is a row of `viewer_appearance_layer`,** such as the furniture, the people, the shades or the signal strength. No layer belongs to only one position of the camera. A new layer needs a new word and no new column.
-- **Each choice of how the viewer draws the house is a column of `viewer_appearance`,** and no setting. So a saved appearance brings all of them back together. Two groups of choices stay settings. The quality depends on the speed of the screen's graphics chip, and the options for the picture of the signal strength belong to the tools for the calibration.
+- **A view says from where the viewer shows the house, and a style says what it draws and how.** So they are two tables of the same form. In each table, the one row with no name belongs to the house, and every other row is one that a person saved under a name.
+- **Each screen starts with the view and the style of the house.** A browser can remember a saved view as its home view, a saved style for its screen, and another one for the time after sunset.
+- **Each layer that a style shows is a row of `viewer_style_layer`,** such as the furniture, the people, the shades or the signal strength. No layer belongs to only one position of the camera. A new layer needs a new word and no new column.
+- **Each choice of how the viewer draws the house is a column of `viewer_style`,** and no setting. So a saved style brings all of them back together. Two groups of choices stay settings. The quality depends on the speed of the screen's graphics chip, and the options for the picture of the signal strength belong to the tools for the calibration.
 
 The engine never deletes a room, a floor or a scanner that the history, the calibration or another thing in the house references. It retires them. A person can delete a room, a floor or a scanner that nothing references, such as a room that the house never used. The engine then also deletes its parts and what it learned about it. That delete reads the whole history once, and it is rare.
 
@@ -236,7 +242,6 @@ The models of a furniture library are stored beside the database, because one li
 | An Identity Resolving Key, and an entity that represents a device | `identifier_identity_resolving_key`, `identifier_entity` |
 | A rule that discards or accepts advertisements before the engine stores them | `identifier_ingest_rule` |
 | A person, the person's figure in the viewer, and the device that a user carries while they use the Locate screen | `person`, `person_figure`, `client_locate_device` |
-| What happens when a device arrives or leaves | `presence_automation` |
 
 - **A report references the address, and the address references the device.** The engine can learn days later which device an address belongs to. It then updates one row, and no report.
 - **Proofs and guesses are in different tables.** `identifier_address.device_id` holds only a proof. `identifier_address_guess` holds a guess with its rule. The database refuses a guess for an address that has a proof.
@@ -369,6 +374,15 @@ The engine's code has the list of all settings, with the type, the range and the
 
 An older engine never opens a database with a newer schema, so the database never holds a value that its engine does not know.
 
+### 4.4.8 Occupancy
+
+| What it holds | Tables |
+|---|---|
+| A part of a room or of a floor, such as a desk, with the rule for when a device is in it | `subzone`, `subzone_corner` |
+| What happens when a device arrives or leaves | `presence_automation` |
+
+The occupancy of a whole room needs no table of its own. The history has each time of a device in a room, and a query over it says who is there.
+
 ## 4.5 Rules with a wide effect
 
 ### 4.5.1 SQLite never reuses an id
@@ -395,7 +409,7 @@ Each table is in one of three lists in part 1 of the script, and a test checks t
 
 | The list | Its tables | Why |
 |---|---|---|
-| Needs an act | The house, the floorplans, the notification rules, the lights, the presence automations, the scenes, the views, the appearances and the cleaning presets | A change without an open act is an error |
+| Needs an act | The house, the floorplans, the notification rules, the lights, the presence automations, the scenes, the views, the styles and the cleaning presets | A change without an open act is an error |
 | Recorded with an act | The devices, the scanners, the identifiers, the calibration points and walks, the vacuums with their outings and standstills, the rooms that are off limits for a guest, the settings, what an AI asked and proposed, and the keys from the upgrade | The engine also creates and updates these by itself, and that is not a change of the configuration |
 | Never recorded | What the engine measured or learned, the stays of guests, the files of images and models, and the Identity Resolving Keys | It is a measurement or a large file, or a person must be able to delete it permanently |
 
@@ -530,13 +544,13 @@ Each row gives the choice in the script with its reason, and the alternative.
 |---|---|---|
 | Where are the e-mail address, the notify entity and the notify action of a recipient | In the database, because a person set them up, and each one only once | In the bridge, or in each rule |
 | How is the summary of a guest's stay stored | One row for each time in a room, created when it happens. The time in each room is important, and the engine keeps the history for a shorter period than the stay | Totals at the end of the stay, which do not say when the guest was in a room |
-| How are the places of things on a floorplan stored | In meters in the house, with a z. The engine updates them when a floorplan moves | As fractions of the image. Each read would then compute the place, and a thing without a floorplan would need a second form |
+| How are the places of things on a floorplan stored | In meters on the floor, with a z. The engine updates them only when one floorplan moves on its floor or gets another scale | As fractions of the image. Each read would then compute the place, and a thing without a floorplan would need a second form |
 | Where is a wall between two rooms | As a side of each room, because its two faces are at two places and can have two colors. The solver counts it once | As one row that both rooms reference. Each long wall would then need a split where a third room starts, and a move of one room would change the other one |
-| How is the height of a thing stored | As a z in the house, like its x and its y. The solver and the viewer then read one place with no other row. When the surface of a floor moves, the engine moves the things on it | As a height above the floor. Each reader would then need the floor, its surface at that place, and a rule for a gallery or a sunken room |
+| In which coordinates is the place of a thing | In those of its floor, for the x, the y, the z and the rotation. So the thing is tied to the floor: a new line-up or a new height of the floor updates one row, and nothing can be left behind | In those of the house. A reader would need no second row. But a new line-up would update every thing on the floor, the history would have a change for each one, and the old locations would stay at the wrong place |
 | Where does the floorplan of a vacuum's map get its place | From the placement of the map, so the two cannot differ | In both rows. The engine would then have to keep them equal at each move and at each undo |
 | Which reports does the history keep | Those of known and followed devices, because no function reads the others | Every report of every address, which is about 173 million rows each day for 500 addresses |
 | How long does the engine keep the history | A setting, with a default of 7 days for the reports and 30 days for the places. The pre-engine version keeps 7 days | Another period |
-| Where are the places that a vacuum measured | On its own map, where the vacuum measured them. A new line-up then updates one row | In the house. Each new line-up would then update every one of them |
+| Where are the places that a vacuum measured | On its own map, where the vacuum measured them. A new line-up then updates one row | On the floor. Each new line-up would then update every one of them |
 | How are the settings stored | As rows with a key, because versions often add and remove settings, and a wrong setting has its default | A column for each setting |
 | Where is the last place of a device | In the newest row of the history. A second table could say something else | A table with the last location of each device, which the engine would write every 10s |
 | Where is the place that a person gave a device | In the object that represents the device, like the place of a scanner, a lamp and a piece of furniture (`house_object`). A solve never changes them, and an undo restores them | The newest row of the history, which the next solve would replace |

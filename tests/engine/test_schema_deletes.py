@@ -63,7 +63,7 @@ DELETED = {
     "guest_stay_earlier_total": "guest_stay_earlier_total_room.guest_stay_id",
     "house_object": "house_object_color.house_object_id house_object_stairs.house_object_id+form_type house_object_strip.house_object_id",
     "house_object_strip": "house_object_strip_point.house_object_id",
-    "viewer_appearance": "viewer_appearance_layer.viewer_appearance_id",
+    "viewer_style": "viewer_style_layer.viewer_style_id",
     "viewer_director_subject": "viewer_director_subject_room.viewer_director_subject_id+trigger_event",
     "vacuum": "vacuum_beacon_program.vacuum_id vacuum_error_stop.vacuum_id vacuum_preset.vacuum_id vacuum_tag_alarm.vacuum_id vacuum_wifi_signal_strength.vacuum_id",
     "vacuum_map": "vacuum_map_read.vacuum_map_id",
@@ -85,7 +85,7 @@ CLEARED = {
     "vacuum": "device.vacuum_id",
     "house_object": "floorplan_suggestion.house_object_id house_object.attached_to subzone.attached_to",
     "vacuum_preset": "vacuum_outing.vacuum_preset_id",
-    "viewer_view": "viewer_appearance.viewer_view_id",
+    "viewer_view": "viewer_style.viewer_view_id",
 }
 
 

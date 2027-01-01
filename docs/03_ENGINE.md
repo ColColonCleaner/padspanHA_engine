@@ -148,7 +148,7 @@ When the home has too few calibration points, or has no outdoor floor, the engin
 ### 3.4.6 Floors
 
 - The floors between a device and a scanner weaken the signal. Their number is the difference between the two levels. So two floors at the same height, such as the garden and the ground floor, have the same level.
-- Each place has a z, which is measured from the surface of the ground floor. A person types the height of a scanner above its floor, and the engine computes the z from it. No default height fits every house, and its error grows from floor to floor. So the screen asks for the real height.
+- Each place has a z, which is its height above the surface of its floor. A person types that number for a scanner. For a solve, the engine adds the place of the floor in the house, because a signal crosses floors. No default height fits every house, and its error grows from floor to floor. So the screen asks for the real height.
 - A solver that picks a floor and then prefers that floor makes its own error stronger. So the solver also keeps the second best floor, and it changes to that floor when the evidence for it lasts.
 
 ### 3.4.7 The answer names its reason
@@ -334,8 +334,9 @@ When a home has no floorplan, a person can ask for a starter house. It has one b
 - **The place of a thing decides which floorplans show it.** The database stores no link from a thing to a floorplan. So a person can drag a thing to another floorplan or to another floor.
 - **When a person changes the place, the size, the rotation or the shear of a floorplan, they choose what moves:** only the image, or the image with the things on it. Before the save, the screen lists the things, and it lists the calibration points separately ([4.3 Places](./04_DATABASE.md#4.3%20Places)).
 - **A cut of the image only says which part of it shows.** The image, its placement and each place on it stay as they are. So a person can take a cut back at any time.
-- **A turn of the image is a turn of the floorplan in the house.** The person chooses what moves, as for every other change of the placement.
-- **A person can replace the image.** The known lengths, the content of the old file and the suggestions belong to the old image, so the engine deletes them. The placement stays only when the new image has the same proportions and the person says that it shows the same area. Otherwise a person lines up the new image before they draw on it. The rooms and the things keep their places in the house, because a person measured them.
+- **A turn of the image is a turn of the floorplan on its floor.** The person chooses what moves, as for every other change of the placement.
+- **A line-up with a floorplan of another floor moves the whole floor.** The place and the rotation of the floor in the house change, and everything on the floor stays where it is on the floor.
+- **A person can replace the image.** The known lengths, the content of the old file and the suggestions belong to the old image, so the engine deletes them. The placement stays only when the new image has the same proportions and the person says that it shows the same area. Otherwise a person lines up the new image before they draw on it. The rooms and the things keep their places on the floor, because a person measured them.
 - **When an AI lines up an image, only the image moves.** Each thing on the image keeps its place.
 - The engine refuses a line-up that puts more than half of the floorplan's calibration points outside the image.
 
@@ -351,8 +352,8 @@ When a home has no floorplan, a person can ask for a starter house. It has one b
 
 The engine has one model for all vacuums, with the words and the units of Valetudo, the open software for robot vacuums. For each manufacturer, a driver in the bridge translates the manufacturer's data into this model ([9.5.6 Vacuums](./09_BRIDGE.md#9.5.6%20Vacuums)). A map is in cm, with its origin at the top left corner and y down. It has layers of the types `floor`, `wall` and `segment`, and points, lines and areas such as the dock or a carpet.
 
-- **A line-up gives a map its placement in the house.** The placement has four numbers: the x, the y and the z of the map's origin, and the rotation. The vacuum's laser measures real lengths, so a map needs no scale.
-- **What the vacuum recorded stays on its map.** This is its path, its standstills with their calibration points, its Wi-Fi reports and the survey spots. The engine computes their places in the house from the placement. So a new line-up updates only one row, and it also corrects the earlier outings and the calibration.
+- **A line-up gives a map its placement on a floor.** The map then moves with that floor. The placement has four numbers: the x, the y and the z of the map's origin, and the rotation. The vacuum's laser measures real lengths, so a map needs no scale.
+- **What the vacuum recorded stays on its map.** This is its path, its standstills with their calibration points, its Wi-Fi reports and the survey spots. The engine computes their places on the floor from the placement. So a new line-up updates only one row, and it also corrects the earlier outings and the calibration.
 - **The engine computes two results again after each new line-up:** the radio model, and the part of the floor that the vacuum can reach. Both are only in memory. An old calibration point from the upgrade can name no standstill. It has its own place, and the engine moves it by the difference between the two placements.
 - **When a person undoes a line-up,** the map gets its earlier placement back from the history, and the engine computes the two results again. If there is no earlier placement, the map has no place in the house, and the engine uses nothing on that map until it has one.
 - **A survey spot never moves on its map.** The scores need places that the calibration never used. If the spots were stored in the house, a better placement could move a calibration point into such a spot.

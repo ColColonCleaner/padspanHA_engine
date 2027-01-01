@@ -49,7 +49,7 @@ HARD_PHRASES = (
     (re.compile(r"(?<!there )\b(?:is|are|was|were) no (?!larger|later|longer|more|smaller)[a-z]+", re.I), "is not a"),
     (re.compile(r"\bwith no word\b", re.I), "silently"),
     (re.compile(r"\bname of then\b", re.I), "the name that it had"),
-    (re.compile(r"\b(?:(?:an?|another|its|own|same|saved|the) looks?|views and looks)\b", re.I), "appearance"),
+    (re.compile(r"\b(?:(?:an?|another|its|own|same|saved|the) looks?|views and looks)\b", re.I), "style"),
     # A word of an earlier version, and the name that Home Assistant's documentation gives the same thing.
     (re.compile(r"\breceivers?\b", re.I), "scanner"),
     (re.compile(r"\brobovacs?\b", re.I), "vacuum"),

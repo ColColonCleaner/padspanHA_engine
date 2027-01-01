@@ -15,7 +15,7 @@ from schema_db import SCHEMA, new_database
 
 # Two of each thing stand on floor 1, inside the area that floorplan 1 shows.
 HOUSE = """
-    INSERT INTO floor (id, name, level, bottom_z_m, top_z_m) VALUES (1, 'Ground', 0, 0, 2.8), (2, 'Upstairs', 1, 2.8, 5.6);
+    INSERT INTO floor (id, name, level, placed_z_m, height_m) VALUES (1, 'Ground', 0, 0, 2.8), (2, 'Upstairs', 1, 2.8, 2.8);
     INSERT INTO floorplan_image (id, width_pixels, height_pixels, image) VALUES (1, 100, 80, x'00'), (2, 100, 80, NULL);
     INSERT INTO floorplan (id, name, floor_id, floorplan_image_id, floorplan_type, placement_is_provisional, placed_origin_x_m, placed_origin_y_m, placed_width_m,
             placed_depth_m, placed_rotation_degrees, placed_shear_degrees) VALUES (1, 'One', 1, 1, 'scale_drawing', 1, 0, 0, 10, 8, 0, 0), (2, 'Two', 1, 2, 'scan', 1, 0, 0, 10, 8, 0, 0);
@@ -32,10 +32,10 @@ HOUSE = """
     INSERT INTO scanner (id, feed_type, feed_source_id) VALUES (1, 'espresense', 'r1'), (2, 'espresense', 'r2');
     INSERT INTO device (id) VALUES (1), (2);
     -- Two tables, two strips, two sensors, two scanners and a beacon.
-    INSERT INTO house_object (id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m, form_type, width_m, depth_m) VALUES (1, 1, 1, 1, 0, 'table', 1, 1), (2, 1, 5, 5, 0, 'table', 1, 1);
-    INSERT INTO house_object (id, entity_id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m, attached_to) VALUES (3, 1, 1, 0, 0, 1, NULL), (4, 2, 1, 1, 1, 1, 1), (5, 4, 1, 1, 1, 2, NULL), (6, 5, 1, 2, 2, 0.8, NULL);
-    INSERT INTO house_object (id, scanner_id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m) VALUES (7, 1, 1, 1, 1, 2.4), (8, 2, 1, 5, 5, 2.4);
-    INSERT INTO house_object (id, device_id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m) VALUES (9, 1, 1, 1, 1, 0.5);
+    INSERT INTO house_object (id, floor_id, placed_x_m, placed_y_m, placed_z_m, form_type, width_m, depth_m) VALUES (1, 1, 1, 1, 0, 'table', 1, 1), (2, 1, 5, 5, 0, 'table', 1, 1);
+    INSERT INTO house_object (id, entity_id, floor_id, placed_x_m, placed_y_m, placed_z_m, attached_to) VALUES (3, 1, 1, 0, 0, 1, NULL), (4, 2, 1, 1, 1, 1, 1), (5, 4, 1, 1, 1, 2, NULL), (6, 5, 1, 2, 2, 0.8, NULL);
+    INSERT INTO house_object (id, scanner_id, floor_id, placed_x_m, placed_y_m, placed_z_m) VALUES (7, 1, 1, 1, 1, 2.4), (8, 2, 1, 5, 5, 2.4);
+    INSERT INTO house_object (id, device_id, floor_id, placed_x_m, placed_y_m, placed_z_m) VALUES (9, 1, 1, 1, 1, 0.5);
     INSERT INTO house_object_strip (house_object_id, shine_direction) VALUES (3, 'down'), (4, 'down');
     INSERT INTO house_object_strip_point (house_object_id, line_position, object_x_m, object_y_m, object_z_m) VALUES (3, 0, 0, 0, 0), (3, 1, 1, 0, 0), (4, 0, 0, 0, 0), (4, 1, 1, 0, 0);
     INSERT INTO calibration_sender (id, device_id) VALUES (1, 1);
@@ -80,13 +80,13 @@ def test_no_row_holds_a_floorplan_beside_its_place(db) -> None:
     keepers = {table for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
                for key in db.execute(f"PRAGMA foreign_key_list({table})") if key[2] == "floorplan"}
     assert keepers == {"floorplan_ai_question", "floorplan_ai_read", "floorplan_suggestion", "floorplan_file", "floorplan_known_length", "floorplan_vacuum_map"}
-    db.execute("UPDATE house_object SET placed_floor_id = 2, placed_x_m = 7, placed_y_m = 7, placed_z_m = 3.3 WHERE device_id = 1")
-    assert row(db, "SELECT placed_floor_id, placed_x_m FROM house_object WHERE device_id = 1") == (2, 7.0)
+    db.execute("UPDATE house_object SET floor_id = 2, placed_x_m = 7, placed_y_m = 7, placed_z_m = 3.3 WHERE device_id = 1")
+    assert row(db, "SELECT floor_id, placed_x_m FROM house_object WHERE device_id = 1") == (2, 7.0)
 
 
 def test_the_places_that_can_follow_a_floorplan_are_a_whole_list(db) -> None:
     # The engine's move of a floorplan updates the places in each of these tables. A new table with a place belongs in one of the lists.
-    of_a_time = {"history_device_location", "accuracy_finding_answer"}
+    of_a_time = {"history_device_location", "accuracy_finding_answer", "floor"}
     found = set()
     for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
         columns = {column[1] for column in db.execute(f"PRAGMA table_info({table})")}
@@ -97,7 +97,7 @@ def test_the_places_that_can_follow_a_floorplan_are_a_whole_list(db) -> None:
 
 def test_a_query_gives_the_things_on_a_floorplan(db) -> None:
     # Floorplan 1 shows x from 0 to 10 and y from 0 to 8 of floor 1. Its image is not rotated.
-    inside = ("SELECT count(o.scanner_id), count(o.device_id), count(o.entity_id), count(*) FROM house_object o JOIN floorplan f ON f.floor_id = o.placed_floor_id"
+    inside = ("SELECT count(o.scanner_id), count(o.device_id), count(o.entity_id), count(*) FROM house_object o JOIN floorplan f ON f.floor_id = o.floor_id"
               " AND o.placed_x_m BETWEEN 0 AND 10 AND o.placed_y_m BETWEEN 0 AND 8 WHERE f.id = 1")
     assert row(db, inside) == (2, 1, 4, 9)
     db.execute("UPDATE house_object SET placed_x_m = 12 WHERE scanner_id = 2")
@@ -138,31 +138,63 @@ def test_each_place_in_the_house_has_three_numbers(db) -> None:
     flat = set()
     for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
         columns = {column[1] for column in db.execute(f"PRAGMA table_info({table})")}
-        assert not [c for c in columns if "above_floor" in c or "elevation_m" in c], f"{table} has a height that counts from a floor"
         for x in columns:
             if x.endswith("x_m") and not x.startswith(("map_", "before_room_offset_")) and x[:-3] + "z_m" not in columns:
                 flat.add(table)
     assert flat == FLAT
 
 
-def test_the_head_names_each_table_whose_height_follows_its_floor(db) -> None:
-    """A table with a new z fails here, until somebody decided whether a new height of its floor moves it."""
-    lists = re.search(r"-- +These tables have a z that moves with its floor:\n(.*?)-- +And these keep .*?:\n(.*?)-- +The floor of a thing", SCHEMA.read_text(encoding="utf-8"), re.S)
-    moves, stays = (set(re.findall(r"[a-z0-9_]+", names)) for names in lists.groups())
-    tables = [table for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
-    # A point of a line has the z from its object, so no move of a floor changes it.
-    with_height = {table for table in tables if any(column[1].endswith("z_m") and column[1] != "object_z_m" for column in db.execute(f"PRAGMA table_info({table})"))}
-    assert moves | stays == with_height - {"floor"}
-    assert not moves & stays
+# The column that holds a place on a floor, in each form that a table can have.
+ON_A_FLOOR = {"x_m", "placed_x_m", "placed_origin_x_m", "camera_target_x_m", "offset_x_m", "bottom_z_m"}
+# A rule of each of these tables refuses a place with no floor. `test_schema_rules.py` has the cases.
+REFUSES_A_PLACE_WITH_NO_FLOOR = {"room", "house_object", "accuracy_finding_answer"}
+
+
+def test_each_place_is_tied_to_a_floor(db) -> None:
+    """A table with a place names the floor, or belongs to a row that does. The head lists each table in which a row can have no floor."""
+    tables = [table for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()]
+    columns = {table: {column[1]: column[3] for column in db.execute(f"PRAGMA table_info({table})")} for table in tables}
+    parents = {table: {key[2] for key in db.execute(f"PRAGMA foreign_key_list({table})")} - {"author"} for table in tables}
+    with_place = {table for table in tables if ON_A_FLOOR & set(columns[table])} - {"floor"}
+    for table in with_place:
+        assert "floor_id" in columns[table] or any("floor_id" in columns[parent] for parent in parents[table]), table
+    can_lack_it = {table for table in with_place if columns[table].get("floor_id") == 0} - REFUSES_A_PLACE_WITH_NO_FLOOR
+    head = re.search(r"-- +In these tables, a row can have no floor\. .*?:\n-- +(.*?)\n", SCHEMA.read_text(encoding="utf-8"))
+    assert can_lack_it == set(head[1].split())
+
+
+def test_everything_on_a_floor_moves_with_it(db) -> None:
+    # A person lines up floor 1: one row changes, and each place in the house follows, turned around the origin of the floor.
+    db.execute(POINT)
+    places = """
+        WITH place (thing, floor_id, x, y, z) AS (
+            SELECT 'corner ' || c.id, r.floor_id, c.x_m, c.y_m, ifnull(r.bottom_z_m, 0) FROM room_corner c JOIN room r ON r.id = c.room_id
+            UNION ALL SELECT 'end ' || p.id, f.floor_id, p.x_m, p.y_m, ifnull(f.bottom_z_m, 0) FROM floor_component_point p JOIN floor_component f ON f.id = p.floor_component_id
+            UNION ALL SELECT 'zone ' || c.id, s.floor_id, c.x_m, c.y_m, ifnull(s.bottom_z_m, 0) FROM subzone_corner c JOIN subzone s ON s.id = c.subzone_id
+            UNION ALL SELECT 'object ' || id, floor_id, placed_x_m, placed_y_m, placed_z_m FROM house_object WHERE floor_id IS NOT NULL
+            UNION ALL SELECT 'plan ' || id, floor_id, placed_origin_x_m, placed_origin_y_m, 0 FROM floorplan
+            UNION ALL SELECT 'point ' || id, floor_id, x_m, y_m, z_m FROM calibration_point)
+        SELECT p.thing, f.id, f.placed_x_m + p.x * cos(radians(f.placed_rotation_degrees)) - p.y * sin(radians(f.placed_rotation_degrees)),
+               f.placed_y_m + p.x * sin(radians(f.placed_rotation_degrees)) + p.y * cos(radians(f.placed_rotation_degrees)), f.placed_z_m + p.z
+        FROM place p JOIN floor f ON f.id = p.floor_id ORDER BY p.thing"""
+    before = db.execute(places).fetchall()
+    assert {thing.split()[0] for thing, *_ in before} == {"corner", "end", "zone", "object", "plan", "point"}
+    changes = db.total_changes
+    db.execute("UPDATE floor SET placed_x_m = 2, placed_y_m = -1, placed_z_m = 0.5, placed_rotation_degrees = 90 WHERE id = 1")
+    assert db.total_changes == changes + 1
+    for (thing, floor, x, y, z), after in zip(before, db.execute(places).fetchall(), strict=True):
+        assert after[:2] == (thing, floor)
+        assert after[2:] == pytest.approx((2 - y, -1 + x, z + 0.5) if floor == 1 else (x, y, z)), thing
 
 
 def test_the_height_of_stairs_is_the_gap_between_two_floors(db) -> None:
     db.execute("UPDATE house_object SET form_type = 'stairs' WHERE id = 2")
     db.execute("INSERT INTO house_object_stairs (house_object_id, stairs_shape, to_floor_id) VALUES (2, 'straight', 2)")
-    height = "SELECT f.bottom_z_m - o.placed_z_m FROM house_object o JOIN house_object_stairs s ON s.house_object_id = o.id JOIN floor f ON f.id = s.to_floor_id"
+    height = ("SELECT upper.placed_z_m - (lower.placed_z_m + o.placed_z_m) FROM house_object o JOIN house_object_stairs s ON s.house_object_id = o.id"
+              " JOIN floor lower ON lower.id = o.floor_id JOIN floor upper ON upper.id = s.to_floor_id")
     assert row(db, height) == (2.8,)
     # A higher floor is one update, and the stairs are right after it.
-    db.execute("UPDATE floor SET bottom_z_m = 3.1 WHERE id = 2")
+    db.execute("UPDATE floor SET placed_z_m = 3.1 WHERE id = 2")
     assert row(db, height) == (3.1,)
 
 
@@ -656,7 +688,7 @@ def test_a_retired_floor_or_room_frees_the_ids_that_other_systems_gave_it(db) ->
                      "UPDATE room SET home_assistant_area_id = 'hall', espresense_room_id = 'hall' WHERE id = 2;")
     espresense = "UPDATE room SET espresense_room_id = 'hall' WHERE id = 1"
     assert refused(db, espresense) == "UNIQUE constraint failed: room.espresense_room_id"
-    floor = "INSERT INTO floor (name, level, bottom_z_m, top_z_m, home_assistant_floor_id) VALUES ('New', 2, 5.6, 8.4, 'upstairs')"
+    floor = "INSERT INTO floor (name, level, placed_z_m, height_m, home_assistant_floor_id) VALUES ('New', 2, 5.6, 2.8, 'upstairs')"
     room = "INSERT INTO room (floor_id, name, home_assistant_area_id) VALUES (1, 'New', 'hall')"
     assert refused(db, floor) == "UNIQUE constraint failed: floor.home_assistant_floor_id"
     assert refused(db, room) == "UNIQUE constraint failed: room.home_assistant_area_id"
@@ -802,7 +834,7 @@ def test_a_strip_moves_with_one_update(db) -> None:
 
 
 def test_an_entity_is_at_each_of_its_objects_and_a_scanner_at_one(db) -> None:
-    lamp = "INSERT INTO house_object (entity_id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m) VALUES (5, 1, {}, 2, 1.5)"
+    lamp = "INSERT INTO house_object (entity_id, floor_id, placed_x_m, placed_y_m, placed_z_m) VALUES (5, 1, {}, 2, 1.5)"
     db.execute(lamp.format(3))
     db.execute(lamp.format(4))
     assert db.execute("SELECT placed_x_m FROM house_object WHERE entity_id = 5 ORDER BY id").fetchall() == [(2.0,), (3.0,), (4.0,)]
@@ -820,21 +852,21 @@ def test_each_reference_to_a_room_is_in_one_list_for_a_merge(db) -> None:
 
 
 def test_the_viewer_has_one_appearance_for_the_house_and_it_has_no_name(db) -> None:
-    saved = ("INSERT INTO viewer_appearance (name, list_position, theme, strong_contrast, weather_density, light_colors_enabled, lights_fitted_to_room, glow_style, glow_reach_fraction, glow_edge_smoothness, glow_faintness_fraction)"
+    saved = ("INSERT INTO viewer_style (name, list_position, theme, strong_contrast, weather_density, light_colors_enabled, lights_fitted_to_room, glow_shape, glow_reach_fraction, glow_edge_smoothness, glow_faintness_fraction)"
              " VALUES ({}, 'studio', 0, 1, 1, 0, 'halo', 0.5, -0.2, 0)")
     db.execute(saved.format("NULL, NULL"))
     db.execute(saved.format("'Evening', 0"))
     db.execute(saved.format("'Party', 1"))
-    assert "viewer_appearance_of_house" in refused(db, saved.format("NULL, NULL"))
+    assert "viewer_style_of_house" in refused(db, saved.format("NULL, NULL"))
 
 
 def test_an_appearance_shows_the_layers_that_have_a_row(db) -> None:
-    db.execute("INSERT INTO viewer_appearance (id, name, list_position, theme, strong_contrast, weather_density, light_colors_enabled, lights_fitted_to_room, glow_style, glow_reach_fraction, glow_edge_smoothness, glow_faintness_fraction) VALUES (5, 'Evening', 0, 'plain', 0, 1, 1, 0, 'halo', 0.5, 0, 0)")
-    db.execute("INSERT INTO viewer_appearance_layer (viewer_appearance_id, layer) VALUES (5, 'people'), (5, 'glow'), (5, 'signal_strength')")
-    assert db.execute("SELECT layer FROM viewer_appearance_layer WHERE viewer_appearance_id = 5 ORDER BY 1").fetchall() == [("glow",), ("people",), ("signal_strength",)]
-    assert refused(db, "INSERT INTO viewer_appearance_layer (viewer_appearance_id, layer) VALUES (5, 'people')").startswith("UNIQUE constraint failed")
-    db.execute("DELETE FROM viewer_appearance WHERE id = 5")
-    assert row(db, "SELECT count(*) FROM viewer_appearance_layer") == (0,)
+    db.execute("INSERT INTO viewer_style (id, name, list_position, theme, strong_contrast, weather_density, light_colors_enabled, lights_fitted_to_room, glow_shape, glow_reach_fraction, glow_edge_smoothness, glow_faintness_fraction) VALUES (5, 'Evening', 0, 'plain', 0, 1, 1, 0, 'halo', 0.5, 0, 0)")
+    db.execute("INSERT INTO viewer_style_layer (viewer_style_id, layer) VALUES (5, 'people'), (5, 'glow'), (5, 'signal_strength')")
+    assert db.execute("SELECT layer FROM viewer_style_layer WHERE viewer_style_id = 5 ORDER BY 1").fetchall() == [("glow",), ("people",), ("signal_strength",)]
+    assert refused(db, "INSERT INTO viewer_style_layer (viewer_style_id, layer) VALUES (5, 'people')").startswith("UNIQUE constraint failed")
+    db.execute("DELETE FROM viewer_style WHERE id = 5")
+    assert row(db, "SELECT count(*) FROM viewer_style_layer") == (0,)
 
 
 def test_the_house_has_one_view_and_it_can_show_one_floor(db) -> None:

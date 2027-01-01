@@ -45,7 +45,7 @@ CAPTURE = SCHEMA.with_name("capture.sql")
 COMMENT_WIDTH = 125
 # The words that the verbs in the script's head replace: create, delete, reference and drop.
 OLD_WORDS = "made|gone|links?|linked|removes|removed|(?<!to )remove"      # "to remove" is in the list, where it explains two verbs
-# A shortened word, two other words for a hash, another word for an appearance, and words for which Home Assistant has a name.
+# A shortened word, two other words for a hash, another word for a style, and words for which Home Assistant has a name.
 SHORT_WORDS = "config|digest|hash|look|receiver|robovac|maker|storey"
 BRITISH = re.compile(r"(?<![a-z])(?:[a-z]*(?:colour|favour|behaviour|neighbour|honour)[a-z]*|(?:centi|milli|kilo)?metres?|centres?|centred|grey|licences?|judgement|"
                      r"catalogues?|analys(?:e|ed|es)|(?:recogn|organ|real|normal|optim|minim|maxim|summar|synchron|initial|visual|categor)is(?:e|ed|es|ing|ation)|"

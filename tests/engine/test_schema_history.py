@@ -12,7 +12,7 @@ from schema_db import new_database
 from schema_history import LAST_UPDATE, act, columns_of, lists, record, recorded_columns_of, undo, undo_to, write
 
 HOUSE = """
-    INSERT INTO floor (id, name, level, bottom_z_m, top_z_m) VALUES (1, 'Ground', 0, 0, 2.8), (2, 'Upstairs', 1, 2.8, 5.6);
+    INSERT INTO floor (id, name, level, placed_z_m, height_m) VALUES (1, 'Ground', 0, 0, 2.8), (2, 'Upstairs', 1, 2.8, 2.8);
     INSERT INTO floorplan (id, name, floor_id, placement_is_provisional, placed_origin_x_m, placed_origin_y_m, placed_width_m, placed_depth_m,
             placed_rotation_degrees, placed_shear_degrees, floorplan_image_id) VALUES (1, 'One', 1, 0, 0, 0, 10.1, 8.7, 0, 0, 1);
     INSERT INTO room (id, floor_id, name, outline_creation_method, outline_shape) VALUES (1, 1, 'Kitchen', 'drawn', 'polygon'), (2, 1, 'Hall', 'drawn', 'polygon');
@@ -21,7 +21,7 @@ HOUSE = """
     INSERT INTO device_notification_rule (device_id, notifies_on_arrival) VALUES (1, 1);
     INSERT INTO device_notification_rule_room (device_id, room_id) VALUES (1, 1), (1, 2);
     INSERT INTO scanner (id, feed_type, feed_source_id) VALUES (1, 'espresense', 'r1');
-    INSERT INTO house_object (id, scanner_id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 1, 0.1, 0.2, 2.4);
+    INSERT INTO house_object (id, scanner_id, floor_id, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 1, 0.1, 0.2, 2.4);
     INSERT INTO calibration_sender (id) VALUES (1);
     INSERT INTO calibration_point (id, floor_id, x_m, y_m, z_m, measured_ms, calibration_sender_id) VALUES (1, 1, 1.1, 1.3, 1, 1, 1);
     INSERT INTO calibration_point_signal_strength (calibration_point_id, scanner_id, median_rssi_dbm, mean_rssi_dbm, rssi_standard_deviation_db, sample_count)
@@ -175,7 +175,7 @@ def test_one_undo_undoes_a_group_of_acts(db) -> None:
     with act(db, "ai_room") as first:
         db.execute("INSERT INTO room (id, floor_id, name) VALUES (3, 1, 'Pantry')")
     with act(db, "ai_stairs", first=first):
-        db.execute("INSERT INTO house_object (id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m, form_type, width_m, depth_m) VALUES (2, 1, 1, 1, 0, 'stairs', 1, 3)")
+        db.execute("INSERT INTO house_object (id, floor_id, placed_x_m, placed_y_m, placed_z_m, form_type, width_m, depth_m) VALUES (2, 1, 1, 1, 0, 'stairs', 1, 3)")
     group = [i for (i,) in db.execute("SELECT id FROM configuration_act WHERE id = ?1 OR first_act_id = ?1", (first,))]
     assert undo(db, group) == []
     assert state(db) == before

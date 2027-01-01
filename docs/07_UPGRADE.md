@@ -96,8 +96,9 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - The database holds the bytes of the image. A floorplan with a missing file keeps its size: it references a row of `floorplan_image` that has the width and the height and no bytes.
 - An image that a person cut or turned in the pre-engine version comes as it is, because the old file holds only the result. So all of it shows.
 - A floorplan with no scale gets a provisional placement over the rooms of its floor.
+- **Each floor gets the origin of the house and no rotation,** because the pre-engine version has one coordinate system for all floors. So the places on a floor are the old ones. A floor whose floorplans nobody measured gets the mark `line_up_is_provisional`.
 - The upgrade stores a mirrored floorplan as a rotation and a shear that give the same result. The reason is that each length in the schema is above 0.
-- **The upgrade omits the link between two floorplans.** It also omits the empty margins that the pre-engine version added to an image so that things from another floorplan had space on it. Each floorplan now has its own placement in the house, so a thing can be outside of an image.
+- **The upgrade omits the link between two floorplans.** It also omits the empty margins that the pre-engine version added to an image so that things from another floorplan had space on it. Each floorplan now has its own placement on its floor, so a thing can be outside of an image.
 - A correction of a floorplan becomes an act in the history, so a person can undo it. The scan itself holds which room of the house a scanned room represents.
 - **The walls that Enclose made around a room** become the loss of that room's walls. They then follow the room when a person changes its outline. The upgrade finds them by their form: they have the loss of 3dB that **Enclose** gives, and they run along all sides of the room. Every other built wall stays a built wall with its material, also where it runs along a room.
 - **The rooms and the furniture from a room scan or a drawing file** become suggestions. A piece that a person kept is an object already, and its suggestion says so.
@@ -106,7 +107,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 ### 7.5.3 Drawings
 
-- **A room with a drawing on several floorplans** has one outline in the house. The report names each drawing that differs from it.
+- **A room with a drawing on several floorplans** has one outline on its floor. The report names each drawing that differs from it.
 - **A round room or subzone** becomes two corners: its center, and a point on the circle. Its wall has one color. When a person gave different colors to parts of a round wall, the wall gets the color of the room, and the report names it.
 - **A color** in a form other than `#rrggbb` becomes NULL, and the report names it.
 - **A wall whose loss is the usual one of its material** keeps only the material, because the person chose that and typed no number. A wall with another loss keeps the number.
@@ -114,7 +115,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - When PadSpan does not know a material, the upgrade adds that word after the floor component's name. The floor component then has no material.
 - **A door or a window** can be in two store files, one for the flat map and one for the 3D house of the pre-engine version. The upgrade creates one row for it. When the two records lie on the same line and have the same type, they are the same door or window. The row then gets the entity from the map, and its type, its swing and its color from the 3D house.
 - **The shape, the style and the railing of stairs** become a row of `house_object_stairs`. Stairs with no shape become straight ones.
-- **Each height above a floor** becomes a z in the house, computed from the surface of the thing's floor. When a store has no height for a thing, the row gets the usual height for that type and the mark `_is_provisional`.
+- **Each height above a floor** becomes the z of the thing. When a store has no height for a thing, the row gets the usual height for that type and the mark `_is_provisional`.
 - **When a thing has different places on the flat map and in the 3D house,** it gets the place on the map, because the rules use that one. The report names each such thing.
 - **A placeholder box** for a room that nobody drew keeps its mark with `starter_house`, so the drawing step is still open for it.
 
@@ -163,9 +164,9 @@ A test checks the rule for each store: each record of the file is a row, or it i
 ### 7.7.1 The viewer
 
 - **A theme that was off** becomes the theme `plain`, which draws the colors of the rooms alone. The report names the old theme, so a person can choose it again.
-- **What a person saved for the flat map** becomes a row of `viewer_appearance`. When it also has a view, that view becomes a row of `viewer_view` with the same name, and the appearance references it. When a saved appearance does not say one of the choices, it takes that choice from the appearance of the house. The gap and the shift between the floors are in pixels in the old store, and the upgrade computes them in meters.
+- **What a person saved for the flat map** becomes a row of `viewer_style`. When it also has a view, that view becomes a row of `viewer_view` with the same name, and the style references it. When a saved style does not say one of the choices, it takes that choice from the style of the house. The gap and the shift between the floors are in pixels in the old store, and the upgrade computes them in meters.
 - **The saved views of the 3D house** are in the storage of each browser, where the engine cannot read them. When a browser opens the new version for the first time, the client sends its views once, and each one becomes a row of `viewer_view`. The browser keeps the choice of its home view.
-- **The appearance of the house** comes from the choices for the flat map, the Overview and the 3D house, which the old version kept separately. Where two of them differ, the choice for the flat map counts, and the report names the other one.
+- **The style of the house** comes from the choices for the flat map, the Overview and the 3D house, which the old version kept separately. Where two of them differ, the choice for the flat map counts, and the report names the other one.
 - **The view of the house** comes from the floor, the gap and the shift that a person saved for the Overview. It fits the house into the picture.
 
 ## 7.8 Calibration
