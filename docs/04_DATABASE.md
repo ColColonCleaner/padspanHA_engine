@@ -425,15 +425,17 @@ Each entity that PadSpan uses is a row of `entity`, and every other table refere
 - **Each choice of how the viewer draws the house is a column of `viewer_style`,** and not a configuration key. So a saved style brings all of them back together. Two groups of choices stay configuration keys. The quality depends on the speed of the screen's graphics chip, and the options for the picture of the signal strength belong to the tools for the calibration.
 - A notice about the whole house has several facts, such as when a screen showed it and until when a person put it off. So these notices, and the tips among them, have the table `client_notice`.
 
-### 4.4.13 Upgrade from the pre-engine version
+### 4.4.13 Pre-engine upgrade helper tables
 
-These tables are only for the one upgrade of a home from the pre-engine version ([07_UPGRADE.md](./07_UPGRADE.md)). A later version of the schema drops them.
+These tables only help with the one upgrade of a home from the pre-engine version ([07_UPGRADE.md](./07_UPGRADE.md)). A new home has no row in them, and a later upgrade does not use them. A later version of the schema drops them, except `upgrade_automation_key`, because a person can leave an old key in an automation for years.
 
 | What it holds | Tables |
 |---|---|
 | Each store file that the upgrade read, and what it says about a record that it omitted or changed | `upgrade_store_file`, `upgrade_note` |
-| The old unique id of each entity, until the bridge gave the entity its new one | `upgrade_unique_id` |
-| Each old key of a device that an automation, a script or a dashboard can hold | `upgrade_device_key` |
+| Each old key from which the bridge computes the old ids of PadSpan's entities and devices in Home Assistant, until the bridge is done | `upgrade_bridge_key` |
+| Each old key of a device that an automation, a script or a dashboard can hold | `upgrade_automation_key` |
+
+The totals of an old guest stay also come only from this upgrade. Their two tables are in [4.4.8](#4.4.8%20Persons%20and%20guests), because the summary of a stay reads them.
 
 ## 4.5 Rules with a wide effect
 
@@ -471,7 +473,7 @@ The configuration changes can contain the e-mail address of a recipient. So a su
 
 A merge is one transaction, and a person chooses which of the two things stays. The kept thing gets everything that applies from now on. The records of the past stay with the other thing, and the engine keeps its row. So an undo of the merge separates the two again and loses nothing.
 
-- **Two devices:** the kept device gets the identifiers, the sender of the calibration points, the presence automations, the old keys that an automation can hold, and the marks. It also replaces the other device in the list that the camera follows, on the Locate screen, as the tag of a vacuum, and as the device that a scanner belongs to. It keeps its own name when it has one. The row of the other device stays as a merged device. Its column `merged_into` references the kept device, and the row holds nothing else that a person set. No screen lists it. The engine refuses to merge a device with a guest into another one, because a stay cannot be undone. The person then keeps that device, or ends the stay first. The engine also refuses to merge the tags of two vacuums.
+- **Two devices:** the kept device gets the identifiers, the sender of the calibration points, the presence automations, the old keys from the upgrade, and the marks. It also replaces the other device in the list that the camera follows, on the Locate screen, as the tag of a vacuum, and as the device that a scanner belongs to. It keeps its own name when it has one. The row of the other device stays as a merged device. Its column `merged_into` references the kept device, and the row holds nothing else that a person set. No screen lists it. The engine refuses to merge a device with a guest into another one, because a stay cannot be undone. The person then keeps that device, or ends the stay first. The engine also refuses to merge the tags of two vacuums.
   - **The history and the ended stays** still reference the merged device, because they were measured with it. A reader of a device's history reads the rows of both. When both have a row for the same time, the row of the kept device counts. So no device is in two rooms at the same time.
   - **A device can have only one object and one notification rule.** The kept device gets those of the other one only when it has none. The rooms and the recipients of a notification rule move together with the rule.
   - **An Identity Resolving Key** goes to the kept device. The configuration changes do not hold keys, so an undo leaves the key there. The screen says so before the merge.

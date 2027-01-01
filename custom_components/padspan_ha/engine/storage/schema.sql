@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 57. This one script creates all tables, indexes and triggers.
+-- The PadSpan engine's database, schema version 58. This one script creates all tables, indexes and triggers.
 --
 -- The parts of the script, in order. Section 4.4 of `docs/04_DATABASE.md` has the same parts:
 --    1. General configuration and configuration changes: the choices with one value for the whole house, who created and
@@ -16,7 +16,7 @@
 --   11. Lights and scenes
 --   12. Viewer and other screens: the saved views and styles, what the viewer's director follows, and what the other screens
 --       need
---   13. Upgrade from the pre-engine version
+--   13. Pre-engine upgrade helper tables
 --
 -- Rules for all tables:
 --
@@ -570,8 +570,8 @@ CREATE TABLE configuration_general (
 --     identifier_advertised_identity_device identifier_entity floorplan_ai_session floorplan_ai_question
 --     floorplan_ai_question_point floorplan_suggestion floorplan_suggestion_point floorplan_suggestion_placement
 --     calibration_sender calibration_walk calibration_point calibration_point_signal_strength vacuum
---     vacuum_beacon_program vacuum_map vacuum_segment guest_stay_off_limits_room configuration_general upgrade_device_key
---     vacuum_outing vacuum_standstill calibration_room_offset_batch
+--     vacuum_beacon_program vacuum_map vacuum_segment guest_stay_off_limits_room configuration_general
+--     vacuum_outing vacuum_standstill calibration_room_offset_batch upgrade_bridge_key upgrade_automation_key
 --
 --   never recorded: a measurement, a result, a recording, a large file, a secret, what a screen remembers for a user, and
 --   the report of the upgrade. A score spot is the engine's own choice. A guest's name is not recorded either, because a
@@ -586,7 +586,7 @@ CREATE TABLE configuration_general (
 --     guest_stay_notification furniture_model_library furniture_model
 --     client_notice vacuum_tag_alarm vacuum_error_stop vacuum_map_read vacuum_outing_track_point
 --     vacuum_wifi_signal_strength vacuum_score_spot calibration_room_offset
---     upgrade_store_file upgrade_note upgrade_unique_id
+--     upgrade_store_file upgrade_note
 
 -- One act: everything that one command from a person, an AI, Home Assistant or the engine changed. An act that changed
 -- nothing has no row.
@@ -5345,22 +5345,29 @@ CREATE TABLE client_locate_carried_device (
     FOREIGN KEY (used_by, author_type) REFERENCES author (id, author_type) ON DELETE RESTRICT
 ) STRICT;
 
--- ====================================================================== 13. Upgrade from the pre-engine version
+-- ====================================================================== 13. Pre-engine upgrade helper tables
 -- The pre-engine version of PadSpan HA kept its data in Home Assistant's store files. When a home installs this version over
--- it, the upgrade reads those files once and creates the rows of this database. The tables of this part are only for that
--- upgrade, and a later version of the schema drops them.
-
--- One row for each store file of the pre-engine version that the upgrade read.
+-- it, the upgrade reads those files once and creates the rows of this database. The tables of this part only help with that
+-- upgrade. A new home has no row in them, and no feature reads them. A later upgrade, from one version of this schema to
+-- the next, does not use them.
 --
--- The upgrade runs once, in one transaction, into an empty database. When it stops in the middle, the database is still
--- empty, and the next start begins again. When a file has a row here, the upgrade never reads it again.
+-- A later version of the schema drops `upgrade_store_file`, `upgrade_note` and `upgrade_bridge_key`. But
+-- `upgrade_automation_key` stays, because a person can leave an old key in an automation for years.
+--
+-- Two more tables have rows only from this upgrade: `guest_stay_pre_engine_total` and `guest_stay_pre_engine_total_room`.
+-- They are in part 8, because the summary of a guest's stay reads them.
+
+-- One row for each store file that the upgrade found. No later start reads a store file into the database. The engine only
+-- compares the hash, and it reports a file that changed after the upgrade, such as when somebody used the pre-engine
+-- version again. Part 7.3.3 of `docs/07_UPGRADE.md` gives the rule.
 CREATE TABLE upgrade_store_file (
     -- The name of the store file, such as `padspan_ha.fabric`.
     store_file_name TEXT PRIMARY KEY CONSTRAINT upgrade_store_file_store_file_name_limit CHECK (length(store_file_name) >= 1),
     -- The SHA-256 hash of the file's bytes, as 64 hexadecimal digits.
     file_sha256     TEXT NOT NULL CONSTRAINT upgrade_store_file_file_sha256_form CHECK (length(file_sha256) = 64 AND file_sha256 NOT GLOB '*[^0-9a-f]*'),
     -- 'read': the upgrade read the file. The rows of `upgrade_note` name each record that it omitted or changed.
-    -- 'unreadable': nothing could read the file, and the upgrade created no row from it.
+    -- 'unreadable': nothing could read the file, and the upgrade created no row from it. A file that the pre-engine version
+    -- itself renamed as unreadable has this word too.
     outcome         TEXT NOT NULL CONSTRAINT upgrade_store_file_outcome_words CHECK (outcome IN ('read', 'unreadable')),
     created_ms      INTEGER NOT NULL,
     created_by      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
@@ -5396,22 +5403,41 @@ CREATE TABLE upgrade_note (
     PRIMARY KEY (store_file_name, note_number)
 ) STRICT, WITHOUT ROWID;
 
--- One unique id by which Home Assistant knows an entity of the pre-engine version, with the row that the entity shows now.
--- The bridge uses it to give each entity its new unique id. The entity keeps its entity id, so no automation that uses an
--- entity changes. When the bridge is done with all of them, the engine deletes the rows. Part 7.10.2 of `docs/07_UPGRADE.md`
--- gives the steps.
-CREATE TABLE upgrade_unique_id (
-    -- The unique id, as the pre-engine version wrote it.
-    pre_engine_unique_id TEXT PRIMARY KEY CONSTRAINT upgrade_unique_id_pre_engine_unique_id_limit CHECK (length(pre_engine_unique_id) >= 1),
-    -- The table that holds the new row, by its name in this schema.
-    table_name           TEXT NOT NULL CONSTRAINT upgrade_unique_id_table_name_form CHECK (table_name GLOB '[a-z]*' AND table_name NOT GLOB '*[^a-z0-9_]*'),
-    -- The `id` of the new row. It is not a foreign key, because the row can be in one of several tables, and the bridge
-    -- needs it only for the minutes after the upgrade.
-    table_row_id         INTEGER NOT NULL,
-    created_ms           INTEGER NOT NULL,
-    created_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+-- One old key of a thing, with the row that the thing has now. The bridge needs it for what the engine cannot change: the
+-- unique ids of PadSpan's entities and the identifiers of its devices in Home Assistant, and the keys in the bridge's own
+-- stores. The pre-engine version built each of these from the keys of one thing or of two. An example is the sensor for the
+-- distance from a device to a scanner. So the bridge computes the old id from the old keys and the new id from the new
+-- rows. When the bridge is done with all of them, the engine deletes the rows. Part 7.10.2 of `docs/07_UPGRADE.md` gives
+-- the steps.
+CREATE TABLE upgrade_bridge_key (
+    -- The type of the thing that has the key.
+    thing_type     TEXT NOT NULL CONSTRAINT upgrade_bridge_key_thing_type_words CHECK (thing_type IN ('device', 'scanner', 'vacuum', 'subzone', 'light_group')),
+    -- The key, as the pre-engine version wrote it. A thing can have several, such as a device after a merge.
+    pre_engine_key TEXT NOT NULL CONSTRAINT upgrade_bridge_key_pre_engine_key_limit CHECK (length(pre_engine_key) >= 1),
+    -- ---- the thing that the key names now: exactly one of these five
+    -- The device. NULL: the key names another type of thing.
+    device_id      INTEGER REFERENCES device (id) ON DELETE CASCADE,
+    -- The scanner. NULL: as for the device.
+    scanner_id     INTEGER REFERENCES scanner (id) ON DELETE CASCADE,
+    -- The vacuum. NULL: as for the device.
+    vacuum_id      INTEGER REFERENCES vacuum (id) ON DELETE CASCADE,
+    -- The subzone. NULL: as for the device.
+    subzone_id     INTEGER REFERENCES subzone (id) ON DELETE CASCADE,
+    -- The light group. NULL: as for the device.
+    light_group_id INTEGER REFERENCES light_group (id) ON DELETE CASCADE,
+    created_ms     INTEGER NOT NULL,
+    created_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms     INTEGER NOT NULL,
+    updated_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A key names one thing of its type. A device and a scanner can have the same key.
+    PRIMARY KEY (thing_type, pre_engine_key),
+    -- The reference fits the type, and the others are NULL.
+    CONSTRAINT upgrade_bridge_key_references_its_type CHECK (
+        (device_id IS NOT NULL) = (thing_type = 'device')
+        AND (scanner_id IS NOT NULL) = (thing_type = 'scanner')
+        AND (vacuum_id IS NOT NULL) = (thing_type = 'vacuum')
+        AND (subzone_id IS NOT NULL) = (thing_type = 'subzone')
+        AND (light_group_id IS NOT NULL) = (thing_type = 'light_group'))
 ) STRICT, WITHOUT ROWID;
 
 -- One key of a device of the pre-engine version that an automation, a script or a dashboard can hold, because the events,
@@ -5419,12 +5445,12 @@ CREATE TABLE upgrade_unique_id (
 -- accepts it. The screen shows each reference that it finds and what it becomes. When a person agrees, the client saves the
 -- new references in Home Assistant, and the engine deletes the rows of that device in the same step. From then on, the
 -- bridge sends the `id` of the device. Part 7.10.3 of `docs/07_UPGRADE.md` gives the steps.
-CREATE TABLE upgrade_device_key (
+CREATE TABLE upgrade_automation_key (
     -- Where Home Assistant can hold the key. 'event': in the data of an event, and in the id of an NFC tag that the bridge
     -- creates from it. 'attribute': in an attribute of a tracker or a sensor.
-    key_type       TEXT NOT NULL CONSTRAINT upgrade_device_key_key_type_words CHECK (key_type IN ('event', 'attribute')),
+    key_type       TEXT NOT NULL CONSTRAINT upgrade_automation_key_key_type_words CHECK (key_type IN ('event', 'attribute')),
     -- The key, as the pre-engine version wrote it.
-    pre_engine_key TEXT NOT NULL CONSTRAINT upgrade_device_key_pre_engine_key_limit CHECK (length(pre_engine_key) >= 1),
+    pre_engine_key TEXT NOT NULL CONSTRAINT upgrade_automation_key_pre_engine_key_limit CHECK (length(pre_engine_key) >= 1),
     -- The device. A merge gives the key to the kept device.
     device_id      INTEGER NOT NULL REFERENCES device (id) ON DELETE CASCADE,
     created_ms     INTEGER NOT NULL,

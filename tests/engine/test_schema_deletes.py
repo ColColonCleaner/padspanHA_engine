@@ -36,19 +36,19 @@ DELETED = {
     ),
     "device": (
         "identifier_address_guess.device_id identifier_address_question.device_id identifier_address_refusal.device_id "
-        "identifier_advertised_identity_device.device_id identifier_entity.device_id upgrade_device_key.device_id"
+        "identifier_advertised_identity_device.device_id identifier_entity.device_id upgrade_automation_key.device_id upgrade_bridge_key.device_id"
     ),
     "notification_rule": "notification_rule_recipient.device_id notification_rule_room.device_id",
     "identifier_address": "identifier_address_guess.identifier_address_id identifier_address_payload.identifier_address_id identifier_address_question.identifier_address_id",
     "identifier_advertised_identity": "identifier_advertised_identity_device.identifier_advertised_identity_id",
-    "scanner": "accuracy_finding_answer.scanner_id",
+    "scanner": "accuracy_finding_answer.scanner_id upgrade_bridge_key.scanner_id",
     "person": "person_figure.person_id",
     "scene": "scene_fan.scene_id scene_light.scene_id",
     "light_room_rule": "light_room_rule_entity.room_id",
     "light_day_curve": "light_day_curve_sun_event.light_day_curve_id",
     "light_group": (
         "light_group_bedtime.light_group_id light_group_member.light_group_id "
-        "light_group_wake_up.light_group_id"
+        "light_group_wake_up.light_group_id upgrade_bridge_key.light_group_id"
     ),
     "light_group_wake_up": "light_group_wake_up_weekday.light_group_id",
     "light_group_bedtime": "light_group_bedtime_weekday.light_group_id",
@@ -57,7 +57,7 @@ DELETED = {
     "calibration_walk": "accuracy_calibration_score.calibration_walk_id calibration_point.calibration_walk_id",
     "calibration_point": "accuracy_finding_answer.calibration_point_id accuracy_test_point.calibration_point_id calibration_point_signal_strength.calibration_point_id",
     "identifier_heard_span": "identifier_heard_span_scanner.identifier_address_id+start_ms",
-    "subzone": "subzone_corner.subzone_id+outline_shape",
+    "subzone": "subzone_corner.subzone_id+outline_shape upgrade_bridge_key.subzone_id",
     "guest_stay": "guest_stay_off_limits_room.guest_stay_id guest_stay_pre_engine_total.guest_stay_id guest_stay_recipient.guest_stay_id guest_stay_room_span.guest_stay_id",
     "guest_stay_room_span": "guest_stay_notification.guest_stay_room_span_id",
     "guest_stay_pre_engine_total": "guest_stay_pre_engine_total_room.guest_stay_id",
@@ -65,7 +65,7 @@ DELETED = {
     "house_object_strip": "house_object_strip_point.house_object_id",
     "viewer_style": "viewer_style_layer.viewer_style_id",
     "viewer_director_subject": "viewer_director_subject_room.viewer_director_subject_id+trigger_event",
-    "vacuum": "vacuum_beacon_program.vacuum_id vacuum_error_stop.vacuum_id vacuum_preset.vacuum_id vacuum_tag_alarm.vacuum_id vacuum_wifi_signal_strength.vacuum_id",
+    "vacuum": "upgrade_bridge_key.vacuum_id vacuum_beacon_program.vacuum_id vacuum_error_stop.vacuum_id vacuum_preset.vacuum_id vacuum_tag_alarm.vacuum_id vacuum_wifi_signal_strength.vacuum_id",
     "vacuum_map": "vacuum_map_read.vacuum_map_id",
     "vacuum_preset": "vacuum_preset_room.vacuum_preset_id+vacuum_id",
     "vacuum_outing": "accuracy_calibration_score.vacuum_outing_id+outing_type vacuum_outing_track_point.vacuum_outing_id",

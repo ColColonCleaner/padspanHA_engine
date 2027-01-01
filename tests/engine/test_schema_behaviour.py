@@ -608,10 +608,25 @@ def test_a_recipient_stays_while_a_rule_or_a_stay_sends_to_it(db) -> None:
 
 
 def test_the_old_key_of_a_device_goes_with_the_device(db) -> None:
-    db.executescript("INSERT INTO device (id) VALUES (9); INSERT INTO upgrade_device_key (key_type, pre_engine_key, device_id) VALUES ('event', 'made_up_key', 9);")
-    assert refused(db, "INSERT INTO upgrade_device_key (key_type, pre_engine_key, device_id) VALUES ('attribute', 'made_up_key', 99)") == "FOREIGN KEY constraint failed"
+    db.executescript("INSERT INTO device (id) VALUES (9); INSERT INTO upgrade_automation_key (key_type, pre_engine_key, device_id) VALUES ('event', 'made_up_key', 9);")
+    assert refused(db, "INSERT INTO upgrade_automation_key (key_type, pre_engine_key, device_id) VALUES ('attribute', 'made_up_key', 99)") == "FOREIGN KEY constraint failed"
     db.execute("DELETE FROM device WHERE id = 9")
-    assert row(db, "SELECT count(*) FROM upgrade_device_key") == (0,)
+    assert row(db, "SELECT count(*) FROM upgrade_automation_key") == (0,)
+
+
+def test_the_bridge_computes_the_old_id_of_a_distance_sensor_from_two_keys(db) -> None:
+    db.executescript("""
+        INSERT INTO device (id) VALUES (9);
+        INSERT INTO scanner (id, feed_type, feed_source_id) VALUES (9, 'espresense', 'made_up_scanner');
+        INSERT INTO upgrade_bridge_key (thing_type, pre_engine_key, device_id) VALUES ('device', 'made_up_key', 9);
+        INSERT INTO upgrade_bridge_key (thing_type, pre_engine_key, scanner_id) VALUES ('scanner', 'made_up_key', 9);""")
+    assert refused(db, "INSERT INTO upgrade_bridge_key (thing_type, pre_engine_key, device_id) VALUES ('device', 'made_up_key', 1)").startswith("UNIQUE constraint failed")
+    assert refused(db, "INSERT INTO upgrade_bridge_key (thing_type, pre_engine_key, vacuum_id) VALUES ('vacuum', 'made_up_key', 99)") == "FOREIGN KEY constraint failed"
+    pairs = """SELECT d.pre_engine_key || '__dist__' || s.pre_engine_key, d.device_id, s.scanner_id
+        FROM upgrade_bridge_key d JOIN upgrade_bridge_key s ON s.thing_type = 'scanner' WHERE d.thing_type = 'device'"""
+    assert row(db, pairs) == ("made_up_key__dist__made_up_key", 9, 9)
+    db.execute("DELETE FROM device WHERE id = 9")
+    assert row(db, "SELECT group_concat(thing_type) FROM upgrade_bridge_key") == ("scanner",)
 
 
 def test_the_house_has_one_standard_curve_and_a_group_needs_a_curve(db) -> None:

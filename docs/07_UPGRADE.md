@@ -9,7 +9,7 @@ The upgrade takes a home from **the pre-engine version** of PadSpan HA to a vers
 
 1. They create a backup of Home Assistant, install the new version as usual, and restart Home Assistant.
 2. The engine finds store files and no database. It reads the files once and creates the rows of the database.
-3. The bridge gives each entity its new unique id. Each entity id is the same as before, with its history and its automations.
+3. The bridge gives each entity its new unique id, where the old one contains an old key. Each entity id is the same as before, with its history and its automations.
 4. The screen shows once what the upgrade omitted or changed.
 
 ### 7.1.1 What stays the same
@@ -39,7 +39,7 @@ Some files are not for the engine:
 
 - The bridge keeps the stores of its own features, such as the license and the sign-in data of a vacuum.
 - The configuration keys of the pre-engine version are in one file, for both parts. The engine reads its own keys. The bridge gets the license key and each key of its own, and the database never holds them.
-- The pre-engine version renames a file that it cannot read to `padspan_ha.<name>.unreadable.<time>`. The upgrade does not use such a file, and the list in 7.3.6 names it.
+- The pre-engine version renames a file that it cannot read to `padspan_ha.<name>.unreadable.<time>`. The upgrade does not use such a file. The file gets a row in `upgrade_store_file` with the result `unreadable`, and the list in 7.3.6 names it.
 
 ## 7.3 The rules of the run
 
@@ -220,16 +220,28 @@ A unique id is not a reference: no automation can name an entity by it. Home Ass
 
 ### 7.10.2 The entities
 
-1. The engine creates the rows of `upgrade_unique_id`, each with an old unique id and the new `id`, and the rows of `upgrade_device_key`, each with an old key and its device.
-2. The bridge gives each entity of PadSpan its new unique id, and each device its new identifier. Both keep their ids in Home Assistant, their names and their history.
-3. The bridge updates the ids in its own stores.
-4. It tells the engine that it is done, and the engine deletes the rows of `upgrade_unique_id`.
+The pre-engine version built a unique id from the keys of the things that the entity is about:
 
-A stop between two of these steps does no harm, because each step can run again.
+| The entity | The old unique id contains | The new one contains |
+|---|---|---|
+| The tracker, the room and the distance of a device | the key of the device | the `id` of the device |
+| The distance from a device to one scanner | the key of the device and the key of the scanner | the `id` of each |
+| The two sensors of a subzone | the key of the subzone | the `id` of the subzone |
+| The light of a light group | the key of the group | the `id` of the group |
+| An entity for the whole house, such as the vacation mode | no key of a thing | It stays as it is |
+
+So the engine gives the bridge the old keys and not the old unique ids. Only the bridge knows the form of an id in Home Assistant.
+
+1. The engine creates the rows of `upgrade_bridge_key`, each with an old key and the device, scanner, vacuum, subzone or light group that has it now. It also creates the rows of `upgrade_automation_key`, each with an old key and its device.
+2. The bridge computes the old and the new unique id of each entity from these rows. Then it gives each entity its new unique id, and each device of PadSpan its new identifier. Both keep their ids in Home Assistant, their names and their history.
+3. The bridge replaces the old keys in its own stores, such as the key of the vacuum that a password belongs to.
+4. It tells the engine that it is done, and the engine deletes the rows of `upgrade_bridge_key`.
+
+A stop between two of these steps does no harm, because each step can run again. An entity whose old key has no row keeps its old unique id. Nothing updates it, and a person can delete it in Home Assistant.
 
 ### 7.10.3 The references to an old key
 
-**An old key works until somebody replaces it.** While a device has a row in `upgrade_device_key`, the bridge sends the old key in the events, the tag and the attribute, and an action accepts it. So each automation runs after the upgrade as before.
+**An old key works until somebody replaces it.** While a device has a row in `upgrade_automation_key`, the bridge sends the old key in the events, the tag and the attribute, and an action accepts it. So each automation runs after the upgrade as before.
 
 1. **The screen looks for the old keys.** An administrator opens it, and the client asks Home Assistant for the content of each automation, each script and each dashboard, with the commands that Home Assistant's own editors use. An old key is long and has a form of its own, so the search compares the whole key.
 2. **The screen lists each reference,** with the automation, the position in it, and the text before and after the change. The new text has the `id` instead of the key, and nothing else changes.
@@ -258,4 +270,5 @@ PadSpan Bright is another product, the edition with only lights. So its data nee
 - Each store has a made-up file with each case of its rules. A script writes these files, and no file holds data of a real home.
 - A test stops the engine in the middle of the upgrade and finds an empty database.
 - A second start changes nothing.
+- A test stops the bridge in the middle of 7.10.2. After the next start, each entity has its new unique id and its old entity id. The made-up home has two devices, two scanners, a subzone and a light group.
 - A run on a private copy of a real home happens only on the owner's machine. Its output names the store, the kind of difference and the count, and never a value.
