@@ -60,7 +60,7 @@ def _who_and_when_findings(db: sqlite3.Connection, text: str, tables: list[str])
     """The tables that lack one of the four columns and that the head does not name, and the ones that it names wrongly."""
     if HEAD_NAMES_THEM not in text:
         return []
-    named = set(re.findall(r"`(\w+)`", re.search(r"tables lack the four\.(.*?)\n--\n", text, re.S)[1]))
+    named = set(re.findall(r"`(\w+)`", re.search(r"tables do not have the four columns\.(.*?)\n--\n", text, re.S)[1]))
     lack = {table for table in tables if not set(WHO_AND_WHEN) <= {row[1] for row in db.execute(f"PRAGMA table_info({table})")}}
     return ([f"no who and when: {table}" for table in lack - named]
             + [f"the head says that a table lacks who and when, and it has them: {table}" for table in named & set(tables) - lack])
@@ -119,7 +119,7 @@ def _column_findings(db: sqlite3.Connection, table: str, above: str, body: str, 
             found.append(f"a percentage in place of a fraction: {table}.{name}")
         if name.endswith(("_m", "_db", "_dbm", "_fraction")) and kind != "REAL" and name != "transmit_power_dbm":
             found.append(f"a unit that is no REAL: {table}.{name}")
-        if name.endswith("_id") and kind == "INTEGER" and name not in references and "no foreign key" not in said:
+        if name.endswith("_id") and kind == "INTEGER" and name not in references and "not a foreign key" not in said:
             found.append(f"a number that references a row with no foreign key: {table}.{name}")
         if kind == "TEXT" and name.endswith("_type") and not generated and name not in references and not any(word in rest for word in ("IN (", "_form", "_limit")):
             found.append(f"a type with no rule: {table}.{name}")

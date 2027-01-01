@@ -73,6 +73,28 @@ def test_a_name_that_the_database_does_not_have_is_a_finding(found, tmp_path) ->
         "docs/01_HOUSE.md:17: the database has no room_wall.id"]
 
 
+@pytest.mark.parametrize(("text", "plain"), [
+    ("It updates each other row.", "every other"), ("It runs one time each day.", "once"), ("A tag is no person.", "is not a"),
+    ("The row is deleted with no word.", "silently"), ("It shows the name of then.", "the name that it had"),
+])
+def test_a_phrase_that_stops_a_reader_is_a_finding(found, text, plain) -> None:
+    hits = found(**{"01_HOUSE": ONE + f"\n{text}\n"})
+    assert len(hits) == 1
+    assert hits[0].startswith(f"docs/01_HOUSE.md:15: write `{plain}` and not `")
+
+
+def test_a_hard_phrase_in_a_comment_of_the_script_is_a_finding(found, tmp_path) -> None:
+    script = tmp_path / check.SCHEMA
+    script.parent.mkdir(parents=True)
+    script.write_text("-- A room. It is no area.\nCREATE TABLE room (id INTEGER PRIMARY KEY);\n", encoding="utf-8")
+    assert found(**{"01_HOUSE": ONE}) == ["schema.sql:1: write `is not a` and not `is no area`"]
+
+
+def test_the_plain_sense_of_the_same_words_is_no_finding(found) -> None:
+    text = "Two rooms are in use at one time. There is no area. It is no longer here. They tell each other."
+    assert found(**{"01_HOUSE": ONE + f"\n{text}\n"}) == []
+
+
 def test_two_documents_with_one_number_and_a_file_with_no_number_are_findings(found) -> None:
     assert found(**{"01_HOUSE": ONE, "01_HOME": ONE, "NOTES": "# Notes\n"}) == [
         "docs/01_HOUSE.md: 01_HOME.md has the same number", "docs/NOTES.md: a design document has a name such as 01_ARCHITECTURE.md"]

@@ -126,7 +126,7 @@ The camera has two projections, as in a CAD program:
 | Projection | What it shows | What it is for |
 |---|---|---|
 | Orthographic | A meter has the same length everywhere in the picture | The plan from straight above, and a view of the house or of its separated floors at an angle |
-| Perspective | A near thing looks larger than a far thing | The 3D house, and a view from inside a room |
+| Perspective | Near things look larger than far things, as in a photo | The 3D house, and a view from inside a room |
 
 - **The camera moves smoothly between any two views.** A person sees the plan tilt into the view at an angle, and so they never lose the thing that they looked at.
 - **The change of projection is smooth too.** The camera moves away from the house while its angle of view gets narrower, so the house keeps its size on the screen. At a very narrow angle the two projections look the same, and the viewer then changes to the other one.
@@ -140,7 +140,8 @@ The camera has two projections, as in a CAD program:
 A layer is a group of things that a person can show or hide, such as the floorplans, the walls, the furniture, the receivers, the signal strength, the weather or the people. The viewer does no work for a hidden layer.
 
 - **A layer works in every view.** A person can look at the signal strength in the plan, at an angle, or in the 3D house.
-- **A screen is a choice of layers, a camera position and a set of tools.** The Overview, the Atlas and the 3D house all use the same viewer with another choice. A person can save such a choice as a preset.
+- **A screen is a choice of layers, a camera position and a set of tools.** The Overview, the Atlas and the 3D house all use the same viewer with different choices.
+- **A person can save a view under a name,** in the plan, at an angle or in the 3D house, and go back to it on any screen. Each screen has its own home view, and it returns to that view when nobody uses it for some time. A person can also save a look with its theme as a preset, which then applies to every screen ([4.4.1 The house](./04_DATABASE.md#4.4.1%20The%20house)).
 - **All floors use the same scale of color.** If each floor had its own scale, a floor with bad coverage would look good.
 - **A quantity has the same scale of color on every screen.** So 23°C never looks hot on one screen and mild on another one.
 - **A colored layer does not blend through a wall.** The color of a room comes only from the sensors in that room.
@@ -205,7 +206,7 @@ No library was found that changes the projection smoothly, so the client has its
 - A wall screen never shows an offer, a setup step, a trial, or a card that waits for a tap.
 - **A page cannot hide the Home Assistant header.** That needs an add-on or a kiosk browser. The page can hide the sidebar in its own browser, and it then shows a way to bring the sidebar back.
 - **A page can set the brightness of the screen only in Fully Kiosk,** when `Enable JavaScript Interface` is on. The page restores the earlier brightness when it closes.
-- Some choices belong to one screen: its zoom, its arrangement, its last view of the house, and what it shows or hides. The browser of that screen stores them. They never change the setup of the home, and a backup does not contain them.
+- Some choices belong to one screen: its zoom, its arrangement, its home view, and what it shows or hides. The browser of that screen stores them. They never change the setup of the home, and a backup does not contain them.
 
 ## 10.8 What a person must confirm
 

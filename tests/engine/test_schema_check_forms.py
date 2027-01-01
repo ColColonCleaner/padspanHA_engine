@@ -37,7 +37,7 @@ def _with(column: str) -> str:
     return SOUND.replace("    -- What the tag is.\n", f"    {column}\n    -- What the tag is.\n")
 FOUR = "    created_ms INTEGER NOT NULL,\n    created_by INTEGER NOT NULL,\n    updated_ms INTEGER NOT NULL,\n    updated_by INTEGER NOT NULL,\n"
 # A script whose head holds the comment of the four columns, with one table that has them and one that the head names.
-WHO = ("-- Four columns say it in each table: `created_ms`. One of the tables lack the four. It is `heard`.\n--\n\n"
+WHO = ("-- Four columns say it in each table: `created_ms`. These tables do not have the four columns. They are `heard`.\n--\n\n"
        + SOUND.replace("    -- What the tag is.\n", FOUR + "    -- What the tag is.\n")
        + "\n-- What was heard.\nCREATE TABLE heard (\n    -- The key.\n    id INTEGER PRIMARY KEY AUTOINCREMENT\n) STRICT;\n")
 
@@ -49,7 +49,7 @@ WHO = ("-- Four columns say it in each table: `created_ms`. One of the tables la
         "'bag'))\n", "'bag')),\n    -- Both or none.\n    CONSTRAINT tag_place CHECK ((x_m IS NULL) = (y_m IS NULL))\n"), id="one of two columns that are NULL together says it"),
     pytest.param(_with("-- ---- the place. NULL: none.\n    -- The x.\n    x_m REAL,\n    -- The y.\n    y_m REAL,"), id="the group's heading says it"),
     pytest.param(_with("-- The room.\n    room TEXT,").replace("says when.", "says when. NULL in a column: not known."), id="the table's comment says it"),
-    pytest.param(_with("-- Whose. It is no foreign key: another system owns it.\n    person_id INTEGER NOT NULL,"), id="a number with a reason for no foreign key"),
+    pytest.param(_with("-- Whose. It is not a foreign key: another system owns it.\n    person_id INTEGER NOT NULL,"), id="a number with a reason for no foreign key"),
     pytest.param(_with("-- The maker. NULL: not known.\n    make TEXT,"), id="the make of a device is no old word"),
     pytest.param(SOUND + "\n-- The words. A row is long, so the table keeps its rowid.\nCREATE TABLE word (\n    -- The word.\n    word TEXT PRIMARY KEY\n) STRICT;\n",
                  id="a table with a reason for its rowid"),
@@ -85,7 +85,7 @@ def test_a_script_that_keeps_each_form_has_no_finding(script) -> None:
     (SOUND.replace("says when.", "says when. A person can remove a tag."), "an old word in a comment: line 1: remove"),
     (_with("-- When the engine created the row.\n    made_ms INTEGER NOT NULL,"), "an old word in a name: made_ms"),
     (WHO.replace("    updated_ms INTEGER NOT NULL,\n", ""), "no who and when: tag"),
-    (WHO.replace("It is `heard`.", "They are `heard` and `tag`."), "the head says that a table lacks who and when, and it has them: tag"),
+    (WHO.replace("They are `heard`.", "They are `heard` and `tag`."), "the head says that a table lacks who and when, and it has them: tag"),
 ])
 def test_each_form_that_a_script_leaves_is_one_finding(script, finding) -> None:
     assert check.findings(script) == [finding]

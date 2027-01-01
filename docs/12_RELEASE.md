@@ -10,13 +10,13 @@ An install copies `custom_components/padspan_ha/` and nothing else. No install r
 |---|---|
 | The Marketplace of Home Assistant | From Home Assistant 2026.11. The setup opens with no restart |
 | HACS | Before 2026.11. The first install needs a full restart |
-| By hand | Each version. It gets no offer of a newer version |
+| By hand | Each version. Home Assistant does not offer a newer version for such an install |
 
-The archive of a release has no folder of its own inside. Its `manifest.json` must lie at `custom_components/padspan_ha/manifest.json`. A check opens the archive and looks.
+The archive of a release has no extra top-level folder. Its `manifest.json` must be at `custom_components/padspan_ha/manifest.json`. A check opens the archive and confirms that path.
 
 ### 12.1.1 The versions that work
 
-- **Home Assistant 2024.8 and later.** So the code runs on Python 3.12 to 3.14, and a feature of a newer Home Assistant has a test for its absence.
+- **Home Assistant 2024.8 and later.** So the code runs on Python 3.12 to 3.14. Before the code uses a feature of a newer Home Assistant, it checks whether that feature exists.
 - **Each install type.** Home Assistant OS and Container have the requirements in one place. An install with no virtual environment has them in the user's folder, which [3.1.1 The start](./03_ENGINE.md#3.1.1%20The%20start) covers.
 
 ## 12.2 A release
@@ -26,13 +26,13 @@ The archive of a release has no folder of its own inside. Its `manifest.json` mu
 3. The version is in one place, and each part reads it from there: the manifest, the engine, the client.
 4. A note says what changed for a person, and what a person must do.
 
-A beta goes only to a person who asked for one. The entity that asks for it is disabled at first, in HACS and in the Marketplace. So the text for testers says that they enable it before they switch it on.
+A beta goes only to a person who asked for one. A person asks for a beta with a switch entity. That entity is disabled by default, in HACS and in the Marketplace. So the text for testers tells them to enable the entity before they switch it on.
 
-The lists in the manual for the user, such as the entities, the events, the actions and the settings with their defaults, come from the code by a tool. A list by hand contradicts the code after some releases.
+A tool generates the lists in the user manual from the code, such as the entities, the events, the actions and the settings with their defaults. A list that a person maintains by hand contradicts the code after a few releases.
 
 ### 12.2.1 A default that changes
 
-A new default reaches a home only where nobody chose a value. The engine writes a row of `setting` only when somebody sets it, and never for a default, so the engine sees the difference. A change of a default needs no mark that it ran.
+A new default reaches a home only when nobody chose a value. The engine writes a `setting` row only when somebody sets a value, and never for a default. So the engine can tell a chosen value from a default. A change to a default therefore needs no upgrade step and no mark that such a step ran.
 
 ## 12.3 A fresh install
 
@@ -40,7 +40,7 @@ The engine creates an empty database. The screen shows the sample house until th
 
 ## 12.4 What is not proven
 
-Each line is a claim that the design rests on and that nobody saw on a real install yet.
+The design depends on each of these claims, and nobody has confirmed them on a real install yet.
 
 | The claim | What proves it |
 |---|---|
@@ -49,17 +49,17 @@ Each line is a claim that the design rests on and that nobody saw on a real inst
 | Home Assistant calls the hook before a backup on 2024.8 and later, for each way to start a backup | A backup on the oldest and the newest version |
 | A copy with the checkpoints off is whole, as in the test of [8.3.1 The hook](./08_BACKUP_AND_RECOVERY.md#8.3.1%20The%20hook), on the disk of a small machine too | The same test on an SD card |
 | `send_message` of Home Assistant takes bytes on 2024.8 | A workflow test there |
-| A custom element with Svelte 5 works as a panel in the Companion app and in a kiosk browser | A look on each one |
+| A custom element with Svelte 5 works as a panel in the Companion app and in a kiosk browser | A manual check on each one |
 | The writes of the engine are small enough for an SD card | A day on such a machine, with the bytes counted |
 | The database keeps its speed with 30 days of history of a real home | A copy of a real home |
 
 ## 12.5 Risks
 
-| Risk | What bounds it |
+| Risk | What limits it |
 |---|---|
 | The rebuild is large | The order by layers in [CONVERSION_PLAN.md](../CONVERSION_PLAN.md), with a gate after each phase. Progress counts finished features, and never lines |
-| The parts meet late | One contract with generated types on both sides, and a phase of its own that ends only when the parts work together |
-| A feature of the pre-engine version gets lost | The list of the functions, which a check against the pre-engine version proved. A function leaves it only by the owner's decision |
+| The parts come together late | One contract with generated types on both sides, and a phase of its own that ends only when the parts work together |
+| A feature of the pre-engine version gets lost | The list of the functions, which was checked against the pre-engine version. Only the owner can remove a function from it |
 | A child process is unusual in an integration | Home Assistant's own integration for go2rtc does it too. The process tests kill it in each state |
 | The accuracy is lower than in the pre-engine version | The comparison of [11.4.3 The comparison with the pre-engine version](./11_TESTS.md#11.4.3%20The%20comparison%20with%20the%20pre-engine%20version), before anybody installs it |
 | A home loses data at the upgrade | One transaction, store files that stay, and the backup |

@@ -21,7 +21,7 @@ This file says how PadSpan HA becomes an engine in its own process, a thin integ
 - **The pre-engine version** is PadSpan HA as this repository held it at the commit `9c6fc55a6`. It is release v0.38.364 of `gbroeckling/padspanHA` with a cleanup of its names and its shared parts. The comparison in each phase is with it.
 - **Upstream** is the project `gbroeckling/padspanHA`, and **the developer** is its author.
 - **The owner** is the person who owns this repository and decides each open point.
-- **The list of the functions** is [docs/reference/FUNCTIONS.md](./docs/reference/FUNCTIONS.md). It names the 379 functions of the pre-engine version. Each one has an ID such as `FN229`, what a person can do or see, each fact that it remembers, its limits, each other system that it uses, and each name that an automation can hold. It comes from the documentation of the pre-engine version, and a check against its code proved each function one time. An older list in the history of this repository, with 735 rows, only served as a check for gaps.
+- **The list of the functions** is [docs/reference/FUNCTIONS.md](./docs/reference/FUNCTIONS.md). It names the 379 functions of the pre-engine version. Each one has an ID such as `FN229`, what a person can do or see, each fact that it remembers, its limits, all other systems that it uses, and each name that an automation can hold. It comes from the documentation of the pre-engine version, and each function was checked once against its code. An older list in the history of this repository, with 735 rows, only served as a check for gaps.
 - [1.4 The words](./docs/01_ARCHITECTURE.md#1.4%20The%20words) holds the words of the product.
 - **Home Assistant's own word comes first.** Where Home Assistant has a word for a thing, the code, the database and the screens use it, such as `group`, `scene`, `notification` or `automation` ([the glossary of Home Assistant](https://www.home-assistant.io/docs/glossary/)). The spelling is American, as in [the style guide of its documentation](https://developers.home-assistant.io/docs/documenting/general-style-guide). [4.2 The words of the schema](./docs/04_DATABASE.md#4.2%20The%20words%20of%20the%20schema) lists the exceptions with their reasons. A public name of the pre-engine version stays, such as the attribute `padspan_power_team`, because an automation can hold it.
 
@@ -37,13 +37,13 @@ This file says how PadSpan HA becomes an engine in its own process, a thin integ
 8. **A person can undo each change of the configuration,** back to any point, and also what an AI changed. One history holds each change, with the value from before and the value after it ([4.5.2 The history of the configuration](./docs/04_DATABASE.md#4.5.2%20The%20history%20of%20the%20configuration)).
 9. **A reader understands the database from its script.** A clear and cohesive schema comes first. A speed that nobody notices and the size of the file come after it ([4.1 The aims](./docs/04_DATABASE.md#4.1%20The%20aims)).
 10. **The house is three-dimensional everywhere behind the screens.** Each thing has one place, with an x, a y and a z, and each part of the application reads that one. A view in two dimensions is a picture of it, for a person who wants that view or works more easily in it ([4.3 Places](./docs/04_DATABASE.md#4.3%20Places)).
-11. **A fact is stored one time.** What the other rows, the settings or the live state give is computed when a reader needs it, and no column holds it a second time.
+11. **A fact is stored only once.** When other rows, the settings or the live state already give a value, the engine computes it when a reader needs it, and no column holds a copy.
 
 ## 4. What is taken along, and what is not
 
 ### 4.1 Features and not code
 
-**Each feature is written new for the new design.** No file of the pre-engine version moves into this repository, and its code is no reference for the design. The list of the functions says what a feature does. How a feature works inside follows the new design, because an engine with its own database allows other ways. Only the upgrade reads the old code, because it must understand the old store files.
+**Each feature is written from the beginning for the new design.** No file of the pre-engine version moves into this repository, and its code is not a model for the design. The list of the functions says what a feature does. How a feature works inside follows the new design, because an engine with its own database allows other ways. Only the upgrade reads the old code, because it must understand the old store files.
 
 **The result of a function counts, and not the way in which a person set it up.** The new design can have fewer steps, or others, when a person gets the same result.
 
@@ -84,7 +84,7 @@ Before somebody writes a feature, they read two things: its functions on the lis
 | D10 | Which addresses are followed | Each one that the home hears, as before |
 | D11 | The settings store | Choices, states and learned data are apart |
 | D12 | `CPU Mode` | It stays. `Dedicated core` binds the engine to one core, and the two other values do not |
-| D13 | The interval of the solve | 1s by default, where it was 5s. A stored 5 becomes 1 one time, and each other value stays. A marker moves smoothly between two places |
+| D13 | The interval of the solve | 1s by default. It was 5s. The upgrade changes a stored 5 to 1 once, and it keeps every other value. A marker moves smoothly between two places |
 | D14 | The age limit of a reading | 10s, as a time that no interval changes. It was three intervals. A receiver that sends its list more seldom has a longer limit, one that fits its own interval |
 | D15 | What a power loss may take | Nothing that PadSpan answered with `saved`. SQLite's `synchronous` is `FULL` |
 
@@ -116,7 +116,7 @@ A feature that computes from readings belongs to the engine, with its data. A fe
 
 ### 5.2 The contract
 
-The parts talk in frames over two pipes. A frame has a length, a kind, the number of its stream and its place in it, so the bridge passes it on without reading its content. A screen subscribes to a topic. It gets one snapshot and then deltas, each with a number. When it misses one, it gets the missing ones from a ring, or a new snapshot. A slow screen gets a new snapshot in place of a queue. A command asks one time. Python classes are the one source of each message, and a tool writes the schema and the client's types from them. [2. The contract](./docs/02_CONTRACT.md) gives each form.
+The parts exchange frames over two pipes. A frame has a length, a kind, the number of its stream and its number in that stream, so the bridge can pass it on without reading its content. A screen subscribes to a topic. It gets one snapshot and then deltas, each with a number. When it misses some deltas, it gets them from a ring buffer, or it gets a new snapshot. For a slow screen, the bridge builds no queue and sends a new snapshot later. A command reads data once or changes something. Python classes define each message, and a tool writes the schema and the client's types from them. [2. The contract](./docs/02_CONTRACT.md) gives each form.
 
 ### 5.3 The engine
 
@@ -126,11 +126,11 @@ The bridge starts it with Home Assistant's own Python and a short environment. I
 
 One SQLite file holds everything, also the images of the floorplans. Each place is stored in meters in one frame of the house. A report names an address, and the address names its device, so the engine can learn later whose it was. The history is in rows, and the guests, the robovacs and the statistics read them ([4.4 The tables](./docs/04_DATABASE.md#4.4%20The%20tables)). One thread writes, in batches, because an SD card wears out ([4.7 How much the engine writes](./docs/04_DATABASE.md#4.7%20How%20much%20the%20engine%20writes)). [5. The rules for SQLite](./docs/05_SQLITE_RULES.md) hold for each statement.
 
-The engine creates a snapshot one time each day and before a risky act. It checks the file at each start, and it restores the newest good snapshot by itself ([8.5 The check at the start](./docs/08_BACKUP_AND_RECOVERY.md#8.5%20The%20check%20at%20the%20start)). A backup of Home Assistant holds a whole copy while the engine goes on ([8.3 The backup of Home Assistant](./docs/08_BACKUP_AND_RECOVERY.md#8.3%20The%20backup%20of%20Home%20Assistant)).
+The engine creates a snapshot once each day and before a risky action. It checks the file at each start, and it restores the newest good snapshot by itself ([8.5 The check at the start](./docs/08_BACKUP_AND_RECOVERY.md#8.5%20The%20check%20at%20the%20start)). A Home Assistant backup contains a whole copy, and the engine continues to work during the backup ([8.3 The backup of Home Assistant](./docs/08_BACKUP_AND_RECOVERY.md#8.3%20The%20backup%20of%20Home%20Assistant)).
 
 ### 5.5 The bridge
 
-It feeds the engine with a callback for each address, or with the lists of the receivers before Home Assistant 2026.10 ([9.2 The Bluetooth feed](./docs/09_BRIDGE.md#9.2%20The%20Bluetooth%20feed)). The entities, events and actions keep their names and fields, because automations of people hang on them ([9.3 What Home Assistant sees](./docs/09_BRIDGE.md#9.3%20What%20Home%20Assistant%20sees)). It checks the rights for each command. [9.5 Acts on real things](./docs/09_BRIDGE.md#9.5%20Acts%20on%20real%20things) holds the rules for a light, a lock, an alarm and a robovac.
+It feeds the engine with a callback for each address, or with the lists of the receivers before Home Assistant 2026.10 ([9.2 The Bluetooth feed](./docs/09_BRIDGE.md#9.2%20The%20Bluetooth%20feed)). The entities, events and actions keep their names and fields, because automations of people hang on them ([9.3 What Home Assistant sees](./docs/09_BRIDGE.md#9.3%20What%20Home%20Assistant%20sees)). It checks the rights for each command. [9.5 Actions on real things](./docs/09_BRIDGE.md#9.5%20Actions%20on%20real%20things) holds the rules for a light, a lock, an alarm and a robovac.
 
 ### 5.6 The client
 
@@ -144,15 +144,15 @@ One custom element, with its logic in plain TypeScript and its drawing in Svelte
 - **No test calls the developer's servers.** Each such call goes to a fake.
 - **No data of a real home enters the repository.** This holds for a name, an address, a room and a capture.
 - **One name for one thing, and one verb for one operation,** in the code, in the documents, on the screen and in the log. A row is created, read, updated or deleted. The head of the script of the database lists the nouns and the verbs, and a check refuses the words that the list replaces.
-- **Each table, each column and each part has a reason that holds today.** A structure of the pre-engine version is no reason. A value that other rows give is a query, and no column.
-- **A fault that shows in one place gets a search in each other place.**
+- **Each table, each column and each part has a reason that holds today.** That the pre-engine version had it is not a reason. A value that other rows give is a query, and not a column.
+- **When a fault appears in one place, all similar places are searched for it.**
 - **The engine rounds nothing that it stores or computes,** unless the rounding is a part of the method. A screen rounds for its reader.
 - **Before a delete also deletes other rows, somebody looks at what is lost by it.** A delete that can lose a person's work refuses, or the engine's code does it step by step ([4.5.4 What a delete also deletes](./docs/04_DATABASE.md#4.5.4%20What%20a%20delete%20also%20deletes)).
 - **The code follows the standard practices of good software.** A linter, a type checker, `black` and `isort` run as checks. The linter runs today, and the three others come with step 4 of phase 1.
 - **Each check runs on the developer's machine before a push.** Checks on GitHub come after the first run on a live Home Assistant.
 - **A change of the design changes its document in the same commit.** A change of a message changes the generated files, and a change of the schema changes its tests.
 - **Each source file has the header of the GPL v3.** The code runs on Python 3.12 to 3.14.
-- **Nothing comes from another repository.** A feature that upstream releases after v0.38.364 is no part of this work.
+- **Nothing comes from another repository.** A feature that upstream releases after v0.38.364 is not part of this work.
 
 ## 7. The phases
 
@@ -189,7 +189,7 @@ In this order, because each step stands on the one before it:
 9. The data of robovacs, of the furniture, and of the reading of floorplans.
 10. Each topic and each command of the engine.
 
-**The gate:** each module has its tests. On walks and recordings with known places, the solver names the right room and the right floor at least as often as the pre-engine version, and its error in meters is no larger ([11.4.3 The comparison with the pre-engine version](./docs/11_TESTS.md#11.4.3%20The%20comparison%20with%20the%20pre-engine%20version)). 99 of 100 solves take less than 200ms on a machine with 2 cores. Each function that the engine carries alone is done.
+**The gate:** each module has its tests. On walks and recordings with known places, the solver names the right room and the right floor at least as often as the pre-engine version, and its error in meters is no larger ([11.4.3 The comparison with the pre-engine version](./docs/11_TESTS.md#11.4.3%20The%20comparison%20with%20the%20pre-engine%20version)). 99 of 100 solves take less than 200ms on a machine with 2 cores. Every function that needs only the engine is done.
 
 ### 7.4 Phase 3, the bridge
 
@@ -199,9 +199,9 @@ In this order, because each step stands on the one before it:
 4. The entities, the events, the actions and Assist, with the ids of an upgraded home.
 5. The hook of the backup.
 6. Each feature that acts: the lights that follow people, the light groups, WLED, the vacation mode, the energy, the alarms, the messages, the door openers and the robovacs.
-7. The license and each other call to the outside.
+7. The license and all other calls to the outside.
 
-**The gate:** each module has its tests with a fake engine. Each action, event and entity equals the one of the pre-engine version in its name and its fields. A test names the rule of access of each command. The check `hassfest` passes. Each function that the bridge carries, alone or with the engine, is done.
+**The gate:** each module has its tests with a fake engine. Each action, event and entity equals the one of the pre-engine version in its name and its fields. A test names the rule of access of each command. The check `hassfest` passes. Every function that needs only the bridge, or the bridge and the engine, is done.
 
 ### 7.5 Phase 4, the client
 
@@ -238,7 +238,7 @@ Whether and how the result goes to the developer is the owner's decision after t
 
 ### 7.8 Why this order
 
-A feature at a time would need a bridge and a client that work from the first day, and glue that the next feature changes. The order by layers writes each part one time. Its price is that a misfit between two parts shows late. Three things bound it: one contract with generated types on both sides, the comparison of the solver in phase 2 with no bridge, and a phase 5 that ends only when its gate passes.
+With one feature at a time, the bridge and the client would have to work from the first day, with temporary code that the next feature changes. With the order by layers, each part is written only once. The disadvantage is that a misfit between two parts is found late. Three things limit that risk: one contract with generated types on both sides, the comparison of the solver in phase 2 with no bridge, and a phase 5 that ends only when its gate passes.
 
 ## 8. Open decisions
 

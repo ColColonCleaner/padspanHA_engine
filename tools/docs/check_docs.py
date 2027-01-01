@@ -2,7 +2,7 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""Check the numbers, the links and the names of tables in the design documents.
+"""Check the numbers, the links, the names of tables and the wording in the design documents.
 
     python tools/docs/check_docs.py          check docs/, CONVERSION_PLAN.md and README.md
     python tools/docs/check_docs.py ROOT     check the same files below another folder
@@ -18,6 +18,8 @@ for each finding, and it exits with 1 when it has one. The rules are:
     the label of a link to a numbered header holds the number, because a reader on GitHub finds the header by it
     inline code that starts with the first word of a table's name and an underscore, such as `room_corner`, is a name or a
     value of the database's script, and `room.name` names a column of that table
+    no document, and no comment in the database's script, uses a phrase that makes a reader stop, such as `each other row`
+    for `every other row`. HARD_PHRASES holds each one with its plain form
 
 A fenced block and inline code are no text of the document, so the other rules
 skip them.
@@ -36,6 +38,14 @@ HEADER = re.compile(r"(#{1,6}) +(.*?) *$")
 NUMBERED = re.compile(r"(\d+(?:\.\d+)*)\.? +(\S.*)")
 LINK = re.compile(r"\[([^\]]*)\]\(([^)\s]+)\)")
 SCHEMA = Path("custom_components", "padspan_ha", "engine", "storage", "schema.sql")
+# A phrase that a new reader first understands in a wrong sense, and its plain form.
+HARD_PHRASES = (
+    (re.compile(r"\beach other (?!(?:and|as|at|by|for|from|in|on|or|to|up|when|with)\b)[a-z]+", re.I), "every other"),
+    (re.compile(r"(?<!at )(?<!only )(?<!same )\bone time\b(?! (?:for|on|in|of)\b)", re.I), "once"),
+    (re.compile(r"(?<!there )\b(?:is|are|was|were) no (?!larger|later|longer|more|smaller)[a-z]+", re.I), "is not a"),
+    (re.compile(r"\bwith no word\b", re.I), "silently"),
+    (re.compile(r"\bname of then\b", re.I), "the name that it had"),
+)
 NAME = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*(?:\.[a-z][a-z0-9_]*)?")
 
 
@@ -148,6 +158,12 @@ def _name_findings(name: str, text: str, tables: dict[str, set[str]], others: se
     return found
 
 
+def _wording_findings(name: str, lines: list[tuple[int, str]]) -> list[str]:
+    """The hard phrases in the lines of one file."""
+    return [f"{name}:{line}: write `{plain}` and not `{phrase}`"
+            for line, text in lines for hard, plain in HARD_PHRASES for phrase in hard.findall(text)]
+
+
 def findings(root: Path) -> list[str]:
     """Each place where a document leaves a rule, in the order of the files."""
     root = root.resolve()
@@ -171,6 +187,11 @@ def findings(root: Path) -> list[str]:
         found += _name_findings(f"docs/{path.name}", texts[path], tables, others)
     for path in list(texts):
         found += _link_findings(root, path, texts)
+        if path in documents or path.parent == root:
+            found += _wording_findings(path.relative_to(root).as_posix(), _lines(texts[path]))
+    if script.exists():
+        rows = enumerate(script.read_text(encoding="utf-8").split("\n"), 1)
+        found += _wording_findings(SCHEMA.name, [(number, re.sub(r"`[^`]*`", "", row)) for number, row in rows if row.lstrip().startswith("--")])
     return found
 
 

@@ -4,18 +4,18 @@ This document says what a test is, which kinds exist, and where their data comes
 
 ## 11.1 What a test is
 
-A test proves a case by a run of the product's function. It gives the function an input or an event, and it compares what the function returns, stores, sends or draws.
+A test proves a case by running a function in the product. It gives the function an input or an event. It then compares what the function returns, stores, sends or draws with the expected result.
 
 - **No test reads source text.** A test that looks for characters in a file of code proves nothing about what the code does. This holds for each language.
 - **A rule on the form of the code belongs to the linter,** such as an import that must not exist.
-- **A test must be able to fail.** A test that nobody saw red can be green for a wrong reason. So the change that a test guards against is made one time, by hand, and the test must turn red.
-- **An input must reach the fault.** A sample that cannot show the fault is worse than no sample. The test also asserts that its input still does.
-- **A guard finds its targets by itself.** A list by hand goes out of date, and the guard then stays green.
+- **A test must be able to fail.** A test that nobody has seen fail can pass for a wrong reason. So a developer makes the change that the test guards against once, by hand, and the test must then fail.
+- **An input must be able to trigger the fault.** A sample that cannot show the fault is worse than no sample. The test also asserts that its input can still trigger the fault.
+- **A guard finds its targets by itself.** A list that a person maintains by hand goes out of date, and the guard then still passes.
 - **A test reads the database with SQL,** and never its bytes.
-- **A test waits for a state, and never for a time.** A run with a second try is no pass.
+- **A test waits for a state, and never for a time.** A test that passes only on a second try has not passed.
 - **No test calls a server outside.** A fixture fails each connection that is not local.
 
-Two other checks exist, and they are no tests: a generated file against its source, and the documents against each other.
+Two other checks exist, and they are not tests: a generated file against its source, and the documents against each other.
 
 ## 11.2 The kinds
 
@@ -37,14 +37,14 @@ The kinds up to the contract check run before each commit, for the parts that th
 
 ### 11.2.1 The workflow tests
 
-They start a real Home Assistant core, set the integration up, and call each command over a real websocket. The list of the commands comes from the contract, so no command can hide.
+They start a real Home Assistant core, set the integration up, and call each command over a real websocket. The list of commands comes from the contract, so the tests cannot miss a command.
 
-They run on three versions: 2024.8 as the oldest one, the last one before 2026.10, because it is the newest with no callback for one address, and the newest release. The cases follow a person:
+They run on three versions: 2024.8 as the oldest one, the last one before 2026.10, because it is the newest with no callback for one address, and the newest release. Each case is something that a person does or sees:
 
 - A device goes from one room to another, and an automation runs.
 - The engine is killed, and the entities come back with the same unique ids.
 - A backup runs while the engine writes, and a restore gives the data back.
-- A user who is no administrator is refused.
+- A user who is not an administrator is refused.
 - A client stops reading, and its connection stays open.
 - Hostile values arrive at each command.
 - A home of the pre-engine version is upgraded, and each entity keeps its id.
@@ -53,9 +53,9 @@ They run on three versions: 2024.8 as the oldest one, the last one before 2026.1
 
 A control works when a press has the effect that its name promises. A test looks at both ends: the screen shows the result, and the server holds it. It reads the server through Home Assistant's websocket and never through the page.
 
-A crawler finds each control by itself, so a new control with no test shows up. It also reports a wait that does not end after 10s, an error on the console, a request that failed, and a text such as `undefined` or `NaN`.
+A crawler finds each control by itself, so it reports a new control that has no test. It also reports a wait that does not end after 10s, an error on the console, a request that failed, and a text such as `undefined` or `NaN`.
 
-A green test and a read of the code do not show how a screen is in use. So a person uses each new screen before it counts as done.
+A passing test and a code review do not show how a screen behaves in use. So a person uses each new screen before it counts as done.
 
 ## 11.3 Fakes that behave like the real thing
 
@@ -65,20 +65,20 @@ A fake Bluetooth home has receivers and devices with their real habits, because 
 - **Devices:** a phone that changes its address, a tag that sleeps, two tags with one shared iBeacon identity, a device that gives its name only to an active scan, and a crowd of strangers.
 - **Times:** the interval of a device, the batch of a receiver, a delay with a variation, and lost packets. The profile of each kind is a file, and each number in it names its source: a measurement or a data sheet.
 
-A fake proves how the product handles a case. It is no proof that a real receiver does the same.
+A fake proves how the product handles a case. It does not prove that a real receiver does the same.
 
-A clock that the test sets makes ten minutes of traffic run in some seconds.
+A clock that the test sets makes ten minutes of traffic run in a few seconds.
 
 ## 11.4 The accuracy
 
-### 11.4.1 A test holds out whole places
+### 11.4.1 A test leaves out whole places
 
 Two measurements from one spot are nearly equal, so a random split tests a measurement against its twin. In a published study, one method had a median error of 0.66m on places that it knew and 9.42m on places that it did not ([arXiv 2610.22680](https://arxiv.org/abs/2610.22680)). So a test leaves out a whole spot with each point within 1.5m, a whole visit, or a whole walk.
 
 ### 11.4.2 How a score is read
 
-- **Beside each score stands the simple one:** the room of the strongest receiver. A method that does not beat it is not worth its cost.
-- **No answer is a wrong answer,** and it is also counted apart. A method that stays silent looks good otherwise.
+- **The report shows each score next to a simple baseline,** which is the strongest receiver's room. A method that does not beat the baseline is not worth its cost.
+- **A missing answer counts as a wrong answer,** and the report also counts missing answers separately. Otherwise a method that gives no answer looks good.
 - **The first 5s after a mark do not count.** A person marks the room at its door.
 - **Two cases have two scores:** a person who stays, and the 40s after a change of room. A filter helps the first and harms the second.
 - One walk is one person, one device and one afternoon. A decision needs walks of several days.
@@ -86,20 +86,20 @@ Two measurements from one spot are nearly equal, so a random split tests a measu
 
 ### 11.4.3 The comparison with the pre-engine version
 
-The solver is new, and its method is free. It must place a device at least as well as the pre-engine version does. Both versions get the same input, and only the known places judge them. No test asks for equal answers.
+The solver is new, and the design does not prescribe its method. It must place a device at least as well as the pre-engine version does. Both versions get the same input, and the test judges them only against the known places. No test asks for equal answers.
 
 - **The input:** the made-up walks of the pre-engine version's harness through its made-up house, and recordings in which a person said where the device was. A made-up walk gives the place at each moment.
-- **What must hold:** the new solver names the right room at least as often, and the right floor at least as often. Its median error in meters and its 95th percentile are no larger. A change of room shows no later in the median.
-- **How it counts:** each solve with a known place counts one time. A solve with no answer counts as a wrong room. The report gives the numbers for each walk, so a good walk cannot hide a bad one.
-- **A setting that belongs to one version alone** keeps the value of that version, such as the time between two solves. A person sees the result of the whole version, and not of one rule.
+- **What must hold:** the new solver names the right room at least as often, and the right floor at least as often. Its median error in meters and its 95th percentile are no larger. The median delay before a change of room shows is no longer.
+- **How it counts:** each solve with a known place counts once. A solve with no answer counts as a wrong room. The report gives the numbers for each walk, so a good walk cannot hide a bad one.
+- **A setting that belongs to only one version** keeps the value of that version, such as the time between two solves. A person sees the result of the whole version, and not of one rule.
 
 The same comparison runs on the owner's machine with the recordings of a real home.
 
 ## 11.5 Data
 
-- **No data of a real home is in the repository:** no name, no address, no room, no capture. A made-up address has a prefix that no maker has. A hook of git scans each commit.
-- **A private copy of a real home stays on the owner's machine.** An environment variable names its folder, and the test is skipped where it is absent. It prints the kind of a difference and its count, and never a value.
-- A failure on private data becomes a made-up file with the same shape, and that file stays as a test.
+- **No data of a real home is in the repository:** no name, no address, no room, no capture. A made-up address has a prefix that no maker has. A git hook scans each commit.
+- **A private copy of a real home stays on the owner's machine.** An environment variable names its folder, and the test is skipped when the variable is absent. It prints the kind of a difference and its count, and never a value.
+- When a test fails on private data, a developer writes an invented file with the same shape. That file stays in the repository as a test.
 
 ## 11.6 The load
 
@@ -109,7 +109,7 @@ The same comparison runs on the owner's machine with the recordings of a real ho
 | A home next to a busy street | 3,000 addresses, 19 receivers, 3,750 advertisements each second |
 | The worst home that was reported | 80,000 devices in memory |
 
-The machine has 2 cores and 4 threads, which is the class of a small server for Home Assistant. A result that depends on time names the machine beside it.
+The machine has 2 cores and 4 threads, which is the class of a small server for Home Assistant. When a result depends on the speed of the machine, the report names the machine.
 
 | Measure | Target |
 |---|---|
@@ -121,11 +121,11 @@ The machine has 2 cores and 4 threads, which is the class of a small server for 
 | Memory of Home Assistant and the engine together | At most 125% of Home Assistant with the pre-engine version |
 | A run of 24 hours with the first case | No restart of the engine |
 
-No measurement stands behind these targets yet. A target that a measurement shows to be wrong changes with that measurement beside it.
+No measurement supports these targets yet. When a measurement shows that a target is wrong, the target changes, and the document cites that measurement next to it.
 
 ## 11.7 The look
 
-The rebuilt screens look like the ones of the pre-engine version. Both versions draw the same made-up house, with animations off and a fixed clock, on a desktop, a phone and a wall screen, in both skins. The tolerance comes from two pictures of the same screen, so the noise of the method is the measure. Each difference on purpose is on a list, and a person looks at each screen.
+The rebuilt screens look like the ones of the pre-engine version. Both versions draw the same made-up house, with animations off and a fixed clock, on a desktop, a phone and a wall screen, in both skins. The tolerance comes from two pictures that show the same screen, so it equals the noise in the comparison method. Each intentional difference is on a list, and a person looks at each screen.
 
 ## 11.8 A test on a real home
 
