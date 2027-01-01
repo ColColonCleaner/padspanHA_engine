@@ -761,6 +761,19 @@ def test_a_door_that_becomes_a_window_keeps_its_entities(db) -> None:
     db.execute(to_wall)
 
 
+def test_a_piece_of_a_library_has_the_size_of_its_model(db) -> None:
+    db.executescript("""
+        INSERT INTO furniture_model_library (id, library_name) VALUES (1, 'Made-up library');
+        INSERT INTO furniture_model (id, furniture_model_library_id, library_model_id, name, width_m, depth_m, height_m) VALUES (1, 1, 'sofa', 'Made-up sofa', 2.1, 0.9, 0.8);""")
+    assert refused(db, "UPDATE house_object SET width_m = NULL, depth_m = NULL WHERE id = 1") == "CHECK constraint failed: house_object_alone_is_complete"
+    db.execute("UPDATE house_object SET width_m = NULL, depth_m = NULL, furniture_model_id = 1 WHERE id = 1")
+    size = "SELECT ifnull(o.width_m, m.width_m) FROM house_object o JOIN furniture_model m ON m.id = o.furniture_model_id WHERE o.id = 1"
+    assert row(db, size) == (2.1,)
+    # A new import corrects the size of each piece that shows the model.
+    db.execute("UPDATE furniture_model SET width_m = 2.2 WHERE id = 1")
+    assert row(db, size) == (2.2,)
+
+
 def test_a_strip_keeps_its_points_after_the_delete_of_the_object_that_it_hangs_on(db) -> None:
     db.execute("DELETE FROM house_object WHERE id = 1")
     assert row(db, "SELECT attached_to, (SELECT count(*) FROM house_object_strip_point p WHERE p.house_object_id = o.id) FROM house_object o WHERE id = 4") == (None, 2)
@@ -829,18 +842,13 @@ def test_a_tag_of_a_vacuum_goes_after_the_engine_took_it_off(db) -> None:
     db.execute("DELETE FROM device WHERE id = 2")
 
 
-def test_a_model_that_an_object_shows_stays_and_its_files_go_with_it(db) -> None:
+def test_a_model_that_an_object_shows_refuses_its_delete(db) -> None:
     db.executescript("INSERT INTO furniture_model_library (id, library_name) VALUES (1, 'Made-up library');"
                      "INSERT INTO furniture_model (id, furniture_model_library_id, library_model_id, name, width_m, depth_m, height_m) VALUES (1, 1, 'sofa', 'Sofa', 2, 1, 1);"
                      "UPDATE house_object SET form_type = 'model', furniture_model_id = 1 WHERE id = 1;")
-    file = "INSERT INTO furniture_model_file (furniture_model_id, file_path, file_type, file_sha256) VALUES (1, '{}', '{}', '" + "0" * 64 + "')"
-    for path, file_type in (("sofa.obj", "mesh"), ("sofa.mtl", "materials"), ("fabric.png", "material_picture"), ("wood.png", "material_picture"), ("wood.png", "list_picture")):
-        db.execute(file.format(path, file_type))
-    assert refused(db, file.format("other.obj", "mesh")) == "UNIQUE constraint failed: furniture_model_file.furniture_model_id, furniture_model_file.file_type"
     assert refused(db, "DELETE FROM furniture_model") == "FOREIGN KEY constraint failed"
     db.execute("DELETE FROM house_object WHERE id = 1")
     db.execute("DELETE FROM furniture_model")
-    assert row(db, "SELECT count(*) FROM furniture_model_file") == (0,)
 
 
 # -- a vacuum -----------------------------------------------------------------------------------------------------------

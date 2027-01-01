@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 44. This one script creates all tables, indexes and triggers.
+-- The PadSpan engine's database, schema version 45. This one script creates all tables, indexes and triggers.
 --
 -- The parts of the script, in order:
 --    1. The authors, and the history of the configuration for each undo
@@ -63,7 +63,7 @@
 --                    `light.desk`, and only `entity.home_assistant_entity_id` holds it
 --       tag          a device that moves with a person, a guest or a vacuum. Home Assistant's `tag` is an NFC tag
 --     The other words:
---       floorplan    an image of one floor
+--       floorplan    an image of one floor, or a blank area of it
 --       place        where a thing is in the house, in three dimensions: its x, its y and its z
 --       viewer       the one picture of the house on a screen. One renderer draws one scene, and a person moves its camera:
 --                    straight above the house, at an angle, or into a room. The camera is orthographic, as in a
@@ -87,6 +87,7 @@
 --       report       one item of a feed: what one scanner heard of one address at one time
 --       signal strength at 1m   how strongly a scanner hears one sender at a distance of 1m. The name of such a column
 --                    contains `rssi` and `1m`
+--       walk         a walk of a person who carries a device, for the calibration (`calibration_walk`)
 --       spot         a small area around one place, such as a cell of 0.5m. All measurements in it count as one
 --       visit        all calibration points of one sender at one spot, which the radio model counts as one
 --       outing       one trip of a vacuum from its start to its end: a clean, a mapping pass or a room location run
@@ -184,9 +185,9 @@
 --     name contains `manufacturer_` when a vacuum's own software gives the id. It is not a foreign key, because the other
 --     system owns it.
 --     `name` is the text that a screen shows for a thing. A person can update it, so no row and no client uses it as a key.
---     It has 1 character or more. NULL means that nobody gave the thing a name. A floor and a
---     room always have a name. When they represent a Home Assistant floor or area, the name comes from there, and a person
---     changes it there. The row holds a copy for two cases: Home Assistant did not answer yet, or it deleted the area.
+--     It has 1 character or more. NULL means that nobody gave the thing a name. A floor and a room always have a name. When
+--     they represent a Home Assistant floor or area, the name comes from there, and a person changes it there. The row holds
+--     a copy for two cases: Home Assistant did not answer yet, or it deleted the area.
 --     A relation between two rows is a foreign key, and no query matches two tables by a name. Only a guess that the engine
 --     computes at a read can compare two names, such as the room of a vacuum's segment, and no row holds its result. The
 --     name of a foreign key is the parent's name with `_id`, such as `room_id`. When the reference has a special purpose,
@@ -249,8 +250,8 @@
 --     engine does not move it unless the person selects it, because its place fits the other floorplan.
 --     `Provisional` has two forms. When only floorplans with a provisional placement show a thing, or when its floor has no
 --     other floorplan, its x and its y are a guess of the engine, and no solve reads the place. A mark that ends in
---     `_is_provisional` at a thing says that one number is the usual one, such as the height of a scanner. The solver uses
---     such a number, and a screen asks for the real one.
+--     `_is_provisional` at a thing says that the engine chose a number, such as the usual height of a scanner, or the middle
+--     of its room. The solver uses such a number, and a screen asks for the real one.
 --
 --   The order of the columns.
 --     First `id`, or the other columns of the key in the key's order. Then the foreign keys to the rows that the row belongs
@@ -324,8 +325,7 @@
 --     of it. These are all such columns:
 --       - what another system gave and gets back, or what a replay needs byte for byte: the answer of an AI in
 --         `floorplan_ai_read`, the settings and the states of a WLED light in `light_wled_original_sync` and
---         `light_wled_state`, and the
---         map of a vacuum in `vacuum_map_read`
+--         `light_wled_state`, and the map of a vacuum in `vacuum_map_read`
 --       - the solver's own input and state in `capture`, `capture_input_change` and `capture_device`. Their form
 --         belongs to the version of the solver that wrote them
 --       - `parameters` and `details` in `house_object`. Each of the 40 types of objects has different parameters, and the
@@ -378,11 +378,11 @@
 --   Rules in the schema.
 --     A list of allowed words, a limit, and a rule for several columns are each a CHECK with a name. The check of a mark and
 --     the check of a JSON text have none. They are the same in each table, and SQLite's error then contains the check itself
---     with its column. For a CHECK with a name, the error contains that
---     name, and ALTER TABLE can replace such a CHECK (SQLite 3.53.0 and later). An older SQLite needs a copy of the table,
---     by the steps in part 5.6 of `docs/05_SQLITE_RULES.md`. A rule for several columns handles NULL
---     explicitly, because SQLite accepts a row when a CHECK gives NULL. Only the limit of a count by another count stands at
---     the column, because the two counts are NULL together.
+--     with its column. For a CHECK with a name, the error contains that name, and ALTER TABLE can replace such a CHECK
+--     (SQLite 3.53.0 and later). An older SQLite needs a copy of the table, by the steps in part 5.6 of
+--     `docs/05_SQLITE_RULES.md`. A rule for several columns handles NULL explicitly, because SQLite accepts a row when a
+--     CHECK gives NULL. Only the limit of a count by another count stands at the column, because the two counts are NULL
+--     together.
 --     Some tables hold facts for only one type of their parent. Such a table repeats the type in a column with one possible
 --     value, and its foreign key includes that column. So it can never have a row for a parent of another type.
 --     A trigger runs AFTER its statement. Each foreign key says what happens at a delete. When the key of a parent is itself
@@ -450,17 +450,16 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --
 --   needs an act: a change without an open act is an error, so the history contains every change of the configuration.
 --     floor room room_corner floorplan floorplan_known_length floorplan_file floorplan_file_omitted_part
---     floorplan_file_wall_end floorplan_vacuum_map building_element building_element_point
---     building_element_door building_element_entity notification_recipient device_notification_rule
---     device_notification_rule_room device_notification_rule_recipient person
---     person_figure entity entity_media_player entity_media_source
---     entity_house_job house_scene house_scene_light house_scene_fan light_room_rule light_room_rule_entity light_day_curve
---     light_day_curve_sun_event light_group light_group_member light_group_wake_up light_group_wake_up_weekday
---     light_group_bedtime light_group_bedtime_weekday light_wled_group light_wled relay_build relay_build_part subzone
---     subzone_corner presence_automation identifier_ingest_rule house_object house_object_color house_object_stairs
---     house_object_strip house_object_strip_point viewer_director_subject viewer_director_subject_room
---     viewer_view viewer_appearance viewer_appearance_layer vacuum_map_placement vacuum_preset
---     vacuum_preset_room accuracy_finding_answer
+--     floorplan_file_wall_end floorplan_vacuum_map building_element building_element_point building_element_door
+--     building_element_entity notification_recipient device_notification_rule device_notification_rule_room
+--     device_notification_rule_recipient person person_figure entity entity_media_player entity_media_source
+--     entity_house_job house_scene house_scene_light house_scene_fan light_room_rule light_room_rule_entity
+--     light_day_curve light_day_curve_sun_event light_group light_group_member light_group_wake_up
+--     light_group_wake_up_weekday light_group_bedtime light_group_bedtime_weekday light_wled_group light_wled
+--     relay_build relay_build_part subzone subzone_corner presence_automation identifier_ingest_rule house_object
+--     house_object_color house_object_stairs house_object_strip house_object_strip_point viewer_director_subject
+--     viewer_director_subject_room viewer_view viewer_appearance viewer_appearance_layer vacuum_map_placement
+--     vacuum_preset vacuum_preset_room accuracy_finding_answer
 --
 --   recorded with an act: the engine also creates and updates these rows by itself, and that is not a change of the
 --   configuration.
@@ -475,17 +474,16 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --   person must be able to delete it permanently. When a person deletes an Identity Resolving Key, no undo creates it again.
 --     author configuration_act configuration_change configuration_change_value floorplan_image floorplan_ai_read
 --     identifier_address_payload identifier_address_question identifier_advertised_identity
---     identifier_identity_resolving_key light_wled_original_sync light_wled_state
---     client_locate_device calibration_radio_sender_signal_strength calibration_radio_scanner_line
---     accuracy_calibration_score accuracy_test_point calibration_radio_model history_rssi_report history_device_location
---     history_room_span history_heard_span history_heard_span_scanner capture capture_device capture_device_address
---     capture_rssi_report capture_device_location capture_input_change capture_statement accuracy_daily_statistic
---     accuracy_occupancy_check guest_stay guest_stay_room guest_stay_earlier_total guest_stay_earlier_total_room
---     guest_stay_recipient guest_stay_notification furniture_model_library furniture_model
---     furniture_model_rotation
---     furniture_model_file client_notice vacuum_tag_alarm vacuum_error_stop vacuum_map_read vacuum_outing
---     vacuum_outing_track vacuum_standstill vacuum_wifi_signal_strength vacuum_survey_spot vacuum_room_offset_batch
---     vacuum_room_offset upgrade_store_file upgrade_note upgrade_unique_id
+--     identifier_identity_resolving_key light_wled_original_sync light_wled_state client_locate_device
+--     calibration_radio_sender_signal_strength calibration_radio_scanner_line accuracy_calibration_score
+--     accuracy_test_point calibration_radio_model history_rssi_report history_device_location history_room_span
+--     history_heard_span history_heard_span_scanner capture capture_device capture_device_address capture_rssi_report
+--     capture_device_location capture_input_change capture_statement accuracy_daily_statistic accuracy_occupancy_check
+--     guest_stay guest_stay_room guest_stay_earlier_total guest_stay_earlier_total_room guest_stay_recipient
+--     guest_stay_notification furniture_model_library furniture_model
+--     client_notice vacuum_tag_alarm vacuum_error_stop vacuum_map_read vacuum_outing vacuum_outing_track
+--     vacuum_standstill vacuum_wifi_signal_strength vacuum_survey_spot vacuum_room_offset_batch vacuum_room_offset
+--     upgrade_store_file upgrade_note upgrade_unique_id
 
 -- One act: everything that one command from a person, an AI, Home Assistant or the engine changed. An act that changed
 -- nothing has no row.
@@ -870,9 +868,9 @@ CREATE TABLE floorplan_image (
 -- A known length that a person or a tool marked between two points on the image. The size of the floorplan in the house
 -- comes from these lengths. The two points are fractions of the image, because meters are not known before the length is.
 -- The engine computes the scale and the angle of the line from the two points, the length and the size of the image, so no
--- column holds them. A floorplan with a known length never has a provisional placement. When a person changes the size of a
--- measured floorplan by hand, its known lengths are no longer right. The screen says that first, and the engine then deletes
--- them in the same act, so an undo creates them again.
+-- column holds them. A floorplan with a known length never has a provisional placement. A blank floorplan needs none,
+-- because a person typed its size. When a person changes the size of a measured floorplan by hand, its known lengths are no
+-- longer right. The screen says that first, and the engine then deletes them in the same act, so an undo creates them again.
 CREATE TABLE floorplan_known_length (
     -- The floorplan that the length was marked on.
     floorplan_id             INTEGER NOT NULL,
@@ -892,8 +890,8 @@ CREATE TABLE floorplan_known_length (
     second_point_y_fraction  REAL NOT NULL,
     -- The length between the two points in the house.
     length_m                 REAL NOT NULL CONSTRAINT floorplan_known_length_length_m_limit CHECK (length_m > 0),
-    -- How the length was measured. 'person': a person used the measure tool. Other tools have their own word, such as
-    -- `scan` for a room scan, `blank` for a blank floor and `ai` for a session of the AI, so the list is open.
+    -- How the length was measured. 'person': a person used the measure tool. Other tools have their own word, such as `scan`
+    -- for a room scan and `ai` for a session of the AI, so the list is open.
     measurement_method       TEXT NOT NULL DEFAULT 'person' CONSTRAINT floorplan_known_length_measurement_method_form CHECK (measurement_method GLOB '[a-z]*' AND measurement_method NOT GLOB '*[^a-z0-9_]*'),
     created_ms               INTEGER NOT NULL,
     created_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
@@ -1676,10 +1674,10 @@ WHERE merged_into IS NULL AND (name IS NOT NULL OR tracking_choice IS NOT NULL O
              UNION ALL SELECT device_id FROM guest_stay WHERE end_ms IS NULL
              UNION ALL SELECT merged_into FROM device WHERE merged_into IS NOT NULL));
 
--- A recipient: a phone, an e-mail address or an action of Home Assistant to which PadSpan sends notifications. A person adds
--- each one once. The notification rule of a device and the stay of a guest then choose from these recipients, and the marks
--- here say which notifications of the whole house each one receives. So a new phone updates one row, and all notifications
--- follow.
+-- A recipient: a phone, an e-mail address or an action of Home Assistant to which PadSpan sends notifications, also Home
+-- Assistant's own list of notifications. A person adds each one once. The notification rule of a device and the stay of a
+-- guest then choose from these recipients, and the marks here say which notifications of the whole house each one receives.
+-- So a new phone updates one row, and all notifications follow.
 --
 -- A kind of notification that no row receives is off. Only `receives_by_default` has a substitute: when no row has that
 -- mark, the recipient that was added first has its role, and the screen names it. While the table has no row at all, the
@@ -1694,7 +1692,8 @@ CREATE TABLE notification_recipient (
     -- The domain of that entity. The one value refuses an entity of another domain. NULL: no entity.
     notify_entity_domain         TEXT CONSTRAINT notification_recipient_notify_entity_domain_words CHECK (notify_entity_domain IN ('notify')),
     -- The action of Home Assistant that sends it, by its name, such as `notify.mobile_app_phone`. Older integrations have
-    -- only such an action and no notify entity. Each action is one recipient at most. NULL: another way.
+    -- only such an action and no notify entity. The action `notify.persistent_notification` shows the notification in Home
+    -- Assistant itself. Each action is one recipient at most. NULL: another way.
     home_assistant_notify_action TEXT UNIQUE CONSTRAINT notification_recipient_home_assistant_notify_action_limit CHECK (length(home_assistant_notify_action) >= 1),
     -- The e-mail address. The engine gives it to the bridge with each request to send. No support report and no log holds
     -- it. Each address is one recipient at most. NULL: another way.
@@ -3281,9 +3280,9 @@ CREATE TABLE history_rssi_report (
 --
 -- How many rows the engine creates. Each one is the solver's answer to at least one new signal strength of the device, so a
 -- solve with no new signal strength creates none:
---   - one row for each 10s, for a known device. `history_room_span` also
---     has the changes of room between two rows. For a stationary beacon, the rows show the error of the solver. It has no
---     span, because it is always in the room of its place.
+--   - one row for each 10s, for a known device. `history_room_span` also has the changes of room between two rows. For a
+--     stationary beacon, the rows show the error of the solver. It has no span, because it is always in the room of its
+--     place.
 --   - one row for each solve, for the tag of a vacuum in an outing and in a standstill on the dock.
 --
 -- Other tables hold the other kinds of place. `house_object` has the place that a person gave a device, and no solve updates
@@ -3322,8 +3321,7 @@ CREATE TABLE history_device_location (
     -- ---- columns: the device is not the tag of a vacuum. The two columns of the offset are also NULL when no offset moved
     -- ---- the place.
     -- How the solver computed the room. 'nearest_points': from the calibration points whose signal strengths are the most
-    -- similar.
-    -- 'place': from the place that it computed.
+    -- similar. 'place': from the place that it computed.
     solve_method             TEXT CONSTRAINT history_device_location_solve_method_words CHECK (solve_method IN ('nearest_points', 'place')),
     -- The x of the place before a room offset moved it (`vacuum_room_offset`). An offset moves no z.
     before_room_offset_x_m   REAL,
@@ -3868,8 +3866,9 @@ CREATE TABLE subzone (
     -- in the subzone. A sensor on a subzone outside each room has no effect. NULL: no sensor.
     occupancy_sensor_id INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
     -- ---- the furniture
-    -- The object that the subzone belongs to, such as the desk. NULL: none, or the object was deleted.
-    house_object_id     INTEGER REFERENCES house_object (id) ON DELETE SET NULL,
+    -- The object around which the subzone is, such as the desk or the bed. When a person moves or rotates that object, the
+    -- engine moves the subzone with it, as it does for `house_object.attached_to`. NULL: none, or the object was deleted.
+    attached_to         INTEGER REFERENCES house_object (id) ON DELETE SET NULL,
     created_ms          INTEGER NOT NULL,
     created_by          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms          INTEGER NOT NULL,
@@ -3929,8 +3928,6 @@ CREATE TABLE guest_stay (
     notifies_on_arrival             INTEGER NOT NULL DEFAULT 1 CHECK (notifies_on_arrival IN (0, 1)),
     -- 1: the engine sends a notification when the guest leaves.
     notifies_on_departure           INTEGER NOT NULL DEFAULT 1 CHECK (notifies_on_departure IN (0, 1)),
-    -- 1: the bridge also shows each notification in Home Assistant itself, as a persistent notification.
-    sends_persistent_notification   INTEGER NOT NULL DEFAULT 1 CHECK (sends_persistent_notification IN (0, 1)),
     -- The start of the hours with no notification, as minutes after midnight in local time. The span can pass
     -- midnight. NULL in both columns: no quiet hours.
     quiet_hours_start_minute_of_day INTEGER CONSTRAINT guest_stay_quiet_hours_start_minute_of_day_limit CHECK (quiet_hours_start_minute_of_day BETWEEN 0 AND 1439),
@@ -4049,7 +4046,8 @@ CREATE TABLE guest_stay_off_limits_room (
 ) STRICT, WITHOUT ROWID;
 
 -- A recipient of the notifications of a stay. A stay with no row here sends them to each recipient with the mark
--- `receives_by_default`. For a new stay, the screen proposes the recipients of the newest one.
+-- `receives_by_default`. For a new stay, the screen proposes the recipients of the newest one. For the first stay, it also
+-- proposes the recipient that shows the notifications in Home Assistant itself.
 CREATE TABLE guest_stay_recipient (
     -- The stay.
     guest_stay_id             INTEGER NOT NULL REFERENCES guest_stay (id) ON DELETE CASCADE,
@@ -4139,6 +4137,12 @@ CREATE TABLE furniture_model_library (
 
 -- One model of such a library. A new import finds the row by the model's own id and updates it, so each object keeps its
 -- model.
+--
+-- The import converts each model into one file in the binary form of glTF, the open standard for 3D models, and the viewer
+-- reads no other form. The library gives a model as a mesh with a list of materials, their pictures and a rotation. The one
+-- file has all of these: it is upright, its lengths are in meters, and it references no other file. The files are stored
+-- beside the database, and the name of a file is its hash. So two models with equal files share one, and the engine deletes
+-- a file that no row names.
 CREATE TABLE furniture_model (
     -- The key of the row.
     id                         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -4160,6 +4164,11 @@ CREATE TABLE furniture_model (
     depth_m                    REAL NOT NULL CONSTRAINT furniture_model_depth_m_limit CHECK (depth_m > 0),
     -- The real height of the thing.
     height_m                   REAL NOT NULL CONSTRAINT furniture_model_height_m_limit CHECK (height_m > 0),
+    -- The hash of the model's file. NULL: the import could not read the model, or the upgrade did not convert it yet. The
+    -- viewer then draws a box of the model's size.
+    model_sha256               TEXT CONSTRAINT furniture_model_model_sha256_form CHECK (length(model_sha256) = 64 AND model_sha256 NOT GLOB '*[^0-9a-f]*'),
+    -- The hash of the picture that the list of the models shows, a PNG file. NULL: the library has none.
+    list_picture_sha256        TEXT CONSTRAINT furniture_model_list_picture_sha256_form CHECK (length(list_picture_sha256) = 64 AND list_picture_sha256 NOT GLOB '*[^0-9a-f]*'),
     -- The time of the import that no longer had the model, while an object still shows it. NULL: the library has it.
     retired_ms                 INTEGER,
     created_ms                 INTEGER NOT NULL,
@@ -4169,59 +4178,6 @@ CREATE TABLE furniture_model (
     -- A library has each model only once.
     UNIQUE (furniture_model_library_id, library_model_id)
 ) STRICT;
-
--- The matrix that sets a model upright, before the client fits the model to its size. The file gives its nine numbers. A
--- model with no row needs no rotation.
-CREATE TABLE furniture_model_rotation (
-    -- The model.
-    furniture_model_id INTEGER PRIMARY KEY REFERENCES furniture_model (id) ON DELETE CASCADE,
-    -- The number in row 1 and column 1.
-    row_1_column_1     REAL NOT NULL,
-    -- The number in row 1 and column 2.
-    row_1_column_2     REAL NOT NULL,
-    -- The number in row 1 and column 3.
-    row_1_column_3     REAL NOT NULL,
-    -- The number in row 2 and column 1.
-    row_2_column_1     REAL NOT NULL,
-    -- The number in row 2 and column 2.
-    row_2_column_2     REAL NOT NULL,
-    -- The number in row 2 and column 3.
-    row_2_column_3     REAL NOT NULL,
-    -- The number in row 3 and column 1.
-    row_3_column_1     REAL NOT NULL,
-    -- The number in row 3 and column 2.
-    row_3_column_2     REAL NOT NULL,
-    -- The number in row 3 and column 3.
-    row_3_column_3     REAL NOT NULL,
-    created_ms         INTEGER NOT NULL,
-    created_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms         INTEGER NOT NULL,
-    updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
-) STRICT;
-
--- One file of such a model. The file itself is stored beside the database, and its name is its hash. When several models use
--- the same file, it is stored only once. The files of a model reference each other by their paths in the library. So the
--- client asks for a path and gets the file with that hash. A new import deletes the rows of a model and creates new ones.
--- The engine deletes a file that no row references.
-CREATE TABLE furniture_model_file (
-    -- The model.
-    furniture_model_id INTEGER NOT NULL REFERENCES furniture_model (id) ON DELETE CASCADE,
-    -- The path of the file in the library, as the other files of the model name it.
-    file_path          TEXT NOT NULL CONSTRAINT furniture_model_file_file_path_limit CHECK (length(file_path) >= 1),
-    -- What the file is: the mesh of the model, a list of its materials, the picture of a material, or the picture of the
-    -- model for the list.
-    file_type          TEXT NOT NULL CONSTRAINT furniture_model_file_file_type_words CHECK (file_type IN ('mesh', 'materials', 'material_picture', 'list_picture')),
-    -- The hash of the file, which is its name beside the database.
-    file_sha256        TEXT NOT NULL CONSTRAINT furniture_model_file_file_sha256_form CHECK (length(file_sha256) = 64 AND file_sha256 NOT GLOB '*[^0-9a-f]*'),
-    created_ms         INTEGER NOT NULL,
-    created_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms         INTEGER NOT NULL,
-    updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- One file can serve a model in two ways.
-    PRIMARY KEY (furniture_model_id, file_path, file_type)
-) STRICT, WITHOUT ROWID;
--- A model has one mesh, and one picture in the list.
-CREATE UNIQUE INDEX furniture_model_file_one_each ON furniture_model_file (furniture_model_id, file_type) WHERE file_type IN ('mesh', 'list_picture');
 
 -- An object: a thing that stands, hangs or lies in the house, such as a sofa, a set of stairs, a lamp, a sensor, a strip of
 -- lights, a scanner or a beacon. The row holds its place and its form, and every part of PadSpan reads them here. The viewer
@@ -4277,7 +4233,8 @@ CREATE TABLE house_object (
     -- type that a version of the client does not know, and the client draws it as a box. So the list is open. NULL: nobody
     -- chose one, and the client computes it from what the object represents.
     form_type                    TEXT CONSTRAINT house_object_form_type_form CHECK (form_type GLOB '[a-z]*' AND form_type NOT GLOB '*[^a-z0-9_]*'),
-    -- The width of the object. NULL: nobody gave it, and the builder uses the usual one of the type.
+    -- The width of the object. NULL: nobody gave it. The object then has the width of the model that it shows, or the usual
+    -- one of its type.
     width_m                      REAL CONSTRAINT house_object_width_m_limit CHECK (width_m > 0),
     -- The depth of the object. NULL: as for the width.
     depth_m                      REAL CONSTRAINT house_object_depth_m_limit CHECK (depth_m > 0),
@@ -4294,7 +4251,7 @@ CREATE TABLE house_object (
     -- photo. A share takes it to the shared library. No picture is drawn from it. NULL: nobody described the object.
     details                      TEXT CHECK (details IS NULL OR json_valid(details)),
     -- ---- the shared library
-    -- The item of the shared library that the form was created from. NULL: from no library.
+    -- The item of the shared library that the form was created from. NULL: from none.
     shared_library_item_id       TEXT CONSTRAINT house_object_shared_library_item_id_limit CHECK (length(shared_library_item_id) >= 1),
     -- The id under which this house sent the form to the shared library. An id belongs to one object. The bridge keeps the
     -- owner token and a share that waits under it, because it keeps them over a factory reset. NULL: not sent, or a person
@@ -4307,15 +4264,18 @@ CREATE TABLE house_object (
     -- An object represents one thing at most.
     CONSTRAINT house_object_represents_one_thing
         CHECK ((entity_id IS NOT NULL) + (device_id IS NOT NULL) + (scanner_id IS NOT NULL) <= 1),
-    -- An object that represents nothing has a place, a type, a width and a depth. Only for other objects can the engine and
-    -- the client compute what is missing.
+    -- An object that represents nothing has a place and a type. It has a width and a depth, or it shows a model, which has
+    -- them. Only for other objects can the engine and the client compute what is missing.
     CONSTRAINT house_object_alone_is_complete
         CHECK (entity_id IS NOT NULL OR device_id IS NOT NULL OR scanner_id IS NOT NULL
-               OR (placed_floor_id IS NOT NULL AND form_type IS NOT NULL AND width_m IS NOT NULL AND depth_m IS NOT NULL)),
+               OR (placed_floor_id IS NOT NULL AND form_type IS NOT NULL
+                   AND (furniture_model_id IS NOT NULL OR (width_m IS NOT NULL AND depth_m IS NOT NULL)))),
     -- A place has a floor and all three numbers, or the object has no place.
     CONSTRAINT house_object_place_complete
         CHECK ((placed_x_m IS NULL) = (placed_floor_id IS NULL) AND (placed_y_m IS NULL) = (placed_floor_id IS NULL)
                AND (placed_z_m IS NULL) = (placed_floor_id IS NULL)),
+    -- Only an object from the shared library can name an item of it.
+    CONSTRAINT house_object_library_item_fits_method CHECK (shared_library_item_id IS NULL OR creation_method = 'shared_library'),
     -- A mark for a place that the engine chose needs the place.
     CONSTRAINT house_object_provisional_needs_place
         CHECK (placed_floor_id IS NOT NULL OR (placed_x_y_is_provisional = 0 AND placed_z_is_provisional = 0)),
@@ -4353,8 +4313,9 @@ CREATE TABLE house_object_stairs (
     house_object_id INTEGER PRIMARY KEY,
     -- The type of that object. Only an object of this type can have a row here.
     form_type       TEXT NOT NULL DEFAULT 'stairs' CONSTRAINT house_object_stairs_form_type_words CHECK (form_type IN ('stairs')),
-    -- The floor to which they lead. When a person selected none, the engine uses the next floor up. The engine refuses the
-    -- floor on which they start. NULL: they do not lead to a floor of the house and have their own height.
+    -- The floor to which they lead. For new stairs, the engine sets the next floor up, and a person can change it. The
+    -- engine refuses the floor on which they start. NULL: they do not lead to a floor of the house and have their own
+    -- height.
     to_floor_id     INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
     -- The shape, by the client's word, such as `straight`. A later version adds words, so the list is open.
     stairs_shape    TEXT NOT NULL CONSTRAINT house_object_stairs_stairs_shape_form CHECK (stairs_shape GLOB '[a-z]*' AND stairs_shape NOT GLOB '*[^a-z0-9_]*'),

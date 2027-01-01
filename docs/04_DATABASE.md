@@ -171,7 +171,7 @@ These rules hold for the places in the house:
 
 ![1000](./images/database.png)
 
-[The same picture as an SVG](./images/database.svg) is sharp at any size. Each box is a table, and each line of text in it is a column. An arrow goes from a foreign key to the key that it references. For a column with a fixed list of values, the box shows the values. Below its columns, a box shows the indexes and the checks of the whole table. The four columns that say who created and updated a row, and when, share one line of text, and the picture draws no arrows for them.
+The picture shows version 44 of the script. [The same picture as an SVG](./images/database.svg) is sharp at any size. Each box is a table, and each line of text in it is a column. An arrow goes from a foreign key to the key that it references. For a column with a fixed list of values, the box shows the values. Below its columns, a box shows the indexes and the checks of the whole table. The four columns that say who created and updated a row, and when, share one line of text, and the picture draws no arrows for them.
 
 ### 4.4.1 The house
 
@@ -189,13 +189,14 @@ These rules hold for the places in the house:
 | Scanners | `scanner` |
 | The objects: each thing that stands, hangs or lies in the house, with its place and its form. Stairs have a row of their own for what only they have | `house_object` with `house_object_color`, `house_object_stairs` |
 | A strip or another line of lights, and its points | `house_object_strip`, `house_object_strip_point` |
-| Imported furniture libraries | `furniture_model_library`, `furniture_model`, `furniture_model_rotation`, `furniture_model_file` |
+| Imported furniture libraries | `furniture_model_library`, `furniture_model` |
 | What the camera of the viewer follows by itself: a person, a device or an entity, in one list | `viewer_director_subject`, `viewer_director_subject_room` |
 | The view and the appearance of the house, and the ones that a person saved, with the layers that each appearance shows | `viewer_view`, `viewer_appearance`, `viewer_appearance_layer` |
 
 - **Each thing that stands in the house is an object.** `house_object` holds the place, the type, the size and the colors of a piece of furniture, a lamp, a sensor, a scanner or a beacon. The viewer draws it from one row at each position of its camera, and the solver reads the same place.
 - **An object can represent an entity, a device or a scanner.** It then shows the state of that thing, and the thing is where its object is. So no other table has a place for them. An entity can have several objects, such as three lamps on one switch.
-- **An object can be attached to another one,** such as a strip under a shelf. When a person moves the shelf, the strip moves with it.
+- **An object can be attached to another one,** such as a strip under a shelf. When a person moves the shelf, the strip moves with it. A subzone can be attached in the same way, such as the subzone around a bed.
+- **An object that shows a model of a library has the size of the model,** and its row repeats no size. The row holds a size only when a person gave another one.
 - **The entities of doors and windows are rows,** one for each job: the state, the opener and the lock. When a door becomes a window, its entities stay.
 - **A room in a file is only a suggestion.** Its row holds its name in the file and the room of the house that it represents. When a person corrects a floorplan, the engine compares the two outlines.
 - **The floorplan of a vacuum's map has no placement of its own.** The map has one, and the engine computes the place of the image from it. When a person drags the image, the engine updates the placement of the map. So the image and the vacuum's path always fit each other.
@@ -215,7 +216,7 @@ The engine never deletes a room, a floor or a scanner that the history, the cali
 
 Only a person reactivates a retired room. Two rooms in use never have the same Home Assistant id or the same ESPresense id, and two floors in use never have the same Home Assistant id.
 
-The files of a furniture library are stored beside the database, because one library can have 400MB. The name of each file is its hash, and the table holds the path and the hash.
+The models of a furniture library are stored beside the database, because one library can have 400MB. **Each model is one file** in the binary form of [glTF 2.0](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html), which holds the mesh, the materials and their pictures, upright and in meters. The import creates it from the files of the library. So the viewer reads one form, and it gets a piece with one request. The name of each file is its hash, and the row of the model holds the hash.
 
 ### 4.4.2 Devices and identifiers
 
@@ -529,6 +530,7 @@ Each row gives the choice in the script with its reason, and the alternative.
 | How long can a person undo an act | A setting, with a default of 365 days, because the changes of a year are small | A maximum number of acts |
 | Where are the images of the floorplans | In the database, so each snapshot contains them | As files beside it |
 | Where are the files of 3D models | Beside the database, because one library can have 400MB | In the database |
+| In which form are the 3D models | As one glTF file for each model, which the import creates | As the files of the library. Two more tables would then hold the path of each file and the rotation of each model, and the client would read a second form |
 | What does a snapshot contain | The setup of the house, the results of the calibration, and the last place and the last room of each device. A Home Assistant backup contains the whole file | A whole copy each day |
 | What is the lowest SQLite version | 3.45.3, from the container of Home Assistant 2024.8, the oldest release that PadSpan supports | 3.40.1, where a fault in SQLite would stop the engine from using `UPSERT`. Or 3.53.0, which needs Home Assistant 2026.7 |
 | How often does the engine write the history | The script does not set it. The plan is every 300s, because the engine writes to the disk that Home Assistant uses | Every 10s to 60s, with the amounts in 4.7 |

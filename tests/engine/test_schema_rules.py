@@ -73,7 +73,6 @@ BASE = [
     "INSERT INTO house_scene_fan (house_scene_id, entity_id, is_on, speed_fraction) VALUES (1, 6, 1, 0.5)",
     "INSERT INTO furniture_model_library (id, library_name) VALUES (1, 'Made-up library')",
     "INSERT INTO furniture_model (id, furniture_model_library_id, library_model_id, name, width_m, depth_m, height_m) VALUES (1, 1, 'sofa', 'Sofa', 2, 1, 1)",
-    f"INSERT INTO furniture_model_file (furniture_model_id, file_path, file_type, file_sha256) VALUES (1, 'sofa/sofa.obj', 'mesh', '{DIGEST}')",
 ]
 CHANGE = "INSERT INTO configuration_change (configuration_act_id, table_name, row_key, change_type) VALUES "
 VALUE = "INSERT INTO configuration_change_value VALUES "
@@ -423,12 +422,11 @@ CASES = [
     *[(f"house_object_{size}_limit", OBJECT + f", device_id) VALUES ('x', {', '.join('0' if size == s else '1' for s in ('width_m', 'depth_m', 'height_m'))}, 1)")
       for size in ("width_m", "depth_m", "height_m")],
     *[(f"furniture_model_{size}_limit", f"UPDATE furniture_model SET {size} = 0 WHERE id = 1") for size in ("width_m", "depth_m", "height_m")],
-    ("furniture_model_file_file_path_limit", "UPDATE furniture_model_file SET file_path = ''"),
-    ("furniture_model_file_file_type_words", "UPDATE furniture_model_file SET file_type = 'licence'"),
-    ("furniture_model_file_file_sha256_form", "UPDATE furniture_model_file SET file_sha256 = 'x'"),
+    *[(f"furniture_model_{file}_sha256_form", f"UPDATE furniture_model SET {file}_sha256 = '{value}'") for file in ("model", "list_picture") for value in ("x", "G" * 64)],
     ("house_object_shared_library_submission_id_limit", OBJECT + ", device_id, shared_library_submission_id) VALUES ('x', 1, 1, 1, 1, '')"),
     *[("house_object_alone_is_complete", f"UPDATE house_object SET {fact} = NULL WHERE id = 1") for fact in ("form_type", "width_m", "depth_m")],
     ("house_object_alone_is_complete", OBJECT + ") VALUES ('x', 1, 1, 1)"),
+    ("house_object_library_item_fits_method", "UPDATE house_object SET shared_library_item_id = 'made-up-item', creation_method = 'photo' WHERE id = 1"),
     ("house_object_represents_one_thing", OBJECT + ", device_id, scanner_id) VALUES ('x', 1, 1, 1, 1, 1)"),
     ("viewer_director_subject_references_one_thing", "INSERT INTO viewer_director_subject (list_position, trigger_event, person_id, device_id) VALUES (0, 'arrival', 1, 1)"),
     ("viewer_director_subject_references_one_thing", "INSERT INTO viewer_director_subject (list_position, trigger_event) VALUES (0, 'arrival')"),
@@ -631,11 +629,10 @@ def test_an_id_or_a_path_of_another_system_is_never_too_long(house) -> None:
     # A cut id is another id, and nothing proves how long one of them can be.
     house.execute("SAVEPOINT one_case")
     long = "a" * 5000
-    for table, column in (("furniture_model_file", "file_path"), ("furniture_model", "library_model_id"), ("scanner", "feed_source_id"), ("vacuum_map", "manufacturer_map_id"),
+    for table, column in (("furniture_model", "library_model_id"), ("scanner", "feed_source_id"), ("vacuum_map", "manufacturer_map_id"),
                           ("room", "home_assistant_area_id"), ("vacuum_segment", "manufacturer_segment_id")):
-        key = "furniture_model_id" if column == "file_path" else "id"
-        house.execute(f"UPDATE {table} SET {column} = ? WHERE {key} = 1", (long,))
-        assert house.execute(f"SELECT {column} FROM {table} WHERE {key} = 1").fetchone() == (long,)
+        house.execute(f"UPDATE {table} SET {column} = ? WHERE id = 1", (long,))
+        assert house.execute(f"SELECT {column} FROM {table} WHERE id = 1").fetchone() == (long,)
     house.execute("ROLLBACK TO one_case")
     house.execute("RELEASE one_case")
 

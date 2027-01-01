@@ -66,7 +66,6 @@ DELETED = {
     "guest_stay": "guest_stay_earlier_total.guest_stay_id guest_stay_off_limits_room.guest_stay_id guest_stay_recipient.guest_stay_id guest_stay_room.guest_stay_id",
     "guest_stay_room": "guest_stay_notification.guest_stay_room_id",
     "guest_stay_earlier_total": "guest_stay_earlier_total_room.guest_stay_id",
-    "furniture_model": "furniture_model_file.furniture_model_id furniture_model_rotation.furniture_model_id",
     "house_object": "house_object_color.house_object_id house_object_stairs.house_object_id+form_type house_object_strip.house_object_id",
     "house_object_strip": "house_object_strip_point.house_object_id",
     "viewer_appearance": "viewer_appearance_layer.viewer_appearance_id",
@@ -89,7 +88,7 @@ CLEARED = {
     "device": "calibration_sender.device_id capture_device.device_id guest_stay.device_id scanner.device_id",
     "building_element": "floorplan_suggestion.building_element_id",
     "person": "device.person_id",
-    "house_object": "floorplan_suggestion.house_object_id house_object.attached_to subzone.house_object_id",
+    "house_object": "floorplan_suggestion.house_object_id house_object.attached_to subzone.attached_to",
     "vacuum_preset": "vacuum_outing.vacuum_preset_id",
     "viewer_view": "viewer_appearance.viewer_view_id",
 }

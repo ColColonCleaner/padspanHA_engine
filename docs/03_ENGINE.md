@@ -400,7 +400,7 @@ A person can lend a tag to a guest for a stay.
 
 - **The guest's name belongs to the stay, and not to the tag.** The tag's entity stays the same for every guest, so an automation continues to work.
 - **A guest who only passes a doorway was not in the room.** So the engine sends the notification for a room that is off limits only after the guest was in it for half a minute.
-- **While the stay runs, the tag's own notification rule is off,** and the stay sends its own notifications.
+- **While the stay runs, the tag's own notification rule is off,** and the stay sends its own notifications. Home Assistant's own list of notifications is a recipient like a phone, through [the action `notify.persistent_notification`](https://www.home-assistant.io/actions/notify.persistent_notification/). So a person chooses it for a stay, a device or the alarms in the same list.
 - **People forget to end a stay.** So it ends by itself when nobody heard the tag for a week.
 - **The stay keeps its own record of the time in each room.** The engine writes this record during the stay, in addition to the history. The summary of the stay is a query of these rows: the first arrival, the last departure, each absence, and the time in each room. So the summary stays right when the engine deletes old history, and when a person deletes the tag.
 - The name of a guest is never in a usage report or in PadSpan's own backup. While `Enhanced security` is on, only an administrator sees the name in the viewer.
