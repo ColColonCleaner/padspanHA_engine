@@ -329,7 +329,7 @@ def test_the_delete_of_a_person_keeps_the_devices_with_no_person(identified) -> 
     db.executescript("""
         INSERT INTO person (id, entity_id) VALUES (1, 6);
         UPDATE device SET person_id = 1;
-        INSERT INTO person_figure VALUES (1, 'simple', 1.75, 'medium', 'short', 0, 0, 0, 'hoodie', 'shorts',
+        INSERT INTO person_figure VALUES (1, 'editor', 'simple', 1.75, 'medium', 'short', 0, 0, 0, 'hoodie', 'shorts',
             '#3a2a1a', '#c8956d', '#5b3a26', '#224466', '#333333', '#2b2b2f', 1, 1, 1, 1);
         DELETE FROM person;""")
     assert db.execute("SELECT DISTINCT person_id FROM device").fetchall() == [(None,)]
@@ -563,7 +563,7 @@ def test_two_devices_can_send_one_eddystone_uid_only_after_a_proof(db) -> None:
     device = "INSERT INTO identifier_advertised_identity_device (identifier_advertised_identity_id, device_id) VALUES (1, {})"
     db.execute(device.format(1))
     assert refused(db, device.format(2)) == "an identity with no proof has one device"
-    db.execute("UPDATE identifier_advertised_identity SET shared_since_ms = 1, shared_reason = 'in_use_at_one_time'")
+    db.execute("UPDATE identifier_advertised_identity SET shared = 1")
     db.execute(device.format(2))
 
 

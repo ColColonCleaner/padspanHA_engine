@@ -1277,10 +1277,10 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN092 Send a vacuum home after an error
 
-- **Does:** When a vacuum stops with an error in a clean that PadSpan started, PadSpan sends it to its dock. If it then only stands, PadSpan sends it one more time and never a third time. The cards say in which room and when it stopped, and what came of it. A vacuum that a person paused is left alone.
+- **Does:** When a vacuum stops with an error in a clean that PadSpan started, PadSpan sends it to its dock. If it then only stands, PadSpan sends it one more time and never a third time. The cards say in which room and when it stopped, with the vacuum's own words for the error, and what came of it. A vacuum that a person paused is left alone.
 - **Remembers:**
   - for each vacuum, whether it also does this for cleans that started outside PadSpan. An administrator sets it. It is off by default.
-  - for each vacuum, the last stop with its time, its room and its result, until the next clean.
+  - for each vacuum, the last stop with its time, its room, its error and its result, until the next clean.
 - **Limits:** After an error of half a minute.
 
 ### FN093 See a vacuum's own map on its card
@@ -1342,7 +1342,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** At each spot of a run, the vacuum reports its Wi-Fi signal. With a switch, PadSpan also reads it while the vacuum cleans. The map of the Wi-Fi coverage shows both, and other integrations can read them.
 - **Remembers:**
   - for each vacuum, whether it collects while it cleans. An administrator sets it. It is off by default.
-  - each reading with its place, its signal and its time, apart for spots and for cleans.
+  - each reading with its place, its signal, its frequency band, its access point and its time, apart for spots and for cleans.
 - **Limits:** The last 2,000 readings at spots, and the last 5,000 on the move. A reading each 5 seconds while it cleans. A reading on the move counts a tenth of one at a spot.
 - **Outside:** Valetudo, or the vacuum's entities in Home Assistant.
 
@@ -1376,6 +1376,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Remembers:**
   - the survey spots, a fixed set. Nothing is ever tuned on them.
   - for each reading, where PadSpan placed the beacon and where the vacuum was.
+  - for each reading, what says whether it counts: how far the vacuum moved, how far it was from its dock, and its status at the start and at the end.
   - for each clean, its readings, the time added, and the reason for none.
 - **Limits:** About one survey spot for each 5m² of a room.
 
@@ -2139,7 +2140,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 - **Does:** A person adds a piece from a list of kinds, such as a sofa, a bed, a table, a cabinet, a bath, stairs or a plain box, also one with a corner shape. Each kind has its own sizes. Some pieces come ready made, and they need no network. The person drags it, turns it, gives it colours and a label, stands it on another piece, or hangs it on a wall. PadSpan warns when a piece does not fit. A person copies a piece and deletes it.
 - **Remembers:**
-  - for each piece: its kind with the settings of that kind, its size, its colours, its label, its place, its floor, its angle, and its height in the room. A person sets them. It stays until a person removes it.
+  - for each piece: its kind with the settings of that kind, its size, its colours, its label, its place, its floor, its angle, its height in the room, and whether it came from the editor, a photo, the shared library or a file. A person sets them. It stays until a person removes it.
 - **Limits:** It needs a Pro key. A sofa is up to 5m wide and 3m deep. A base cabinet is up to 7m long and 1.6m deep. A step is 1cm or 10cm, and a turn is 15° or 1°.
 
 ### FN249 Furnish a room with a whole set
@@ -2229,7 +2230,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 - **Does:** Each person of Home Assistant can have a figure in the 3D house, made with sliders for the body, the hair, the face and the clothes, or from a photo. The figure stands in the person's room, walks through the doors from room to room, and sits down by a sofa or a chair. A photo needs the person's agreement first. A tag and a scanner can have a look of their own too.
 - **Remembers:**
-  - for each person: the figure with its body, its hair, its face and its clothes. A person sets them. It goes when the person goes from Home Assistant, and it never leaves the house.
+  - for each person: the figure with its body, its hair, its face and its clothes, and whether it came from a photo. A person sets them. It goes when the person goes from Home Assistant, and it never leaves the house.
   - The photo is never kept.
   - for a tag and for a scanner, its look in the 3D house, or the usual one. A person sets it.
 - **Limits:** Figures need a Pro key. A figure is simple or lifelike. The editor does not open on a wall screen.

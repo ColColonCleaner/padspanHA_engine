@@ -228,12 +228,12 @@ The files of a furniture library are stored beside the database, because one lib
 - **An address without a device is normal.** A neighbor's phone uses a new address several times each hour. Such an address has a row and its reports, and the engine deletes it when it is old.
 - **The row of the device holds the place that a person gave it.** The device is then a beacon. No solve updates that place, and an undo restores it. `device.stationary` says that the device never moves, and no other column says it. Each screen and each rule uses the place of a stationary beacon, and the solver's answer for it only shows the solver's error. A beacon that lies at a place for only one measurement is not stationary.
 - **The room where a device belongs is not its place.** `device.expected_room_id` holds the room in which an automation expects the device, such as the hall for the keys. A screen lists the devices that are not in their room. A stationary device with a place belongs at that place, so this column is empty there.
-- **A person chooses once where notifications go.** One setting holds the action of Home Assistant for the whole house. The rule of a device and the stay of a guest can name a target of their own, and without one they use the setting.
+- **A person chooses once where notifications go.** The house has one target: a notify entity in `entity_house_job`, or an action of Home Assistant in a setting. The rule of a device and the stay of a guest can name a target of their own, and without one they use the target of the house.
 - **A device belongs to one person at most,** in `device.person_id`. No row says where the person is, because the engine computes it from the person's devices ([3.4.12 Where a person is](./03_ENGINE.md#3.4.12%20Where%20a%20person%20is)). When the column is empty, the engine uses the person in Home Assistant whose list of trackers contains an entity of the device.
 - **The type of a device says what sends the signal,** and nothing else. Another column marks a guest tag, and a vacuum references its tag.
 - **When a device that nobody identified is old, the engine deletes it.** When a person created something for the device, such as a notification rule, the foreign key refuses that delete ([4.5.4 What a delete also deletes](#4.5.4%20What%20a%20delete%20also%20deletes)).
 - **The addresses of a device hold the time at which it was last heard.** The engine never deletes the newest address of a device because of its age.
-- **Several devices can send the same identity,** such as the beacons of one pack. `identifier_advertised_identity` then holds the time of the proof and the fact that proved it.
+- **Several devices can send the same identity,** such as the beacons of one pack. `identifier_advertised_identity.shared` is then 1, and nothing sets it to 0 again.
 - **An advertised identity stays after the delete of its device.** The undo of the delete then gives the identity back to the device. The retention deletes an identity with no device later, but never a shared one.
 
 ### 4.4.3 Home Assistant's entities
@@ -335,7 +335,7 @@ The engine's code has the list of all settings, with the type, the range and the
 
 - A list whose items have several facts has its own table, such as `presence_automation`. A choice for a thing is a column of that thing, such as `device.tracking_choice`.
 - A list whose items have only one fact is a group of settings, such as the lines of the morning message.
-- A notice about the whole house has several facts, such as when a screen last showed it and until when a person put it off. So these notices, and the tips among them, have the table `client_notice`.
+- A notice about the whole house has several facts, such as when a screen showed it and until when a person put it off. So these notices, and the tips among them, have the table `client_notice`.
 - **A notification goes to a notify entity or through an action.** Home Assistant has both, and older integrations have only an action. A rule or a stay references the entity in a column, and the house does it with a row of `entity_house_job`. The name of an action is a text, because Home Assistant gives an action no other id.
 - No setting holds the id of an entity, because a new entity id would break the setting, and nothing would report it. A row of `entity_house_job` references the entity instead.
 

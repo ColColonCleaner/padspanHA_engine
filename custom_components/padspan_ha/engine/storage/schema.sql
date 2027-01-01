@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 35. This one script creates all tables, indexes and triggers.
+-- The PadSpan engine's database, schema version 36. This one script creates all tables, indexes and triggers.
 --
 -- The parts of the script, in order:
 --    1. The authors, and the history of the configuration for each undo
@@ -869,7 +869,8 @@ CREATE TABLE floorplan_file (
     floorplan_id           INTEGER PRIMARY KEY,
     -- The type of that floorplan. Only a floorplan of these two types can have a row here.
     floorplan_type         TEXT NOT NULL CONSTRAINT floorplan_file_floorplan_type_words CHECK (floorplan_type IN ('scan', 'drawing_file')),
-    -- 1: the import cannot tell whether a room scan needs a rotation of 90 degrees.
+    -- 1: the import cannot tell whether a room scan needs a rotation of 90 degrees. The correction of the floorplan then
+    -- shows the scan both ways, and a person picks one.
     quarter_turn_uncertain INTEGER NOT NULL DEFAULT 0 CHECK (quarter_turn_uncertain IN (0, 1)),
     created_ms             INTEGER NOT NULL,
     created_by             INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
@@ -1791,8 +1792,9 @@ CREATE TABLE identifier_address_guess (
     -- assigns an address to a device by an act of their own gives a proof: `identifier_address.device_proof` has the word
     -- 'person'.
     confirmed_by_person   INTEGER NOT NULL DEFAULT 0 CHECK (confirmed_by_person IN (0, 1)),
-    -- Only for the Find My rule. 1: the tag was near its owner when the rule guessed this address. NULL: another rule, or
-    -- the tag did not say it.
+    -- Only for the Find My rule. 1: the tag was near its owner when the rule guessed this address. A tag never uses such an
+    -- address again. So when the tag returns to an older one, the rule knows whether its later guesses were wrong. NULL:
+    -- another rule, or the tag did not say it.
     tag_near_owner        INTEGER CHECK (tag_near_owner IN (0, 1)),
     created_ms            INTEGER NOT NULL,
     created_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
@@ -1882,31 +1884,28 @@ CREATE INDEX identifier_address_question_by_address ON identifier_address_questi
 -- with no device stays until the retention deletes it, so that an undo can give it back to a deleted device.
 CREATE TABLE identifier_advertised_identity (
     -- The key of the row.
-    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The standard that defines the identity.
-    identity_type   TEXT NOT NULL CONSTRAINT identifier_advertised_identity_identity_type_words CHECK (identity_type IN ('ibeacon', 'eddystone')),
+    identity_type TEXT NOT NULL CONSTRAINT identifier_advertised_identity_identity_type_words CHECK (identity_type IN ('ibeacon', 'eddystone')),
     -- ---- an iBeacon identity. NULL in the three columns: an Eddystone UID
     -- The identity's UUID.
-    uuid            TEXT CONSTRAINT identifier_advertised_identity_uuid_form CHECK (uuid GLOB '????????-????-????-????-????????????' AND replace(uuid, '-', '') NOT GLOB '*[^0-9a-f]*' AND length(replace(uuid, '-', '')) = 32),
+    uuid          TEXT CONSTRAINT identifier_advertised_identity_uuid_form CHECK (uuid GLOB '????????-????-????-????-????????????' AND replace(uuid, '-', '') NOT GLOB '*[^0-9a-f]*' AND length(replace(uuid, '-', '')) = 32),
     -- The identity's major number.
-    major           INTEGER CONSTRAINT identifier_advertised_identity_major_limit CHECK (major BETWEEN 0 AND 65535),
+    major         INTEGER CONSTRAINT identifier_advertised_identity_major_limit CHECK (major BETWEEN 0 AND 65535),
     -- The identity's minor number.
-    minor           INTEGER CONSTRAINT identifier_advertised_identity_minor_limit CHECK (minor BETWEEN 0 AND 65535),
+    minor         INTEGER CONSTRAINT identifier_advertised_identity_minor_limit CHECK (minor BETWEEN 0 AND 65535),
     -- ---- an Eddystone UID. NULL in both columns: an iBeacon identity
     -- The UID's namespace: 20 hexadecimal digits.
-    namespace       TEXT CONSTRAINT identifier_advertised_identity_namespace_form CHECK (length(namespace) = 20 AND namespace NOT GLOB '*[^0-9a-f]*'),
+    namespace     TEXT CONSTRAINT identifier_advertised_identity_namespace_form CHECK (length(namespace) = 20 AND namespace NOT GLOB '*[^0-9a-f]*'),
     -- The UID's instance: 12 hexadecimal digits.
-    instance        TEXT CONSTRAINT identifier_advertised_identity_instance_form CHECK (length(instance) = 12 AND instance NOT GLOB '*[^0-9a-f]*'),
-    -- ---- the proof that several devices send the identity. NULL in both columns: no such proof.
-    -- The time of the proof.
-    shared_since_ms INTEGER,
-    -- 'in_use_at_one_time': two addresses sent the identity at one time. 'named_as_two_things': a person gave two
-    -- of the addresses two names.
-    shared_reason   TEXT CONSTRAINT identifier_advertised_identity_shared_reason_words CHECK (shared_reason IN ('in_use_at_one_time', 'named_as_two_things')),
-    created_ms      INTEGER NOT NULL,
-    created_by      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms      INTEGER NOT NULL,
-    updated_by      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    instance      TEXT CONSTRAINT identifier_advertised_identity_instance_form CHECK (length(instance) = 12 AND instance NOT GLOB '*[^0-9a-f]*'),
+    -- ---- the proof that several devices send the identity
+    -- 1: two addresses sent the identity at one time, or a person gave two of its addresses two names.
+    shared        INTEGER NOT NULL DEFAULT 0 CHECK (shared IN (0, 1)),
+    created_ms    INTEGER NOT NULL,
+    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms    INTEGER NOT NULL,
+    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- The three parts together are an iBeacon identity.
     UNIQUE (uuid, major, minor),
     -- The two parts together are an Eddystone UID.
@@ -1914,13 +1913,11 @@ CREATE TABLE identifier_advertised_identity (
     -- An identity has each part of its own standard, and none of the other one.
     CONSTRAINT identifier_advertised_identity_parts_fit_type
         CHECK ((identity_type = 'ibeacon') = (uuid IS NOT NULL) AND (uuid IS NULL) = (major IS NULL) AND (uuid IS NULL) = (minor IS NULL)
-               AND (identity_type = 'eddystone') = (namespace IS NOT NULL) AND (namespace IS NULL) = (instance IS NULL)),
-    -- An identity that several things share says since when and by what the engine knows it.
-    CONSTRAINT identifier_advertised_identity_proof_complete CHECK ((shared_since_ms IS NULL) = (shared_reason IS NULL))
+               AND (identity_type = 'eddystone') = (namespace IS NOT NULL) AND (namespace IS NULL) = (instance IS NULL))
 ) STRICT;
--- No update clears the proof.
-CREATE TRIGGER identifier_advertised_identity_keeps_proof AFTER UPDATE OF shared_since_ms ON identifier_advertised_identity
-WHEN OLD.shared_since_ms IS NOT NULL AND NEW.shared_since_ms IS NULL BEGIN
+-- No update takes the proof back.
+CREATE TRIGGER identifier_advertised_identity_keeps_proof AFTER UPDATE OF shared ON identifier_advertised_identity
+WHEN OLD.shared = 1 AND NEW.shared = 0 BEGIN
     SELECT RAISE(ABORT, 'an identity that several devices send is shared for good');
 END;
 
@@ -1950,7 +1947,7 @@ CREATE UNIQUE INDEX identifier_advertised_identity_device_one_changing ON identi
 CREATE INDEX identifier_advertised_identity_device_by_device ON identifier_advertised_identity_device (device_id);
 -- A second device needs the proof. The engine sets the proof first.
 CREATE TRIGGER identifier_advertised_identity_device_insert_needs_proof AFTER INSERT ON identifier_advertised_identity_device
-WHEN (SELECT shared_since_ms FROM identifier_advertised_identity WHERE id = NEW.identifier_advertised_identity_id) IS NULL
+WHEN (SELECT shared FROM identifier_advertised_identity WHERE id = NEW.identifier_advertised_identity_id) = 0
      AND (SELECT count(*) FROM identifier_advertised_identity_device WHERE identifier_advertised_identity_id = NEW.identifier_advertised_identity_id) > 1 BEGIN
     SELECT RAISE(ABORT, 'an identity with no proof has one device');
 END;
@@ -1970,6 +1967,9 @@ CREATE TABLE identifier_identity_resolving_key (
     -- The phone's name when the row was created. It tells the keys of one device apart after a merge. `device.name` is the
     -- name that a person gave the device, and the screen shows that one first.
     phone_name                    TEXT NOT NULL CONSTRAINT identifier_identity_resolving_key_phone_name_limit CHECK (length(phone_name) >= 1),
+    -- How PadSpan got the key. 'typed': a person typed it. 'esp32': an ESP32 read it from the phone. The usage report counts
+    -- the keys of each word, when a person agreed to that report.
+    creation_method               TEXT NOT NULL DEFAULT 'typed' CONSTRAINT identifier_identity_resolving_key_creation_method_words CHECK (creation_method IN ('typed', 'esp32')),
     -- The phone's device in Home Assistant. NULL: the key is tied to none.
     home_assistant_device_id      TEXT CONSTRAINT identifier_identity_resolving_key_home_assistant_device_id_limit CHECK (length(home_assistant_device_id) >= 1),
     -- The time at which the key was tied to that device. Where two keys have one such device, the one with the later time
@@ -2147,6 +2147,8 @@ CREATE TABLE person (
 CREATE TABLE person_figure (
     -- The person.
     person_id           INTEGER PRIMARY KEY REFERENCES person (id) ON DELETE CASCADE,
+    -- How the figure was created, which the list of the figures shows. 'editor': in the editor. 'photo': from a photo.
+    creation_method     TEXT NOT NULL DEFAULT 'editor' CONSTRAINT person_figure_creation_method_words CHECK (creation_method IN ('editor', 'photo')),
     -- How the client draws the figure.
     figure_style        TEXT NOT NULL CONSTRAINT person_figure_figure_style_words CHECK (figure_style IN ('simple', 'lifelike')),
     -- The height of the figure.
@@ -3000,7 +3002,8 @@ CREATE TABLE calibration_point (
     calibration_sender_id INTEGER NOT NULL REFERENCES calibration_sender (id) ON DELETE RESTRICT,
     -- The time at which the engine measured the signal strengths.
     measured_ms           INTEGER NOT NULL,
-    -- How much the point counts in a fit, against a usual point with the weight 1.
+    -- How much the point counts in a fit, against a usual point with the weight 1. A person lowers it for one point on the
+    -- Cleanup card. For a point of a vacuum, `vacuum.calibration_points_influence` gives it.
     weight                REAL NOT NULL DEFAULT 1 CONSTRAINT calibration_point_weight_limit CHECK (weight > 0 AND weight <= 10),
     -- ---- what a vacuum's point belongs to
     -- The outing that the point belongs to. A person can delete the points of one outing. NULL: the point belongs to no
@@ -3269,9 +3272,6 @@ CREATE TABLE history_rssi_report (
     rssi_dbm              REAL NOT NULL CONSTRAINT history_rssi_report_rssi_dbm_limit CHECK (rssi_dbm > -127 AND rssi_dbm <= 20 AND rssi_dbm <> 0),
     -- The count of advertisements that the row represents. The signal strength is then their median.
     advertisement_count   INTEGER NOT NULL DEFAULT 1 CONSTRAINT history_rssi_report_advertisement_count_limit CHECK (advertisement_count >= 1),
-    -- Only from ESPresense: the distance that the node computed. The solver then uses it and does not compute its own. NULL:
-    -- the scanner gave no distance.
-    espresense_distance_m REAL CONSTRAINT history_rssi_report_espresense_distance_m_limit CHECK (espresense_distance_m >= 0),
     -- The signal strengths of an address, in the order of time.
     PRIMARY KEY (identifier_address_id, reported_ms, scanner_id)
 ) STRICT, WITHOUT ROWID;
@@ -3730,9 +3730,6 @@ CREATE TABLE accuracy_daily_statistic (
     room_check_count    INTEGER NOT NULL CONSTRAINT accuracy_daily_statistic_room_check_count_limit CHECK (room_check_count >= 0),
     -- The count of those checks with the right room.
     correct_room_count  INTEGER NOT NULL CONSTRAINT accuracy_daily_statistic_correct_room_count_limit CHECK (correct_room_count >= 0),
-    -- The median distance in three dimensions between the solver's place and the known place. NULL: no check gave a
-    -- distance.
-    median_error_m      REAL CONSTRAINT accuracy_daily_statistic_median_error_m_limit CHECK (median_error_m >= 0),
     created_ms          INTEGER NOT NULL,
     created_by          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms          INTEGER NOT NULL,
@@ -4231,6 +4228,9 @@ CREATE TABLE furniture_piece (
     id                      INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The name that a person gave the piece. NULL: none.
     name                    TEXT CONSTRAINT furniture_piece_name_limit CHECK (length(name) >= 1),
+    -- How the piece was created, which the editor shows under its name. 'editor': in the editor. 'photo': from a photo.
+    -- 'shared_library': from the shared library. 'import': from a file, also one of a furniture library.
+    creation_method         TEXT NOT NULL DEFAULT 'editor' CONSTRAINT furniture_piece_creation_method_words CHECK (creation_method IN ('editor', 'photo', 'shared_library', 'import')),
     -- ---- the place in the house
     -- The floor that the piece is on.
     placed_floor_id         INTEGER NOT NULL REFERENCES floor (id) ON DELETE RESTRICT,
@@ -4566,17 +4566,16 @@ CREATE TABLE setting (
 -- What happened with a notice of the client that is about the whole house: a tip about a feature of PadSpan, a tip about the
 -- accuracy of the places, a card of the Overview, or the offer of a helper. The client's code holds the list of these
 -- notices, and the catalog of each language holds their words. A notice that no screen showed has no row. A notice about one
--- thing, such as a scanner, is a mark at that thing. No update clears a fact: a notice keeps its first time, and a mark is
--- never set to 0 again.
+-- thing, such as a scanner, is a mark at that thing. No update clears a fact: a notice keeps its time, and a mark is never
+-- set to 0 again.
 CREATE TABLE client_notice (
     -- The id of the notice in the client's list, such as 'guest_tags'. The keys of its title and of its text start with it.
     -- A later version of the client adds notices, so the list is open.
     notice_id        TEXT PRIMARY KEY CONSTRAINT client_notice_notice_id_form CHECK (notice_id GLOB '[a-z]*' AND notice_id NOT GLOB '*[^a-z0-9_]*'),
-    -- The time at which a screen first showed the notice. NULL: no screen showed it yet, or it is a tip about the accuracy.
-    first_shown_ms   INTEGER,
-    -- The time at which a screen last showed it. The newest time of all tips sets the pause before the next one. NULL: as
-    -- for the first time.
-    last_shown_ms    INTEGER,
+    -- The time at which a screen showed the notice. No screen shows a tip about a feature again after that, and the newest
+    -- time of all these tips sets the pause before the next one. NULL: no screen showed it yet, or it is a tip about the
+    -- accuracy.
+    shown_ms         INTEGER,
     -- 1: a person dismissed the notice.
     dismissed        INTEGER NOT NULL DEFAULT 0 CHECK (dismissed IN (0, 1)),
     -- How often a person put the notice off. Each time makes the pause before the next offer longer.
@@ -4589,12 +4588,10 @@ CREATE TABLE client_notice (
     created_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms       INTEGER NOT NULL,
     updated_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A notice that a screen showed has a first and a last time, in that order.
-    CONSTRAINT client_notice_shown_complete CHECK ((first_shown_ms IS NULL) = (last_shown_ms IS NULL) AND last_shown_ms >= first_shown_ms IS NOT 0),
     -- A notice that a person put off says until when.
     CONSTRAINT client_notice_put_off_complete CHECK ((put_off_count = 0) = (put_off_until_ms IS NULL)),
     -- A notice about which nothing happened needs no row.
-    CONSTRAINT client_notice_states_something CHECK (first_shown_ms IS NOT NULL OR dismissed = 1 OR put_off_count > 0 OR feature_used = 1)
+    CONSTRAINT client_notice_states_something CHECK (shown_ms IS NOT NULL OR dismissed = 1 OR put_off_count > 0 OR feature_used = 1)
 ) STRICT, WITHOUT ROWID;
 
 -- The device that a person carries while they use the Locate screen, which guides them to another device: which way to walk,
@@ -4740,22 +4737,19 @@ CREATE TABLE vacuum_beacon_program (
 -- outing shows that the tag is on the vacuum again, or a person says so, the engine deletes the row.
 CREATE TABLE vacuum_tag_alarm (
     -- The vacuum.
-    vacuum_id        INTEGER PRIMARY KEY REFERENCES vacuum (id) ON DELETE CASCADE,
+    vacuum_id      INTEGER PRIMARY KEY REFERENCES vacuum (id) ON DELETE CASCADE,
     -- The start of the alarm.
-    start_ms         INTEGER NOT NULL,
-    -- How the engine saw that the tag fell off. 'driving': the signal strengths stayed the same while the vacuum drove.
-    -- 'standstills': they were the same at standstills that are far apart. 'dock': they were very different from the usual
-    -- signal strengths at the dock.
-    detection_method TEXT NOT NULL CONSTRAINT vacuum_tag_alarm_detection_method_words CHECK (detection_method IN ('driving', 'standstills', 'dock')),
-    -- The room near which the tag last moved with the vacuum. NULL: not known, or the room was deleted.
-    room_id          INTEGER REFERENCES room (id) ON DELETE SET NULL,
+    start_ms       INTEGER NOT NULL,
+    -- The room near which the tag last moved with the vacuum, so that a person looks for the tag there. NULL: not known, or
+    -- the room was deleted.
+    room_id        INTEGER REFERENCES room (id) ON DELETE SET NULL,
     -- The newest outing for which PadSpan told a person about the alarm. It does that only once for each outing. NULL: it
     -- told nobody yet.
-    told_outing_id   INTEGER REFERENCES vacuum_outing (id) ON DELETE RESTRICT,
-    created_ms       INTEGER NOT NULL,
-    created_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms       INTEGER NOT NULL,
-    updated_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    told_outing_id INTEGER REFERENCES vacuum_outing (id) ON DELETE RESTRICT,
+    created_ms     INTEGER NOT NULL,
+    created_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms     INTEGER NOT NULL,
+    updated_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
 -- The last stop of a vacuum by an error in a clean, and its outcome. The bridge sends the vacuum home two times at most, and
@@ -4768,7 +4762,7 @@ CREATE TABLE vacuum_error_stop (
     stopped_ms INTEGER NOT NULL,
     -- The room in which it stopped. NULL: not known, or the room was deleted.
     room_id    INTEGER REFERENCES room (id) ON DELETE SET NULL,
-    -- The error in the vacuum's own words. NULL: it gave none.
+    -- The error in the vacuum's own words, which the card shows with the time and the room. NULL: it gave none.
     error_text TEXT CONSTRAINT vacuum_error_stop_error_text_limit CHECK (length(error_text) >= 1),
     -- The outcome, as the bridge said it at the end of its work:
     --   'left_to_person': a person has the vacuum, so the bridge sent nothing.
@@ -4871,7 +4865,8 @@ CREATE TABLE vacuum_map_placement (
     -- The part of the map's floor that lies inside a room.
     floor_in_rooms_fraction REAL CONSTRAINT vacuum_map_placement_floor_in_rooms_fraction_limit CHECK (floor_in_rooms_fraction BETWEEN 0 AND 1),
     -- ---- when
-    -- The time of the line-up.
+    -- The time of the line-up. The check of a changed map compares with the first read of the map after it. An undo gives
+    -- the time of the earlier line-up back, and `updated_ms` is then the time of the undo.
     placed_ms               INTEGER NOT NULL,
     created_ms              INTEGER NOT NULL,
     created_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
@@ -5006,32 +5001,32 @@ CREATE TABLE vacuum_preset_room (
 -- The forecast of an outing's length compares the outings of one type with the same preset that ended with 'docked'.
 CREATE TABLE vacuum_outing (
     -- The key of the row.
-    id                            INTEGER PRIMARY KEY AUTOINCREMENT,
+    id                           INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The vacuum.
-    vacuum_id                     INTEGER NOT NULL REFERENCES vacuum (id) ON DELETE RESTRICT,
+    vacuum_id                    INTEGER NOT NULL REFERENCES vacuum (id) ON DELETE RESTRICT,
     -- The address of the tag that was on the vacuum in this outing. With the address and not the device, a query still finds
     -- the signal of the outing after a person deleted the device. NULL: the address is not known.
-    tag_address_id                INTEGER REFERENCES identifier_address (id) ON DELETE RESTRICT,
+    tag_address_id               INTEGER REFERENCES identifier_address (id) ON DELETE RESTRICT,
     -- The vacuum's map on which it drove. The placement of the map gives the floor. NULL: the vacuum gave no map.
-    vacuum_map_id                 INTEGER,
+    vacuum_map_id                INTEGER,
     -- The preset that the outing ran, which is one of the same vacuum. The engine checks that, because a key with the vacuum
     -- would also clear the vacuum at a delete of the preset. NULL: it ran none, or that preset was deleted.
-    vacuum_preset_id              INTEGER REFERENCES vacuum_preset (id) ON DELETE SET NULL,
+    vacuum_preset_id             INTEGER REFERENCES vacuum_preset (id) ON DELETE SET NULL,
     -- ---- what the outing was for
     -- The type. 'full': a clean of each place that the vacuum reaches, which Valetudo calls `none`. The others are
     -- Valetudo's words. 'segment', 'zone' and 'spot': a clean of segments, of rectangles, or of a small area round one
     -- place. 'target': a room location run, which goes to one target after the other. 'mapping': the vacuum drew a new map.
     -- NULL: not known.
-    outing_type                   TEXT CONSTRAINT vacuum_outing_outing_type_words CHECK (outing_type IN ('full', 'segment', 'zone', 'spot', 'target', 'mapping')),
+    outing_type                  TEXT CONSTRAINT vacuum_outing_outing_type_words CHECK (outing_type IN ('full', 'segment', 'zone', 'spot', 'target', 'mapping')),
     -- 1: the vacuum's own app or timer started the outing. 0: a command of PadSpan started it.
-    started_outside               INTEGER NOT NULL CHECK (started_outside IN (0, 1)),
+    started_outside              INTEGER NOT NULL CHECK (started_outside IN (0, 1)),
     -- What the vacuum did in a clean, in Valetudo's words. NULL: not known, or the outing was not a clean.
-    operation_mode                TEXT CONSTRAINT vacuum_outing_operation_mode_words CHECK (operation_mode IN ('vacuum', 'mop', 'vacuum_and_mop', 'vacuum_then_mop')),
+    operation_mode               TEXT CONSTRAINT vacuum_outing_operation_mode_words CHECK (operation_mode IN ('vacuum', 'mop', 'vacuum_and_mop', 'vacuum_then_mop')),
     -- ---- the span
     -- The time of the start.
-    start_ms                      INTEGER NOT NULL,
+    start_ms                     INTEGER NOT NULL,
     -- The time of the end. NULL: the outing runs.
-    end_ms                        INTEGER,
+    end_ms                       INTEGER,
     -- Why the outing ended:
     --   'docked': the vacuum went back to its dock. 'idle': its work ended away from the dock.
     --   'finished': the room location run went to each of its targets.
@@ -5042,26 +5037,26 @@ CREATE TABLE vacuum_outing (
     --   'engine_stop': the engine's own stop ended it. 'engine_restart': the engine restarted while it ran.
     --   'record_cut': the pre-engine version ended its record before the clean's end. Only the upgrade creates such a row.
     -- NULL: the outing runs.
-    end_reason                    TEXT CONSTRAINT vacuum_outing_end_reason_words CHECK (end_reason IN ('docked', 'idle', 'finished', 'person', 'taken_over', 'low_battery', 'time_limit',
+    end_reason                   TEXT CONSTRAINT vacuum_outing_end_reason_words CHECK (end_reason IN ('docked', 'idle', 'finished', 'person', 'taken_over', 'low_battery', 'time_limit',
                                                                                                             'tag_fell_off', 'failed', 'engine_stop', 'engine_restart', 'record_cut')),
     -- What failed, by the driver's word, such as `unreachable`. NULL: the outing did not fail.
-    failure_code                  TEXT CONSTRAINT vacuum_outing_failure_code_form CHECK (failure_code GLOB '[a-z]*' AND failure_code NOT GLOB '*[^a-z0-9_]*'),
+    failure_code                 TEXT CONSTRAINT vacuum_outing_failure_code_form CHECK (failure_code GLOB '[a-z]*' AND failure_code NOT GLOB '*[^a-z0-9_]*'),
     -- 1: the vacuum took no order to go home at the end of a room location run, so a person must send it.
-    home_command_failed           INTEGER NOT NULL DEFAULT 0 CHECK (home_command_failed IN (0, 1)),
+    home_command_failed          INTEGER NOT NULL DEFAULT 0 CHECK (home_command_failed IN (0, 1)),
     -- The time in which the vacuum cleaned. NULL: not known, such as after a restart of the engine.
-    cleaning_duration_ms          INTEGER CONSTRAINT vacuum_outing_cleaning_duration_ms_limit CHECK (cleaning_duration_ms >= 0),
+    cleaning_duration_ms         INTEGER CONSTRAINT vacuum_outing_cleaning_duration_ms_limit CHECK (cleaning_duration_ms >= 0),
     -- The time of the pauses inside that time. NULL: not known.
-    pause_duration_ms             INTEGER CONSTRAINT vacuum_outing_pause_duration_ms_limit CHECK (pause_duration_ms >= 0),
+    pause_duration_ms            INTEGER CONSTRAINT vacuum_outing_pause_duration_ms_limit CHECK (pause_duration_ms >= 0),
     -- ---- a room location run. NULL in both columns: the outing is not such a run, or the count is not known
     -- The count of targets that the room location run planned.
-    target_count                  INTEGER CONSTRAINT vacuum_outing_target_count_limit CHECK (target_count >= 0),
+    target_count                 INTEGER CONSTRAINT vacuum_outing_target_count_limit CHECK (target_count >= 0),
     -- The count of targets that the vacuum did not reach. Its standstills do not give this count, because the vacuum can go
     -- to a target a second time to check the tag.
-    unreached_target_count        INTEGER CONSTRAINT vacuum_outing_unreached_target_count_limit CHECK (unreached_target_count BETWEEN 0 AND target_count),
+    unreached_target_count       INTEGER CONSTRAINT vacuum_outing_unreached_target_count_limit CHECK (unreached_target_count BETWEEN 0 AND target_count),
     -- ---- the vacuum's map against the house
     -- 'fits': the map still fits its placement. 'does_not_fit': it does not, and no standstill of the outing counts. NULL:
     -- the engine did not check it.
-    placement_check               TEXT CONSTRAINT vacuum_outing_placement_check_words CHECK (placement_check IN ('fits', 'does_not_fit')),
+    placement_check              TEXT CONSTRAINT vacuum_outing_placement_check_words CHECK (placement_check IN ('fits', 'does_not_fit')),
     -- ---- the pauses that the Beacon program orders for its standstills in a clean
     -- The first reason for which the Beacon program ordered no pause, or no further pause, in the clean:
     --   'outside': the vacuum's own app or timer started the clean, and a person allows no pause then.
@@ -5079,28 +5074,26 @@ CREATE TABLE vacuum_outing (
     --   'program_disabled': the Beacon program was disabled.
     --   'learning': the Beacon program knows no floor of the vacuum yet, and learns it in this clean.
     -- NULL: no reason stopped the pauses.
-    no_pause_reason               TEXT CONSTRAINT vacuum_outing_no_pause_reason_words CHECK (no_pause_reason IN ('outside', 'mop', 'clean_skipped', 'short', 'tag_fell_off', 'not_heard', 'taken_over',
+    no_pause_reason              TEXT CONSTRAINT vacuum_outing_no_pause_reason_words CHECK (no_pause_reason IN ('outside', 'mop', 'clean_skipped', 'short', 'tag_fell_off', 'not_heard', 'taken_over',
                                                                                                                       'error', 'placement_does_not_fit', 'not_resumed', 'did_not_stop', 'program_disabled', 'cannot_pause', 'learning')),
     -- The time of a pause that waits for its end. The engine commits it before it sends the order. So after a restart, the
     -- engine sees by it that it paused the vacuum itself, and it orders the vacuum to go on. NULL: no such pause.
-    pause_ordered_ms              INTEGER,
+    pause_ordered_ms             INTEGER,
     -- ---- the tag
     -- 1: the outing showed that the tag fell off the vacuum, or a person said so. Then a standstill counts only with the
     -- word 'proven'.
-    tag_fell_off                  INTEGER NOT NULL DEFAULT 0 CHECK (tag_fell_off IN (0, 1)),
+    tag_fell_off                 INTEGER NOT NULL DEFAULT 0 CHECK (tag_fell_off IN (0, 1)),
     -- The version of the tag rules that judged the outing. A later version can judge it again, and the engine then updates
     -- this row and the words of its standstills. After a check of the earlier outings that finds nothing new, the engine
     -- sets the version of today in each of them. NULL: no version judged it.
-    tag_rules_version             INTEGER,
+    tag_rules_version            INTEGER,
     -- ---- the calibration points from the outing's standstills
     -- The influence that held when the engine last created points of the outing. NULL: the outing gave no point yet.
-    calibration_points_influence  TEXT CONSTRAINT vacuum_outing_calibration_points_influence_words CHECK (calibration_points_influence IN ('low', 'medium', 'high')),
-    -- The time of the engine's last decision about the outing's points. NULL: no decision yet.
-    calibration_points_decided_ms INTEGER,
-    created_ms                    INTEGER NOT NULL,
-    created_by                    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms                    INTEGER NOT NULL,
-    updated_by                    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    calibration_points_influence TEXT CONSTRAINT vacuum_outing_calibration_points_influence_words CHECK (calibration_points_influence IN ('low', 'medium', 'high')),
+    created_ms                   INTEGER NOT NULL,
+    created_by                   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms                   INTEGER NOT NULL,
+    updated_by                   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- The parent keys of a standstill: its vacuum and its map are those of its outing.
     UNIQUE (id, vacuum_id),
     -- The parent key of a standstill: its map is that of its outing.
@@ -5201,15 +5194,19 @@ CREATE TABLE vacuum_standstill (
     half_meter_cell_x_index    INTEGER GENERATED ALWAYS AS (CAST(map_x_m * 2 AS INTEGER) - (map_x_m * 2 < CAST(map_x_m * 2 AS INTEGER))) VIRTUAL,
     -- The row of the place's cell in that grid. SQLite computes it from `map_y_m`.
     half_meter_cell_y_index    INTEGER GENERATED ALWAYS AS (CAST(map_y_m * 2 AS INTEGER) - (map_y_m * 2 < CAST(map_y_m * 2 AS INTEGER))) VIRTUAL,
-    -- The count of places that the vacuum reported during the standstill.
+    -- The count of places that the vacuum reported during the standstill. With the spread below, it says whether the vacuum
+    -- really stood still, and how sure the mean is.
     place_report_count         INTEGER NOT NULL DEFAULT 0 CONSTRAINT vacuum_standstill_place_report_count_limit CHECK (place_report_count >= 0),
     -- The largest distance of a reported place from the mean. NULL: the vacuum reported no place.
     place_spread_m             REAL CONSTRAINT vacuum_standstill_place_spread_m_limit CHECK (place_spread_m >= 0),
-    -- The distance from the first reported place to the last. NULL: the vacuum reported no place.
+    -- The distance from the first reported place to the last. A standstill counts for a score and for a calibration point
+    -- only when this distance and the spread are both small. NULL: the vacuum reported no place.
     place_drift_m              REAL CONSTRAINT vacuum_standstill_place_drift_m_limit CHECK (place_drift_m >= 0),
     -- The vacuum's heading on the map at the first report, from the x axis to the y axis. NULL: the vacuum gave none.
     map_heading_degrees        REAL,
-    -- The distance from the place to the dock of that time. NULL: the dock or the place is not known.
+    -- The distance from the place to the dock of that time. A standstill near the dock counts for no score, and one on the
+    -- dock counts only when the vacuum is still there. No other row says where the dock was then. NULL: the dock or the
+    -- place is not known.
     dock_distance_m            REAL CONSTRAINT vacuum_standstill_dock_distance_m_limit CHECK (dock_distance_m >= 0),
     -- The fit of the vacuum's map to its placement at a standstill with no outing, by the same words. An outing has one
     -- value for all of its standstills. NULL: the standstill is in an outing, or the engine did not check it.
@@ -5237,23 +5234,25 @@ CREATE TABLE vacuum_standstill (
     early_end_reason           TEXT CONSTRAINT vacuum_standstill_early_end_reason_words CHECK (early_end_reason IN ('pause_skipped', 'clean_skipped', 'program_disabled', 'taken_over', 'landed_on_return', 'late_pause', 'low_battery',
                                                                                                                      'error', 'not_licensed', 'moved', 'not_paused', 'engine_restart', 'engine_stop', 'line_up_undone',
                                                                                                                      'not_resumed')),
-    -- The vacuum's status at the start, by Valetudo's word. NULL: not known.
+    -- The vacuum's status at the start, by Valetudo's word. A standstill with an error at its start or its end counts for no
+    -- score. NULL: not known.
     vacuum_status_at_start     TEXT CONSTRAINT vacuum_standstill_vacuum_status_at_start_words CHECK (vacuum_status_at_start IN ('error', 'docked', 'idle', 'returning', 'cleaning',
                                                                                                                                    'paused', 'manual_control', 'moving')),
-    -- The vacuum's status at the end, by Valetudo's word. NULL: not known.
+    -- The vacuum's status at the end, by Valetudo's word. A standstill on the dock counts only when the vacuum is still
+    -- docked at its end. NULL: not known.
     vacuum_status_at_end       TEXT CONSTRAINT vacuum_standstill_vacuum_status_at_end_words CHECK (vacuum_status_at_end IN ('error', 'docked', 'idle', 'returning', 'cleaning',
                                                                                                                                'paused', 'manual_control', 'moving')),
     -- ---- a standstill on the dock
-    -- 1: the alarm that the tag fell off held at that time. NULL: the standstill is not on the dock, or it is not known.
+    -- 1: the alarm that the tag fell off held at that time. The engine then does not use the signal strengths of this night
+    -- as the ones of the dock. NULL: the standstill is not on the dock, or it is not known.
     tag_fell_off_alarm         INTEGER CHECK (tag_fell_off_alarm IN (0, 1)),
     -- ---- what the engine decided
     -- What the tag rules decided. 'proven': the tag was on the vacuum. 'refuted': the rules have evidence against it. NULL:
     -- the rules did not decide.
     tag_judgment               TEXT CONSTRAINT vacuum_standstill_tag_judgment_words CHECK (tag_judgment IN ('proven', 'refuted')),
     -- Whether the engine created a calibration point from the standstill. It decides this once for each standstill:
-    --   'created': it created a point. When no `calibration_point.vacuum_standstill_id` references this standstill any
-    --   more,
-    --     a person deleted the point. The engine never clears this word, so it does not create the point again. Only an undo
+    --   'created': it created a point. When no `calibration_point.vacuum_standstill_id` references this standstill now, a
+    --     person deleted the point. The engine never clears this word, so it does not create the point again. Only an undo
     --     of that delete does.
     --   'covered': there were already enough points near the place, by the limit that a person set with the slider.
     -- NULL: no decision yet, or a person moved the slider, and the engine decides again. When a standstill cannot become a
@@ -5316,14 +5315,15 @@ CREATE TABLE vacuum_wifi_signal_strength (
     -- The y of the place on the map.
     map_y_m              REAL,
     -- ---- what the vacuum said
-    -- Whether the vacuum had a connection, in Valetudo's words. NULL: the vacuum did not say it.
+    -- Whether the vacuum had a connection, in Valetudo's words. A place with no connection is a gap in the picture of the
+    -- coverage. NULL: the vacuum did not say it.
     connection_state     TEXT CONSTRAINT vacuum_wifi_signal_strength_connection_state_words CHECK (connection_state IN ('connected', 'not_connected')),
     -- The signal strength at which the vacuum heard the access point. For a standstill, the median of several. NULL: it gave
     -- none.
     rssi_dbm             REAL CONSTRAINT vacuum_wifi_signal_strength_rssi_dbm_limit CHECK (rssi_dbm BETWEEN -127 AND 20),
-    -- The address of the access point's radio. NULL: the vacuum gave none.
+    -- The address of the access point's radio. The Wi-Fi coverage names the access point by it. NULL: the vacuum gave none.
     access_point_bssid   TEXT CONSTRAINT vacuum_wifi_signal_strength_access_point_bssid_form CHECK (access_point_bssid GLOB '[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]'),
-    -- The frequency band. NULL: the vacuum gave none.
+    -- The frequency band. The Wi-Fi coverage is drawn for each band. NULL: the vacuum gave none.
     frequency_band       TEXT CONSTRAINT vacuum_wifi_signal_strength_frequency_band_words CHECK (frequency_band IN ('2.4ghz', '5ghz')),
     created_ms           INTEGER NOT NULL,
     created_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
@@ -5383,8 +5383,6 @@ CREATE TABLE vacuum_room_offset_batch (
     id                   INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The time of the batch's newest standstill. Each later standstill judges the batch.
     newest_standstill_ms INTEGER NOT NULL,
-    -- The count of standstills that the batch was computed from.
-    standstill_count     INTEGER NOT NULL CONSTRAINT vacuum_room_offset_batch_standstill_count_limit CHECK (standstill_count >= 0),
     -- The hash of the ids of the standstills that the batch was computed from, and of the placements of their maps. Where
     -- both are equal, the engine creates no new batch. The batch references none of them: its rows in `vacuum_room_offset`
     -- are the result, and no query asks for its standstills.
@@ -5412,11 +5410,9 @@ CREATE TABLE vacuum_room_offset (
     offset_x_m                  REAL,
     -- The y of that offset.
     offset_y_m                  REAL,
-    -- The length of the offset before its limit. Where it is longer than the offset in the two columns above, the limit cut
-    -- the offset. NULL: the state is 'waiting'.
-    unlimited_offset_m          REAL CONSTRAINT vacuum_room_offset_unlimited_offset_m_limit CHECK (unlimited_offset_m >= 0),
-    -- How much the cells of the room disagree about the offset. NULL: the state is 'waiting'.
-    cell_disagreement_m         REAL CONSTRAINT vacuum_room_offset_cell_disagreement_m_limit CHECK (cell_disagreement_m >= 0),
+    -- 1: the standstills gave a longer offset, and the engine shortened it to the longest one that it allows. The card says
+    -- so.
+    offset_limited              INTEGER NOT NULL DEFAULT 0 CHECK (offset_limited IN (0, 1)),
     -- The median distance between the solver's answer and the vacuum's place in the room.
     median_error_m              REAL NOT NULL CONSTRAINT vacuum_room_offset_median_error_m_limit CHECK (median_error_m >= 0),
     -- The count of standstills in the room that the offset was computed from.
@@ -5434,10 +5430,8 @@ CREATE TABLE vacuum_room_offset (
     -- The solver adds an offset that is ready, and no other one has numbers.
     CONSTRAINT vacuum_room_offset_offset_and_state
         CHECK ((offset_state = 'ready') = (offset_x_m IS NOT NULL) AND (offset_x_m IS NULL) = (offset_y_m IS NULL)),
-    -- With too few standstills there is no result yet. Every other state has both numbers.
-    CONSTRAINT vacuum_room_offset_unlimited_offset_and_state
-        CHECK ((offset_state = 'waiting') = (unlimited_offset_m IS NULL)
-               AND (unlimited_offset_m IS NULL) = (cell_disagreement_m IS NULL))
+    -- Only an offset that the solver adds can be a shortened one.
+    CONSTRAINT vacuum_room_offset_limited_needs_offset CHECK (offset_limited = 0 OR offset_state = 'ready')
 ) STRICT, WITHOUT ROWID;
 
 -- ====================================================================== 20. The upgrade from the pre-engine version
