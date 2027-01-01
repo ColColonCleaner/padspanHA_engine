@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 36. This one script creates all tables, indexes and triggers.
+-- The PadSpan engine's database, schema version 37. This one script creates all tables, indexes and triggers.
 --
 -- The parts of the script, in order:
 --    1. The authors, and the history of the configuration for each undo
@@ -18,7 +18,7 @@
 --   14. The subzones
 --   15. The guests
 --   16. The presence automations
---   17. The furniture, and what the viewer shows
+--   17. The objects in the house, and the viewer
 --   18. The settings, and what the client keeps for the house
 --   19. The vacuums
 --   20. The upgrade from the pre-engine version
@@ -106,9 +106,11 @@
 --       automation   an action that an event starts. A `presence_automation` is PadSpan's own, and it is not in Home
 --                    Assistant's list of automations
 --       wall control a dimmer or a switch on the wall that controls smart bulbs
---       strip        a light that is a line of lights: a strip of LEDs or a string of bulbs (`entity_light_strip`)
---       piece        a piece of furniture, a set of stairs or a model that stands in the house (`furniture_piece`)
---       form         how a thing looks in the house: its type, its size and its colors (`thing_form`)
+--       strip        an object that is a line of lights: a strip of LEDs or a string of bulbs (`house_object_line`)
+--       object       a thing that stands, hangs or lies in the house: furniture, stairs, a lamp, a sensor, a scanner or a
+--                    beacon (`house_object`). It can represent an entity, a device or a scanner
+--       piece        a piece of furniture in the file of a room scan (`floorplan_file_piece`)
+--       form         how an object looks: its type, its size and its colors
 --       director     the part of the viewer that moves its camera by itself
 --       configuration   everything that a person or an AI set up: the rooms, the floorplans, the lights, the rules and the
 --                    settings. Each of these things has its own table. The `configuration_` tables hold only its changes
@@ -207,7 +209,8 @@
 --     `x_m`, `y_m` and `z_m`. When the place is one of several facts about a thing, its columns are `placed_x_m`,
 --     `placed_y_m` and `placed_z_m`. When nobody gave the height of a thing, the engine uses the usual height for its type
 --     and sets a mark that ends in `_is_provisional`. So each reader gets a complete place, and a screen can ask for the
---     real height. When a piece of furniture shows an entity, only the piece has a place, and the entity is there too.
+--     real height. A scanner, an entity and a device that lies somewhere have no place of their own. Their place is the
+--     one of the object that represents them (`house_object`).
 --     A floor, a room, a subzone and a building element have a bottom and a top: `bottom_z_m` and `top_z_m`. When a subzone
 --     or a building element has none of its own, it gets them from its room, and outside of a room from its floor. When a
 --     room has none of its own, it gets them from its floor. One engine function gives them to every reader.
@@ -217,26 +220,26 @@
 --     transaction. When a thing moves to another floor, its z changes by the difference between the two surfaces. When the
 --     top of a floor changes, a room with its own top keeps that top.
 --     These tables have a z that moves with its floor:
---       room building_element subzone device scanner entity entity_light_strip_point furniture_piece calibration_point
---       accuracy_finding_answer vacuum_map_placement
+--       room building_element subzone house_object calibration_point accuracy_finding_answer vacuum_map_placement
 --     And these keep their z. The first three are records of the past. The last one holds the point at which a camera looks,
 --     and that point does not belong to a thing:
 --       history_device_location capture_device_location capture_statement viewer_view
 --     The floor of a thing is a fact of its own. The viewer draws the thing with that floor, and the solver
 --     counts the floors that a signal crosses from it. The z cannot give the floor: a lamp under a gallery hangs higher
 --     than the surface of the gallery, but it belongs to the hall.
---     Two kinds of place are stored in the coordinates in which they were measured. The engine computes the place in the
---     house from them:
+--     Three kinds of place are stored in coordinates of their own. The engine computes the place in the house from them:
 --       - a place on an image, as a fraction of its width and height: the two ends of a known length, the places in an
 --         imported file, and the places that an AI proposed
 --       - a place on a vacuum's own map, in meters from the map's origin (`map_x_m` and `map_y_m`). The placement of the
 --         map gives the place in the house with its z, so a better placement corrects all of these places.
+--       - a point of an object that is a line, in meters from the place of the object (`object_x_m`, `object_y_m` and
+--         `object_z_m`). So a move or a rotation of the object moves all of its points.
 --     Only the calibration points of a vacuum are stored with a place in the house although the map gives it. A fit reads
 --     the points of persons and of vacuums in one query, so all points have the same form. The comment of
 --     `vacuum_map_placement` says when the engine computes them again.
 --     No column says on which floorplan a thing is. A floorplan shows each thing on its floor whose place is inside the area
---     of the image. For an outline, a line or a strip, the place is its middle. So a person can drag a thing to another
---     floorplan or to another floor, and the engine updates only its place and its floor.
+--     of the image. For an outline or the line of a building element, the place is its middle. So a person can drag a thing
+--     to another floorplan or to another floor, and the engine updates only its place and its floor.
 --     When a person changes the place, the size, the rotation or the shear of a floorplan, they choose what moves: only the
 --     image, or the image with the things on it. The screen lists the things. The engine then updates these places in the
 --     same transaction, so that each thing stays at the same point of the image. The rotation of the things changes too, and
@@ -320,7 +323,7 @@
 --         map of a vacuum in `vacuum_map_read`
 --       - the solver's own input and state in `capture`, `capture_input_change` and `capture_device`. Their form
 --         belongs to the version of the solver that wrote them
---       - `parameters` and `details` in `thing_form`. Each of the 40 types of things has different parameters, and the
+--       - `parameters` and `details` in `house_object`. Each of the 40 types of objects has different parameters, and the
 --         client's builders define them. The shared library defines the fields of the sheet
 --       - the key of a changed row in `configuration_change`, because each table has different key columns
 --     A mark is an INTEGER of 0 or 1.
@@ -444,13 +447,13 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --     floor room room_corner floorplan floorplan_known_length floorplan_file floorplan_file_omitted_part floorplan_file_room
 --     floorplan_file_room_corner floorplan_file_wall_end floorplan_file_piece building_element building_element_point
 --     building_element_door building_element_entity device_notification_rule device_notification_rule_room person
---     person_figure entity entity_media_player entity_media_source entity_light_strip entity_light_strip_point
+--     person_figure entity entity_media_player entity_media_source
 --     entity_house_job house_scene house_scene_light house_scene_fan light_room_rule light_room_rule_entity light_day_curve
 --     light_day_curve_sun_event light_group light_group_member light_group_wake_up light_group_wake_up_weekday
 --     light_group_bedtime light_group_bedtime_weekday light_wled_group light_wled relay_build relay_build_part subzone
---     subzone_corner presence_automation identifier_ingest_rule furniture_piece thing_form thing_form_color
---     viewer_director_subject viewer_director_subject_room viewer_director_entity viewer_view viewer_appearance
---     vacuum_map_placement vacuum_preset vacuum_preset_room accuracy_finding_answer
+--     subzone_corner presence_automation identifier_ingest_rule house_object house_object_color house_object_line
+--     house_object_line_point viewer_director_subject viewer_director_subject_room viewer_director_entity viewer_view
+--     viewer_appearance vacuum_map_placement vacuum_preset vacuum_preset_room accuracy_finding_answer
 --
 --   recorded with an act: the engine also creates and updates these rows by itself, and that is not a change of the
 --   configuration.
@@ -734,8 +737,8 @@ CREATE UNIQUE INDEX room_corner_by_room ON room_corner (room_id, outline_positio
 -- engine creates a snapshot.
 --   - When the floorplan was measured, each thing on it keeps its place.
 --   - When the placement is provisional, the engine deletes each outline and each place that is only on this floorplan,
---     because nobody measured them. It deletes the whole row of a thing that is only a place: a building element, a subzone,
---     a strip of lights or a piece of furniture. A scanner, a device and an entity keep their row and lose their place.
+--     because nobody measured them. It deletes each building element, each subzone and each object there. The scanner, the
+--     device or the entity that such an object represents keeps its row.
 -- Then the engine deletes the floorplan with its parts: its known lengths, its file and what an AI read on it. It keeps the
 -- image as long as an undo can create the floorplan again.
 CREATE TABLE floorplan (
@@ -966,9 +969,9 @@ CREATE TABLE floorplan_file_wall_end (
     PRIMARY KEY (floorplan_id, wall_end_number)
 ) STRICT, WITHOUT ROWID;
 
--- A piece of furniture from a room scan that a person did not keep yet. Its row of `thing_form` holds its form, and the
--- viewer shows it as a plain box. When a person keeps the piece, the engine creates a `furniture_piece` and deletes this row
--- in the same act, so the piece is there only once.
+-- A piece of furniture from a room scan that a person did not keep yet. The viewer shows it as a plain box. When a person
+-- keeps the piece, the engine creates a `house_object` and deletes this row in the same act, so the piece is there only
+-- once.
 CREATE TABLE floorplan_file_piece (
     -- The floorplan from the file.
     floorplan_id      INTEGER NOT NULL,
@@ -984,6 +987,14 @@ CREATE TABLE floorplan_file_piece (
     y_fraction        REAL NOT NULL,
     -- The rotation of the piece.
     rotation_degrees  REAL NOT NULL DEFAULT 0,
+    -- The type of the piece, as in `house_object`.
+    form_type         TEXT NOT NULL CONSTRAINT floorplan_file_piece_form_type_form CHECK (form_type GLOB '[a-z]*' AND form_type NOT GLOB '*[^a-z0-9_]*'),
+    -- The width of the piece.
+    width_m           REAL NOT NULL CONSTRAINT floorplan_file_piece_width_m_limit CHECK (width_m > 0),
+    -- The depth of the piece.
+    depth_m           REAL NOT NULL CONSTRAINT floorplan_file_piece_depth_m_limit CHECK (depth_m > 0),
+    -- The height of the piece. NULL: the file gives none, and the viewer uses the usual one of the type.
+    height_m          REAL CONSTRAINT floorplan_file_piece_height_m_limit CHECK (height_m > 0),
     created_ms        INTEGER NOT NULL,
     created_by        INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms        INTEGER NOT NULL,
@@ -1182,7 +1193,8 @@ CREATE TABLE floorplan_ai_suggestion (
     door_type               TEXT CONSTRAINT floorplan_ai_suggestion_door_type_words CHECK (door_type IN ('hinged', 'double', 'sliding', 'barn', 'pocket', 'bifold', 'overhead', 'rollup', 'tiltup', 'gate')),
     -- The sides of the stairs that have a railing. NULL: the AI did not say which, or another type.
     railing_sides           TEXT CONSTRAINT floorplan_ai_suggestion_railing_sides_words CHECK (railing_sides IN ('left', 'right', 'both')),
-    -- The type of the light, for the form of the light (`thing_form.form_type`). NULL: the suggestion is of another type.
+    -- The type of the light, for the object of the light (`house_object.form_type`). NULL: the suggestion is of another
+    -- type.
     light_form_type         TEXT CONSTRAINT floorplan_ai_suggestion_light_form_type_form CHECK (light_form_type GLOB '[a-z]*' AND light_form_type NOT GLOB '*[^a-z0-9_]*'),
     -- The hash of what the AI saw: the image, its placement and the thing in the house, such as the outline of a room. When
     -- a person accepts the suggestion and the hash is different now, the engine saves nothing, and the screen says so.
@@ -1192,16 +1204,14 @@ CREATE TABLE floorplan_ai_suggestion (
     floor_id                INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
     -- The room, for the outline of a room. NULL: the house does not have this room yet, or another type.
     room_id                 INTEGER REFERENCES room (id) ON DELETE RESTRICT,
-    -- The light whose type the suggestion corrects. NULL: no light of the house is there, or the suggestion is of another
-    -- type.
-    entity_id               INTEGER REFERENCES entity (id) ON DELETE SET NULL,
     -- The door or the window. NULL: the house does not have it yet, or another type.
     building_element_id     INTEGER REFERENCES building_element (id) ON DELETE SET NULL,
     -- For a railing, the suggestion of the stairs beside it. When a person called the stairs wrong, the railing needs no
     -- answer. NULL: the stairs were already in the house, or the engine deleted that suggestion, or another type.
     stairs_suggestion_id    INTEGER REFERENCES floorplan_ai_suggestion (id) ON DELETE SET NULL,
-    -- The stairs in the house, for stairs and for a railing. NULL: none are there yet, or another type.
-    furniture_piece_id      INTEGER REFERENCES furniture_piece (id) ON DELETE SET NULL,
+    -- The object in the house: the stairs, for stairs and for a railing, or the light whose type the suggestion corrects.
+    -- NULL: none is there yet, or another type.
+    house_object_id         INTEGER REFERENCES house_object (id) ON DELETE SET NULL,
     -- ---- the person's answer
     -- 'new': the person accepted it as a new thing. 'change': the person accepted it for a thing that exists. 'right': the
     -- thing in the house is already right. 'wrong': the AI is wrong. 'later': the person decides later. 'no_room': the
@@ -1229,7 +1239,7 @@ CREATE TABLE floorplan_ai_suggestion (
     -- Each reference belongs to its own type of suggestion, such as a room to a proposed room.
     CONSTRAINT floorplan_ai_suggestion_reference_fits_type
         CHECK ((floor_id IS NOT NULL) = (suggestion_type = 'floor') AND (room_id IS NULL OR suggestion_type = 'room')
-               AND (entity_id IS NULL OR suggestion_type = 'light') AND (furniture_piece_id IS NULL OR suggestion_type IN ('stairs', 'railing'))
+               AND (house_object_id IS NULL OR suggestion_type IN ('stairs', 'railing', 'light'))
                AND (stairs_suggestion_id IS NULL OR suggestion_type = 'railing')
                AND (building_element_id IS NULL OR suggestion_type IN ('door', 'window'))),
     -- Each proposed fact belongs to its own type of suggestion, such as a length to a known length.
@@ -1499,7 +1509,8 @@ CREATE TABLE building_element_entity (
 
 -- One thing that sends Bluetooth advertisements, or that Home Assistant tracks, and that the engine lists and places. An
 -- address that the engine only heard, and lists as nothing, is a row of `identifier_address` with no device. The row holds
--- what the device is and what a person set, with the place that a person gave it. Where the solver found the device is in
+-- what the device is and what a person set. When a person put the device somewhere, such as a tag on a shelf, that place is
+-- in its object (`house_object`), and the device is then a beacon. Where the solver found the device is in
 -- `history_device_location`, up to its newest location. When a scanner heard it last is in its addresses.
 --
 -- When two rows are one device, a person merges them and chooses the row that the engine keeps. The kept device gets the
@@ -1515,7 +1526,7 @@ CREATE TABLE building_element_entity (
 --     holds a person's work, so a mistake in that view gives an error, and no work is deleted. It deletes a merged device
 --     when the act of the merge is older than the limit of the acts and no row references the device any more.
 --   - A person deletes a device. The screen lists what the engine will delete, and the engine creates a snapshot.
---     Then the engine deletes the notification rule, the Identity Resolving Keys, the presence automations, the form, the
+--     Then the engine deletes the notification rule, the Identity Resolving Keys, the presence automations, the object, the
 --     history, the line in the list of the director and the choice for the Locate screen. It deletes the calibration points
 --     that the engine measured from the device as a stationary beacon. It also deletes each device that was merged into this
 --     one.
@@ -1549,7 +1560,7 @@ CREATE TABLE device (
     -- the device before it stores anything. At this choice, the engine clears the device's place and deletes its calibration
     -- points. NULL: a person chose neither.
     tracking_choice                            TEXT CONSTRAINT device_tracking_choice_words CHECK (tracking_choice IN ('followed', 'ignored')),
-    -- 1: a person said that the device never moves. When it also has a place below, every screen and every rule uses that
+    -- 1: a person said that the device never moves. When its object has a place, every screen and every rule uses that
     -- place, and the engine can measure calibration points from it. The solver computes a location for a stationary device
     -- too, but only to show its own error: how far the locations are from the place, and how much they move although the
     -- device does not. The history screen compares all other devices with that error.
@@ -1563,20 +1574,6 @@ CREATE TABLE device (
     -- 1: a person took the beacon out of its group in the report that compares the signal strength of the beacons. The
     -- report changes no place.
     alone_in_beacon_report                     INTEGER NOT NULL DEFAULT 0 CHECK (alone_in_beacon_report IN (0, 1)),
-    -- ---- the place that a person gave the device, such as a tag on a shelf. The device is then a beacon. One that is not
-    -- ---- stationary lies there for one measurement, such as for Beacon Tune. A device that a person carries has none. The
-    -- ---- device of a scanner has none here either: while the setting 'scanner_beacons_enabled' is on, it is where the
-    -- ---- scanner is, and the engine reads the scanner's place (`scanner.device_id`).
-    -- The floor of the place. NULL in the floor, the x, the y and the z: nobody gave the device a place.
-    placed_floor_id                            INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
-    -- The x of the place in the house.
-    placed_x_m                                 REAL,
-    -- The y of the place in the house.
-    placed_y_m                                 REAL,
-    -- The z of the place in the house.
-    placed_z_m                                 REAL CONSTRAINT device_placed_z_m_limit CHECK (placed_z_m BETWEEN -100 AND 600),
-    -- 1: nobody gave the height, and the engine took the usual one for the type of device.
-    placed_z_is_provisional                    INTEGER NOT NULL DEFAULT 0 CHECK (placed_z_is_provisional IN (0, 1)),
     -- ---- the signal strength
     -- The signal strength of the device at 1m, as a person set it. At the same spot, scanners hear a strong tag better than
     -- a weak one, so the solver needs this value. NULL: a person set none. The solver then uses the value that the device
@@ -1591,9 +1588,10 @@ CREATE TABLE device (
     -- ---- where the device belongs
     -- The room in which the device belongs, from the action `padspan_ha.set_room_tag_map`, such as the hall for the keys. It
     -- is not the place of the device. The engine compares it with the room in which it hears the device, and a screen lists
-    -- each device that is not in its room. A stationary device with a place belongs at that place, so this column is NULL
-    -- there. When the action's data names an entity that represents no device yet, the engine creates a device with that
-    -- entity in `identifier_entity`. NULL: nobody said where the device belongs, or its place says it.
+    -- each device that is not in its room. A stationary device with a place belongs at that place. So the engine keeps this
+    -- column NULL there, and it checks that when it saves the device or its object. When the action's data names an entity
+    -- that represents no device yet, the engine creates a device with that entity in `identifier_entity`. NULL: nobody said
+    -- where the device belongs, or its place says it.
     expected_room_id                           INTEGER REFERENCES room (id) ON DELETE RESTRICT,
     -- The time at which a person cleared the last room of the device. A screen then shows no last room and no last place
     -- from before that time, and the history keeps both. NULL: nobody cleared it.
@@ -1616,20 +1614,12 @@ CREATE TABLE device (
     CONSTRAINT device_merged_holds_no_choice
         CHECK (merged_into IS NULL
                OR (name IS NULL AND tracking_choice IS NULL AND stationary = 0 AND guest_tag = 0 AND switches_room_lights = 1
-                   AND alone_in_beacon_report = 0 AND placed_floor_id IS NULL AND rssi_at_1m_dbm IS NULL AND person_id IS NULL
+                   AND alone_in_beacon_report = 0 AND rssi_at_1m_dbm IS NULL AND person_id IS NULL
                    AND expected_room_id IS NULL AND last_room_cleared_ms IS NULL AND identity_resolving_key_notice_dismissed = 0)),
     -- The parent key of a stay that runs.
     UNIQUE (id, guest_tag),
-    -- A place has a floor and all three numbers, or the device has no place.
-    CONSTRAINT device_place_complete
-        CHECK ((placed_x_m IS NULL) = (placed_floor_id IS NULL) AND (placed_y_m IS NULL) = (placed_floor_id IS NULL)
-               AND (placed_z_m IS NULL) = (placed_floor_id IS NULL)),
-    -- A mark for a usual height needs a place.
-    CONSTRAINT device_provisional_needs_place CHECK (placed_z_is_provisional = 0 OR placed_floor_id IS NOT NULL),
     -- A device that belongs to a person can move, and it cannot be a guest tag.
-    CONSTRAINT device_of_a_person_can_move CHECK (person_id IS NULL OR (stationary = 0 AND guest_tag = 0)),
-    -- A stationary device with a place belongs there, and in no other room.
-    CONSTRAINT device_at_its_place_has_no_expected_room CHECK (stationary = 0 OR placed_floor_id IS NULL OR expected_room_id IS NULL)
+    CONSTRAINT device_of_a_person_can_move CHECK (person_id IS NULL OR (stationary = 0 AND guest_tag = 0))
 ) STRICT;
 -- The devices of a person, for the person's place and for the delete of the person.
 CREATE INDEX device_by_person ON device (person_id) WHERE person_id IS NOT NULL;
@@ -1645,11 +1635,11 @@ CREATE INDEX device_by_kept_device ON device (merged_into) WHERE merged_into IS 
 CREATE VIEW device_known AS
 SELECT id FROM device
 WHERE name IS NOT NULL OR tracking_choice IS NOT NULL OR stationary = 1 OR guest_tag = 1 OR switches_room_lights = 0
-   OR alone_in_beacon_report = 1 OR placed_floor_id IS NOT NULL OR rssi_at_1m_dbm IS NOT NULL OR expected_room_id IS NOT NULL
+   OR alone_in_beacon_report = 1 OR rssi_at_1m_dbm IS NOT NULL OR expected_room_id IS NOT NULL
    OR identity_resolving_key_notice_dismissed = 1 OR person_id IS NOT NULL
    OR id IN (SELECT device_id FROM device_notification_rule UNION ALL SELECT device_id FROM identifier_identity_resolving_key
              UNION ALL SELECT device_id FROM presence_automation UNION ALL SELECT device_id FROM calibration_sender
-             UNION ALL SELECT device_id FROM thing_form UNION ALL SELECT device_id FROM viewer_director_subject
+             UNION ALL SELECT device_id FROM house_object UNION ALL SELECT device_id FROM viewer_director_subject
              UNION ALL SELECT device_id FROM client_locate_device UNION ALL SELECT tag_device_id FROM vacuum
              UNION ALL SELECT device_id FROM guest_stay WHERE end_ms IS NULL
              UNION ALL SELECT merged_into FROM device WHERE merged_into IS NOT NULL);
@@ -2041,6 +2031,11 @@ CREATE TABLE identifier_ingest_rule (
 
 -- A radio that hears advertisements and reports each one with its signal strength, such as a Bluetooth proxy. For a report
 -- that names no source, the engine creates no scanner, and it discards the report.
+--
+-- The place of a scanner is the place of its object (`house_object`), and the solver's distances use it. Its room is the
+-- room that holds this place. For a scanner with no place, it is the room of the area that its device has in Home Assistant.
+-- When a person gives a scanner a room, the bridge sets that area. While the setting 'scanner_beacons_enabled' is on, the
+-- device of a scanner is at the same place, and it has no object of its own.
 CREATE TABLE scanner (
     -- The key of the row.
     id                        INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -2059,22 +2054,6 @@ CREATE TABLE scanner (
     feed_source_id            TEXT NOT NULL CONSTRAINT scanner_feed_source_id_limit CHECK (length(feed_source_id) >= 1),
     -- The name that a person gave the scanner. NULL: a person gave none.
     name                      TEXT CONSTRAINT scanner_name_limit CHECK (length(name) >= 1),
-    -- ---- the place in the house. The room of the scanner has no column: it is the room that holds the place. For a scanner
-    -- ---- with no place, it is the room of the area that its device has in Home Assistant. When a person gives a scanner a
-    -- ---- room, the bridge sets that area.
-    -- The floor of the place. NULL in the floor, the x, the y and the z: nobody placed the scanner.
-    placed_floor_id           INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
-    -- The x of the place in the house.
-    placed_x_m                REAL,
-    -- The y of the place in the house.
-    placed_y_m                REAL,
-    -- The z of the place in the house. The solver's distances use the three numbers.
-    placed_z_m                REAL CONSTRAINT scanner_placed_z_m_limit CHECK (placed_z_m BETWEEN -100 AND 600),
-    -- 1: the engine put the scanner into the middle of its room. The screen marks it until a person moves it or says that
-    -- the place is right.
-    placed_x_y_is_provisional INTEGER NOT NULL DEFAULT 0 CHECK (placed_x_y_is_provisional IN (0, 1)),
-    -- 1: nobody gave the height, and the engine took the usual 2.4m above the floor. The screen asks for the real one.
-    placed_z_is_provisional   INTEGER NOT NULL DEFAULT 0 CHECK (placed_z_is_provisional IN (0, 1)),
     -- ---- the signal
     -- The offset that a person set for the scanner. The solver adds it to each signal strength of the scanner, also to the
     -- signal strengths in `calibration_point_signal_strength`. It is an input of the solver, and no result.
@@ -2103,13 +2082,6 @@ CREATE TABLE scanner (
     updated_by                INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- A feed has each of its scanners once.
     UNIQUE (feed_type, feed_source_id),
-    -- A place has a floor and all three numbers, or the scanner has no place.
-    CONSTRAINT scanner_place_complete
-        CHECK ((placed_x_m IS NULL) = (placed_floor_id IS NULL) AND (placed_y_m IS NULL) = (placed_floor_id IS NULL)
-               AND (placed_z_m IS NULL) = (placed_floor_id IS NULL)),
-    -- A mark for a guessed place needs the place.
-    CONSTRAINT scanner_provisional_needs_place
-        CHECK (placed_floor_id IS NOT NULL OR (placed_x_y_is_provisional = 0 AND placed_z_is_provisional = 0)),
     -- Only a disabled scanner has a notice that a person can dismiss.
     CONSTRAINT scanner_enabled_has_no_notice CHECK (disabled_since_ms IS NOT NULL OR disabled_notice_dismissed = 0),
     -- A scanner that the house no longer has is retired, and not disabled too.
@@ -2188,10 +2160,10 @@ CREATE TABLE person_figure (
 -- ====================================================================== 9. The Home Assistant entities
 
 -- A Home Assistant entity that PadSpan uses: one that a person configured here, such as a lamp with a place, or one that
--- another row references, such as the sensor of a door. The row holds what a person can store for each entity: its place in
--- the house, its rotation, its marker, and the choices for the lists and the controls. Its form, such as the type and the
--- size of a lamp, is in `thing_form`. What only a media player has is in `entity_media_player`. The room of the entity is
--- the room that holds its place.
+-- another row references, such as the sensor of a door. The row holds the choices of a person for the lists, the viewer and
+-- the controls. Where the entity is in the house, and how it looks there, is in its objects (`house_object`). What only a
+-- media player has is in `entity_media_player`. The room of the entity is the room that holds its object. For an entity with
+-- no object, it is the room of its area in Home Assistant.
 --
 -- The engine creates the row when a person first stores something for the entity or references it. It deletes a row that
 -- holds nothing and that no other row references. It keeps the row when Home Assistant deletes the entity. Where Home
@@ -2205,37 +2177,10 @@ CREATE TABLE entity (
     home_assistant_entity_id TEXT NOT NULL UNIQUE CONSTRAINT entity_home_assistant_entity_id_form CHECK (home_assistant_entity_id GLOB '?*.?*' AND length(home_assistant_entity_id) <= 255),
     -- The domain of that id: the part before the dot, such as `light`. SQLite computes it.
     domain                   TEXT NOT NULL GENERATED ALWAYS AS (substr(home_assistant_entity_id, 1, instr(home_assistant_entity_id, '.') - 1)) STORED,
-    -- The label of the entity's marker, as a person set it. NULL: a person set none.
-    name                     TEXT CONSTRAINT entity_name_limit CHECK (length(name) >= 1),
-    -- ---- the place in the house. When a piece of furniture shows the entity, only the piece has a place. When the light is
-    -- ---- a strip, only its points have places (`entity_light_strip`). In both cases, the engine clears the place here, and
-    -- ---- it gives the entity a place again when the piece or the strip is deleted.
-    -- The floor of the entity. NULL in the floor, the x, the y and the z: the entity has no place, or no place of its own.
-    placed_floor_id          INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
-    -- The x of the place in the house.
-    placed_x_m               REAL,
-    -- The y of the place in the house.
-    placed_y_m               REAL,
-    -- The z of the place in the house.
-    placed_z_m               REAL CONSTRAINT entity_placed_z_m_limit CHECK (placed_z_m BETWEEN -100 AND 600),
-    -- 1: nobody gave the height, and the engine took the usual one for the type of entity.
-    placed_z_is_provisional  INTEGER NOT NULL DEFAULT 0 CHECK (placed_z_is_provisional IN (0, 1)),
-    -- The rotation of the thing.
-    placed_rotation_degrees  REAL NOT NULL DEFAULT 0,
-    -- ---- the marker
-    -- The shape of the marker that a person set. NULL: the client computes the shape from the entity and its form.
-    marker_shape             TEXT CONSTRAINT entity_marker_shape_words CHECK (marker_shape IN ('hexagon', 'circle', 'bar', 'line', 'square', 'triangle',
-                                         'diamond', 'perimeter', 'motion', 'temperature', 'humidity', 'air_quality', 'lock', 'door',
-                                         'flood', 'smoke_alarm', 'wifi_access_point')),
-    -- The color of the marker. NULL: the default color.
-    marker_color             TEXT CONSTRAINT entity_marker_color_form CHECK (marker_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
-    -- The distance from the room's walls to a marker with the shape `perimeter`. At 0, the marker is on the wall line. NULL:
-    -- the default distance.
-    marker_margin_m          REAL CONSTRAINT entity_marker_margin_m_limit CHECK (marker_margin_m >= 0),
+    -- ---- the choices for the lists, the viewer and the controls
     -- 1: a person hid the entity's marker. The lists and the counts still have the entity, and so does the viewer where it
-    -- draws the form of the thing.
+    -- draws the object itself.
     marker_hidden            INTEGER NOT NULL DEFAULT 0 CHECK (marker_hidden IN (0, 1)),
-    -- ---- the choices for the lists and the controls
     -- Whether the entity counts as a part of the house. 'excluded': no screen that shows the house draws or counts it.
     -- 'included': a person decided that it belongs there. NULL: nobody decided. The screens treat it as included, and the
     -- list of the entities shows it as undecided.
@@ -2260,12 +2205,6 @@ CREATE TABLE entity (
     created_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms               INTEGER NOT NULL,
     updated_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A place has a floor and all three numbers, or the entity has no place of its own.
-    CONSTRAINT entity_place_complete
-        CHECK ((placed_x_m IS NULL) = (placed_floor_id IS NULL) AND (placed_y_m IS NULL) = (placed_floor_id IS NULL)
-               AND (placed_z_m IS NULL) = (placed_floor_id IS NULL)),
-    -- A mark for a usual height needs a place.
-    CONSTRAINT entity_provisional_needs_place CHECK (placed_z_is_provisional = 0 OR placed_floor_id IS NOT NULL),
     -- Only a light has a `light_type`.
     CONSTRAINT entity_light_type_needs_light CHECK (light_type IS NULL OR domain = 'light'),
     -- Only an entity of these domains can open a door.
@@ -2346,59 +2285,6 @@ CREATE TABLE entity_media_source (
     CONSTRAINT entity_media_source_states_something
         CHECK (name IS NOT NULL OR list_position IS NOT NULL OR hidden = 1)
 ) STRICT, WITHOUT ROWID;
-
--- A light that is a line of lights, such as a strip under a shelf or a string of bulbs. Its 2 to 64 points are rows of
--- `entity_light_strip_point`, and they are the place of the light. A light without a row here is not a strip.
-CREATE TABLE entity_light_strip (
-    -- The light.
-    entity_id          INTEGER PRIMARY KEY,
-    -- The domain of that entity. Only an entity of this domain can have a row here.
-    entity_domain      TEXT NOT NULL DEFAULT 'light' CONSTRAINT entity_light_strip_entity_domain_words CHECK (entity_domain IN ('light')),
-    -- The floor of the strip.
-    floor_id           INTEGER NOT NULL REFERENCES floor (id) ON DELETE RESTRICT,
-    -- The piece of furniture that the strip follows. When a person moves or rotates the piece, the engine moves each point
-    -- of the strip with it. When a person deletes the piece, the points keep their places. NULL: the strip follows no piece,
-    -- or the piece was deleted.
-    furniture_piece_id INTEGER REFERENCES furniture_piece (id) ON DELETE SET NULL,
-    -- The way that the lights shine: up, down, into the room or at the wall.
-    shine_direction    TEXT NOT NULL CONSTRAINT entity_light_strip_shine_direction_words CHECK (shine_direction IN ('up', 'down', 'room', 'wall')),
-    -- 1: the strip closes from the last point to the first one.
-    closed_loop        INTEGER NOT NULL DEFAULT 0 CHECK (closed_loop IN (0, 1)),
-    -- How far a string of bulbs hangs down between two points. NULL: the strip does not hang.
-    sag_m              REAL CONSTRAINT entity_light_strip_sag_m_limit CHECK (sag_m BETWEEN 0 AND 1.5),
-    -- The distance between two bulbs of a string. NULL: the strip has no single bulbs.
-    spacing_m          REAL CONSTRAINT entity_light_strip_spacing_m_limit CHECK (spacing_m BETWEEN 0.15 AND 2),
-    created_ms         INTEGER NOT NULL,
-    created_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms         INTEGER NOT NULL,
-    updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- It holds the domain too, so only a light is a strip.
-    FOREIGN KEY (entity_id, entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT
-) STRICT;
-
--- One point of a strip.
-CREATE TABLE entity_light_strip_point (
-    -- The key of the row.
-    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The strip's light.
-    entity_id          INTEGER NOT NULL REFERENCES entity_light_strip (entity_id) ON DELETE CASCADE ON UPDATE CASCADE,
-    -- The position of the point along the strip, from 0.
-    line_position      INTEGER NOT NULL CONSTRAINT entity_light_strip_point_line_position_limit CHECK (line_position BETWEEN 0 AND 63),
-    -- The x of the point's place in the house.
-    x_m                REAL NOT NULL,
-    -- The y of the point's place in the house.
-    y_m                REAL NOT NULL,
-    -- The z of the point's place in the house.
-    z_m                REAL NOT NULL CONSTRAINT entity_light_strip_point_z_m_limit CHECK (z_m BETWEEN -100 AND 600),
-    -- 1: the stretch from this point to the next point is wire with no light.
-    wire_to_next_point INTEGER NOT NULL DEFAULT 0 CHECK (wire_to_next_point IN (0, 1)),
-    created_ms         INTEGER NOT NULL,
-    created_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms         INTEGER NOT NULL,
-    updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
-) STRICT;
--- The points of a strip, in their order. No two points have one position.
-CREATE UNIQUE INDEX entity_light_strip_point_by_strip ON entity_light_strip_point (entity_id, line_position);
 
 -- The Home Assistant entity that does one job for the whole house. Some functions need exactly one entity, and a home can
 -- have several of that kind, such as three weather entities. So a person selects one in the settings, and PadSpan uses it
@@ -3287,9 +3173,9 @@ CREATE TABLE history_rssi_report (
 --     span, because it is always in the room of its place.
 --   - one row for each solve, for the tag of a vacuum in an outing and in a standstill on the dock.
 --
--- Other tables hold the other kinds of place. `device` has the place that a person gave a device, and no solve updates it.
--- `vacuum_outing_track` and `vacuum_standstill` have the places that a vacuum measured. `capture_device_location` has the
--- answers during a capture.
+-- Other tables hold the other kinds of place. `house_object` has the place that a person gave a device, and no solve updates
+-- it. `vacuum_outing_track` and `vacuum_standstill` have the places that a vacuum measured. `capture_device_location` has
+-- the answers during a capture.
 --
 -- The newest row of a device says at which place it was last, and its newest span with a room says in which room
 -- (`history_room_span`). The Lost and Found screen reads both, and the tracker reads the last room. The engine never deletes
@@ -3869,8 +3755,8 @@ CREATE TABLE subzone (
     -- in the subzone. A sensor on a subzone outside each room has no effect. NULL: no sensor.
     occupancy_sensor_id INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
     -- ---- the furniture
-    -- The piece of furniture that the subzone belongs to, such as the desk. NULL: none, or the piece was deleted.
-    furniture_piece_id  INTEGER REFERENCES furniture_piece (id) ON DELETE SET NULL,
+    -- The object that the subzone belongs to, such as the desk. NULL: none, or the object was deleted.
+    house_object_id     INTEGER REFERENCES house_object (id) ON DELETE SET NULL,
     created_ms          INTEGER NOT NULL,
     created_by          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms          INTEGER NOT NULL,
@@ -4116,10 +4002,10 @@ CREATE TABLE presence_automation (
     FOREIGN KEY (entity_id, entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT
 ) STRICT;
 
--- ====================================================================== 17. The furniture, and what the viewer shows
--- The viewer draws the floors, the rooms, the building elements and all other things from the same places that the solver
--- and the rules use. The tables here hold the furniture, the form of each thing that has one, what the director follows, and
--- the saved views and appearances.
+-- ====================================================================== 17. The objects in the house, and the viewer
+-- The viewer has one model of the house: its floors, its rooms, its building elements and its objects. The solver and the
+-- rules read the places from the same rows. The tables here hold the objects, the furniture libraries, what the director
+-- follows, and the saved views and appearances.
 
 -- A furniture library that a person imported from a file. Nothing but an import updates the row, so `updated_ms` is the time
 -- of the last import.
@@ -4135,7 +4021,7 @@ CREATE TABLE furniture_model_library (
     updated_by   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
--- One model of such a library. A new import finds the row by the model's own id and updates it, so each piece keeps its
+-- One model of such a library. A new import finds the row by the model's own id and updates it, so each object keeps its
 -- model.
 CREATE TABLE furniture_model (
     -- The key of the row.
@@ -4158,7 +4044,7 @@ CREATE TABLE furniture_model (
     depth_m                    REAL NOT NULL CONSTRAINT furniture_model_depth_m_limit CHECK (depth_m > 0),
     -- The real height of the thing.
     height_m                   REAL NOT NULL CONSTRAINT furniture_model_height_m_limit CHECK (height_m > 0),
-    -- The time of the import that no longer had the model, while a piece still shows it. NULL: the library has it.
+    -- The time of the import that no longer had the model, while an object still shows it. NULL: the library has it.
     retired_ms                 INTEGER,
     created_ms                 INTEGER NOT NULL,
     created_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
@@ -4221,130 +4107,175 @@ CREATE TABLE furniture_model_file (
 -- A model has one mesh, and one picture in the list.
 CREATE UNIQUE INDEX furniture_model_file_one_each ON furniture_model_file (furniture_model_id, file_type) WHERE file_type IN ('mesh', 'list_picture');
 
--- A piece of furniture, a set of stairs or a model that stands in the house. Its form is its row of
--- `thing_form`.
-CREATE TABLE furniture_piece (
-    -- The key of the row.
-    id                      INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The name that a person gave the piece. NULL: none.
-    name                    TEXT CONSTRAINT furniture_piece_name_limit CHECK (length(name) >= 1),
-    -- How the piece was created, which the editor shows under its name. 'editor': in the editor. 'photo': from a photo.
-    -- 'shared_library': from the shared library. 'import': from a file, also one of a furniture library.
-    creation_method         TEXT NOT NULL DEFAULT 'editor' CONSTRAINT furniture_piece_creation_method_words CHECK (creation_method IN ('editor', 'photo', 'shared_library', 'import')),
-    -- ---- the place in the house
-    -- The floor that the piece is on.
-    placed_floor_id         INTEGER NOT NULL REFERENCES floor (id) ON DELETE RESTRICT,
-    -- The x of the place in the house.
-    placed_x_m              REAL NOT NULL,
-    -- The y of the place in the house.
-    placed_y_m              REAL NOT NULL,
-    -- The z of the place in the house, at the bottom of the piece.
-    placed_z_m              REAL NOT NULL CONSTRAINT furniture_piece_placed_z_m_limit CHECK (placed_z_m BETWEEN -100 AND 600),
-    -- The rotation of the piece.
-    placed_rotation_degrees REAL NOT NULL DEFAULT 0,
-    -- Only for stairs: the floor to which they lead. When a person selected none, the engine uses the next floor up. NULL:
-    -- the piece is not a set of stairs, or the stairs do not lead to a floor of the house and have their own height.
-    stairs_to_floor_id      INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
-    -- ---- the real thing that the piece shows
-    -- The entity whose state the piece shows, such as a lamp that glows. The entity is then where the piece is, on each
-    -- screen and for each rule: the engine clears the place of the entity itself and deletes its form. Where several
-    -- pieces show one entity, such as three lamps on one switch, the entity is at each of them. When the last such piece is
-    -- deleted or shows the entity no more, the engine gives the entity the place and the rotation of that piece in the same
-    -- act. NULL: the piece shows no entity.
-    entity_id               INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
-    created_ms              INTEGER NOT NULL,
-    created_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms              INTEGER NOT NULL,
-    updated_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- Stairs cannot lead to the floor on which they start.
-    CONSTRAINT furniture_piece_stairs_go_to_another_floor CHECK (stairs_to_floor_id IS NULL OR stairs_to_floor_id <> placed_floor_id)
-) STRICT;
-
--- The form of a thing in the house: its type, its size and its colors. The builder of the client draws the thing from it. A
--- form belongs to exactly one thing. The delete of a piece of furniture deletes its form. A form refuses the delete of a
--- device, a scanner or an entity, because a person chose that form.
+-- An object: a thing that stands, hangs or lies in the house, such as a sofa, a set of stairs, a lamp, a sensor, a strip of
+-- lights, a scanner or a beacon. The row holds its place and its form, and every part of PadSpan reads them here. The viewer
+-- draws the object from its form at each position of its camera, and its marker follows from the same form. The solver reads
+-- the places of the scanners and the beacons.
 --
--- A piece of furniture in the house has a form, and so has a piece that a room scan saw. The engine creates the two rows in
--- one transaction. A device, a scanner and an entity have a form only where a person chose one, such as `pendant` for a
--- light. Without one, the client guesses it. A person's figure is another thing, and it is in `person_figure`.
-CREATE TABLE thing_form (
+-- An object can represent one entity, one device or one scanner. It then shows the state of that thing, such as a lamp that
+-- glows, and the thing is where its object is. An entity can have several objects, such as three lamps on one switch. A
+-- device and a scanner have one at most. When an entity goes from Home Assistant, its object stays. An object that
+-- represents nothing is only a thing, such as a table.
+--
+-- An object without a place has only a form. The engine then gives the place: the solver finds a tag that a person carries,
+-- and an entity is in the room of its area. A person has a figure and no object (`person_figure`).
+CREATE TABLE house_object (
     -- The key of the row.
     id                           INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- ---- the thing that has this form: exactly one of the five columns. The other four are NULL. A thing has one form.
-    -- The piece of furniture.
-    furniture_piece_id           INTEGER UNIQUE REFERENCES furniture_piece (id) ON DELETE CASCADE,
-    -- The device.
+    -- The name that a person gave the object, which its marker shows. NULL: none. The marker then shows the name of the
+    -- thing that the object represents, or the type of the object.
+    name                         TEXT CONSTRAINT house_object_name_limit CHECK (length(name) >= 1),
+    -- How the object was created, which the editor shows under its name. 'editor': in the editor. 'photo': from a photo.
+    -- 'shared_library': from the shared library. 'import': from a file, also one of a furniture library.
+    creation_method              TEXT NOT NULL DEFAULT 'editor' CONSTRAINT house_object_creation_method_words CHECK (creation_method IN ('editor', 'photo', 'shared_library', 'import')),
+    -- ---- what the object represents: one of these three, or nothing
+    -- The entity whose state the object shows. NULL: it represents none.
+    entity_id                    INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
+    -- The device. Where the object has a place, the device is a beacon that lies there. One that is not stationary lies
+    -- there for one measurement, such as for Beacon Tune. A device has one object at most. NULL: it represents none.
     device_id                    INTEGER UNIQUE REFERENCES device (id) ON DELETE RESTRICT,
-    -- The scanner.
+    -- The scanner. A scanner has one object at most. NULL: it represents none.
     scanner_id                   INTEGER UNIQUE REFERENCES scanner (id) ON DELETE RESTRICT,
-    -- The entity, such as a light. An entity that a piece shows has no form of its own.
-    entity_id                    INTEGER UNIQUE REFERENCES entity (id) ON DELETE RESTRICT,
-    -- The piece from the file of a room scan: the floorplan of the scan.
-    file_floorplan_id            INTEGER,
-    -- The number of that piece in the file.
-    file_piece_number            INTEGER,
+    -- ---- the place in the house
+    -- The floor that the object is on. NULL in the floor, the x, the y and the z: nobody gave the object a place.
+    placed_floor_id              INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
+    -- The x of the place.
+    placed_x_m                   REAL,
+    -- The y of the place.
+    placed_y_m                   REAL,
+    -- The z of the place. For an object that stands on something, it is the z of its bottom.
+    placed_z_m                   REAL CONSTRAINT house_object_placed_z_m_limit CHECK (placed_z_m BETWEEN -100 AND 600),
+    -- 1: the engine chose the x and the y, such as the middle of the room for a new scanner. The screen marks the object
+    -- until a person moves it or says that the place is right.
+    placed_x_y_is_provisional    INTEGER NOT NULL DEFAULT 0 CHECK (placed_x_y_is_provisional IN (0, 1)),
+    -- 1: nobody gave the height, and the engine took the usual one for the type of object, such as 2.4m above the floor for
+    -- a scanner. The screen asks for the real one.
+    placed_z_is_provisional      INTEGER NOT NULL DEFAULT 0 CHECK (placed_z_is_provisional IN (0, 1)),
+    -- The rotation of the object.
+    placed_rotation_degrees      REAL NOT NULL DEFAULT 0,
+    -- The object that this one stands on or hangs on, such as the shelf above a strip of lights. When a person moves or
+    -- rotates that object, the engine moves this one with it. NULL: it is attached to none, or that object was deleted.
+    attached_to                  INTEGER REFERENCES house_object (id) ON DELETE SET NULL,
+    -- Only for stairs: the floor to which they lead. When a person selected none, the engine uses the next floor up. NULL:
+    -- the object is not a set of stairs, or the stairs do not lead to a floor of the house and have their own height.
+    stairs_to_floor_id           INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
+    -- ---- the form
+    -- The type of the object, by the builder's word, such as `stairs`, `pendant`, `hexagon` or `scanner`. The engine keeps a
+    -- type that a version of the client does not know, and the client draws it as a box. So the list is open. NULL: nobody
+    -- chose one, and the client computes it from what the object represents.
+    form_type                    TEXT CONSTRAINT house_object_form_type_form CHECK (form_type GLOB '[a-z]*' AND form_type NOT GLOB '*[^a-z0-9_]*'),
+    -- The width of the object. NULL: nobody gave it, and the builder uses the usual one of the type.
+    width_m                      REAL CONSTRAINT house_object_width_m_limit CHECK (width_m > 0),
+    -- The depth of the object. NULL: as for the width.
+    depth_m                      REAL CONSTRAINT house_object_depth_m_limit CHECK (depth_m > 0),
+    -- The height of the object. NULL: as for the width. Stairs that lead to a floor of the house go up to that floor then.
+    height_m                     REAL CONSTRAINT house_object_height_m_limit CHECK (height_m > 0),
+    -- The model from an imported furniture library that the object shows. NULL: the client's builder draws the type.
+    furniture_model_id           INTEGER REFERENCES furniture_model (id) ON DELETE RESTRICT,
+    -- What the client's builder draws the type from: a flat JSON object of 40 values at most, such as the shape, the style
+    -- and the railing of a set of stairs. The engine checks the form and the words at the save, and no later step reads a
+    -- value. NULL: the type has none, or each has its default.
+    parameters                   TEXT CHECK (parameters IS NULL OR json_valid(parameters)),
+    -- The sheet that describes the object to a person: 40 plain fields at most, which a person typed or an AI read from a
+    -- photo. A share takes it to the shared library. No picture is drawn from it. NULL: nobody described the object.
+    details                      TEXT CHECK (details IS NULL OR json_valid(details)),
     -- ---- the shared library
     -- The item of the shared library that the form was created from. NULL: from no library.
-    shared_library_item_id       TEXT CONSTRAINT thing_form_shared_library_item_id_limit CHECK (length(shared_library_item_id) >= 1),
-    -- The id under which this house sent the form to the shared library. An id belongs to one form. The bridge keeps the
+    shared_library_item_id       TEXT CONSTRAINT house_object_shared_library_item_id_limit CHECK (length(shared_library_item_id) >= 1),
+    -- The id under which this house sent the form to the shared library. An id belongs to one object. The bridge keeps the
     -- owner token and a share that waits under it, because it keeps them over a factory reset. NULL: not sent, or a person
     -- withdrew it.
-    shared_library_submission_id TEXT UNIQUE CONSTRAINT thing_form_shared_library_submission_id_limit CHECK (length(shared_library_submission_id) >= 1),
-    -- ---- the form
-    -- The type of thing, by the builder's word, such as `stairs`, `pendant`, `sconce` or `chandelier`. The engine keeps a
-    -- type that a version of the client does not know, and the client draws it as a box. So the list is open.
-    form_type                    TEXT NOT NULL CONSTRAINT thing_form_form_type_form CHECK (form_type GLOB '[a-z]*' AND form_type NOT GLOB '*[^a-z0-9_]*'),
-    -- The width of the thing. NULL: nobody gave it, and the builder uses the usual one of the type.
-    width_m                      REAL CONSTRAINT thing_form_width_m_limit CHECK (width_m > 0),
-    -- The depth of the thing. NULL: as for the width.
-    depth_m                      REAL CONSTRAINT thing_form_depth_m_limit CHECK (depth_m > 0),
-    -- The height of the thing. NULL: nobody gave it, and the builder uses the usual one of the type. Stairs that lead to a
-    -- floor of the house go up to that floor then.
-    height_m                     REAL CONSTRAINT thing_form_height_m_limit CHECK (height_m > 0),
-    -- Only for a model from an imported furniture library: that model. NULL: the form is not such a model.
-    furniture_model_id           INTEGER REFERENCES furniture_model (id) ON DELETE RESTRICT,
-    -- What the client's builder draws the type from: a flat object of 40 values at most, such as the shape, the style and
-    -- the railing of a set of stairs. The engine checks the form and the words at the save, and no later step reads a value.
-    -- NULL: the type has none, or each has its default.
-    parameters                   TEXT CHECK (parameters IS NULL OR json_valid(parameters)),
-    -- The sheet that describes the piece to a person: 40 plain fields at most, which a person typed or an AI read from a
-    -- photo. A share takes it to the shared library. No picture is drawn from it. NULL: nobody described the piece.
-    details                      TEXT CHECK (details IS NULL OR json_valid(details)),
+    shared_library_submission_id TEXT UNIQUE CONSTRAINT house_object_shared_library_submission_id_limit CHECK (length(shared_library_submission_id) >= 1),
     created_ms                   INTEGER NOT NULL,
     created_by                   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                   INTEGER NOT NULL,
     updated_by                   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A piece of a room scan has one form.
-    UNIQUE (file_floorplan_id, file_piece_number),
-    -- The form is a part of its piece in the file.
-    FOREIGN KEY (file_floorplan_id, file_piece_number) REFERENCES floorplan_file_piece (floorplan_id, file_piece_number) ON DELETE CASCADE,
-    -- A piece of a room scan has a key of two columns.
-    CONSTRAINT thing_form_file_piece_complete CHECK ((file_floorplan_id IS NULL) = (file_piece_number IS NULL)),
-    -- A piece of furniture has a real width and a real depth. Only its height can be missing.
-    CONSTRAINT thing_form_furniture_has_size
-        CHECK ((furniture_piece_id IS NULL AND file_floorplan_id IS NULL) OR (width_m IS NOT NULL AND depth_m IS NOT NULL)),
-    -- A form belongs to exactly one thing.
-    CONSTRAINT thing_form_has_one_owner
-        CHECK ((furniture_piece_id IS NOT NULL) + (device_id IS NOT NULL) + (scanner_id IS NOT NULL)
-               + (entity_id IS NOT NULL) + (file_floorplan_id IS NOT NULL) = 1)
+    -- An object represents one thing at most.
+    CONSTRAINT house_object_represents_one_thing
+        CHECK ((entity_id IS NOT NULL) + (device_id IS NOT NULL) + (scanner_id IS NOT NULL) <= 1),
+    -- An object that represents nothing has a place, a type, a width and a depth. Only for other objects can the engine and
+    -- the client compute what is missing.
+    CONSTRAINT house_object_alone_is_complete
+        CHECK (entity_id IS NOT NULL OR device_id IS NOT NULL OR scanner_id IS NOT NULL
+               OR (placed_floor_id IS NOT NULL AND form_type IS NOT NULL AND width_m IS NOT NULL AND depth_m IS NOT NULL)),
+    -- A place has a floor and all three numbers, or the object has no place.
+    CONSTRAINT house_object_place_complete
+        CHECK ((placed_x_m IS NULL) = (placed_floor_id IS NULL) AND (placed_y_m IS NULL) = (placed_floor_id IS NULL)
+               AND (placed_z_m IS NULL) = (placed_floor_id IS NULL)),
+    -- A mark for a place that the engine chose needs the place.
+    CONSTRAINT house_object_provisional_needs_place
+        CHECK (placed_floor_id IS NOT NULL OR (placed_x_y_is_provisional = 0 AND placed_z_is_provisional = 0)),
+    -- Only an object with a place can be attached, and not to itself.
+    CONSTRAINT house_object_attached_needs_place CHECK (attached_to IS NULL OR (attached_to <> id AND placed_floor_id IS NOT NULL)),
+    -- Only stairs lead to a floor, and not to the one on which they start.
+    CONSTRAINT house_object_stairs_go_to_another_floor
+        CHECK (stairs_to_floor_id IS NULL OR (form_type IS 'stairs' AND stairs_to_floor_id IS NOT placed_floor_id))
+) STRICT;
+-- The objects of an entity, for its place and for its delete.
+CREATE INDEX house_object_by_entity ON house_object (entity_id) WHERE entity_id IS NOT NULL;
+-- The objects that are attached to an object, for its move.
+CREATE INDEX house_object_by_attached_to ON house_object (attached_to) WHERE attached_to IS NOT NULL;
+
+-- One color of an object. The builder of the type owns the meaning of each position, and the marker has the color at the
+-- position 0. A color with no row is the builder's default.
+CREATE TABLE house_object_color (
+    -- The object.
+    house_object_id INTEGER NOT NULL REFERENCES house_object (id) ON DELETE CASCADE,
+    -- The position of the color in the order that the builder reads, from 0.
+    color_position  INTEGER NOT NULL CONSTRAINT house_object_color_color_position_limit CHECK (color_position BETWEEN 0 AND 5),
+    -- The color.
+    color           TEXT NOT NULL CONSTRAINT house_object_color_color_form CHECK (color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
+    created_ms      INTEGER NOT NULL,
+    created_by      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms      INTEGER NOT NULL,
+    updated_by      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- An object has one color at each position.
+    PRIMARY KEY (house_object_id, color_position)
+) STRICT, WITHOUT ROWID;
+
+-- An object that is a line of lights, such as a strip under a shelf or a string of bulbs. Its 2 to 64 points are rows of
+-- `house_object_line_point`. An object without a row here is not a line.
+CREATE TABLE house_object_line (
+    -- The object.
+    house_object_id INTEGER PRIMARY KEY REFERENCES house_object (id) ON DELETE CASCADE,
+    -- The way that the lights shine: up, down, into the room or at the wall.
+    shine_direction TEXT NOT NULL CONSTRAINT house_object_line_shine_direction_words CHECK (shine_direction IN ('up', 'down', 'room', 'wall')),
+    -- 1: the line closes from the last point to the first one, such as round a room.
+    closed_loop     INTEGER NOT NULL DEFAULT 0 CHECK (closed_loop IN (0, 1)),
+    -- How far a string of bulbs hangs down between two points. NULL: the line does not hang.
+    sag_m           REAL CONSTRAINT house_object_line_sag_m_limit CHECK (sag_m BETWEEN 0 AND 1.5),
+    -- The distance between two bulbs of a string. NULL: the line has no single bulbs.
+    spacing_m       REAL CONSTRAINT house_object_line_spacing_m_limit CHECK (spacing_m BETWEEN 0.15 AND 2),
+    created_ms      INTEGER NOT NULL,
+    created_by      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms      INTEGER NOT NULL,
+    updated_by      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
--- One color of a form. The builder of the type owns the meaning of each position. A color with no row is the builder's
--- default.
-CREATE TABLE thing_form_color (
-    -- The form.
-    thing_form_id  INTEGER NOT NULL REFERENCES thing_form (id) ON DELETE CASCADE,
-    -- The position of the color in the order that the builder reads, from 0.
-    color_position INTEGER NOT NULL CONSTRAINT thing_form_color_color_position_limit CHECK (color_position BETWEEN 0 AND 5),
-    -- The color.
-    color          TEXT NOT NULL CONSTRAINT thing_form_color_color_form CHECK (color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
-    created_ms     INTEGER NOT NULL,
-    created_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms     INTEGER NOT NULL,
-    updated_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A form has one color at each position.
-    PRIMARY KEY (thing_form_id, color_position)
-) STRICT, WITHOUT ROWID;
+-- One point of a line. Its place is in meters from the place of the object, along the axes of the object before its
+-- rotation. So when a person moves or rotates the object, or assigns it to another floor, no point changes.
+CREATE TABLE house_object_line_point (
+    -- The key of the row.
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- The object that is the line.
+    house_object_id    INTEGER NOT NULL REFERENCES house_object_line (house_object_id) ON DELETE CASCADE,
+    -- The position of the point along the line, from 0.
+    line_position      INTEGER NOT NULL CONSTRAINT house_object_line_point_line_position_limit CHECK (line_position BETWEEN 0 AND 63),
+    -- The x of the point from the place of the object.
+    object_x_m         REAL NOT NULL,
+    -- The y of the point from the place of the object.
+    object_y_m         REAL NOT NULL,
+    -- The z of the point from the place of the object.
+    object_z_m         REAL NOT NULL,
+    -- 1: the stretch from this point to the next point is wire with no light.
+    wire_to_next_point INTEGER NOT NULL DEFAULT 0 CHECK (wire_to_next_point IN (0, 1)),
+    created_ms         INTEGER NOT NULL,
+    created_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms         INTEGER NOT NULL,
+    updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+) STRICT;
+-- The points of a line, in their order. No two points have one position.
+CREATE UNIQUE INDEX house_object_line_point_by_line ON house_object_line_point (house_object_id, line_position);
 
 -- A person or a device to which the director moves the camera when it enters a room or arrives at the house. A subject with
 -- no row in `viewer_director_subject_room`: each room.
@@ -4502,7 +4433,7 @@ CREATE TABLE viewer_appearance (
     -- ---- the lights
     -- 1: the viewer draws each light in the color that the light has now. 0: in amber.
     shows_light_colors          INTEGER NOT NULL CHECK (shows_light_colors IN (0, 1)),
-    -- 1: the viewer also shows each light for which nobody set a form, a rotation or a marker.
+    -- 1: the viewer also shows each light that has no object, in the room of its area.
     shows_unchanged_lights      INTEGER NOT NULL CHECK (shows_unchanged_lights IN (0, 1)),
     -- 1: each marker shows its short code, such as `A01`.
     shows_marker_codes          INTEGER NOT NULL CHECK (shows_marker_codes IN (0, 1)),

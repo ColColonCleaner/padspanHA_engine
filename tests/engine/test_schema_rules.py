@@ -28,7 +28,7 @@ BASE = [
     "UPDATE device SET guest_tag = 1 WHERE id = 1",
     f"INSERT INTO identifier_address (id, address, first_heard_ms, last_heard_ms) VALUES (1, '5A:5A:5A:00:00:11', {T}, {T}), (2, '5A:5A:5A:00:00:12', {T}, {T})",
     "INSERT INTO scanner (id, feed_type, feed_source_id) VALUES (1, 'espresense', 'made-up-1'), (2, 'espresense', 'made-up-2')",
-    "INSERT INTO furniture_piece (id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 1, 1, 0)",
+    "INSERT INTO house_object (id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m, form_type, width_m, depth_m) VALUES (1, 1, 1, 1, 0, 'sofa', 2, 1)",
     "INSERT INTO entity (id, home_assistant_entity_id) VALUES (1, 'media_player.made_up'), (2, 'light.made_up'), (3, 'scene.made_up'), (4, 'lock.made_up'), (5, 'person.made_up')",
     "INSERT INTO person (id, entity_id) VALUES (1, 5)",
     "INSERT INTO building_element (id, floor_id, name, building_element_type, attenuation_db, bottom_z_m, top_z_m) VALUES (1, 1, 'Wall', 'built_wall', 4, NULL, NULL), (2, 1, 'Door', 'door', NULL, NULL, 2.1), (3, 1, 'Window', 'window', NULL, 0.9, 2.1)",
@@ -90,7 +90,7 @@ OFFSET = "INSERT INTO vacuum_room_offset (vacuum_room_offset_batch_id, room_id, 
 POINT = "INSERT INTO calibration_point (calibration_sender_id, x_m, y_m, measured_ms, creation_method, "
 STAY = "INSERT INTO guest_stay (device_id, name, start_ms, end_ms, end_reason) VALUES "
 GUEST_ROOM = "INSERT INTO guest_stay_room (id, guest_stay_id, room_id, start_ms, end_ms, start_reason) VALUES (1, 1, 1, "
-FORM = "INSERT INTO thing_form (form_type, width_m, depth_m, height_m"
+OBJECT = "INSERT INTO house_object (form_type, width_m, depth_m, height_m"
 RULE = "INSERT INTO presence_automation (device_id, trigger_event, entity_action, entity_id, entity_domain) VALUES "
 GROUP = "UPDATE light_group SET "
 CURVE = "UPDATE light_day_curve SET "
@@ -105,7 +105,7 @@ KEY = "INSERT INTO identifier_identity_resolving_key (identity_resolving_key, de
 MEASURE = ("INSERT INTO floorplan_known_length (floorplan_id, known_length_number, first_point_x_fraction, first_point_y_fraction,"
            " second_point_x_fraction, second_point_y_fraction, length_m) VALUES ")
 REAL = "UPDATE floorplan SET placement_is_provisional = 0 WHERE id = 1"
-NAMES = ("author", "floorplan", "building_element", "device", "scanner", "entity", "capture", "subzone", "furniture_piece", "guest_stay", "vacuum",
+NAMES = ("author", "floorplan", "building_element", "device", "scanner", "capture", "subzone", "house_object", "guest_stay", "vacuum",
          "vacuum_preset", "light_group", "light_day_curve", "light_wled_group", "viewer_appearance", "viewer_view", "furniture_model")
 
 # (the rule's or the trigger's name, the statements)
@@ -160,7 +160,7 @@ CASES = [
     *[(f"floorplan_image_{side}_pixels_limit", f"UPDATE floorplan_image SET {side}_pixels = 0 WHERE id = 1") for side in ("width", "height")],
     ("floorplan_file_floorplan_type_words", "INSERT INTO floorplan_file (floorplan_id, floorplan_type) VALUES (1, 'scale_drawing')"),
     ("floorplan_file_quarter_turn_needs_scan", "UPDATE floorplan_file SET floorplan_type = 'drawing_file', quarter_turn_uncertain = 1"),
-    ("floorplan_file_piece_floorplan_type_words", "INSERT INTO floorplan_file_piece (floorplan_id, floorplan_type, file_piece_number, x_fraction, y_fraction) VALUES (2, 'drawing_file', 1, 0.5, 0.5)"),
+    ("floorplan_file_piece_floorplan_type_words", "INSERT INTO floorplan_file_piece (floorplan_id, floorplan_type, file_piece_number, x_fraction, y_fraction, form_type, width_m, depth_m) VALUES (2, 'drawing_file', 1, 0.5, 0.5, 'sofa', 2, 1)"),
     ("floorplan_ai_suggestion_point_suggestion_type_words", "INSERT INTO floorplan_ai_suggestion_point (floorplan_ai_suggestion_id, suggestion_type, line_position, x_fraction, y_fraction) VALUES (1, 'light', 0, 0, 0)"),
     ("floorplan_known_length_has_two_points", REAL, MEASURE + "(1, 1, 0.5, 0.5, 0.5, 0.5, 1)"),
     ("floorplan_known_length_length_m_limit", REAL, MEASURE + "(1, 1, 0.5, 0.5, 0.6, 0.5, 0)"),
@@ -198,7 +198,7 @@ CASES = [
     ("floorplan_ai_suggestion_without_session_is_wrong", PROPOSAL + ", answer" + SEEN + "'door', 'right')"),
     ("floorplan_ai_suggestion_reference_fits_type", WHOLE + f", floorplan_ai_session_id) VALUES ('{DIGEST}', 1, 1, 1, 'floor', 1)"),
     *[("floorplan_ai_suggestion_reference_fits_type", PROPOSAL + f", floorplan_ai_session_id, {link}" + SEEN + "'door', 1, 1)") for link in (
-        "floor_id", "room_id", "entity_id", "furniture_piece_id")],
+        "floor_id", "room_id", "house_object_id")],
     *[("floorplan_ai_suggestion_proposal_fits_type", PROPOSAL + f", floorplan_ai_session_id{column}" + SEEN + f"'{kind}', 1{value})") for kind, column, value in (
         ("known_length", "", ""), ("light", "", ""), ("door", ", length_m", ", 2"), ("window", ", door_type", ", 'hinged'"), ("door", ", printed_room_name", ", 'Hall'"),
         ("door", ", railing_sides", ", 'both'"), ("door", ", light_form_type", ", 'pendant'"))],
@@ -231,8 +231,8 @@ CASES = [
     ("viewer_view_projection_words", "UPDATE viewer_view SET projection = 'isometric'"),
     *[(f"viewer_view_{column}_limit", f"UPDATE viewer_view SET {column} = {value}") for column, value in (
         ("camera_target_z_m", 601), ("camera_tilt_degrees", -1), ("camera_tilt_degrees", 91), ("visible_length_m", 0), ("floor_gap_m", -1), ("floor_shift_m", 101))],
-    ("thing_form_color_color_position_limit", "INSERT INTO thing_form_color (thing_form_id, color_position, color) VALUES (1, 6, '#5b6b7a')"),
-    ("thing_form_color_color_form", "INSERT INTO thing_form_color (thing_form_id, color_position, color) VALUES (1, 0, 'red')"),
+    ("house_object_color_color_position_limit", "INSERT INTO house_object_color (house_object_id, color_position, color) VALUES (1, 6, '#5b6b7a')"),
+    ("house_object_color_color_form", "INSERT INTO house_object_color (house_object_id, color_position, color) VALUES (1, 0, 'red')"),
     # The building elements.
     ("building_element_entity_inverted_needs_state", "INSERT INTO building_element_entity (building_element_id, building_element_type, element_job, entity_id, state_inverted) VALUES (3, 'window', 'lock', 4, 1)"),
     ("building_element_entity_element_job_words", "INSERT INTO building_element_entity (building_element_id, building_element_type, element_job, entity_id) VALUES (2, 'door', 'bell', 4)"),
@@ -261,15 +261,11 @@ CASES = [
     # The devices and their identifiers.
     ("device_device_type_form", "UPDATE device SET device_type = 'Phone' WHERE id = 2"),
     *[("device_of_a_person_can_move", f"UPDATE device SET person_id = 1, {mark} = 1 WHERE id = 2") for mark in ("stationary", "guest_tag")],
-    ("device_at_its_place_has_no_expected_room", "UPDATE device SET stationary = 1, placed_floor_id = 1, placed_x_m = 1, placed_y_m = 1, placed_z_m = 1, expected_room_id = 1 WHERE id = 2"),
-    *[("device_place_complete", f"UPDATE device SET {place} WHERE id = 2") for place in ("placed_x_m = 1", "placed_floor_id = 1, placed_x_m = 1, placed_y_m = 1")],
-    ("device_provisional_needs_place", "UPDATE device SET placed_z_is_provisional = 1 WHERE id = 2"),
     ("device_tracking_choice_words", "UPDATE device SET tracking_choice = 'hidden' WHERE id = 2"),
     ("device_merged_into_another_one", "UPDATE device SET merged_into = 2 WHERE id = 2"),
     *[("device_merged_holds_no_choice", f"UPDATE device SET {fact}, merged_into = 1 WHERE id = 2") for fact in (
         "name = 'Keys'", "tracking_choice = 'followed'", "tracking_choice = 'ignored'", "stationary = 1", "guest_tag = 1", "switches_room_lights = 0", "alone_in_beacon_report = 1",
-        "rssi_at_1m_dbm = -59", "expected_room_id = 1", "person_id = 1", "last_room_cleared_ms = 1", "identity_resolving_key_notice_dismissed = 1",
-        "placed_floor_id = 1, placed_x_m = 1, placed_y_m = 1, placed_z_m = 1")],
+        "rssi_at_1m_dbm = -59", "expected_room_id = 1", "person_id = 1", "last_room_cleared_ms = 1", "identity_resolving_key_notice_dismissed = 1")],
     *[("device_rssi_at_1m_dbm_limit", f"UPDATE device SET rssi_at_1m_dbm = {v} WHERE id = 2") for v in (-101, -19)],
     ("identifier_address_has_a_key", "INSERT INTO identifier_address (first_heard_ms, last_heard_ms) VALUES (1, 1)"),
     ("identifier_address_proof_complete", "UPDATE identifier_address SET device_id = 1, device_proven_ms = 1 WHERE id = 1"),
@@ -286,26 +282,22 @@ CASES = [
     ("identifier_advertised_identity_device_insert_needs_proof", "INSERT INTO identifier_advertised_identity_device (identifier_advertised_identity_id, device_id) VALUES (1, 2)"),
     ("identifier_identity_resolving_key_tie_needs_device", KEY + "home_assistant_device_tied_ms) VALUES ('" + "0" * 32 + "', 1, 'Phone', 1)"),
     # The scanners, and the places and the signal strengths.
-    *[(f"{table}_placed_z_m_limit", f"UPDATE {table} SET placed_z_m = {v}, {others} WHERE id = 1") for table, others in (
-        ("scanner", "placed_floor_id = 1, placed_x_m = 1, placed_y_m = 1"), ("device", "placed_floor_id = 1, placed_x_m = 1, placed_y_m = 1"), ("entity", "placed_floor_id = 1, placed_x_m = 1, placed_y_m = 1"),
-        ("furniture_piece", "placed_x_m = 1")) for v in (-101, 601)],
+    *[("house_object_placed_z_m_limit", f"UPDATE house_object SET placed_z_m = {v} WHERE id = 1") for v in (-101, 601)],
+    *[("house_object_place_complete", f"INSERT INTO house_object (scanner_id, {names}) VALUES (1, {values})") for names, values in (
+        ("placed_x_m", "1"), ("placed_floor_id", "1"), ("placed_x_m, placed_y_m", "1, 1"), ("placed_floor_id, placed_x_m, placed_y_m", "1, 1, 1"))],
+    *[("house_object_provisional_needs_place", f"INSERT INTO house_object (scanner_id, {mark}) VALUES (1, 1)") for mark in ("placed_x_y_is_provisional", "placed_z_is_provisional")],
+    ("house_object_attached_needs_place", "UPDATE house_object SET attached_to = 1 WHERE id = 1"),
+    ("house_object_attached_needs_place", "INSERT INTO house_object (entity_id, attached_to) VALUES (2, 1)"),
     ("calibration_point_z_m_limit", "UPDATE calibration_point SET floor_id = 1, z_m = 601 WHERE id = 1"),
     *[("calibration_point_z_needs_floor", f"UPDATE calibration_point SET {fact} WHERE id = 1") for fact in ("z_m = 1", "floor_id = 1")],
     ("calibration_point_provisional_needs_z", "UPDATE calibration_point SET z_is_provisional = 1 WHERE id = 1"),
-    *[("scanner_provisional_needs_place", f"UPDATE scanner SET {mark} = 1 WHERE id = 1") for mark in ("placed_x_y_is_provisional", "placed_z_is_provisional")],
-    ("entity_provisional_needs_place", "UPDATE entity SET placed_z_is_provisional = 1 WHERE id = 2"),
     ("subzone_top_above_bottom", "UPDATE subzone SET bottom_z_m = 1.2, top_z_m = 1.1 WHERE id = 1"),
     *[("scanner_rssi_offset_db_limit", f"UPDATE scanner SET rssi_offset_db = {v} WHERE id = 1") for v in (-21, 21)],
     *[("scanner_weakest_accepted_rssi_dbm_limit", f"UPDATE scanner SET weakest_accepted_rssi_dbm = {v} WHERE id = 1") for v in (-111, -29)],
-    ("scanner_place_complete", "UPDATE scanner SET placed_x_m = 1 WHERE id = 1"),
-    ("scanner_place_complete", "UPDATE scanner SET placed_floor_id = 1, placed_x_m = 1, placed_y_m = 1 WHERE id = 1"),
     ("scanner_retired_is_not_disabled", "UPDATE scanner SET disabled_since_ms = 1, retired_ms = 2 WHERE id = 1"),
     ("scanner_enabled_has_no_notice", "UPDATE scanner SET disabled_notice_dismissed = 1 WHERE id = 1"),
     # The entities.
     ("entity_home_assistant_entity_id_form", "INSERT INTO entity (home_assistant_entity_id) VALUES ('light')"),
-    ("entity_place_complete", "UPDATE entity SET placed_floor_id = 1, placed_x_m = 1, placed_y_m = 1 WHERE id = 2"),
-    ("entity_place_complete", "UPDATE entity SET placed_x_m = 1, placed_y_m = 1 WHERE id = 2"),
-    ("entity_place_complete", "UPDATE entity SET placed_floor_id = 1 WHERE id = 2"),
     ("entity_light_type_needs_light", "UPDATE entity SET light_type = 'wled' WHERE id = 1"),
     ("entity_opener_domain", "UPDATE entity SET is_opener = 1 WHERE id = 1"),
     ("entity_media_player_entity_domain_words", PLAYER + ", entity_domain, room_chosen) VALUES (2, 'light', 1)"),
@@ -411,18 +403,19 @@ CASES = [
     ("relay_build_build_type_words", BUILD + ") VALUES (1, 2, 'gate')"),
     ("relay_build_part_part_type_words", BUILD + ") VALUES (1, 2, 'momentary_opener')", "INSERT INTO relay_build_part (relay_build_id, part_type, home_assistant_id) VALUES (1, 'relay', 'a')"),
     # The 3D house and the client.
-    ("furniture_piece_stairs_go_to_another_floor", "UPDATE furniture_piece SET stairs_to_floor_id = 1 WHERE id = 1"),
-    *[(f"thing_form_{size}_limit", FORM + f", device_id) VALUES ('x', {', '.join('0' if size == s else '1' for s in ('width_m', 'depth_m', 'height_m'))}, 1)")
+    ("house_object_stairs_go_to_another_floor", "UPDATE house_object SET form_type = 'stairs', stairs_to_floor_id = 1 WHERE id = 1"),
+    ("house_object_stairs_go_to_another_floor", "UPDATE house_object SET stairs_to_floor_id = 2 WHERE id = 1"),
+    ("house_object_line_shine_direction_words", "INSERT INTO house_object_line (house_object_id, shine_direction) VALUES (1, 'left')"),
+    *[(f"house_object_{size}_limit", OBJECT + f", device_id) VALUES ('x', {', '.join('0' if size == s else '1' for s in ('width_m', 'depth_m', 'height_m'))}, 1)")
       for size in ("width_m", "depth_m", "height_m")],
     *[(f"furniture_model_{size}_limit", f"UPDATE furniture_model SET {size} = 0 WHERE id = 1") for size in ("width_m", "depth_m", "height_m")],
     ("furniture_model_file_file_path_limit", "UPDATE furniture_model_file SET file_path = ''"),
     ("furniture_model_file_file_type_words", "UPDATE furniture_model_file SET file_type = 'licence'"),
     ("furniture_model_file_file_sha256_form", "UPDATE furniture_model_file SET file_sha256 = 'x'"),
-    ("thing_form_shared_library_submission_id_limit", FORM + ", device_id, shared_library_submission_id) VALUES ('x', 1, 1, 1, 1, '')"),
-    *[("thing_form_furniture_has_size", f"INSERT INTO thing_form (form_type, {size}, furniture_piece_id) VALUES ('sofa', 1, 1)") for size in ("width_m", "depth_m", "height_m")],
-    ("thing_form_file_piece_complete", FORM + ", furniture_piece_id, file_piece_number) VALUES ('x', 1, 1, 1, 1, 1)"),
-    ("thing_form_has_one_owner", FORM + ") VALUES ('x', 1, 1, 1)"),
-    ("thing_form_has_one_owner", FORM + ", device_id, scanner_id) VALUES ('x', 1, 1, 1, 1, 1)"),
+    ("house_object_shared_library_submission_id_limit", OBJECT + ", device_id, shared_library_submission_id) VALUES ('x', 1, 1, 1, 1, '')"),
+    *[("house_object_alone_is_complete", f"UPDATE house_object SET {fact} = NULL WHERE id = 1") for fact in ("form_type", "width_m", "depth_m")],
+    ("house_object_alone_is_complete", OBJECT + ") VALUES ('x', 1, 1, 1)"),
+    ("house_object_represents_one_thing", OBJECT + ", device_id, scanner_id) VALUES ('x', 1, 1, 1, 1, 1)"),
     ("viewer_director_subject_references_one_thing", "INSERT INTO viewer_director_subject (list_position, person_id, device_id) VALUES (0, 1, 1)"),
     ("viewer_director_subject_room_trigger_event_words",
      "INSERT INTO viewer_director_subject_room (viewer_director_subject_id, trigger_event, room_id) VALUES (1, 'arrival', 1)"),
@@ -505,7 +498,7 @@ CASES = [
     ("vacuum_standstill_no_outing_only_at_dock", STILL + ") VALUES (1, NULL, 'still')"),
     ("vacuum_room_offset_offset_and_state", OFFSET + ") VALUES (1, 1, 1, 1, 1, 0.5, 'ready')"),
     ("vacuum_room_offset_limited_needs_offset", OFFSET + ", offset_limited) VALUES (1, 1, 1, 1, 1, 0.5, 'close', 1)"),
-    ("furniture_piece_creation_method_words", "UPDATE furniture_piece SET creation_method = 'found' WHERE id = 1"),
+    ("house_object_creation_method_words", "UPDATE house_object SET creation_method = 'found' WHERE id = 1"),
     ("identifier_identity_resolving_key_creation_method_words", KEY + "creation_method) VALUES ('" + "0" * 32 + "', 1, 'Phone', 'post')"),
     ("vacuum_room_offset_batch_standstills_sha256_form", "UPDATE vacuum_room_offset_batch SET standstills_sha256 = 'x' WHERE id = 1"),
 ]
@@ -590,7 +583,7 @@ def test_each_json_text_is_in_the_list_of_the_scripts_head(house) -> None:
     assert found == {
         ("configuration_change", "row_key"), ("floorplan_ai_read", "ai_answer"), ("light_wled_original_sync", "sync_settings"), ("light_wled_state", "saved_state"),
         ("light_wled_state", "led_setup"), ("vacuum_map_read", "map_data"), ("capture", "solver_input"), ("capture_device", "solver_state"),
-        ("capture_input_change", "changed_solver_input"), ("thing_form", "parameters"), ("thing_form", "details")}
+        ("capture_input_change", "changed_solver_input"), ("house_object", "parameters"), ("house_object", "details")}
 
 
 def test_a_word_from_an_open_list_has_one_form_and_no_limit_on_its_length() -> None:

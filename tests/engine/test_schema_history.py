@@ -20,7 +20,8 @@ HOUSE = """
     INSERT INTO device (id) VALUES (1), (2);
     INSERT INTO device_notification_rule (device_id, notifies_on_arrival) VALUES (1, 1);
     INSERT INTO device_notification_rule_room (device_id, room_id) VALUES (1, 1), (1, 2);
-    INSERT INTO scanner (id, feed_type, feed_source_id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 'espresense', 'r1', 1, 0.1, 0.2, 2.4);
+    INSERT INTO scanner (id, feed_type, feed_source_id) VALUES (1, 'espresense', 'r1');
+    INSERT INTO house_object (id, scanner_id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 1, 0.1, 0.2, 2.4);
     INSERT INTO calibration_sender (id) VALUES (1);
     INSERT INTO calibration_point (id, floor_id, x_m, y_m, z_m, measured_ms, calibration_sender_id) VALUES (1, 1, 1.1, 1.3, 1, 1, 1);
     INSERT INTO calibration_point_signal_strength (calibration_point_id, scanner_id, median_rssi_dbm, mean_rssi_dbm, rssi_standard_deviation_db, sample_count)
@@ -32,7 +33,7 @@ def move_floorplan(db: sqlite3.Connection) -> None:
     """Turn floorplan 1 by 0.3 radians and make it larger, with each thing on it. No place has a whole number after it."""
     along, across = 1.07 * math.cos(0.3), 1.07 * math.sin(0.3)
     db.execute("UPDATE floorplan SET placed_rotation_degrees = placed_rotation_degrees + ?, placed_width_m = placed_width_m * 1.07 WHERE id = 1", (math.degrees(0.3),))
-    for table, x, y in (("room_corner", "x_m", "y_m"), ("scanner", "placed_x_m", "placed_y_m"), ("calibration_point", "x_m", "y_m")):
+    for table, x, y in (("room_corner", "x_m", "y_m"), ("house_object", "placed_x_m", "placed_y_m"), ("calibration_point", "x_m", "y_m")):
         db.execute(f"UPDATE {table} SET {x} = {x} * ?1 - {y} * ?2, {y} = {x} * ?2 + {y} * ?1", (along, across))
 
 
@@ -111,16 +112,16 @@ def test_each_row_that_no_undo_gives_back_is_known(db) -> None:
 
 def test_a_change_holds_the_value_before_it_and_after_it(db) -> None:
     with act(db, "scanner_change") as number:
-        db.execute("UPDATE scanner SET placed_x_m = 0.123456789012345, name = 'Shelf' WHERE id = 1")
+        db.execute("UPDATE house_object SET placed_x_m = 0.123456789012345, name = 'Shelf' WHERE id = 1")
     change = db.execute("SELECT id, table_name, row_key, change_type FROM configuration_change WHERE configuration_act_id = ?", (number,)).fetchall()
-    assert [tuple(c)[1:] for c in change] == [("scanner", "[1]", "update")]
+    assert [tuple(c)[1:] for c in change] == [("house_object", "[1]", "update")]
     values = db.execute("SELECT column_name, before_value, after_value FROM configuration_change_value WHERE configuration_change_id = ? ORDER BY 1", (change[0][0],)).fetchall()
     assert values == [("name", None, "Shelf"), ("placed_x_m", 0.1, 0.123456789012345)]
 
 
 def test_an_update_that_changes_nothing_records_no_change(db) -> None:
     with act(db, "scanner_change") as number:
-        db.execute("UPDATE scanner SET placed_x_m = placed_x_m")
+        db.execute("UPDATE house_object SET placed_x_m = placed_x_m")
     assert db.execute("SELECT count(*) FROM configuration_change WHERE configuration_act_id = ?", (number,)).fetchone() == (0,)
 
 
@@ -170,7 +171,7 @@ def test_one_undo_undoes_a_group_of_acts(db) -> None:
     with act(db, "ai_room") as first:
         db.execute("INSERT INTO room (id, floor_id, name) VALUES (3, 1, 'Pantry')")
     with act(db, "ai_stairs", first=first):
-        db.execute("INSERT INTO furniture_piece (id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 1, 1, 0)")
+        db.execute("INSERT INTO house_object (id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m, form_type, width_m, depth_m) VALUES (2, 1, 1, 1, 0, 'stairs', 1, 3)")
     group = [i for (i,) in db.execute("SELECT id FROM configuration_act WHERE id = ?1 OR first_act_id = ?1", (first,))]
     assert undo(db, group) == []
     assert state(db) == before
@@ -180,9 +181,9 @@ def test_the_undo_of_an_older_act_keeps_what_a_later_act_updated(db) -> None:
     with act(db, "floorplan_move") as moved:
         move_floorplan(db)
     with act(db, "scanner_move"):
-        db.execute("UPDATE scanner SET placed_x_m = 7.7")
-    assert undo(db, [moved]) == [("scanner", "[1]", "changed later")]
-    assert db.execute("SELECT placed_x_m, (SELECT x_m FROM room_corner WHERE room_id = 1 AND outline_position = 0) FROM scanner").fetchone() == (7.7, 0.1)
+        db.execute("UPDATE house_object SET placed_x_m = 7.7")
+    assert undo(db, [moved]) == [("house_object", "[1]", "changed later")]
+    assert db.execute("SELECT placed_x_m, (SELECT x_m FROM room_corner WHERE room_id = 1 AND outline_position = 0) FROM house_object").fetchone() == (7.7, 0.1)
 
 
 def test_the_undo_creates_no_row_whose_place_another_row_has(db) -> None:

@@ -85,8 +85,9 @@ The other words:
 | **preset** | The rooms for a vacuum to clean, which a person saved under one name |
 | **view** | From where the viewer shows the house: the place of its camera, and the floors |
 | **appearance** | What the viewer draws and how: the theme, the light, and which things it shows |
-| **strip** | A light that is a line of lights: a strip of LEDs or a string of bulbs |
-| **piece** | A piece of furniture, a set of stairs or a model that stands in the house |
+| **strip** | An object that is a line of lights: a strip of LEDs or a string of bulbs |
+| **object** | A thing that stands, hangs or lies in the house: furniture, stairs, a lamp, a sensor, a scanner or a beacon. It can represent an entity, a device or a scanner |
+| **piece** | A piece of furniture in the file of a room scan |
 | **form** | How a thing looks in the house: its type, its size and its colors |
 | **configuration** | Everything that a person or an AI set up: the rooms, the floorplans, the lights, the rules and the settings. Each of these things has its own table. The `configuration_` tables hold only its changes |
 | **setting** | One choice with one value for the whole house, in a row of `setting` |
@@ -145,10 +146,11 @@ The names follow these rules:
 
 **The house is three-dimensional, and so is each place in it.** The house has one coordinate system in meters, with an x, a y and a z that points up. The z is 0 at the surface of the ground floor, unless a person gave that floor another z. The database stores the place of each thing once. The solver, the calibration, the rules and the viewer all read that place.
 
-Two kinds of place are not stored in the house's coordinates, but in the coordinates in which they were measured. The engine computes the place in the house from them:
+Three kinds of place are not stored in the house's coordinates, but in coordinates of their own. The engine computes the place in the house from them:
 
 - **A place on an image** is stored as a fraction of the image's width and height. These are the two ends of a known length, the places in an imported file, and the places that an AI proposed.
 - **A place that a vacuum measured** is stored on the vacuum's own map, in meters from the map's origin ([3.9.5 The map of a vacuum](./03_ENGINE.md#3.9.5%20The%20map%20of%20a%20vacuum)).
+- **A point of a strip** is stored in meters from the place of its object. So a move or a rotation of the strip updates one row.
 
 These rules hold for the places in the house:
 
@@ -162,7 +164,7 @@ These rules hold for the places in the house:
 - **No column holds a height above a floor.** A person types and reads such a height, and the engine computes the z from it. When the bottom of a floor changes, the engine moves each thing on that floor by the same difference.
 - **When nobody gave a height, the row says so.** The engine uses the usual height for that type of thing and sets a mark that ends in `_is_provisional`. So each reader gets a complete place, and a screen can ask for the real height. A size is different: a light or a tag can have a form with no size. The column is then NULL, and the client draws the usual size of that type.
 - **The floor of a thing is a fact of its own.** The z cannot give it. For example, a lamp under a gallery hangs higher than the surface of the gallery, but it belongs to the hall.
-- **When one thing is part of the drawing of another thing, only one of them has a place.** For example, when a piece of furniture shows a lamp, the place of the furniture is also the place of the lamp, for the rules and in the viewer.
+- **A thing that stands in the house has its place once, in its object.** When an object represents a lamp, the place of the object is the place of the lamp, for the rules and in the viewer.
 - **A round room or subzone has two corners:** the center of the circle and a point on it. No other outline can have two corners, because a closed line with two corners has no area. One engine function computes the circle for every reader. A person moves the circle by its center and changes its size with the other point.
 
 ## 4.4 The tables
@@ -184,12 +186,15 @@ These rules hold for the places in the house:
 | Built walls, doors, windows, doorways and open edges | `building_element`, `building_element_point`. `building_element_entity` holds the contact sensor, the opener and the lock of a door or a window. `building_element_door` holds what only a door has |
 | Subzones | `subzone`, `subzone_corner` |
 | Scanners | `scanner` |
-| The furniture, and the form of each piece, light, device and scanner that has one | `furniture_piece`, `thing_form` with `thing_form_color` |
+| The objects: each thing that stands, hangs or lies in the house, with its place and its form | `house_object` with `house_object_color` |
+| A strip or another line of lights, and its points | `house_object_line`, `house_object_line_point` |
 | Imported furniture libraries | `furniture_model_library`, `furniture_model`, `furniture_model_rotation`, `furniture_model_file` |
 | What the camera of the viewer follows by itself | `viewer_director_subject`, `viewer_director_subject_room`, `viewer_director_entity` |
 | The view and the appearance of the house, and the ones that a person saved | `viewer_view`, `viewer_appearance` |
 
-- **Each thing has at most one form.** `thing_form` holds the type, the size and the colors of a piece of furniture, a light, a tag, a scanner or a piece that a room scan saw, so the viewer reads one table. For a light, the type is a word such as `pendant`.
+- **Each thing that stands in the house is an object.** `house_object` holds the place, the type, the size and the colors of a piece of furniture, a lamp, a sensor, a scanner or a beacon. The viewer draws it from one row at each position of its camera, and the solver reads the same place.
+- **An object can represent an entity, a device or a scanner.** It then shows the state of that thing, and the thing is where its object is. So no other table has a place for them. An entity can have several objects, such as three lamps on one switch.
+- **An object can be attached to another one,** such as a strip under a shelf. When a person moves the shelf, the strip moves with it.
 - **The entities of doors and windows are rows,** one for each job: the state, the opener and the lock. When a door becomes a window, its entities stay.
 - **A room in a file is only an outline.** `floorplan_file_room` holds the outline's name in the file and the room of the house that it represents. When a person corrects a floorplan, the engine compares the two.
 - **`floorplan_image` holds the width and the height of the image in pixels,** even when the image file is missing. The floorplan holds the size of the area that the image shows, in meters.
@@ -248,7 +253,6 @@ Each entity that PadSpan uses is a row of `entity`, and every other table refere
 | A light group: smart bulbs that work as one light, with their wall control, their wake-up, their bedtime and their night light | `light_group`, `light_group_member`, `light_group_wake_up` with `light_group_wake_up_weekday`, and `light_group_bedtime` with `light_group_bedtime_weekday` |
 | A day curve, which several light groups can use: how bright and how warm the light is, and when the day starts and ends | `light_day_curve`, `light_day_curve_sun_event` |
 | The room, the volume limit and the sources of a media player | `entity_media_player`, `entity_media_source` |
-| A light that is a line of lights, such as a strip, and its points | `entity_light_strip`, `entity_light_strip_point` |
 | WLED lights, their saved states and their groups, and the sync settings that a light had before | `light_wled`, `light_wled_state`, `light_wled_group`, `light_wled_original_sync` |
 | The scenes of the house and the relay builds | `house_scene`, `house_scene_light`, `house_scene_fan`, `relay_build` and `relay_build_part` |
 | The one entity that a person selected for a job of the whole house: the rain sensor, the weather, the weather warnings, the voice of a message, and the AI that reads pictures | `entity_house_job` |
@@ -507,7 +511,7 @@ Each row gives the choice in the script with its reason, and the alternative.
 | Where are the places that a vacuum measured | On its own map, where the vacuum measured them. A new line-up then updates one row | In the house. Each new line-up would then update every one of them |
 | How are the settings stored | As rows with a key, because versions often add and remove settings, and a wrong setting has its default | A column for each setting |
 | Where is the last place of a device | In the newest row of the history. A second table could say something else | A table with the last location of each device, which the engine would write every 10s |
-| Where is the place that a person gave a device | In columns of the device, like the place of a scanner, an entity and a piece of furniture. A solve never changes them, and an undo restores them | The newest row of the history, which the next solve would replace |
+| Where is the place that a person gave a device | In the object that represents the device, like the place of a scanner, a lamp and a piece of furniture (`house_object`). A solve never changes them, and an undo restores them | The newest row of the history, which the next solve would replace |
 | What says on which floorplan a thing is | Its place | A column with the floorplan. A person could then not simply drag the thing to another floorplan |
 | How does an undo work | One history has the value of each change before and after it. So a person can undo every act, and no table needs a column for an undo | Separate code and data for each act that a person can undo |
 | How long can a person undo an act | A setting, with a default of 365 days, because the changes of a year are small | A maximum number of acts |

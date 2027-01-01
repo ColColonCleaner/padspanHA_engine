@@ -142,7 +142,9 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - **An automation that names its device by a text** becomes one rule for each known device with that name. A name decides nothing after the upgrade, so a device that gets the name later gets no rule. Two rules with the same device, event and entity become one.
 - A rule with several values becomes one rule for each value, in the same order.
 - The upgrade creates no row for a strip with no direction or no points, because no screen draws it.
-- **The type and the size of a light** become its form, a row of `thing_form`. A light whose type and size nobody set gets no form. Its rotation and its marker stay with the entity.
+- **Each thing that has a place becomes an object,** a row of `house_object` that represents its entity, device or scanner. A piece of furniture that showed an entity becomes one object with both.
+- **The shape of a marker becomes the type of its object,** such as `bar` or `hexagon`. Where a light has a type in the 3D house too, that type stays, and the report names the other one. The color of a marker becomes the first color of the object in the same way.
+- **A marker that ran round a room becomes a strip.** Its points follow the walls of the room, at the distance that the marker had.
 - **A size that nobody gave** stays empty, such as the height of a piece from a room scan. The upgrade does not store the usual size that the pre-engine version used there.
 - **An imported furniture library** gets its rows from its `catalog.json`. The files get their hashes as names. A piece that names a model by its number in the list finds the model there. A piece whose model is missing shows as a box, and the report names it.
 - **A shared piece of furniture** keeps the id of its share. The bridge's own store gets the owner token and a share that waits.
