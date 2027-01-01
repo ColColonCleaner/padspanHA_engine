@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 41. This one script creates all tables, indexes and triggers.
+-- The PadSpan engine's database, schema version 42. This one script creates all tables, indexes and triggers.
 --
 -- The parts of the script, in order:
 --    1. The authors, and the history of the configuration for each undo
@@ -128,7 +128,7 @@
 --                    `device_known` lists these devices
 --       alarm        a state that needs a person now, such as smoke, or a tag that fell off a vacuum
 --       notification rule   what says when the engine sends a person a notification about the move of a device
---       recipient    a place to which PadSpan sends notifications, such as a phone or an e-mail address
+--       recipient    a phone, an e-mail address or an action of Home Assistant to which PadSpan sends notifications
 --       notice       a text on a screen that a person can dismiss
 --       tip          a notice about a feature of PadSpan or about its accuracy. The client has the list of all tips
 --       shared library   the furniture that houses share over a server. A furniture library is a file that a person imported
@@ -1057,6 +1057,9 @@ CREATE TABLE floorplan_ai_question_point (
 
 -- One read of a floorplan by the AI. When the AI reads the same floorplan twice, a person can see where the AI is not sure.
 -- The reads of a session also say which floorplans the session is about.
+--
+-- When a later session needs the same read of the same image by the same AI, the engine uses the answer here, and nobody
+-- pays for it again. A session that stopped goes on only with the same AI.
 CREATE TABLE floorplan_ai_read (
     -- The session.
     floorplan_ai_session_id INTEGER NOT NULL REFERENCES floorplan_ai_session (id) ON DELETE CASCADE,
@@ -1064,6 +1067,12 @@ CREATE TABLE floorplan_ai_read (
     read_number             INTEGER NOT NULL CONSTRAINT floorplan_ai_read_read_number_limit CHECK (read_number >= 1),
     -- The floorplan that the AI read.
     floorplan_id            INTEGER NOT NULL REFERENCES floorplan (id) ON DELETE CASCADE,
+    -- The image that the AI saw. NULL: the engine deleted it, because a person cut, turned or replaced the image of the
+    -- floorplan.
+    floorplan_image_id      INTEGER REFERENCES floorplan_image (id) ON DELETE SET NULL,
+    -- The AI Task entity of Home Assistant that read it: the one of the job 'ai_task', or the second one when the first gave
+    -- no answer. NULL: the upgrade created the row, and the old file does not say which one it was.
+    ai_task_entity_id       INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
     -- The start of the read.
     start_ms                INTEGER NOT NULL,
     -- The end of the read. NULL: it still runs. After a restart, the engine ends every read that ran.
@@ -1071,6 +1080,9 @@ CREATE TABLE floorplan_ai_read (
     -- What the AI answered, in the form that PadSpan asks for. The engine creates the suggestions from it. When the read
     -- also failed, it is the part that the AI gave before that. NULL: the AI gave nothing.
     ai_answer               TEXT CHECK (ai_answer IS NULL OR json_valid(ai_answer)),
+    -- The engine's estimate of what the read cost. NULL: the read still runs, or the AI did not say how much it read and
+    -- wrote.
+    estimated_cost_usd      REAL CONSTRAINT floorplan_ai_read_estimated_cost_usd_limit CHECK (estimated_cost_usd >= 0),
     -- Why the read failed, by the engine's word, such as 'timeout'. The screen says it. A later version adds words, so the
     -- list is open. NULL: the read did not fail, or it still runs.
     failure_code            TEXT CONSTRAINT floorplan_ai_read_failure_code_form CHECK (failure_code GLOB '[a-z]*' AND failure_code NOT GLOB '*[^a-z0-9_]*'),
@@ -1087,6 +1099,8 @@ CREATE TABLE floorplan_ai_read (
 ) STRICT, WITHOUT ROWID;
 -- Finds the reads of a floorplan when the engine deletes it, and the last session about it.
 CREATE INDEX floorplan_ai_read_by_floorplan ON floorplan_ai_read (floorplan_id);
+-- Finds an earlier read of the same image.
+CREATE INDEX floorplan_ai_read_by_image ON floorplan_ai_read (floorplan_image_id) WHERE floorplan_image_id IS NOT NULL;
 
 -- ------------------------------------------------ what a file or an AI proposes for the house
 
@@ -1600,9 +1614,10 @@ WHERE name IS NOT NULL OR tracking_choice IS NOT NULL OR stationary = 1 OR guest
              UNION ALL SELECT device_id FROM guest_stay WHERE end_ms IS NULL
              UNION ALL SELECT merged_into FROM device WHERE merged_into IS NOT NULL);
 
--- A recipient: a place to which PadSpan sends notifications, such as a phone or an e-mail address. A person adds each one
--- once. The notification rule of a device and the stay of a guest then choose from these recipients, and the marks here say
--- which notifications of the whole house each one receives. So a new phone updates one row, and all notifications follow.
+-- A recipient: a phone, an e-mail address or an action of Home Assistant to which PadSpan sends notifications. A person adds
+-- each one once. The notification rule of a device and the stay of a guest then choose from these recipients, and the marks
+-- here say which notifications of the whole house each one receives. So a new phone updates one row, and all notifications
+-- follow.
 --
 -- A kind of notification that no row receives is off. Only `receives_by_default` has a substitute: when no row has that
 -- mark, the recipient that was added first has its role, and the screen names it. While the table has no row at all, the
@@ -1641,7 +1656,7 @@ CREATE TABLE notification_recipient (
     FOREIGN KEY (notify_entity_id, notify_entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT,
     -- The reference and its domain are both set or both NULL, because the foreign key uses both.
     CONSTRAINT notification_recipient_notify_entity_complete CHECK ((notify_entity_id IS NULL) = (notify_entity_domain IS NULL)),
-    -- A recipient is one place. A person who wants a message on the phone and by e-mail has two recipients.
+    -- A recipient has one way. A person who wants a message on the phone and by e-mail has two recipients.
     CONSTRAINT notification_recipient_has_one_way
         CHECK ((notify_entity_id IS NOT NULL) + (home_assistant_notify_action IS NOT NULL) + (email_address IS NOT NULL) = 1)
 ) STRICT;
@@ -2771,10 +2786,12 @@ CREATE TABLE light_wled_state (
     light_wled_id INTEGER NOT NULL REFERENCES light_wled (id) ON DELETE CASCADE,
     -- The time at which the person saved the state.
     saved_ms      INTEGER NOT NULL,
-    -- The state: each part of the light with its color, its white, its effect, its brightness and its fade, as WLED gives
-    -- them. The bridge reads it whole.
+    -- The state, as WLED gives it: each part of the light with its LEDs, its color, its white, its effect with all settings,
+    -- its brightness and its fade. It also says what can stop the state from coming back the same, such as a palette that
+    -- changes by chance, a playlist, or another program that controlled the light. The bridge reads it whole.
     saved_state   TEXT NOT NULL CHECK (json_valid(saved_state)),
-    -- The LED setup of the light at that time, as WLED gives it. Once each day, the bridge compares the light with it.
+    -- The LED setup of the light at that time, as WLED gives it, with the version of WLED. Once each day, the bridge
+    -- compares the light with it.
     led_setup     TEXT NOT NULL CHECK (json_valid(led_setup)),
     created_ms    INTEGER NOT NULL,
     created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
@@ -3122,9 +3139,13 @@ CREATE TABLE calibration_radio_model (
 -- When such a row references a scanner, a room or a floor that the snapshot does not have, the engine copies that row too
 -- and retires it. A device with a running stay is a guest tag again. When the snapshot does not have a device, the engine
 -- does not copy the history of that device, and it copies an ended stay of that device without the device. It does not copy
--- the track of an outing that the snapshot does not have. It also takes the options of the vacation mode from the replaced
--- file, so that a restore never changes a mode that runs: the `vacation_` settings, and `entity.vacation_evening_light` for
--- each entity that one of the two files has.
+-- the track of an outing that the snapshot does not have.
+--
+-- A restore takes two more things from the replaced file, because they are about the present and not about the setup:
+--   - the options of the vacation mode, so that a restore never changes a mode that runs: the `vacation_` settings, and
+--     `entity.vacation_evening_light` for each entity that one of the two files has
+--   - `light_wled_original_sync`, with the WLED light of each row. Otherwise nothing could give a light its own sync
+--     settings again when PadSpan took control of it after the snapshot
 
 -- One signal strength that one scanner measured for one address. `identifier_address` gives the device of the address. So a
 -- merge of two devices, and its undo, update only the rows of the addresses, and no row here.
@@ -4452,7 +4473,8 @@ CREATE TABLE viewer_appearance_layer (
     -- The appearance.
     viewer_appearance_id INTEGER NOT NULL REFERENCES viewer_appearance (id) ON DELETE CASCADE,
     -- The layer. What the house is:
-    --   'floorplans': the images of the floorplans. 'furniture': each object that represents nothing, such as a table.
+    --   'floorplans': the images of the floorplans. 'furniture': the objects that represent nothing, such as a table,
+    --   without the stairs.
     --   'built_walls': the built walls that weaken a signal. 'outdoor_rooms': the rooms that are outdoors, such as a deck.
     --   'room_outlines' and 'room_names'. 'doors' and 'windows': with their state, open or closed. 'railings' and 'stairs'.
     -- Who and what is in it:
@@ -5040,6 +5062,9 @@ CREATE TABLE vacuum_outing (
     -- ---- the calibration points from the outing's standstills
     -- The influence that held when the engine last created points of the outing. NULL: the outing gave no point yet.
     calibration_points_influence TEXT CONSTRAINT vacuum_outing_calibration_points_influence_words CHECK (calibration_points_influence IN ('low', 'medium', 'high')),
+    -- 1: a person took back what the outing added to the calibration. No standstill of it gives a point again, also not
+    -- after a move of the slider, and no score, no room offset and no finding uses one. An undo of that act sets 0.
+    excluded_by_person           INTEGER NOT NULL DEFAULT 0 CHECK (excluded_by_person IN (0, 1)),
     created_ms                   INTEGER NOT NULL,
     created_by                   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms                   INTEGER NOT NULL,

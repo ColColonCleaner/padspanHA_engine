@@ -176,6 +176,7 @@ CASES = [
     ("floorplan_ai_session_wait_needs_open_session", SESSION + ", end_ms, end_reason, waits_for_new_scale) VALUES ('rooms', 5, 6, 'person', 1)"),
     ("floorplan_ai_read_ends_after_its_start", "INSERT INTO floorplan_ai_read (floorplan_ai_session_id, read_number, floorplan_id, start_ms, end_ms) VALUES (1, 1, 1, 5, 4)"),
     ("floorplan_ai_read_end_has_answer_or_failure", READ + ", end_ms) VALUES (1, 1, 1, 5, 6)"),
+    ("floorplan_ai_read_estimated_cost_usd_limit", READ + ", estimated_cost_usd) VALUES (1, 1, 1, 5, -1)"),
     ("floorplan_ai_read_end_has_answer_or_failure", READ + ", ai_answer) VALUES (1, 1, 1, 5, '{}')"),
     ("floorplan_ai_read_end_has_answer_or_failure", READ + ", failure_code) VALUES (1, 1, 1, 5, 'timeout')"),
     ("floorplan_suggestion_marker_fits_type", WHOLE + f", floorplan_ai_session_id) VALUES ('ai', '{DIGEST}', 1, 1, 1, 'door', 1)"),

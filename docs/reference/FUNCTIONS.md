@@ -303,6 +303,8 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Remembers:**
   - for each floorplan, its scale, and that this helper set it.
   - the floorplans whose scale a person called right, 20 at most. PadSpan asks no more about them.
+  - what Claude read on the picture, so that the same read costs nothing again.
+  - whether it was the first scale of the house, for the undo.
 - **Limits:** It is an experiment. Three reads at most. The undo works while nothing that is measured in metres came after it. A floorplan with calibration points is left as it is.
 - **Outside:** Home Assistant's Anthropic integration.
 
@@ -1019,6 +1021,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Remembers:**
   - whether it is on. An administrator sets it. It is off by default.
   - each set of corrections with its time: for each room, the distance and the direction, and how well it did later. **Go back to the previous corrections** uses the set before. **Undo** switches off both this function and the floor by its loudest scanner, and puts every set away. PadSpan keeps the last 20 sets, and the last 5 times that a person pressed **Undo**.
+  - which set is in use, because it is not always the newest one, and from which sets a person went back. PadSpan never uses such a set again.
 - **Limits:** 2.5m at most, and less near a wall. It needs 4 readings at 3 different spots over 2 cleans. A room whose places are within half a metre is left alone.
 
 ### FN111 Find scanners that are in the wrong place
@@ -1204,6 +1207,9 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** After the vacuum saved its map, PadSpan tries each floor that has rooms. When it is sure, it links the map at once and offers **Undo**. When it is not sure, it draws the map over the rooms and waits for **Link it**. While the vacuum maps a floor again, PadSpan lines the new map up from the place and the direction of its dock. A map that the vacuum did not save is never lined up.
 - **Remembers:**
   - for each vacuum, the place and the direction of its dock on the map that is linked.
+  - how well an automatic line-up fits, as a score in percent, and that PadSpan made it by itself.
+  - the link that was there before an automatic line-up, for **Undo**.
+  - that a line-up from the dock is only for the time of a mapping run. The saved map must then fit the rooms too.
 - **Limits:** Sure means a good fit, nearly all of the vacuum's floor inside the rooms, and no other floor that fits nearly as well.
 
 ### FN080 Say that a vacuum's map changed
@@ -1283,6 +1289,8 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** An administrator gives a name to a group of rooms, and the cards list it as a button that starts a clean of them. The rooms are the vacuum's own rooms, or rooms of the house that are cleaned as zones, or areas in Home Assistant. A room that is gone from the vacuum's map is struck through until a person sets the preset up again.
 - **Remembers:**
   - for each vacuum, each preset with its name and its rooms in their order. An administrator sets them. It goes with the vacuum.
+  - for each room of a preset, the name and the size that it had in the vacuum. When the vacuum gives the number to another room, PadSpan starts no clean and asks for a new setup of the preset.
+- **Limits:** 12 presets for each vacuum, with 40 rooms each.
 
 ### FN091 See how far a clean is
 
@@ -1297,6 +1305,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Remembers:**
   - for each vacuum, whether it also does this for cleans that started outside PadSpan. An administrator sets it. It is off by default.
   - for each vacuum, the last stop with its time, its room, its error and its result, until the next clean.
+  - for the clean that runs, whether PadSpan started it, how often it sent the vacuum home in this stop, and whether a person has the vacuum in hand.
 - **Limits:** After an error of half a minute.
 
 ### FN093 See a vacuum's own map on its card
@@ -1322,6 +1331,7 @@ An administrator is a person whose Home Assistant account has administrator righ
   - that a person agreed one time to a kind of vacuum that PadSpan did not drive before.
   - A run that a restart stopped is over, and its points stay.
   - for each point of a run, the height of the beacon on the vacuum.
+  - for the last run, how many spots it skipped, which rooms were too small for a spot, and that the vacuum could not be sent back to its dock.
 - **Limits:** Spots about 1.5m apart and 40cm or more from a wall. About 20 seconds at each spot. Two hours for a run. A run starts only while the vacuum charges on its dock with 40% battery or more, and it ends below 20%. A backup of the calibration comes before each run. PadSpan keeps the last 20 runs, and each older one whose points are still there.
 - **Outside:** Valetudo, or the integrations for Dreame, Xiaomi Miio and Roborock in Home Assistant.
 
@@ -1348,6 +1358,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Remembers:**
   - for each run, which calibration points came from it.
   - that a person deleted a point by hand, so that no later choice brings it back.
+  - for each run, that a person took it back. Its spots count no more, also not for a new choice of the slider or for the search for mistakes.
 
 ### FN099 Add the spots that an earlier version held back
 
@@ -1372,6 +1383,7 @@ An administrator is a person whose Home Assistant account has administrator righ
   - for each vacuum, whether the program is on. An administrator sets it. It is off by default.
   - for each vacuum, whether it also pauses cleans that started outside PadSpan. It is off by default.
   - for each stop: its place, its room, its time and each scanner's readings.
+  - for the clean that runs, that it is PadSpan's own, with its rooms, so that the stops go on after a restart.
 - **Limits:** 90 seconds for a stop. The stops add 30% to a clean at most.
 - **Outside:** Valetudo, or Home Assistant's vacuum actions.
 
@@ -1398,6 +1410,8 @@ An administrator is a person whose Home Assistant account has administrator righ
   - for each reading, where PadSpan placed the beacon and where the vacuum was.
   - for each reading, what says whether it counts: how far the vacuum moved, how far it was from its dock, and its status at the start and at the end.
   - for each clean, its readings, the time added, and the reason for none.
+  - for each reading, how old the signal was from which PadSpan placed the beacon. An old place does not count.
+  - for each clean, whether the vacuum's map still fitted the house. If not, no reading of it counts.
 - **Limits:** About one survey spot for each 5m² of a room.
 
 ### FN105 Say that the beacon fell off during a clean
@@ -1405,6 +1419,8 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** When the beacon's readings stay the same while the vacuum cleans far away, the card says **Beacon fell off on last run**, the vacuum button flashes, and the phones that get alerts are told once. The later readings of that clean do not count, and no stop follows until a person presses **It's back on** or PadSpan sees the beacon ride again. When the alarm was wrong, it goes away by itself.
 - **Remembers:**
   - for each vacuum, that its beacon is off, and since when.
+  - the room near which the beacon still moved last. The card and the message name it.
+  - for the clean that runs, which readings came before the beacon fell off. Only these count.
 - **Limits:** After about two minutes with readings that stay.
 - **Outside:** Home Assistant's notify services.
 
@@ -1413,6 +1429,8 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** With the slider on Light, Medium or Heavy, the readings of a clean add calibration points while the vacuum cleans, after a backup and never at a survey spot. On Heavy, the moments at which the vacuum stood still by itself add points too. The card lists for each clean how many readings became points and why the others did not, each clean with its own undo.
 - **Remembers:**
   - for each clean, its readings and which calibration points came from it.
+  - for each clean, that a person took it back. Its readings never become points again.
+  - for each clean, the line-up of the vacuum's map at that time.
 - **Limits:** One stop in four goes to a survey spot. A spot from an earlier clean takes three visits at most.
 
 ### FN107 Keep the readings of the beacon program
@@ -1927,8 +1945,9 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 - **Does:** The card of a WLED light has a workbench with the layout, the effects, the presets and playlists, the LEDs, the sync, the settings, a backup and the info.
 - **Remembers:**
-  - for each WLED light, its backups that a person made, as files. When the WLED light has a settings PIN of its own, a person types it for a restore, and PadSpan does not keep it.
-- **Limits:** It needs a Pro key, a Bright Pro key or the add-on for smart lighting.
+  - for each WLED light, the backups that a person made, as files. A person puts back the presets alone or the settings alone, and only on the same light. When the WLED light has a settings PIN of its own, a person types it for a restore, and PadSpan does not keep it.
+  - for each WLED light, the backups that PadSpan makes by itself: before each change of the light's settings, before a change of its matrix and before each restore. They stand in the same list. Each backup holds all settings and all presets.
+- **Limits:** It needs a Pro key, a Bright Pro key or the add-on for smart lighting. The 20 newest backups of each light stay.
 - **Outside:** WLED, over the network at its address.
 
 ### FN229 Turn a WLED light on with exactly the same look
@@ -1942,6 +1961,9 @@ An administrator is a person whose Home Assistant account has administrator righ
   - for each WLED light, whether its look comes back when something else turns it on. An administrator sets it. It is on by default.
   - for each WLED light, the last command and its result, so that the light is right after a power cut.
   - for each WLED light, the LED setup from the time of its look, and what changed since then.
+  - for each part of a look, also its LEDs with their groups and gaps, the settings and the palette of its effect, the warmth of its white, its direction, whether it is mirrored or off, and which part is the main one.
+  - for the look and each earlier one, when it was saved, by whom, and the version of WLED.
+  - what can stop a look from coming back the same: a palette or an effect that changes by chance, a playlist or a nightlight that ran, or another program that drove the light.
 - **Limits:** A fade of 0 to 300 seconds. A light that did not answer gets its command again after 10 seconds and after 1 minute. PadSpan checks the LED setup once a day.
 - **Outside:** WLED, over the network at its address.
 - **Public names:** `padspan_ha.wled_on` with `brightness_pct` and `transition`, and `padspan_ha.wled_off` with `transition`
@@ -2029,6 +2051,7 @@ An administrator is a person whose Home Assistant account has administrator righ
   - for each team, its name, its WLED lights, and who runs it. An administrator sets them.
   - for a team that runs by WLED's own sync, the light that leads it and its sync group. The others follow the one that leads.
   - for each light, how its own sync was before the team, so that the end of the team brings it back.
+  - for a team that is not finished, the lights that PadSpan could not reach. The card names them and offers to try again.
 - **Limits:** 16 teams at most. A light is in one team at most. A sync group from 1 to 8, and one team has it.
 - **Outside:** WLED, over the network at its address.
 
@@ -2147,7 +2170,11 @@ An administrator is a person whose Home Assistant account has administrator righ
   - the stairs that a person took over.
   - each suggestion that a person called wrong, with the reason, so that it does not come again. A list shows them, and a person can take one out of it.
   - for a read that failed, why.
-- **Limits:** It is an experiment. It needs a Pro key and the switch for AI research. No press accepts all. A read stops after 8 minutes and keeps what it found.
+  - for each read, what came of it: how many stairs, railings and lights it found, on how many floorplans, how long it took, what it left out and why, and that the second AI read it.
+  - for each suggestion, the picture and the place of the floorplan, and how the stairs or the light stood at the read. When one of them changes, the suggestion goes out of date.
+  - for stairs, their size, their direction, their shape and their floor, and for a railing, its stairs and its side.
+  - how each thing stood before a person accepted a suggestion, for the undo, and for the undo of the undo.
+- **Limits:** It is an experiment. It needs a Pro key and the switch for AI research. No press accepts all. A read stops after 8 minutes and keeps what it found. From 5 answers on, the list says how many finds of each kind were right. The last 5 reads stay, with 200 suggestions each, and 500 refused suggestions. A refusal holds within 0.5m of the same place, on the same picture.
 - **Outside:** The AI Task of Home Assistant. A cloud AI gets a copy of the floorplan.
 
 
@@ -2157,7 +2184,12 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Remembers:**
   - for each floorplan, its new position, as for a floorplan that a person lines up.
   - for each proposal, the person's answer, and the reason for a wrong one.
-- **Limits:** It is an experiment. It needs a Pro key, a switch and Claude Opus 5.5 or newer.
+  - for each proposal, its reason, such as the title and the room names that show another floor.
+  - for each line-up, how many reads it took, about how much money, and how long it took.
+  - for each picture, what Claude read on it, so that Anthropic charges nothing for the same picture again.
+  - for a line-up that waits or stopped, what Claude read, the questions, the answers of the person, and why it stopped. It goes on only with the same AI.
+  - how each floorplan stood before a save, for the undo.
+- **Limits:** It is an experiment. It needs a Pro key, a switch and Claude Opus 5.5 or newer. The last 10 line-ups stay. The last 20 saves can be undone.
 - **Outside:** Home Assistant's Anthropic integration.
 
 ### FN247 Let Claude draw the rooms from the floorplans
@@ -2168,6 +2200,8 @@ An administrator is a person whose Home Assistant account has administrator righ
   - what the last session changed, for its undo.
   - that a person hid the offer, and until when. The first **Not now** lasts 7 days, and each later one 30 days.
   - for a person who leaves the helper, the step, the floorplan and the reads, so that it goes on there.
+  - the names that a person typed for new rooms, the spaces that a person joined, and the read that counts for each room.
+  - how many reads it took and about how much money.
 - **Limits:** It is an experiment. It needs Claude, and Anthropic charges each read.
 - **Outside:** Home Assistant's Anthropic integration.
 
@@ -2215,7 +2249,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Remembers:**
   - for each vacuum, the shapes that it found with how many cleans saw each, and one coarse copy of its newest map.
   - in the browser, the shapes that a person called no furniture.
-- **Limits:** A shape needs two maps from different cleans. A rug under 0.3m² is left out, and a carpet over 85% of a room is its floor.
+- **Limits:** A shape needs two maps from different cleans. A rug under 0.3m² is left out, and a carpet over 85% of a room is its floor. PadSpan looks at the last 6 different maps of a vacuum, and it offers 80 shapes at most for each vacuum.
 - **Outside:** The vacuum's map, by Valetudo or by Home Assistant.
 
 ### FN254 Cut doorways where a vacuum drives through
@@ -2634,6 +2668,7 @@ An administrator is a person whose Home Assistant account has administrator righ
   - the credit and the share. An administrator sets them. They are off by default.
   - for each month, that the notification went out.
   - the counts of the last 13 months.
+  - for each month, why the line-ups of the floorplans stopped, with a count for each reason.
 - **Limits:** A share of 50%, 75% or 90%.
 - **Outside:** Home Assistant's notifications.
 
@@ -2673,7 +2708,8 @@ An administrator is a person whose Home Assistant account has administrator righ
 ### FN315 Restore a backup in parts
 
 - **Does:** An administrator picks which parts of a backup come back. The better licence of the two stays, and so do a tester sign-up and an answer to an invite. The movements and the last rooms are joined with what came after. The 3D furniture stays when the backup has none.
-- **Remembers:** nothing of its own.
+- **Remembers:**
+  - who runs each WLED light now, and how its own sync was before. A restore does not take these two from the backup, because an old one would lose the sync of a light.
 
 ### FN316 Set PadSpan back to its first state
 

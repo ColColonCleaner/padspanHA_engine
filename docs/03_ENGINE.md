@@ -363,6 +363,7 @@ A session has one of four types. The type says what the AI reads, what the sessi
 
 - **A question is about the next step of the session, and a suggestion is about the house.** The answer to a question only helps the engine to compute a better suggestion. So a printed length in a question never becomes a known length of the floorplan.
 - **For the rooms, the screen selects in advance only what two reads found.** Each suggestion holds the count of the reads that found it.
+- **The same image is never paid for twice.** When a later session needs the same read of the same image by the same AI, the engine uses the earlier answer.
 - **An accepted suggestion is one act,** and all acts of a session are one group. So a person can undo one suggestion or the whole session.
 - **A read that failed can have an answer too.** The engine uses the part that the AI gave before the failure.
 

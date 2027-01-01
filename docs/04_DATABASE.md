@@ -72,7 +72,7 @@ The other words:
 | **author** | Who or what creates or updates a row: a user at a screen, an AI, Home Assistant, the engine or the upgrade |
 | **alarm** | A state that needs a person now, such as smoke, or a tag that fell off a vacuum |
 | **notification rule** | What says when the engine sends a person a notification about the move of a device |
-| **recipient** | A place to which PadSpan sends notifications, such as a phone or an e-mail address. Home Assistant's SMTP integration has the same word |
+| **recipient** | A phone, an e-mail address or an action of Home Assistant to which PadSpan sends notifications. Home Assistant's SMTP integration has the same word |
 | **notice** | A text on a screen that a person can dismiss |
 | **tip** | A notice about a feature of PadSpan or about its accuracy. The client has the list of all tips |
 | **span** | A period with a start and an end |

@@ -303,10 +303,12 @@ What a person set up is in the database of the engine ([4.4.3 Home Assistant's e
 | The last day of the morning message | No day gets the morning message twice | No |
 | A test of the emergency lights that runs, with the lights that were on before | Its end leaves these lights on | No |
 | The brightness and the color that a light group and its members have now, with the last wake-up and the last bedtime | A restart never repeats a wake-up | No |
-| The last command to each WLED light, with its result | The light has the correct state after a power cut | No |
+| The last command to each WLED light, with its result, also a change of its sync that the light did not get yet | The light has the correct state after a power cut, and no light keeps the sync of a group that is gone | No |
+| The backups of the settings and the presets of each WLED light, as files. The 20 newest stay | A person can restore a light after a wrong change | No |
+| The clean of a vacuum that runs, with its rooms | The screen shows how far the clean is, also after a restart | No |
 | How often the bridge sent a vacuum home after an error, and when | It sends at most two such orders | No |
 | The vacation mode: whether it runs, since when and by whom, when and how it last ended, the routine that it learned, the earlier vacations, and what it switched | The routine never learns from an empty house | No. A restore leaves it as it is |
-| The reads of an AI in each month, with the estimate of their cost | One notification for each month | No |
+| The reads of an AI in each month, with the estimate of their cost, and why line-ups stopped | One notification for each month | No |
 | A notice of the bridge itself that it sent or that a person dismissed, such as the one about copies of a file. The client's notices are in the engine's database | A person gets it only once, also while the engine does not run | No |
 | What the bridge created in Home Assistant for itself, without the parts of a relay | It can delete each part | Yes |
 
