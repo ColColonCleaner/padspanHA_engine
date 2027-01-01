@@ -34,7 +34,8 @@ BASE = [
     "INSERT INTO building_element (id, floor_id, name, building_element_type, attenuation_db, bottom_z_m, top_z_m) VALUES (1, 1, 'Wall', 'built_wall', 4, NULL, NULL), (2, 1, 'Door', 'door', NULL, NULL, 2.1), (3, 1, 'Window', 'window', NULL, 0.9, 2.1)",
     "INSERT INTO calibration_sender (id) VALUES (1)",
     "INSERT INTO calibration_point (id, x_m, y_m, measured_ms, calibration_sender_id) VALUES (1, 1, 1, 1, 1)",
-    "INSERT INTO vacuum (id, list_position, tag_device_id, network_address) VALUES (1, 0, 3, 'one.made.up')",
+    "INSERT INTO vacuum (id, list_position, network_address) VALUES (1, 0, 'one.made.up')",
+    "UPDATE device SET vacuum_id = 1 WHERE id = 3",
     "INSERT INTO vacuum_map (id, vacuum_id, manufacturer_map_id) VALUES (1, 1, '7')",
     "INSERT INTO vacuum_segment (id, vacuum_map_id, vacuum_id, manufacturer_segment_id) VALUES (1, 1, 1, '16')",
     "INSERT INTO vacuum_preset (id, vacuum_id, name, list_position) VALUES (1, 1, 'Made-up preset', 0)",
@@ -45,7 +46,7 @@ BASE = [
     f"INSERT INTO guest_stay (id, device_id, name, start_ms) VALUES (1, 1, 'Made-up guest', {T})",
     "INSERT INTO identifier_advertised_identity (id, identity_type, uuid, major, minor) VALUES (1, 'ibeacon', '00000000-0000-0000-0000-000000000000', 1, 1), (2, 'ibeacon', '00000000-0000-0000-0000-000000000000', 1, 2)",
     "INSERT INTO identifier_advertised_identity_device (identifier_advertised_identity_id, device_id) VALUES (1, 1), (2, 2)",
-    "INSERT INTO configuration_act (id, act_type, author_id, acted_ms) VALUES (1, 'room_rename', 1, 1)",
+    "INSERT INTO configuration_act (id, act_type, acted_by, acted_ms) VALUES (1, 'room_rename', 1, 1)",
     "INSERT INTO configuration_change (id, configuration_act_id, table_name, row_key, change_type) VALUES (1, 1, 'room', '[1]', 'update')",
     "INSERT INTO floorplan_file (floorplan_id, floorplan_type) VALUES (2, 'scan')",
     "INSERT INTO floorplan_ai_session (id, session_type, start_ms) VALUES (1, 'rooms', 5)",
@@ -94,7 +95,7 @@ CURVE = "UPDATE light_day_curve SET "
 GROUP_MEMBER = "INSERT INTO light_group_member (light_group_id, entity_id, member_role"
 SESSION = "INSERT INTO floorplan_ai_session (session_type, start_ms"
 READ = "INSERT INTO floorplan_ai_read (floorplan_ai_session_id, read_number, floorplan_id, start_ms"
-PROPOSAL = "INSERT INTO floorplan_suggestion (source_type, seen_sha256, floorplan_id, suggestion_number, found_in_read_count, x_fraction, y_fraction, suggestion_type"
+PROPOSAL = "INSERT INTO floorplan_suggestion (source_type, basis_sha256, floorplan_id, suggestion_number, found_in_read_count, x_fraction, y_fraction, suggestion_type"
 SEEN = f") VALUES ('ai', '{DIGEST}', 1, 1, 1, 0.5, 0.5, "
 WHOLE = PROPOSAL.replace(", x_fraction, y_fraction", "")       # a suggestion with no marker
 QUESTION = "INSERT INTO floorplan_ai_question (floorplan_ai_session_id, question_number, floorplan_id, question_type"
@@ -171,9 +172,9 @@ CASES = [
     # The sessions of the AI.
     ("floorplan_ai_session_session_type_words", SESSION + ") VALUES ('furniture', 5)"),
     ("floorplan_ai_session_end_has_reason", SESSION + ", end_ms) VALUES ('scale', 5, 6)"),
-    ("floorplan_ai_session_end_has_reason", SESSION + ", end_reason) VALUES ('scale', 5, 'person')"),
-    ("floorplan_ai_session_ends_after_its_start", SESSION + ", end_ms, end_reason) VALUES ('scale', 5, 4, 'person')"),
-    ("floorplan_ai_session_wait_needs_open_session", SESSION + ", end_ms, end_reason, waits_for_new_scale) VALUES ('rooms', 5, 6, 'person', 1)"),
+    ("floorplan_ai_session_end_has_reason", SESSION + ", end_reason) VALUES ('scale', 5, 'user')"),
+    ("floorplan_ai_session_ends_after_its_start", SESSION + ", end_ms, end_reason) VALUES ('scale', 5, 4, 'user')"),
+    ("floorplan_ai_session_wait_needs_open_session", SESSION + ", end_ms, end_reason, waits_for_new_scale) VALUES ('rooms', 5, 6, 'user', 1)"),
     ("floorplan_ai_read_seen_sha256_form", READ + ", seen_sha256) VALUES (1, 1, 1, 5, 'x')"),
     ("floorplan_ai_read_ends_after_its_start", "INSERT INTO floorplan_ai_read (floorplan_ai_session_id, read_number, floorplan_id, start_ms, end_ms) VALUES (1, 1, 1, 5, 4)"),
     ("floorplan_ai_read_end_has_answer_or_failure", READ + ", end_ms) VALUES (1, 1, 1, 5, 6)"),
@@ -264,7 +265,8 @@ CASES = [
     ("building_element_door_building_element_type_words", "INSERT INTO building_element_door (building_element_id, building_element_type) VALUES (1, 'wall')"),
     # The devices and their identifiers.
     ("device_device_type_form", "UPDATE device SET device_type = 'Phone' WHERE id = 2"),
-    *[("device_of_a_person_can_move", f"UPDATE device SET person_id = 1, {mark} = 1 WHERE id = 2") for mark in ("stationary", "guest_tag")],
+    *[("device_has_one_carrier", f"UPDATE device SET {carriers} WHERE id = 3") for carriers in ("person_id = 1", "guest_tag = 1", "vacuum_id = NULL, person_id = 1, guest_tag = 1")],
+    *[("device_carried_can_move", f"UPDATE device SET stationary = 1, {carrier} WHERE id = {device}") for device, carrier in ((2, "person_id = 1"), (2, "guest_tag = 1"), (3, "vacuum_id = 1"))],
     ("device_tracking_choice_words", "UPDATE device SET tracking_choice = 'hidden' WHERE id = 2"),
     ("device_merged_into_another_one", "UPDATE device SET merged_into = 2 WHERE id = 2"),
     *[("device_merged_holds_no_choice", f"UPDATE device SET {fact}, merged_into = 1 WHERE id = 2") for fact in (
@@ -275,9 +277,9 @@ CASES = [
     ("identifier_address_proof_complete", "UPDATE identifier_address SET device_id = 1, device_proven_ms = 1 WHERE id = 1"),
     ("identifier_address_proof_complete", "UPDATE identifier_address SET device_proven_ms = 1 WHERE id = 1"),
     ("identifier_address_public_proof_has_time", "UPDATE identifier_address SET device_id = 1, device_proof = 'public', device_proven_ms = 1 WHERE id = 1"),
-    ("identifier_address_guess_near_owner_is_findmy", "INSERT INTO identifier_address_guess (identifier_address_id, device_id, guess_rule, confirmed_by_person, tag_near_owner) VALUES (1, 1, 'address_rotation', 0, 1)"),
-    ("identifier_address_guess_needs_no_proof", "UPDATE identifier_address SET device_id = 1, device_proof = 'person', device_proven_ms = 1 WHERE id = 1",
-     "INSERT INTO identifier_address_guess (identifier_address_id, device_id, guess_rule, confirmed_by_person, tag_near_owner) VALUES (1, 2, 'findmy', 0, NULL)"),
+    ("identifier_address_guess_near_owner_is_findmy", "INSERT INTO identifier_address_guess (identifier_address_id, device_id, guess_rule, confirmed_by_user, tag_near_owner) VALUES (1, 1, 'address_rotation', 0, 1)"),
+    ("identifier_address_guess_needs_no_proof", "UPDATE identifier_address SET device_id = 1, device_proof = 'user', device_proven_ms = 1 WHERE id = 1",
+     "INSERT INTO identifier_address_guess (identifier_address_id, device_id, guess_rule, confirmed_by_user, tag_near_owner) VALUES (1, 2, 'findmy', 0, NULL)"),
     ("identifier_address_payload_uuid_has_no_data", "INSERT INTO identifier_address_payload (identifier_address_id, payload_type, company_number_or_uuid, payload_data) VALUES (1, 'service_uuid', 'feed', x'01')"),
     ("identifier_address_payload_uuid_has_no_data", "INSERT INTO identifier_address_payload (identifier_address_id, payload_type, company_number_or_uuid, payload_data) VALUES (1, 'manufacturer', '76', NULL)"),
     ("identifier_advertised_identity_keeps_proof", "UPDATE identifier_advertised_identity SET shared = 1 WHERE id = 1",
@@ -379,7 +381,7 @@ CASES = [
     # The guests and the automations.
     ("guest_stay_end_has_reason", STAY + "(2, 'x', 1, 2, NULL)"),
     ("guest_stay_running_has_device", STAY + "(NULL, 'x', 1, NULL, NULL)"),
-    ("guest_stay_ends_after_its_start", STAY + "(2, 'x', 3, 2, 'person')"),
+    ("guest_stay_ends_after_its_start", STAY + "(2, 'x', 3, 2, 'user')"),
     ("guest_stay_room_ends_after_its_start", GUEST_ROOM + "9, 8, 'arrival')"),
     ("guest_stay_room_start_reason_words", GUEST_ROOM + "8, 9, 'visit')"),
     *[(f"guest_stay_earlier_total_{count}_count_limit", f"INSERT INTO guest_stay_earlier_total (guest_stay_id, first_arrival_ms, last_departure_ms, return_count, departure_count, notification_count) VALUES (1, NULL, NULL, {values})") for count, values in (
@@ -462,6 +464,9 @@ CASES = [
     *[("floorplan_vacuum_map_is_measured", f"INSERT INTO floorplan (name, floorplan_type, floorplan_image_id, {column}) VALUES ('x', 'vacuum_map', 1, {value})")
       for column, value in (("floor_id, placement_is_provisional", "1, 0"), ("placement_is_provisional", "1"))],
     ("floorplan_image_fits_type", "UPDATE floorplan SET floorplan_image_id = NULL WHERE id = 1"),
+    ("floorplan_line_up_needs_measured_place", "UPDATE floorplan SET placement_is_provisional = 1, image_needs_line_up = 1 WHERE id = 1"),
+    ("floorplan_confirmed_scale_is_measured", "UPDATE floorplan SET placement_is_provisional = 0, image_needs_line_up = 1, scale_confirmed = 1 WHERE id = 1"),
+    *[("floorplan_placed_shear_degrees_limit", f"UPDATE floorplan SET placed_shear_degrees = {value} WHERE id = 1") for value in (-90, 90, 270)],
     *[("floorplan_shown_part_has_area", f"UPDATE floorplan SET {part} WHERE id = 1") for part in (
         "shown_left_fraction = 0.6, shown_right_fraction = 0.6", "shown_top_fraction = 0.9, shown_bottom_fraction = 0.1")],
     *[(f"floorplan_shown_{edge}_fraction_limit", f"UPDATE floorplan SET shown_{edge}_fraction = {value} WHERE id = 1")

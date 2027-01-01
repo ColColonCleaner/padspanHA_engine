@@ -82,6 +82,7 @@ CLEARED = {
     "device": "calibration_sender.device_id guest_stay.device_id scanner.device_id",
     "building_element": "floorplan_suggestion.building_element_id",
     "person": "device.person_id",
+    "vacuum": "device.vacuum_id",
     "house_object": "floorplan_suggestion.house_object_id house_object.attached_to subzone.attached_to",
     "vacuum_preset": "vacuum_outing.vacuum_preset_id",
     "viewer_view": "viewer_appearance.viewer_view_id",

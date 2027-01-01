@@ -195,10 +195,10 @@ def test_the_script_takes_no_row_that_does_not_say_who_and_when() -> None:
 def proposed(measured):
     """A session with a read of each of the two floorplans, and a suggestion with each of two answers."""
     measured.executescript("""
-        INSERT INTO configuration_act (id, act_type, author_id, acted_ms) VALUES (1, 'floorplan_ai_accept', 1, 8);
+        INSERT INTO configuration_act (id, act_type, acted_by, acted_ms) VALUES (1, 'floorplan_ai_accept', 1, 8);
         INSERT INTO floorplan_ai_session (id, session_type, first_act_id, start_ms) VALUES (1, 'stairs_and_lights', 1, 1);
         INSERT INTO floorplan_ai_read (floorplan_ai_session_id, read_number, floorplan_id, start_ms) VALUES (1, 1, 1, 1), (1, 2, 2, 1);
-        INSERT INTO floorplan_suggestion (id, source_type, floorplan_ai_session_id, floorplan_id, suggestion_number, suggestion_type, found_in_read_count, x_fraction, y_fraction, seen_sha256,
+        INSERT INTO floorplan_suggestion (id, source_type, floorplan_ai_session_id, floorplan_id, suggestion_number, suggestion_type, found_in_read_count, x_fraction, y_fraction, basis_sha256,
                 house_object_id, answer, form_type, width_m, depth_m, rotation_degrees, stairs_shape)
             VALUES (1, 'ai', 1, 1, 1, 'stairs', 1, 0.5, 0.5, printf('%064d', 0), 1, 'new', NULL, 1, 3, 0, 'straight'),
                 (2, 'ai', 1, 2, 2, 'light', 1, 0.2, 0.2, printf('%064d', 0), NULL, 'wrong', 'pendant', NULL, NULL, NULL, NULL);""")
@@ -236,7 +236,7 @@ def test_a_suggestion_has_the_facts_of_its_own_type_alone(proposed) -> None:
 
 def test_a_wrong_railing_outlives_the_suggested_stairs_that_it_stands_beside(proposed) -> None:
     proposed.executescript("""
-        INSERT INTO floorplan_suggestion (id, source_type, floorplan_ai_session_id, floorplan_id, suggestion_number, suggestion_type, found_in_read_count, x_fraction, y_fraction, seen_sha256,
+        INSERT INTO floorplan_suggestion (id, source_type, floorplan_ai_session_id, floorplan_id, suggestion_number, suggestion_type, found_in_read_count, x_fraction, y_fraction, basis_sha256,
                 stairs_suggestion_id, answer, wrong_reason)
             VALUES (3, 'ai', 1, 1, 3, 'railing', 1, 0.5, 0.5, printf('%064d', 0), 1, 'wrong', 'nothing_there');
         DELETE FROM floorplan_suggestion WHERE answer IS NOT 'wrong';
@@ -259,7 +259,7 @@ def test_only_a_session_that_lines_up_floorplans_asks_a_question(proposed) -> No
 def test_a_suggestion_outlives_the_door_that_it_became(proposed) -> None:
     proposed.executescript("""
         INSERT INTO building_element (id, floor_id, building_element_type, top_z_m) VALUES (91, 1, 'door', 2.1);
-        INSERT INTO floorplan_suggestion (id, source_type, floorplan_ai_session_id, floorplan_id, suggestion_number, suggestion_type, found_in_read_count, x_fraction, y_fraction, seen_sha256,
+        INSERT INTO floorplan_suggestion (id, source_type, floorplan_ai_session_id, floorplan_id, suggestion_number, suggestion_type, found_in_read_count, x_fraction, y_fraction, basis_sha256,
                 building_element_id, answer)
             VALUES (4, 'ai', 1, 1, 4, 'door', 2, 0.5, 0.5, printf('%064d', 0), 91, 'new');
         DELETE FROM building_element WHERE id = 91;""")
@@ -294,7 +294,7 @@ def identified(db):
     db.executescript("""
         INSERT INTO identifier_address (id, address, device_id, device_proof, device_proven_ms, first_heard_ms, last_heard_ms) VALUES (1, '5A:5A:5A:00:00:01', 1, 'first_address', 1, 1, 1);
         INSERT INTO identifier_address (id, address, first_heard_ms, last_heard_ms) VALUES (2, '5A:5A:5A:00:00:02', 1, 1), (3, '5A:5A:5A:00:00:03', 1, 1);
-        INSERT INTO identifier_address_guess (identifier_address_id, device_id, guess_rule, confirmed_by_person, tag_near_owner) VALUES (2, 1, 'findmy', 0, 1), (3, 2, 'address_rotation', 1, NULL);
+        INSERT INTO identifier_address_guess (identifier_address_id, device_id, guess_rule, confirmed_by_user, tag_near_owner) VALUES (2, 1, 'findmy', 0, 1), (3, 2, 'address_rotation', 1, NULL);
         INSERT INTO identifier_advertised_identity (id, identity_type, uuid, major, minor) VALUES (1, 'ibeacon', '00000000-0000-0000-0000-000000000000', 1, 1);
         INSERT INTO identifier_advertised_identity_device (identifier_advertised_identity_id, device_id, takes_changing_addresses) VALUES (1, 1, 0);
         INSERT INTO identifier_entity (entity_id, device_id) VALUES (3, 1);
@@ -417,9 +417,10 @@ def test_the_newest_row_of_the_history_says_where_a_device_was_last(identified) 
 
 # What makes a device known, in the row of the device itself.
 @pytest.mark.parametrize("fact", ["name = 'Keys'", "tracking_choice = 'followed'", "tracking_choice = 'ignored'", "stationary = 1", "guest_tag = 1", "switches_room_lights = 0", "alone_in_beacon_report = 1",
-                                  "rssi_at_1m_dbm = -59", "expected_room_id = 1", "identity_resolving_key_notice_dismissed = 1", "person_id = 1"])
+                                  "rssi_at_1m_dbm = -59", "expected_room_id = 1", "identity_resolving_key_notice_dismissed = 1", "person_id = 1", "vacuum_id = 1"])
 def test_a_fact_of_a_person_makes_a_device_known(db, fact) -> None:
-    db.executescript("INSERT INTO device (id) VALUES (9); INSERT INTO person (id, entity_id) VALUES (1, 6);")
+    db.executescript("INSERT INTO device (id) VALUES (9); INSERT INTO person (id, entity_id) VALUES (1, 6);"
+                     "INSERT INTO vacuum (id, list_position, network_address) VALUES (1, 0, 'one.made.up');")
     known = "SELECT count(*) FROM device_known WHERE id = 9"
     assert row(db, known) == (0,)
     db.execute(f"UPDATE device SET {fact} WHERE id = 9")
@@ -480,7 +481,7 @@ def test_a_stay_that_runs_has_a_guest_tag_alone(db) -> None:
     assert refused(db, "UPDATE device SET guest_tag = 0 WHERE id = 1") == "FOREIGN KEY constraint failed"
     # After the stay, an update can clear the mark of the device, and the stay cannot run again without it.
     assert refused(db, "DELETE FROM device WHERE id = 1") in ("FOREIGN KEY constraint failed", "CHECK constraint failed: guest_stay_running_has_device")
-    db.execute("UPDATE guest_stay SET end_ms = 9, end_reason = 'person'")
+    db.execute("UPDATE guest_stay SET end_ms = 9, end_reason = 'user'")
     db.execute("UPDATE device SET guest_tag = 0 WHERE id = 1")
     again = "UPDATE guest_stay SET end_ms = NULL, end_reason = NULL"
     assert refused(db, again) == "FOREIGN KEY constraint failed"
@@ -490,7 +491,7 @@ def test_the_report_of_an_ended_stay_outlives_its_tag_and_the_history(db) -> Non
     db.executescript("""
         UPDATE device SET guest_tag = 1 WHERE id = 1;
         INSERT INTO room (id, name, retired_ms) VALUES (3, 'Made-up old room', 1);
-        INSERT INTO guest_stay (id, device_id, name, start_ms, end_ms, end_reason) VALUES (1, 1, 'Made-up guest', 1, 90, 'person');
+        INSERT INTO guest_stay (id, device_id, name, start_ms, end_ms, end_reason) VALUES (1, 1, 'Made-up guest', 1, 90, 'user');
         INSERT INTO guest_stay_off_limits_room (guest_stay_id, room_id) VALUES (1, 3);
         INSERT INTO guest_stay_room (id, guest_stay_id, room_id, start_ms, end_ms, start_reason)
             VALUES (1, 1, 1, 10, 20, 'arrival'), (2, 1, 3, 20, 24, 'room_change'), (3, 1, 1, 60, 75, 'arrival');
@@ -516,7 +517,7 @@ def test_the_report_of_an_ended_stay_outlives_its_tag_and_the_history(db) -> Non
 def test_an_old_stay_keeps_what_the_pre_engine_version_counted(db) -> None:
     db.executescript("""
         UPDATE device SET guest_tag = 1 WHERE id = 1;
-        INSERT INTO guest_stay (id, device_id, name, start_ms, end_ms, end_reason) VALUES (1, 1, 'Made-up guest', 1, 90, 'person');
+        INSERT INTO guest_stay (id, device_id, name, start_ms, end_ms, end_reason) VALUES (1, 1, 'Made-up guest', 1, 90, 'user');
         INSERT INTO guest_stay_earlier_total (guest_stay_id, first_arrival_ms, last_departure_ms, return_count, departure_count, notification_count) VALUES (1, 5, 80, 2, 3, 4);
         INSERT INTO guest_stay_earlier_total_room (guest_stay_id, room_id, duration_ms) VALUES (1, 1, 40), (1, 2, 20);""")
     assert row(db, "SELECT first_arrival_ms, last_departure_ms, return_count, departure_count, notification_count FROM guest_stay_earlier_total") == (5, 80, 2, 3, 4)
@@ -525,11 +526,13 @@ def test_an_old_stay_keeps_what_the_pre_engine_version_counted(db) -> None:
 
 
 def test_two_vacuums_in_use_have_two_tags(db) -> None:
-    db.execute("INSERT INTO vacuum (id, list_position, tag_device_id, network_address) VALUES (1, 0, 2, 'one.made.up')")
-    second = "INSERT INTO vacuum (id, list_position, tag_device_id, network_address) VALUES (2, 1, 2, 'two.made.up')"
-    assert refused(db, second) == "UNIQUE constraint failed: vacuum.tag_device_id"
-    db.execute("UPDATE vacuum SET retired_ms = 9 WHERE id = 1")
-    db.execute(second)
+    db.execute("INSERT INTO vacuum (id, list_position, network_address) VALUES (1, 0, 'one.made.up'), (2, 1, 'two.made.up')")
+    db.execute("UPDATE device SET vacuum_id = 1 WHERE id = 1")
+    assert refused(db, "UPDATE device SET vacuum_id = 1 WHERE id = 2") == "UNIQUE constraint failed: device.vacuum_id"
+    db.execute("UPDATE device SET vacuum_id = 2 WHERE id = 2")
+    # A device is on one vacuum only, because its row has one column for it.
+    db.execute("DELETE FROM vacuum WHERE id = 2")
+    assert row(db, "SELECT vacuum_id FROM device WHERE id = 2") == (None,)
 
 
 def test_a_room_can_have_no_floor_until_a_person_draws_it(db) -> None:
@@ -562,7 +565,7 @@ def test_a_recipient_stays_while_a_rule_or_a_stay_sends_to_it(db) -> None:
         INSERT INTO notification_recipient (id, home_assistant_notify_action) VALUES (1, 'notify.one'), (2, 'notify.two');
         INSERT INTO device_notification_rule (device_id, notifies_on_arrival) VALUES (1, 1);
         INSERT INTO device_notification_rule_recipient (device_id, notification_recipient_id) VALUES (1, 1), (1, 2);
-        INSERT INTO guest_stay (id, name, start_ms, end_ms, end_reason) VALUES (1, 'Made-up guest', 1, 90, 'person');
+        INSERT INTO guest_stay (id, name, start_ms, end_ms, end_reason) VALUES (1, 'Made-up guest', 1, 90, 'user');
         INSERT INTO guest_stay_recipient (guest_stay_id, notification_recipient_id) VALUES (1, 2);""")
     assert refused(db, "DELETE FROM notification_recipient WHERE id = 1") == "FOREIGN KEY constraint failed"
     db.execute("DELETE FROM device_notification_rule")
@@ -616,7 +619,7 @@ def test_an_event_of_a_device_starts_one_action_on_an_entity(db) -> None:
 
 
 def test_each_user_has_one_device_that_they_carry_on_the_locate_screen(db) -> None:
-    db.execute("INSERT INTO author (id, author_type, home_assistant_user_id, name) VALUES (2, 'person', 'made-up-user-2', 'Second made-up person')")
+    db.execute("INSERT INTO author (id, author_type, home_assistant_user_id, name) VALUES (2, 'user', 'made-up-user-2', 'Second made-up person')")
     choice = "INSERT INTO client_locate_device (used_by, device_id) VALUES "
     db.execute(choice + "(1, 1), (2, 2)")
     assert refused(db, choice + "(2, 1)") == "UNIQUE constraint failed: client_locate_device.used_by"
@@ -830,13 +833,6 @@ def test_the_house_has_one_view_and_it_can_show_one_floor(db) -> None:
 def test_a_tag_that_a_person_carries_has_a_form_and_no_place(db) -> None:
     db.execute("INSERT INTO house_object (device_id, form_type) VALUES (2, 'tag')")
     assert row(db, "SELECT form_type, width_m, placed_x_m FROM house_object WHERE device_id = 2") == ("tag", None, None)
-
-
-def test_a_tag_of_a_vacuum_goes_after_the_engine_took_it_off(db) -> None:
-    db.execute("INSERT INTO vacuum (id, list_position, tag_device_id, network_address) VALUES (1, 0, 2, 'one.made.up')")
-    assert refused(db, "DELETE FROM device WHERE id = 2") == "FOREIGN KEY constraint failed"
-    db.execute("UPDATE vacuum SET retired_ms = 9, tag_device_id = NULL WHERE id = 1")
-    db.execute("DELETE FROM device WHERE id = 2")
 
 
 def test_a_model_that_an_object_shows_refuses_its_delete(db) -> None:

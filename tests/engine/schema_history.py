@@ -118,7 +118,7 @@ def write(db: sqlite3.Connection, *, author: int, now: int):
 def act(db: sqlite3.Connection, word: str, *, first: int | None = None, undoes: int | None = None, author: int = 1, now: int = 1):
     """One act in one transaction."""
     with _transaction(db):
-        number = db.execute("INSERT INTO configuration_act (first_act_id, undoes_act_id, act_type, author_id, acted_ms)"
+        number = db.execute("INSERT INTO configuration_act (first_act_id, undoes_act_id, act_type, acted_by, acted_ms)"
                             " VALUES (?, ?, ?, ?, ?)", (first, undoes, word, author, now)).lastrowid
         db.execute("INSERT INTO open_write VALUES (?, ?, ?)", (author, now, number))
         yield number

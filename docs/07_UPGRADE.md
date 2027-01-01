@@ -132,7 +132,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - **The new database does not store the order of a person's devices.** The device that moved last gives the person's place, and not the first device in a list.
 - **The one device that Locate took as the walker's own** goes to the user whose person carries it. If nobody carries it, the upgrade omits it, and the screen asks each user.
 - A device that is both followed and ignored is ignored after the upgrade, because the pre-engine version already discards what it hears of an ignored device.
-- The upgrade creates no row for a notification rule with no switch and no target. It keeps a rule with no switch that names a target or a room.
+- The upgrade creates no row for a notification rule with no switch and no target. It keeps a rule with no switch that names a target or a room. A rule that names no room watches every room.
 
 - **The upgrade omits what the pre-engine version learned about the rooms and the floors.** The engine learns it again from its own history, and its first day is enough. The upgrade also omits the usual moves between rooms.
 - **The daily checks of the accuracy** become rows of `accuracy_daily_statistic`. The upgrade omits their counts for each room, because these cover 30 days and the new history gives them again.
@@ -182,7 +182,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 The pre-engine version keeps one store for each vacuum, and its clean records in a separate store.
 
-- **The link of a map to a floorplan** becomes a map with a placement. Its six numbers become a place and a rotation. The method of the line-up is `fit` where the store says that the engine did it, and `person` otherwise. When they also contain a different scale or a shear, the report records that, and the screen asks for a new line-up.
+- **The link of a map to a floorplan** becomes a map with a placement. Its six numbers become a place and a rotation. The method of the line-up is `fit` where the store says that the engine did it, and `user` otherwise. When they also contain a different scale or a shear, the report records that, and the screen asks for a new line-up.
 - **A place of an outing** is a place in the house in the old store. The upgrade computes its place on the vacuum's map from the line-up that gave it. When the store does not say which line-up that was, the outing keeps its times and has no places, because a guess could be wrong and nothing would show the error.
 - **A direction in a vacuum's own axes** becomes one on its map.
 - **A room location run and a clean** each become an outing. The stops of a run become standstills of the type `target`. When the store does not say how many targets the run planned, its two counts of targets stay NULL.

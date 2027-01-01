@@ -20,7 +20,7 @@ CASES = [
     ("capture_device_selection_words", "UPDATE capture SET device_selection = 'some'"),
     ("capture_end_reason_words", "UPDATE capture SET end_ms = 9, end_reason = 'guess'"),
     ("capture_end_has_reason", "UPDATE capture SET end_ms = 9"),
-    ("capture_ends_after_its_start", "UPDATE capture SET end_ms = 4, end_reason = 'person'"),
+    ("capture_ends_after_its_start", "UPDATE capture SET end_ms = 4, end_reason = 'user'"),
     ("capture_device_device_name_limit", "UPDATE capture_device SET device_name = ''"),
     ("capture_device_address_address_or_espresense_id_limit", "UPDATE capture_device_address SET address_or_espresense_id = ''"),
     ("capture_device_address_ends_after_its_start", "UPDATE capture_device_address SET end_ms = 4"),

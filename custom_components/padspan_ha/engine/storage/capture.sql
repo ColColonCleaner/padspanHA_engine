@@ -11,10 +11,12 @@
 -- lists them. It deletes a file when a person deletes the capture, or some days after its end, because a capture shows where
 -- people were. The setting 'capture_retention_days' holds the number of days.
 --
--- The rules for names, units, times and comments are the ones at the top of `schema.sql`, with two differences:
+-- The rules for names, units, times and comments are the ones at the top of `schema.sql`, with three differences:
 --   - A room, a floor, a scanner and a device have here the `id` that they had in the house, and no foreign key, because the
 --     house is not in this file. `capture.solver_input` holds the house as it was, with the names.
 --   - No table has the four columns of who and when. Only the engine creates rows, and each row has its own time.
+--   - Three columns hold a JSON text, because the version of the solver that wrote it defines its form, and a replay reads
+--     it whole: `capture.solver_input`, `capture_device.solver_state` and `capture_input_change.changed_solver_input`.
 
 -- The capture: one row, which the engine creates first.
 CREATE TABLE capture (
@@ -28,10 +30,10 @@ CREATE TABLE capture (
     -- The time of the end. NULL: the capture runs, or the engine stopped with no end. At its next start, the engine ends
     -- such a capture with the time of its newest row. One capture runs at most.
     end_ms               INTEGER,
-    -- Why the capture ended. 'person': a person ended it. 'planned_end': its planned time was over. 'size_limit': the file
+    -- Why the capture ended. 'user': a person ended it. 'planned_end': its planned time was over. 'size_limit': the file
     -- reached the largest size that the engine allows. 'engine_stop': the engine's own stop ended it. 'engine_restart': the
     -- engine stopped with no end, and it ended the capture at its next start. NULL: the capture runs.
-    end_reason           TEXT CONSTRAINT capture_end_reason_words CHECK (end_reason IN ('person', 'planned_end', 'size_limit', 'engine_restart', 'engine_stop')),
+    end_reason           TEXT CONSTRAINT capture_end_reason_words CHECK (end_reason IN ('user', 'planned_end', 'size_limit', 'engine_restart', 'engine_stop')),
     -- ---- what a replay needs
     -- Which devices the capture holds. 'picked': the ones that a person picked for it. 'known': each known device.
     device_selection     TEXT NOT NULL CONSTRAINT capture_device_selection_words CHECK (device_selection IN ('picked', 'known')),

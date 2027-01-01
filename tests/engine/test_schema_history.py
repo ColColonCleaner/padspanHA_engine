@@ -98,9 +98,12 @@ NO_UNDO_GIVES_BACK = {
         "accuracy_test_point.calibration_point_id", "vacuum_map_read.vacuum_map_id", "vacuum_wifi_signal_strength.vacuum_id", "vacuum_room_offset.room_id"},
     "what the AI answered is already in its suggestions": {"floorplan_ai_read.floorplan_id", "floorplan_ai_read.floorplan_ai_session_id"},
     "the score tells about the time of the walk": {"accuracy_calibration_score.calibration_walk_id"},
+    "the engine never deletes the parent in an act": {
+        "vacuum_outing_track.vacuum_outing_id", "accuracy_calibration_score.vacuum_outing_id", "accuracy_calibration_score.outing_type",
+        "vacuum_room_offset.vacuum_room_offset_batch_id"},
     "the alarm or the error is over": {"vacuum_tag_alarm.vacuum_id", "vacuum_error_stop.vacuum_id"},
     "the comment of the history names the lost reference": {
-        "guest_stay.device_id", "vacuum_outing.vacuum_preset_id", "vacuum_tag_alarm.room_id", "vacuum_error_stop.room_id"},
+        "guest_stay.device_id", "vacuum_tag_alarm.room_id", "vacuum_error_stop.room_id"},
 }
 
 
@@ -216,6 +219,33 @@ def test_a_foreign_key_to_a_row_that_no_undo_creates_follows_its_own_delete_rule
     assert db.execute("SELECT device_id, (SELECT count(*) FROM identifier_address_refusal) FROM scanner").fetchone() == (None, 0)
 
 
+def test_an_undo_gives_back_what_a_person_decided_about_an_outing(db) -> None:
+    with act(db, "vacuum_add"):
+        db.execute("INSERT INTO vacuum (id, list_position, network_address) VALUES (1, 0, 'one.made.up')")
+        db.execute("INSERT INTO calibration_sender (id) VALUES (7)")
+    # The engine itself writes what the vacuum did, with no act.
+    db.execute("INSERT INTO vacuum_outing (id, vacuum_id, outing_type, start_ms, end_ms, end_reason, started_outside, calibration_points_influence)"
+               " VALUES (1, 1, 'full', 1, 2, 'docked', 0, 'low')")
+    db.execute("INSERT INTO vacuum_standstill (id, vacuum_id, vacuum_outing_id, standstill_type, calibration_point_decision) VALUES (1, 1, 1, 'pause', 'created')")
+    db.execute("INSERT INTO calibration_point (id, creation_method, measured_ms, calibration_sender_id, vacuum_outing_id, vacuum_standstill_id) VALUES (50, 'vacuum', 1, 7, 1, 1)")
+    state = ("SELECT o.calibration_points_influence, o.excluded_by_user, s.calibration_point_decision, (SELECT count(*) FROM calibration_point WHERE id = 50)"
+             " FROM vacuum_outing o JOIN vacuum_standstill s ON s.vacuum_outing_id = o.id")
+    before = db.execute(state).fetchone()
+    with act(db, "vacuum_points_influence_change") as slider:
+        db.execute("UPDATE vacuum_outing SET calibration_points_influence = 'high'")
+    with act(db, "calibration_point_delete") as point:
+        db.execute("DELETE FROM calibration_point WHERE id = 50")
+        db.execute("UPDATE vacuum_standstill SET calibration_point_decision = 'deleted_by_user'")
+    with act(db, "vacuum_outing_exclude") as outing:
+        db.execute("UPDATE vacuum_outing SET excluded_by_user = 1")
+        db.execute("UPDATE vacuum_standstill SET calibration_point_decision = NULL")
+    assert db.execute(state).fetchone() == ("high", 1, None, 0)
+    assert undo(db, [outing]) == []
+    assert db.execute(state).fetchone() == ("high", 0, "deleted_by_user", 0)
+    assert undo(db, [point, slider]) == []
+    assert db.execute(state).fetchone() == before
+
+
 def test_a_cut_of_an_image_and_its_undo_change_one_row(db) -> None:
     with act(db, "floorplan_measure"):
         db.execute("UPDATE floorplan SET placement_is_provisional = 0")
@@ -320,7 +350,7 @@ def test_the_undo_of_the_delete_of_a_device_gives_its_advertised_identity_back(d
 @pytest.fixture
 def actors(db):
     """Actor 2 is the engine, and author 3 is a second person."""
-    db.execute("INSERT INTO author (id, author_type, home_assistant_user_id) VALUES (2, 'engine', NULL), (3, 'person', 'other-made-up-user')")
+    db.execute("INSERT INTO author (id, author_type, home_assistant_user_id) VALUES (2, 'engine', NULL), (3, 'user', 'other-made-up-user')")
     return db
 
 
