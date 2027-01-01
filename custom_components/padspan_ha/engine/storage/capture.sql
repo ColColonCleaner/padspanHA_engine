@@ -12,8 +12,8 @@
 -- people were. The configuration key 'capture_retention_days' holds the number of days.
 --
 -- The rules for names, units, times and comments are the ones at the top of `schema.sql`, with three differences:
---   - A room, a floor, a scanner and a device have here the `id` that they had in the house, and no foreign key, because the
---     house is not in this file. `capture.solver_input` holds the house as it was, with the names.
+--   - Here, a room, a floor, a scanner and a device have the `id` that they had in the house, and no foreign key, because
+--     the house is not in this file. `capture.solver_input` holds the house as it was, with the names.
 --   - No table has the four columns of who and when. Only the engine creates rows, and each row has its own time.
 --   - Three columns hold a JSON text, because the version of the solver that wrote it defines its form, and a replay reads
 --     it whole: `capture.solver_input`, `capture_device.solver_state` and `capture_input_change.changed_solver_input`.
@@ -28,7 +28,7 @@ CREATE TABLE capture (
     -- The time of the start.
     start_ms             INTEGER NOT NULL,
     -- The time of the end. NULL: the capture runs, or the engine stopped with no end. At its next start, the engine ends
-    -- such a capture with the time of its newest row. One capture runs at most.
+    -- such a capture with the time of its newest row. At most one capture runs.
     end_ms               INTEGER,
     -- Why the capture ended. 'user': a person ended it. 'planned_end': its planned time was over. 'size_limit': the file
     -- reached the largest size that the engine allows. 'engine_stop': the engine's own stop ended it. 'engine_restart': the
@@ -45,8 +45,8 @@ CREATE TABLE capture (
     -- solves, the count of solves that a change of room needs, the calibration points, and the house as the solver sees it.
     -- The house has each scanner with its name, its place, its room and its signal offsets, each room and each floor with
     -- its name, its bottom and its top, the floor components, and the lines of the scanners. The calibration points are
-    -- whole where the person asked for them at the start. Where not, the value has a hash of them, so that a replay says
-    -- when the points of the house are others now. The form belongs to the version of the solver.
+    -- whole where the person asked for them at the start. Otherwise, the value has a hash of them, so that a replay says
+    -- when the points of the house changed since then. The form belongs to the version of the solver.
     solver_input         TEXT NOT NULL CHECK (json_valid(solver_input)),
     -- A capture that ended says why, and a running one has no reason.
     CONSTRAINT capture_end_has_reason CHECK ((end_ms IS NULL) = (end_reason IS NULL)),
@@ -61,13 +61,13 @@ CREATE TABLE capture_device (
     -- The name of the device at the start of the capture, as a person or the device itself gave it. It is never the name of
     -- a guest, because a capture can exist longer than the stay. NULL: it had none.
     device_name  TEXT CONSTRAINT capture_device_device_name_limit CHECK (length(device_name) >= 1),
-    -- The solver's inner state for the device after its first solve in the capture, which a replay starts from. NULL: the
+    -- The solver's internal state for the device after its first solve in the capture, which a replay starts from. NULL: the
     -- capture has no solve for the device.
     solver_state TEXT CHECK (solver_state IS NULL OR json_valid(solver_state))
 ) STRICT;
 
--- An address that was a device's address in the capture, by a proof or by a guess. The solver uses the strongest signal over
--- the addresses that a device has at a solve, so a replay needs each one with its time.
+-- An address that was a device's address in the capture, by a proof or by a guess. The solver uses the strongest signal
+-- among the addresses that a device has during a solve, so a replay needs each one with its time.
 CREATE TABLE capture_device_address (
     -- The key of the row.
     id                       INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -86,7 +86,7 @@ CREATE TABLE capture_device_address (
 ) STRICT;
 
 -- One signal strength that one scanner measured for an address of a device. The engine creates a row for each report, and
--- not one for each 10s as in the history, because a replay runs each step of the solver again.
+-- not one every 10s as in the history, because a replay runs each step of the solver again.
 CREATE TABLE capture_signal_strength (
     -- The address that the scanner heard.
     capture_device_address_id INTEGER NOT NULL REFERENCES capture_device_address (id) ON DELETE RESTRICT,
@@ -123,7 +123,7 @@ CREATE TABLE capture_device_location (
     z_m                      REAL,
     -- The solver's confidence in the room. NULL: the solver gave no room.
     room_confidence_fraction REAL CONSTRAINT capture_device_location_room_confidence_fraction_limit CHECK (room_confidence_fraction BETWEEN 0 AND 1),
-    -- The radius of the smallest sphere round the place that holds the device with a stated confidence. NULL: the solver
+    -- The radius of the smallest sphere around the place that holds the device with a stated confidence. NULL: the solver
     -- gave no place.
     confidence_radius_m      REAL CONSTRAINT capture_device_location_confidence_radius_m_limit CHECK (confidence_radius_m >= 0),
     -- The locations of a device, in the order of time.
@@ -132,7 +132,7 @@ CREATE TABLE capture_device_location (
     CONSTRAINT capture_device_location_place_complete CHECK ((x_m IS NULL) = (y_m IS NULL) AND (x_m IS NULL) = (z_m IS NULL))
 ) STRICT, WITHOUT ROWID;
 
--- A change of the solver's inputs during the capture, such as a configuration key or the place of a scanner. A replay
+-- A change to the solver's inputs during the capture, such as a configuration key or the place of a scanner. A replay
 -- applies it at its time. One row holds each part that changed at that time.
 CREATE TABLE capture_input_change (
     -- The time of the change.
@@ -141,8 +141,8 @@ CREATE TABLE capture_input_change (
     changed_solver_input TEXT NOT NULL CHECK (json_valid(changed_solver_input))
 ) STRICT;
 
--- A statement of a person during the capture: this device, or each device of the capture, was in this room in this span, at
--- this place if the person gave one. A new statement ends each span that is open. A replay scores the solver's answers
+-- A statement by a person during the capture: this device, or each device of the capture, was in this room during this span,
+-- at this place if the person gave one. A new statement ends each span that is open. A replay scores the solver's answers
 -- against the spans.
 CREATE TABLE capture_statement (
     -- The key of the row.

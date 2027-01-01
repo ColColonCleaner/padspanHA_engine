@@ -8,14 +8,14 @@ is present. Where it is absent, such as in a test run with no Home Assistant,
 the standard library's json does the same work. Both give bytes that either
 one reads, so the two sides of a pipe need not use the same one.
 
-The two libraries differ in three places, by orjson's README (version 3.13.0,
-https://github.com/ijl/orjson). The codec makes both give one result there,
+The two libraries differ in three places, according to orjson's README (version 3.13.0,
+https://github.com/ijl/orjson). The codec makes both give the same result there,
 so a value that passes with one library passes with the other:
 
-    a key that is no text    orjson refuses it unless the caller passes OPT_NON_STR_KEYS. The standard library
+    a key that is not text   orjson refuses it unless the caller passes OPT_NON_STR_KEYS. The standard library
                              writes an int, a float, a bool or None as its text. The codec passes the option,
                              as Home Assistant's own JSON helper does.
-    NaN and the infinities   orjson writes each as null. The standard library writes `NaN`, which is no JSON, or
+    NaN and the infinities   orjson writes each as null. The standard library writes `NaN`, which is not JSON, or
                              raises. The codec writes null with both.
     NaN in the bytes         orjson refuses it. The standard library reads it. The codec refuses it with both.
 """
@@ -33,11 +33,11 @@ except ImportError:  # no Home Assistant beside the engine
 
 
 class CodecError(ValueError):
-    """Bytes that are no JSON value, or a value that JSON cannot hold."""
+    """Bytes that are not a JSON value, or a value that JSON cannot hold."""
 
 
 def _finite(value: Any) -> Any:
-    """The value with null in the place of each NaN and each infinity, as orjson writes them."""
+    """The value with null in place of each NaN and each infinity, as orjson writes them."""
     if isinstance(value, float):
         return value if math.isfinite(value) else None
     if isinstance(value, dict):
@@ -53,7 +53,7 @@ def _plain(value: Any) -> Any:
     """What the standard library's json needs for a value that it does not know."""
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
         return dataclasses.asdict(value)
-    raise TypeError(f"a {type(value).__name__} is no JSON value")
+    raise TypeError(f"a {type(value).__name__} is not a JSON value")
 
 
 def _text(value: Any) -> str:
@@ -61,7 +61,7 @@ def _text(value: Any) -> str:
 
 
 def _refuse_constant(name: str) -> Any:
-    raise ValueError(f"{name} is no JSON value")
+    raise ValueError(f"{name} is not a JSON value")
 
 
 def dumps(value: Any) -> bytes:

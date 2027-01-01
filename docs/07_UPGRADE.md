@@ -7,7 +7,7 @@ The upgrade takes a home from **the pre-engine version** of PadSpan HA to a vers
 
 ## 7.1 What a person sees
 
-1. They create a backup of Home Assistant, install the new version as always, and restart Home Assistant.
+1. They create a backup of Home Assistant, install the new version as usual, and restart Home Assistant.
 2. The engine finds store files and no database. It reads the files once and creates the rows of the database.
 3. The bridge gives each entity its new unique id. Each entity id is the same as before, with its history and its automations.
 4. The screen shows once what the upgrade omitted or changed.
@@ -23,7 +23,7 @@ The upgrade takes a home from **the pre-engine version** of PadSpan HA to a vers
 ### 7.1.2 What changes
 
 - A room, a floor and a device have an `id`, so a command names them by it and not by a name.
-- The solver runs each second. A home whose stored interval is 5s, the default of the pre-engine version, gets the new default. The store file cannot say whether somebody chose the 5s. The upgrade keeps every other value.
+- The solver runs every second. A home whose stored interval is 5s, the default of the pre-engine version, gets the new default. The store file cannot say whether somebody chose the 5s. The upgrade keeps every other value.
 - Live data comes through a stream, instead of through commands that a screen repeated.
 
 ## 7.2 What the engine reads
@@ -45,7 +45,7 @@ Some files are not for the engine:
 
 ### 7.3.1 The upgrade runs once, as a whole, into an empty database
 
-The upgrade runs in one transaction into a database with no row. A stop in the middle leaves an empty database, and the next start begins again. It never creates a row in a home that already has rows.
+The upgrade runs in one transaction into a database with no rows. A stop in the middle leaves an empty database, and the next start begins again. It never creates a row in a home that already has rows.
 
 ### 7.3.2 The store files stay as they are
 
@@ -74,7 +74,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 ## 7.4 General rules for a value
 
 - When a value has the wrong form, such as an address without colons, the upgrade converts it. If that is not possible, it creates no row and lists the value.
-- A number outside its range becomes the nearest end of the range. A word that no list knows becomes `not known` or the default, and the report names it.
+- A number outside its range becomes the nearest end of the range. A word that no list knows becomes `not known` or the default, and the upgrade's list names it.
 - The upgrade omits a key that no code reads. [CONFIGURATION.md](./reference/CONFIGURATION.md) gives each old key and where its value goes. A duration becomes seconds, a length becomes meters, and a percentage becomes a fraction.
 - Some keys in that file only record that a step of an earlier upgrade ran. Such a key is not a part of the configuration. The engine reads it when a rule here needs it, and the database stores no such key.
 - **When a person measured a place and a program guessed a different one, the upgrade uses the person's.**
@@ -99,24 +99,24 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - **Each floor gets the origin of the house and no rotation,** because the pre-engine version has one coordinate system for all floors. So the places on a floor are the old ones. A floor whose floorplans nobody measured gets the mark `line_up_is_provisional`.
 - The upgrade stores a mirrored floorplan as a rotation and a shear that give the same result. The reason is that each length in the schema is above 0.
 - **The upgrade omits the link between two floorplans.** It also omits the empty margins that the pre-engine version added to an image so that things from another floorplan had space on it. Each floorplan now has its own placement on its floor, so a thing can be outside of an image.
-- A correction of a floorplan becomes an act in the history, so a person can undo it. The scan itself holds which room of the house a scanned room represents.
-- **The walls that Enclose made around a room** become the loss of that room's walls. They then follow the room when a person changes its outline. The upgrade finds them by their form: they have the loss of 3dB that **Enclose** gives, and they run along all sides of the room. Every other built wall stays a built wall with its material, also where it runs along a room.
+- A correction of a floorplan becomes an act in the configuration changes, so a person can undo it. The scan itself holds which room of the house a scanned room represents.
+- **The walls that Enclose made around a room** become the loss of that room's walls. They then follow the room when a person changes its outline. The upgrade finds them by their form: they have the loss of 3dB that **Enclose** gives, and they run along all sides of the room. Every other built wall stays a built wall with its material, even where it runs along a room.
 - **The rooms and the furniture from a room scan or a drawing file** become suggestions. A piece that a person kept is an object already, and its suggestion says so.
 - **The upgrade keeps the sessions of an AI** with their reads, even an open session, because a read costs a person money. A person can still undo the newest one of each kind. The upgrade also keeps a suggestion that a person called wrong, so that no session proposes it again.
 - The upgrade omits the text that a person could give a floorplan or a calibration point, because no screen shows it.
 
 ### 7.5.3 Drawings
 
-- **A room with a drawing on several floorplans** has one outline on its floor. The report names each drawing that differs from it.
-- **A round room or subzone** becomes two corners: its center, and a point on the circle. Its wall has one color. When a person gave different colors to parts of a round wall, the wall gets the color of the room, and the report names it.
-- **A color** in a form other than `#rrggbb` becomes NULL, and the report names it.
-- **A wall whose loss is the usual one of its material** keeps only the material, because the person chose that and typed no number. A wall with another loss keeps the number.
+- **A room with a drawing on several floorplans** has one outline on its floor. The upgrade's list names each drawing that differs from it.
+- **A round room or subzone** becomes two corners: its center, and a point on the circle. Its wall has one color. When a person gave different colors to parts of a round wall, the wall gets the color of the room, and the upgrade's list names it.
+- **A color** in a form other than `#rrggbb` becomes NULL, and the upgrade's list names it.
+- **A wall whose loss is the usual one for its material** keeps only the material, because the person chose that and typed no number. A wall with another loss keeps the number.
 - **A floor component with no type** gets one from its material, its name and the class of its entity.
 - When PadSpan does not know a material, the upgrade adds that word after the floor component's name. The floor component then has no material.
 - **A door or a window** can be in two store files, one for the flat map and one for the 3D house of the pre-engine version. The upgrade creates one row for it. When the two records lie on the same line and have the same type, they are the same door or window. The row then gets the entity from the map, and its type, its swing and its color from the 3D house.
 - **The shape, the style and the railing of stairs** become a row of `house_object_stairs`. Stairs with no shape become straight ones.
 - **Each height above a floor** becomes the z of the thing. When a store has no height for a thing, the row gets the usual height for that type and the mark `_is_provisional`.
-- **When a thing has different places on the flat map and in the 3D house,** it gets the place on the map, because the rules use that one. The report names each such thing.
+- **When a thing has different places on the flat map and in the 3D house,** it gets the place on the map, because the rules use that one. The upgrade's list names each such thing.
 - **A placeholder box** for a room that nobody drew keeps its mark with `starter_house`, so the drawing step is still open for it.
 
 ## 7.6 Devices and scanners
@@ -134,7 +134,6 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - **The one device that Locate took as the walker's own** goes to the user whose person carries it. If nobody carries it, the upgrade omits it, and the screen asks each user.
 - A device that is both followed and ignored is ignored after the upgrade, because the pre-engine version already discards what it hears of an ignored device.
 - The upgrade creates no row for a notification rule with no switch and no target. It keeps a rule with no switch that names a target or a room. A rule that names no room watches every room.
-
 - **The upgrade omits what the pre-engine version learned about the rooms and the floors.** The engine learns it again from its own history, and its first day is enough. The upgrade also omits the usual moves between rooms.
 - **The daily checks of the accuracy** become rows of `accuracy_daily_statistic`. The upgrade omits their counts for each room, because these cover 30 days and the new history gives them again.
 
@@ -144,29 +143,29 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - **A light in a saved state of the house** gets the color only in the form that its color mode uses. The old file holds the same color in up to three forms. When a light has no color for its mode, the row keeps only its brightness.
 - **The room of a scanner** goes into its row only when Home Assistant has no device for the scanner. Otherwise the area of that device gives it.
 - **Each different target of a notification becomes one recipient** (`notification_recipient`). It is a notify entity where the old file names one. The name of an action stays a name. A rule with a target and an e-mail address gets two recipients.
-- **The notifications in Home Assistant itself** become one recipient with the action `notify.persistent_notification`. A running stay that showed them there gets this recipient beside its others.
+- **The notifications in Home Assistant itself** become one recipient with the action `notify.persistent_notification`. A running stay that showed them there gets this recipient in addition to its others.
 - **The first five targets of the notification rules receive the alarms and the other notifications about the house,** as in the pre-engine version. When the messages about alarms were off, no recipient gets the mark `receives_alarms`, and the configuration key 'alarm_substitute_phone_enabled' is 0. The target of the morning message gets its mark only when that message was on.
-- An entity that an old key names becomes a row of `entity_house_job`. It must still fit the rule for its job, such as a sensor for weather warnings that is not a leak sensor. The report lists one that does not fit.
+- An entity that an old key names becomes a row of `entity_house_job`. It must still fit the rule for its job, such as a sensor for weather warnings that is not a leak sensor. The upgrade's list names one that does not fit.
 - **A device of Home Assistant can hold entities of PadSpan and of another integration.** Before Home Assistant 2026.8, two integrations that registered the same Bluetooth address shared one device. They still share that device after the upgrade. So the bridge finds its entities by their unique id, and it never treats such a device as its own.
 - The upgrade omits and lists an automation that can never run: one with an unknown trigger or action, or one that fits no device.
 - **An automation that names its device by a text** becomes one rule for each known device with that name. A name decides nothing after the upgrade, so a device that gets the name later gets no rule. Two rules with the same device, event and entity become one.
 - A rule with several values becomes one rule for each value, in the same order.
 - The upgrade creates no row for a strip with no direction or no points, because no screen draws it.
 - **Each thing that has a place becomes an object,** a row of `house_object` that represents its entity, device or scanner. A piece of furniture that showed an entity becomes one object with both.
-- **The shape of a marker becomes the type of its object,** such as `bar` or `hexagon`. Where a light has a type in the 3D house too, that type stays, and the report names the other one. The color of a marker becomes the first color of the object in the same way.
-- **A marker that ran round a room becomes a strip.** Its points follow the walls of the room, at the distance that the marker had.
+- **The shape of a marker becomes the type of its object,** such as `bar` or `hexagon`. Where a light has a type in the 3D house too, that type stays, and the upgrade's list names the other one. The color of a marker becomes the first color of the object in the same way.
+- **A marker that ran around a room becomes a strip.** Its points follow the walls of the room, at the distance that the marker had.
 - **A size that nobody gave** stays empty, such as the height of a piece from a room scan. The upgrade does not store the usual size that the pre-engine version used there.
-- **An imported furniture library** gets its rows from its `catalog.json`. The engine converts the models into glTF files after the upgrade, in the background, and the ones that the house shows come first. Until then, a piece shows as a box of its size. A piece that names a model by its number in the list finds the model there. A piece whose model is missing shows as a box, and the report names it.
+- **An imported furniture library** gets its rows from its `catalog.json`. The engine converts the models into glTF files after the upgrade, in the background, and the ones that the house shows come first. Until then, a piece shows as a box of its size. A piece that names a model by its number in the list finds the model there. A piece whose model is missing shows as a box, and the upgrade's list names it.
 - **A piece with the size of its model** gets no size of its own.
 - **A shared piece of furniture** keeps the id of its share. The bridge's own store gets the owner token and a share that waits.
 - **What a person set up for lights** moves from the stores of the integration into the database: the lights of each room, the light groups, the WLED lights with their saved states, and the marks of the sensors. A group of WLED lights from the pre-engine version becomes a light group like any other. Its lights keep their own colors, and it does not follow the day until a person chooses that. The bridge keeps only the state of what is running. The upgrade omits and lists a group that names an entity that is not a light or a switch. A WLED light keeps its hardware address as its key. In the pre-engine version, each group has its own brightness and color values for the day. The upgrade creates one curve for each different set of values, and the groups with equal values share that curve. A group that kept every default uses the standard curve, which is the row with no name.
 
 ### 7.7.1 The viewer
 
-- **A theme that was off** becomes the theme `plain`, which draws the colors of the rooms alone. The report names the old theme, so a person can choose it again.
+- **A theme that was off** becomes the theme `plain`, which draws only the colors of the rooms. The upgrade's list names the old theme, so a person can choose it again.
 - **What a person saved for the flat map** becomes a row of `viewer_style`. When it also has a view, that view becomes a row of `viewer_view` with the same name, and the style references it. When a saved style does not say one of the choices, it takes that choice from the style of the house. The gap and the shift between the floors are in pixels in the old store, and the upgrade computes them in meters.
 - **The saved views of the 3D house** are in the storage of each browser, where the engine cannot read them. When a browser opens the new version for the first time, the client sends its views once, and each one becomes a row of `viewer_view`. The browser keeps the choice of its home view.
-- **The style of the house** comes from the choices for the flat map, the Overview and the 3D house, which the old version kept separately. Where two of them differ, the choice for the flat map counts, and the report names the other one.
+- **The style of the house** comes from the choices for the flat map, the Overview and the 3D house, which the old version kept separately. Where two of them differ, the choice for the flat map counts, and the upgrade's list names the other one.
 - **The view of the house** comes from the floor, the gap and the shift that a person saved for the Overview. It fits the house into the picture.
 
 ## 7.8 Calibration
@@ -181,19 +180,19 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 ### 7.8.1 Vacuums
 
-The pre-engine version keeps one store for each vacuum, and its clean records in a separate store.
+The pre-engine version keeps one store for each vacuum, and its records of cleans in a separate store.
 
-- **The link of a map to a floorplan** becomes a map with a placement. Its six numbers become a place and a rotation. The method of the line-up is `fit` where the store says that the engine did it, and `user` otherwise. When they also contain a different scale or a shear, the report records that, and the screen asks for a new line-up.
+- **The link of a map to a floorplan** becomes a map with a placement. Its six numbers become a place and a rotation. The method of the line-up is `fit` where the store says that the engine did it, and `user` otherwise. When they also contain a different scale or a shear, the upgrade's list says so, and the screen asks for a new line-up.
 - **A place of an outing** is a place in the house in the old store. The upgrade computes its place on the vacuum's map from the line-up that gave it. When the store does not say which line-up that was, the outing keeps its times and has no places, because a guess could be wrong and nothing would show the error.
 - **A direction in a vacuum's own axes** becomes one on its map.
 - **A room location run and a clean** each become an outing. The stops of a run become standstills of the type `target`. When the store does not say how many targets the run planned, its two counts of targets stay NULL.
-- **The room of a segment** gets no row, because the store does not say whether a person confirmed it. The engine computes it from the placement at each read. The screen shows the pairs, and a person can correct each one.
-- **A preset names rooms by their names.** Each name finds its room, and the report lists a name that finds none, with the preset.
+- **The room of a segment** gets no row, because the store does not say whether a person confirmed it. The engine computes it from the placement during each read. The screen shows the pairs, and a person can correct each one.
+- **A preset names rooms by their names.** Each name finds its room, and the upgrade's list names one that finds none, with the preset.
 - **A rename or a delete of a room did not reach these stores.** So each name in them can be out of date, and the upgrade treats none as proof.
 - **The switch for the room offsets** existed for each vacuum, and the offsets were on when any switch was on. The switch becomes a single configuration key for the home. That key is on when at least one switch was on.
 - **The upgrade omits a candidate for a calibration point that waited for a person.** The vacuum gives it again when it next stands there.
 - **The upgrade omits the furniture shapes.** The engine computes them again after two outings.
-- The address goes into the row of the vacuum. The bridge's own store gets the user and the password, under the new `id`.
+- The address goes into the row of the vacuum. The bridge's own store gets the user name and the password, under the new `id`.
 
 ## 7.9 History
 
@@ -201,7 +200,7 @@ The pre-engine version keeps one store for each vacuum, and its clean records in
 - **The last room of a device,** which the old store holds in addition to the log, becomes the end of its newest span. When the log has no span in that room, the upgrade creates one with the same start and end, and it does not count as an arrival. The last place goes into `positioning_device_location`.
 - **Each capture** becomes a file of its own. The transaction of the upgrade does not cover these files, so an upgrade that starts again replaces each one.
 - A record of the past can name a room that no longer exists. 7.5.1 says what the upgrade creates for it.
-- **The upgrade keeps the whole report of a guest's stay.** The pre-engine version kept totals and counts, and not each period in a room. So `guest_stay_pre_engine_total` and `guest_stay_pre_engine_total_room` hold the first arrival, the last departure, the two counts and the time in each room. The summary of the stay adds them to the new rows, even for a stay that is running at the upgrade. When the guest was in a room that is off limits, that becomes a row of half a minute. The summary does not add its time, because the total of that room has it already. When the home no longer has that room, the upgrade creates a retired room, so the summary still has its name.
+- **The upgrade keeps the whole summary of a guest's stay.** The pre-engine version kept totals and counts, and not each period in a room. So `guest_stay_pre_engine_total` and `guest_stay_pre_engine_total_room` hold the first arrival, the last departure, the two counts and the time in each room. The summary of the stay adds them to the new rows, even for a stay that runs during the upgrade. When the guest was in a room that is off limits, that becomes a row of half a minute. The summary does not add its time, because the total of that room already has it. When the home no longer has that room, the upgrade creates a retired room, so the summary still has its name.
 
 ## 7.10 The ids in Home Assistant
 
@@ -209,7 +208,7 @@ The pre-engine version keeps one store for each vacuum, and its clean records in
 
 | What the automation holds | What the upgrade does to it |
 |---|---|
-| An entity id, such as the one of a tracker | Nothing. The entity keeps it |
+| An entity id, such as the id of a tracker | Nothing. The entity keeps it |
 | The id that Home Assistant itself gave an entity or a device, as its editor writes it | Nothing. The entity and the device keep their entries in the registries |
 | A label, the name of a room or a state | Nothing |
 | The key of a device in an event: 'device_key' of `padspan_device_arrived` and `padspan_device_departed`, 'object_key' of `padspan_room_change` and `padspan_nfc_identify_result` | It becomes the `id` of the device, by the steps of 7.10.3 |
@@ -232,7 +231,7 @@ A stop between two of these steps does no harm, because each step can run again.
 
 **An old key works until somebody replaces it.** While a device has a row in `upgrade_device_key`, the bridge sends the old key in the events, the tag and the attribute, and an action accepts it. So each automation runs after the upgrade as before.
 
-1. **The screen looks for the old keys.** An administrator opens it, and the client asks Home Assistant for the content of each automation, each script and each dashboard, by the commands that Home Assistant's own editors use. An old key is long and has a form of its own, so the search compares the whole key.
+1. **The screen looks for the old keys.** An administrator opens it, and the client asks Home Assistant for the content of each automation, each script and each dashboard, with the commands that Home Assistant's own editors use. An old key is long and has a form of its own, so the search compares the whole key.
 2. **The screen lists each reference,** with the automation, the position in it, and the text before and after the change. The new text has the `id` instead of the key, and nothing else changes.
 3. **The person agrees for one device or for all.** The client first keeps the old content. Then it saves the new one through the editor's own command, and Home Assistant loads that automation again. When each save succeeded, the engine deletes the rows of the device in one transaction, and the bridge sends the `id` from then on. When one save fails, the client saves the old content back, and nothing changed.
 4. **Home Assistant cannot save every automation.** An automation in a YAML package, an automation with no `id`, and a dashboard in the YAML mode have no command for it. The screen shows its text with the changes to copy. The device keeps its old key until the person says that they changed it.
@@ -244,7 +243,7 @@ An undo gives the old content back and creates the rows again.
 
 A person restores the backup of Home Assistant from before the upgrade. That restores the code, the store files and the registry of the entities together.
 
-The store files are also still on the disk. But the entities have their new unique ids in the registry by then. So if a person installs the pre-engine version again with no restore, it creates a second entity next to each existing entity.
+The store files are also still on the disk. But the entities have their new unique ids in the registry by then. So if a person installs the pre-engine version again without a restore, it creates a second entity next to each existing entity.
 
 ## 7.12 The import from PadSpan Bright
 

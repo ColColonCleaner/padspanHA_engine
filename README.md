@@ -9,7 +9,7 @@ PadSpan HA shows a home on its floor plan in Home Assistant, and it says which r
 - **The bridge:** a thin Home Assistant integration. It starts the engine, feeds it, and acts on Home Assistant for it.
 - **The client:** the screens, in TypeScript and Svelte 5. Each screen takes a stream of changes and updates in place.
 
-## Where to read
+## Where to start
 
 - [CONVERSION_PLAN.md](./CONVERSION_PLAN.md) gives the parts of the rebuild, their order, and the state of the work.
 - [docs/01_ARCHITECTURE.md](./docs/01_ARCHITECTURE.md) is the first of twelve design documents, and it lists the others. They describe the target.
@@ -29,7 +29,7 @@ PadSpan HA shows a home on its floor plan in Home Assistant, and it says which r
 
 ## Run the tests
 
-The tests need Python 3.12 or newer, and no Home Assistant.
+The tests need Python 3.12 or newer, and they do not need Home Assistant.
 
 ```bash
 python -m pip install -r requirements_test.txt

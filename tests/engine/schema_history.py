@@ -1,11 +1,11 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""The configuration changes, as part 1 of storage/schema.sql describes it, for the tests of the schema.
+"""The configuration changes, as part 1 of storage/schema.sql describes them, for the tests of the schema.
 
-`record` creates the TEMP triggers. `act` opens one act, and `write` opens a write that is no act. For each row that an act
+`record` creates the TEMP triggers. `act` opens one act, and `write` opens a write that is not an act. For each row that an act
 creates, updates or deletes, the triggers create one row of `configuration_change`, with one row of `configuration_change_value` for each
-column. After each update of an act or of a write, a trigger sets who updated the row last and when. `undo` undoes acts.
+column. After each update in an act or in a write, a trigger sets who last updated the row and when. `undo` undoes acts.
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from contextlib import contextmanager
 
 from schema_db import SCHEMA
 
-# Who updated a row last, and when. The act says both, so no change of the two is in the history.
+# Who last updated a row, and when. The act says both, so no change to the two is in the history.
 LAST_UPDATE = ("updated_ms", "updated_by")
 OTHER_ROW_IS_THERE = {"SQLITE_CONSTRAINT_UNIQUE", "SQLITE_CONSTRAINT_PRIMARYKEY", "SQLITE_CONSTRAINT_ROWID"}
 
@@ -33,7 +33,7 @@ def lists() -> dict[str, list[str]]:
 
 
 def columns_of(db: sqlite3.Connection, table: str) -> tuple[list[str], list[str]]:
-    """The stored columns of a table, and the ones of its key in their order."""
+    """The stored columns of a table, and the columns of its key in their order."""
     info = [row for row in db.execute(f"PRAGMA table_xinfo({table})") if row[6] == 0]
     return [row[1] for row in info], [row[1] for row in sorted((r for r in info if r[5]), key=lambda r: r[5])]
 
@@ -44,7 +44,7 @@ def recorded_columns_of(db: sqlite3.Connection, table: str) -> list[str]:
 
 
 def foreign_keys_of(db: sqlite3.Connection, table: str) -> list[tuple[str, list[str], list[str], str]]:
-    """Each foreign key of a table: the parent, the columns here, the columns there, and what it does at a delete."""
+    """Each foreign key of a table: the parent, the columns here, the columns there, and what it does on a delete."""
     found: dict[int, tuple[str, list[str], list[str], str]] = {}
     for number, _seq, parent, here, there, _on_update, on_delete, _match in db.execute(f"PRAGMA foreign_key_list({table})"):
         foreign_key = found.setdefault(number, (parent, [], [], on_delete))
@@ -54,7 +54,7 @@ def foreign_keys_of(db: sqlite3.Connection, table: str) -> list[tuple[str, list[
 
 
 def record(db: sqlite3.Connection) -> None:
-    """Create the triggers. A table that needs an act refuses a change with none, and one of the second list is silent then."""
+    """Create the triggers. A table that needs an act refuses a change without one, and a table in the second list is silent then."""
     db.execute("CREATE TEMP TABLE open_write (author_id INTEGER NOT NULL, now_ms INTEGER NOT NULL, configuration_act_id INTEGER)")
     named = lists()
     for table in [table for tables in named.values() for table in tables]:
@@ -78,11 +78,11 @@ def record(db: sqlite3.Connection) -> None:
             if table in named["needs an act"]:
                 db.execute(f"CREATE TEMP TRIGGER config_{table}_{change_type}_needs_act BEFORE {event} ON main.{table}"
                            " WHEN NOT EXISTS (SELECT 1 FROM open_write WHERE configuration_act_id IS NOT NULL) BEGIN"
-                           " SELECT RAISE(ABORT, 'a change of the configuration needs an act'); END")
+                           " SELECT RAISE(ABORT, 'a change to the configuration needs an act'); END")
 
 
 def _stamp(db: sqlite3.Connection, table: str) -> None:
-    """The trigger that sets who updated a row last and when. An update outside an act and a write is an error."""
+    """The trigger that sets who last updated a row and when. An update outside an act or a write is an error."""
     columns, key = columns_of(db, table)
     if not set(LAST_UPDATE) <= set(columns):
         return
@@ -108,7 +108,7 @@ def _transaction(db: sqlite3.Connection):
 
 @contextmanager
 def write(db: sqlite3.Connection, *, author: int, now: int):
-    """A write that is no act, such as one of the engine's own."""
+    """A write that is not an act, such as one of the engine's own."""
     with _transaction(db):
         db.execute("INSERT INTO open_write VALUES (?, ?, NULL)", (author, now))
         yield
@@ -125,7 +125,7 @@ def act(db: sqlite3.Connection, word: str, *, first: int | None = None, undoes: 
 
 
 def undo(db: sqlite3.Connection, acts: list[int], *, author: int = 1, now: int = 1) -> list[tuple[str, str, str]]:
-    """Undo these acts in one new act, the newest change first. Give each row that is not as before, and why."""
+    """Undo these acts in one new act, the newest change first. Give each row that is not as it was before, and why."""
     differs: list[tuple[str, str, str]] = []
     marks = ", ".join("?" * len(acts))
     changes = db.execute(f"SELECT id, table_name, row_key, change_type FROM configuration_change WHERE configuration_act_id IN ({marks}) ORDER BY id DESC", acts).fetchall()
@@ -147,7 +147,7 @@ def undo_to(db: sqlite3.Connection, number: int) -> list[tuple[str, str, str]]:
 
 
 def _undo_change(db: sqlite3.Connection, table: str, row_key: str, change_type: str, values: list[tuple]) -> str | None:
-    """Undo one change. Give the reason where the row is not as before."""
+    """Undo one change. Give the reason where the row is not as it was before."""
     columns, key = columns_of(db, table)
     names, before, after = [v[0] for v in values], [v[1] for v in values], [v[2] for v in values]
     where = " AND ".join(f"{c} IS json_extract(?1, '$[{i}]')" for i, c in enumerate(key))

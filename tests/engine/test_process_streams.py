@@ -1,7 +1,7 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""The engine's process serves commands and the streams of a topic as frames, on made-up commands and topics
+"""The engine's process serves commands and the streams of a topic as frames, with made-up commands and topics
 (process.py, streams.py, command_registry.py)."""
 from __future__ import annotations
 
@@ -99,7 +99,7 @@ def test_a_subscribe_gets_the_snapshot_and_each_window_with_a_change_gets_one_de
         # A client that comes back with its last seq gets the delta that it missed.
         loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="tags", since_seq=1, epoch=epoch), stream=7)
         assert (await loop.until(lambda: len(loop.sent(7)) == 5 and loop.sent(7)))[4] == delta
-        # A client of another engine start takes a new snapshot.
+        # A client from another engine start takes a new snapshot.
         loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="tags", since_seq=1, epoch=epoch - 1), stream=7)
         other = (await loop.until(lambda: len(loop.sent(7)) == 6 and loop.sent(7)))[5]
         assert (other[0], other[3]["reason"]) == ("RESYNC", "epoch")
@@ -153,7 +153,7 @@ def test_a_subscribe_that_the_engine_cannot_serve_gets_a_resync_with_its_reason(
         loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="secrets"), stream=2)
         loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="tags", client_class="phone"), stream=3)
         loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="tags", role="guest"), stream=4)
-        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="tags"), stream=0)                # the number of no stream
+        loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="tags"), stream=0)                # the number that means no stream
         loop.pieces.put(frames.encode(Frame(Kind.SUBSCRIBE, 5, 0, b"{not json")))
         loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="broken"), stream=6)
         loop.put(Kind.SUBSCRIBE, messages.Subscribe(topic="tags"), stream=7)
@@ -188,7 +188,7 @@ def test_a_topic_that_fails_in_a_window_costs_no_other_stream_its_delta() -> Non
         await loop.until(lambda: loop.process.counts["stream_faults"] >= 1)
         tags["1"] = {"room": "Hall"}
         assert (await loop.until(lambda: len(loop.sent(2)) == 2 and loop.sent(2)))[1][3]["upserts"] == tags
-        # The stream of the topic that failed is open still, with the state that its clients hold.
+        # The stream of the topic that failed is still open, with the state that its clients hold.
         assert len(loop.sent(1)) == 1 and sorted(loop.process.streams) == [1, 2]
 
     _run(lambda: Loop({"tags": lambda _role, _params: tags, "sometimes": sometimes}), steps)
@@ -205,7 +205,7 @@ def test_a_command_runs_as_a_task_and_each_way_to_end_it_gives_its_reply() -> No
         return {"twice": 2 * field_of(data, "number", int)}
 
     async def refuse(data):
-        raise CommandError("not_found", f"{data['room']} is no room.", translation_key="room_not_found",
+        raise CommandError("not_found", f"{data['room']} is not a room.", translation_key="room_not_found",
                            translation_placeholders={"room": data["room"]})
 
     async def fail(_data):
@@ -229,10 +229,10 @@ def test_a_command_runs_as_a_task_and_each_way_to_end_it_gives_its_reply() -> No
         ask("fail", 5)
         ask("no_json", 6)
         replies = await loop.until(lambda: len(loop.replies()) == 5 and loop.replies())
-        assert 1 not in replies, "a command that waits held no other command"
+        assert 1 not in replies, "a command that waits held up no other command"
         assert replies[2] == messages.Reply(ok=True, result={"twice": 42})
         assert (replies[3].ok, replies[3].code) == (False, "invalid_format") and "number" in replies[3].error
-        assert replies[4] == messages.Reply(ok=False, error="Attic is no room.", code="not_found", translation_key="room_not_found",
+        assert replies[4] == messages.Reply(ok=False, error="Attic is not a room.", code="not_found", translation_key="room_not_found",
                                             translation_placeholders={"room": "Attic"})
         assert (replies[5].ok, replies[5].code, replies[5].error) == (False, "failed", "RuntimeError: a fault")
         assert (replies[6].ok, replies[6].code) == (False, "failed")

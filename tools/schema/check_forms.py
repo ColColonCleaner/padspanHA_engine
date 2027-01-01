@@ -52,7 +52,7 @@ BRITISH = re.compile(r"(?<![a-z])(?:[a-z]*(?:colour|favour|behaviour|neighbour|h
                      r"travell(?:ed|er|ing)|cancell(?:ed|ing)|labell(?:ed|ing)|modell(?:ed|ing)|programmes?|learnt)(?![a-z])", re.I)
 # What the rule of a column with one of these endings holds.
 RULED_ENDINGS = {"_count": "CHECK", "_fraction": "BETWEEN 0", "_color": "GLOB '#"}
-# Who created a row and when, and who updated it last.
+# Who created a row and when, and who last updated it.
 WHO_AND_WHEN = ("created_ms", "created_by", "updated_ms", "updated_by")
 HEAD_NAMES_THEM = "Four columns say it in each table"
 TABLES = "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
@@ -78,7 +78,7 @@ def _who_and_when_findings(db: sqlite3.Connection, text: str, tables: list[str])
 
 
 def _column_findings(db: sqlite3.Connection, table: str, above: str, body: str, said_by_head: tuple[str, ...]) -> list[str]:
-    """The findings in the columns of one table, from its comment and from the text between its brackets."""
+    """The findings in the columns of one table, from its comment and from the text between its parentheses."""
     together = _null_together(body)
     says_null: set[str] = set()                 # the columns whose comment or group says what NULL means
     silent: list[str] = []                      # the columns that can hold NULL and do not say it themselves
@@ -127,7 +127,7 @@ def _column_findings(db: sqlite3.Connection, table: str, above: str, body: str, 
                 if need not in rule:
                     found.append(f"no rule for {ending}: {table}.{name}")
         if name.endswith("_ms") and kind != "INTEGER":
-            found.append(f"a time that is no INTEGER: {table}.{name}")
+            found.append(f"a time that is not an INTEGER: {table}.{name}")
         if name.endswith("_by") and references.get(name) != "author":
             found.append(f"a name that ends in _by and references no author: {table}.{name}")
         if name.endswith("_number") and name not in references and not re.search(rf"{name} (>= 1\b|BETWEEN 1 AND)", rest):
@@ -137,9 +137,9 @@ def _column_findings(db: sqlite3.Connection, table: str, above: str, body: str, 
         if generated and len(re.findall(rf"\b{name}\b", code)) < 2:
             found.append(f"a computed column that no key, index or check needs: {table}.{name}")
         if "percent" in name:
-            found.append(f"a percentage in place of a fraction: {table}.{name}")
+            found.append(f"a percentage instead of a fraction: {table}.{name}")
         if name.endswith(("_m", "_db", "_dbm", "_fraction")) and kind != "REAL" and name != "transmit_power_dbm":
-            found.append(f"a unit that is no REAL: {table}.{name}")
+            found.append(f"a unit that is not a REAL: {table}.{name}")
         if name.endswith("_id") and kind == "INTEGER" and name not in references and "not a foreign key" not in said:
             found.append(f"a number that references a row with no foreign key: {table}.{name}")
         if kind == "TEXT" and name.endswith("_type") and not generated and name not in references and not any(word in rest for word in ("IN (", "_form", "_limit")):
@@ -158,7 +158,7 @@ def _column_findings(db: sqlite3.Connection, table: str, above: str, body: str, 
 
 
 def findings(text: str) -> list[str]:
-    """Each place where the script leaves a form, in the order of the alphabet."""
+    """Each place where the script breaks a form, in alphabetical order."""
     db = sqlite3.connect(":memory:")
     db.execute("PRAGMA foreign_keys = ON")
     db.executescript(text)

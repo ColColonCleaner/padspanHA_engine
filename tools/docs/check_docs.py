@@ -11,7 +11,7 @@ A design document is a file `NN_TITLE.md` in `docs/`. The tool prints one line
 for each finding, and it exits with 1 when it has one. The rules are:
 
     the one header of level 1 has the document's number, such as `# 3. The engine`
-    each other header has a number that starts with the document's number and has one part for each level, such as
+    every other header has a number that starts with the document's number and has one part for each level, such as
     `### 3.28.11 The title` at level 3, and the numbers count up from 1 with no gap
     a link to a file names a file that exists, by a path from the linking file
     a link to a header gives the header's text with `%20` for each space, and the header exists
@@ -23,7 +23,7 @@ for each finding, and it exits with 1 when it has one. The rules are:
     no document, and no comment in the database's script, uses a phrase that makes a reader stop, such as `each other row`
     for `every other row`. HARD_PHRASES holds each one with its plain form
 
-A fenced block and inline code are no text of the document, so the other rules
+A fenced block and inline code are not text of the document, so the other rules
 skip them.
 """
 from __future__ import annotations
@@ -42,7 +42,7 @@ LINK = re.compile(r"\[([^\]]*)\]\(([^)\s]+)\)")
 SCHEMA = Path("custom_components", "padspan_ha", "engine", "storage", "schema.sql")
 # The script for the file of one capture. The documents name its tables like those of the database.
 CAPTURE = SCHEMA.with_name("capture.sql")
-# A phrase that a new reader first understands in a wrong sense, and its plain form.
+# A phrase that a new reader first understands in the wrong sense, and its plain form.
 HARD_PHRASES = (
     (re.compile(r"\beach other (?!(?:and|as|at|by|for|from|in|on|or|to|up|when|with)\b)[a-z]+", re.I), "every other"),
     (re.compile(r"(?<!at )(?<!only )(?<!same )\bone time\b(?! (?:for|on|in|of)\b)", re.I), "once"),
@@ -50,6 +50,15 @@ HARD_PHRASES = (
     (re.compile(r"\bwith no word\b", re.I), "silently"),
     (re.compile(r"\bname of then\b", re.I), "the name that it had"),
     (re.compile(r"\b(?:(?:an?|another|its|own|same|saved|the) looks?|views and looks)\b", re.I), "style"),
+    # `In` means inside. An event or a period takes another preposition.
+    (re.compile(r"\bin (?:an?|the|this|that|each|every|one|its|no)(?: [a-z]+)? (?:clean|outing|standstill|restart|upgrade|merge|restore)s?\b(?! (?:guide|page|table|row|list|code))", re.I), "during"),
+    (re.compile(r"\bat (?:an?|the|each|every) (?:read|merge|save|solve|fit|restart|upgrade)\b(?!')", re.I), "during"),
+    (re.compile(r"\b(?:period|time|span) in which\b", re.I), "when"),
+    (re.compile(r"\btwo times (?:at most|or more|each|every|an?)\b", re.I), "twice"),
+    (re.compile(r"\beach \d+ ?(?:ms|s|minutes?|seconds?|hours?|days?|weeks?|months?)\b", re.I), "every"),
+    (re.compile(r"(?<!is )(?<!are )(?<!was )\bno person\b", re.I), "nobody"),
+    (re.compile(r"\bthe ones? of\b", re.I), "that of"),
+    (re.compile(r"\bother way round\b|\b(?:ring|line|lines|sphere|area|wall|walls|way) round (?:an?|the|one)\b", re.I), "around"),
     # A word of an earlier version, and the name that Home Assistant's documentation gives the same thing.
     (re.compile(r"\breceivers?\b", re.I), "scanner"),
     (re.compile(r"\brobovacs?\b", re.I), "vacuum"),
@@ -95,12 +104,12 @@ def _number_findings(name: str, own: int, text: str) -> list[str]:
             counts = [own]
             wanted = f"{own}"
             if level != 1:
-                found.append(f"{name}:{line}: the first header has the level 1")
+                found.append(f"{name}:{line}: the first header has level 1")
         elif level == 1:
             found.append(f"{name}:{line}: a document has one header of level 1")
             continue
         elif level > len(counts) + 1:
-            found.append(f"{name}:{line}: a header of level {level} stands below one of level {len(counts)}")
+            found.append(f"{name}:{line}: a header of level {level} is below one of level {len(counts)}")
             continue
         else:
             counts = counts[:level]
@@ -141,7 +150,7 @@ def _link_findings(root: Path, path: Path, texts: dict[Path, str]) -> list[str]:
 
 
 def schema_names(script: str) -> tuple[dict[str, set[str]], set[str]]:
-    """The columns of each table and view, and each other name and listed value of the script."""
+    """The columns of each table and view, and every other name and listed value of the script."""
     database = sqlite3.connect(":memory:")
     database.executescript(script)
     objects = database.execute("SELECT name, type FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").fetchall()
@@ -152,7 +161,7 @@ def schema_names(script: str) -> tuple[dict[str, set[str]], set[str]]:
 
 
 def _name_findings(name: str, text: str, tables: dict[str, set[str]], others: set[str]) -> list[str]:
-    """The names in inline code that read as one of the database and are none."""
+    """The names in inline code that read as names in the database and are not."""
     first = {table.split("_")[0] for table in tables}
     found: list[str] = []
     raw = text.split("\n")
@@ -231,7 +240,7 @@ def _wording_findings(name: str, lines: list[tuple[int, str]]) -> list[str]:
 
 
 def findings(root: Path) -> list[str]:
-    """Each place where a document leaves a rule, in the order of the files."""
+    """Each place where a document breaks a rule, in the order of the files."""
     root = root.resolve()
     documents = sorted((root / "docs").glob("*.md"))
     texts = {path: path.read_text(encoding="utf-8") for path in [*documents, *(root / name for name in ("CONVERSION_PLAN.md", "README.md"))]

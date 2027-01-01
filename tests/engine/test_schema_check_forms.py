@@ -1,7 +1,7 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""tools/schema/check_forms.py finds each form that a database script leaves, on small made-up scripts."""
+"""tools/schema/check_forms.py finds each form that a database script breaks, in small made-up scripts."""
 from __future__ import annotations
 
 import importlib.util
@@ -50,7 +50,7 @@ WHO = ("-- Four columns say it in each table: `created_ms`. These tables do not 
     pytest.param(_with("-- ---- the place. NULL: none.\n    -- The x.\n    x_m REAL,\n    -- The y.\n    y_m REAL,"), id="the group's heading says it"),
     pytest.param(_with("-- The room.\n    room TEXT,").replace("says when.", "says when. NULL in a column: not known."), id="the table's comment says it"),
     pytest.param(_with("-- Whose. It is not a foreign key: another system owns it.\n    person_id INTEGER NOT NULL,"), id="a number with a reason for no foreign key"),
-    pytest.param(_with("-- The manufacturer. NULL: not known.\n    make TEXT,"), id="the make of a device is no old word"),
+    pytest.param(_with("-- The manufacturer. NULL: not known.\n    make TEXT,"), id="the make of a device is not an old word"),
     pytest.param(_with("-- The part.\n    part_number INTEGER NOT NULL CHECK (part_number BETWEEN 1 AND 9),"), id="a number that counts from 1"),
     pytest.param(_with("-- The type in capitals.\n    capitals TEXT GENERATED ALWAYS AS (upper(tag_type)) VIRTUAL,")
                  + "-- By the capitals.\nCREATE INDEX tag_by_capitals ON tag (capitals);\n", id="a computed column with an index"),
@@ -70,10 +70,10 @@ def test_a_script_that_keeps_each_form_has_no_finding(script) -> None:
     (_with("-- The room. NULL: none.\n    room TEXT NOT NULL,"), "a meaning for NULL in a column that never holds it: tag.room"),
     (_with("-- How often.\n    heard_count INTEGER NOT NULL,"), "no rule for _count: tag.heard_count"),
     (_with("-- How full.\n    charge_fraction REAL NOT NULL,"), "no rule for _fraction: tag.charge_fraction"),
-    (_with("-- How full.\n    charge_fraction INTEGER NOT NULL CHECK (charge_fraction BETWEEN 0 AND 1),"), "a unit that is no REAL: tag.charge_fraction"),
-    (_with("-- How full.\n    charge_percent REAL NOT NULL CHECK (charge_percent BETWEEN 0 AND 100),"), "a percentage in place of a fraction: tag.charge_percent"),
-    (_with("-- When.\n    lost_ms TEXT NOT NULL,"), "a time that is no INTEGER: tag.lost_ms"),
-    (_with("-- How far.\n    distance_m INTEGER NOT NULL,"), "a unit that is no REAL: tag.distance_m"),
+    (_with("-- How full.\n    charge_fraction INTEGER NOT NULL CHECK (charge_fraction BETWEEN 0 AND 1),"), "a unit that is not a REAL: tag.charge_fraction"),
+    (_with("-- How full.\n    charge_percent REAL NOT NULL CHECK (charge_percent BETWEEN 0 AND 100),"), "a percentage instead of a fraction: tag.charge_percent"),
+    (_with("-- When.\n    lost_ms TEXT NOT NULL,"), "a time that is not an INTEGER: tag.lost_ms"),
+    (_with("-- How far.\n    distance_m INTEGER NOT NULL,"), "a unit that is not a REAL: tag.distance_m"),
     (_with("-- Whose.\n    person_id INTEGER NOT NULL,"), "a number that references a row with no foreign key: tag.person_id"),
     (_with("-- How.\n    found_by TEXT NOT NULL,"), "a name that ends in _by and references no author: tag.found_by"),
     (_with("-- The part, from 0.\n    part_number INTEGER NOT NULL CHECK (part_number >= 0),"), "a number that does not count from 1: tag.part_number"),

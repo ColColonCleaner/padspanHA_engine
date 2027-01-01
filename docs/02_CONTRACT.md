@@ -14,7 +14,7 @@ Each message is a plain `dataclass` in `contract/messages.py`. That file imports
 - A missing field gets its default value.
 - When a field with no default is missing, the payload is not a valid message. The reader counts it. If the frame has a reply, the reply gives the reason.
 
-So an older reader can still read a message that has a new field with a default. `CONTRACT_VERSION` increases when an older reader cannot read the changed message. This happens when a field is removed or gets another meaning.
+So an older reader can still read a message that has a new field with a default. `CONTRACT_VERSION` increases when an older reader cannot read the changed message. This happens when a field is removed or gets a different meaning.
 
 ### 2.1.3 The payload is JSON
 
@@ -65,7 +65,7 @@ A length above the limit or below the header's size means that the reader lost i
 
 1. The engine sends `HELLO` with its contract version, its epoch and its process id. The epoch is a number that is higher at each start.
 2. The bridge sends `INIT`: the config folder, the data folder, its contract version, and Home Assistant's time zone, unit system, language and location.
-3. The engine sends `HEARTBEAT` each second.
+3. The engine sends `HEARTBEAT` every second.
 4. The bridge sends `SHUTDOWN`, or it closes the pipe. The engine stops in both cases, so no engine outlives its parent.
 
 The engine's stdout carries only frames. The engine points `sys.stdout` at stderr at its start, so a stray `print` cannot break a frame.
@@ -91,7 +91,7 @@ A screen gets its live data through a stream, and never by polling.
 ### 2.5.1 A topic, a class and a role
 
 - **A topic** is one kind of live data, such as the devices. Its state is a set of entities, and each entity is an object with its id as the key. A topic can take parameters, and each set of parameter values gives a stream of its own.
-- **The class** is `desktop` or `wall`. A desktop screen gets at most one change each 250ms, and a wall screen one each 1000ms.
+- **The class** is `desktop` or `wall`. A desktop screen gets at most one change every 250ms, and a wall screen one every 1000ms.
 - **The role** is `administrator` or `member`. The bridge takes the role from the Home Assistant user, and never from what the client sends.
 
 A stream holds no data that is only for one user. A signed link to an image is for one user, so a client asks for it with a command.
@@ -110,7 +110,7 @@ Two values are the same only when their JSON forms are the same. So `0` and `fal
 
 ### 2.5.3 The windows
 
-A window is the shortest time between two deltas of a stream: 250ms for a desktop screen, and 1000ms for a wall screen. The engine puts all changes of one window into one delta. When nothing changed in a window, the engine sends nothing. When a value changes and returns to its earlier value in the same window, the delta does not hold it.
+A window is the shortest time between two deltas of a stream: 250ms for a desktop screen, and 1000ms for a wall screen. The engine puts all changes of one window into one delta. When nothing changed during a window, the engine sends nothing. When a value changes and returns to its earlier value during the same window, the delta does not hold it.
 
 ### 2.5.4 A client that reconnects
 
@@ -137,7 +137,7 @@ An `UNSUBSCRIBE` ends the stream, and the engine then does no more work for it. 
 
 Home Assistant closes a connection when 4096 messages wait to be sent, or when more than 1024 wait for 10s. So the bridge must never let a queue build up for a slow client:
 
-1. The client sends the latest `seq` of each stream once each second, with the command `padspan_ha/ack`.
+1. The client sends the latest `seq` of each stream once a second, with the command `padspan_ha/ack`.
 2. The bridge counts the messages of each stream that the client did not confirm. The limit is three seconds of messages: 12 for a desktop stream and 3 for a wall stream. All streams of one connection together have at most 99 such messages.
 3. At a limit, the bridge stops the stream for that client and sends a `resync`. The client then takes a new snapshot.
 4. A client that falls behind again within 30s waits 2s for its next snapshot. The wait doubles each time that this happens again, up to 60s. After that the bridge ends the stream and logs one line.
@@ -187,7 +187,7 @@ Some events in Home Assistant change data that the engine owns, such as a new na
 
 ## 2.7 Requests to the bridge
 
-The engine decides, and the bridge acts. When an engine rule needs an action in Home Assistant, the engine sends a `REQUEST` with a number, and it waits for the `RESULT` with that number. When no result arrives in 10s, the engine treats the action as not done, and the rule continues.
+The engine decides, and the bridge acts. When an engine rule needs an action in Home Assistant, the engine sends a `REQUEST` with a number, and it waits for the `RESULT` with that number. When no result arrives within 10s, the engine treats the action as not done, and the rule continues.
 
 `BRIDGE_REQUESTS` lists every action that the engine may request. The engine cannot send any other request, and the bridge checks the name and the data again. The list is empty until an engine part needs its first action.
 

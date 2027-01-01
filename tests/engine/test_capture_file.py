@@ -1,7 +1,7 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""The file of one capture: what each rule of its script refuses, and that it needs nothing of the house (storage/capture.sql)."""
+"""The file of one capture: what each rule of its script refuses, and that it needs nothing from the house (storage/capture.sql)."""
 from __future__ import annotations
 
 import re
@@ -37,7 +37,7 @@ CASES = [
 
 @pytest.fixture
 def capture():
-    """A capture of device 7 in room 3, which scanner 9 heard. The numbers are the ones of a house that is not in the file."""
+    """A capture of device 7 in room 3, which scanner 9 heard. The numbers are those of a house that is not in the file."""
     db = sqlite3.connect(":memory:", isolation_level=None)
     db.execute("PRAGMA foreign_keys = ON")
     db.executescript(CAPTURE.read_text(encoding="utf-8"))

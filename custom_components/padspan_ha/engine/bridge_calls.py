@@ -12,7 +12,7 @@ asks for it:
 The request waits in `outbox` until the engine's process sends it as a REQUEST
 frame with its number. The bridge's RESULT frame with the same number ends the
 wait. A request with no answer after the contract's REQUEST_TIMEOUT_S counts
-as not done, and the rule goes on.
+as not done, and the rule continues.
 
 A replay and a test have no bridge. They set `handler`, a function that takes
 the type and the data and gives the result at once, and `asked` holds each
@@ -35,7 +35,7 @@ class BridgeCalls:
         self.asked: list[messages.Request] = []
         self.handler: Callable[[str, dict[str, Any]], messages.Result] | None = None
         self.counts = {"asked": 0, "refused": 0, "timeouts": 0, "late": 0}
-        # The engine's process sets it, so a request goes out at once and not at the next frame of the bridge.
+        # The engine's process sets it, so a request goes out at once and does not wait for the next frame from the bridge.
         self.on_waiting: Callable[[], None] | None = None
         self._pending: dict[int, asyncio.Future] = {}
         self._number = 0
@@ -52,7 +52,7 @@ class BridgeCalls:
             self.asked.append(request)
             try:
                 return self.handler(request.type, request.data)
-            except Exception as err:  # noqa: BLE001 - a stand-in's fault is an act that did not go
+            except Exception as err:  # noqa: BLE001 - a stand-in's fault counts as an act that failed
                 return messages.Result(ok=False, error=f"{type(err).__name__}: {err}")
         self._number += 1
         number = self._number
@@ -70,7 +70,7 @@ class BridgeCalls:
             self._pending.pop(number, None)
 
     def take(self) -> list[tuple[int, messages.Request]]:
-        """Each request that waits to go, with its number. The outbox is empty after it."""
+        """Each request that waits to go, with its number. The outbox is empty after the call."""
         waiting, self.outbox = self.outbox, []
         return waiting
 

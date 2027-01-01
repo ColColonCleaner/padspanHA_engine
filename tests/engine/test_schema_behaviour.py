@@ -1,7 +1,7 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""What the database schema does by itself at a delete and a move, and what it refuses (storage/schema.sql).
+"""What the database schema does by itself on a delete and a move, and what it refuses (storage/schema.sql).
 
 Each test creates a new database with one made-up house, does one act, and reads the rows after it.
 """
@@ -13,7 +13,7 @@ import sqlite3
 import pytest
 from schema_db import SCHEMA, new_database
 
-# Two of each thing stand on floor 1, inside the area that floorplan 1 shows.
+# Two of each thing are on floor 1, inside the area that floorplan 1 shows.
 HOUSE = """
     INSERT INTO floor (id, name, level, placed_z_m, height_m) VALUES (1, 'Ground', 0, 0, 2.8), (2, 'Upstairs', 1, 2.8, 2.8);
     INSERT INTO floorplan_image (id, width_pixels, height_pixels, image) VALUES (1, 100, 80, x'00'), (2, 100, 80, NULL);
@@ -398,7 +398,7 @@ def test_the_delete_of_a_device_deletes_its_parts_and_keeps_the_rest(identified)
     assert row(db, "SELECT count(*) FROM positioning_room_span") == (0,)
 
 
-# The spans of device 1 and of the one that was merged into it. Of the merged one, a reader takes the times with no span of
+# The spans of device 1 and of the one that was merged into it. From the merged one, a reader takes the times with no span of
 # device 1.
 SPANS_OF_A_MERGE = """
     WITH kept AS (SELECT start_ms, end_ms, room_id FROM positioning_room_span WHERE device_id = 1),
@@ -439,7 +439,7 @@ def test_the_newest_row_of_the_history_says_where_a_device_was_last(identified) 
     last = "SELECT solved_ms, room_id, room_confidence_fraction FROM positioning_device_location WHERE device_id = 1 ORDER BY solved_ms DESC LIMIT 1"
     # The engine rounds nothing, so the confidence keeps its fraction.
     assert row(identified, last) == (5, 2, 0.8725)
-    # The key gives the row with no search.
+    # The key gives the row with no scan of the table.
     assert "SEARCH" in row(identified, "EXPLAIN QUERY PLAN " + last)[3]
     # The retention deletes each older row and keeps the newest one of each device, however old it is.
     identified.execute("DELETE FROM positioning_device_location AS h WHERE solved_ms < 100"
@@ -465,7 +465,7 @@ def test_the_known_devices_are_the_ones_that_a_row_of_a_person_references(db) ->
     own = {"identifier_address", "positioning_device_location", "positioning_room_span"}
     holders = {table for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
                for key in db.execute(f"PRAGMA foreign_key_list({table})") if key[2] == "device" and key[6] == "RESTRICT"}
-    # A sender keeps its points when its device goes, so its foreign key clears itself. Its device is known all the same.
+    # A sender keeps its points when its device is deleted, so its foreign key clears itself. Its device is known all the same.
     assert set(re.findall(r"FROM (\w+)", view)) - {"device"} == holders - own - {"device"} | {"calibration_sender"}
     # Another row of `device` holds one too: a device into which another one was merged is known, and the merged one is not.
     db.executescript("INSERT INTO device (id) VALUES (8); INSERT INTO device (id, merged_into) VALUES (9, 8);")
@@ -943,7 +943,7 @@ def test_a_line_up_corrects_the_calibration_points_of_the_map_and_updates_none(m
 
 
 def test_an_outing_and_a_standstill_are_on_a_map_of_their_own_vacuum(mapped) -> None:
-    # Map 2 is of vacuum 2. Map 3 is of the same vacuum, and the outing drove on map 1.
+    # Map 2 belongs to vacuum 2. Map 3 belongs to the outing's own vacuum, and the outing drove on map 1.
     assert refused(mapped, "UPDATE vacuum_outing SET vacuum_map_id = 2") == "FOREIGN KEY constraint failed"
     for other in (2, 3):
         assert refused(mapped, f"UPDATE vacuum_standstill SET vacuum_map_id = {other}") == "FOREIGN KEY constraint failed"
@@ -981,7 +981,7 @@ def test_a_segment_that_changed_leaves_its_preset_out_of_date(mapped) -> None:
 
 
 def test_a_preset_names_segments_of_its_own_vacuum_alone(mapped) -> None:
-    # Vacuum 2 would clean another room than the person meant.
+    # Vacuum 2 would clean a different room from the one that the person meant.
     assert refused(mapped, "INSERT INTO vacuum_segment (vacuum_map_id, vacuum_id, manufacturer_segment_id) VALUES (2, 1, '4')") == "FOREIGN KEY constraint failed"
     mapped.execute("INSERT INTO vacuum_segment (id, vacuum_map_id, vacuum_id, manufacturer_segment_id) VALUES (2, 2, 2, '4')")
     for vacuum in (1, 2):
@@ -1022,7 +1022,7 @@ def test_the_cell_of_a_standstill_is_the_square_that_holds_its_place(mapped) -> 
 
 @pytest.mark.parametrize(("table", "part", "key"), [("room", "room_corner", "room_id"), ("subzone", "subzone_corner", "subzone_id")])
 def test_a_circle_has_a_center_and_one_point(db, table, part, key) -> None:
-    # A polygon becomes a circle only after its third corner went, and the corners take the new shape.
+    # A polygon becomes a circle only after its third corner is gone, and the corners take the new shape.
     circle = f"UPDATE {table} SET outline_shape = 'circle' WHERE id = 1"
     assert refused(db, circle) == f"CHECK constraint failed: {part}_circle_has_two"
     db.execute(f"DELETE FROM {part} WHERE {key} = 1 AND outline_position = 2")

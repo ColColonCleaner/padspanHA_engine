@@ -1,6 +1,6 @@
 # The configuration keys
 
-This is the list of the keys of the table `configuration_general` ([4.4.1 General configuration and configuration changes](../04_DATABASE.md#4.4.1%20General%20configuration%20and%20configuration%20changes)). A key has a row only when somebody set a value. Without a row, the default counts.
+This is the list of the keys in the table `configuration_general` ([4.4.1 General configuration and configuration changes](../04_DATABASE.md#4.4.1%20General%20configuration%20and%20configuration%20changes)). A key has a row only when somebody set a value. Without a row, the default counts.
 
 - **Value:** `mark` is 0 or 1. The units follow the head of the script: seconds for a duration, days for how long the engine keeps rows, meters for a length. A range gives the smallest and the largest number with the unit, and both ends are possible. Words in quotation marks are the only possible texts.
 - **Default:** `none` means that the function has no value until a person gives one.
@@ -202,7 +202,7 @@ This is the list of the keys of the table `configuration_general` ([4.4.1 Genera
 | `update_check_enabled` | mark | 1 | FN052 | `update_check_enabled` |
 | `release_notes_seen_version` | text | none | FN053 | `whatsnew_seen_version` |
 | `tips_enabled` | mark | 1 | FN279 | `tips_enabled` |
-| `accuracy_tips_dismissed` | mark. 1: a person dismissed all tips about the accuracy, also those of later versions | 0 | FN279 | `accuracy_tips_hidden`, with the word 'all' |
+| `accuracy_tips_dismissed` | mark. 1: a person dismissed all tips about the accuracy, including those of later versions | 0 | FN279 | `accuracy_tips_hidden`, with the word 'all' |
 
 ## The wall screens
 
@@ -210,7 +210,7 @@ This is the list of the keys of the table `configuration_general` ([4.4.1 Genera
 |---|---|---|---|---|
 | `wall_screen_diagonal_m` | 0.254 to 3.048, m. No row: the size comes from the screen | none | FN267 | `wall_screen_in` |
 | `wall_distance_m` | 0.3 to 10, m | 2.5 | FN267 | `wall_distance_m` |
-| `wall_text_size_degrees` | 0.23 to 0.6, degrees of the view of a person at that distance | 0.33 | FN267 | `wall_text_arcmin` |
+| `wall_text_size_degrees` | 0.23 to 0.6, degrees of a person's field of view at that distance | 0.33 | FN267 | `wall_text_arcmin` |
 | `wall_night_dim_fraction` | 0 to 0.7 | 0 | FN269 | `wall_night_dim` |
 | `wall_picture_moves` | mark | 0 | FN269 | `wall_pixel_shift` |
 | `wall_floor_shown_s` | 15 to 300, s. No row: the floor stays | none | FN270 | `wall_floor_cycle_s` |
@@ -225,7 +225,7 @@ This is the list of the keys of the table `configuration_general` ([4.4.1 Genera
 | `purpose_floorplan` | 1 to 4, as above | none | FN310 | `purpose` |
 | `purpose_lights` | 1 to 4, as above | none | FN310 | `purpose` |
 
-## Old keys that are no configuration key
+## Old keys that are not configuration keys
 
 The configuration file of the pre-engine version also has these keys. Each one goes to another place, or the upgrade omits it.
 
@@ -254,7 +254,7 @@ The configuration file of the pre-engine version also has these keys. Each one g
 | `tell_tts_entity`, `atlas_weather_rain_entity`, `atlas_weather_condition_entity`, `atlas_weather_warning_entity`, `atlas_3d_ai_task_entity`, `atlas_3d_ai_task_backup_entity` | `entity_house_job` |
 | `lights_showcase_presets`, `lights_fit_rooms`, `lights_isolux`, `lights_hide_untouched`, `lights_hide_device_codes`, `lights_show_beacons`, `lights_automorph_enabled`, `lights_automorph_room_pct`, `lights_automorph_hardness`, `lights_automorph_style`, `lights_automorph_subtlety`, `lights_showcase`, `lights_showcase_theme`, `atlas_live_colours`, `atlas_weather_enabled`, `atlas_weather_strength`, `atlas_3d_people`, `atlas_3d_tags`, `atlas_3d_weather`, `atlas_3d_sun_follow`, `atlas_3d_sun_angle`, `atlas_3d_look`, `atlas_3d_contrast`, `overview_show_walls`, `overview_show_outdoor`, `overview_show_trails`, `overview_persistent_pins` | `viewer_style`, and `viewer_style_layer` for each layer |
 | `atlas_shades_enabled`, `atlas_audio_enabled`, `atlas_thermostats_enabled`, `atlas_energy_enabled`, `atlas_heatmap_enabled`, `atlas_alert_pulse`, `radio_map_enabled`, `distortion_map_enabled` | `viewer_style_layer`, one row for each layer that was on |
-| `atlas_3d_enabled` | Omitted. The 3D house is a position of the camera in the one viewer |
+| `atlas_3d_enabled` | Omitted. The 3D house is a view in the one viewer |
 | `overview_iso_floor_gap`, `overview_iso_horiz_gap`, `overview_iso_focus`, `overview_iso_zoom`, `overview_2d_mode` | `viewer_view` |
 | `light_theme`, `day_theme` | The words 'light' and 'day' of `panel_theme` |
 | `hidden_map_ids` | `floorplan`, the mark for a hidden floorplan |
@@ -265,7 +265,7 @@ The configuration file of the pre-engine version also has these keys. Each one g
 | `panels_admin_only`, `enhanced_security` | The bridge, for the rights |
 | `flood_latches`, `zigbee_twins_told`, `yesterday_home_sent_day`, `power_teams_colour`, `power_teams_slept`, `power_teams_woke` | The bridge, for its unfinished work |
 | `vacation_mode_enabled`, `vacation_mode_enabled_at`, `vacation_mode_last_off`, `vacation_mode_pattern`, `vacation_mode_pattern_built_at`, `vacation_mode_pattern_until`, `vacation_mode_pattern_prev`, `vacation_mode_pattern_attempt`, `vacation_mode_pattern_for`, `vacation_mode_pattern_source`, `vacation_mode_pattern_prev_source`, `vacation_mode_pattern_end`, `vacation_mode_trip_source`, `vacation_mode_periods`, `vacation_mode_tracked_since` | The bridge, for the vacation mode |
-| `emergency_entities` | The report of the upgrade. No screen sets this list, and the test of the emergency lights finds them by their name (FN227) |
+| `emergency_entities` | The upgrade's list. No screen sets these entities, and the test of the emergency lights finds them by their name (FN227) |
 | `atlas_weather_rain_wet_since` | The bridge, which gets it again from the sensor |
 | `server_tips_rank` | Omitted. The next update check, within a day, gives the order of the tips again |
 | `data_mode` | Omitted. Each browser says whether it shows the sample house (FN049) |

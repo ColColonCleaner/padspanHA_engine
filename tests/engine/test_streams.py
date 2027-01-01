@@ -22,7 +22,7 @@ def _json(value) -> str:
 
 
 def _apply(state: dict, event: streams.Event) -> dict:
-    """What a client holds after one event, by the contract: a snapshot replaces its state, and a delta changes it.
+    """What a client holds after one event, according to the contract: a snapshot replaces its state, and a delta changes it.
     A field with the value null leaves its entity."""
     data = codec.loads(event.payload)
     if event.kind == "snapshot":
@@ -55,7 +55,7 @@ def test_a_delta_holds_a_new_entity_whole_a_changed_one_by_its_changed_fields_an
 
 @pytest.mark.parametrize("before,after", [(0, False), (1, True), (1, 1.0), ([0], [False]), ({"on": 1}, {"on": True}), ("1", 1)])
 def test_a_value_of_another_type_is_a_change_also_where_python_takes_the_two_as_equal(before, after) -> None:
-    """`0` and `false` are two JSON values, and Python's `==` takes them as one. A client must get the new one."""
+    """`0` and `false` are two JSON values, and Python's `==` treats them as one. A client must get the new one."""
     upserts, _removals = streams.difference({"a": {"value": before}}, {"a": {"value": after}})
     assert list(upserts) == ["a"] and _json(upserts["a"]["value"]) == _json(after)
     assert streams.difference({"a": {"value": after}}, {"a": {"value": after}}) == ({}, [])
@@ -67,11 +67,11 @@ def test_the_first_event_is_the_whole_state_and_each_message_is_the_contracts() 
     assert (empty.kind, empty.seq) == ("snapshot", 0)
     assert messages.from_dict(messages.Snapshot, codec.loads(empty.payload)) == messages.Snapshot(seq=0, epoch=EPOCH, entities={})
     stream.offer({"a": {"room": "Hall", "floor": None}, 7: {"room": "Den"}, "no entity": "a text"})
-    # An offered state is in no snapshot before its window ended: each client gets it by the same delta.
+    # An offered state is in no snapshot before its window ends: each client gets it with the same delta.
     assert codec.loads(stream.snapshot().payload)["entities"] == {}
     delta = stream.flush(10.0)
     sent = messages.from_dict(messages.Delta, codec.loads(delta.payload))
-    # An id is a text, a null field is no field, and a value that is no object is no entity.
+    # An id is a text, a null field is not a field, and a value that is not an object is not an entity.
     assert sent == messages.Delta(seq=1, epoch=EPOCH, upserts={"a": {"room": "Hall"}, "7": {"room": "Den"}}, removals=[])
     assert (delta.kind, delta.seq, stream.seq) == ("delta", 1, 1)
     whole = messages.from_dict(messages.Snapshot, codec.loads(stream.snapshot().payload))
@@ -149,7 +149,7 @@ def test_a_client_that_takes_each_event_holds_the_sources_state_and_a_late_clien
             first = _apply(first, delta)
             if late is not None and step != 150:
                 late = _apply(late, delta)
-        # The JSON text, because Python's `==` takes `0` and `False` as equal.
+        # The JSON text, because Python's `==` treats `0` and `False` as equal.
         assert _json(first) == _json(source) == _json(stream.state), f"step {step}"
         if late is not None:
             assert _json(late) == _json(source), f"step {step}"
@@ -169,7 +169,7 @@ def test_a_client_that_comes_back_gets_each_delta_that_it_missed_or_a_resync() -
     assert client == stream.state == {"a": {"n": 5}}
     assert stream.since(5, EPOCH, 6.0) == [], "a client that missed nothing got a delta"
     assert stream.since(0, EPOCH, 6.0) is not None and len(stream.since(0, EPOCH, 6.0)) == 5
-    # Another engine start, a client ahead of the stream, and a number that is no seq.
+    # Another engine start, a client ahead of the stream, and a number that is not a seq.
     assert stream.since(2, EPOCH + 1, 6.0) is None
     assert stream.since(6, EPOCH, 6.0) is None and stream.since(-1, EPOCH, 6.0) is None
 
@@ -207,7 +207,7 @@ def test_the_ring_is_60s_deep_and_holds_at_most_256_deltas_or_5mb(monkeypatch) -
 
 
 def test_a_stream_refuses_a_class_and_a_role_that_the_contract_does_not_name() -> None:
-    with pytest.raises(ValueError, match="no client class"):
+    with pytest.raises(ValueError, match="is not a client class"):
         Stream("devices", "phone", "member", EPOCH)
-    with pytest.raises(ValueError, match="no role"):
+    with pytest.raises(ValueError, match="is not a role"):
         Stream("devices", "desktop", "guest", EPOCH)

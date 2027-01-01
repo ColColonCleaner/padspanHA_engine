@@ -57,7 +57,7 @@ Speed is not enough of a reason for a list in one column, a stored total, a shor
 
 ### 5.2.4 Foreign keys
 
-- **Each foreign key says what it does at a delete.** **`CASCADE`** is for a part of a thing that only a person deletes, and for a result that the engine computes again. **`SET NULL`** is for a row that is still true without the reference. **`RESTRICT`** is for every other row, so the engine's code decides what it deletes ([4.5.4 What a delete also deletes](./04_DATABASE.md#4.5.4%20What%20a%20delete%20also%20deletes)).
+- **Each foreign key says what it does on a delete.** **`CASCADE`** is for a part of a thing that only a person deletes, and for a result that the engine computes again. **`SET NULL`** is for a row that is still true without the reference. **`RESTRICT`** is for every other row, so the engine's code decides what it deletes ([4.5.4 What a delete also deletes](./04_DATABASE.md#4.5.4%20What%20a%20delete%20also%20deletes)).
 - **`SET NULL` can change what a history row says,** such as from `in a deleted room` to `in no room`. So each foreign key from the history to a room, a floor or a scanner is `RESTRICT`, and the engine retires such a row ([4.4.2 House](./04_DATABASE.md#4.4.2%20House)).
 - **A foreign key with several columns needs a rule that either all its columns are NULL or no column is NULL.** SQLite skips the test when one of them is NULL ([the page on foreign keys](https://www.sqlite.org/foreignkeys.html)).
 - **The columns of a foreign key have an index when a delete would search a large table.** A small table has none. When most rows hold NULL, the index is a partial one.
@@ -65,7 +65,7 @@ Speed is not enough of a reason for a list in one column, a stored total, a shor
 ### 5.2.5 Indexes
 
 - Each index has a comment with the query, the retention or the foreign key that it serves.
-- The columns with an equal test come first, and the column with a range comes last.
+- The columns with an equality test come first, and the column with a range comes last.
 - No index repeats the first columns of another index, unless it is a `UNIQUE` that enforces a rule.
 - No index is on a column that has only two or three different values. A partial index serves the rare value.
 - No index holds a computed floating-point value, because a different processor or version can compute a different value ([the page on stale indexes](https://www.sqlite.org/staleexpridx.html)).
@@ -90,7 +90,7 @@ One function opens each connection, sets each value and reads it again. SQLite i
 |---|---|---|
 | `foreign_keys` | `ON` | It is off by default, and it does nothing inside a transaction |
 | `journal_mode` | `WAL` | A reader never blocks the writer. When the change fails, the pragma returns the old mode |
-| `synchronous` | `FULL` | A commit then outlives a power loss, at the price of one sync for each commit. The engine commits a few times each minute, so the price is small. With `NORMAL` the file stays whole too, but the last transactions can be lost |
+| `synchronous` | `FULL` | A commit then outlives a power loss, at the price of one sync for each commit. The engine commits a few times a minute, so the price is small. With `NORMAL` the file stays whole too, but the last transactions can be lost |
 | `busy_timeout` | A few seconds | Only one writer can run at a time |
 | `trusted_schema` | `OFF` | A file from elsewhere can hold a trigger that calls a function |
 | `mmap_size` | `0` | A disk error on a mapped file ends the process |
@@ -103,7 +103,7 @@ The file must be on a local disk. The write-ahead log does not work on a network
 
 ### 5.3.4 Nothing else opens the live file
 
-- **No code opens the live file with Python's file functions.** On Linux, the close of such a file drops each lock that SQLite holds in that process ([how to corrupt a database](https://www.sqlite.org/howtocorrupt.html)).
+- **No code opens the live file with Python's file functions.** On Linux, the close of such a file releases each lock that SQLite holds in that process ([how to corrupt a database](https://www.sqlite.org/howtocorrupt.html)).
 - **No code deletes or moves the `-wal` file alone.** It can hold transactions that are not in the database yet.
 - **No connection crosses into a child process.** A job gets data or the path of a finished copy.
 
@@ -187,7 +187,7 @@ Each step runs on the oldest and on the newest SQLite version that the engine ac
 A restore can bring a file that another machine wrote or that somebody changed. The engine works on a copy of it:
 
 1. Open it with `trusted_schema=OFF`, `cell_size_check=ON` and `mmap_size=0`.
-2. Run `integrity_check`, and refuse the file at any error.
+2. Run `integrity_check`, and refuse the file on any error.
 3. Read `application_id` and `user_version`, and refuse an unknown value.
 4. Compare its tables, indexes and triggers with the script of that version, and refuse a difference.
 5. Run `foreign_key_check`.
@@ -198,8 +198,8 @@ A restore can bring a file that another machine wrote or that somebody changed. 
 |---|---|
 | `tests/engine/test_schema_rules.py` | Each named rule refuses a wrong row and accepts a correct row |
 | `tests/engine/test_schema_behaviour.py` | What each trigger does, and what refuses a delete |
-| `tests/engine/test_schema_deletes.py` | The whole list of what a delete also deletes or clears. A new foreign key of this kind fails it until somebody judged it |
-| `tests/engine/test_schema_history.py` | Each table is in one of the three lists of the history, and an undo restores each earlier value |
+| `tests/engine/test_schema_deletes.py` | The whole list of what a delete also deletes or clears. A new foreign key of this kind fails it until somebody reviews it |
+| `tests/engine/test_schema_history.py` | Each table is in one of the three lists of the configuration changes, and an undo restores each earlier value |
 | `tests/engine/test_capture_file.py` | Each rule in the script for a capture's file, and that the file needs nothing from the database |
 | `tools/schema/check_forms.py` | The form of each table and column: the names, the units, the comments, the verbs and the rules of 5.2 |
 

@@ -62,7 +62,7 @@ def test_the_process_sends_a_request_at_once_and_the_bridges_result_ends_the_rul
     async def run() -> tuple:
         pieces: queue.Queue = queue.Queue()
         sink = io.BytesIO()
-        # A heartbeat each 60s: the request must go out with no frame of the bridge and with no heartbeat.
+        # A heartbeat every 60s: the request must go out with no frame from the bridge and with no heartbeat.
         process = EngineProcess(pieces.get, sink, heartbeat_s=60.0)
         running = asyncio.create_task(process.run())
         await _frame_of(sink, Kind.HELLO)
@@ -98,7 +98,7 @@ def test_a_request_with_no_result_in_time_counts_as_not_done_and_a_late_result_i
         result = await process.bridge.ask("example_notify", NOTICE, timeout_s=0.05)
         request = await _frame_of(sink, Kind.REQUEST)
         pieces.put(frames.encode(Frame(Kind.RESULT, request.stream, 0, codec.dumps({"ok": True, "result": True}))))
-        # A result that is no Result message, for a second request: its rule gets an answer that is not ok.
+        # A result that is not a Result message, for a second request: its rule gets an answer that is not ok.
         second = asyncio.create_task(process.bridge.ask("example_notify", NOTICE))
         request_2 = await _frame_of(sink, Kind.REQUEST, 2)
         pieces.put(frames.encode(Frame(Kind.RESULT, request_2.stream, 0, b"{not json")))
@@ -110,4 +110,4 @@ def test_a_request_with_no_result_in_time_counts_as_not_done_and_a_late_result_i
     process, result, broken = asyncio.run(run())
     assert not result.ok and "no result in time" in result.error
     assert process.bridge.counts["timeouts"] == 1 and process.bridge.counts["late"] == 1
-    assert not broken.ok and "no Result message" in broken.error and process.counts["bad_payloads"] == 1
+    assert not broken.ok and "not a Result message" in broken.error and process.counts["bad_payloads"] == 1

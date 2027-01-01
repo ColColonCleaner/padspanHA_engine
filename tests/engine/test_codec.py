@@ -1,11 +1,11 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""The engine's payload codec gives one result with each of its two libraries (codec.py).
+"""The engine's payload codec gives the same result with each of its two libraries (codec.py).
 
 Home Assistant runs the engine with orjson. A test run with no orjson uses the standard library's json. The two
-differ for a key that is no text, for NaN and the infinities, and for NaN in the bytes. Each case here runs with
-each library, so a value that passes in a test run cannot fail in Home Assistant for the library alone. The cases of
+differ for a key that is not text, for NaN and the infinities, and for NaN in the bytes. Each case here runs with
+each library, so a value that passes in a test run cannot fail in Home Assistant because of the library alone. The cases for
 orjson skip where the package is not installed.
 """
 from __future__ import annotations
@@ -39,7 +39,7 @@ class Reading:
 def test_a_key_that_is_no_text_goes_out_as_its_text(library) -> None:
     data = codec.dumps({1: "one", 2.5: "a float", None: "nothing", "text": {7: [8]}})
     assert codec.loads(data) == {"1": "one", "2.5": "a float", "null": "nothing", "text": {"7": [8]}}
-    # A bool key in an object of its own: Python takes `True` and `1` as one key of a dict.
+    # A bool key in an object of its own: Python treats `True` and `1` as one key of a dict.
     assert codec.loads(codec.dumps({True: "yes", False: "no"})) == {"true": "yes", "false": "no"}
 
 

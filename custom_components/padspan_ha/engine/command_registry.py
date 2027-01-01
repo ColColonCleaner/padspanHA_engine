@@ -12,7 +12,7 @@ change it:
 A handler takes the command's fields and gives the result. It raises
 `CommandError` for a command that it refuses. The bridge checks the access
 rule and validates the fields before the command reaches the engine. A handler
-still reads each field with `field_of`, so a fault of the bridge gives a reply
+still reads each field with `field_of`, so a fault in the bridge gives a reply
 and never a wrong write.
 """
 from __future__ import annotations
@@ -81,7 +81,7 @@ class CommandRegistry:
 
 
 def field_of(data: dict[str, Any], name: str, kind: type | tuple[type, ...] = str) -> Any:
-    """A field that the command needs, of the kind that it needs. A bool is no number here, although Python takes it
+    """A field that the command needs, of the kind that it needs. A bool is not a number here, although Python treats it
     as an int. The reply for a missing field or a field of another kind says which field it is."""
     value = data.get(name)
     if isinstance(value, bool) and kind is not bool or not isinstance(value, kind):

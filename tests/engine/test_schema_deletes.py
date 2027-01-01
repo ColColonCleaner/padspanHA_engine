@@ -3,7 +3,7 @@
 # Licensed under the GNU General Public License v3.0
 """Which rows a delete may also delete or clear by a foreign key (storage/schema.sql, docs/04_DATABASE.md 4.5.4).
 
-Such a delete says no word, so somebody judged each line of the two lists. A new foreign key of this kind fails the test
+Such a delete is silent, so somebody judged each line of the two lists. A new foreign key of this kind fails the test
 until its line is here.
 """
 from __future__ import annotations
@@ -14,7 +14,7 @@ from schema_db import new_database
 
 # For each table: the foreign keys whose rows a delete of its row also deletes. Each one is a part of a thing that only a
 # person deletes, or a result that the engine computes again, or an answer about a thing that says nothing without it. The engine itself deletes a device, an address, an entity and an
-# old act, so a person's work and a measured history below one of these is not in the list, and neither is anything below a
+# old act, so a person's work and a measured history below one of these are not in the list, and neither is anything below a
 # person.
 DELETED = {
     "configuration_act": "configuration_change.configuration_act_id",
@@ -90,7 +90,7 @@ CLEARED = {
 
 
 def _foreign_keys(action: str) -> dict[str, list[str]]:
-    """For each table, each foreign key to it with this action at a delete."""
+    """For each table, each foreign key to it with this action on a delete."""
     db = new_database()
     found: dict[str, dict[tuple[str, int], list[str]]] = {}
     for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").fetchall():

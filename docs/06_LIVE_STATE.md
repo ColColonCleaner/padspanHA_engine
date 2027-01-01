@@ -7,7 +7,7 @@ The live state is what the engine knows now and holds in memory: the scanners, t
 
 ## 6.1 Why the state is in memory
 
-A home hears hundreds of advertisements each second, and a solve reads all of them. A state that the engine rebuilds for each solve costs time for each device that the home hears. That includes a device that did not change. A state in the database is fast enough to write, but the engine then writes at least one page each second. Those writes wear out an SD card.
+A home hears hundreds of advertisements every second, and a solve reads all of them. A state that the engine rebuilds for each solve costs time for each device that the home hears. That includes a device that did not change. A state in the database is fast enough to write, but the engine then writes at least one page every second. Those writes wear out an SD card.
 
 So the engine holds the state in memory and updates it by event. A screen gets each change from the same event, and it never waits for a build.
 
@@ -44,14 +44,14 @@ A thing that ends at a time has an entry in a queue: a report that gets too old,
 The engine creates the input at the solve's start in one step with no `await`. An event that arrives in the middle of the solve changes the live state, and the next solve sees it.
 
 - **The reports and the device records** are copied into the input, because they change all the time.
-- **The house, the calibration, what the solver learned, the general configuration and the facts from Home Assistant** change seldom. Each of these is an object that never changes after its creation. A change creates a new object, which replaces the old one. So the input only needs a reference to each object, and no copy.
+- **The house, the calibration, what the solver learned, the general configuration and the facts from Home Assistant** rarely change. Each of these is an object that never changes after its creation. A change creates a new object, which replaces the old one. So the input only needs a reference to each object, and no copy.
 - **The solve changes nothing outside itself.** It returns its result: the places, the new state of its filters, and what it learned. The loop then puts each of them into the live state.
 
 So a solve gives the same result on the loop, on a thread and in a test.
 
 ### 6.2.7 The engine can compute each part again
 
-Each part has one function that computes it from its inputs. The start calls it, and so does a change of a configuration key that the part reads.
+Each part has one function that computes it from its inputs. The start calls it, and so does a change to a configuration key that the part reads.
 
 **After a delete, the engine recomputes each part that read a deleted row.** SQLite does not tell the engine about a row that a foreign key deletes, such as what the solver learned about a room. So a table in the repository says which part reads which database table. A test reads from the schema which rows each delete also deletes. The test fails when the function for that delete forgets a part that reads one of those rows ([4.5.4 What a delete also deletes](./04_DATABASE.md#4.5.4%20What%20a%20delete%20also%20deletes)).
 
@@ -61,7 +61,7 @@ No rule counts how often something ran. A rule may count solves only when the co
 
 ### 6.2.9 A fault affects only its own record
 
-A handler that fails for one record counts the fault, logs it and goes on with the next one. No fault empties a list.
+A handler that fails for one record counts the fault, logs it and continues with the next one. No fault empties a list.
 
 ### 6.2.10 The loop never waits for the disk
 
@@ -69,7 +69,7 @@ One writer thread owns the connection that writes ([5.3.1 One connection writes]
 
 - **A person's change goes to the database first.** The command checks the request against the live state, gives the writer one transaction and waits. After the commit it changes the live state in one step and answers. When the write fails, nothing changed, and the answer reports the failure. The command keeps a lock from the check to the change, so two such commands never overlap. No command waits for the bridge while it has the lock.
 - **An order to pause a vacuum goes to the database first too.** After a restart, the engine must know that the pause was its own. So it commits the time of the order before the bridge sends it.
-- **Every other event changes the live state first.** Its rows go to the database with the next batch. They are history, or the engine can work them out again.
+- **Every other event changes the live state first.** Its rows go to the database with the next batch. They are history, or the engine can compute them again.
 
 ### 6.2.11 The live state decides what the retention deletes
 
@@ -128,7 +128,7 @@ Each solve looks at every device, even a silent one, because the answer for a si
 |---|---|---|
 | Each thing that a person creates, updates or deletes | At its command, before the answer | Nothing |
 | The end of a stay, a change of room, a notification that the engine sent | When it happens | Nothing |
-| The start and the end of a vacuum's outing, a standstill that ended, the alarm of a fallen tag, a stop by an error | When it happens | Nothing. The standstill that runs is lost |
+| The start and the end of a vacuum's outing, a standstill that ended, the alarm of a fallen tag, a stop because of an error | When it happens | Nothing. The standstill that runs is lost |
 | The start and the end of a capture, of a session of an AI and of each of its reads | When it happens | Nothing |
 | A new address or device | With the next batch, or at once when a command names it | It is heard again |
 | The history of locations and reports, which also says where each device was last | Every 300s (proposed) | 300s of history. A device in the house gets a new location at the first solves |

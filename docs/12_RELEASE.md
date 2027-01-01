@@ -8,7 +8,7 @@ An install copies `custom_components/padspan_ha/` and nothing else. No install r
 
 | Way | For |
 |---|---|
-| The Marketplace of Home Assistant | From Home Assistant 2026.11. The setup opens with no restart |
+| The Marketplace of Home Assistant | From Home Assistant 2026.11. The setup opens without a restart |
 | HACS | Before 2026.11. The first install needs a full restart |
 | By hand | Each version. Home Assistant does not offer a newer version for such an install |
 
@@ -22,7 +22,7 @@ The archive of a release has no extra top-level folder. Its `manifest.json` must
 ## 12.2 A release
 
 1. The checks of [11.2 The kinds](./11_TESTS.md#11.2%20The%20kinds) pass on this commit.
-2. The generated files and the built client equal their sources.
+2. The generated files and the built client match their sources.
 3. The version is in one place, and each part reads it from there: the manifest, the engine, the client.
 4. A note says what changed for a person, and what a person must do.
 
@@ -51,7 +51,7 @@ The design depends on each of these claims, and nobody has confirmed them on a r
 | `send_message` of Home Assistant takes bytes on 2024.8 | A workflow test there |
 | A custom element with Svelte 5 works as a panel in the Companion app and in a kiosk browser | A manual check on each one |
 | The writes of the engine are small enough for an SD card | A day on such a machine, with the bytes counted |
-| The database keeps its speed with 30 days of history of a real home | A copy of a real home |
+| The database keeps its speed with 30 days of history from a real home | A copy of a real home |
 
 ## 12.5 Risks
 
@@ -62,5 +62,5 @@ The design depends on each of these claims, and nobody has confirmed them on a r
 | A feature of the pre-engine version gets lost | The list of the functions, which was checked against the pre-engine version. Only the owner can remove a function from it |
 | A child process is unusual in an integration | Home Assistant's own integration for go2rtc does it too. The process tests kill it in each state |
 | The accuracy is lower than in the pre-engine version | The comparison of [11.4.3 The comparison with the pre-engine version](./11_TESTS.md#11.4.3%20The%20comparison%20with%20the%20pre-engine%20version), before anybody installs it |
-| A home loses data at the upgrade | One transaction, store files that stay, and the backup |
+| A home loses data during the upgrade | One transaction, store files that stay, and the backup |
 | The schema is wrong for a real home | A run of the upgrade on a private copy, before the first release |

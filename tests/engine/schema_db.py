@@ -16,7 +16,7 @@ def new_database(*, as_written: bool = False) -> sqlite3.Connection:
     """An empty database with each table, index and trigger. Each statement is a transaction of its own.
 
     The script gives the four columns of who and when no default. Here each one has the default 1, and author 1 is a person, so
-    that a statement of a test names only what the test is about. `as_written` gives the script itself, with no author.
+    that a statement in a test names only what the test is about. `as_written` gives the script itself, with no author.
     """
     text = SCHEMA.read_text(encoding="utf-8")
     if not as_written:

@@ -107,7 +107,7 @@ def test_the_check_passes_on_written_files_names_a_stale_one_and_refuses_a_file_
     assert gen.main(["--check", str(gen.SCHEMA), str(gen.TYPES)]) == 0
     gen.TYPES.write_text("// stale\n", encoding="utf-8")
     capsys.readouterr()
-    # A stale file fails the check also when the caller names the other file only.
+    # A stale file fails the check even when the caller names only the other file.
     assert gen.main(["--check", str(gen.SCHEMA)]) == 1
     out = capsys.readouterr().out
     assert "contract.ts is out of date" in out and "schema.json" not in out

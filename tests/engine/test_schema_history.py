@@ -97,7 +97,7 @@ NO_UNDO_GIVES_BACK = {
         "light_wled_saved_state.light_wled_id",
         "accuracy_test_point.calibration_point_id", "vacuum_map_read.vacuum_map_id", "vacuum_wifi_signal_strength.vacuum_id", "calibration_room_offset.room_id"},
     "what the AI answered is already in its suggestions": {"floorplan_ai_read.floorplan_id", "floorplan_ai_read.floorplan_ai_session_id"},
-    "the score tells about the time of the walk": {"accuracy_calibration_score.calibration_walk_id"},
+    "the score describes the time of the walk": {"accuracy_calibration_score.calibration_walk_id"},
     "the engine never deletes the parent in an act": {
         "vacuum_outing_track_point.vacuum_outing_id", "accuracy_calibration_score.vacuum_outing_id", "accuracy_calibration_score.outing_type",
         "calibration_room_offset.calibration_room_offset_batch_id"},
@@ -139,7 +139,7 @@ def test_a_row_that_a_foreign_key_deletes_is_in_the_history(db) -> None:
 def test_a_change_with_no_act_is_refused_and_the_engines_own_write_is_not(db) -> None:
     acts = db.execute("SELECT count(*) FROM configuration_change").fetchone()
     for statement in ("INSERT INTO room (name) VALUES ('Hall 2')", "UPDATE room SET name = 'x'", "DELETE FROM notification_rule"):
-        with pytest.raises(sqlite3.IntegrityError, match="a change of the configuration needs an act"):
+        with pytest.raises(sqlite3.IntegrityError, match="a change to the configuration needs an act"):
             db.execute(statement)
     db.execute("INSERT INTO device (device_type) VALUES ('phone')")
     db.execute("INSERT INTO configuration_general (configuration_key, value) VALUES ('made_up_key', 1)")
@@ -337,7 +337,7 @@ def test_the_undo_of_the_delete_of_a_device_gives_its_advertised_identity_back(d
     with act(db, "device_delete") as deleted:
         db.execute("DELETE FROM device WHERE id = 3")
     if heard_again:
-        # The beacon sends on, so the identity gets a device that nobody identified. The engine deletes it before the undo.
+        # The beacon continues to send, so the identity gets a device that nobody identified. The engine deletes it before the undo.
         with write(db, author=1, now=5):
             db.execute("INSERT INTO device (id) VALUES (4)")
             db.execute("INSERT INTO identifier_advertised_identity_device (identifier_advertised_identity_id, device_id) VALUES (1, 4)")
@@ -349,7 +349,7 @@ def test_the_undo_of_the_delete_of_a_device_gives_its_advertised_identity_back(d
 
 @pytest.fixture
 def actors(db):
-    """Actor 2 is the engine, and author 3 is a second person."""
+    """Author 2 is the engine, and author 3 is a second person."""
     db.execute("INSERT INTO author (id, author_type, home_assistant_user_id) VALUES (2, 'engine', NULL), (3, 'user', 'other-made-up-user')")
     return db
 
@@ -358,7 +358,7 @@ def test_a_row_says_who_created_it_and_who_updated_it_last(actors) -> None:
     with act(actors, "room_rename", author=3, now=70):
         actors.execute("UPDATE room SET name = 'Cooking' WHERE id = 1")
     assert actors.execute(WHO_AND_WHEN + "room ORDER BY id").fetchall() == [(1, 1, 70, 3), (1, 1, 1, 1)]
-    # The engine's own write is no act, and the row says it too.
+    # The engine's own write is not an act, and the row says so too.
     with write(actors, author=2, now=80):
         actors.execute("UPDATE device SET manufacturer = 'Made-up manufacturer' WHERE id = 1")
     assert actors.execute(WHO_AND_WHEN + "device WHERE id = 1").fetchone() == (1, 1, 80, 2)

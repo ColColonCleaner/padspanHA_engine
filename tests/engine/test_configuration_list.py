@@ -12,7 +12,7 @@ ROWS = re.findall(r"^\| `([^`]+)` \| (.+?) \| (.+?) \| (FN\d{3}) \| (.+?) \|$", 
 
 
 def test_each_line_of_a_table_of_keys_is_read() -> None:
-    lines = [line for line in LIST.split("## Old keys that are no configuration key")[0].splitlines() if line.startswith("| `")]
+    lines = [line for line in LIST.split("## Old keys that are not configuration keys")[0].splitlines() if line.startswith("| `")]
     assert len(lines) == len(ROWS) > 100
 
 
@@ -21,7 +21,7 @@ def test_each_key_is_there_one_time_and_the_schema_takes_it() -> None:
     db.executescript(SCHEMA)
     db.execute("PRAGMA foreign_keys = OFF")
     for key, *_rest in ROWS:
-        # The primary key refuses a key that the list has two times.
+        # The primary key refuses a key that the list has twice.
         db.execute("INSERT INTO configuration_general VALUES (?, 1, 1, 1, 1, 1)", (key,))
 
 
@@ -57,7 +57,7 @@ def test_each_configuration_key_that_the_schema_names_is_in_the_list() -> None:
 def test_each_table_and_column_that_takes_an_old_key_exists() -> None:
     db = sqlite3.connect(":memory:")
     db.executescript(SCHEMA)
-    places = " ".join(line.split(" | ")[-1] for line in LIST.split("## Old keys that are no configuration key")[1].splitlines() if line.startswith("| `"))
+    places = " ".join(line.split(" | ")[-1] for line in LIST.split("## Old keys that are not configuration keys")[1].splitlines() if line.startswith("| `"))
     tables = {name for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     for name in set(re.findall(r"`([a-z0-9_.]+)`", places)) - {row[0] for row in ROWS}:
         table, _, column = name.partition(".")

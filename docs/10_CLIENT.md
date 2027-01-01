@@ -39,14 +39,14 @@ When a page is hidden, the client ends its streams and keeps its stores. When th
 
 ### 10.2.4 Age and time
 
-A record holds the time at which a device was last heard. The client computes the age from that time and updates it each second. The age has the same format on every screen. When a signal strength is more than an hour old, the screen shows a dash in place of the number.
+A record holds the time at which a device was last heard. The client computes the age from that time and updates it every second. The age has the same format on every screen. When a signal strength is more than an hour old, the screen shows a dash in place of the number.
 
 ### 10.2.5 An edit
 
 - **A change is saved at once.** A form with a `Save` button loses the change of a person who forgets the button.
 - **A command sends one change, and never a whole list.** When two screens each send a whole list, the second one overwrites what the first one changed.
 - **The client does not redraw a control while a person uses it.** While a person drags a control or types into it, new data for that control waits until the person finishes.
-- **A slider sends at most four values each second,** and it always sends the last value when the person lets go.
+- **A slider sends at most four values a second,** and it always sends the last value when the person lets go.
 
 ## 10.3 One way for each thing
 
@@ -56,11 +56,11 @@ Several screens need the same parts, so the client has one component for each pa
 
 ### 10.3.2 The words
 
-Every screen uses the words of [1.4 The words](./01_ARCHITECTURE.md#1.4%20The%20words). So a scanner is called a scanner on every screen, and never a scanner or a radio.
+Every screen uses the words of [1.4 The words](./01_ARCHITECTURE.md#1.4%20The%20words). So a scanner is called a scanner on every screen, and never a radio.
 
 Each text has a stable key, and each language has a catalog, English too. When the English text itself is the key, a corrected spelling error breaks every translation of that text. The bridge uses the same catalogs for its messages.
 
-- **Each text that PadSpan writes has an id.** This includes a tip, a notice, an act in the history, a refusal and a line in a report. The engine, the bridge and the database hold only the id and the values that the text contains. They never hold the words.
+- **Each text that PadSpan writes has an id.** This includes a tip, a notice, an act in the configuration changes, a refusal and a line in a report. The engine, the bridge and the database hold only the id and the values that the text contains. They never hold the words.
 - **The id is the first part of the key.** The tip `guest_tags` has the keys `tip.guest_tags.title` and `tip.guest_tags.text`.
 - **A test compares the catalogs with the ids.** The test fails when an id has no text in the English catalog, and when nothing uses the id of a text.
 
@@ -108,7 +108,7 @@ When one part of a screen fails, the error appears in that part, with a button t
 - A setup step is complete when the home's own data shows that it is. A press on a button does not complete it.
 - **There is one model of the house.** When a person draws a room, the room is part of the house at once, with no second step.
 - A floorplan needs one known length before the client can compute a place on it. The screen asks for a long wall, because a small error matters less on a long wall. It also asks for a second length at a right angle to the first, which shows whether the image is stretched.
-- When only some rooms are drawn, the screen still lists every device, also one in a room that is not drawn.
+- When only some rooms are drawn, the screen still lists every device, even one in a room that is not drawn.
 - **A person chooses a new scanner from the list of scanners that the home hears,** and then sets its place. A click in the viewer never creates a scanner, because a scanner that does not exist in the home cannot hear anything.
 - **When PadSpan put a scanner in the middle of its room, its place is a guess.** The screen marks the scanner until a person moves it or confirms its place. The same applies to scanners that all have the default height of 2.4m.
 - **A guide keeps its current step for two hours,** because a person can leave the browser during a guide, for example to scan a room with another app.
@@ -140,12 +140,12 @@ The camera has two projections, as in a CAD program:
 A layer is a group of things that a person can show or hide, such as the floorplans, the walls, the furniture, the scanners, the signal strength, the weather or the people. The viewer does no work for a hidden layer.
 
 - **A layer works in every view.** A person can look at the signal strength from above, at an angle, or in the 3D house.
-- **Each layer of the house is in one list,** also the shades, the music and the thermostats of a room. The style of the house says which layers show at first, and a person turns each one on or off on their screen.
+- **Each layer of the house is in one list,** including the shades, the music and the thermostats of a room. The style of the house says which layers show at first, and a person turns each one on or off on their screen.
 - **A screen is a choice of layers, a view and a set of tools.** The Overview, the Atlas and the 3D house all use the same viewer with different choices.
 - **A person can save a view under a name,** from above, at an angle or in the 3D house, and go back to it on any screen. Each screen has its own home view, and it returns to that view when nobody uses it for some time.
 - **The viewer has one style for the house, and a person can save others under a name.** A style holds the theme, the light of the sun, which things show, and the glow of the lights. Each screen shows the style of the house. A person can give one screen another saved style, and one for the time after sunset ([4.4.12 Viewer and other screens](./04_DATABASE.md#4.4.12%20Viewer%20and%20other%20screens)).
-- **All floors use the same scale of color.** If each floor had its own scale, a floor with bad coverage would look good.
-- **A quantity has the same scale of color on every screen.** So 23°C never looks hot on one screen and mild on another one.
+- **All floors use the same color scale.** If each floor had its own scale, a floor with bad coverage would look good.
+- **A quantity has the same color scale on every screen.** So 23°C never looks hot on one screen and mild on another one.
 - **A colored layer does not blend through a wall.** The color of a room comes only from the sensors in that room.
 - An outdoor device has a place beside the house.
 
@@ -161,7 +161,7 @@ A layer is a group of things that a person can show or hide, such as the floorpl
 ### 10.5.4 The 3D house
 
 - When a person moves a room, its doors and windows move with it. A message gives the number of doors and windows that could not move.
-- **The camera can fly to an event by itself, but it does not take the view away from a person.** It stays where it is when somebody touched the screen in the last 20s, or has a card or an edit open. The state that the viewer finds when it opens is not an event.
+- **The camera can fly to an event by itself, but it does not take the view away from a person.** It stays where it is when somebody touched the screen during the last 20s, or has a card or an edit open. The state that the viewer finds when it opens is not an event.
 - A person who changes rooms walks through the door between the rooms, and not through the wall.
 - When Home Assistant no longer has the entity of a thing, the thing stays in its place with the label `Unlinked`. When Home Assistant no longer has a person, the engine deletes the figure of that person.
 
@@ -193,11 +193,11 @@ A person looks at each new drawing before it is complete. A test that reads the 
 
 | Part | Its job | License |
 |---|---|---|
-| [three.js](https://github.com/mrdoob/three.js) | It draws the scene. It needs WebGL 2 since its release 163 ([migration guide](https://github.com/mrdoob/three.js/wiki/Migration-Guide)) | MIT |
+| [three.js](https://github.com/mrdoob/three.js) | It draws the scene. It needs WebGL 2 from release 163 on ([migration guide](https://github.com/mrdoob/three.js/wiki/Migration-Guide)) | MIT |
 | [camera-controls](https://github.com/yomotsu/camera-controls) | It moves the camera smoothly by mouse, by touch and by code, in both projections | MIT |
 | [three-viewport-gizmo](https://github.com/Fennec-hub/three-viewport-gizmo) | It draws the cube that turns the camera | MIT |
 
-No library was found that changes the projection smoothly, so the client has its own code for that. Two problems of other projects show what the tests must cover: a pinch that stops working after the change to the orthographic projection ([an issue of That Open Engine](https://github.com/ThatOpen/engine_components/issues/531)), and a zoom that differs between the two cameras ([a discussion of React Three Fiber](https://github.com/pmndrs/react-three-fiber/discussions/709)).
+No library was found that changes the projection smoothly, so the client has its own code for that. Two problems in other projects show what the tests must cover: a pinch that stops working after the change to the orthographic projection ([an issue of That Open Engine](https://github.com/ThatOpen/engine_components/issues/531)), and a zoom that differs between the two cameras ([a discussion of React Three Fiber](https://github.com/pmndrs/react-three-fiber/discussions/709)).
 
 ## 10.7 Wall screens
 
@@ -210,15 +210,15 @@ No library was found that changes the projection smoothly, so the client has its
 - A wall screen never shows an offer, a setup step, a trial, or a card that waits for a tap.
 - **A page cannot hide the Home Assistant header.** That needs an add-on or a kiosk browser. The page can hide the sidebar in its own browser, and it then shows a way to bring the sidebar back.
 - **A page can set the brightness of the screen only in Fully Kiosk,** when `Enable JavaScript Interface` is on. The page restores the earlier brightness when it closes.
-- Some choices belong to one screen: its zoom, its arrangement, its home view, and each layer that it shows or hides. The browser of that screen stores them, also the last brightness of each light for a tap, the hints and tours that a person closed there, and the folded parts of a page. They never change the setup of the home, and a backup does not contain them.
+- Some choices belong to one screen: its zoom, its arrangement, its home view, and each layer that it shows or hides. The browser of that screen stores them, and also the last brightness of each light for a tap, the hints and tours that a person closed there, and the folded parts of a page. They never change the setup of the home, and a backup does not contain them.
 
 ## 10.8 What a person must confirm
 
-The screen asks a question before an action that a tap by accident could start and that is hard to undo: to unlock a door, to arm or disarm an alarm, to start `Full house` for a vacuum, to end an alarm, and to end the vacation mode. When a person can undo an action, the screen asks nothing and offers `Undo`.
+The screen asks a question before an action that an accidental tap could start and that is hard to undo: to unlock a door, to arm or disarm an alarm, to start `Full house` for a vacuum, to end an alarm, and to end the vacation mode. When a person can undo an action, the screen asks nothing and offers `Undo`.
 
 **One screen shows all configuration changes.** For each act, it shows the time, who or what did it, and each value before and after. A person can undo one act, or every act after a chosen point. Before an undo of several acts, the screen shows what will change ([4.5.2 The configuration changes](./04_DATABASE.md#4.5.2%20The%20configuration%20changes)).
 
-**In a question, the safe answer is in the place where the first button was.** So a second tap by accident changes nothing.
+**In a question, the safe answer is in the place where the first button was.** So a second accidental tap changes nothing.
 
 **A question about a delete says what else will be deleted.** The engine counts the other rows, and the screen shows the numbers, such as two automations and one notification rule.
 

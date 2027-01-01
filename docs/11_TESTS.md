@@ -13,7 +13,7 @@ A test proves a case by running a function in the product. It gives the function
 - **A guard finds its targets by itself.** A list that a person maintains by hand goes out of date, and the guard then still passes.
 - **A test reads the database with SQL,** and never its bytes.
 - **A test waits for a state, and never for a time.** A test that passes only on a second try has not passed.
-- **No test calls a server outside.** A fixture fails each connection that is not local.
+- **No test calls an outside server.** A fixture fails each connection that is not local.
 
 Two other checks exist, and they are not tests: a generated file against its source, and the documents against each other.
 
@@ -73,15 +73,15 @@ A clock that the test sets makes ten minutes of traffic run in a few seconds.
 
 ### 11.4.1 A test leaves out whole places
 
-Two measurements from one spot are nearly equal, so a random split tests a measurement against its twin. In a published study, one method had a median error of 0.66m on places that it knew and 9.42m on places that it did not ([arXiv 2610.22680](https://arxiv.org/abs/2610.22680)). So a test leaves out a whole spot with each point within 1.5m, a whole visit, or a whole walk through a room. The points of a walk with the phone's camera count as spots, because such a walk can be the only one of the house.
+Two measurements from one spot are nearly equal, so a random split tests a measurement against its twin. In a published study, one method had a median error of 0.66m on places that it knew and 9.42m on places that it did not ([arXiv 2610.22680](https://arxiv.org/abs/2610.22680)). So a test leaves out a whole spot with each point within 1.5m, a whole visit, or a whole walk through a room. The points of a walk with the phone's camera count as spots, because such a walk can be the only one in the house.
 
 ### 11.4.2 How a score is read
 
-- **The report shows each score next to a simple baseline,** which is the strongest scanner's room. A method that does not beat the baseline is not worth its cost.
-- **A missing answer counts as a wrong answer,** and the report also counts missing answers separately. Otherwise a method that gives no answer looks good.
+- **The test's output shows each score next to a simple baseline,** which is the strongest scanner's room. A method that does not beat the baseline is not worth its cost.
+- **A missing answer counts as a wrong answer,** and the test's output also counts missing answers separately. Otherwise a method that gives no answer looks good.
 - **The first 5s after a mark do not count.** A person marks the room at its door.
 - **Two cases have two scores:** a person who stays, and the 40s after a change of room. A filter helps the first and harms the second.
-- One walk is one person, one device and one afternoon. A decision needs walks of several days.
+- One walk is one person, one device and one afternoon. A decision needs walks from several days.
 - The score of a tag on a vacuum, 10cm above the floor and at rest, says little about a phone in a pocket.
 
 ### 11.4.3 The comparison with the pre-engine version
@@ -90,7 +90,7 @@ The solver is new, and the design does not prescribe its method. It must place a
 
 - **The input:** the made-up walks of the pre-engine version's harness through its made-up house, and recordings in which a person said where the device was. A made-up walk gives the place at each moment.
 - **What must hold:** the new solver names the right room at least as often, and the right floor at least as often. Its median error in meters and its 95th percentile are no larger. The median delay before a change of room shows is no longer.
-- **How it counts:** each solve with a known place counts once. A solve with no answer counts as a wrong room. The report gives the numbers for each walk, so a good walk cannot hide a bad one.
+- **How it counts:** each solve with a known place counts once. A solve with no answer counts as a wrong room. The test's output gives the numbers for each walk, so a good walk cannot hide a bad one.
 - **A configuration value that belongs to only one version** keeps the value of that version, such as the time between two solves. A person sees the result of the whole version, and not of one rule.
 
 The same comparison runs on the owner's machine with the recordings of a real home.
@@ -105,11 +105,11 @@ The same comparison runs on the owner's machine with the recordings of a real ho
 
 | Case | Size |
 |---|---|
-| A large home | 600 addresses, 9 scanners, 750 advertisements each second |
-| A home next to a busy street | 3,000 addresses, 19 scanners, 3,750 advertisements each second |
+| A large home | 600 addresses, 9 scanners, 750 advertisements a second |
+| A home next to a busy street | 3,000 addresses, 19 scanners, 3,750 advertisements a second |
 | The worst home that was reported | 80,000 devices in memory |
 
-The machine has 2 cores and 4 threads, which is the class of a small server for Home Assistant. When a result depends on the speed of the machine, the report names the machine.
+The machine has 2 cores and 4 threads, which is the class of a small server for Home Assistant. When a result depends on the speed of the machine, the test's output names the machine.
 
 | Measure | Target |
 |---|---|
@@ -125,7 +125,7 @@ No measurement supports these targets yet. When a measurement shows that a targe
 
 ## 11.7 The appearance of the screens
 
-The rebuilt screens look like the ones of the pre-engine version. Both versions draw the same made-up house, with animations off and a fixed clock, on a desktop, a phone and a wall screen, in both skins. The tolerance comes from two pictures that show the same screen, so it equals the noise in the comparison method. Each intentional difference is on a list, and a person looks at each screen.
+The rebuilt screens look like those of the pre-engine version. Both versions draw the same made-up house, with animations off and a fixed clock, on a desktop, a phone and a wall screen, in both skins. The tolerance comes from two pictures that show the same screen, so it equals the noise in the comparison method. Each intentional difference is on a list, and a person looks at each screen.
 
 ## 11.8 A test on a real home
 

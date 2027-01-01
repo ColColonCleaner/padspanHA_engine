@@ -9,7 +9,7 @@ crosses the process boundary as encoded bytes, never as a pickle.
 
 CONTRACT_VERSION changes when a message changes in a way that an older reader
 cannot take: a removed field, or a field with a new meaning. A new field with
-a default is no such change.
+a default is not such a change.
 """
 from __future__ import annotations
 

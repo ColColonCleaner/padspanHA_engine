@@ -16,14 +16,14 @@ must be present.
     RESULT        Result        bridge to engine; the frame's stream field holds the request's number
     SHUTDOWN      Shutdown      bridge to engine
     HELLO         Hello         engine to bridge, the first frame
-    HEARTBEAT     Heartbeat     engine to bridge, each second
+    HEARTBEAT     Heartbeat     engine to bridge, every second
     REPLY         Reply         engine to bridge; the frame's stream field holds the request's number
     REQUEST       Request       engine to bridge; the frame's stream field holds the request's number
     SNAPSHOT      Snapshot      engine to bridge, on the stream of the frame; the bridge passes it to each client
     DELTA         Delta         engine to bridge, on the stream of the frame; the bridge passes it to each client
     RESYNC        Resync        engine to bridge, on the stream of the frame; the bridge passes it to each client
 
-An UNSUBSCRIBE frame has no payload. The kinds BATCH, INPUT, EVENT and POLL of
+An UNSUBSCRIBE frame has no payload. The kinds BATCH, INPUT, EVENT and POLL in
 frames.py have no message yet. Each one gets its message with the part of the
 engine that reads or sends it.
 
@@ -41,13 +41,13 @@ T = TypeVar("T")
 
 
 class ContractError(ValueError):
-    """A payload that is no message of its class: no object, or a field with no default is missing."""
+    """A payload that is not a message of its class: it is not an object, or a field with no default is missing."""
 
 
 def to_dict(message: Any) -> dict[str, Any]:
     """The JSON object of a message."""
     if not dataclasses.is_dataclass(message) or isinstance(message, type):
-        raise ContractError(f"{type(message).__name__} is no message")
+        raise ContractError(f"{type(message).__name__} is not a message")
     return dataclasses.asdict(message)
 
 
@@ -107,7 +107,7 @@ class Reply:
     """The answer to one command. `error` is empty when `ok` is true.
 
     A refusal can also hold `translation_key`, the key of its sentence in the client's catalogs, and
-    `translation_placeholders`, the values in the sentence. They are the fields of the same names of Home Assistant's
+    `translation_placeholders`, the values in the sentence. They are the fields with the same names in Home Assistant's
     error message, and the bridge sends them on with the integration's domain, so a client says the sentence in its
     own language. `error` holds the English sentence with the values filled in."""
 
@@ -140,7 +140,7 @@ class Snapshot:
     """The whole state of one stream: each entity by its id. It is the first event of a subscription.
 
     The frame's header carries the same `seq`. The payload carries it too, because the bridge passes the payload's
-    bytes to each client with no decode, and a client needs the number.
+    bytes to each client without decoding them, and a client needs the number.
     """
 
     seq: int
@@ -156,7 +156,7 @@ class Delta:
     `upserts` holds each new or changed entity by its id, and a changed entity carries only its changed fields.
     `removals` holds the id of each entity that left.
 
-    A field that left an entity comes with the value null, because a delta cannot say in another way that a field
+    A field that left an entity comes with the value null, because a delta has no other way to say that a field
     is gone. So a client takes a field with the value null as a field that is not there, and a snapshot holds no
     null field.
     """
@@ -183,8 +183,8 @@ class Resync:
     event: str = "resync"
 
 
-# Why the engine sends a resync: the ring does not reach back to the client's seq, the client's epoch is another
-# engine start's, the engine cannot give the topic's state now, the engine serves no such topic, the subscribe frame
+# Why the engine sends a resync: the ring does not reach back to the client's seq, the client's epoch is from another
+# engine start, the engine cannot give the topic's state now, the engine serves no such topic, the subscribe frame
 # does not fit the stream that holds its number, or the stream's role may not read the topic.
 RESYNC_BEHIND = "behind"
 RESYNC_EPOCH = "epoch"
@@ -239,10 +239,10 @@ class Result:
 
 
 # The acts that the engine asks of the bridge. An act gets its name here, with its data and what its result holds,
-# when the part of the engine that needs it is written. The engine asks for no other act, and the bridge refuses each
+# when the part of the engine that needs it is written. The engine asks for no other act, and the bridge refuses every
 # other one.
 BRIDGE_REQUESTS: tuple[str, ...] = ()
-# How long the engine waits for a Result. After it, the act counts as not done.
+# How long the engine waits for a Result. After that time, the act counts as not done.
 REQUEST_TIMEOUT_S = 10.0
 
 

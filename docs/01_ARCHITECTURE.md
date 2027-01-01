@@ -84,7 +84,7 @@ Two copies of the same fact become different over time, and nothing reports it, 
 These data never reach the engine:
 
 - the license key and its state
-- the user and the password of a vacuum
+- the user name and the password of a vacuum
 - the access keys of a cloud service
 - the data of a config entry of another integration, apart from the few facts that the contract names
 
@@ -99,7 +99,7 @@ Each thing has one name. The screens, the log lines, the commands, the database 
 | **scanner** | A thing that hears Bluetooth for the home: a proxy, an adapter, or a node that reports over MQTT |
 | **device** | One physical thing that sends Bluetooth, or that Home Assistant tracks |
 | **identifier** | What a device sends that names it: an address, an iBeacon identity, an Eddystone id, an Identity Resolving Key, or an entity of Home Assistant |
-| **report** | One item of a feed: what one scanner heard of one address at one time |
+| **report** | One item of a feed: what one scanner heard from one address at one time |
 | **solve** | One run of the solver. It gives each device its room and its place |
 | **solve interval** | The time from the start of one solve to the start of the next one |
 | **live state** | What the engine knows now and holds in memory |
@@ -108,9 +108,9 @@ Each thing has one name. The screens, the log lines, the commands, the database 
 | **map** | A vacuum's own map, and nothing else |
 | **segment** | An area of a vacuum's map that the vacuum cleans as one. It can cover part of a room, or more than one room |
 | **outing** | One trip of a vacuum from its start to its end: a clean, a mapping pass, or a room location run |
-| **floor component** | A built wall, a door, a window, a doorway or an open edge. |
+| **floor component** | A built wall, a door, a window, a doorway or an open edge |
 | **subzone** | An area inside a room, or on a floor with no room |
-| **standstill** | A period in which a vacuum did not move |
+| **standstill** | A period when a vacuum did not move |
 | **snapshot** | A copy of the database. The first event of a stream is also called a snapshot. These documents then say `the snapshot of a stream` |
 | **pre-engine version** | Any version of PadSpan HA that has no engine process and no database |
 | **upgrade** | The move of a home and its data from one version to a newer one |
@@ -186,5 +186,5 @@ A manual install can replace only some files, and a browser can hold an old clie
 
 - Each report, place and name stays in the home. The engine makes no network call.
 - A capture and a diagnostics file can hold addresses, names and rooms. Each capture is a file of its own. It is not in PadSpan's own backups, and a factory reset deletes it.
-- A report on the use of the product is sent only after an administrator turned it on. It holds counts, and it holds no address, no name and no key.
+- The bridge sends a usage report only after an administrator turned it on. It holds counts, and it holds no address, no name and no key.
 - A log line holds no key and no token.

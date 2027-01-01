@@ -1,7 +1,7 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""tools/docs/check_docs.py finds each wrong number, dead link and stale name, on small made-up documents."""
+"""tools/docs/check_docs.py finds each wrong number, dead link and stale name, in small made-up documents."""
 from __future__ import annotations
 
 import importlib.util
@@ -49,7 +49,7 @@ def test_a_set_with_right_numbers_and_links_has_no_finding(found) -> None:
     (ONE.replace("### 1.2.1 ", "### "), "docs/01_HOUSE.md:13: the number of the header is 1.2.1: The `ground` floor"),
     (ONE.replace("# 1. ", "# 2. ", 1), "docs/01_HOUSE.md:1: the number of the header is 1: 2. The house"),
     (ONE + "\n# 1. Again\n", "docs/01_HOUSE.md:15: a document has one header of level 1"),
-    (ONE + "\n##### 1.2.1.1.1 Too deep\n", "docs/01_HOUSE.md:15: a header of level 5 stands below one of level 3"),
+    (ONE + "\n##### 1.2.1.1.1 Too deep\n", "docs/01_HOUSE.md:15: a header of level 5 is below one of level 3"),
     (ONE + "\n[gone](./02_GARDEN.md)\n", "docs/01_HOUSE.md:15: no such file: ./02_GARDEN.md"),
     (ONE + "\n[1.4](#1.4%20The%20roof)\n", "docs/01_HOUSE.md:15: no such header: #1.4%20The%20roof"),
     (ONE + "\n[the floors](#1.2%20The%20floors)\n", "docs/01_HOUSE.md:15: the label names the number 1.2: [the floors]"),
@@ -84,6 +84,9 @@ def test_a_list_of_tables_names_each_table_and_no_other_one(found, tmp_path) -> 
 
 @pytest.mark.parametrize(("text", "plain"), [
     ("It updates each other row.", "every other"), ("It runs one time each day.", "once"), ("A person saved the look.", "style"), ("A receiver hears the tag.", "scanner"), ("Two robovacs clean.", "vacuum"), ("A door is a building element.", "floor component"), ("A tag is no person.", "is not a"),
+    ("It pauses the vacuum in a clean.", "during"), ("The engine computes it at each read.", "during"), ("A period in which it slept.", "when"),
+    ("It calls two times at most.", "twice"), ("It reads the list each 10s.", "every"), ("The switch works while no person is there.", "nobody"),
+    ("Its place is the one of the object.", "that of"), ("The entity reads the other way round.", "around"),
     ("The row is deleted with no word.", "silently"), ("It shows the name of then.", "the name that it had"),
 ])
 def test_a_phrase_that_stops_a_reader_is_a_finding(found, text, plain) -> None:

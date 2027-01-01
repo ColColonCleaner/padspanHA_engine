@@ -6,18 +6,18 @@
 
     python tools/contract/generate.py                    write both files
     python tools/contract/generate.py --check            change nothing; exit 1 if a file is out of date
-    python tools/contract/generate.py --check FILE ...   the same, and exit 2 if a FILE is none of the two files
+    python tools/contract/generate.py --check FILE ...   the same, and exit 2 if a FILE is neither of the two files
 
 The check always reads both files. A caller names them so that its own list
 shows which files the check covers.
 
-The message classes in contract/messages.py of the engine are the one source.
+The message classes in the engine's contract/messages.py are the only source.
 This tool writes two files from them:
 
-    custom_components/padspan_ha/engine/contract/schema.json   a JSON Schema of each message
-    client/src/contract.ts                                     a TypeScript interface of each message
+    custom_components/padspan_ha/engine/contract/schema.json   a JSON Schema for each message
+    client/src/contract.ts                                     a TypeScript interface for each message
 
-A field with a default is optional in both, because a reader fills it. The
+A field with a default is optional in both, because a reader fills it in. The
 tool runs on the development machine only, and the two files are committed.
 """
 from __future__ import annotations
@@ -153,7 +153,7 @@ def main(argv: list[str]) -> int:
     written = outputs()
     for path in args.check or []:
         if path.resolve() not in written:
-            parser.error(f"{path} is no file that this tool writes")
+            parser.error(f"{path} is not a file that this tool writes")
     for path, text in written.items():
         current = path.read_text(encoding="utf-8") if path.exists() else None
         if current == text:

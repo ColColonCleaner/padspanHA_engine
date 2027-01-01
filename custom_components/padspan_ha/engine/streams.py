@@ -13,7 +13,7 @@ The topic's source gives the stream the whole state whenever it has a new one
 (`offer`). The stream sends nothing then. At the end of each window of its
 class, 250ms for `desktop` and 1000ms for `wall`, the engine asks the stream
 for one delta (`flush`): the difference between what the clients hold and the
-newest state that the source gave. So ten changes in one window cost one
+newest state that the source gave. So ten changes during one window cost one
 delta, and a window with no change costs none.
 
 A field that leaves an entity. A delta cannot say that a field is gone,
@@ -24,7 +24,7 @@ the same as a field that is not there. A snapshot holds no null field.
 The ring. The stream keeps the bytes of its last deltas: 60s deep, and at
 most 256 deltas or 5MB. A client that comes back with its last `seq` and the
 engine's epoch gets each delta that it missed (`since`). When the ring does
-not reach back to that `seq`, or when the epoch is another engine start's, the
+not reach back to that `seq`, or when the epoch is from another engine start, the
 client gets a resync and takes a new snapshot.
 
 This module holds no topic and sends no frame. The engine's process owns the
@@ -59,7 +59,7 @@ def _clean(entities: Any) -> Entities:
 
 
 def same(a: Any, b: Any) -> bool:
-    """Whether two values are the same JSON value. Python takes `0` and `False` as equal, and `1` and `1.0`, and
+    """Whether two values are the same JSON value. Python treats `0` and `False` as equal, and also `1` and `1.0`, and
     each pair is two different values for a client. So the types must be equal too, at each depth."""
     if type(a) is not type(b):
         return False
@@ -103,9 +103,9 @@ class Stream:
 
     def __init__(self, topic: str, client_class: str, role: str, epoch: int, params: dict[str, Any] | None = None) -> None:
         if client_class not in WINDOW_S:
-            raise ValueError(f"no client class: {client_class}")
+            raise ValueError(f"{client_class} is not a client class")
         if role not in ROLES:
-            raise ValueError(f"no role: {role}")
+            raise ValueError(f"{role} is not a role")
         self.topic = topic
         self.client_class = client_class
         self.role = role
@@ -150,7 +150,7 @@ class Stream:
         offered, self._offered = self._offered, None
         if offered is None:
             return None
-        # An entity with the same bytes did not change. Each other one is decoded and compared field by field.
+        # An entity with the same bytes did not change. Every other one is decoded and compared field by field.
         old = {key: codec.loads(entity) for key, entity in self._held.items() if offered.get(key) != entity}
         new = {key: codec.loads(entity) for key, entity in offered.items() if self._held.get(key) != entity}
         upserts, removals = difference(old, new)
@@ -176,7 +176,7 @@ class Stream:
 
     def since(self, seq: int, epoch: int, now: float) -> list[Event] | None:
         """Each delta after `seq`, for a client that comes back, or None when the client must take a new snapshot:
-        the epoch is another engine start's, the client is ahead of the stream, or the ring does not reach back to
+        the epoch is from another engine start, the client is ahead of the stream, or the ring does not reach back to
         the delta after `seq`. A client that missed nothing gets an empty list."""
         self._trim(now)
         if epoch != self.epoch or seq > self.seq or seq < 0:

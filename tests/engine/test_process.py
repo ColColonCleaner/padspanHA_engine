@@ -223,7 +223,7 @@ def test_bytes_that_break_the_wire_format_stop_the_engine_with_exit_code_2(start
     assert "breaks the wire format" in child.stderr()
 
 
-# A child process runs the launcher as a script with this code. After the engine's stop, the code tells on stderr where
+# A child process runs the launcher as a script with this code. After the engine stops, the code says on stderr where
 # Python finds each module.
 _LAUNCH_AND_TELL = """
 import importlib.util, json, runpy, sys

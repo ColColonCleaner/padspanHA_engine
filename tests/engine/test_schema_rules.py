@@ -650,7 +650,7 @@ def test_an_id_or_a_path_of_another_system_is_never_too_long(house) -> None:
 
 
 def test_each_quantity_has_one_unit(house) -> None:
-    # An angle is in degrees, a share is a fraction from 0 to 1, a length is in meters, and a time of the day is in minutes.
+    # An angle is in degrees, a share is a fraction from 0 to 1, a length is in meters, and a time of day is in minutes.
     other = {"radians", "percent", "percentage", "pct", "cm", "mm", "feet", "inches", "seconds", "minutes", "hours", "hour", "days", "mireds"}
     columns = [(table, column[1]) for (table,) in house.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
                for column in house.execute(f"PRAGMA table_info({table})")]
@@ -660,7 +660,7 @@ def test_each_quantity_has_one_unit(house) -> None:
 def test_each_table_rule_and_each_guard_of_the_database_has_a_case(house) -> None:
     rules = set(_guards(house))
     for (sql,) in house.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"):
-        # A rule of a whole table stands on a line of its own. A rule of one column stands behind the column.
+        # A rule of a whole table is on a line of its own. A rule of one column follows the column.
         rules.update(re.findall(r"^    CONSTRAINT (\w+)", sql, re.M))
     assert len(rules) > 50, "the test found too few rules to prove anything"
     assert sorted(rules - {case[0] for case in CASES}) == []

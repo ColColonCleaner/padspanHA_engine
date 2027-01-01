@@ -5,11 +5,11 @@
 
 The folder of this file is the engine's package, and the launcher loads it
 under the name `padspan_engine`. Python puts a script's folder at the front of
-`sys.path`. The launcher takes that entry away before each other import, so no
+`sys.path`. The launcher takes that entry away before any other import, so no
 module of the engine hides a module of the standard library with the same name.
 
 The launcher adds each entry of the bridge's `sys.path` that this process
-lacks. So the engine finds numpy wherever Home Assistant installed it, also
+lacks. So the engine finds numpy wherever Home Assistant installed it, even
 on an install with no virtual environment (CONVERSION_PLAN.md, section 7).
 """
 from __future__ import annotations
