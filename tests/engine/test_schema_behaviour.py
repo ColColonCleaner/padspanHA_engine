@@ -747,14 +747,21 @@ def test_each_reference_to_a_room_is_in_one_list_for_a_merge(db) -> None:
 
 
 def test_the_viewer_has_one_appearance_for_the_house_and_it_has_no_name(db) -> None:
-    saved = ("INSERT INTO viewer_appearance (name, list_position, theme, strong_contrast, shows_people, shows_devices, shows_away_devices, shows_trails, shows_scanners, shows_built_walls,"
-            " shows_outdoor_rooms, shows_weather, weather_density, shows_light_colors, shows_unchanged_lights, shows_marker_codes, shows_brightness_lines,"
-            " lights_fitted_to_room, glow_enabled, glow_style, glow_reach_fraction, glow_edge_smoothness, glow_faintness_fraction)"
-            " VALUES ({}, 'studio', 0, 1, 1, 0, 0, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 'halo', 0.5, -0.2, 0)")
+    saved = ("INSERT INTO viewer_appearance (name, list_position, theme, strong_contrast, weather_density, light_colors_enabled, lights_fitted_to_room, glow_style, glow_reach_fraction, glow_edge_smoothness, glow_faintness_fraction)"
+             " VALUES ({}, 'studio', 0, 1, 1, 0, 'halo', 0.5, -0.2, 0)")
     db.execute(saved.format("NULL, NULL"))
     db.execute(saved.format("'Evening', 0"))
     db.execute(saved.format("'Party', 1"))
     assert "viewer_appearance_of_house" in refused(db, saved.format("NULL, NULL"))
+
+
+def test_an_appearance_shows_the_layers_that_have_a_row(db) -> None:
+    db.execute("INSERT INTO viewer_appearance (id, name, list_position, theme, strong_contrast, weather_density, light_colors_enabled, lights_fitted_to_room, glow_style, glow_reach_fraction, glow_edge_smoothness, glow_faintness_fraction) VALUES (5, 'Evening', 0, 'plain', 0, 1, 1, 0, 'halo', 0.5, 0, 0)")
+    db.execute("INSERT INTO viewer_appearance_layer (viewer_appearance_id, layer) VALUES (5, 'people'), (5, 'glow'), (5, 'signal_strength')")
+    assert db.execute("SELECT layer FROM viewer_appearance_layer WHERE viewer_appearance_id = 5 ORDER BY 1").fetchall() == [("glow",), ("people",), ("signal_strength",)]
+    assert refused(db, "INSERT INTO viewer_appearance_layer (viewer_appearance_id, layer) VALUES (5, 'people')").startswith("UNIQUE constraint failed")
+    db.execute("DELETE FROM viewer_appearance WHERE id = 5")
+    assert row(db, "SELECT count(*) FROM viewer_appearance_layer") == (0,)
 
 
 def test_the_house_has_one_view_and_it_can_show_one_floor(db) -> None:

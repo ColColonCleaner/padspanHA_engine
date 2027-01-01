@@ -140,6 +140,7 @@ The camera has two projections, as in a CAD program:
 A layer is a group of things that a person can show or hide, such as the floorplans, the walls, the furniture, the scanners, the signal strength, the weather or the people. The viewer does no work for a hidden layer.
 
 - **A layer works in every view.** A person can look at the signal strength from above, at an angle, or in the 3D house.
+- **Each layer of the house is in one list,** also the shades, the music and the thermostats of a room. The appearance of the house says which layers show at first, and a person turns each one on or off on their screen.
 - **A screen is a choice of layers, a view and a set of tools.** The Overview, the Atlas and the 3D house all use the same viewer with different choices.
 - **A person can save a view under a name,** from above, at an angle or in the 3D house, and go back to it on any screen. Each screen has its own home view, and it returns to that view when nobody uses it for some time.
 - **The viewer has one appearance for the house, and a person can save others under a name.** An appearance holds the theme, the light of the sun, which things show, and the glow of the lights. Each screen shows the appearance of the house. A person can give one screen another saved appearance, and one for the time after sunset ([4.4.1 The house](./04_DATABASE.md#4.4.1%20The%20house)).

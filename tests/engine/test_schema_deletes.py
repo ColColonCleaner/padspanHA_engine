@@ -72,6 +72,7 @@ DELETED = {
     "furniture_model": "furniture_model_file.furniture_model_id furniture_model_rotation.furniture_model_id",
     "house_object": "house_object_color.house_object_id house_object_line.house_object_id",
     "house_object_line": "house_object_line_point.house_object_id",
+    "viewer_appearance": "viewer_appearance_layer.viewer_appearance_id",
     "viewer_director_subject": "viewer_director_subject_room.viewer_director_subject_id+trigger_event",
     "vacuum": "vacuum_beacon_program.vacuum_id vacuum_error_stop.vacuum_id vacuum_preset.vacuum_id vacuum_tag_alarm.vacuum_id vacuum_wifi_signal_strength.vacuum_id",
     "vacuum_map": "vacuum_map_read.vacuum_map_id",

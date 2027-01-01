@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 37. This one script creates all tables, indexes and triggers.
+-- The PadSpan engine's database, schema version 38. This one script creates all tables, indexes and triggers.
 --
 -- The parts of the script, in order:
 --    1. The authors, and the history of the configuration for each undo
@@ -45,8 +45,7 @@
 --       _number    counts the parts of one thing, from 1
 --       _position  a place in an order, from 0
 --       _sha256    a hash, which says whether a file or an input changed
---     A `mark` is a fact that is 0 or 1. A mark about what the viewer shows starts with `shows_`, and 1 always means that it
---     shows the thing. A thing that one person took out of a list or a picture has the mark `hidden`.
+--     A `mark` is a fact that is 0 or 1. A thing that one person took out of a list or a picture has the mark `hidden`.
 --     Each word names one thing, and the spelling is American. When Home Assistant's documentation names a thing, the schema
 --     uses that name for the same thing, such as:
 --       scanner      a radio that receives Bluetooth signals: an adapter, a proxy, or a node of ESPresense or Tasmota
@@ -70,6 +69,7 @@
 --                    straight above the house, at an angle, or into a room. The camera is orthographic, as in a
 --                    CAD program, or it has a perspective. All tables and columns apply to every one of these views
 --       layer        a group of things that the viewer can show or hide, such as the furniture or the floorplans
+--                    (`viewer_appearance_layer`)
 --       marker       a flat sign that the viewer or a floorplan's image shows at the place of a thing. A `mark` is something
 --                    else: a fact that is 0 or 1
 --       position     the number of a thing in an order, such as in a list or along a line. It never says where a thing is
@@ -453,7 +453,8 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --     light_group_bedtime light_group_bedtime_weekday light_wled_group light_wled relay_build relay_build_part subzone
 --     subzone_corner presence_automation identifier_ingest_rule house_object house_object_color house_object_line
 --     house_object_line_point viewer_director_subject viewer_director_subject_room viewer_director_entity viewer_view
---     viewer_appearance vacuum_map_placement vacuum_preset vacuum_preset_room accuracy_finding_answer
+--     viewer_appearance viewer_appearance_layer vacuum_map_placement vacuum_preset vacuum_preset_room
+--     accuracy_finding_answer
 --
 --   recorded with an act: the engine also creates and updates these rows by itself, and that is not a change of the
 --   configuration.
@@ -4394,8 +4395,8 @@ CREATE UNIQUE INDEX viewer_view_of_house ON viewer_view ((name IS NULL)) WHERE n
 -- Each screen shows the appearance of the house. Its browser can remember a saved appearance for that one screen in its
 -- place, and another one for the time after sunset.
 --
--- The marks say what the viewer always shows with this appearance. A layer that a person turns on for a moment, such as the
--- signal strength, is a choice of one screen, and no row holds it. The viewer shows an alarm with every appearance.
+-- The layers that the viewer shows with this appearance are in `viewer_appearance_layer`. The columns here say how the
+-- viewer draws. They keep their values while their layer does not show.
 CREATE TABLE viewer_appearance (
     -- The key of the row.
     id                          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -4411,39 +4412,14 @@ CREATE TABLE viewer_appearance (
     strong_contrast             INTEGER NOT NULL CHECK (strong_contrast IN (0, 1)),
     -- The fixed height of the sun above the horizon, in the south. NULL: the sun of the viewer follows the real one.
     fixed_sun_elevation_degrees REAL CONSTRAINT viewer_appearance_fixed_sun_elevation_degrees_limit CHECK (fixed_sun_elevation_degrees BETWEEN 0 AND 90),
-    -- ---- what the viewer shows
-    -- 1: the viewer shows the people.
-    shows_people                INTEGER NOT NULL CHECK (shows_people IN (0, 1)),
-    -- 1: the viewer shows each device that has a name. 0: only the devices that a person follows.
-    shows_devices               INTEGER NOT NULL CHECK (shows_devices IN (0, 1)),
-    -- 1: the viewer shows a device that is away, at the last place that it had in the house.
-    shows_away_devices          INTEGER NOT NULL CHECK (shows_away_devices IN (0, 1)),
-    -- 1: the viewer shows the path of each person and each device in the last 30 minutes.
-    shows_trails                INTEGER NOT NULL CHECK (shows_trails IN (0, 1)),
-    -- 1: the viewer shows the scanners.
-    shows_scanners              INTEGER NOT NULL CHECK (shows_scanners IN (0, 1)),
-    -- 1: the viewer shows the built walls that weaken a signal, also when the camera is straight above the house.
-    shows_built_walls           INTEGER NOT NULL CHECK (shows_built_walls IN (0, 1)),
-    -- 1: the viewer shows the rooms that are outdoors, such as a deck or a garden.
-    shows_outdoor_rooms         INTEGER NOT NULL CHECK (shows_outdoor_rooms IN (0, 1)),
-    -- 1: the viewer shows rain and snow around the house while it rains or snows.
-    shows_weather               INTEGER NOT NULL CHECK (shows_weather IN (0, 1)),
-    -- How dense that rain and snow is. 1 is the usual density.
+    -- ---- how the viewer draws its layers
+    -- How dense the rain and the snow of the layer 'weather' are. 1 is the usual density.
     weather_density             REAL NOT NULL CONSTRAINT viewer_appearance_weather_density_limit CHECK (weather_density BETWEEN 0.5 AND 1.5),
-    -- ---- the lights
     -- 1: the viewer draws each light in the color that the light has now. 0: in amber.
-    shows_light_colors          INTEGER NOT NULL CHECK (shows_light_colors IN (0, 1)),
-    -- 1: the viewer also shows each light that has no object, in the room of its area.
-    shows_unchanged_lights      INTEGER NOT NULL CHECK (shows_unchanged_lights IN (0, 1)),
-    -- 1: each marker shows its short code, such as `A01`.
-    shows_marker_codes          INTEGER NOT NULL CHECK (shows_marker_codes IN (0, 1)),
-    -- 1: the viewer shows lines of equal brightness round the lights.
-    shows_brightness_lines      INTEGER NOT NULL CHECK (shows_brightness_lines IN (0, 1)),
+    light_colors_enabled        INTEGER NOT NULL CHECK (light_colors_enabled IN (0, 1)),
     -- 1: the client draws no light larger than its room.
     lights_fitted_to_room       INTEGER NOT NULL CHECK (lights_fitted_to_room IN (0, 1)),
-    -- ---- the glow of a light into its room
-    -- 1: the client draws the glow. The four columns below keep their values while it is 0.
-    glow_enabled                INTEGER NOT NULL CHECK (glow_enabled IN (0, 1)),
+    -- ---- the layer 'glow': the glow of a light into its room
     -- The style of the glow, by the client's word, such as `glow`, `halo` or `honeycomb`. The client draws a style that it
     -- does not know as `glow`, so the list is open.
     glow_style                  TEXT NOT NULL CONSTRAINT viewer_appearance_glow_style_form CHECK (glow_style GLOB '[a-z]*' AND glow_style NOT GLOB '*[^a-z0-9_]*'),
@@ -4467,6 +4443,42 @@ CREATE TABLE viewer_appearance (
 ) STRICT;
 -- The house has one appearance of its own.
 CREATE UNIQUE INDEX viewer_appearance_of_house ON viewer_appearance ((name IS NULL)) WHERE name IS NULL;
+
+-- A layer that the viewer shows with an appearance. A layer with no row does not show. Each layer works at every position of
+-- the camera. A person can turn a layer on or off on one screen, and the browser of that screen remembers it. An alarm is
+-- not a layer: the viewer always shows it. This is a table and not one mark for each layer, because a later version adds
+-- layers, and a new layer then needs only a word.
+CREATE TABLE viewer_appearance_layer (
+    -- The appearance.
+    viewer_appearance_id INTEGER NOT NULL REFERENCES viewer_appearance (id) ON DELETE CASCADE,
+    -- The layer. What the house is:
+    --   'floorplans': the images of the floorplans. 'furniture': each object that represents nothing, such as a table.
+    --   'built_walls': the built walls that weaken a signal. 'outdoor_rooms': the rooms that are outdoors, such as a deck.
+    -- Who and what is in it:
+    --   'people': the people. 'devices': each device that has a name. Without this layer, the viewer shows only the devices
+    --     that a person follows. 'away_devices': a device that is away, at the last place that it had in the house.
+    --   'trails': the path of each person and each device in the last 30 minutes. 'scanners': the scanners.
+    --   'unplaced_lights': each light that has no object, in the room of its area. 'marker_codes': the short code of each
+    --     marker, such as `A01`.
+    -- What a room has, as a marker and as controls:
+    --   'shades', 'music' and 'thermostats'. 'power': the power of each room.
+    -- What is drawn over the rooms:
+    --   'glow': the glow of each light into its room. 'brightness_lines': lines of equal brightness round the lights.
+    --   'weather': rain and snow around the house while it rains or snows. 'open_warnings': a ring round a room where a
+    --     window or a door is open too long, or while it rains. 'air_colors': the color of the temperature, the humidity or
+    --     the carbon dioxide in each room. 'signal_strength': the signal strength from the calibration.
+    --   'signal_difference': where the signal strengths do not fit the calibration.
+    layer                TEXT NOT NULL CONSTRAINT viewer_appearance_layer_layer_words CHECK (layer IN ('floorplans', 'furniture', 'built_walls', 'outdoor_rooms',
+                             'people', 'devices', 'away_devices', 'trails', 'scanners', 'unplaced_lights',
+                             'marker_codes', 'shades', 'music', 'thermostats', 'power', 'glow', 'brightness_lines', 'weather', 'open_warnings', 'air_colors',
+                             'signal_strength', 'signal_difference')),
+    created_ms           INTEGER NOT NULL,
+    created_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms           INTEGER NOT NULL,
+    updated_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- An appearance has each layer once.
+    PRIMARY KEY (viewer_appearance_id, layer)
+) STRICT, WITHOUT ROWID;
 
 -- ================================================= 18. The settings, and what the client keeps for the house
 

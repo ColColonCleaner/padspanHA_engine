@@ -157,22 +157,13 @@ This is the list of the keys of the table `setting` ([4.4.7 Settings](../04_DATA
 | `atlas_page_enabled` | mark | 1 | FN203 | `lights_panel_enabled` |
 | `atlas_is_overview` | mark | 0 | FN281 | `overview_atlas` |
 | `atlas_layout` | 'new' or 'classic' | 'new' | FN307 | `atlas_layout_v2` |
-| `atlas_shows_shades` | mark | 0 | FN211 | `atlas_shades_enabled` |
-| `atlas_shows_music` | mark | 0 | FN213 | `atlas_audio_enabled` |
-| `atlas_shows_thermostats` | mark | 0 | FN217 | `atlas_thermostats_enabled` |
-| `atlas_shows_power` | mark | 0 | FN152 | `atlas_energy_enabled` |
-| `atlas_shows_air_colors` | mark | 0 | FN216 | `atlas_heatmap_enabled` |
-| `atlas_shows_open_warning` | mark | 0 | FN194 | `atlas_alert_pulse` |
 | `atlas_shows_emergency_light_test` | mark | 1 | FN227 | `atlas_emergency_button` |
 | `music_other_players_offered` | mark | 0 | FN214 | `room_audio_ha_speakers` |
-| `viewer_3d_enabled` | mark | 1 | FN231 | `atlas_3d_enabled` |
 | `viewer_quality` | 'auto', 'low' or 'high' | 'auto' | FN272 | `atlas_3d_quality` |
 | `viewer_home_view_after_s` | 0, 30, 60 or 300, s. 0: never | 60 | FN233 | `atlas_3d_home_idle_s` |
-| `viewer_signal_strength_enabled` | mark | 0 | FN282 | `radio_map_enabled` |
 | `viewer_signal_strength_gain_db` | -20 to 20, dB | 0 | FN282 | `heatmap_gain` |
 | `viewer_signal_strength_contrast` | -15 to 15 | 0 | FN282 | `heatmap_contrast` |
 | `viewer_signal_strength_learned_fraction` | 0 to 1 | 0 | FN282 | `heatmap_source` |
-| `viewer_signal_difference_enabled` | mark | 0 | FN283 | `distortion_map_enabled` |
 | `viewer_signal_difference_fraction` | 0 to 1 | 0.5 | FN283 | `distortion_intensity` |
 
 ## The floorplans, the vacuums, the furniture and the AI
@@ -264,7 +255,9 @@ The settings file of the pre-engine version also has these keys. Each one goes t
 | `door_opener_ids`, `light_shapes`, `light_type_overrides`, `lights_hidden`, `atlas_excluded_entities`, `atlas_included_entities`, `leak_not_sensors`, `leak_count_anyway`, `leak_sensor_choice`, `energy_always_on`, `vacation_mode_anchors` | Columns of `entity` |
 | `door_composites` | `relay_build`, `relay_build_part` |
 | `tell_tts_entity`, `atlas_weather_rain_entity`, `atlas_weather_condition_entity`, `atlas_weather_warning_entity`, `atlas_3d_ai_task_entity`, `atlas_3d_ai_task_backup_entity` | `entity_house_job` |
-| `lights_showcase_presets`, `lights_fit_rooms`, `lights_isolux`, `lights_hide_untouched`, `lights_hide_device_codes`, `lights_show_beacons`, `lights_automorph_enabled`, `lights_automorph_room_pct`, `lights_automorph_hardness`, `lights_automorph_style`, `lights_automorph_subtlety`, `lights_showcase`, `lights_showcase_theme`, `atlas_live_colours`, `atlas_weather_enabled`, `atlas_weather_strength`, `atlas_3d_people`, `atlas_3d_tags`, `atlas_3d_weather`, `atlas_3d_sun_follow`, `atlas_3d_sun_angle`, `atlas_3d_look`, `atlas_3d_contrast`, `overview_show_walls`, `overview_show_outdoor`, `overview_show_trails`, `overview_persistent_pins` | `viewer_appearance` |
+| `lights_showcase_presets`, `lights_fit_rooms`, `lights_isolux`, `lights_hide_untouched`, `lights_hide_device_codes`, `lights_show_beacons`, `lights_automorph_enabled`, `lights_automorph_room_pct`, `lights_automorph_hardness`, `lights_automorph_style`, `lights_automorph_subtlety`, `lights_showcase`, `lights_showcase_theme`, `atlas_live_colours`, `atlas_weather_enabled`, `atlas_weather_strength`, `atlas_3d_people`, `atlas_3d_tags`, `atlas_3d_weather`, `atlas_3d_sun_follow`, `atlas_3d_sun_angle`, `atlas_3d_look`, `atlas_3d_contrast`, `overview_show_walls`, `overview_show_outdoor`, `overview_show_trails`, `overview_persistent_pins` | `viewer_appearance`, and `viewer_appearance_layer` for each layer |
+| `atlas_shades_enabled`, `atlas_audio_enabled`, `atlas_thermostats_enabled`, `atlas_energy_enabled`, `atlas_heatmap_enabled`, `atlas_alert_pulse`, `radio_map_enabled`, `distortion_map_enabled` | `viewer_appearance_layer`, one row for each layer that was on |
+| `atlas_3d_enabled` | Omitted. The 3D house is a position of the camera in the one viewer |
 | `overview_iso_floor_gap`, `overview_iso_horiz_gap`, `overview_iso_focus`, `overview_iso_zoom`, `overview_2d_mode` | `viewer_view` |
 | `light_theme`, `day_theme` | The words 'light' and 'day' of `panel_theme` |
 | `hidden_map_ids` | `floorplan`, the mark for a hidden floorplan |

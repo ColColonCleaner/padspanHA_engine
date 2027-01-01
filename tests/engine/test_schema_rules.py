@@ -65,9 +65,8 @@ BASE = [
     "INSERT INTO light_wled (id, mac_address, wled_sync_controls) VALUES (1, '5A:5A:5A:00:00:21', 1)",
     "INSERT INTO viewer_view (id, name, list_position, projection, camera_target_x_m, camera_target_y_m, camera_target_z_m, camera_rotation_degrees, camera_tilt_degrees, visible_length_m, floor_gap_m,"
     " floor_shift_m) VALUES (1, 'Made-up view', 0, 'perspective', 1, 2, 0, 45, 35, 12, 0, 0)",
-    "INSERT INTO viewer_appearance (id, name, list_position, theme, strong_contrast, shows_people, shows_devices, shows_away_devices, shows_trails, shows_scanners, shows_built_walls,"
-    " shows_outdoor_rooms, shows_weather, weather_density, shows_light_colors, shows_unchanged_lights, shows_marker_codes, shows_brightness_lines,"
-    " lights_fitted_to_room, glow_enabled, glow_style, glow_reach_fraction, glow_edge_smoothness, glow_faintness_fraction) VALUES (1, 'Made-up appearance', 0, 'studio', 0, 1, 1, 0, 0, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 'halo', 0.5, -0.2, 0)",
+    "INSERT INTO viewer_appearance (id, name, list_position, theme, strong_contrast, weather_density, light_colors_enabled, lights_fitted_to_room, glow_style, glow_reach_fraction, glow_edge_smoothness, glow_faintness_fraction)"
+    " VALUES (1, 'Made-up appearance', 0, 'studio', 0, 1, 1, 0, 'halo', 0.5, -0.2, 0)",
     "INSERT INTO house_scene (id, name, list_position) VALUES (1, 'Made-up scene', 0)",
     "INSERT INTO house_scene_light (house_scene_id, entity_id, is_on, brightness_fraction, color_mode) VALUES (1, 2, 1, 0.5, 'brightness')",
     "INSERT INTO entity (id, home_assistant_entity_id) VALUES (6, 'fan.made_up')",
@@ -421,6 +420,7 @@ CASES = [
      "INSERT INTO viewer_director_subject_room (viewer_director_subject_id, trigger_event, room_id) VALUES (1, 'arrival', 1)"),
     ("viewer_director_subject_trigger_event_words", "INSERT INTO viewer_director_subject (list_position, person_id, trigger_event) VALUES (0, 1, 'departure')"),
     *[("client_notice_notice_id_form", f"INSERT INTO client_notice (notice_id, dismissed) VALUES ('{v}', 1)") for v in ("", "Guest tags")],
+    ("viewer_appearance_layer_layer_words", "INSERT INTO viewer_appearance_layer (viewer_appearance_id, layer) VALUES (1, 'alarms')"),
     ("viewer_appearance_saved_complete", "UPDATE viewer_appearance SET name = NULL"),
     ("viewer_appearance_view_needs_name", "UPDATE viewer_appearance SET name = NULL, list_position = NULL, viewer_view_id = 1"),
     ("viewer_appearance_weather_density_limit", "UPDATE viewer_appearance SET weather_density = 2"),

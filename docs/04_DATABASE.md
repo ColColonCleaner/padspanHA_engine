@@ -136,7 +136,6 @@ The names follow these rules:
 - A table's name starts with the part of the application that it belongs to, such as `floorplan_` or `calibration_`.
 - No name has an abbreviated word. When the value of a column has a unit, the name ends with it, such as `_ms`, `_m` or `_dbm`.
 - **Five endings have one meaning in every table.** `_by` references an `author`. `_method` says how something was created, found, measured or computed. `_number` counts the parts of one thing from 1. `_position` is a place in an order, from 0. `_sha256` is a hash.
-- A mark about what the viewer shows starts with `shows_`, and 1 always means that it shows the thing.
 - `id` is the one key of a row, and no update changes it. `name` is a text for a person, and nothing uses it as a key.
 - When a column holds an id from another system, its name contains the name of that system, such as `home_assistant_area_id`.
 - **The name of a foreign key says what the reference is for.** `created_by` references an `author`. The name does not repeat that, because the foreign key itself already says it. When a reference has no special purpose, its name is the parent's name with `_id`, such as `room_id`.
@@ -190,7 +189,7 @@ These rules hold for the places in the house:
 | A strip or another line of lights, and its points | `house_object_line`, `house_object_line_point` |
 | Imported furniture libraries | `furniture_model_library`, `furniture_model`, `furniture_model_rotation`, `furniture_model_file` |
 | What the camera of the viewer follows by itself | `viewer_director_subject`, `viewer_director_subject_room`, `viewer_director_entity` |
-| The view and the appearance of the house, and the ones that a person saved | `viewer_view`, `viewer_appearance` |
+| The view and the appearance of the house, and the ones that a person saved, with the layers that each appearance shows | `viewer_view`, `viewer_appearance`, `viewer_appearance_layer` |
 
 - **Each thing that stands in the house is an object.** `house_object` holds the place, the type, the size and the colors of a piece of furniture, a lamp, a sensor, a scanner or a beacon. The viewer draws it from one row at each position of its camera, and the solver reads the same place.
 - **An object can represent an entity, a device or a scanner.** It then shows the state of that thing, and the thing is where its object is. So no other table has a place for them. An entity can have several objects, such as three lamps on one switch.
@@ -204,6 +203,7 @@ These rules hold for the places in the house:
 - **A suggestion from an AI has no effect until a person accepts it.** Its row holds the person's answer. When a person called a suggestion wrong, the engine keeps that row after the session ends, so that no later session proposes the same thing again.
 - **A view says from where the viewer shows the house, and an appearance says what it draws and how.** So they are two tables of the same form. In each table, the one row with no name belongs to the house, and every other row is one that a person saved under a name.
 - **Each screen starts with the view and the appearance of the house.** A browser can remember a saved view as its home view, a saved appearance for its screen, and another one for the time after sunset.
+- **Each layer that an appearance shows is a row of `viewer_appearance_layer`,** such as the furniture, the people, the shades or the signal strength. No layer belongs to only one position of the camera. A new layer needs a new word and no new column.
 - **Each choice of how the viewer draws the house is a column of `viewer_appearance`,** and no setting. So a saved appearance brings all of them back together. Two groups of choices stay settings. The quality depends on the speed of the screen's graphics chip, and the options for the picture of the signal strength belong to the tools for the calibration.
 
 The engine never deletes a room, a floor or a scanner that the history, the calibration or another thing in the house references. It retires them. A person can delete a room, a floor or a scanner that nothing references, such as a room that the house never used. The engine then also deletes its parts and what it learned about it. That delete reads the whole history once, and it is rare.
@@ -214,7 +214,7 @@ The files of a furniture library are stored beside the database, because one lib
 
 ### 4.4.2 Devices and identifiers
 
-`device` holds one physical thing, with its name, its type, its marks and the place that a person gave it. `history_device_location` holds where the solver found the device over time. Its newest row for a device says where the device was last, and the engine keeps that row until a person deletes the device. The view `device_known` lists the devices with which a person or a rule did something. Each kind of identifier has its own table.
+`device` holds one physical thing, with its name, its type and its marks. The place that a person gave it is in its object (`house_object`). `history_device_location` holds where the solver found the device over time. Its newest row for a device says where the device was last, and the engine keeps that row until a person deletes the device. The view `device_known` lists the devices with which a person or a rule did something. Each kind of identifier has its own table.
 
 | What it holds | Tables |
 |---|---|
