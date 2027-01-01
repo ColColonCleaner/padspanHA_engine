@@ -95,12 +95,12 @@ NO_UNDO_GIVES_BACK = {
     "the engine measures, computes or asks it again": {
         "identifier_address_payload.identifier_address_id", "identifier_address_question.identifier_address_id", "identifier_address_question.device_id",
         "light_wled_state.light_wled_id",
-        "accuracy_test_point.calibration_point_id", "vacuum_map_read.vacuum_map_id", "vacuum_wifi_signal_strength.vacuum_id", "vacuum_room_offset.room_id"},
+        "accuracy_test_point.calibration_point_id", "vacuum_map_read.vacuum_map_id", "vacuum_wifi_signal_strength.vacuum_id", "calibration_room_offset.room_id"},
     "what the AI answered is already in its suggestions": {"floorplan_ai_read.floorplan_id", "floorplan_ai_read.floorplan_ai_session_id"},
     "the score tells about the time of the walk": {"accuracy_calibration_score.calibration_walk_id"},
     "the engine never deletes the parent in an act": {
         "vacuum_outing_track.vacuum_outing_id", "accuracy_calibration_score.vacuum_outing_id", "accuracy_calibration_score.outing_type",
-        "vacuum_room_offset.vacuum_room_offset_batch_id"},
+        "calibration_room_offset.calibration_room_offset_batch_id"},
     "the alarm or the error is over": {"vacuum_tag_alarm.vacuum_id", "vacuum_error_stop.vacuum_id"},
     "the comment of the history names the lost reference": {
         "guest_stay.device_id", "vacuum_tag_alarm.room_id", "vacuum_error_stop.room_id"},

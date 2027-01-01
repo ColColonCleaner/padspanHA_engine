@@ -80,7 +80,7 @@ These facts prove that an address belongs to a device:
 - the device sends an iBeacon identity or an Eddystone id that no other device sends
 - a person said so
 
-The engine writes a proof into the database ([4.4.2 Devices and identifiers](./04_DATABASE.md#4.4.2%20Devices%20and%20identifiers)). The reports of the address stay as they are, because a report names the address and not the device.
+The engine writes a proof into the database ([4.4.4 The scanners, the devices and their identifiers](./04_DATABASE.md#4.4.4%20The%20scanners,%20the%20devices%20and%20their%20identifiers)). The reports of the address stay as they are, because a report names the address and not the device.
 
 ### 3.3.2 A guess
 
@@ -289,7 +289,7 @@ A person can calibrate the house in three ways: at single spots, with a walk thr
 
 A capture records the input and the output of the solver. So a change to the solver can be scored later with the data of a real walk.
 
-- **Each capture is one SQLite file beside the database.** It holds the signals, the answers, a person's statements, and the house as it was at the start. A replay needs no other file. So a later change in the house, a merge or a restore changes no capture ([4.4.5 The history](./04_DATABASE.md#4.4.5%20The%20history)).
+- **Each capture is one SQLite file beside the database.** It holds the signals, the answers, a person's statements, and the house as it was at the start. A replay needs no other file. So a later change in the house, a merge or a restore changes no capture ([4.4.12 The history](./04_DATABASE.md#4.4.12%20The%20history)).
 - **The input is the signal strengths before the smoothing.** The smoothed signal strength is an output, and a replay must compute it again.
 - **The state of the filters at the start** is part of the recording. Without it, the first solves of a replay are noise.
 - **For a device with a fixed place, the engine shows that place.** A score uses the answer that the solver computed, and not the fixed place.

@@ -131,7 +131,7 @@ def test_a_floorplan_with_a_provisional_place_takes_no_measured_fact(db) -> None
 
 # An outline and a line are flat, and the thing that they belong to has a bottom and a top. A floorplan lies on its floor. A
 # vacuum measures at one height, so a room offset has no z. An AI proposes a new placement of a floorplan.
-FLAT = {"room_corner", "subzone_corner", "floor_component_point", "floorplan", "floorplan_suggestion_placement", "vacuum_room_offset"}
+FLAT = {"room_corner", "subzone_corner", "floor_component_point", "floorplan", "floorplan_suggestion_placement", "calibration_room_offset"}
 
 
 def test_each_place_in_the_house_has_three_numbers(db) -> None:

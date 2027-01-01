@@ -143,7 +143,7 @@ A layer is a group of things that a person can show or hide, such as the floorpl
 - **Each layer of the house is in one list,** also the shades, the music and the thermostats of a room. The style of the house says which layers show at first, and a person turns each one on or off on their screen.
 - **A screen is a choice of layers, a view and a set of tools.** The Overview, the Atlas and the 3D house all use the same viewer with different choices.
 - **A person can save a view under a name,** from above, at an angle or in the 3D house, and go back to it on any screen. Each screen has its own home view, and it returns to that view when nobody uses it for some time.
-- **The viewer has one style for the house, and a person can save others under a name.** A style holds the theme, the light of the sun, which things show, and the glow of the lights. Each screen shows the style of the house. A person can give one screen another saved style, and one for the time after sunset ([4.4.1 The house](./04_DATABASE.md#4.4.1%20The%20house)).
+- **The viewer has one style for the house, and a person can save others under a name.** A style holds the theme, the light of the sun, which things show, and the glow of the lights. Each screen shows the style of the house. A person can give one screen another saved style, and one for the time after sunset ([4.4.13 The viewer](./04_DATABASE.md#4.4.13%20The%20viewer)).
 - **All floors use the same scale of color.** If each floor had its own scale, a floor with bad coverage would look good.
 - **A quantity has the same scale of color on every screen.** So 23°C never looks hot on one screen and mild on another one.
 - **A colored layer does not blend through a wall.** The color of a room comes only from the sensors in that room.

@@ -41,7 +41,7 @@ BASE = [
     "INSERT INTO vacuum_preset (id, vacuum_id, name, list_position) VALUES (1, 1, 'Made-up preset', 0)",
     f"INSERT INTO vacuum_outing (id, vacuum_id, outing_type, start_ms, end_ms, end_reason, started_outside) VALUES (1, 1, 'full', {T}, {T + 9}, 'docked', 0)",
     "INSERT INTO vacuum_standstill (id, vacuum_id, vacuum_outing_id, standstill_type) VALUES (1, 1, 1, 'pause')",
-    f"INSERT INTO vacuum_room_offset_batch (id, newest_standstill_ms, standstills_sha256) VALUES (1, {T}, '{DIGEST}')",
+    f"INSERT INTO calibration_room_offset_batch (id, newest_standstill_ms, standstills_sha256) VALUES (1, {T}, '{DIGEST}')",
     "INSERT INTO device_notification_rule (device_id, notifies_on_arrival) VALUES (2, 1)",
     f"INSERT INTO guest_stay (id, device_id, name, start_ms) VALUES (1, 1, 'Made-up guest', {T})",
     "INSERT INTO identifier_advertised_identity (id, identity_type, uuid, major, minor) VALUES (1, 'ibeacon', '00000000-0000-0000-0000-000000000000', 1, 1), (2, 'ibeacon', '00000000-0000-0000-0000-000000000000', 1, 2)",
@@ -80,7 +80,7 @@ WIFI = "INSERT INTO vacuum_wifi_signal_strength (vacuum_id, measured_ms, connect
 PLAYER = "INSERT INTO entity_media_player (entity_id"
 RELAY = "INSERT INTO relay (id, entity_id, relay_type"
 ANSWER = "INSERT INTO accuracy_finding_answer (answer, finding_type"
-OFFSET = "INSERT INTO vacuum_room_offset (vacuum_room_offset_batch_id, room_id, standstill_count, cell_count, clean_count, median_error_m, offset_state"
+OFFSET = "INSERT INTO calibration_room_offset (calibration_room_offset_batch_id, room_id, standstill_count, cell_count, clean_count, median_error_m, offset_state"
 WALK = "INSERT INTO calibration_walk (id, walk_type) VALUES (1, 'camera')"
 POINT = "INSERT INTO calibration_point (calibration_sender_id, x_m, y_m, measured_ms, creation_method, "
 STAIRS = "INSERT INTO house_object_stairs (house_object_id, stairs_shape"
@@ -538,11 +538,11 @@ CASES = [
     ("vacuum_standstill_check_needs_no_outing", STILL + ", placement_check) VALUES (1, 1, 'still', 'fits')"),
     ("vacuum_standstill_alarm_needs_dock", STILL + ", tag_fell_off_alarm) VALUES (1, 1, 'still', 0)"),
     ("vacuum_standstill_no_outing_only_at_dock", STILL + ") VALUES (1, NULL, 'still')"),
-    ("vacuum_room_offset_offset_and_state", OFFSET + ") VALUES (1, 1, 1, 1, 1, 0.5, 'ready')"),
-    ("vacuum_room_offset_limited_needs_offset", OFFSET + ", offset_limited) VALUES (1, 1, 1, 1, 1, 0.5, 'close', 1)"),
+    ("calibration_room_offset_offset_and_state", OFFSET + ") VALUES (1, 1, 1, 1, 1, 0.5, 'ready')"),
+    ("calibration_room_offset_limited_needs_offset", OFFSET + ", offset_limited) VALUES (1, 1, 1, 1, 1, 0.5, 'close', 1)"),
     ("house_object_creation_method_words", "UPDATE house_object SET creation_method = 'found' WHERE id = 1"),
     ("identifier_identity_resolving_key_creation_method_words", KEY + "creation_method) VALUES ('" + "0" * 32 + "', 1, 'Phone', 'post')"),
-    ("vacuum_room_offset_batch_standstills_sha256_form", "UPDATE vacuum_room_offset_batch SET standstills_sha256 = 'x' WHERE id = 1"),
+    ("calibration_room_offset_batch_standstills_sha256_form", "UPDATE calibration_room_offset_batch SET standstills_sha256 = 'x' WHERE id = 1"),
 ]
 
 

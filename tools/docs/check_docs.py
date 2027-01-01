@@ -192,6 +192,38 @@ def _list_findings(texts: dict[str, str], tables: dict[str, set[str]], others: s
     return found + [f"no document names the table {table}" for table in sorted(set(tables) - named)]
 
 
+def schema_parts(script: str) -> dict[str, set[str]]:
+    """The tables and views of each part of the script, by the title of the part, in the order of the script."""
+    parts: dict[str, set[str]] = {}
+    title = ""
+    for line in script.split("\n"):
+        if match := re.fullmatch(r"-- =+ \d+\. (.+)", line):
+            title = match.group(1)
+            parts[title] = set()
+        elif title and (match := re.match(r"CREATE (?:TABLE|VIEW) (\w+)", line)):
+            parts[title].add(match.group(1))
+    return parts
+
+
+def _part_findings(name: str, text: str, script: str) -> list[str]:
+    """The differences between the parts of the script and the sections of the document that lists the tables by their part."""
+    parts = schema_parts(script)
+    start = next((line for line, level, title in headers(text) if level == 2 and title.endswith(" The tables")), None)
+    if start is None or not parts:
+        return []
+    end = next((line for line, level, _title in headers(text) if level == 2 and line > start), len(text))
+    titles = [(line, NUMBERED.fullmatch(title)[2]) for line, level, title in headers(text) if level == 3 and start < line < end]
+    found = []
+    if [title for _line, title in titles] != list(parts):
+        found.append(f"{name}:{start}: the sections are not the parts of the script: {', '.join(parts)}")
+    every = set().union(*parts.values())
+    for (line, title), (stop, _next) in zip(titles, [*titles[1:], (end, "")], strict=True):
+        listed = {code for number, code in listed_tables(text) if line < number < stop} & every
+        for table in sorted(listed ^ parts.get(title, set())):
+            found.append(f"{name}:{line}: {table} is {'not ' if table in listed else ''}in the part `{title}` of the script")
+    return found
+
+
 def _wording_findings(name: str, lines: list[tuple[int, str]]) -> list[str]:
     """The hard phrases in the lines of one file."""
     return [f"{name}:{line}: write `{plain}` and not `{phrase}`"
@@ -221,6 +253,8 @@ def findings(root: Path) -> list[str]:
         found += _name_findings(f"docs/{path.name}", texts[path], tables, others)
     if tables:
         found += _list_findings({f"docs/{path.name}": texts[path] for path in documents}, tables, others)
+        for path in documents:
+            found += _part_findings(f"docs/{path.name}", texts[path], scripts.get(SCHEMA.name, ""))
     for path in list(texts):
         found += _link_findings(root, path, texts)
         if path in documents or path.parent == root:

@@ -1,25 +1,23 @@
--- The PadSpan engine's database, schema version 54. This one script creates all tables, indexes and triggers.
+-- The PadSpan engine's database, schema version 55. This one script creates all tables, indexes and triggers.
 --
--- The parts of the script, in order:
---    1. The authors, and the history of the configuration for each undo
+-- The parts of the script, in order. Section 4.4 of `docs/04_DATABASE.md` has the same parts:
+--    1. The history of the configuration: who created and updated a row, and each change of a person or an AI, for an undo
 --    2. The house: the floors, the rooms and their corners, the floor components (the built walls, the doors, the windows,
 --       the doorways and the open edges), and the objects in the house with the models of the furniture
---    3. The floorplans: the images of a floor, and what a person draws on them
---    4. The devices
---    5. The identifiers of a device
---    6. The scanners
---    7. The persons
---    8. The Home Assistant entities: what a person set for them, the scenes, the lights that PadSpan switches, and what
---       the relay wizard created
---    9. The calibration
---   10. The history
+--    3. The floorplans: the images of a floor, what a file gave, and what an AI read, asked and proposed
+--    4. The scanners, the devices and their identifiers: what hears, what sends, and how the engine recognizes it
+--    5. The persons and the guests
+--    6. The notifications: who receives them, and which rules send them
+--    7. The Home Assistant entities: what a person set for them, and what the relay wizard created
+--    8. The lights and the scenes
+--    9. The occupancy: the subzones, and the presence automations
+--   10. The calibration: the points, the radio model, and the room offsets
 --   11. The accuracy
---   12. The occupancy: the subzones, and the presence automations
---   13. The guests
---   14. The viewer: what its director follows, and the saved views and styles
---   15. The settings, and what the client keeps for the house
---   16. The vacuums
---   17. The upgrade from the pre-engine version
+--   12. The history
+--   13. The viewer: what its director follows, and the saved views and styles
+--   14. The settings and the client
+--   15. The vacuums: their maps, their cleaning presets and their outings
+--   16. The upgrade from the pre-engine version
 --
 -- Rules for all tables:
 --
@@ -272,8 +270,8 @@
 --       created_by   the `author` that created it
 --       updated_ms            the time of the last update of the row. Before the first one, it is the time of the create
 --       updated_by   the `author` of that update, and before the first one the author of the create
---     So a reader of a row needs no search in the history. The history in part 1 says what an update changed. It holds only
---     the configuration, and the engine deletes its old acts after some time.
+--     So a reader of a row needs no search in the history. The history of the configuration says what an update changed. It
+--     holds only the configuration, and the engine deletes its old acts after some time.
 --     The four columns describe the row. A fact about the thing has its own column, such as the time of a measurement or how
 --     the thing was created (`creation_method`). When such a time is always the time of the row, no column repeats it, and
 --     the comment of the table says so. An example is the time of a notification. Only a time in the table's key and the
@@ -376,7 +374,7 @@
 --     deletes that affect the most tables. Part 4.5.4 of `docs/04_DATABASE.md` gives the others.
 --
 --   What an undo needs.
---     The history in part 1 holds each change of the configuration, with the value before and after it. So no table has a
+--     The history of the configuration holds each change of it, with the value before and after it. So no table has a
 --     column for an undo, and when a person deletes a thing, its row is really deleted.
 --
 --   Rules in the schema.
@@ -393,7 +391,7 @@
 --     the `id` of an owner, such as `device_notification_rule.device_id`, the foreign keys to it also follow an update of
 --     that key (`ON UPDATE CASCADE`). So at a merge, the row and all its parts go to the kept thing.
 
--- ====================================================================== 1. The authors and the history of the configuration
+-- ====================================================================== 1. The history of the configuration
 
 -- Who or what creates and updates rows. Each row of the database references its authors here, and so does each act of the
 -- history. The engine creates an author at the first thing that one does, and it never deletes one.
@@ -420,7 +418,7 @@ CREATE TABLE author (
 -- One row for each type with each user, and one row for each type with no user.
 CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistant_user_id, ''));
 
--- ------------------------------------------------ the history of the configuration
+-- ------------------------------------------------ the acts and their changes
 -- Every change to what a person or an AI set up, with each value before and after it. A person can undo one act, a group of
 -- acts, or every act after a point in time.
 --
@@ -472,7 +470,7 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --     floorplan_ai_question_point floorplan_suggestion floorplan_suggestion_point floorplan_suggestion_placement
 --     calibration_sender calibration_walk calibration_point calibration_point_signal_strength vacuum
 --     vacuum_beacon_program vacuum_map vacuum_segment guest_stay_off_limits_room setting upgrade_device_key
---     vacuum_outing vacuum_standstill vacuum_room_offset_batch
+--     vacuum_outing vacuum_standstill calibration_room_offset_batch
 --
 --   never recorded: a measurement, a result, a recording, a large file, a secret, what a screen remembers for a user, and
 --   the report of the upgrade. A survey spot is the engine's own choice. A guest's name is not recorded either, because a
@@ -486,7 +484,7 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --     guest_stay guest_stay_room guest_stay_earlier_total guest_stay_earlier_total_room guest_stay_recipient
 --     guest_stay_notification furniture_model_library furniture_model
 --     client_notice vacuum_tag_alarm vacuum_error_stop vacuum_map_read vacuum_outing_track
---     vacuum_wifi_signal_strength vacuum_survey_spot vacuum_room_offset
+--     vacuum_wifi_signal_strength vacuum_survey_spot calibration_room_offset
 --     upgrade_store_file upgrade_note upgrade_unique_id
 
 -- One act: everything that one command from a person, an AI, Home Assistant or the engine changed. An act that changed
@@ -1860,7 +1858,76 @@ CREATE TABLE floorplan_suggestion_placement (
     FOREIGN KEY (floorplan_suggestion_id, suggestion_type) REFERENCES floorplan_suggestion (id, suggestion_type) ON DELETE CASCADE
 ) STRICT;
 
--- ====================================================================== 4. The devices
+-- ====================================================================== 4. The scanners, the devices and their identifiers
+
+-- ------------------------------------------------ the scanners
+
+-- A radio that hears advertisements and reports each one with its signal strength, such as a Bluetooth proxy. For a report
+-- that names no source, the engine creates no scanner, and it discards the report.
+--
+-- The place of a scanner is the place of its object (`house_object`), and the solver's distances use it. Its room is the
+-- room that holds this place. For a scanner with no place, it is the room of the area that its device has in Home Assistant.
+-- When a person gives a scanner a room, the bridge sets that area. A scanner with no device in Home Assistant has no area,
+-- so its row holds the room (`scanner.room_id`). While the setting 'scanner_beacons_enabled' is on, the device of a scanner
+-- is at the same place, and it has no object of its own.
+CREATE TABLE scanner (
+    -- The key of the row.
+    id                        INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- The device row of the scanner, where the scanner also sends advertisements. The device is then the one of this scanner
+    -- alone. NULL: it sends none, or the device was deleted.
+    device_id                 INTEGER UNIQUE REFERENCES device (id) ON DELETE SET NULL,
+    -- The scanner's device in Home Assistant. NULL: Home Assistant has no device for it.
+    home_assistant_device_id  TEXT CONSTRAINT scanner_home_assistant_device_id_limit CHECK (length(home_assistant_device_id) >= 1),
+    -- The room of a scanner that has no device in Home Assistant, such as a node of ESPresense. A person chose it, or the
+    -- import from ESPresense Companion gave it. When Home Assistant gets a device for the scanner, the bridge gives the
+    -- device this room's area, and the engine clears the column. NULL: nobody said a room, or the scanner has a device.
+    room_id                   INTEGER REFERENCES room (id) ON DELETE RESTRICT,
+    -- ---- where its reports come from
+    -- The feed. 'home_assistant': Home Assistant's own Bluetooth data. 'espresense' and 'tasmota': the nodes of these two,
+    -- over MQTT.
+    feed_type                 TEXT NOT NULL CONSTRAINT scanner_feed_type_words CHECK (feed_type IN ('home_assistant', 'espresense', 'tasmota')),
+    -- The id that the feed uses for the scanner in each report: the Bluetooth address of the scanner for 'home_assistant',
+    -- the name of the node for 'espresense', and the topic for 'tasmota'. When the scanner also sends, its device has an
+    -- address in `identifier_address`. The name of a scanner is the one of its device in Home Assistant. A scanner with no
+    -- device there shows this id.
+    feed_source_id            TEXT NOT NULL CONSTRAINT scanner_feed_source_id_limit CHECK (length(feed_source_id) >= 1),
+    -- ---- the signal
+    -- The offset that a person set for the scanner. The solver adds it to each signal strength of the scanner, also to the
+    -- signal strengths in `calibration_point_signal_strength`. It is an input of the solver, and no result.
+    rssi_offset_db            REAL NOT NULL DEFAULT 0 CONSTRAINT scanner_rssi_offset_db_limit CHECK (rssi_offset_db BETWEEN -20 AND 20),
+    -- The weakest signal of the scanner that the engine uses. A person sets it. NULL: no limit.
+    weakest_accepted_rssi_dbm REAL CONSTRAINT scanner_weakest_accepted_rssi_dbm_limit CHECK (weakest_accepted_rssi_dbm BETWEEN -110 AND -30),
+    -- ---- a scanner that a person disabled, such as after a move. It is in the house, and the engine uses no signal
+    -- ---- strength of it
+    -- The time from which the scanner is disabled. NULL: it is enabled.
+    disabled_since_ms         INTEGER,
+    -- 1: a person dismissed the notice that the scanner is disabled and still works.
+    disabled_notice_dismissed INTEGER NOT NULL DEFAULT 0 CHECK (disabled_notice_dismissed IN (0, 1)),
+    -- ---- the calibration
+    -- The time from which the scanner's signal strengths count for a new calibration point. The engine sets it when a person
+    -- deletes the scanner's calibration, and when the Cleanup card deletes its older signal strengths. NULL: each signal
+    -- strength counts.
+    calibration_start_ms      INTEGER,
+    -- ---- the life of the row
+    -- The time at which the engine or a person retired the scanner, because the house no longer has it. Its signal strengths
+    -- count no more, and no screen warns that it is silent. When it reports again, the engine creates no second row, and a
+    -- screen offers to reactivate it. NULL: the scanner is in the house, enabled or disabled.
+    retired_ms                INTEGER,
+    created_ms                INTEGER NOT NULL,
+    created_by                INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms                INTEGER NOT NULL,
+    updated_by                INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A feed has each of its scanners once.
+    UNIQUE (feed_type, feed_source_id),
+    -- Where Home Assistant has a device for the scanner, the area of that device says the room.
+    CONSTRAINT scanner_room_needs_no_device CHECK (room_id IS NULL OR home_assistant_device_id IS NULL),
+    -- Only a disabled scanner has a notice that a person can dismiss.
+    CONSTRAINT scanner_enabled_has_no_notice CHECK (disabled_since_ms IS NOT NULL OR disabled_notice_dismissed = 0),
+    -- A scanner that the house no longer has is retired, and not disabled too.
+    CONSTRAINT scanner_retired_is_not_disabled CHECK (retired_ms IS NULL OR disabled_since_ms IS NULL)
+) STRICT;
+
+-- ------------------------------------------------ the devices
 
 -- One thing that sends Bluetooth advertisements, or that Home Assistant tracks, and that the engine lists and places. An
 -- address that the engine only heard, and lists as nothing, is a row of `identifier_address` with no device. The row holds
@@ -2005,110 +2072,9 @@ WHERE merged_into IS NULL AND (name IS NOT NULL OR tracking_choice IS NOT NULL O
              UNION ALL SELECT device_id FROM guest_stay WHERE end_ms IS NULL
              UNION ALL SELECT merged_into FROM device WHERE merged_into IS NOT NULL));
 
--- A recipient: a phone, an e-mail address or an action of Home Assistant to which PadSpan sends notifications, also Home
--- Assistant's own list of notifications. A person adds each one once. The notification rule of a device and the stay of a
--- guest then choose from these recipients, and the marks here say which notifications of the whole house each one receives.
--- So a new phone updates one row, and all notifications follow.
---
--- A kind of notification that no row receives is off. Only `receives_by_default` has a substitute: when no row has that
--- mark, the recipient that was added first has its role, and the screen names it. While the table has no row at all, the
--- bridge picks a phone that Home Assistant knows, so that an alarm reaches somebody. The setting
--- 'alarm_substitute_phone_enabled' says whether it does that.
-CREATE TABLE notification_recipient (
-    -- The key of the row.
-    id                           INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- ---- how a notification gets there: exactly one of the three ways
-    -- The notify entity of Home Assistant, such as the one of a phone. Each entity is one recipient at most. NULL: another
-    -- way.
-    notify_entity_id             INTEGER UNIQUE,
-    -- The domain of that entity. The one value refuses an entity of another domain. NULL: no entity.
-    notify_entity_domain         TEXT CONSTRAINT notification_recipient_notify_entity_domain_words CHECK (notify_entity_domain IN ('notify')),
-    -- The action of Home Assistant that sends it, by its name, such as `notify.mobile_app_phone`. Older integrations have
-    -- only such an action and no notify entity. The action `notify.persistent_notification` shows the notification in Home
-    -- Assistant itself. Each action is one recipient at most. NULL: another way.
-    home_assistant_notify_action TEXT UNIQUE CONSTRAINT notification_recipient_home_assistant_notify_action_limit CHECK (length(home_assistant_notify_action) >= 1),
-    -- The e-mail address. The engine gives it to the bridge with each request to send. No support report and no log holds
-    -- it. Each address is one recipient at most. NULL: another way.
-    email_address                TEXT UNIQUE CONSTRAINT notification_recipient_email_address_limit CHECK (length(email_address) BETWEEN 3 AND 254),
-    -- ---- which notifications it receives
-    -- 1: it receives each notification of a rule or a stay that has no recipient of its own.
-    receives_by_default          INTEGER NOT NULL DEFAULT 0 CHECK (receives_by_default IN (0, 1)),
-    -- 1: it receives a notification when an alarm in the house starts, when it ends, and when it lasts too long. The engine
-    -- accepts this mark for 5 recipients at most.
-    receives_alarms              INTEGER NOT NULL DEFAULT 1 CHECK (receives_alarms IN (0, 1)),
-    -- 1: it receives the other notifications about the house: that the vacation mode ended, and that a tag fell off a
-    -- vacuum. The engine accepts this mark for 5 recipients at most.
-    receives_house_notifications INTEGER NOT NULL DEFAULT 1 CHECK (receives_house_notifications IN (0, 1)),
-    -- 1: it receives the message of each morning about the day before. No row with this mark: the engine creates no message.
-    receives_morning_message     INTEGER NOT NULL DEFAULT 0 CHECK (receives_morning_message IN (0, 1)),
-    created_ms                   INTEGER NOT NULL,
-    created_by                   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms                   INTEGER NOT NULL,
-    updated_by                   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- It holds the domain too, so a notification goes to no other entity.
-    FOREIGN KEY (notify_entity_id, notify_entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT,
-    -- The reference and its domain are both set or both NULL, because the foreign key uses both.
-    CONSTRAINT notification_recipient_notify_entity_complete CHECK ((notify_entity_id IS NULL) = (notify_entity_domain IS NULL)),
-    -- A recipient has one way. A person who wants a message on the phone and by e-mail has two recipients.
-    CONSTRAINT notification_recipient_has_one_way
-        CHECK ((notify_entity_id IS NOT NULL) + (home_assistant_notify_action IS NOT NULL) + (email_address IS NOT NULL) = 1)
-) STRICT;
-
--- The rule for the notifications of a device: when the engine sends one because the device moved. Its recipients are in
--- `device_notification_rule_recipient`. A device with no row sends none. A row with no mark sends none either, and keeps the
--- rooms and the recipients for the time when a person turns it on again. While a guest has the device in a running stay,
--- this rule is quiet, and the stay has its own notifications.
-CREATE TABLE device_notification_rule (
-    -- The device.
-    device_id               INTEGER PRIMARY KEY REFERENCES device (id) ON DELETE RESTRICT,
-    -- 1: when the device changes its room.
-    notifies_on_room_change INTEGER NOT NULL DEFAULT 0 CHECK (notifies_on_room_change IN (0, 1)),
-    -- 1: the rule watches every room. 0: only the ones in `device_notification_rule_room`.
-    watches_every_room      INTEGER NOT NULL DEFAULT 1 CHECK (watches_every_room IN (0, 1)),
-    -- 1: when the device arrives at the house.
-    notifies_on_arrival     INTEGER NOT NULL DEFAULT 0 CHECK (notifies_on_arrival IN (0, 1)),
-    -- 1: when the device leaves the house.
-    notifies_on_departure   INTEGER NOT NULL DEFAULT 0 CHECK (notifies_on_departure IN (0, 1)),
-    created_ms              INTEGER NOT NULL,
-    created_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms              INTEGER NOT NULL,
-    updated_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
-) STRICT;
-
--- A room that the rule watches. While the rule watches every room, its list does not count, and it stays for a later choice.
-CREATE TABLE device_notification_rule_room (
-    -- The device that has the rule.
-    device_id  INTEGER NOT NULL REFERENCES device_notification_rule (device_id) ON DELETE CASCADE ON UPDATE CASCADE,
-    -- A room that the rule watches.
-    room_id    INTEGER NOT NULL REFERENCES room (id) ON DELETE RESTRICT,
-    created_ms INTEGER NOT NULL,
-    created_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms INTEGER NOT NULL,
-    updated_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A rule lists each room only once.
-    PRIMARY KEY (device_id, room_id)
-) STRICT, WITHOUT ROWID;
-
--- A recipient of the notifications of a rule. A rule with no row here sends them to each recipient with the mark
--- `receives_by_default`.
-CREATE TABLE device_notification_rule_recipient (
-    -- The device that has the rule.
-    device_id                 INTEGER NOT NULL REFERENCES device_notification_rule (device_id) ON DELETE CASCADE ON UPDATE CASCADE,
-    -- The recipient. Before a person deletes a recipient, the screen names each rule that loses it.
-    notification_recipient_id INTEGER NOT NULL REFERENCES notification_recipient (id) ON DELETE RESTRICT,
-    created_ms                INTEGER NOT NULL,
-    created_by                INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms                INTEGER NOT NULL,
-    updated_by                INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A rule has each recipient only once.
-    PRIMARY KEY (device_id, notification_recipient_id)
-) STRICT, WITHOUT ROWID;
--- The rules that send to a recipient, for its delete.
-CREATE INDEX device_notification_rule_recipient_by_recipient ON device_notification_rule_recipient (notification_recipient_id);
-
--- ====================================================================== 5. The identifiers of a device
--- An identifier is a value by which the engine recognizes a device. Each kind has its own table. This part also has the
--- guesses, the questions and the refusals of addresses, and the rules that discard advertisements.
+-- ------------------------------------------------ the identifiers of a device
+-- An identifier is a value by which the engine recognizes a device. Each kind has its own table. The guesses, the questions
+-- and the refusals of addresses are here too, and the rules that discard advertisements.
 
 -- The address that a report names. It is a Bluetooth address, or the id that an ESPresense node gives for a
 -- device that it reports with no Bluetooth address. An address belongs to one device at most at a time, and a
@@ -2432,74 +2398,9 @@ CREATE TABLE identifier_ingest_rule (
     UNIQUE (matched_property, matched_value)
 ) STRICT;
 
--- ====================================================================== 6. The scanners
+-- ====================================================================== 5. The persons and the guests
 
--- A radio that hears advertisements and reports each one with its signal strength, such as a Bluetooth proxy. For a report
--- that names no source, the engine creates no scanner, and it discards the report.
---
--- The place of a scanner is the place of its object (`house_object`), and the solver's distances use it. Its room is the
--- room that holds this place. For a scanner with no place, it is the room of the area that its device has in Home Assistant.
--- When a person gives a scanner a room, the bridge sets that area. A scanner with no device in Home Assistant has no area,
--- so its row holds the room (`scanner.room_id`). While the setting 'scanner_beacons_enabled' is on, the device of a scanner
--- is at the same place, and it has no object of its own.
-CREATE TABLE scanner (
-    -- The key of the row.
-    id                        INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The device row of the scanner, where the scanner also sends advertisements. The device is then the one of this scanner
-    -- alone. NULL: it sends none, or the device was deleted.
-    device_id                 INTEGER UNIQUE REFERENCES device (id) ON DELETE SET NULL,
-    -- The scanner's device in Home Assistant. NULL: Home Assistant has no device for it.
-    home_assistant_device_id  TEXT CONSTRAINT scanner_home_assistant_device_id_limit CHECK (length(home_assistant_device_id) >= 1),
-    -- The room of a scanner that has no device in Home Assistant, such as a node of ESPresense. A person chose it, or the
-    -- import from ESPresense Companion gave it. When Home Assistant gets a device for the scanner, the bridge gives the
-    -- device this room's area, and the engine clears the column. NULL: nobody said a room, or the scanner has a device.
-    room_id                   INTEGER REFERENCES room (id) ON DELETE RESTRICT,
-    -- ---- where its reports come from
-    -- The feed. 'home_assistant': Home Assistant's own Bluetooth data. 'espresense' and 'tasmota': the nodes of these two,
-    -- over MQTT.
-    feed_type                 TEXT NOT NULL CONSTRAINT scanner_feed_type_words CHECK (feed_type IN ('home_assistant', 'espresense', 'tasmota')),
-    -- The id that the feed uses for the scanner in each report: the Bluetooth address of the scanner for 'home_assistant',
-    -- the name of the node for 'espresense', and the topic for 'tasmota'. When the scanner also sends, its device has an
-    -- address in `identifier_address`. The name of a scanner is the one of its device in Home Assistant. A scanner with no
-    -- device there shows this id.
-    feed_source_id            TEXT NOT NULL CONSTRAINT scanner_feed_source_id_limit CHECK (length(feed_source_id) >= 1),
-    -- ---- the signal
-    -- The offset that a person set for the scanner. The solver adds it to each signal strength of the scanner, also to the
-    -- signal strengths in `calibration_point_signal_strength`. It is an input of the solver, and no result.
-    rssi_offset_db            REAL NOT NULL DEFAULT 0 CONSTRAINT scanner_rssi_offset_db_limit CHECK (rssi_offset_db BETWEEN -20 AND 20),
-    -- The weakest signal of the scanner that the engine uses. A person sets it. NULL: no limit.
-    weakest_accepted_rssi_dbm REAL CONSTRAINT scanner_weakest_accepted_rssi_dbm_limit CHECK (weakest_accepted_rssi_dbm BETWEEN -110 AND -30),
-    -- ---- a scanner that a person disabled, such as after a move. It is in the house, and the engine uses no signal
-    -- ---- strength of it
-    -- The time from which the scanner is disabled. NULL: it is enabled.
-    disabled_since_ms         INTEGER,
-    -- 1: a person dismissed the notice that the scanner is disabled and still works.
-    disabled_notice_dismissed INTEGER NOT NULL DEFAULT 0 CHECK (disabled_notice_dismissed IN (0, 1)),
-    -- ---- the calibration
-    -- The time from which the scanner's signal strengths count for a new calibration point. The engine sets it when a person
-    -- deletes the scanner's calibration, and when the Cleanup card deletes its older signal strengths. NULL: each signal
-    -- strength counts.
-    calibration_start_ms      INTEGER,
-    -- ---- the life of the row
-    -- The time at which the engine or a person retired the scanner, because the house no longer has it. Its signal strengths
-    -- count no more, and no screen warns that it is silent. When it reports again, the engine creates no second row, and a
-    -- screen offers to reactivate it. NULL: the scanner is in the house, enabled or disabled.
-    retired_ms                INTEGER,
-    created_ms                INTEGER NOT NULL,
-    created_by                INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms                INTEGER NOT NULL,
-    updated_by                INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A feed has each of its scanners once.
-    UNIQUE (feed_type, feed_source_id),
-    -- Where Home Assistant has a device for the scanner, the area of that device says the room.
-    CONSTRAINT scanner_room_needs_no_device CHECK (room_id IS NULL OR home_assistant_device_id IS NULL),
-    -- Only a disabled scanner has a notice that a person can dismiss.
-    CONSTRAINT scanner_enabled_has_no_notice CHECK (disabled_since_ms IS NOT NULL OR disabled_notice_dismissed = 0),
-    -- A scanner that the house no longer has is retired, and not disabled too.
-    CONSTRAINT scanner_retired_is_not_disabled CHECK (retired_ms IS NULL OR disabled_since_ms IS NULL)
-) STRICT;
-
--- ====================================================================== 7. The persons
+-- ------------------------------------------------ the persons
 
 -- A person of Home Assistant that PadSpan knows: someone who carries devices, and who can have a figure in the viewer. The
 -- person is a row of its own and not only an entity, so that the devices, the figure and the camera of the viewer can
@@ -2568,7 +2469,292 @@ CREATE TABLE person_figure (
     updated_by          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
--- ====================================================================== 8. The Home Assistant entities
+-- ------------------------------------------------ the guests
+
+-- One stay of one guest in the house, with one guest tag. Queries of its rows in `guest_stay_room` and
+-- `guest_stay_notification` give the summary of the stay, while it runs and after its end.
+CREATE TABLE guest_stay (
+    -- The key of the row.
+    id                              INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- The guest tag's device. NULL: the stay ended, and the device was deleted.
+    device_id                       INTEGER REFERENCES device (id) ON DELETE SET NULL,
+    -- The name of the guest.
+    name                            TEXT NOT NULL CONSTRAINT guest_stay_name_limit CHECK (length(name) >= 1),
+    -- 1: the guest counts as someone at home, as a house-sitter does for the vacation mode.
+    counts_as_home                  INTEGER NOT NULL DEFAULT 0 CHECK (counts_as_home IN (0, 1)),
+    -- ---- the span
+    -- The time of the stay's start.
+    start_ms                        INTEGER NOT NULL,
+    -- The time at which the stay is planned to end. NULL: the stay has no planned end.
+    planned_end_ms                  INTEGER,
+    -- The time of the stay's end. NULL: the stay runs.
+    end_ms                          INTEGER,
+    -- Why the stay ended. 'user': a person ended it. 'planned_end': the engine ended it at its planned end. 'not_heard': the
+    -- engine did not hear the guest's tag for 7 days, and ended the stay. NULL: the stay runs.
+    end_reason                      TEXT CONSTRAINT guest_stay_end_reason_words CHECK (end_reason IN ('user', 'planned_end', 'not_heard')),
+    -- ---- the notifications of the stay. While the stay runs, the engine does not use the tag's `device_notification_rule`.
+    -- ---- The engine always sends a notification when the guest enters a room that is off limits, and at the end of the
+    -- ---- stay.
+    -- 1: the engine sends a notification when the guest arrives.
+    notifies_on_arrival             INTEGER NOT NULL DEFAULT 1 CHECK (notifies_on_arrival IN (0, 1)),
+    -- 1: the engine sends a notification when the guest leaves.
+    notifies_on_departure           INTEGER NOT NULL DEFAULT 1 CHECK (notifies_on_departure IN (0, 1)),
+    -- The start of the hours with no notification, as minutes after midnight in local time. The span can pass
+    -- midnight. NULL in both columns: no quiet hours.
+    quiet_hours_start_minute_of_day INTEGER CONSTRAINT guest_stay_quiet_hours_start_minute_of_day_limit CHECK (quiet_hours_start_minute_of_day BETWEEN 0 AND 1439),
+    -- The end of the hours with no notification, as minutes after midnight in local time.
+    quiet_hours_end_minute_of_day   INTEGER CONSTRAINT guest_stay_quiet_hours_end_minute_of_day_limit CHECK (quiet_hours_end_minute_of_day BETWEEN 0 AND 1439),
+    -- 1 while the stay runs, and NULL after it. SQLite computes it. Through it, only a guest tag has a stay that runs, and
+    -- a person ends the stay before the engine clears the mark.
+    needs_guest_tag                 INTEGER GENERATED ALWAYS AS (CASE WHEN end_ms IS NULL THEN 1 END) STORED,
+    created_ms                      INTEGER NOT NULL,
+    created_by                      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms                      INTEGER NOT NULL,
+    updated_by                      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- It holds the mark too, so only a guest tag has a stay that runs.
+    FOREIGN KEY (device_id, needs_guest_tag) REFERENCES device (id, guest_tag) ON DELETE RESTRICT,
+    -- A stay runs with its guest tag. Only an ended one can lose the device.
+    CONSTRAINT guest_stay_running_has_device CHECK (end_ms IS NOT NULL OR device_id IS NOT NULL),
+    -- A stay that ended says why, and a running one has no reason.
+    CONSTRAINT guest_stay_end_has_reason CHECK ((end_ms IS NULL) = (end_reason IS NULL)),
+    -- No stay ends before its start.
+    CONSTRAINT guest_stay_ends_after_its_start CHECK (end_ms IS NULL OR end_ms >= start_ms),
+    -- A person plans an end after the start.
+    CONSTRAINT guest_stay_plan_ends_after_its_start CHECK (planned_end_ms IS NULL OR planned_end_ms > start_ms),
+    -- Quiet hours have a start and an end.
+    CONSTRAINT guest_stay_quiet_hours_complete
+        CHECK ((quiet_hours_start_minute_of_day IS NULL) = (quiet_hours_end_minute_of_day IS NULL))
+) STRICT;
+-- The stays of a guest tag.
+CREATE INDEX guest_stay_by_device ON guest_stay (device_id, start_ms) WHERE device_id IS NOT NULL;
+-- A guest tag has one running stay at most.
+CREATE UNIQUE INDEX guest_stay_running ON guest_stay (device_id) WHERE end_ms IS NULL;
+-- The retention deletes each stay that ended before its limit.
+CREATE INDEX guest_stay_by_end ON guest_stay (end_ms) WHERE end_ms IS NOT NULL;
+
+-- One period in which the guest was in one room. Queries of these rows give the whole summary of the stay: the arrivals, the
+-- departures, each absence, and the time in each room. The engine creates a row at the same time as the row in
+-- `history_room_span` for the tag. Because the stay has its own rows, the summary does not change when the engine deletes
+-- old history, or when a person deletes or merges the device.
+CREATE TABLE guest_stay_room (
+    -- The key of the row.
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- The stay.
+    guest_stay_id INTEGER NOT NULL REFERENCES guest_stay (id) ON DELETE CASCADE,
+    -- The room. NULL: the guest was in the house, and the solver gave no room.
+    room_id       INTEGER REFERENCES room (id) ON DELETE RESTRICT,
+    -- The time from which the guest was there.
+    start_ms      INTEGER NOT NULL,
+    -- The last time at which the engine knew the guest there, as in `history_room_span`.
+    end_ms        INTEGER NOT NULL,
+    -- Why the row starts, with the words of `history_room_span`. 'end_known_alone': the pre-engine version stored only the
+    -- time of the notification for a room that is off limits. The row is then the half minute before that time. The
+    -- summary shows the row and does not add its time, because `guest_stay_earlier_total_room` has that time already.
+    start_reason  TEXT NOT NULL CONSTRAINT guest_stay_room_start_reason_words CHECK (start_reason IN ('arrival', 'room_change', 'engine_start', 'end_known_alone')),
+    created_ms    INTEGER NOT NULL,
+    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms    INTEGER NOT NULL,
+    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- No span ends before its start.
+    CONSTRAINT guest_stay_room_ends_after_its_start CHECK (end_ms >= start_ms)
+) STRICT;
+-- The times of a stay, in their order.
+CREATE INDEX guest_stay_room_by_stay ON guest_stay_room (guest_stay_id, start_ms);
+
+-- The totals of a stay from the pre-engine version. That version only counted the visits and the minutes, and it stored no
+-- start and no end, so they cannot be rows of `guest_stay_room`. The summary adds them to those rows. A new stay never gets
+-- a row here. So a later version of the schema drops this table and the next one, after the last such stay is deleted.
+CREATE TABLE guest_stay_earlier_total (
+    -- The stay.
+    guest_stay_id      INTEGER PRIMARY KEY REFERENCES guest_stay (id) ON DELETE CASCADE,
+    -- The time at which the guest was first in the house. NULL: nobody saw the guest in the counted time.
+    first_arrival_ms   INTEGER,
+    -- The time at which the guest last left the house. NULL: the guest did not leave in the counted time.
+    last_departure_ms  INTEGER,
+    -- How many times the guest returned.
+    return_count       INTEGER NOT NULL CONSTRAINT guest_stay_earlier_total_return_count_limit CHECK (return_count >= 0),
+    -- How many times the guest left.
+    departure_count    INTEGER NOT NULL CONSTRAINT guest_stay_earlier_total_departure_count_limit CHECK (departure_count >= 0),
+    -- How many notifications of the stay were sent that have no row in `guest_stay_notification`. The report adds them to
+    -- those rows.
+    notification_count INTEGER NOT NULL CONSTRAINT guest_stay_earlier_total_notification_count_limit CHECK (notification_count >= 0),
+    created_ms         INTEGER NOT NULL,
+    created_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms         INTEGER NOT NULL,
+    updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+) STRICT;
+
+-- The time in one room that was counted for such a stay.
+CREATE TABLE guest_stay_earlier_total_room (
+    -- The stay.
+    guest_stay_id INTEGER NOT NULL REFERENCES guest_stay_earlier_total (guest_stay_id) ON DELETE CASCADE,
+    -- The room. The engine creates a retired room for one that the house no longer has, so the report still gives its name.
+    room_id       INTEGER NOT NULL REFERENCES room (id) ON DELETE RESTRICT,
+    -- The time that the guest spent there, as one sum.
+    duration_ms   INTEGER NOT NULL CONSTRAINT guest_stay_earlier_total_room_duration_ms_limit CHECK (duration_ms > 0),
+    created_ms    INTEGER NOT NULL,
+    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms    INTEGER NOT NULL,
+    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A stay has one total for each room.
+    PRIMARY KEY (guest_stay_id, room_id)
+) STRICT, WITHOUT ROWID;
+
+-- A room that is off limits for the guest of a stay now. A person can change the list while the stay runs. What the guest
+-- did is not stored here. It is a notification of the type 'off_limits_room', and the engine keeps that notification when a
+-- person deletes the room from the list.
+CREATE TABLE guest_stay_off_limits_room (
+    -- The stay.
+    guest_stay_id INTEGER NOT NULL REFERENCES guest_stay (id) ON DELETE CASCADE,
+    -- The room.
+    room_id       INTEGER NOT NULL REFERENCES room (id) ON DELETE RESTRICT,
+    created_ms    INTEGER NOT NULL,
+    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms    INTEGER NOT NULL,
+    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A stay lists each room only once.
+    PRIMARY KEY (guest_stay_id, room_id)
+) STRICT, WITHOUT ROWID;
+
+-- A recipient of the notifications of a stay. A stay with no row here sends them to each recipient with the mark
+-- `receives_by_default`. For a new stay, the screen proposes the recipients of the newest one. For the first stay, it also
+-- proposes the recipient that shows the notifications in Home Assistant itself.
+CREATE TABLE guest_stay_recipient (
+    -- The stay.
+    guest_stay_id             INTEGER NOT NULL REFERENCES guest_stay (id) ON DELETE CASCADE,
+    -- The recipient. When a person deletes a recipient, the engine first deletes its rows of the stays that ended.
+    notification_recipient_id INTEGER NOT NULL REFERENCES notification_recipient (id) ON DELETE RESTRICT,
+    created_ms                INTEGER NOT NULL,
+    created_by                INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms                INTEGER NOT NULL,
+    updated_by                INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A stay has each recipient only once.
+    PRIMARY KEY (guest_stay_id, notification_recipient_id)
+) STRICT, WITHOUT ROWID;
+-- The stays that send to a recipient, for its delete.
+CREATE INDEX guest_stay_recipient_by_recipient ON guest_stay_recipient (notification_recipient_id);
+
+-- A notification about one period of the guest in a room, which the engine asked the bridge to send. The engine creates the
+-- row when it asks. The notification that the engine ended a stay by itself has no row here, because `guest_stay` holds the
+-- end and its reason.
+CREATE TABLE guest_stay_notification (
+    -- The time in a room that gave the notification. For a departure, the last one before it.
+    guest_stay_room_id INTEGER NOT NULL REFERENCES guest_stay_room (id) ON DELETE CASCADE,
+    -- 'arrival': the guest arrived at the house. 'departure': the guest left the house, and the stay runs on.
+    -- 'off_limits_room': the guest was in a room that is off limits for 30s.
+    notification_type  TEXT NOT NULL CONSTRAINT guest_stay_notification_notification_type_words CHECK (notification_type IN ('arrival', 'departure', 'off_limits_room')),
+    created_ms         INTEGER NOT NULL,
+    created_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms         INTEGER NOT NULL,
+    updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- One period in a room gives only one notification of each type.
+    PRIMARY KEY (guest_stay_room_id, notification_type)
+) STRICT, WITHOUT ROWID;
+
+-- ====================================================================== 6. The notifications
+
+-- A recipient: a phone, an e-mail address or an action of Home Assistant to which PadSpan sends notifications, also Home
+-- Assistant's own list of notifications. A person adds each one once. The notification rule of a device and the stay of a
+-- guest then choose from these recipients, and the marks here say which notifications of the whole house each one receives.
+-- So a new phone updates one row, and all notifications follow.
+--
+-- A kind of notification that no row receives is off. Only `receives_by_default` has a substitute: when no row has that
+-- mark, the recipient that was added first has its role, and the screen names it. While the table has no row at all, the
+-- bridge picks a phone that Home Assistant knows, so that an alarm reaches somebody. The setting
+-- 'alarm_substitute_phone_enabled' says whether it does that.
+CREATE TABLE notification_recipient (
+    -- The key of the row.
+    id                           INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- ---- how a notification gets there: exactly one of the three ways
+    -- The notify entity of Home Assistant, such as the one of a phone. Each entity is one recipient at most. NULL: another
+    -- way.
+    notify_entity_id             INTEGER UNIQUE,
+    -- The domain of that entity. The one value refuses an entity of another domain. NULL: no entity.
+    notify_entity_domain         TEXT CONSTRAINT notification_recipient_notify_entity_domain_words CHECK (notify_entity_domain IN ('notify')),
+    -- The action of Home Assistant that sends it, by its name, such as `notify.mobile_app_phone`. Older integrations have
+    -- only such an action and no notify entity. The action `notify.persistent_notification` shows the notification in Home
+    -- Assistant itself. Each action is one recipient at most. NULL: another way.
+    home_assistant_notify_action TEXT UNIQUE CONSTRAINT notification_recipient_home_assistant_notify_action_limit CHECK (length(home_assistant_notify_action) >= 1),
+    -- The e-mail address. The engine gives it to the bridge with each request to send. No support report and no log holds
+    -- it. Each address is one recipient at most. NULL: another way.
+    email_address                TEXT UNIQUE CONSTRAINT notification_recipient_email_address_limit CHECK (length(email_address) BETWEEN 3 AND 254),
+    -- ---- which notifications it receives
+    -- 1: it receives each notification of a rule or a stay that has no recipient of its own.
+    receives_by_default          INTEGER NOT NULL DEFAULT 0 CHECK (receives_by_default IN (0, 1)),
+    -- 1: it receives a notification when an alarm in the house starts, when it ends, and when it lasts too long. The engine
+    -- accepts this mark for 5 recipients at most.
+    receives_alarms              INTEGER NOT NULL DEFAULT 1 CHECK (receives_alarms IN (0, 1)),
+    -- 1: it receives the other notifications about the house: that the vacation mode ended, and that a tag fell off a
+    -- vacuum. The engine accepts this mark for 5 recipients at most.
+    receives_house_notifications INTEGER NOT NULL DEFAULT 1 CHECK (receives_house_notifications IN (0, 1)),
+    -- 1: it receives the message of each morning about the day before. No row with this mark: the engine creates no message.
+    receives_morning_message     INTEGER NOT NULL DEFAULT 0 CHECK (receives_morning_message IN (0, 1)),
+    created_ms                   INTEGER NOT NULL,
+    created_by                   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms                   INTEGER NOT NULL,
+    updated_by                   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- It holds the domain too, so a notification goes to no other entity.
+    FOREIGN KEY (notify_entity_id, notify_entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT,
+    -- The reference and its domain are both set or both NULL, because the foreign key uses both.
+    CONSTRAINT notification_recipient_notify_entity_complete CHECK ((notify_entity_id IS NULL) = (notify_entity_domain IS NULL)),
+    -- A recipient has one way. A person who wants a message on the phone and by e-mail has two recipients.
+    CONSTRAINT notification_recipient_has_one_way
+        CHECK ((notify_entity_id IS NOT NULL) + (home_assistant_notify_action IS NOT NULL) + (email_address IS NOT NULL) = 1)
+) STRICT;
+
+-- The rule for the notifications of a device: when the engine sends one because the device moved. Its recipients are in
+-- `device_notification_rule_recipient`. A device with no row sends none. A row with no mark sends none either, and keeps the
+-- rooms and the recipients for the time when a person turns it on again. While a guest has the device in a running stay,
+-- this rule is quiet, and the stay has its own notifications.
+CREATE TABLE device_notification_rule (
+    -- The device.
+    device_id               INTEGER PRIMARY KEY REFERENCES device (id) ON DELETE RESTRICT,
+    -- 1: when the device changes its room.
+    notifies_on_room_change INTEGER NOT NULL DEFAULT 0 CHECK (notifies_on_room_change IN (0, 1)),
+    -- 1: the rule watches every room. 0: only the ones in `device_notification_rule_room`.
+    watches_every_room      INTEGER NOT NULL DEFAULT 1 CHECK (watches_every_room IN (0, 1)),
+    -- 1: when the device arrives at the house.
+    notifies_on_arrival     INTEGER NOT NULL DEFAULT 0 CHECK (notifies_on_arrival IN (0, 1)),
+    -- 1: when the device leaves the house.
+    notifies_on_departure   INTEGER NOT NULL DEFAULT 0 CHECK (notifies_on_departure IN (0, 1)),
+    created_ms              INTEGER NOT NULL,
+    created_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms              INTEGER NOT NULL,
+    updated_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+) STRICT;
+
+-- A room that the rule watches. While the rule watches every room, its list does not count, and it stays for a later choice.
+CREATE TABLE device_notification_rule_room (
+    -- The device that has the rule.
+    device_id  INTEGER NOT NULL REFERENCES device_notification_rule (device_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    -- A room that the rule watches.
+    room_id    INTEGER NOT NULL REFERENCES room (id) ON DELETE RESTRICT,
+    created_ms INTEGER NOT NULL,
+    created_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms INTEGER NOT NULL,
+    updated_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A rule lists each room only once.
+    PRIMARY KEY (device_id, room_id)
+) STRICT, WITHOUT ROWID;
+
+-- A recipient of the notifications of a rule. A rule with no row here sends them to each recipient with the mark
+-- `receives_by_default`.
+CREATE TABLE device_notification_rule_recipient (
+    -- The device that has the rule.
+    device_id                 INTEGER NOT NULL REFERENCES device_notification_rule (device_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    -- The recipient. Before a person deletes a recipient, the screen names each rule that loses it.
+    notification_recipient_id INTEGER NOT NULL REFERENCES notification_recipient (id) ON DELETE RESTRICT,
+    created_ms                INTEGER NOT NULL,
+    created_by                INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms                INTEGER NOT NULL,
+    updated_by                INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A rule has each recipient only once.
+    PRIMARY KEY (device_id, notification_recipient_id)
+) STRICT, WITHOUT ROWID;
+-- The rules that send to a recipient, for its delete.
+CREATE INDEX device_notification_rule_recipient_by_recipient ON device_notification_rule_recipient (notification_recipient_id);
+
+-- ====================================================================== 7. The Home Assistant entities
 
 -- A Home Assistant entity that PadSpan uses: one that a person configured here, such as a lamp with a place, or one that
 -- another row references, such as the sensor of a door. The row holds the choices of a person for the lists, the viewer and
@@ -2732,115 +2918,49 @@ CREATE TABLE entity_house_job (
     FOREIGN KEY (entity_id, entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT
 ) STRICT, WITHOUT ROWID;
 
--- A scene: the states of lights and fans of the whole house that a person saved under a name, and can set again. PadSpan
--- holds it and sets it with Home Assistant's action `scene.apply`, so Home Assistant has no scene entity for it. The
--- states are in `house_scene_light` and `house_scene_fan`.
-CREATE TABLE house_scene (
+-- ------------------------------------------------ what the relay wizard created
+
+-- A door opener, a lock or a light that the client's relay wizard created in Home Assistant from relays. The rows are the
+-- record of what the wizard created, so that a person can delete each part of it and nothing else. The physical relays, the
+-- times, the class of the cover, its sensor and its name are in Home Assistant. They are not here too, because a person can
+-- change them there.
+--
+-- The engine creates the row before the wizard creates the first part, and each part gets its row at once. So after a stop
+-- in the middle, a person can still delete each part that exists.
+CREATE TABLE relay (
     -- The key of the row.
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The name that a person gave the scene.
-    name          TEXT NOT NULL CONSTRAINT house_scene_name_limit CHECK (length(name) >= 1),
-    -- The position of the scene in the list.
-    list_position INTEGER NOT NULL CONSTRAINT house_scene_list_position_limit CHECK (list_position >= 0),
-    created_ms    INTEGER NOT NULL,
-    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms    INTEGER NOT NULL,
-    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- The entity that the wizard created and that a person uses, such as a cover or a script. Two rows never share one.
+    -- NULL: the wizard did not create it yet.
+    entity_id  INTEGER UNIQUE REFERENCES entity (id) ON DELETE RESTRICT,
+    -- 'momentary_opener': a pulse opens and closes, as at a garage door. 'two_direction_opener': one relay for each
+    -- direction, as at a blind. 'momentary_lock': an electric door strike. 'relay_light': a light behind a relay.
+    relay_type TEXT NOT NULL CONSTRAINT relay_relay_type_words CHECK (relay_type IN ('momentary_opener', 'two_direction_opener', 'momentary_lock', 'relay_light')),
+    created_ms INTEGER NOT NULL,
+    created_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms INTEGER NOT NULL,
+    updated_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
--- The state of one light in a scene. The bridge converts each value into the light attributes of Home Assistant, such as a
--- brightness from 1 to 255 and a color as three numbers.
-CREATE TABLE house_scene_light (
-    -- The scene.
-    house_scene_id           INTEGER NOT NULL REFERENCES house_scene (id) ON DELETE CASCADE,
-    -- The light.
-    entity_id                INTEGER NOT NULL,
-    -- The domain of that entity. The one value refuses an entity of another domain.
-    entity_domain            TEXT NOT NULL DEFAULT 'light' CONSTRAINT house_scene_light_entity_domain_words CHECK (entity_domain IN ('light')),
-    -- 1: the light is on.
-    is_on                    INTEGER NOT NULL CHECK (is_on IN (0, 1)),
-    -- The brightness. NULL: the light is off, or it has no brightness.
-    brightness_fraction      REAL CONSTRAINT house_scene_light_brightness_fraction_limit CHECK (brightness_fraction BETWEEN 0 AND 1),
-    -- The effect, by the light's own word. NULL: none.
-    effect                   TEXT CONSTRAINT house_scene_light_effect_limit CHECK (length(effect) >= 1),
-    -- ---- the color, by the one form that the light's color mode says
-    -- What sets the color, by Home Assistant's word. NULL: the light is off, or it gave no mode.
-    color_mode               TEXT CONSTRAINT house_scene_light_color_mode_words CHECK (color_mode IN ('onoff', 'brightness', 'color_temp', 'hs', 'xy', 'rgb', 'rgbw', 'rgbww', 'white')),
-    -- The color temperature. NULL: the mode is not 'color_temp'.
-    color_temperature_kelvin INTEGER CONSTRAINT house_scene_light_color_temperature_kelvin_limit CHECK (color_temperature_kelvin BETWEEN 1000 AND 12000),
-    -- The hue. NULL: the mode is not 'hs'.
-    hue_degrees              REAL CONSTRAINT house_scene_light_hue_degrees_limit CHECK (hue_degrees BETWEEN 0 AND 360),
-    -- The saturation.
-    saturation_fraction      REAL CONSTRAINT house_scene_light_saturation_fraction_limit CHECK (saturation_fraction BETWEEN 0 AND 1),
-    -- The x of the color in the CIE 1931 color space. NULL: the mode is not 'xy'.
-    chromaticity_x           REAL CONSTRAINT house_scene_light_chromaticity_x_limit CHECK (chromaticity_x BETWEEN 0 AND 1),
-    -- The y of the color there.
-    chromaticity_y           REAL CONSTRAINT house_scene_light_chromaticity_y_limit CHECK (chromaticity_y BETWEEN 0 AND 1),
-    -- The red, the green and the blue as one color. NULL: the mode is not 'rgb', 'rgbw' or 'rgbww'.
-    rgb_color                TEXT CONSTRAINT house_scene_light_rgb_color_form CHECK (rgb_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
-    -- The white of a light with one white LED. NULL: the mode is not 'rgbw'.
-    white_fraction           REAL CONSTRAINT house_scene_light_white_fraction_limit CHECK (white_fraction BETWEEN 0 AND 1),
-    -- The cold white of a light with two white LEDs. NULL: the mode is not 'rgbww'.
-    cold_white_fraction      REAL CONSTRAINT house_scene_light_cold_white_fraction_limit CHECK (cold_white_fraction BETWEEN 0 AND 1),
-    -- The warm white of that light.
-    warm_white_fraction      REAL CONSTRAINT house_scene_light_warm_white_fraction_limit CHECK (warm_white_fraction BETWEEN 0 AND 1),
-    created_ms               INTEGER NOT NULL,
-    created_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms               INTEGER NOT NULL,
-    updated_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A scene has each light only once.
-    PRIMARY KEY (house_scene_id, entity_id),
-    -- It holds the domain too, so a scene switches no other entity as a light.
-    FOREIGN KEY (entity_id, entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT,
-    -- A light that is off has no brightness, no effect and no color.
-    CONSTRAINT house_scene_light_off_has_no_state
-        CHECK (is_on = 1 OR (brightness_fraction IS NULL AND effect IS NULL AND color_mode IS NULL)),
-    -- A color in one form has all numbers of that form.
-    CONSTRAINT house_scene_light_color_complete
-        CHECK ((hue_degrees IS NULL) = (saturation_fraction IS NULL) AND (chromaticity_x IS NULL) = (chromaticity_y IS NULL)
-               AND (cold_white_fraction IS NULL) = (warm_white_fraction IS NULL)),
-    -- The row holds the color in the one form that its mode names.
-    CONSTRAINT house_scene_light_color_fits_mode
-        CHECK ((color_temperature_kelvin IS NOT NULL) = (ifnull(color_mode, '') = 'color_temp')
-               AND (hue_degrees IS NOT NULL) = (ifnull(color_mode, '') = 'hs')
-               AND (chromaticity_x IS NOT NULL) = (ifnull(color_mode, '') = 'xy')
-               AND (rgb_color IS NOT NULL) = (ifnull(color_mode, '') IN ('rgb', 'rgbw', 'rgbww'))
-               AND (white_fraction IS NOT NULL) = (ifnull(color_mode, '') = 'rgbw')
-               AND (cold_white_fraction IS NOT NULL) = (ifnull(color_mode, '') = 'rgbww'))
+-- One of the things that the wizard created in Home Assistant for a row of `relay`. A person deletes it with that row.
+CREATE TABLE relay_part (
+    -- The opener, the lock or the light.
+    relay_id          INTEGER NOT NULL REFERENCES relay (id) ON DELETE CASCADE,
+    -- 'script', 'automation' and 'helper': the id of its configuration. 'template_entry': the id of the configuration
+    -- entry that holds the template entity.
+    part_type         TEXT NOT NULL CONSTRAINT relay_part_part_type_words CHECK (part_type IN ('script', 'automation', 'helper', 'template_entry')),
+    -- The id in Home Assistant. It is not an entity id, so it stays the same when a person gives the entity another id.
+    home_assistant_id TEXT NOT NULL CONSTRAINT relay_part_home_assistant_id_limit CHECK (length(home_assistant_id) >= 1),
+    created_ms        INTEGER NOT NULL,
+    created_by        INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms        INTEGER NOT NULL,
+    updated_by        INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- It has each part only once.
+    PRIMARY KEY (relay_id, part_type, home_assistant_id)
 ) STRICT, WITHOUT ROWID;
 
--- The state of one fan in a scene.
-CREATE TABLE house_scene_fan (
-    -- The scene.
-    house_scene_id INTEGER NOT NULL REFERENCES house_scene (id) ON DELETE CASCADE,
-    -- The fan.
-    entity_id      INTEGER NOT NULL,
-    -- The domain of that entity. The one value refuses an entity of another domain.
-    entity_domain  TEXT NOT NULL DEFAULT 'fan' CONSTRAINT house_scene_fan_entity_domain_words CHECK (entity_domain IN ('fan')),
-    -- 1: the fan is on.
-    is_on          INTEGER NOT NULL CHECK (is_on IN (0, 1)),
-    -- The speed, where 1 is the highest one. NULL: the fan is off, or it has one speed.
-    speed_fraction REAL CONSTRAINT house_scene_fan_speed_fraction_limit CHECK (speed_fraction BETWEEN 0 AND 1),
-    -- The mode of the fan, by the fan's own word, such as `auto`. NULL: none.
-    preset_mode    TEXT CONSTRAINT house_scene_fan_preset_mode_limit CHECK (length(preset_mode) >= 1),
-    -- 1: the fan turns from side to side. NULL: the fan is off, or it cannot do that.
-    oscillating    INTEGER CHECK (oscillating IN (0, 1)),
-    -- The direction in which the blades turn. NULL: the fan is off, or it has one direction.
-    direction      TEXT CONSTRAINT house_scene_fan_direction_words CHECK (direction IN ('forward', 'reverse')),
-    created_ms     INTEGER NOT NULL,
-    created_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms     INTEGER NOT NULL,
-    updated_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A scene has each fan only once.
-    PRIMARY KEY (house_scene_id, entity_id),
-    -- It holds the domain too, so a scene switches no other entity as a fan.
-    FOREIGN KEY (entity_id, entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT,
-    -- A fan that is off has no speed, no preset and no direction.
-    CONSTRAINT house_scene_fan_off_has_no_state
-        CHECK (is_on = 1 OR (speed_fraction IS NULL AND preset_mode IS NULL AND oscillating IS NULL AND direction IS NULL))
-) STRICT, WITHOUT ROWID;
+-- ====================================================================== 8. The lights and the scenes
 
--- ------------------------------------------------ the lights that PadSpan switches
 -- These tables hold what a person set up. The bridge reads them and switches the lights. The bridge keeps the present state
 -- in its own stores: the brightness and the color of a light or a group, the last wake-up and the last bedtime of a group,
 -- and the last command to a WLED light with its result. Which lights somebody turned off by hand is only in memory.
@@ -3192,48 +3312,226 @@ CREATE TABLE light_group_bedtime_weekday (
     PRIMARY KEY (light_group_id, weekday)
 ) STRICT, WITHOUT ROWID;
 
--- ------------------------------------------------ what the relay wizard created
+-- ------------------------------------------------ the scenes
 
--- A door opener, a lock or a light that the client's relay wizard created in Home Assistant from relays. The rows are the
--- record of what the wizard created, so that a person can delete each part of it and nothing else. The physical relays, the
--- times, the class of the cover, its sensor and its name are in Home Assistant. They are not here too, because a person can
--- change them there.
---
--- The engine creates the row before the wizard creates the first part, and each part gets its row at once. So after a stop
--- in the middle, a person can still delete each part that exists.
-CREATE TABLE relay (
+-- A scene: the states of lights and fans of the whole house that a person saved under a name, and can set again. PadSpan
+-- holds it and sets it with Home Assistant's action `scene.apply`, so Home Assistant has no scene entity for it. The
+-- states are in `house_scene_light` and `house_scene_fan`.
+CREATE TABLE house_scene (
     -- The key of the row.
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The entity that the wizard created and that a person uses, such as a cover or a script. Two rows never share one.
-    -- NULL: the wizard did not create it yet.
-    entity_id  INTEGER UNIQUE REFERENCES entity (id) ON DELETE RESTRICT,
-    -- 'momentary_opener': a pulse opens and closes, as at a garage door. 'two_direction_opener': one relay for each
-    -- direction, as at a blind. 'momentary_lock': an electric door strike. 'relay_light': a light behind a relay.
-    relay_type TEXT NOT NULL CONSTRAINT relay_relay_type_words CHECK (relay_type IN ('momentary_opener', 'two_direction_opener', 'momentary_lock', 'relay_light')),
-    created_ms INTEGER NOT NULL,
-    created_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms INTEGER NOT NULL,
-    updated_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- The name that a person gave the scene.
+    name          TEXT NOT NULL CONSTRAINT house_scene_name_limit CHECK (length(name) >= 1),
+    -- The position of the scene in the list.
+    list_position INTEGER NOT NULL CONSTRAINT house_scene_list_position_limit CHECK (list_position >= 0),
+    created_ms    INTEGER NOT NULL,
+    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms    INTEGER NOT NULL,
+    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
--- One of the things that the wizard created in Home Assistant for a row of `relay`. A person deletes it with that row.
-CREATE TABLE relay_part (
-    -- The opener, the lock or the light.
-    relay_id          INTEGER NOT NULL REFERENCES relay (id) ON DELETE CASCADE,
-    -- 'script', 'automation' and 'helper': the id of its configuration. 'template_entry': the id of the configuration
-    -- entry that holds the template entity.
-    part_type         TEXT NOT NULL CONSTRAINT relay_part_part_type_words CHECK (part_type IN ('script', 'automation', 'helper', 'template_entry')),
-    -- The id in Home Assistant. It is not an entity id, so it stays the same when a person gives the entity another id.
-    home_assistant_id TEXT NOT NULL CONSTRAINT relay_part_home_assistant_id_limit CHECK (length(home_assistant_id) >= 1),
-    created_ms        INTEGER NOT NULL,
-    created_by        INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms        INTEGER NOT NULL,
-    updated_by        INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- It has each part only once.
-    PRIMARY KEY (relay_id, part_type, home_assistant_id)
+-- The state of one light in a scene. The bridge converts each value into the light attributes of Home Assistant, such as a
+-- brightness from 1 to 255 and a color as three numbers.
+CREATE TABLE house_scene_light (
+    -- The scene.
+    house_scene_id           INTEGER NOT NULL REFERENCES house_scene (id) ON DELETE CASCADE,
+    -- The light.
+    entity_id                INTEGER NOT NULL,
+    -- The domain of that entity. The one value refuses an entity of another domain.
+    entity_domain            TEXT NOT NULL DEFAULT 'light' CONSTRAINT house_scene_light_entity_domain_words CHECK (entity_domain IN ('light')),
+    -- 1: the light is on.
+    is_on                    INTEGER NOT NULL CHECK (is_on IN (0, 1)),
+    -- The brightness. NULL: the light is off, or it has no brightness.
+    brightness_fraction      REAL CONSTRAINT house_scene_light_brightness_fraction_limit CHECK (brightness_fraction BETWEEN 0 AND 1),
+    -- The effect, by the light's own word. NULL: none.
+    effect                   TEXT CONSTRAINT house_scene_light_effect_limit CHECK (length(effect) >= 1),
+    -- ---- the color, by the one form that the light's color mode says
+    -- What sets the color, by Home Assistant's word. NULL: the light is off, or it gave no mode.
+    color_mode               TEXT CONSTRAINT house_scene_light_color_mode_words CHECK (color_mode IN ('onoff', 'brightness', 'color_temp', 'hs', 'xy', 'rgb', 'rgbw', 'rgbww', 'white')),
+    -- The color temperature. NULL: the mode is not 'color_temp'.
+    color_temperature_kelvin INTEGER CONSTRAINT house_scene_light_color_temperature_kelvin_limit CHECK (color_temperature_kelvin BETWEEN 1000 AND 12000),
+    -- The hue. NULL: the mode is not 'hs'.
+    hue_degrees              REAL CONSTRAINT house_scene_light_hue_degrees_limit CHECK (hue_degrees BETWEEN 0 AND 360),
+    -- The saturation.
+    saturation_fraction      REAL CONSTRAINT house_scene_light_saturation_fraction_limit CHECK (saturation_fraction BETWEEN 0 AND 1),
+    -- The x of the color in the CIE 1931 color space. NULL: the mode is not 'xy'.
+    chromaticity_x           REAL CONSTRAINT house_scene_light_chromaticity_x_limit CHECK (chromaticity_x BETWEEN 0 AND 1),
+    -- The y of the color there.
+    chromaticity_y           REAL CONSTRAINT house_scene_light_chromaticity_y_limit CHECK (chromaticity_y BETWEEN 0 AND 1),
+    -- The red, the green and the blue as one color. NULL: the mode is not 'rgb', 'rgbw' or 'rgbww'.
+    rgb_color                TEXT CONSTRAINT house_scene_light_rgb_color_form CHECK (rgb_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
+    -- The white of a light with one white LED. NULL: the mode is not 'rgbw'.
+    white_fraction           REAL CONSTRAINT house_scene_light_white_fraction_limit CHECK (white_fraction BETWEEN 0 AND 1),
+    -- The cold white of a light with two white LEDs. NULL: the mode is not 'rgbww'.
+    cold_white_fraction      REAL CONSTRAINT house_scene_light_cold_white_fraction_limit CHECK (cold_white_fraction BETWEEN 0 AND 1),
+    -- The warm white of that light.
+    warm_white_fraction      REAL CONSTRAINT house_scene_light_warm_white_fraction_limit CHECK (warm_white_fraction BETWEEN 0 AND 1),
+    created_ms               INTEGER NOT NULL,
+    created_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms               INTEGER NOT NULL,
+    updated_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A scene has each light only once.
+    PRIMARY KEY (house_scene_id, entity_id),
+    -- It holds the domain too, so a scene switches no other entity as a light.
+    FOREIGN KEY (entity_id, entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT,
+    -- A light that is off has no brightness, no effect and no color.
+    CONSTRAINT house_scene_light_off_has_no_state
+        CHECK (is_on = 1 OR (brightness_fraction IS NULL AND effect IS NULL AND color_mode IS NULL)),
+    -- A color in one form has all numbers of that form.
+    CONSTRAINT house_scene_light_color_complete
+        CHECK ((hue_degrees IS NULL) = (saturation_fraction IS NULL) AND (chromaticity_x IS NULL) = (chromaticity_y IS NULL)
+               AND (cold_white_fraction IS NULL) = (warm_white_fraction IS NULL)),
+    -- The row holds the color in the one form that its mode names.
+    CONSTRAINT house_scene_light_color_fits_mode
+        CHECK ((color_temperature_kelvin IS NOT NULL) = (ifnull(color_mode, '') = 'color_temp')
+               AND (hue_degrees IS NOT NULL) = (ifnull(color_mode, '') = 'hs')
+               AND (chromaticity_x IS NOT NULL) = (ifnull(color_mode, '') = 'xy')
+               AND (rgb_color IS NOT NULL) = (ifnull(color_mode, '') IN ('rgb', 'rgbw', 'rgbww'))
+               AND (white_fraction IS NOT NULL) = (ifnull(color_mode, '') = 'rgbw')
+               AND (cold_white_fraction IS NOT NULL) = (ifnull(color_mode, '') = 'rgbww'))
 ) STRICT, WITHOUT ROWID;
 
--- ====================================================================== 9. The calibration
+-- The state of one fan in a scene.
+CREATE TABLE house_scene_fan (
+    -- The scene.
+    house_scene_id INTEGER NOT NULL REFERENCES house_scene (id) ON DELETE CASCADE,
+    -- The fan.
+    entity_id      INTEGER NOT NULL,
+    -- The domain of that entity. The one value refuses an entity of another domain.
+    entity_domain  TEXT NOT NULL DEFAULT 'fan' CONSTRAINT house_scene_fan_entity_domain_words CHECK (entity_domain IN ('fan')),
+    -- 1: the fan is on.
+    is_on          INTEGER NOT NULL CHECK (is_on IN (0, 1)),
+    -- The speed, where 1 is the highest one. NULL: the fan is off, or it has one speed.
+    speed_fraction REAL CONSTRAINT house_scene_fan_speed_fraction_limit CHECK (speed_fraction BETWEEN 0 AND 1),
+    -- The mode of the fan, by the fan's own word, such as `auto`. NULL: none.
+    preset_mode    TEXT CONSTRAINT house_scene_fan_preset_mode_limit CHECK (length(preset_mode) >= 1),
+    -- 1: the fan turns from side to side. NULL: the fan is off, or it cannot do that.
+    oscillating    INTEGER CHECK (oscillating IN (0, 1)),
+    -- The direction in which the blades turn. NULL: the fan is off, or it has one direction.
+    direction      TEXT CONSTRAINT house_scene_fan_direction_words CHECK (direction IN ('forward', 'reverse')),
+    created_ms     INTEGER NOT NULL,
+    created_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms     INTEGER NOT NULL,
+    updated_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A scene has each fan only once.
+    PRIMARY KEY (house_scene_id, entity_id),
+    -- It holds the domain too, so a scene switches no other entity as a fan.
+    FOREIGN KEY (entity_id, entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT,
+    -- A fan that is off has no speed, no preset and no direction.
+    CONSTRAINT house_scene_fan_off_has_no_state
+        CHECK (is_on = 1 OR (speed_fraction IS NULL AND preset_mode IS NULL AND oscillating IS NULL AND direction IS NULL))
+) STRICT, WITHOUT ROWID;
+
+-- ====================================================================== 9. The occupancy
+-- Who or what is in a part of the house, and what PadSpan then does. The occupancy of a whole room needs no table of its
+-- own: the history has each time of a device in a room (`history_room_span`).
+
+-- ------------------------------------------------ the subzones
+
+-- A subzone: a part of a room or of a floor, such as a desk or the upper one of two beds, with a rule for when a device is
+-- in it. The engine compares the place of a device with its outline, its bottom and its top. `subzone_corner` holds the
+-- corners of the outline. The room of the subzone is the room that contains the middle of its outline.
+CREATE TABLE subzone (
+    -- The key of the row.
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- The floor that the subzone is on.
+    floor_id            INTEGER NOT NULL REFERENCES floor (id) ON DELETE RESTRICT,
+    -- The name that a person gave the subzone.
+    name                TEXT NOT NULL CONSTRAINT subzone_name_limit CHECK (length(name) >= 1),
+    -- The shape of the outline.
+    outline_shape       TEXT NOT NULL DEFAULT 'polygon' CONSTRAINT subzone_outline_shape_words CHECK (outline_shape IN ('polygon', 'circle')),
+    -- ---- the bottom and the top
+    -- The z of the bottom. NULL: the surface of the floor there.
+    bottom_z_m          REAL CONSTRAINT subzone_bottom_z_m_limit CHECK (bottom_z_m BETWEEN -50 AND 100),
+    -- The z of the top. NULL: the ceiling there.
+    top_z_m             REAL CONSTRAINT subzone_top_z_m_limit CHECK (top_z_m BETWEEN -50 AND 100),
+    -- ---- the rule for a device in the subzone
+    -- How far inside the outline a device must be to enter.
+    enter_margin_m      REAL NOT NULL DEFAULT 0.1 CONSTRAINT subzone_enter_margin_m_limit CHECK (enter_margin_m BETWEEN 0 AND 3),
+    -- How far outside the outline a device must be to leave.
+    leave_margin_m      REAL NOT NULL DEFAULT 0.3 CONSTRAINT subzone_leave_margin_m_limit CHECK (leave_margin_m BETWEEN 0 AND 3),
+    -- How long a device must be inside before it counts as in the subzone, and outside before it no longer does.
+    dwell_s             REAL NOT NULL DEFAULT 5 CONSTRAINT subzone_dwell_s_limit CHECK (dwell_s BETWEEN 0 AND 600),
+    -- An occupancy sensor of the subzone, of the domain 'binary_sensor'. While it is on, a device in the subzone's room is
+    -- in the subzone. A sensor on a subzone outside each room has no effect. NULL: no sensor.
+    occupancy_sensor_id INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
+    -- ---- the furniture
+    -- The object around which the subzone is, such as the desk or the bed. When a person moves or rotates that object, the
+    -- engine moves the subzone with it, as it does for `house_object.attached_to`. NULL: none, or the object was deleted.
+    attached_to         INTEGER REFERENCES house_object (id) ON DELETE SET NULL,
+    created_ms          INTEGER NOT NULL,
+    created_by          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms          INTEGER NOT NULL,
+    updated_by          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The top is above the bottom.
+    CONSTRAINT subzone_top_above_bottom CHECK (bottom_z_m IS NULL OR top_z_m IS NULL OR top_z_m > bottom_z_m),
+    -- The parent key of a corner.
+    UNIQUE (id, outline_shape)
+) STRICT;
+
+-- One corner of a subzone's outline. A subzone has 64 corners at most.
+CREATE TABLE subzone_corner (
+    -- The key of the row.
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- The subzone.
+    subzone_id       INTEGER NOT NULL,
+    -- The shape of that subzone's outline. It is updated with the subzone.
+    outline_shape    TEXT NOT NULL DEFAULT 'polygon',
+    -- The position of the corner in the order around the outline, from 0.
+    outline_position INTEGER NOT NULL CONSTRAINT subzone_corner_outline_position_limit CHECK (outline_position BETWEEN 0 AND 63),
+    -- The x of the corner on the floor.
+    x_m              REAL NOT NULL,
+    -- The y of the corner on the floor.
+    y_m              REAL NOT NULL,
+    created_ms       INTEGER NOT NULL,
+    created_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms       INTEGER NOT NULL,
+    updated_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- It holds the shape too, and it follows a change of the shape.
+    FOREIGN KEY (subzone_id, outline_shape) REFERENCES subzone (id, outline_shape) ON DELETE CASCADE ON UPDATE CASCADE,
+    -- A circle has its center and one point.
+    CONSTRAINT subzone_corner_circle_has_two CHECK (outline_shape = 'polygon' OR outline_position <= 1)
+) STRICT;
+-- The corners of a subzone, in their order. No two corners have one position.
+CREATE UNIQUE INDEX subzone_corner_by_subzone ON subzone_corner (subzone_id, outline_position);
+
+-- ------------------------------------------------ the presence automations
+
+-- A presence automation: an action on a Home Assistant entity that an arrival or a departure of a device starts. It is
+-- PadSpan's own, and it is not in Home Assistant's list of automations. The engine runs it while no person is present. For
+-- security, the row allows only some actions and some domains. An automation refuses the delete of its device, so it is
+-- never deleted unnoticed.
+CREATE TABLE presence_automation (
+    -- The key of the row.
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- The device that starts the automation.
+    device_id     INTEGER NOT NULL REFERENCES device (id) ON DELETE RESTRICT,
+    -- 0: a person disabled the automation.
+    enabled       INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+    -- ---- the trigger
+    -- 'arrival': the device arrives at the house. 'departure': the device leaves the house.
+    trigger_event TEXT NOT NULL CONSTRAINT presence_automation_trigger_event_words CHECK (trigger_event IN ('arrival', 'departure')),
+    -- ---- the action
+    -- The action on the entity.
+    entity_action TEXT NOT NULL CONSTRAINT presence_automation_entity_action_words CHECK (entity_action IN ('turn_on', 'turn_off')),
+    -- The entity that the action is for.
+    entity_id     INTEGER NOT NULL,
+    -- The domain of that entity: a light, a switch, a scene or a script. No action turns a scene off. This is the security
+    -- rule.
+    entity_domain TEXT NOT NULL CONSTRAINT presence_automation_entity_domain_words CHECK (entity_domain IN ('light', 'switch', 'scene', 'script')),
+    created_ms    INTEGER NOT NULL,
+    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms    INTEGER NOT NULL,
+    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A device starts one action on an entity at each of its two events.
+    UNIQUE (device_id, trigger_event, entity_id),
+    -- Home Assistant cannot turn a scene off.
+    CONSTRAINT presence_automation_scene_turns_on_alone CHECK (entity_domain <> 'scene' OR entity_action = 'turn_on'),
+    -- It holds the domain too, so an automation switches no other type of entity.
+    FOREIGN KEY (entity_id, entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT
+) STRICT;
+
+-- ====================================================================== 10. The calibration
 
 -- One sender whose signal the calibration points measured. The radio model computes the signal strength at 1m of each sender
 -- from the points of that sender, so the points of a deleted device keep one sender. The engine deletes a sender with no
@@ -3470,260 +3768,75 @@ CREATE TABLE calibration_radio_model (
     CONSTRAINT calibration_radio_model_better_floor_needs_weights CHECK (ifnull(floor_test_outcome, '') <> 'better' OR radio_fit_weight IS NOT NULL)
 ) STRICT;
 
--- ====================================================================== 10. The history
--- The tables that grow with time. The engine deletes their old rows. In this script, `the retention` names that function.
---
--- The retention for the whole database. A limit with the word setting is a key of `setting`.
---
---   The rows                      Their limit                        What the engine keeps longer, and what holds it
---   ---------------------------   --------------------------------   ------------------------------------------------
---   history_rssi_report           a setting, 7 days at first         The signal of the newest 40 outings, and the signal in
---                                                                    each standstill of a vacuum for 24 months.
---   history_device_location       a setting, 30 days at first        The newest location of each device, until a person
---                                                                    deletes the device. The answers in each standstill of a
---                                                                    vacuum for 24 months, for the device of its address.
---   history_room_span             the limit of the locations         The newest span with a room of each device, until a
---                                                                    person deletes the device.
---   history_heard_span            a setting, 14 days at first        Nothing. CASCADE deletes its scanners.
---   identifier_address with no    a setting, 1 day at first          An address with a row in `history_heard_span`, in
---   device and no guess                                              `vacuum_outing` or in `vacuum_standstill`: RESTRICT.
---   identifier_address with a     the limit of the reports           The device's newest address, an address with the
---   device or a guess                                                proof 'first_address', 'user' or 'public', and an
---                                                                    address that a row of the line above references.
---   device not in `device_known`  the limit of the strangers         A merged device, by the line for it below.
---   identifier_advertised_
---   identity with no device       the limit of the acts              An identity that several devices share, because its row
---                                                                    holds the proof.
---   device that was merged        the limit of the acts              A device that the history or a stay references.
---                                                                    The engine keeps no newest row for it.
---   identifier_address_refusal    the newest 64 of a device          Nothing.
---   guest_stay that ended         a setting                          Nothing.
---   configuration_act             a setting, 365 days at first       Nothing. CASCADE deletes its changes.
---   floorplan_ai_session          the newest 10                      Each suggestion that a person called wrong.
---   floorplan_image that no       at once                            An image that a value in the history references.
---   floorplan references
---   vacuum_outing_track           24 months                          Nothing.
---   vacuum_map_read               the newest 6 of a map              The first one since the line-up.
---   vacuum_wifi_signal_strength   the newest 2000 from standstills   Nothing.
---                                 and the newest 5000 others
---   vacuum_room_offset_batch      the newest 20                      Nothing. CASCADE deletes its offsets.
---   accuracy_occupancy_check      the newest 100                     Nothing.
---   accuracy_daily_statistic      none                               Each row. It is the summary of days that the
---                                                                    history no longer has.
---
--- The engine never deletes a row of `vacuum_outing` or `vacuum_standstill`. The history rows during an outing or a
--- standstill are kept longer than the others, and no foreign key can express that. So the engine excludes these periods when
--- it deletes old rows. A standstill whose signal strengths were deleted still counts as a standstill of its cell, but no
--- score uses it.
---
--- The engine deletes old rows in steps, because one device or one address can have several hundred thousand.
---
--- The engine creates a snapshot once each day when the rows changed, and also before an act that can lose something. The
--- snapshot holds the setup of the house, the history of the configuration and the results of the calibration. A Home
--- Assistant backup holds the whole file. A snapshot does not have the rows of these tables, and only this list names them:
---   - all tables of this part, because of their size. The snapshot still has the rows of `history_device_location` and
---     `history_room_span` that say where each device was last
---   - `vacuum_outing_track`, because of its size. The snapshot has the outings and the standstills
---   - all tables whose name starts with `guest_stay`. Otherwise a restore could bring back the name of a guest that a person
---     deleted
--- When the engine restores a snapshot, it takes the rows of these tables from the replaced file, if it can read that file.
--- When such a row references a scanner, a room or a floor that the snapshot does not have, the engine copies that row too
--- and retires it. A device with a running stay is a guest tag again, and the engine copies its row when the snapshot does
--- not have it. When the snapshot does not have another device, the engine does not copy the history of that device, and it
--- copies an ended stay of that device without the device. It does not copy the track of an outing that the snapshot does not
--- have.
---
--- A restore takes two more things from the replaced file, because they are about the present and not about the setup:
---   - the options of the vacation mode, so that a restore never changes a mode that runs: the `vacation_` settings, and
---     `entity.vacation_evening_light` for each entity that one of the two files has
---   - `light_wled_original_sync`, with the WLED light of each row. Otherwise nothing could give a light its own sync
---     settings again when PadSpan took control of it after the snapshot
+-- ------------------------------------------------ the room offsets
 
--- One signal strength that one scanner measured for one address. `identifier_address` gives the device of the address. So a
--- merge of two devices, and its undo, update only the rows of the addresses, and no row here.
+-- One computation of the room offsets. A room offset is how far the solver's answers in a room are from the vacuum's own
+-- places there on average, and the solver moves each later answer in that room by that much. A batch holds the offset of
+-- each room, from each standstill that counted at that time.
 --
--- The key is the address, the time and the scanner, and the table stores its rows in the order of that key. So all rows of
--- an address are together and sorted by time, and the table needs no second index. The engine collects new rows in memory
--- and creates many in one transaction, because each address is on a different page of the file.
+-- The batch in use is the newest one that is not retired. When a person goes back to the batch before it, the engine
+-- retires the batch in use. When a person discards the room offsets, the engine retires every batch, and it sets the
+-- setting 'room_offset_start_ms', so that no later batch uses an earlier standstill. The engine keeps the newest 20
+-- batches.
 --
--- How many rows the engine creates, for each address and each scanner:
---   - one row for each 10s, for the addresses of a known device.
---   - one row for each second, for the tag of a vacuum in an outing and in a standstill on the dock. The engine computes
---     the mean, the spread and the count of a calibration point at the standstill from these rows and their
---     `advertisement_count`.
---
--- This is the largest table. Its foreign key to the scanner has no index, because every query names the address. Only the
--- delete of a scanner must read the whole table, and that is rare.
-CREATE TABLE history_rssi_report (
-    -- The address that the scanner heard.
-    identifier_address_id INTEGER NOT NULL REFERENCES identifier_address (id) ON DELETE RESTRICT,
-    -- The time of the report.
-    reported_ms           INTEGER NOT NULL,
-    -- The scanner that measured the signal strength.
-    scanner_id            INTEGER NOT NULL REFERENCES scanner (id) ON DELETE RESTRICT,
-    -- The signal strength as the scanner measured it, with no offset. A signal strength of 0 or of -127dBm means no signal,
-    -- and the engine creates no row for it.
-    rssi_dbm              REAL NOT NULL CONSTRAINT history_rssi_report_rssi_dbm_limit CHECK (rssi_dbm > -127 AND rssi_dbm <= 20 AND rssi_dbm <> 0),
-    -- The count of advertisements that the row represents. The signal strength is then their median.
-    advertisement_count   INTEGER NOT NULL DEFAULT 1 CONSTRAINT history_rssi_report_advertisement_count_limit CHECK (advertisement_count >= 1),
-    -- The signal strengths of an address, in the order of time.
-    PRIMARY KEY (identifier_address_id, reported_ms, scanner_id)
-) STRICT, WITHOUT ROWID;
+-- The solver applies the batch in use only while a setting of the house says that the room offsets are on. It applies
+-- no offset in a room where the later answers were worse with the batches. The engine computes those rooms from the
+-- standstills and the batches, at its start and after each clean.
+CREATE TABLE calibration_room_offset_batch (
+    -- The key of the row. It is also the version of the batch, because a new batch always has a higher id, even after a
+    -- delete.
+    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- The time of the batch's newest standstill. Each later standstill judges the batch.
+    newest_standstill_ms INTEGER NOT NULL,
+    -- The hash of the ids of the standstills that the batch was computed from, and of the placements of their maps. Where
+    -- both are equal, the engine creates no new batch. The batch references none of them: its rows in
+    -- `calibration_room_offset` are the result, and no query asks for its standstills.
+    standstills_sha256   TEXT NOT NULL CONSTRAINT calibration_room_offset_batch_standstills_sha256_form CHECK (length(standstills_sha256) = 64 AND standstills_sha256 NOT GLOB '*[^0-9a-f]*'),
+    -- The time at which the engine retired the batch, because a person went back to an earlier batch or discarded the room
+    -- offsets. NULL: it is not retired.
+    retired_ms           INTEGER,
+    created_ms           INTEGER NOT NULL,
+    created_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms           INTEGER NOT NULL,
+    updated_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+) STRICT;
 
--- Where the solver placed a device at one time. The key is the device and the time, and the table stores its rows in the
--- order of that key. Every query names the device, so the table has no second index. The foreign keys to a floor and a room
--- have no index either, because a delete of such a row is rare. That delete reads the whole table once. The replay also
--- shows the scanner with the strongest signal at each place. It reads that from `history_rssi_report`, for as long as the
--- engine keeps the reports.
---
--- How many rows the engine creates. Each one is the solver's answer to at least one new signal strength of the device, so a
--- solve with no new signal strength creates none:
---   - one row for each 10s, for a known device. `history_room_span` also has the changes of room between two rows. For a
---     stationary beacon, the rows show the error of the solver. It has no span, because it is always in the room of its
---     place.
---   - one row for each solve, for the tag of a vacuum in an outing and in a standstill on the dock.
---
--- Other tables hold the other kinds of place. `house_object` has the place that a person gave a device, and no solve updates
--- it. `vacuum_outing_track` and `vacuum_standstill` have the places that a vacuum measured.
---
--- The newest row of a device says at which place it was last, and its newest span with a room says in which room
--- (`history_room_span`). The Lost and Found screen reads both, and the tracker reads the last room. The engine never deletes
--- these two rows because of their age, so no other table needs to hold a last place or a last room.
---
--- A device that is away gets no new rows, so its newest row says when it left. The engine also creates no row when the
--- solver found no floor, no room and no place. It collects new rows in memory and creates many in one transaction, as it
--- does for `history_rssi_report`.
-CREATE TABLE history_device_location (
-    -- The device.
-    device_id                INTEGER NOT NULL REFERENCES device (id) ON DELETE RESTRICT,
-    -- The time of the solve.
-    solved_ms                INTEGER NOT NULL,
-    -- The floor of the place. When a person lines up the floor better later, the old places stay right, because they move
-    -- with it. NULL: the solver gave no floor, and the place is in the coordinates of the house.
-    floor_id                 INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
-    -- The room of this one answer, before the solver's delay for a change of room. Only `history_room_span` holds the room
-    -- that the screens showed at that time. NULL: the solver gave no room.
-    room_id                  INTEGER REFERENCES room (id) ON DELETE RESTRICT,
-    -- The x of the place on the floor. NULL in the x, the y and the z: the solver gave no place.
-    x_m                      REAL,
-    -- The y of the place on the floor.
-    y_m                      REAL,
-    -- The z of the place on the floor.
-    z_m                      REAL,
-    -- The solver's confidence in the room. NULL: the solver gave no room.
-    room_confidence_fraction REAL CONSTRAINT history_device_location_room_confidence_fraction_limit CHECK (room_confidence_fraction BETWEEN 0 AND 1),
-    -- The radius of the smallest sphere round the place that holds the device with a stated confidence. NULL: the solver
-    -- gave no place.
-    confidence_radius_m      REAL CONSTRAINT history_device_location_confidence_radius_m_limit CHECK (confidence_radius_m >= 0),
-    -- ---- how the solver found the place. The scores of a vacuum's standstills read the three columns. NULL in the three
-    -- ---- columns: the device is not the tag of a vacuum. The two columns of the offset are also NULL when no offset moved
-    -- ---- the place.
-    -- How the solver computed the room. 'nearest_points': from the calibration points whose signal strengths are the most
-    -- similar. 'place': from the place that it computed.
-    solve_method             TEXT CONSTRAINT history_device_location_solve_method_words CHECK (solve_method IN ('nearest_points', 'place')),
-    -- The x of the place before a room offset moved it (`vacuum_room_offset`). An offset moves no z.
-    before_room_offset_x_m   REAL,
-    -- The y of the place before a room offset moved it.
-    before_room_offset_y_m   REAL,
-    -- The locations of a device, in the order of time.
-    PRIMARY KEY (device_id, solved_ms),
-    -- A place has all three numbers, or the solver gave none.
-    CONSTRAINT history_device_location_place_complete CHECK ((x_m IS NULL) = (y_m IS NULL) AND (x_m IS NULL) = (z_m IS NULL)),
-    -- A solve with no floor, no room and no place needs no row.
-    CONSTRAINT history_device_location_has_an_answer CHECK (floor_id IS NOT NULL OR room_id IS NOT NULL OR x_m IS NOT NULL),
-    -- An offset moves the x and the y together.
-    CONSTRAINT history_device_location_before_offset_complete CHECK ((before_room_offset_x_m IS NULL) = (before_room_offset_y_m IS NULL))
-) STRICT, WITHOUT ROWID;
-
--- A period in which a device was in one room of the house, after the solver's delay for a change of room. The previous span
--- of the device gives the room before a change. When a span starts with an arrival, the device was away since the end of the
--- span before it.
---
--- This table answers every question about where a device was and for how long: the log of the changes, the time in each
--- room, the arrivals, the departures and the last room. A guest's stay has its own rows (`guest_stay_room`).
---
--- The engine learns two things from the history, and keeps them only in memory:
---   - how strongly each scanner hears a device in each room compared with the other scanners, and how much weaker it hears
---     a device on another floor. At its start, the engine reads the reports of one day, and of more days for a room with few
---     samples. Later it adds each new report.
---   - the usual moves between the rooms, from a query of this table. A move counts when the device was in both rooms for 2
---     minutes. With each day, an old move counts a tenth less. When a short span is between two spans of the same room, the
---     solver mixed up the two rooms. In a home without outlines, the usual moves also say which rooms are next to each
---     other.
--- Both use only the rows after the time in the setting 'learning_start_ms'.
---
--- A device has only one span at a time. But a kept device and the device that was merged into it can both have a span for
--- the same time. A reader then uses the span of the kept device, and the other span only when the kept device has none.
-CREATE TABLE history_room_span (
-    -- The device.
-    device_id    INTEGER NOT NULL REFERENCES device (id) ON DELETE RESTRICT,
-    -- The time from which the device was in the room.
-    start_ms     INTEGER NOT NULL,
-    -- The last time at which the engine knew the device there. The live state in memory knows it at each moment, and the
-    -- engine updates the column at a slow rate and at the end of the span.
-    end_ms       INTEGER NOT NULL,
-    -- The room. NULL: the device was in the house, and the solver gave no room.
-    room_id      INTEGER REFERENCES room (id) ON DELETE RESTRICT,
-    -- Why the span starts. 'arrival': the device arrived at the house. 'room_change': it came from the room of the previous
-    -- span. 'engine_start': the engine did not run for some time, and the device was in the house before and after that. The
-    -- time between the two spans is not a departure, and it does not count for any room. The upgrade uses this word for the
-    -- last room of a device when the old file does not say when the device arrived.
-    start_reason TEXT NOT NULL CONSTRAINT history_room_span_start_reason_words CHECK (start_reason IN ('arrival', 'room_change', 'engine_start')),
-    created_ms   INTEGER NOT NULL,
-    created_by   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms   INTEGER NOT NULL,
-    updated_by   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- The spans of a device, in the order of time.
-    PRIMARY KEY (device_id, start_ms),
-    -- No span ends before its start.
-    CONSTRAINT history_room_span_ends_after_its_start CHECK (end_ms >= start_ms)
-) STRICT, WITHOUT ROWID;
--- The spans of each device in a time: the log of the changes, and the retention.
-CREATE INDEX history_room_span_by_end ON history_room_span (end_ms);
-
--- A span of time in which the house heard one address, by whichever scanner. A new span starts when no scanner heard the
--- address for more than 300s. The scanners of a span are its rows of `history_heard_span_scanner`. The search for the
--- addresses that were present in a time reads both. The engine creates the rows only while the setting
--- 'history_heard_span_enabled' is 1. The recording started at `updated_ms` of that setting's row, or at the start of the
--- oldest span when that is earlier. A search that goes back before that time says so.
-CREATE TABLE history_heard_span (
-    -- The address. Its span refuses the delete of the address.
-    identifier_address_id INTEGER NOT NULL REFERENCES identifier_address (id) ON DELETE RESTRICT,
-    -- The time of the first advertisement in the span.
-    start_ms              INTEGER NOT NULL,
-    -- The time of the last advertisement in the span.
-    end_ms                INTEGER NOT NULL,
-    -- The strongest signal in the span, at whichever scanner. NULL: no advertisement in the span had a signal strength.
-    strongest_rssi_dbm    REAL CONSTRAINT history_heard_span_strongest_rssi_dbm_limit CHECK (strongest_rssi_dbm > -127 AND strongest_rssi_dbm <= 20 AND strongest_rssi_dbm <> 0),
-    created_ms            INTEGER NOT NULL,
-    created_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms            INTEGER NOT NULL,
-    updated_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- The spans of an address, in the order of time.
-    PRIMARY KEY (identifier_address_id, start_ms),
-    -- No span ends before its start.
-    CONSTRAINT history_heard_span_ends_after_its_start CHECK (end_ms >= start_ms)
-) STRICT, WITHOUT ROWID;
--- The retention deletes each span that ended before its limit, and a search reads each span that ended after a start time.
--- Both read the spans by their end.
-CREATE INDEX history_heard_span_by_end ON history_heard_span (end_ms);
-
--- A scanner that heard the address in a span. The search shows the scanners of each address that it finds.
-CREATE TABLE history_heard_span_scanner (
-    -- The address of the span.
-    identifier_address_id INTEGER NOT NULL,
-    -- The start of the span.
-    start_ms              INTEGER NOT NULL,
-    -- The scanner.
-    scanner_id            INTEGER NOT NULL REFERENCES scanner (id) ON DELETE RESTRICT,
-    created_ms            INTEGER NOT NULL,
-    created_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms            INTEGER NOT NULL,
-    updated_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A span lists each scanner only once.
-    PRIMARY KEY (identifier_address_id, start_ms, scanner_id),
-    -- The row is a part of its span.
-    FOREIGN KEY (identifier_address_id, start_ms) REFERENCES history_heard_span (identifier_address_id, start_ms) ON DELETE CASCADE
+-- The offset of one room in one batch, or why the room has none.
+CREATE TABLE calibration_room_offset (
+    -- The batch.
+    calibration_room_offset_batch_id INTEGER NOT NULL REFERENCES calibration_room_offset_batch (id) ON DELETE CASCADE,
+    -- The room.
+    room_id                          INTEGER NOT NULL REFERENCES room (id) ON DELETE CASCADE,
+    -- 'waiting': too few standstills, cells or cleans. 'disagree': the cells disagree. 'close': the answer is
+    -- close already. 'ready': the solver moves each answer in the room by the two offset columns.
+    offset_state                     TEXT NOT NULL CONSTRAINT calibration_room_offset_offset_state_words CHECK (offset_state IN ('waiting', 'disagree', 'close', 'ready')),
+    -- The x of the offset that the solver adds to each answer in the room, in the coordinates of the room's floor. An offset
+    -- has no z, because a vacuum never measures at two heights. NULL: the state is not 'ready'.
+    offset_x_m                       REAL,
+    -- The y of that offset.
+    offset_y_m                       REAL,
+    -- 1: the standstills gave a longer offset, and the engine shortened it to the longest one that it allows. The card says
+    -- so.
+    offset_limited                   INTEGER NOT NULL DEFAULT 0 CHECK (offset_limited IN (0, 1)),
+    -- The median distance between the solver's answer and the vacuum's place in the room.
+    median_error_m                   REAL NOT NULL CONSTRAINT calibration_room_offset_median_error_m_limit CHECK (median_error_m >= 0),
+    -- The count of standstills in the room that the offset was computed from.
+    standstill_count                 INTEGER NOT NULL CONSTRAINT calibration_room_offset_standstill_count_limit CHECK (standstill_count >= 1),
+    -- The count of cells in the room that have such a standstill.
+    cell_count                       INTEGER NOT NULL CONSTRAINT calibration_room_offset_cell_count_limit CHECK (cell_count >= 1),
+    -- The count of cleans that gave such a standstill.
+    clean_count                      INTEGER NOT NULL CONSTRAINT calibration_room_offset_clean_count_limit CHECK (clean_count >= 1),
+    created_ms                       INTEGER NOT NULL,
+    created_by                       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms                       INTEGER NOT NULL,
+    updated_by                       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A batch has one result for each room.
+    PRIMARY KEY (calibration_room_offset_batch_id, room_id),
+    -- The solver adds an offset that is ready, and no other one has numbers.
+    CONSTRAINT calibration_room_offset_offset_and_state
+        CHECK ((offset_state = 'ready') = (offset_x_m IS NOT NULL) AND (offset_x_m IS NULL) = (offset_y_m IS NULL)),
+    -- Only an offset that the solver adds can be a shortened one.
+    CONSTRAINT calibration_room_offset_limited_needs_offset CHECK (offset_limited = 0 OR offset_state = 'ready')
 ) STRICT, WITHOUT ROWID;
 
 -- ====================================================================== 11. The accuracy
@@ -3924,298 +4037,263 @@ CREATE INDEX accuracy_finding_answer_by_scanner ON accuracy_finding_answer (scan
 -- The answers about a calibration point, for the delete of the point.
 CREATE INDEX accuracy_finding_answer_by_point ON accuracy_finding_answer (calibration_point_id) WHERE calibration_point_id IS NOT NULL;
 
--- ====================================================================== 12. The occupancy
--- Who or what is in a part of the house, and what PadSpan then does. The occupancy of a whole room needs no table of its
--- own: the history has each time of a device in a room (`history_room_span`).
+-- ====================================================================== 12. The history
+-- The tables that grow with time. The engine deletes their old rows. In this script, `the retention` names that function.
+--
+-- The retention for the whole database. A limit with the word setting is a key of `setting`.
+--
+--   The rows                      Their limit                        What the engine keeps longer, and what holds it
+--   ---------------------------   --------------------------------   ------------------------------------------------
+--   history_rssi_report           a setting, 7 days at first         The signal of the newest 40 outings, and the signal in
+--                                                                    each standstill of a vacuum for 24 months.
+--   history_device_location       a setting, 30 days at first        The newest location of each device, until a person
+--                                                                    deletes the device. The answers in each standstill of a
+--                                                                    vacuum for 24 months, for the device of its address.
+--   history_room_span             the limit of the locations         The newest span with a room of each device, until a
+--                                                                    person deletes the device.
+--   history_heard_span            a setting, 14 days at first        Nothing. CASCADE deletes its scanners.
+--   identifier_address with no    a setting, 1 day at first          An address with a row in `history_heard_span`, in
+--   device and no guess                                              `vacuum_outing` or in `vacuum_standstill`: RESTRICT.
+--   identifier_address with a     the limit of the reports           The device's newest address, an address with the
+--   device or a guess                                                proof 'first_address', 'user' or 'public', and an
+--                                                                    address that a row of the line above references.
+--   device not in `device_known`  the limit of the strangers         A merged device, by the line for it below.
+--   identifier_advertised_
+--   identity with no device       the limit of the acts              An identity that several devices share, because its row
+--                                                                    holds the proof.
+--   device that was merged        the limit of the acts              A device that the history or a stay references.
+--                                                                    The engine keeps no newest row for it.
+--   identifier_address_refusal    the newest 64 of a device          Nothing.
+--   guest_stay that ended         a setting                          Nothing.
+--   configuration_act             a setting, 365 days at first       Nothing. CASCADE deletes its changes.
+--   floorplan_ai_session          the newest 10                      Each suggestion that a person called wrong.
+--   floorplan_image that no       at once                            An image that a value in the history references.
+--   floorplan references
+--   vacuum_outing_track           24 months                          Nothing.
+--   vacuum_map_read               the newest 6 of a map              The first one since the line-up.
+--   vacuum_wifi_signal_strength   the newest 2000 from standstills   Nothing.
+--                                 and the newest 5000 others
+--   calibration_room_offset_batch      the newest 20                      Nothing. CASCADE deletes its offsets.
+--   accuracy_occupancy_check      the newest 100                     Nothing.
+--   accuracy_daily_statistic      none                               Each row. It is the summary of days that the
+--                                                                    history no longer has.
+--
+-- The engine never deletes a row of `vacuum_outing` or `vacuum_standstill`. The history rows during an outing or a
+-- standstill are kept longer than the others, and no foreign key can express that. So the engine excludes these periods when
+-- it deletes old rows. A standstill whose signal strengths were deleted still counts as a standstill of its cell, but no
+-- score uses it.
+--
+-- The engine deletes old rows in steps, because one device or one address can have several hundred thousand.
+--
+-- The engine creates a snapshot once each day when the rows changed, and also before an act that can lose something. The
+-- snapshot holds the setup of the house, the history of the configuration and the results of the calibration. A Home
+-- Assistant backup holds the whole file. A snapshot does not have the rows of these tables, and only this list names them:
+--   - all tables of this part, because of their size. The snapshot still has the rows of `history_device_location` and
+--     `history_room_span` that say where each device was last
+--   - `vacuum_outing_track`, because of its size. The snapshot has the outings and the standstills
+--   - all tables whose name starts with `guest_stay`. Otherwise a restore could bring back the name of a guest that a person
+--     deleted
+-- When the engine restores a snapshot, it takes the rows of these tables from the replaced file, if it can read that file.
+-- When such a row references a scanner, a room or a floor that the snapshot does not have, the engine copies that row too
+-- and retires it. A device with a running stay is a guest tag again, and the engine copies its row when the snapshot does
+-- not have it. When the snapshot does not have another device, the engine does not copy the history of that device, and it
+-- copies an ended stay of that device without the device. It does not copy the track of an outing that the snapshot does not
+-- have.
+--
+-- A restore takes two more things from the replaced file, because they are about the present and not about the setup:
+--   - the options of the vacation mode, so that a restore never changes a mode that runs: the `vacation_` settings, and
+--     `entity.vacation_evening_light` for each entity that one of the two files has
+--   - `light_wled_original_sync`, with the WLED light of each row. Otherwise nothing could give a light its own sync
+--     settings again when PadSpan took control of it after the snapshot
 
--- ------------------------------------------------ the subzones
+-- One signal strength that one scanner measured for one address. `identifier_address` gives the device of the address. So a
+-- merge of two devices, and its undo, update only the rows of the addresses, and no row here.
+--
+-- The key is the address, the time and the scanner, and the table stores its rows in the order of that key. So all rows of
+-- an address are together and sorted by time, and the table needs no second index. The engine collects new rows in memory
+-- and creates many in one transaction, because each address is on a different page of the file.
+--
+-- How many rows the engine creates, for each address and each scanner:
+--   - one row for each 10s, for the addresses of a known device.
+--   - one row for each second, for the tag of a vacuum in an outing and in a standstill on the dock. The engine computes
+--     the mean, the spread and the count of a calibration point at the standstill from these rows and their
+--     `advertisement_count`.
+--
+-- This is the largest table. Its foreign key to the scanner has no index, because every query names the address. Only the
+-- delete of a scanner must read the whole table, and that is rare.
+CREATE TABLE history_rssi_report (
+    -- The address that the scanner heard.
+    identifier_address_id INTEGER NOT NULL REFERENCES identifier_address (id) ON DELETE RESTRICT,
+    -- The time of the report.
+    reported_ms           INTEGER NOT NULL,
+    -- The scanner that measured the signal strength.
+    scanner_id            INTEGER NOT NULL REFERENCES scanner (id) ON DELETE RESTRICT,
+    -- The signal strength as the scanner measured it, with no offset. A signal strength of 0 or of -127dBm means no signal,
+    -- and the engine creates no row for it.
+    rssi_dbm              REAL NOT NULL CONSTRAINT history_rssi_report_rssi_dbm_limit CHECK (rssi_dbm > -127 AND rssi_dbm <= 20 AND rssi_dbm <> 0),
+    -- The count of advertisements that the row represents. The signal strength is then their median.
+    advertisement_count   INTEGER NOT NULL DEFAULT 1 CONSTRAINT history_rssi_report_advertisement_count_limit CHECK (advertisement_count >= 1),
+    -- The signal strengths of an address, in the order of time.
+    PRIMARY KEY (identifier_address_id, reported_ms, scanner_id)
+) STRICT, WITHOUT ROWID;
 
--- A subzone: a part of a room or of a floor, such as a desk or the upper one of two beds, with a rule for when a device is
--- in it. The engine compares the place of a device with its outline, its bottom and its top. `subzone_corner` holds the
--- corners of the outline. The room of the subzone is the room that contains the middle of its outline.
-CREATE TABLE subzone (
-    -- The key of the row.
-    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The floor that the subzone is on.
-    floor_id            INTEGER NOT NULL REFERENCES floor (id) ON DELETE RESTRICT,
-    -- The name that a person gave the subzone.
-    name                TEXT NOT NULL CONSTRAINT subzone_name_limit CHECK (length(name) >= 1),
-    -- The shape of the outline.
-    outline_shape       TEXT NOT NULL DEFAULT 'polygon' CONSTRAINT subzone_outline_shape_words CHECK (outline_shape IN ('polygon', 'circle')),
-    -- ---- the bottom and the top
-    -- The z of the bottom. NULL: the surface of the floor there.
-    bottom_z_m          REAL CONSTRAINT subzone_bottom_z_m_limit CHECK (bottom_z_m BETWEEN -50 AND 100),
-    -- The z of the top. NULL: the ceiling there.
-    top_z_m             REAL CONSTRAINT subzone_top_z_m_limit CHECK (top_z_m BETWEEN -50 AND 100),
-    -- ---- the rule for a device in the subzone
-    -- How far inside the outline a device must be to enter.
-    enter_margin_m      REAL NOT NULL DEFAULT 0.1 CONSTRAINT subzone_enter_margin_m_limit CHECK (enter_margin_m BETWEEN 0 AND 3),
-    -- How far outside the outline a device must be to leave.
-    leave_margin_m      REAL NOT NULL DEFAULT 0.3 CONSTRAINT subzone_leave_margin_m_limit CHECK (leave_margin_m BETWEEN 0 AND 3),
-    -- How long a device must be inside before it counts as in the subzone, and outside before it no longer does.
-    dwell_s             REAL NOT NULL DEFAULT 5 CONSTRAINT subzone_dwell_s_limit CHECK (dwell_s BETWEEN 0 AND 600),
-    -- An occupancy sensor of the subzone, of the domain 'binary_sensor'. While it is on, a device in the subzone's room is
-    -- in the subzone. A sensor on a subzone outside each room has no effect. NULL: no sensor.
-    occupancy_sensor_id INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
-    -- ---- the furniture
-    -- The object around which the subzone is, such as the desk or the bed. When a person moves or rotates that object, the
-    -- engine moves the subzone with it, as it does for `house_object.attached_to`. NULL: none, or the object was deleted.
-    attached_to         INTEGER REFERENCES house_object (id) ON DELETE SET NULL,
-    created_ms          INTEGER NOT NULL,
-    created_by          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms          INTEGER NOT NULL,
-    updated_by          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- The top is above the bottom.
-    CONSTRAINT subzone_top_above_bottom CHECK (bottom_z_m IS NULL OR top_z_m IS NULL OR top_z_m > bottom_z_m),
-    -- The parent key of a corner.
-    UNIQUE (id, outline_shape)
-) STRICT;
+-- Where the solver placed a device at one time. The key is the device and the time, and the table stores its rows in the
+-- order of that key. Every query names the device, so the table has no second index. The foreign keys to a floor and a room
+-- have no index either, because a delete of such a row is rare. That delete reads the whole table once. The replay also
+-- shows the scanner with the strongest signal at each place. It reads that from `history_rssi_report`, for as long as the
+-- engine keeps the reports.
+--
+-- How many rows the engine creates. Each one is the solver's answer to at least one new signal strength of the device, so a
+-- solve with no new signal strength creates none:
+--   - one row for each 10s, for a known device. `history_room_span` also has the changes of room between two rows. For a
+--     stationary beacon, the rows show the error of the solver. It has no span, because it is always in the room of its
+--     place.
+--   - one row for each solve, for the tag of a vacuum in an outing and in a standstill on the dock.
+--
+-- Other tables hold the other kinds of place. `house_object` has the place that a person gave a device, and no solve updates
+-- it. `vacuum_outing_track` and `vacuum_standstill` have the places that a vacuum measured.
+--
+-- The newest row of a device says at which place it was last, and its newest span with a room says in which room
+-- (`history_room_span`). The Lost and Found screen reads both, and the tracker reads the last room. The engine never deletes
+-- these two rows because of their age, so no other table needs to hold a last place or a last room.
+--
+-- A device that is away gets no new rows, so its newest row says when it left. The engine also creates no row when the
+-- solver found no floor, no room and no place. It collects new rows in memory and creates many in one transaction, as it
+-- does for `history_rssi_report`.
+CREATE TABLE history_device_location (
+    -- The device.
+    device_id                INTEGER NOT NULL REFERENCES device (id) ON DELETE RESTRICT,
+    -- The time of the solve.
+    solved_ms                INTEGER NOT NULL,
+    -- The floor of the place. When a person lines up the floor better later, the old places stay right, because they move
+    -- with it. NULL: the solver gave no floor, and the place is in the coordinates of the house.
+    floor_id                 INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
+    -- The room of this one answer, before the solver's delay for a change of room. Only `history_room_span` holds the room
+    -- that the screens showed at that time. NULL: the solver gave no room.
+    room_id                  INTEGER REFERENCES room (id) ON DELETE RESTRICT,
+    -- The x of the place on the floor. NULL in the x, the y and the z: the solver gave no place.
+    x_m                      REAL,
+    -- The y of the place on the floor.
+    y_m                      REAL,
+    -- The z of the place on the floor.
+    z_m                      REAL,
+    -- The solver's confidence in the room. NULL: the solver gave no room.
+    room_confidence_fraction REAL CONSTRAINT history_device_location_room_confidence_fraction_limit CHECK (room_confidence_fraction BETWEEN 0 AND 1),
+    -- The radius of the smallest sphere round the place that holds the device with a stated confidence. NULL: the solver
+    -- gave no place.
+    confidence_radius_m      REAL CONSTRAINT history_device_location_confidence_radius_m_limit CHECK (confidence_radius_m >= 0),
+    -- ---- how the solver found the place. The scores of a vacuum's standstills read the three columns. NULL in the three
+    -- ---- columns: the device is not the tag of a vacuum. The two columns of the offset are also NULL when no offset moved
+    -- ---- the place.
+    -- How the solver computed the room. 'nearest_points': from the calibration points whose signal strengths are the most
+    -- similar. 'place': from the place that it computed.
+    solve_method             TEXT CONSTRAINT history_device_location_solve_method_words CHECK (solve_method IN ('nearest_points', 'place')),
+    -- The x of the place before a room offset moved it (`calibration_room_offset`). An offset moves no z.
+    before_room_offset_x_m   REAL,
+    -- The y of the place before a room offset moved it.
+    before_room_offset_y_m   REAL,
+    -- The locations of a device, in the order of time.
+    PRIMARY KEY (device_id, solved_ms),
+    -- A place has all three numbers, or the solver gave none.
+    CONSTRAINT history_device_location_place_complete CHECK ((x_m IS NULL) = (y_m IS NULL) AND (x_m IS NULL) = (z_m IS NULL)),
+    -- A solve with no floor, no room and no place needs no row.
+    CONSTRAINT history_device_location_has_an_answer CHECK (floor_id IS NOT NULL OR room_id IS NOT NULL OR x_m IS NOT NULL),
+    -- An offset moves the x and the y together.
+    CONSTRAINT history_device_location_before_offset_complete CHECK ((before_room_offset_x_m IS NULL) = (before_room_offset_y_m IS NULL))
+) STRICT, WITHOUT ROWID;
 
--- One corner of a subzone's outline. A subzone has 64 corners at most.
-CREATE TABLE subzone_corner (
-    -- The key of the row.
-    id               INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The subzone.
-    subzone_id       INTEGER NOT NULL,
-    -- The shape of that subzone's outline. It is updated with the subzone.
-    outline_shape    TEXT NOT NULL DEFAULT 'polygon',
-    -- The position of the corner in the order around the outline, from 0.
-    outline_position INTEGER NOT NULL CONSTRAINT subzone_corner_outline_position_limit CHECK (outline_position BETWEEN 0 AND 63),
-    -- The x of the corner on the floor.
-    x_m              REAL NOT NULL,
-    -- The y of the corner on the floor.
-    y_m              REAL NOT NULL,
-    created_ms       INTEGER NOT NULL,
-    created_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms       INTEGER NOT NULL,
-    updated_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- It holds the shape too, and it follows a change of the shape.
-    FOREIGN KEY (subzone_id, outline_shape) REFERENCES subzone (id, outline_shape) ON DELETE CASCADE ON UPDATE CASCADE,
-    -- A circle has its center and one point.
-    CONSTRAINT subzone_corner_circle_has_two CHECK (outline_shape = 'polygon' OR outline_position <= 1)
-) STRICT;
--- The corners of a subzone, in their order. No two corners have one position.
-CREATE UNIQUE INDEX subzone_corner_by_subzone ON subzone_corner (subzone_id, outline_position);
-
--- ------------------------------------------------ the presence automations
-
--- A presence automation: an action on a Home Assistant entity that an arrival or a departure of a device starts. It is
--- PadSpan's own, and it is not in Home Assistant's list of automations. The engine runs it while no person is present. For
--- security, the row allows only some actions and some domains. An automation refuses the delete of its device, so it is
--- never deleted unnoticed.
-CREATE TABLE presence_automation (
-    -- The key of the row.
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The device that starts the automation.
-    device_id     INTEGER NOT NULL REFERENCES device (id) ON DELETE RESTRICT,
-    -- 0: a person disabled the automation.
-    enabled       INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
-    -- ---- the trigger
-    -- 'arrival': the device arrives at the house. 'departure': the device leaves the house.
-    trigger_event TEXT NOT NULL CONSTRAINT presence_automation_trigger_event_words CHECK (trigger_event IN ('arrival', 'departure')),
-    -- ---- the action
-    -- The action on the entity.
-    entity_action TEXT NOT NULL CONSTRAINT presence_automation_entity_action_words CHECK (entity_action IN ('turn_on', 'turn_off')),
-    -- The entity that the action is for.
-    entity_id     INTEGER NOT NULL,
-    -- The domain of that entity: a light, a switch, a scene or a script. No action turns a scene off. This is the security
-    -- rule.
-    entity_domain TEXT NOT NULL CONSTRAINT presence_automation_entity_domain_words CHECK (entity_domain IN ('light', 'switch', 'scene', 'script')),
-    created_ms    INTEGER NOT NULL,
-    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms    INTEGER NOT NULL,
-    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A device starts one action on an entity at each of its two events.
-    UNIQUE (device_id, trigger_event, entity_id),
-    -- Home Assistant cannot turn a scene off.
-    CONSTRAINT presence_automation_scene_turns_on_alone CHECK (entity_domain <> 'scene' OR entity_action = 'turn_on'),
-    -- It holds the domain too, so an automation switches no other type of entity.
-    FOREIGN KEY (entity_id, entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT
-) STRICT;
-
--- ====================================================================== 13. The guests
-
--- One stay of one guest in the house, with one guest tag. Queries of its rows in `guest_stay_room` and
--- `guest_stay_notification` give the summary of the stay, while it runs and after its end.
-CREATE TABLE guest_stay (
-    -- The key of the row.
-    id                              INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The guest tag's device. NULL: the stay ended, and the device was deleted.
-    device_id                       INTEGER REFERENCES device (id) ON DELETE SET NULL,
-    -- The name of the guest.
-    name                            TEXT NOT NULL CONSTRAINT guest_stay_name_limit CHECK (length(name) >= 1),
-    -- 1: the guest counts as someone at home, as a house-sitter does for the vacation mode.
-    counts_as_home                  INTEGER NOT NULL DEFAULT 0 CHECK (counts_as_home IN (0, 1)),
-    -- ---- the span
-    -- The time of the stay's start.
-    start_ms                        INTEGER NOT NULL,
-    -- The time at which the stay is planned to end. NULL: the stay has no planned end.
-    planned_end_ms                  INTEGER,
-    -- The time of the stay's end. NULL: the stay runs.
-    end_ms                          INTEGER,
-    -- Why the stay ended. 'user': a person ended it. 'planned_end': the engine ended it at its planned end. 'not_heard': the
-    -- engine did not hear the guest's tag for 7 days, and ended the stay. NULL: the stay runs.
-    end_reason                      TEXT CONSTRAINT guest_stay_end_reason_words CHECK (end_reason IN ('user', 'planned_end', 'not_heard')),
-    -- ---- the notifications of the stay. While the stay runs, the engine does not use the tag's `device_notification_rule`.
-    -- ---- The engine always sends a notification when the guest enters a room that is off limits, and at the end of the
-    -- ---- stay.
-    -- 1: the engine sends a notification when the guest arrives.
-    notifies_on_arrival             INTEGER NOT NULL DEFAULT 1 CHECK (notifies_on_arrival IN (0, 1)),
-    -- 1: the engine sends a notification when the guest leaves.
-    notifies_on_departure           INTEGER NOT NULL DEFAULT 1 CHECK (notifies_on_departure IN (0, 1)),
-    -- The start of the hours with no notification, as minutes after midnight in local time. The span can pass
-    -- midnight. NULL in both columns: no quiet hours.
-    quiet_hours_start_minute_of_day INTEGER CONSTRAINT guest_stay_quiet_hours_start_minute_of_day_limit CHECK (quiet_hours_start_minute_of_day BETWEEN 0 AND 1439),
-    -- The end of the hours with no notification, as minutes after midnight in local time.
-    quiet_hours_end_minute_of_day   INTEGER CONSTRAINT guest_stay_quiet_hours_end_minute_of_day_limit CHECK (quiet_hours_end_minute_of_day BETWEEN 0 AND 1439),
-    -- 1 while the stay runs, and NULL after it. SQLite computes it. Through it, only a guest tag has a stay that runs, and
-    -- a person ends the stay before the engine clears the mark.
-    needs_guest_tag                 INTEGER GENERATED ALWAYS AS (CASE WHEN end_ms IS NULL THEN 1 END) STORED,
-    created_ms                      INTEGER NOT NULL,
-    created_by                      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms                      INTEGER NOT NULL,
-    updated_by                      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- It holds the mark too, so only a guest tag has a stay that runs.
-    FOREIGN KEY (device_id, needs_guest_tag) REFERENCES device (id, guest_tag) ON DELETE RESTRICT,
-    -- A stay runs with its guest tag. Only an ended one can lose the device.
-    CONSTRAINT guest_stay_running_has_device CHECK (end_ms IS NOT NULL OR device_id IS NOT NULL),
-    -- A stay that ended says why, and a running one has no reason.
-    CONSTRAINT guest_stay_end_has_reason CHECK ((end_ms IS NULL) = (end_reason IS NULL)),
-    -- No stay ends before its start.
-    CONSTRAINT guest_stay_ends_after_its_start CHECK (end_ms IS NULL OR end_ms >= start_ms),
-    -- A person plans an end after the start.
-    CONSTRAINT guest_stay_plan_ends_after_its_start CHECK (planned_end_ms IS NULL OR planned_end_ms > start_ms),
-    -- Quiet hours have a start and an end.
-    CONSTRAINT guest_stay_quiet_hours_complete
-        CHECK ((quiet_hours_start_minute_of_day IS NULL) = (quiet_hours_end_minute_of_day IS NULL))
-) STRICT;
--- The stays of a guest tag.
-CREATE INDEX guest_stay_by_device ON guest_stay (device_id, start_ms) WHERE device_id IS NOT NULL;
--- A guest tag has one running stay at most.
-CREATE UNIQUE INDEX guest_stay_running ON guest_stay (device_id) WHERE end_ms IS NULL;
--- The retention deletes each stay that ended before its limit.
-CREATE INDEX guest_stay_by_end ON guest_stay (end_ms) WHERE end_ms IS NOT NULL;
-
--- One period in which the guest was in one room. Queries of these rows give the whole summary of the stay: the arrivals, the
--- departures, each absence, and the time in each room. The engine creates a row at the same time as the row in
--- `history_room_span` for the tag. Because the stay has its own rows, the summary does not change when the engine deletes
--- old history, or when a person deletes or merges the device.
-CREATE TABLE guest_stay_room (
-    -- The key of the row.
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The stay.
-    guest_stay_id INTEGER NOT NULL REFERENCES guest_stay (id) ON DELETE CASCADE,
-    -- The room. NULL: the guest was in the house, and the solver gave no room.
-    room_id       INTEGER REFERENCES room (id) ON DELETE RESTRICT,
-    -- The time from which the guest was there.
-    start_ms      INTEGER NOT NULL,
-    -- The last time at which the engine knew the guest there, as in `history_room_span`.
-    end_ms        INTEGER NOT NULL,
-    -- Why the row starts, with the words of `history_room_span`. 'end_known_alone': the pre-engine version stored only the
-    -- time of the notification for a room that is off limits. The row is then the half minute before that time. The
-    -- summary shows the row and does not add its time, because `guest_stay_earlier_total_room` has that time already.
-    start_reason  TEXT NOT NULL CONSTRAINT guest_stay_room_start_reason_words CHECK (start_reason IN ('arrival', 'room_change', 'engine_start', 'end_known_alone')),
-    created_ms    INTEGER NOT NULL,
-    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms    INTEGER NOT NULL,
-    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+-- A period in which a device was in one room of the house, after the solver's delay for a change of room. The previous span
+-- of the device gives the room before a change. When a span starts with an arrival, the device was away since the end of the
+-- span before it.
+--
+-- This table answers every question about where a device was and for how long: the log of the changes, the time in each
+-- room, the arrivals, the departures and the last room. A guest's stay has its own rows (`guest_stay_room`).
+--
+-- The engine learns two things from the history, and keeps them only in memory:
+--   - how strongly each scanner hears a device in each room compared with the other scanners, and how much weaker it hears
+--     a device on another floor. At its start, the engine reads the reports of one day, and of more days for a room with few
+--     samples. Later it adds each new report.
+--   - the usual moves between the rooms, from a query of this table. A move counts when the device was in both rooms for 2
+--     minutes. With each day, an old move counts a tenth less. When a short span is between two spans of the same room, the
+--     solver mixed up the two rooms. In a home without outlines, the usual moves also say which rooms are next to each
+--     other.
+-- Both use only the rows after the time in the setting 'learning_start_ms'.
+--
+-- A device has only one span at a time. But a kept device and the device that was merged into it can both have a span for
+-- the same time. A reader then uses the span of the kept device, and the other span only when the kept device has none.
+CREATE TABLE history_room_span (
+    -- The device.
+    device_id    INTEGER NOT NULL REFERENCES device (id) ON DELETE RESTRICT,
+    -- The time from which the device was in the room.
+    start_ms     INTEGER NOT NULL,
+    -- The last time at which the engine knew the device there. The live state in memory knows it at each moment, and the
+    -- engine updates the column at a slow rate and at the end of the span.
+    end_ms       INTEGER NOT NULL,
+    -- The room. NULL: the device was in the house, and the solver gave no room.
+    room_id      INTEGER REFERENCES room (id) ON DELETE RESTRICT,
+    -- Why the span starts. 'arrival': the device arrived at the house. 'room_change': it came from the room of the previous
+    -- span. 'engine_start': the engine did not run for some time, and the device was in the house before and after that. The
+    -- time between the two spans is not a departure, and it does not count for any room. The upgrade uses this word for the
+    -- last room of a device when the old file does not say when the device arrived.
+    start_reason TEXT NOT NULL CONSTRAINT history_room_span_start_reason_words CHECK (start_reason IN ('arrival', 'room_change', 'engine_start')),
+    created_ms   INTEGER NOT NULL,
+    created_by   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms   INTEGER NOT NULL,
+    updated_by   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The spans of a device, in the order of time.
+    PRIMARY KEY (device_id, start_ms),
     -- No span ends before its start.
-    CONSTRAINT guest_stay_room_ends_after_its_start CHECK (end_ms >= start_ms)
-) STRICT;
--- The times of a stay, in their order.
-CREATE INDEX guest_stay_room_by_stay ON guest_stay_room (guest_stay_id, start_ms);
+    CONSTRAINT history_room_span_ends_after_its_start CHECK (end_ms >= start_ms)
+) STRICT, WITHOUT ROWID;
+-- The spans of each device in a time: the log of the changes, and the retention.
+CREATE INDEX history_room_span_by_end ON history_room_span (end_ms);
 
--- The totals of a stay from the pre-engine version. That version only counted the visits and the minutes, and it stored no
--- start and no end, so they cannot be rows of `guest_stay_room`. The summary adds them to those rows. A new stay never gets
--- a row here. So a later version of the schema drops this table and the next one, after the last such stay is deleted.
-CREATE TABLE guest_stay_earlier_total (
-    -- The stay.
-    guest_stay_id      INTEGER PRIMARY KEY REFERENCES guest_stay (id) ON DELETE CASCADE,
-    -- The time at which the guest was first in the house. NULL: nobody saw the guest in the counted time.
-    first_arrival_ms   INTEGER,
-    -- The time at which the guest last left the house. NULL: the guest did not leave in the counted time.
-    last_departure_ms  INTEGER,
-    -- How many times the guest returned.
-    return_count       INTEGER NOT NULL CONSTRAINT guest_stay_earlier_total_return_count_limit CHECK (return_count >= 0),
-    -- How many times the guest left.
-    departure_count    INTEGER NOT NULL CONSTRAINT guest_stay_earlier_total_departure_count_limit CHECK (departure_count >= 0),
-    -- How many notifications of the stay were sent that have no row in `guest_stay_notification`. The report adds them to
-    -- those rows.
-    notification_count INTEGER NOT NULL CONSTRAINT guest_stay_earlier_total_notification_count_limit CHECK (notification_count >= 0),
-    created_ms         INTEGER NOT NULL,
-    created_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms         INTEGER NOT NULL,
-    updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
-) STRICT;
+-- A span of time in which the house heard one address, by whichever scanner. A new span starts when no scanner heard the
+-- address for more than 300s. The scanners of a span are its rows of `history_heard_span_scanner`. The search for the
+-- addresses that were present in a time reads both. The engine creates the rows only while the setting
+-- 'history_heard_span_enabled' is 1. The recording started at `updated_ms` of that setting's row, or at the start of the
+-- oldest span when that is earlier. A search that goes back before that time says so.
+CREATE TABLE history_heard_span (
+    -- The address. Its span refuses the delete of the address.
+    identifier_address_id INTEGER NOT NULL REFERENCES identifier_address (id) ON DELETE RESTRICT,
+    -- The time of the first advertisement in the span.
+    start_ms              INTEGER NOT NULL,
+    -- The time of the last advertisement in the span.
+    end_ms                INTEGER NOT NULL,
+    -- The strongest signal in the span, at whichever scanner. NULL: no advertisement in the span had a signal strength.
+    strongest_rssi_dbm    REAL CONSTRAINT history_heard_span_strongest_rssi_dbm_limit CHECK (strongest_rssi_dbm > -127 AND strongest_rssi_dbm <= 20 AND strongest_rssi_dbm <> 0),
+    created_ms            INTEGER NOT NULL,
+    created_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms            INTEGER NOT NULL,
+    updated_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- The spans of an address, in the order of time.
+    PRIMARY KEY (identifier_address_id, start_ms),
+    -- No span ends before its start.
+    CONSTRAINT history_heard_span_ends_after_its_start CHECK (end_ms >= start_ms)
+) STRICT, WITHOUT ROWID;
+-- The retention deletes each span that ended before its limit, and a search reads each span that ended after a start time.
+-- Both read the spans by their end.
+CREATE INDEX history_heard_span_by_end ON history_heard_span (end_ms);
 
--- The time in one room that was counted for such a stay.
-CREATE TABLE guest_stay_earlier_total_room (
-    -- The stay.
-    guest_stay_id INTEGER NOT NULL REFERENCES guest_stay_earlier_total (guest_stay_id) ON DELETE CASCADE,
-    -- The room. The engine creates a retired room for one that the house no longer has, so the report still gives its name.
-    room_id       INTEGER NOT NULL REFERENCES room (id) ON DELETE RESTRICT,
-    -- The time that the guest spent there, as one sum.
-    duration_ms   INTEGER NOT NULL CONSTRAINT guest_stay_earlier_total_room_duration_ms_limit CHECK (duration_ms > 0),
-    created_ms    INTEGER NOT NULL,
-    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms    INTEGER NOT NULL,
-    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A stay has one total for each room.
-    PRIMARY KEY (guest_stay_id, room_id)
+-- A scanner that heard the address in a span. The search shows the scanners of each address that it finds.
+CREATE TABLE history_heard_span_scanner (
+    -- The address of the span.
+    identifier_address_id INTEGER NOT NULL,
+    -- The start of the span.
+    start_ms              INTEGER NOT NULL,
+    -- The scanner.
+    scanner_id            INTEGER NOT NULL REFERENCES scanner (id) ON DELETE RESTRICT,
+    created_ms            INTEGER NOT NULL,
+    created_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms            INTEGER NOT NULL,
+    updated_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A span lists each scanner only once.
+    PRIMARY KEY (identifier_address_id, start_ms, scanner_id),
+    -- The row is a part of its span.
+    FOREIGN KEY (identifier_address_id, start_ms) REFERENCES history_heard_span (identifier_address_id, start_ms) ON DELETE CASCADE
 ) STRICT, WITHOUT ROWID;
 
--- A room that is off limits for the guest of a stay now. A person can change the list while the stay runs. What the guest
--- did is not stored here. It is a notification of the type 'off_limits_room', and the engine keeps that notification when a
--- person deletes the room from the list.
-CREATE TABLE guest_stay_off_limits_room (
-    -- The stay.
-    guest_stay_id INTEGER NOT NULL REFERENCES guest_stay (id) ON DELETE CASCADE,
-    -- The room.
-    room_id       INTEGER NOT NULL REFERENCES room (id) ON DELETE RESTRICT,
-    created_ms    INTEGER NOT NULL,
-    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms    INTEGER NOT NULL,
-    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A stay lists each room only once.
-    PRIMARY KEY (guest_stay_id, room_id)
-) STRICT, WITHOUT ROWID;
-
--- A recipient of the notifications of a stay. A stay with no row here sends them to each recipient with the mark
--- `receives_by_default`. For a new stay, the screen proposes the recipients of the newest one. For the first stay, it also
--- proposes the recipient that shows the notifications in Home Assistant itself.
-CREATE TABLE guest_stay_recipient (
-    -- The stay.
-    guest_stay_id             INTEGER NOT NULL REFERENCES guest_stay (id) ON DELETE CASCADE,
-    -- The recipient. When a person deletes a recipient, the engine first deletes its rows of the stays that ended.
-    notification_recipient_id INTEGER NOT NULL REFERENCES notification_recipient (id) ON DELETE RESTRICT,
-    created_ms                INTEGER NOT NULL,
-    created_by                INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms                INTEGER NOT NULL,
-    updated_by                INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A stay has each recipient only once.
-    PRIMARY KEY (guest_stay_id, notification_recipient_id)
-) STRICT, WITHOUT ROWID;
--- The stays that send to a recipient, for its delete.
-CREATE INDEX guest_stay_recipient_by_recipient ON guest_stay_recipient (notification_recipient_id);
-
--- A notification about one period of the guest in a room, which the engine asked the bridge to send. The engine creates the
--- row when it asks. The notification that the engine ended a stay by itself has no row here, because `guest_stay` holds the
--- end and its reason.
-CREATE TABLE guest_stay_notification (
-    -- The time in a room that gave the notification. For a departure, the last one before it.
-    guest_stay_room_id INTEGER NOT NULL REFERENCES guest_stay_room (id) ON DELETE CASCADE,
-    -- 'arrival': the guest arrived at the house. 'departure': the guest left the house, and the stay runs on.
-    -- 'off_limits_room': the guest was in a room that is off limits for 30s.
-    notification_type  TEXT NOT NULL CONSTRAINT guest_stay_notification_notification_type_words CHECK (notification_type IN ('arrival', 'departure', 'off_limits_room')),
-    created_ms         INTEGER NOT NULL,
-    created_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms         INTEGER NOT NULL,
-    updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- One period in a room gives only one notification of each type.
-    PRIMARY KEY (guest_stay_room_id, notification_type)
-) STRICT, WITHOUT ROWID;
-
--- ====================================================================== 14. The viewer
+-- ====================================================================== 13. The viewer
 -- The viewer has one model of the house, and it is the part `The house` of this script: the floors, the rooms, the floor
 -- components and the objects. The solver and the rules read the places from the same rows. The tables here hold what the
 -- director follows, and the saved views and styles.
@@ -4427,7 +4505,7 @@ CREATE TABLE viewer_style_layer (
     PRIMARY KEY (viewer_style_id, layer)
 ) STRICT, WITHOUT ROWID;
 
--- ================================================= 15. The settings, and what the client keeps for the house
+-- ====================================================================== 14. The settings and the client
 
 -- A setting with one value: a number, a text or a mark. It is a choice of a person for the whole house. What the engine
 -- learns or computes is not a setting, and the part that it belongs to has a table for it.
@@ -4503,7 +4581,8 @@ CREATE TABLE client_locate_device (
     FOREIGN KEY (used_by, author_type) REFERENCES author (id, author_type) ON DELETE RESTRICT
 ) STRICT;
 
--- ====================================================================== 16. The vacuums
+-- ====================================================================== 15. The vacuums
+
 --
 -- A vacuum knows its place on its own map, and a tag on the vacuum sends a Bluetooth signal. So each standstill gives a
 -- known place with a measured signal. The Beacon program compares that place with the solver's answer for the tag.
@@ -4867,9 +4946,9 @@ CREATE TABLE vacuum_preset_room (
 -- of the calibration, or to give it another influence.
 --
 -- The tag's signal in the outing is the rows of the tag's address in `history_rssi_report` inside the span, and the solver's
--- answers in the outing are the rows of `history_device_location` of that address's device. The head of part 10 says how
--- long the engine keeps them. When a person deletes the tag's device, the engine deletes the solver's answers too, and the
--- standstills then count in no score, as they do after their 24 months.
+-- answers in the outing are the rows of `history_device_location` of that address's device. The head of the part `The
+-- history` says how long the engine keeps them. When a person deletes the tag's device, the engine deletes the solver's
+-- answers too, and the standstills then count in no score, as they do after their 24 months.
 --
 -- The engine keeps an outing and a standstill for good, because a calibration point references them, and the count of a
 -- vacuum's standstills and of a cell's standstills is a query of them.
@@ -5223,7 +5302,7 @@ CREATE TABLE vacuum_wifi_signal_strength (
     CONSTRAINT vacuum_wifi_signal_strength_has_one_place CHECK ((vacuum_standstill_id IS NULL) = (map_x_m IS NOT NULL))
 ) STRICT, WITHOUT ROWID;
 
--- ------------------------------------------------------- what the engine knows of a floor by the vacuums
+-- ------------------------------------------------------- the spots that the engine keeps for the scores
 
 -- A cell of 0.5m of a vacuum's map that the Beacon program keeps for the scores: a standstill there never becomes a
 -- calibration point. The spot is on the map, because a new line-up must never move a measured place into a spot or out of
@@ -5245,78 +5324,7 @@ CREATE TABLE vacuum_survey_spot (
     PRIMARY KEY (vacuum_map_id, half_meter_cell_x_index, half_meter_cell_y_index)
 ) STRICT, WITHOUT ROWID;
 
--- ------------------------------------------------------- the room offsets
-
--- One computation of the room offsets. A room offset is how far the solver's answers in a room are from the vacuum's own
--- places there on average, and the solver moves each later answer in that room by that much. A batch holds the offset of
--- each room, from each standstill that counted at that time.
---
--- The batch in use is the newest one that is not retired. When a person goes back to the batch before it, the engine
--- retires the batch in use. When a person discards the room offsets, the engine retires every batch, and it sets the
--- setting 'room_offset_start_ms', so that no later batch uses an earlier standstill. The engine keeps the newest 20
--- batches.
---
--- The solver applies the batch in use only while a setting of the house says that the room offsets are on. It applies
--- no offset in a room where the later answers were worse with the batches. The engine computes those rooms from the
--- standstills and the batches, at its start and after each clean.
-CREATE TABLE vacuum_room_offset_batch (
-    -- The key of the row. It is also the version of the batch, because a new batch always has a higher id, even after a
-    -- delete.
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The time of the batch's newest standstill. Each later standstill judges the batch.
-    newest_standstill_ms INTEGER NOT NULL,
-    -- The hash of the ids of the standstills that the batch was computed from, and of the placements of their maps. Where
-    -- both are equal, the engine creates no new batch. The batch references none of them: its rows in `vacuum_room_offset`
-    -- are the result, and no query asks for its standstills.
-    standstills_sha256   TEXT NOT NULL CONSTRAINT vacuum_room_offset_batch_standstills_sha256_form CHECK (length(standstills_sha256) = 64 AND standstills_sha256 NOT GLOB '*[^0-9a-f]*'),
-    -- The time at which the engine retired the batch, because a person went back to an earlier batch or discarded the room
-    -- offsets. NULL: it is not retired.
-    retired_ms           INTEGER,
-    created_ms           INTEGER NOT NULL,
-    created_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
-) STRICT;
-
--- The offset of one room in one batch, or why the room has none.
-CREATE TABLE vacuum_room_offset (
-    -- The batch.
-    vacuum_room_offset_batch_id INTEGER NOT NULL REFERENCES vacuum_room_offset_batch (id) ON DELETE CASCADE,
-    -- The room.
-    room_id                     INTEGER NOT NULL REFERENCES room (id) ON DELETE CASCADE,
-    -- 'waiting': too few standstills, cells or cleans. 'disagree': the cells disagree. 'close': the answer is
-    -- close already. 'ready': the solver moves each answer in the room by the two offset columns.
-    offset_state                TEXT NOT NULL CONSTRAINT vacuum_room_offset_offset_state_words CHECK (offset_state IN ('waiting', 'disagree', 'close', 'ready')),
-    -- The x of the offset that the solver adds to each answer in the room, in the coordinates of the room's floor. An offset
-    -- has no z, because a vacuum never measures at two heights. NULL: the state is not 'ready'.
-    offset_x_m                  REAL,
-    -- The y of that offset.
-    offset_y_m                  REAL,
-    -- 1: the standstills gave a longer offset, and the engine shortened it to the longest one that it allows. The card says
-    -- so.
-    offset_limited              INTEGER NOT NULL DEFAULT 0 CHECK (offset_limited IN (0, 1)),
-    -- The median distance between the solver's answer and the vacuum's place in the room.
-    median_error_m              REAL NOT NULL CONSTRAINT vacuum_room_offset_median_error_m_limit CHECK (median_error_m >= 0),
-    -- The count of standstills in the room that the offset was computed from.
-    standstill_count            INTEGER NOT NULL CONSTRAINT vacuum_room_offset_standstill_count_limit CHECK (standstill_count >= 1),
-    -- The count of cells in the room that have such a standstill.
-    cell_count                  INTEGER NOT NULL CONSTRAINT vacuum_room_offset_cell_count_limit CHECK (cell_count >= 1),
-    -- The count of cleans that gave such a standstill.
-    clean_count                 INTEGER NOT NULL CONSTRAINT vacuum_room_offset_clean_count_limit CHECK (clean_count >= 1),
-    created_ms                  INTEGER NOT NULL,
-    created_by                  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms                  INTEGER NOT NULL,
-    updated_by                  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A batch has one result for each room.
-    PRIMARY KEY (vacuum_room_offset_batch_id, room_id),
-    -- The solver adds an offset that is ready, and no other one has numbers.
-    CONSTRAINT vacuum_room_offset_offset_and_state
-        CHECK ((offset_state = 'ready') = (offset_x_m IS NOT NULL) AND (offset_x_m IS NULL) = (offset_y_m IS NULL)),
-    -- Only an offset that the solver adds can be a shortened one.
-    CONSTRAINT vacuum_room_offset_limited_needs_offset CHECK (offset_limited = 0 OR offset_state = 'ready')
-) STRICT, WITHOUT ROWID;
-
--- ====================================================================== 17. The upgrade from the pre-engine version
+-- ====================================================================== 16. The upgrade from the pre-engine version
 -- The pre-engine version of PadSpan HA kept its data in Home Assistant's store files. When a home installs this version over
 -- it, the upgrade reads those files once and creates the rows of this database. The tables of this part are only for that
 -- upgrade, and a later version of the schema drops them.

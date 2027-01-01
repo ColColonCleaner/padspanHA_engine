@@ -286,7 +286,7 @@ The bridge holds the key and asks the developer's server once each day. The engi
 
 ## 9.11 What the bridge stores
 
-What a person set up is in the database of the engine ([4.4.3 Home Assistant's entities](./04_DATABASE.md#4.4.3%20Home%20Assistant's%20entities)). The bridge keeps three kinds of data in its own stores: secrets, counts of its own work, and the state of actions that are not finished. The bridge runs these actions, and they must continue while the engine restarts.
+What a person set up is in the database of the engine ([4.4.7 The Home Assistant entities](./04_DATABASE.md#4.4.7%20The%20Home%20Assistant%20entities)). The bridge keeps three kinds of data in its own stores: secrets, counts of its own work, and the state of actions that are not finished. The bridge runs these actions, and they must continue while the engine restarts.
 
 | What | Why it must outlive a restart | In a backup of PadSpan |
 |---|---|---|

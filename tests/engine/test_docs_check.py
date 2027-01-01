@@ -107,6 +107,21 @@ def test_a_hard_phrase_in_a_comment_of_the_script_is_a_finding(found, tmp_path) 
     assert found(**{"01_HOUSE": ONE}) == ["schema.sql:1: write `is not a` and not `is no area`"]
 
 
+def test_the_sections_of_the_tables_are_the_parts_of_the_script(found, tmp_path) -> None:
+    script = tmp_path / check.SCHEMA
+    script.parent.mkdir(parents=True)
+    script.write_text("-- ===== 1. The house\nCREATE TABLE room (id INTEGER PRIMARY KEY);\nCREATE TABLE floor (id INTEGER PRIMARY KEY);\n"
+                      "-- ===== 2. The garden\nCREATE TABLE shed (id INTEGER PRIMARY KEY);\n", encoding="utf-8")
+    page = "# 1. The data\n\n## 1.1 The tables\n\n### 1.1.1 The house\n\n| What | Tables |\n|---|---|\n| All | {} |\n\n### 1.1.2 {}\n\n| What | Tables |\n|---|---|\n| All | {} |\n\n## 1.2 The rest\n"
+    (tmp_path / "docs").mkdir()
+    cases = {("`room`, `floor`", "The garden", "`shed`"): [],
+             ("`room`", "The garden", "`floor`, `shed`"): ["docs/01_DATA.md:5: floor is in the part `The house` of the script", "docs/01_DATA.md:11: floor is not in the part `The garden` of the script"],
+             ("`room`, `floor`", "The yard", "`shed`"): ["docs/01_DATA.md:3: the sections are not the parts of the script: The house, The garden", "docs/01_DATA.md:11: shed is not in the part `The yard` of the script"]}
+    for values, wanted in cases.items():
+        (tmp_path / "docs" / "01_DATA.md").write_text(page.format(*values), encoding="utf-8")
+        assert check.findings(tmp_path) == wanted
+
+
 def test_the_plain_sense_of_the_same_words_is_no_finding(found) -> None:
     text = "Two rooms are in use at one time. There is no area. It is no longer here. They tell each other. The screens look the same."
     assert found(**{"01_HOUSE": ONE + f"\n{text}\n"}) == []

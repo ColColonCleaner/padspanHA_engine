@@ -58,7 +58,7 @@ Speed is not enough of a reason for a list in one column, a stored total, a shor
 ### 5.2.4 Foreign keys
 
 - **Each foreign key says what it does at a delete.** **`CASCADE`** is for a part of a thing that only a person deletes, and for a result that the engine computes again. **`SET NULL`** is for a row that is still true without the reference. **`RESTRICT`** is for every other row, so the engine's code decides what it deletes ([4.5.4 What a delete also deletes](./04_DATABASE.md#4.5.4%20What%20a%20delete%20also%20deletes)).
-- **`SET NULL` can change what a history row says,** such as from `in a deleted room` to `in no room`. So each foreign key from the history to a room, a floor or a scanner is `RESTRICT`, and the engine retires such a row ([4.4.1 The house](./04_DATABASE.md#4.4.1%20The%20house)).
+- **`SET NULL` can change what a history row says,** such as from `in a deleted room` to `in no room`. So each foreign key from the history to a room, a floor or a scanner is `RESTRICT`, and the engine retires such a row ([4.4.2 The house](./04_DATABASE.md#4.4.2%20The%20house)).
 - **A foreign key with several columns needs a rule that either all its columns are NULL or no column is NULL.** SQLite skips the test when one of them is NULL ([the page on foreign keys](https://www.sqlite.org/foreignkeys.html)).
 - **The columns of a foreign key have an index when a delete would search a large table.** A small table has none. When most rows hold NULL, the index is a partial one.
 

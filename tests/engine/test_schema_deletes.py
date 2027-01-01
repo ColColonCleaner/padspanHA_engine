@@ -19,7 +19,7 @@ from schema_db import new_database
 DELETED = {
     "configuration_act": "configuration_change.configuration_act_id",
     "configuration_change": "configuration_change_value.configuration_change_id",
-    "room": "accuracy_finding_answer.other_room_id accuracy_finding_answer.room_id room_corner.room_id+outline_shape vacuum_room_offset.room_id",
+    "room": "accuracy_finding_answer.other_room_id accuracy_finding_answer.room_id calibration_room_offset.room_id room_corner.room_id+outline_shape",
     "floor": "accuracy_finding_answer.floor_id",
     "floorplan": (
         "floorplan_ai_question.floorplan_id floorplan_ai_question.other_floorplan_id floorplan_ai_read.floorplan_id "
@@ -69,7 +69,7 @@ DELETED = {
     "vacuum_map": "vacuum_map_read.vacuum_map_id",
     "vacuum_preset": "vacuum_preset_room.vacuum_preset_id+vacuum_id",
     "vacuum_outing": "accuracy_calibration_score.vacuum_outing_id+outing_type vacuum_outing_track.vacuum_outing_id",
-    "vacuum_room_offset_batch": "vacuum_room_offset.vacuum_room_offset_batch_id",
+    "calibration_room_offset_batch": "calibration_room_offset.calibration_room_offset_batch_id",
     "upgrade_store_file": "upgrade_note.store_file_name",
 }
 
