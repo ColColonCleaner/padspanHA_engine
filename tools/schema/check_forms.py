@@ -25,6 +25,9 @@ forms are:
     a comment names only a table, a column or a word that exists, and it fits in 125 characters
     one meaning for an ending: `_by` is a foreign key to `author`, `_number` counts from 1, and a hash ends in `_sha256`
     a column that SQLite computes only where a key, an index or a check needs it
+    the name of the table at the start of each name of a rule, an index and a trigger
+    `id` as the first column, and `retired_ms` right before the four columns of who and when
+    American spelling in each name, each word of a list and each comment
     one verb for one operation on a row, from the list in the script's head. Neither a comment nor a name has one of the
     words that the list replaces
     the four columns of who and when in each table, except in the tables that the script's head names. The head holds the
@@ -42,6 +45,9 @@ COMMENT_WIDTH = 125
 # The words that the verbs in the script's head replace: create, delete, reference and drop.
 OLD_WORDS = "made|gone|links?|linked|removes|removed|(?<!to )remove"      # "to remove" is in the list, where it explains two verbs
 SHORT_WORDS = "config|digest|hash"       # a shortened word, and two other words for a hash
+BRITISH = re.compile(r"(?<![a-z])(?:[a-z]*(?:colour|favour|behaviour|neighbour|honour)[a-z]*|(?:centi|milli|kilo)?metres?|centres?|centred|grey|licences?|judgement|"
+                     r"catalogues?|analys(?:e|ed|es)|(?:recogn|organ|real|normal|optim|minim|maxim|summar|synchron|initial|visual|categor)is(?:e|ed|es|ing|ation)|"
+                     r"travell(?:ed|er|ing)|cancell(?:ed|ing)|labell(?:ed|ing)|modell(?:ed|ing)|programmes?|learnt)(?![a-z])", re.I)
 # What the rule of a column with one of these endings holds.
 RULED_ENDINGS = {"_count": "CHECK", "_fraction": "BETWEEN 0", "_color": "GLOB '#"}
 # Who created a row and when, and who updated it last.
@@ -136,6 +142,12 @@ def _column_findings(db: sqlite3.Connection, table: str, above: str, body: str, 
             found.append(f"a type with no rule: {table}.{name}")
     if "NULL in a column:" not in above:
         found += [f"no meaning for NULL: {table}.{name}" for name in silent if not together.get(name, set()) & says_null]
+    names = [name for name in info if name not in WHO_AND_WHEN]
+    if "id" in names and names[0] != "id":
+        found.append(f"a column before the id: {table}.{names[0]}")
+    if "retired_ms" in names and names[-1] != "retired_ms":
+        found.append(f"a column after retired_ms: {table}.{names[-1]}")
+    found += [f"a name that does not start with its table: {rule}" for rule in re.findall(r"CONSTRAINT (\w+)", body) if not rule.startswith(f"{table}_")]
     if re.search(r"^    id +INTEGER PRIMARY KEY,", body, re.M):
         found.append(f"an id with no AUTOINCREMENT: {table}")
     return found
@@ -156,6 +168,9 @@ def findings(text: str) -> list[str]:
     found += [f"a table that the tool cannot read: {name}" for name, _sql in tables if name not in comments]
     found += _who_and_when_findings(db, text, [name for name, _sql in tables])
     found += [f"no comment: {name}" for above, name in re.findall(r"^(.*)\nCREATE (?:UNIQUE )?(?:INDEX|TRIGGER) (\w+)", text, re.M) if not above.startswith("--")]
+    found += [f"a name that does not start with its table: {name}"
+              for name, table in db.execute("SELECT name, tbl_name FROM sqlite_master WHERE type IN ('index', 'trigger') AND sql IS NOT NULL")
+              if not name.startswith(f"{table}_")]
     known = {row[0] for row in db.execute("SELECT name FROM sqlite_master")}
     for name, sql in tables:
         columns = db.execute(f"PRAGMA table_xinfo({name})").fetchall()
@@ -166,6 +181,7 @@ def findings(text: str) -> list[str]:
     found += [f"an old word in a name: {name}" for name in known if re.search(rf"(^|_)({OLD_WORDS})(_|$)", name)]
     found += [f"a word that the names do not use: {name}" for name in known if re.search(rf"(^|_)({SHORT_WORDS})(_|$)", name)]
     for number, line in enumerate(text.split("\n"), 1):
+        found += [f"a British spelling: line {number}: {word}" for word in BRITISH.findall(line)]
         if not line.strip().startswith("--"):
             continue
         for word in re.findall(r"`([a-z][a-z0-9]*(?:_[a-z0-9]+)+)`", line):

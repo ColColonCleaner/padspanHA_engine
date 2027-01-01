@@ -24,7 +24,7 @@ HOUSE = """
     INSERT INTO entity (id, home_assistant_entity_id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m)
         VALUES (1, 'light.strip', NULL, NULL, NULL, NULL), (2, 'light.desk', NULL, NULL, NULL, NULL), (3, 'binary_sensor.door', NULL, NULL, NULL, NULL),
             (4, 'sensor.shelf', 1, 1, 1, 2.0), (5, 'sensor.desk', 1, 2, 2, 0.8);
-    INSERT INTO furniture_piece (id, placed_floor_id, creation_method, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 'build', 1, 1, 0), (2, 1, 'build', 5, 5, 0);
+    INSERT INTO furniture_piece (id, placed_floor_id, creation_method, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 'editor', 1, 1, 0), (2, 1, 'editor', 5, 5, 0);
     INSERT INTO entity_light_strip (entity_id, floor_id, shine_direction) VALUES (1, 1, 'down');
     INSERT INTO entity_light_strip (entity_id, floor_id, shine_direction, furniture_piece_id) VALUES (2, 1, 'down', 1);
     INSERT INTO entity_light_strip_point (entity_id, line_position, x_m, y_m, z_m) VALUES (1, 0, 0, 0, 1), (1, 1, 1, 0, 1), (2, 0, 0, 0, 1), (2, 1, 1, 0, 1);
@@ -254,7 +254,7 @@ def test_a_suggestion_outlives_the_stairs_that_it_became(proposed) -> None:
 def identified(db):
     """Device 1 has each kind of identifier, and rows of other parts reference it."""
     db.executescript("""
-        INSERT INTO identifier_address (id, address, device_id, device_proof, device_proven_ms, first_heard_ms, last_heard_ms) VALUES (1, '5A:5A:5A:00:00:01', 1, 'first', 1, 1, 1);
+        INSERT INTO identifier_address (id, address, device_id, device_proof, device_proven_ms, first_heard_ms, last_heard_ms) VALUES (1, '5A:5A:5A:00:00:01', 1, 'first_address', 1, 1, 1);
         INSERT INTO identifier_address (id, address, first_heard_ms, last_heard_ms) VALUES (2, '5A:5A:5A:00:00:02', 1, 1), (3, '5A:5A:5A:00:00:03', 1, 1);
         INSERT INTO identifier_address_guess (identifier_address_id, device_id, guess_rule, confirmed_by_person, tag_near_owner) VALUES (2, 1, 'findmy', 0, 1), (3, 2, 'address_rotation', 1, NULL);
         INSERT INTO identifier_ibeacon (id, uuid, major, minor) VALUES (1, '00000000-0000-0000-0000-000000000000', 1, 1);
@@ -262,7 +262,7 @@ def identified(db):
         INSERT INTO identifier_entity (entity_id, device_id) VALUES (3, 1);
         INSERT INTO device_notification_rule (device_id, notifies_on_arrival) VALUES (1, 1);
         INSERT INTO device_notification_rule_room (device_id, room_id) VALUES (1, 1);
-        INSERT INTO calibration_point (id, x_m, y_m, measured_ms, creation_method, calibration_sender_id) VALUES (1, 1, 1, 1, 'automatic', 1), (2, 1, 1, 1, 'spot', 1);
+        INSERT INTO calibration_point (id, x_m, y_m, measured_ms, creation_method, calibration_sender_id) VALUES (1, 1, 1, 1, 'stationary_beacon', 1), (2, 1, 1, 1, 'spot', 1);
         INSERT INTO presence_automation (id, trigger_event, device_id, entity_action, entity_id, entity_domain) VALUES (1, 'arrival', 1, 'turn_on', 2, 'light'), (2, 'arrival', 2, 'turn_on', 2, 'light');
         INSERT INTO capture_session (id, start_ms, device_selection, engine_version, data_mode, solver_input_version, solver_input) VALUES (1, 1, 'picked', '0', 'live', 1, '{}');
         INSERT INTO capture_device (id, capture_session_id, device_id, device_name) VALUES (1, 1, 1, 'Keys');
@@ -305,7 +305,7 @@ def test_the_delete_of_a_person_keeps_the_devices_with_no_person(identified) -> 
     db.executescript("""
         INSERT INTO person (id, entity_id) VALUES (1, 2);
         UPDATE device SET person_id = 1;
-        INSERT INTO person_figure VALUES (1, 'build', 'simple', 1.75, 'medium', 'short', 0, 0, 0, 'hoodie', 'shorts',
+        INSERT INTO person_figure VALUES (1, 'editor', 'simple', 1.75, 'medium', 'short', 0, 0, 0, 'hoodie', 'shorts',
             '#3a2a1a', '#c8956d', '#5b3a26', '#224466', '#333333', '#2b2b2f', 1, 1, 1, 1);
         DELETE FROM person;""")
     assert db.execute("SELECT DISTINCT person_id FROM device").fetchall() == [(None,)]
@@ -316,7 +316,7 @@ def test_the_delete_of_a_device_deletes_its_parts_and_keeps_the_rest(identified)
     db = identified
     for step in STEPS_OF_A_DEVICE:
         db.execute(step)
-    db.execute("DELETE FROM calibration_point WHERE creation_method = 'automatic' AND calibration_sender_id = (SELECT id FROM calibration_sender WHERE device_id = 1)")
+    db.execute("DELETE FROM calibration_point WHERE creation_method = 'stationary_beacon' AND calibration_sender_id = (SELECT id FROM calibration_sender WHERE device_id = 1)")
     db.execute("DELETE FROM device WHERE id = 1")
     # The engine keeps its address with no proof. The delete also deletes the guess for the device, and not the other guess.
     assert row(db, "SELECT device_id, device_proof, device_proven_ms FROM identifier_address WHERE id = 1") == (None, None, None)
@@ -660,7 +660,7 @@ def mapped(measured):
         INSERT INTO robovac (id, list_position, entity_id) VALUES (1, 0, 9);
         INSERT INTO robovac_map (id, robovac_id, maker_map_id, floorplan_id, floorplan_type) VALUES (1, 1, '7', 1, 'robovac_map');
         INSERT INTO robovac_map_placement (robovac_map_id, floor_id, placed_origin_x_m, placed_origin_y_m, placed_origin_z_m, placed_rotation_degrees, line_up_method, placed_ms)
-            VALUES (1, 1, 1, 1, 0, 0, 'automatic', 5);
+            VALUES (1, 1, 1, 1, 0, 0, 'fit', 5);
         INSERT INTO robovac_map_read (robovac_map_id, read_ms, map_data) VALUES (1, 1, '{}');
         INSERT INTO robovac_segment (id, robovac_map_id, robovac_id, maker_segment_id, room_id) VALUES (1, 1, 1, '16', 1);
         INSERT INTO robovac_preset (id, robovac_id, name, list_position) VALUES (1, 1, 'Made-up preset', 0);

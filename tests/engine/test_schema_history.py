@@ -149,7 +149,7 @@ def test_one_undo_undoes_a_group_of_acts(db) -> None:
     with act(db, "ai_room") as first:
         db.execute("INSERT INTO room (id, floor_id, name) VALUES (3, 1, 'Pantry')")
     with act(db, "ai_stairs", first=first):
-        db.execute("INSERT INTO furniture_piece (id, placed_floor_id, creation_method, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 'build', 1, 1, 0)")
+        db.execute("INSERT INTO furniture_piece (id, placed_floor_id, creation_method, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 'editor', 1, 1, 0)")
     group = [i for (i,) in db.execute("SELECT id FROM configuration_act WHERE id = ?1 OR first_act_id = ?1", (first,))]
     assert undo(db, group) == []
     assert state(db) == before
@@ -243,7 +243,7 @@ def test_the_undo_of_a_merge_of_two_devices_separates_them_again(db) -> None:
     db.executescript("""
         INSERT INTO device (id, name, tracking_choice) VALUES (3, 'Keys', 'followed');
         INSERT INTO identifier_address (id, address, device_id, device_proof, device_proven_ms, first_heard_ms, last_heard_ms)
-            VALUES (1, '5A:5A:5A:00:00:01', 1, 'first', 1, 1, 1), (2, '5A:5A:5A:00:00:02', 3, 'first', 1, 1, 1);
+            VALUES (1, '5A:5A:5A:00:00:01', 1, 'first_address', 1, 1, 1), (2, '5A:5A:5A:00:00:02', 3, 'first_address', 1, 1, 1);
         INSERT INTO history_room_span (device_id, start_ms, end_ms, room_id, start_reason) VALUES (1, 1, 5, 1, 'arrival'), (3, 3, 9, 2, 'arrival');
         INSERT INTO history_device_location (device_id, solved_ms, room_id) VALUES (1, 4, 1), (3, 4, 2);""")
     before, history = state(db), [db.execute(f"SELECT * FROM {table}").fetchall() for table in ("history_room_span", "history_device_location")]

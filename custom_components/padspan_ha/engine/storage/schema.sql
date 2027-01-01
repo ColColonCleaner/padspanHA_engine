@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 26. This one script creates all tables, indexes and triggers.
+-- The PadSpan engine's database, schema version 27. This one script creates all tables, indexes and triggers.
 --
 -- The parts of the script, in order:
 --    1. The authors, and the history of the configuration for each undo
@@ -226,10 +226,10 @@
 --     When a thing is only on floorplans with a provisional placement, its place is provisional too, and no solve reads it.
 --
 --   The order of the columns.
---     First `id`. Then the foreign keys to the rows that the row belongs to. Then the name and the type. Then the row's own
---     facts in groups of one function, each group under one comment line of dashes. Then what the engine computes and
---     keeps. Then `retired_ms`, and last the four columns of who and when. In a group, `x` comes before `y` and `z`, and a
---     start comes before its end.
+--     First `id`, or the other columns of the key in the key's order. Then the foreign keys to the rows that the row belongs
+--     to. Then the name and the type. Then the row's own facts in groups of one function, each group under one comment line
+--     of dashes. Then what the engine computes and keeps. Then `retired_ms`, and last the four columns of who and when. In a
+--     group, `x` comes before `y` and `z`, and a start comes before its end.
 --
 --   Who created a row and when, and who updated it last.
 --     Four columns say it in each table. Their comments are only here, and the tables do not repeat them:
@@ -974,9 +974,9 @@ CREATE TABLE floorplan_ai_session (
     start_ms            INTEGER NOT NULL,
     -- The end of the session. NULL: it is still open, and it waits for the AI or for a person.
     end_ms              INTEGER,
-    -- Why it ended. 'finished': a person answered every suggestion. 'closed': a person closed it before that. 'failed': the
+    -- Why it ended. 'finished': a person answered every suggestion. 'person': a person ended it before that. 'failed': the
     -- AI gave no answer that PadSpan can use. The history of the configuration says whether a person undid the session.
-    end_reason          TEXT CONSTRAINT floorplan_ai_session_end_reason_words CHECK (end_reason IN ('finished', 'closed', 'failed')),
+    end_reason          TEXT CONSTRAINT floorplan_ai_session_end_reason_words CHECK (end_reason IN ('finished', 'person', 'failed')),
     created_ms          INTEGER NOT NULL,
     created_by          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms          INTEGER NOT NULL,
@@ -1636,7 +1636,7 @@ CREATE TABLE device_notification_rule_room (
 ) STRICT, WITHOUT ROWID;
 
 -- ====================================================================== 6. The identifiers of a device
--- An identifier is a value by which the engine recognises a device. Each kind has its own table, and each
+-- An identifier is a value by which the engine recognizes a device. Each kind has its own table, and each
 -- table's name starts with `identifier_`.
 
 -- The address that a report names. It is a Bluetooth address, or the id that an ESPresense node gives for a
@@ -1665,10 +1665,10 @@ CREATE TABLE identifier_address (
     -- The device that the address belongs to, by a proof. The engine clears the column before it deletes the device, so
     -- that it keeps the address and its history. NULL: the engine only heard the address, or a rule guessed its device.
     device_id                INTEGER REFERENCES device (id) ON DELETE RESTRICT,
-    -- The proof. 'first': the address by which the engine first listed the device. 'person': a person's word. 'public': a
-    -- public address. 'phone_key', 'ibeacon' and 'eddystone': the identifier of that kind. A later proof of another kind
-    -- replaces 'first'.
-    device_proof             TEXT CONSTRAINT identifier_address_device_proof_words CHECK (device_proof IN ('first', 'person', 'public', 'phone_key', 'ibeacon', 'eddystone')),
+    -- The proof. 'first_address': the address by which the engine first listed the device. 'person': a person's word.
+    -- 'public': a public address. 'phone_key', 'ibeacon' and 'eddystone': the identifier of that kind. A later proof of
+    -- another kind replaces 'first_address'.
+    device_proof             TEXT CONSTRAINT identifier_address_device_proof_words CHECK (device_proof IN ('first_address', 'person', 'public', 'phone_key', 'ibeacon', 'eddystone')),
     -- The time of the proof.
     device_proven_ms         INTEGER,
     -- The time at which the engine proved that the address is a public address. NULL: no such proof.
@@ -1790,10 +1790,10 @@ CREATE TABLE identifier_address_question (
     device_id             INTEGER PRIMARY KEY REFERENCES device (id) ON DELETE CASCADE,
     -- The address that the question is about.
     identifier_address_id INTEGER NOT NULL REFERENCES identifier_address (id) ON DELETE CASCADE,
-    -- 'place': the address sends the device's data, and its levels do not prove the device's place. 'weak': the address is
-    -- at the device's place, and only its maker and type agree. 'gap': the engine first heard the address long after the
-    -- device went silent, with the device's name or data.
-    question_reason       TEXT NOT NULL CONSTRAINT identifier_address_question_question_reason_words CHECK (question_reason IN ('gap', 'place', 'weak')),
+    -- 'place_not_proven': the address sends the device's data, and its levels do not prove the device's place. 'weak_match':
+    -- the address is at the device's place, and only its maker and type agree. 'long_gap': the engine first heard the
+    -- address long after the device went silent, with the device's name or data.
+    question_reason       TEXT NOT NULL CONSTRAINT identifier_address_question_question_reason_words CHECK (question_reason IN ('long_gap', 'place_not_proven', 'weak_match')),
     created_ms            INTEGER NOT NULL,
     created_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms            INTEGER NOT NULL,
@@ -1868,7 +1868,7 @@ WHEN (SELECT shared_since_ms FROM identifier_ibeacon WHERE id = NEW.identifier_i
 END;
 -- The delete of the last device deletes an identity with no proof. The engine keeps a shared one, because the row holds the
 -- proof.
-CREATE TRIGGER identifier_ibeacon_deleted_with_last_device AFTER DELETE ON identifier_ibeacon_device
+CREATE TRIGGER identifier_ibeacon_device_last_one_deletes_identity AFTER DELETE ON identifier_ibeacon_device
 WHEN NOT EXISTS (SELECT 1 FROM identifier_ibeacon_device WHERE identifier_ibeacon_id = OLD.identifier_ibeacon_id) BEGIN
     DELETE FROM identifier_ibeacon WHERE id = OLD.identifier_ibeacon_id AND shared_since_ms IS NULL;
 END;
@@ -1905,8 +1905,8 @@ CREATE TABLE identifier_phone_key (
     -- the column holds the order of the two whose text compares lower. It is a secret: no support report and no log holds
     -- it. Each copy of the database does.
     identity_resolving_key        TEXT NOT NULL UNIQUE CONSTRAINT identifier_phone_key_identity_resolving_key_form CHECK (length(identity_resolving_key) = 32 AND identity_resolving_key NOT GLOB '*[^0-9a-f]*'),
-    -- The phone's name when the row was created. `device.name` is the name that a person gave the device, and the screen
-    -- shows that one first.
+    -- The phone's name when the row was created. It tells the keys of one device apart after a merge. `device.name` is the
+    -- name that a person gave the device, and the screen shows that one first.
     phone_name                    TEXT NOT NULL CONSTRAINT identifier_phone_key_phone_name_limit CHECK (length(phone_name) BETWEEN 1 AND 120),
     -- How the key came here. 'typed': a person typed it. 'capture_board': an ESP32 board captured it from the phone.
     creation_method               TEXT NOT NULL DEFAULT 'typed' CONSTRAINT identifier_phone_key_creation_method_words CHECK (creation_method IN ('typed', 'capture_board')),
@@ -2070,8 +2070,8 @@ CREATE TABLE person (
 CREATE TABLE person_figure (
     -- The person.
     person_id       INTEGER PRIMARY KEY REFERENCES person (id) ON DELETE CASCADE,
-    -- How the figure was created: from a photo, or by hand in the editor.
-    creation_method TEXT NOT NULL CONSTRAINT person_figure_creation_method_words CHECK (creation_method IN ('photo', 'build')),
+    -- How the figure was created: from a photo, or in the editor.
+    creation_method TEXT NOT NULL CONSTRAINT person_figure_creation_method_words CHECK (creation_method IN ('photo', 'editor')),
     -- How the client draws the figure.
     figure_style    TEXT NOT NULL CONSTRAINT person_figure_figure_style_words CHECK (figure_style IN ('simple', 'lifelike')),
     -- The height of the figure.
@@ -2865,9 +2865,10 @@ CREATE TABLE calibration_sender (
 CREATE TABLE calibration_point (
     -- The key of the row.
     id                    INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- How the point was created. 'spot': a person stood at a spot. 'automatic': the engine's own measurement of a stationary
-    -- beacon. 'room_walk': a walk through a room. 'beacon_tune': the tune of the house's beacons. 'robovac': a robovac.
-    creation_method       TEXT NOT NULL DEFAULT 'spot' CONSTRAINT calibration_point_creation_method_words CHECK (creation_method IN ('spot', 'automatic', 'room_walk', 'beacon_tune', 'robovac')),
+    -- How the point was created. 'spot': a person stood at a spot. 'stationary_beacon': the engine's own measurement of a
+    -- stationary beacon. 'room_walk': a walk through a room. 'beacon_tune': the tune of the house's beacons. 'robovac': a
+    -- robovac.
+    creation_method       TEXT NOT NULL DEFAULT 'spot' CONSTRAINT calibration_point_creation_method_words CHECK (creation_method IN ('spot', 'stationary_beacon', 'room_walk', 'beacon_tune', 'robovac')),
     -- ---- the place
     -- The floor of the place. NULL: nothing says which floor, as at an old point from the upgrade.
     floor_id              INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
@@ -2913,7 +2914,7 @@ CREATE TABLE calibration_point (
     -- A person starts a walk by saying the room.
     CONSTRAINT calibration_point_walk_needs_room CHECK (creation_method <> 'room_walk' OR stated_room_id IS NOT NULL),
     -- The engine measures such a point from one beacon, so it knows the sender.
-    CONSTRAINT calibration_point_automatic_needs_sender CHECK (creation_method <> 'automatic' OR calibration_sender_id IS NOT NULL),
+    CONSTRAINT calibration_point_stationary_beacon_needs_sender CHECK (creation_method <> 'stationary_beacon' OR calibration_sender_id IS NOT NULL),
     -- Only the points of a robovac belong to an outing.
     CONSTRAINT calibration_point_outing_needs_robovac CHECK (robovac_outing_id IS NULL OR creation_method = 'robovac'),
     -- It holds the outing too, so a point and its standstill have one outing.
@@ -3054,9 +3055,9 @@ CREATE TABLE calibration_radio_model (
     -- robovacs' visits. 'scale': the usual numbers, and the solver computes the strength of each device beside its place.
     -- 'stationary_beacons': the usual numbers, with a difference for each receiver from the stationary beacons.
     radio_model_type                 TEXT NOT NULL CONSTRAINT calibration_radio_model_radio_model_type_words CHECK (radio_model_type IN ('default', 'lines', 'visits', 'visits_robovac', 'scale', 'stationary_beacons')),
-    -- What the test decided. 'too_few': it had too few test spots, and it kept the type in use. 'kept': it kept the type in
-    -- use. 'better': another type was clearly better, and it is in use now.
-    test_outcome                     TEXT NOT NULL CONSTRAINT calibration_radio_model_test_outcome_words CHECK (test_outcome IN ('too_few', 'kept', 'better')),
+    -- What the test decided. 'too_few_spots': it had too few test spots, and it kept the type in use. 'kept': it kept the
+    -- type in use. 'better': another type was clearly better, and it is in use now.
+    test_outcome                     TEXT NOT NULL CONSTRAINT calibration_radio_model_test_outcome_words CHECK (test_outcome IN ('too_few_spots', 'kept', 'better')),
     -- The count of visits that the model was computed from. NULL: the record of the model gives no count.
     visit_count                      INTEGER CONSTRAINT calibration_radio_model_visit_count_limit CHECK (visit_count >= 0),
     -- ---- the levels at a distance of 1m that belong to no row of `calibration_sender`
@@ -3084,9 +3085,10 @@ CREATE TABLE calibration_radio_model (
     -- ---- calibration point. The best weights for these values differ from house to house, so the engine learns them from
     -- ---- the calibration points, together with this model. NULL in the outcome and the three counts: the engine did not
     -- ---- test the weights yet.
-    -- What the test decided. 'too_few': it had too few test spots. 'kept': the two strongest receivers are as good without
-    -- the other values, and the solver uses only them. 'better': the learned weights are better, and the solver uses them.
-    floor_test_outcome               TEXT CONSTRAINT calibration_radio_model_floor_test_outcome_words CHECK (floor_test_outcome IN ('too_few', 'kept', 'better')),
+    -- What the test decided. 'too_few_spots': it had too few test spots. 'kept': the two strongest receivers are as good
+    -- without the other values, and the solver uses only them. 'better': the learned weights are better, and the solver uses
+    -- them.
+    floor_test_outcome               TEXT CONSTRAINT calibration_radio_model_floor_test_outcome_words CHECK (floor_test_outcome IN ('too_few_spots', 'kept', 'better')),
     -- The count of calibration spots that the test had.
     floor_test_spot_count            INTEGER CONSTRAINT calibration_radio_model_floor_test_spot_count_limit CHECK (floor_test_spot_count >= 0),
     -- The count of those spots whose floor was right with only the two strongest receivers.
@@ -3132,8 +3134,8 @@ CREATE TABLE calibration_radio_model (
 --   identifier_address with no    a setting, 1 day at first          An address with a row in `history_heard_span`, in
 --   device and no guess                                              `robovac_outing` or in `robovac_standstill`: RESTRICT.
 --   identifier_address with a     the limit of the reports           The device's newest address, an address with the
---   device or a guess                                                proof 'first', 'person' or 'public', and an address
---                                                                    that a row of the line above references.
+--   device or a guess                                                proof 'first_address', 'person' or 'public', and an
+--                                                                    address that a row of the line above references.
 --   device not in `device_known`  the limit of the strangers         Nothing. A capture keeps its own rows.
 --   device that was merged        the limit of the acts              A device that the history, a capture or a stay
 --                                                                    references. The engine keeps no newest row for it.
@@ -3587,13 +3589,13 @@ CREATE INDEX capture_statement_by_device ON capture_statement (capture_device_id
 -- known place, and it never deletes these rows. Home Assistant does the same: it keeps its states for some days, and its
 -- long-term statistics permanently.
 CREATE TABLE accuracy_daily_statistic (
-    -- The day: the time of its start, at midnight in Home Assistant's time zone.
-    day_start_ms        INTEGER NOT NULL,
     -- How the engine knows the places. 'dock': a robovac is on its dock. 'clean': a robovac stands still in a clean. The
     -- standstill holds the place, and `history_device_location` holds the solver's answer. 'spot': the calibration points of
     -- a person, in a test of that day that leaves out one point after the other. No other table holds the answers of that
     -- test. The test on the Calibration page has its own rows (`calibration_accuracy_test_point`).
     known_place_type    TEXT NOT NULL CONSTRAINT accuracy_daily_statistic_known_place_type_words CHECK (known_place_type IN ('dock', 'clean', 'spot')),
+    -- The day: the time of its start, at midnight in Home Assistant's time zone.
+    day_start_ms        INTEGER NOT NULL,
     -- The count of checks: one solver's answer against one known place.
     check_count         INTEGER NOT NULL CONSTRAINT accuracy_daily_statistic_check_count_limit CHECK (check_count >= 1),
     -- The count of checks with the right floor.
@@ -3795,9 +3797,9 @@ CREATE TABLE guest_stay (
     planned_end_ms                  INTEGER,
     -- The time of the stay's end. NULL: the stay runs.
     end_ms                          INTEGER,
-    -- Why the stay ended. 'person': a person ended it. 'planned_end': the engine ended it at its planned end. 'stale': the
-    -- engine did not hear the guest's tag for 7 days, and ended the stay. NULL: the stay runs.
-    end_reason                      TEXT CONSTRAINT guest_stay_end_reason_words CHECK (end_reason IN ('person', 'planned_end', 'stale')),
+    -- Why the stay ended. 'person': a person ended it. 'planned_end': the engine ended it at its planned end. 'not_heard':
+    -- the engine did not hear the guest's tag for 7 days, and ended the stay. NULL: the stay runs.
+    end_reason                      TEXT CONSTRAINT guest_stay_end_reason_words CHECK (end_reason IN ('person', 'planned_end', 'not_heard')),
     -- ---- the notifications of the stay. While the stay runs, the engine does not use the tag's `device_notification_rule`.
     -- ---- The engine always sends a notification when the guest enters a room that is off limits, and at the end of the
     -- ---- stay.
@@ -4088,9 +4090,9 @@ CREATE TABLE furniture_piece (
     id                      INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The name that a person gave the piece. NULL: none.
     name                    TEXT CONSTRAINT furniture_piece_name_limit CHECK (length(name) BETWEEN 1 AND 60),
-    -- How the piece was created. 'build': in the editor. 'photo': from a photo. 'shared_library': from the shared library.
+    -- How the piece was created. 'editor': in the editor. 'photo': from a photo. 'shared_library': from the shared library.
     -- 'import': from a file, also one of a furniture library.
-    creation_method         TEXT NOT NULL CONSTRAINT furniture_piece_creation_method_words CHECK (creation_method IN ('build', 'photo', 'shared_library', 'import')),
+    creation_method         TEXT NOT NULL CONSTRAINT furniture_piece_creation_method_words CHECK (creation_method IN ('editor', 'photo', 'shared_library', 'import')),
     -- ---- the place in the house
     -- The floor that the piece is on.
     placed_floor_id         INTEGER NOT NULL REFERENCES floor (id) ON DELETE RESTRICT,
@@ -4574,11 +4576,11 @@ CREATE TABLE robovac_error_stop (
     error_text TEXT CONSTRAINT robovac_error_stop_error_text_limit CHECK (length(error_text) BETWEEN 1 AND 200),
     -- The outcome, as the bridge said it at the end of its work:
     --   'left_to_person': a person has the robovac, so the bridge sent nothing.
-    --   'cannot': the robovac takes no order to go home. 'not_sent': the order did not reach the robovac.
-    --   'no_move': the robovac did not move after the last order.
+    --   'cannot_go_home': the robovac takes no order to go home. 'not_sent': the order did not reach the robovac.
+    --   'did_not_move': the robovac did not move after the last order.
     --   'stopped_again': it stopped again on its way. 'home': it is back at its dock.
     -- NULL: the bridge still waits, or the robovac is on its way.
-    outcome    TEXT CONSTRAINT robovac_error_stop_outcome_words CHECK (outcome IN ('left_to_person', 'cannot', 'not_sent', 'no_move', 'stopped_again', 'home')),
+    outcome    TEXT CONSTRAINT robovac_error_stop_outcome_words CHECK (outcome IN ('left_to_person', 'cannot_go_home', 'not_sent', 'did_not_move', 'stopped_again', 'home')),
     created_ms INTEGER NOT NULL,
     created_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms INTEGER NOT NULL,
@@ -4662,10 +4664,10 @@ CREATE TABLE robovac_map_placement (
     placed_origin_z_m       REAL NOT NULL CONSTRAINT robovac_map_placement_placed_origin_z_m_limit CHECK (placed_origin_z_m BETWEEN -50 AND 500),
     -- The rotation of the map.
     placed_rotation_degrees REAL NOT NULL,
-    -- How the map was lined up. 'person': a person did it, or checked the line-up and agreed. 'automatic': the engine was
+    -- How the map was lined up. 'person': a person did it, or checked the line-up and agreed. 'fit': the engine was
     -- sure of the fit. 'dock': the engine placed a new map by the dock and the heading of the map before. 'floorplan': a
     -- person moved the map's floorplan.
-    line_up_method          TEXT NOT NULL CONSTRAINT robovac_map_placement_line_up_method_words CHECK (line_up_method IN ('person', 'automatic', 'dock', 'floorplan')),
+    line_up_method          TEXT NOT NULL CONSTRAINT robovac_map_placement_line_up_method_words CHECK (line_up_method IN ('person', 'fit', 'dock', 'floorplan')),
     -- ---- how good the fit was, for the person who checks it. NULL in both columns: the engine computed no fit.
     -- How good the fit was. 1 is a perfect one.
     fit_fraction            REAL CONSTRAINT robovac_map_placement_fit_fraction_limit CHECK (fit_fraction BETWEEN 0 AND 1),
@@ -4871,11 +4873,11 @@ CREATE TABLE robovac_outing (
     --   'not_resumed': the robovac did not go on after a pause.
     --   'did_not_stop': the robovac did not stop for a pause.
     --   'cannot_pause': the robovac cannot pause and resume, or does not give the area and the time.
-    --   'off': the program was off.
+    --   'program_disabled': the program was disabled.
     --   'learning': the program knows no floor of the robovac yet, and learns it in this clean.
     -- NULL: no reason stopped the pauses.
     no_pause_reason               TEXT CONSTRAINT robovac_outing_no_pause_reason_words CHECK (no_pause_reason IN ('outside', 'mop', 'clean_skipped', 'short', 'tag_fell_off', 'not_heard', 'taken_over',
-                                                                                                                      'error', 'line_up_moved', 'not_resumed', 'did_not_stop', 'off', 'cannot_pause', 'learning')),
+                                                                                                                      'error', 'line_up_moved', 'not_resumed', 'did_not_stop', 'program_disabled', 'cannot_pause', 'learning')),
     -- The time of a pause that waits for its end. After a restart, the engine sees by it that it paused the robovac itself,
     -- and it orders the robovac to go on. NULL: no such pause.
     pause_ordered_ms              INTEGER,
@@ -5035,7 +5037,7 @@ CREATE TABLE robovac_standstill (
     -- Why the standstill ended early, or measured nothing:
     --   'pause_skipped': a person ended this pause.
     --   'clean_skipped': a person asked for no more pause in this clean.
-    --   'off': a person disabled the program.
+    --   'program_disabled': a person disabled the program.
     --   'not_licensed': the house has no license for the robovacs, or their import is off.
     --   'line_up_ended': a person undid the line-up of the map.
     --   'taken_over': a person or another program sent the robovac a command.
@@ -5046,7 +5048,7 @@ CREATE TABLE robovac_standstill (
     --   'late_pause': the robovac stopped too late. 'not_resumed': the robovac did not go on after the pause.
     --   'engine_restart': the engine restarted. 'engine_stop': the engine's own stop ended the pause.
     -- NULL: the pause ran to its end.
-    early_end_reason           TEXT CONSTRAINT robovac_standstill_early_end_reason_words CHECK (early_end_reason IN ('pause_skipped', 'clean_skipped', 'off', 'taken_over', 'landed_on_return', 'late_pause', 'low_battery',
+    early_end_reason           TEXT CONSTRAINT robovac_standstill_early_end_reason_words CHECK (early_end_reason IN ('pause_skipped', 'clean_skipped', 'program_disabled', 'taken_over', 'landed_on_return', 'late_pause', 'low_battery',
                                                                                                                      'error', 'not_licensed', 'moved', 'not_paused', 'engine_restart', 'engine_stop', 'line_up_ended',
                                                                                                                      'not_resumed')),
     -- The robovac's status at the start, by Valetudo's word. NULL: not known.
@@ -5061,7 +5063,7 @@ CREATE TABLE robovac_standstill (
     -- ---- what the engine decided
     -- What the tag rules decided. 'proven': the tag was on the robovac. 'refuted': the rules have evidence against it. NULL:
     -- the rules did not decide.
-    tag_judgement              TEXT CONSTRAINT robovac_standstill_tag_judgement_words CHECK (tag_judgement IN ('proven', 'refuted')),
+    tag_judgment               TEXT CONSTRAINT robovac_standstill_tag_judgment_words CHECK (tag_judgment IN ('proven', 'refuted')),
     -- Whether the engine created a calibration point from the standstill. It decides this once for each standstill:
     --   'created': it created a point. When no `calibration_point.robovac_standstill_id` references this standstill any
     --   more,
