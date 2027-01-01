@@ -54,7 +54,7 @@ The bridge collects for 100ms and sends one batch, even an empty one. It drops t
 
 ### 9.2.4 The scanners
 
-- The area of a scanner is the area of its device in Home Assistant. There, the scanner of a Shelly is a separate device beside the Shelly itself. When the scanner has no area, the bridge uses the area of the Shelly.
+- The area of a scanner is the area of its device in Home Assistant. When Home Assistant has no device for a scanner, such as for a node of ESPresense, the database holds its room (`scanner.room_id`). There, the scanner of a Shelly is a separate device beside the Shelly itself. When the scanner has no area, the bridge uses the area of the Shelly.
 - A scanner with no area gives no room. A phone next to it then gets the room that belongs to the next scanner. The screen then shows a wrong room, and not an empty answer. So the screen names each scanner with no area before anything else.
 - The home's own Bluetooth adapter is a scanner like any other, in the room of the machine.
 
@@ -289,7 +289,10 @@ What a person set up is in the database of the engine ([4.4.3 Home Assistant's e
 
 | What | Why it must outlive a restart | In a backup of PadSpan |
 |---|---|---|
-| The license with its state, and the sign-up as a tester | It opens the features | Yes. The better license stays at a restore |
+| The license with its state, and the sign-up as a tester with the details that the person gave | It opens the features | Yes. The better license stays at a restore |
+| The keys that the server refused, 8 at most, each as a hash | No backup brings a refused key back | No |
+| A random id for the license server, when Home Assistant has no id of its own | The server counts the homes of a license | No |
+| The time of the last check for a new version, and the offers that PadSpan's server switched off | A restart repeats no check and shows no old offer | No |
 | The user and the password of a vacuum, and the keys of a cloud service | They are secrets, and the engine never gets one | No |
 | Whether the report on use is on, with its counters, such as how long the setup took | Only the bridge sends it | No |
 | Each share of a piece of furniture: its id, its owner token, and the piece itself while it waits for the server | The token is a secret, and a person can take a share back after a factory reset too | No |

@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 40. This one script creates all tables, indexes and triggers.
+-- The PadSpan engine's database, schema version 41. This one script creates all tables, indexes and triggers.
 --
 -- The parts of the script, in order:
 --    1. The authors, and the history of the configuration for each undo
@@ -1416,8 +1416,8 @@ CREATE TABLE building_element_door (
     slide_direction       TEXT CONSTRAINT building_element_door_slide_direction_words CHECK (slide_direction IN ('left', 'right', 'both')),
     -- The face of the wall that a barn door runs on.
     facing_direction      TEXT CONSTRAINT building_element_door_facing_direction_words CHECK (facing_direction IN ('in', 'out')),
-    -- The count of panels of a folding door or of a gate.
-    panel_count           INTEGER CONSTRAINT building_element_door_panel_count_limit CHECK (panel_count BETWEEN 2 AND 4),
+    -- The count of panels: 2 to 4 for a folding door, and 1 or 2 for a gate.
+    panel_count           INTEGER CONSTRAINT building_element_door_panel_count_limit CHECK (panel_count BETWEEN 1 AND 4),
     -- 1: the door has glass.
     glazed                INTEGER CHECK (glazed IN (0, 1)),
     -- The color of the door.
@@ -2030,8 +2030,9 @@ CREATE TABLE identifier_ingest_rule (
 --
 -- The place of a scanner is the place of its object (`house_object`), and the solver's distances use it. Its room is the
 -- room that holds this place. For a scanner with no place, it is the room of the area that its device has in Home Assistant.
--- When a person gives a scanner a room, the bridge sets that area. While the setting 'scanner_beacons_enabled' is on, the
--- device of a scanner is at the same place, and it has no object of its own.
+-- When a person gives a scanner a room, the bridge sets that area. A scanner with no device in Home Assistant has no area,
+-- so its row holds the room (`scanner.room_id`). While the setting 'scanner_beacons_enabled' is on, the device of a scanner
+-- is at the same place, and it has no object of its own.
 CREATE TABLE scanner (
     -- The key of the row.
     id                        INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -2040,6 +2041,10 @@ CREATE TABLE scanner (
     device_id                 INTEGER UNIQUE REFERENCES device (id) ON DELETE SET NULL,
     -- The scanner's device in Home Assistant. NULL: Home Assistant has no device for it.
     home_assistant_device_id  TEXT CONSTRAINT scanner_home_assistant_device_id_limit CHECK (length(home_assistant_device_id) >= 1),
+    -- The room of a scanner that has no device in Home Assistant, such as a node of ESPresense. A person chose it, or the
+    -- import from ESPresense Companion gave it. When Home Assistant gets a device for the scanner, the bridge gives the
+    -- device this room's area, and the engine clears the column. NULL: nobody said a room, or the scanner has a device.
+    room_id                   INTEGER REFERENCES room (id) ON DELETE RESTRICT,
     -- ---- where its reports come from
     -- The feed. 'home_assistant': Home Assistant's own Bluetooth data. 'espresense' and 'tasmota': the nodes of these two,
     -- over MQTT.
@@ -2078,6 +2083,8 @@ CREATE TABLE scanner (
     updated_by                INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- A feed has each of its scanners once.
     UNIQUE (feed_type, feed_source_id),
+    -- Where Home Assistant has a device for the scanner, the area of that device says the room.
+    CONSTRAINT scanner_room_needs_no_device CHECK (room_id IS NULL OR home_assistant_device_id IS NULL),
     -- Only a disabled scanner has a notice that a person can dismiss.
     CONSTRAINT scanner_enabled_has_no_notice CHECK (disabled_since_ms IS NOT NULL OR disabled_notice_dismissed = 0),
     -- A scanner that the house no longer has is retired, and not disabled too.
@@ -3152,8 +3159,10 @@ CREATE TABLE history_rssi_report (
 ) STRICT, WITHOUT ROWID;
 
 -- Where the solver placed a device at one time. The key is the device and the time, and the table stores its rows in the
--- order of that key. Every query names the device, so the table has no second index. The foreign keys to a floor, a room and
--- a scanner have no index either, because a delete of such a row is rare. That delete reads the whole table once.
+-- order of that key. Every query names the device, so the table has no second index. The foreign keys to a floor and a room
+-- have no index either, because a delete of such a row is rare. That delete reads the whole table once. The replay also
+-- shows the scanner with the strongest signal at each place. It reads that from `history_rssi_report`, for as long as the
+-- engine keeps the reports.
 --
 -- How many rows the engine creates. Each one is the solver's answer to at least one new signal strength of the device, so a
 -- solve with no new signal strength creates none:
@@ -4445,12 +4454,14 @@ CREATE TABLE viewer_appearance_layer (
     -- The layer. What the house is:
     --   'floorplans': the images of the floorplans. 'furniture': each object that represents nothing, such as a table.
     --   'built_walls': the built walls that weaken a signal. 'outdoor_rooms': the rooms that are outdoors, such as a deck.
+    --   'room_outlines' and 'room_names'. 'doors' and 'windows': with their state, open or closed. 'railings' and 'stairs'.
     -- Who and what is in it:
     --   'people': the people. 'devices': each device that has a name. Without this layer, the viewer shows only the devices
     --     that a person follows. 'away_devices': a device that is away, at the last place that it had in the house.
     --   'trails': the path of each person and each device in the last 30 minutes. 'scanners': the scanners.
-    --   'unplaced_lights': each light that has no object, in the room of its area. 'marker_codes': the short code of each
-    --     marker, such as `A01`.
+    --   'lights': the lights with an object. 'strips': the lights that are a line. 'unplaced_lights': each light that has no
+    --     object, in the room of its area. 'fans', 'locks' and 'motion_sensors'. 'readings': the number that a sensor
+    --     measures, such as a temperature. 'marker_codes': the short code of each marker, such as `A01`.
     -- What a room has, as a marker and as controls:
     --   'shades', 'music' and 'thermostats'. 'power': the power of each room.
     -- What is drawn over the rooms:
@@ -4463,7 +4474,9 @@ CREATE TABLE viewer_appearance_layer (
     -- What waits for an answer:
     --   'suggestions': what a file or an AI proposes for the house, such as the furniture of a room scan.
     layer                TEXT NOT NULL CONSTRAINT viewer_appearance_layer_layer_words CHECK (layer IN ('floorplans', 'furniture', 'built_walls', 'outdoor_rooms',
-                             'people', 'devices', 'away_devices', 'trails', 'scanners', 'unplaced_lights',
+                             'room_outlines', 'room_names', 'doors', 'windows', 'railings', 'stairs',
+                             'people', 'devices', 'away_devices', 'trails', 'scanners', 'lights', 'strips', 'unplaced_lights',
+                             'fans', 'locks', 'motion_sensors', 'readings',
                              'marker_codes', 'shades', 'music', 'thermostats', 'power', 'glow', 'brightness_lines', 'weather', 'open_warnings', 'air_colors',
                              'signal_strength', 'signal_difference', 'wifi_signal_strength', 'suggestions')),
     created_ms           INTEGER NOT NULL,

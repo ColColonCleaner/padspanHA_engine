@@ -400,7 +400,7 @@ What a merge of two rooms does to each table that references a room:
 
 | What happens | The tables |
 |---|---|
-| The row gets the kept room | `floorplan_suggestion`, `device`, `device_notification_rule_room`, `entity_media_player`, `light_room_rule`, `calibration_point`, `guest_stay_off_limits_room`, `viewer_director_subject_room`, `vacuum_segment`, `vacuum_preset_room` |
+| The row gets the kept room | `floorplan_suggestion`, `scanner`, `device`, `device_notification_rule_room`, `entity_media_player`, `light_room_rule`, `calibration_point`, `guest_stay_off_limits_room`, `viewer_director_subject_room`, `vacuum_segment`, `vacuum_preset_room` |
 | The row keeps the retired room | `room_corner`, `accuracy_test_point`, `accuracy_calibration_score`, `history_device_location`, `history_room_span`, `capture_device_location`, `capture_statement`, `accuracy_finding_answer`, `guest_stay_room`, `guest_stay_earlier_total_room`, `vacuum_tag_alarm`, `vacuum_error_stop` |
 | The engine deletes the row and computes it again | `vacuum_room_offset` |
 

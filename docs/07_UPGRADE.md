@@ -137,6 +137,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 - For each entity id, the upgrade creates one row of `entity`, or finds it.
 - **A light in a saved state of the house** gets the color only in the form that its color mode uses. The old file holds the same color in up to three forms. When a light has no color for its mode, the row keeps only its brightness.
+- **The room of a scanner** goes into its row only when Home Assistant has no device for the scanner. Otherwise the area of that device gives it.
 - **Each different target of a notification becomes one recipient** (`notification_recipient`). It is a notify entity where the old file names one. The name of an action stays a name. A rule with a target and an e-mail address gets two recipients.
 - **The first five targets of the notification rules receive the alarms and the other notifications about the house,** as in the pre-engine version. When the messages about alarms were off, no recipient gets the mark `receives_alarms`. The target of the morning message gets its mark only when that message was on.
 - An entity that a setting names becomes a row of `entity_house_job`. It must still fit the rule for its job, such as a sensor for weather warnings that is not a leak sensor. The report lists one that does not fit.

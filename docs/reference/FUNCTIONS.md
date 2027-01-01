@@ -104,6 +104,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Remembers:**
   - for each floorplan: its picture, its name, its floor, and whether it is a sketch. An administrator sets them.
   - It stays until an administrator deletes it.
+  - for each floorplan, when it was made and when it changed last. The library shows it.
 - **Limits:** PNG, JPG, GIF, BMP, WebP, SVG or PDF. 20MB at most. The longest side is 1600 pixels unless a person changes it. A PDF with a password cannot be read. A name that is left blank takes the file's name, and a name has 120 characters at most. A house can have one floorplan for the outside.
 
 ### FN057 Set the scale of a floorplan
@@ -111,6 +112,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** A person clicks both ends of a line with a known length and types the length. A second length in the other direction checks that the picture is not stretched. When it is stretched, each direction gets a scale of its own. A person can measure again at any time. PadSpan asks for the scale one time after an upload.
 - **Remembers:**
   - for each floorplan, its scale, with one value for each direction where a person asks for it.
+  - that a new floorplan still waits for its scale, until a person answers.
 - **Limits:** Without a scale, nothing goes on the map, and the calibration cannot start.
 
 ### FN058 Draw a room's outline on a floorplan
@@ -161,7 +163,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** PadSpan reads a drawing from Easy Floorplan, from a CAD program as DXF, or from Floorplanner, and draws the floorplan to scale. Its walls, doors and windows come in. Its rooms are outlines, and a person gives each one to a room of Home Assistant. A file with several floors asks which one it is. PadSpan lists what it does not use.
 - **Remembers:**
   - the floorplan with its scale, its walls, its doors and its windows.
-  - the outlines that the file gives, with the names in the file, and the corners of its walls. They stay with the floorplan.
+  - the outlines that the file gives, with the names in the file, and the corners of its walls. They stay until a person turns, crops or replaces the picture, or it gets more space at its edges.
 - **Limits:** 2.8MB at most. 60 outlines, 3,000 walls and 200m at most. Easy Floorplan has no unit, so a person types the width of the drawing, or PadSpan takes the scale from the doors at 85cm each. A DXF must be text. Its unit comes from its own header, or a person types the width. A drawing with a layer for the walls is read by its layers.
 - **Outside:** Files of Easy Floorplan (YAML), DXF, and Floorplanner (FML, or a zip that holds one).
 
@@ -171,7 +173,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Remembers:**
   - the floorplan that the scan makes, with its scale.
   - for a scan of one room, the room that a person said, and the room into which PadSpan put it.
-  - the furniture of the scan and the heights of its walls, with the floorplan. Another function shows the furniture.
+  - the furniture of the scan and the heights of its walls, until a person turns, crops or replaces the picture, or it gets more space at its edges. Another function shows the furniture.
 - **Limits:** It needs a Pro key or the add-on for map creation. A DXF with no unit cannot be read here.
 - **Outside:** Files from OpenPlan3D or Polycam (DXF), and from RoomPlan apps (USDZ or JSON).
 
@@ -207,7 +209,8 @@ An administrator is a person whose Home Assistant account has administrator righ
 ### FN070 Delete a floorplan
 
 - **Does:** A person deletes a floorplan from the library. Its picture, its place in the house and what was drawn on it go. The rooms on the map of the house stay, and so do the calibration points that have a place in metres. When another floorplan has the same floor level, a person can first move the data there, and take that back for 10 minutes. The other picture gets more space at its edges when the data needs it.
-- **Remembers:** nothing
+- **Remembers:**
+  - the space that a move added at the edges of the other picture, for the undo.
 
 ### FN113 Draw a wall that takes signal
 
@@ -299,6 +302,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** A person with a floorplan that has no scale lets Claude look for a printed measure on it. PadSpan puts the two ends and the length on the floorplan, and a person checks them. The person can also type a length instead, and Claude then reads nothing. When the sizes of the rooms do not fit the scale, PadSpan says so, and a person measures again or says that the scale is right. An undo takes the scale back.
 - **Remembers:**
   - for each floorplan, its scale, and that this helper set it.
+  - the floorplans whose scale a person called right, 20 at most. PadSpan asks no more about them.
 - **Limits:** It is an experiment. Three reads at most. The undo works while nothing that is measured in metres came after it. A floorplan with calibration points is left as it is.
 - **Outside:** Home Assistant's Anthropic integration.
 
@@ -454,7 +458,8 @@ An administrator is a person whose Home Assistant account has administrator righ
 ### FN349 Erase everything about one scanner
 
 - **Does:** An administrator resets a scanner that was replaced or moved, and PadSpan forgets everything that it holds about it: its pins on the floorplans, its signal adjustment, whether it is lost or disabled, what PadSpan learned about it, and its readings in the calibration points. A point with no reading left goes too.
-- **Remembers:** nothing
+- **Remembers:**
+  - for each scanner, the date of the erase. Older readings of a vacuum never bring the erased readings back. It outlives the erase of all points.
 - **Limits:** No backup comes first.
 
 ### FN360 See where one more scanner helps
@@ -553,6 +558,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** A beacon keeps one ID also when its Bluetooth address changes, so PadSpan knows it by that ID. Beacons from one pack can have the same ID. PadSpan shows them as one device until it hears two of them at one time for long enough, or until a person gave a name to two of them. After that, each is a device of its own.
 - **Remembers:**
   - that the beacons with one ID are more than one device, with the address of each one. It stays for good.
+  - which of these beacons keeps the name, the pin and the calibration points from before.
 - **Limits:** Ten minutes at one time, with ten signals of each, or three hours when an address can change.
 
 ### FN037 Carry a name over when a tag changes its address
@@ -561,6 +567,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Remembers:**
   - whether it is on. A person sets it. It is off by default.
   - for each named tag, the last 16 addresses that it had. PadSpan forgets them when it did not hear the tag for 3 days.
+  - each address that a person refused for a tag with **Not this tag**. PadSpan never links it to that tag again.
 - **Limits:** An AirTag changes its address about each 15 minutes near its owner, and once a day away from the owner.
 
 ### FN121 See every device in lists
@@ -649,7 +656,8 @@ An administrator is a person whose Home Assistant account has administrator righ
 ### FN364 See what PadSpan knows about a device
 
 - **Does:** The details of a device show its manufacturer, its kind, how PadSpan knows it, its scanners, its address, and whether the address is fixed or changes. A person copies the raw signal for a report. The lists put the changing addresses with no name together by their kind, such as Windows PCs.
-- **Remembers:** nothing of its own.
+- **Remembers:**
+  - for each device that PadSpan still knows, what it sent last: its name, its manufacturer, its kind, its beacon ID, its raw signal and its addresses. A device that no scanner hears after a restart still has its name and its kind in the lists.
 - **Limits:** PadSpan reads only what kind of device sends, never what a person does, and it never connects to a device that is not the person's.
 
 ## The presence
@@ -707,6 +715,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** The **Guests** screen shows for each running stay where the guest is, or that no scanner hears the tag, since when, until when, and the time in each room so far. **Traceback** opens the tag's history for that stay. On the Overview, the Atlas and Live Aboard, the tag has the guest's name with a **Guest** badge. The Atlas lists the visitors in the house in a corner, each with the room.
 - **Remembers:**
   - for each stay, the time in each room.
+  - for each running stay, whether the guest was in the house, in which room, and since when. So a guest who comes or leaves during a restart still gives a notice.
 - **Limits:** The list on the Atlas shows on the new layout and on each wall screen. With Enhanced security on, only an administrator's screen shows the names.
 
 ### FN046 Tell when a guest goes into an off-limits room
@@ -764,6 +773,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** PadSpan records where each device is that a person named or follows, with its room, its place and its time. Devices with no name are not recorded, and neither are pinned beacons.
 - **Remembers:**
   - for each such device, its place at each moment.
+  - for each place, how sure the room was, how strong the signal was, and which scanner heard the device best.
 - **Limits:** About each 10 seconds, and it stays 7 days.
 
 ### FN131 Play back where the devices went
@@ -781,7 +791,8 @@ An administrator is a person whose Home Assistant account has administrator righ
 ### FN133 Play back the whole house
 
 - **Does:** **Full house activity** plays the same time on the Atlas, with the lights, the locks, the motion, the doors, the windows and the sensors as they were. It marks what changed, and which lights Vacation Mode switched.
-- **Remembers:** nothing. The states come from Home Assistant.
+- **Remembers:**
+  - the floor on which the replay opens. A person saves it. One for the house. The states come from Home Assistant.
 - **Limits:** It needs a Pro key or the add-on for full house activity.
 - **Outside:** Home Assistant's recorder.
 
@@ -817,6 +828,7 @@ An administrator is a person whose Home Assistant account has administrator righ
   - whether it records. A person sets it and confirms it. It is off by default.
   - for each stretch: the device, its start, its end, its strongest signal and the scanners that heard it.
   - for how long the stretches stay. A person sets it. It holds also after the recording is off. **Delete all recorded data** deletes them at once.
+  - for each address, the name that it sent.
 - **Limits:** 5,000 addresses at most, and 12 stretches a day for each address, with 50 at least. It checks each 60 seconds. More than 5 minutes with no signal ends a stretch. 7, 14, 30, 60 or 90 days, with 14 as the default. It needs a Pro key or an add-on. Without a key it stops the recording, and what it recorded stays for its time.
 
 ### FN170 Tell a person when a device moves, arrives or leaves
@@ -1014,6 +1026,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** From what PadSpan stored already, it lists the scanners whose place on the map is worth a look, with a link to each. It has three checks: whether the signal fits over the collected points and the runs, the same over the vacuum's stops alone, and whether the readings of a scanner changed at a date. A scanner is listed when two of the three agree, or when one alone is very strong. It moves nothing.
 - **Remembers:**
   - for each scanner, that a person said **It's placed right**.
+  - which finding that answer was about. Another finding about the same scanner comes to the list again.
 - **Limits:** A scanner needs six spots of the vacuum over 3m that lie round it. The check over the collected points needs 8 stays of a person or 40 stops of the vacuum.
 
 ### FN112 Clean up calibration points and scanners that look wrong
@@ -1023,6 +1036,7 @@ An administrator is a person whose Home Assistant account has administrator righ
   - for each point, that a person kept it, and its lower weight.
   - for each scanner, the date before which its readings do not count.
   - the last 20 changes that a person made here, each with what it was before.
+  - for each kept point, how many contradictions there were. After more of them, the point comes back to the list.
 - **Limits:** A point is listed when the vacuum contradicts it at 4 different spots or more. A point that a person placed by hand is asked about two times.
 
 ### FN139 Walk a room to calibrate it
@@ -1045,6 +1059,8 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Remembers:**
   - for each calibration point: its place in metres, its floor, its room, its device, its time, how it was made, and how strongly each scanner heard the device. It stays until a person erases it.
   - nothing about the scanners of that time. PadSpan works out from the points themselves which scanners were in use when, and marks a point that was **taken with other receivers**.
+  - for each point, the height of the device above the floor, from 0m to 3m. A point with no height counts as carried.
+  - for each scanner at a point, how much its signals differed and how many there were. A point with too few signals is marked.
 - **Limits:** 15, 30, 60 or 90 seconds, with 15 as the start and 60 as the advice. The floorplan needs a scale. 10 to 20 spots for each floor and at least 3 for each room are the advice.
 
 ### FN142 See where to stand next
@@ -1305,6 +1321,7 @@ An administrator is a person whose Home Assistant account has administrator righ
   - for each spot of a run: its place, its room, the direction of the vacuum, and each scanner's readings. The spots stay with the run, also when they go into no calibration.
   - that a person agreed one time to a kind of vacuum that PadSpan did not drive before.
   - A run that a restart stopped is over, and its points stay.
+  - for each point of a run, the height of the beacon on the vacuum.
 - **Limits:** Spots about 1.5m apart and 40cm or more from a wall. About 20 seconds at each spot. Two hours for a run. A run starts only while the vacuum charges on its dock with 40% battery or more, and it ends below 20%. A backup of the calibration comes before each run. PadSpan keeps the last 20 runs, and each older one whose points are still there.
 - **Outside:** Valetudo, or the integrations for Dreame, Xiaomi Miio and Roborock in Home Assistant.
 
@@ -1321,6 +1338,8 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Remembers:**
   - for each vacuum, the choice, or that nobody chose yet. An administrator sets it.
   - for each calibration point from a vacuum, its run or its clean, and its weight.
+  - for the earlier runs, the choice by which they count, when a person moved the slider and left them as they are.
+  - the last change of the earlier runs, for **Undo this change**.
 - **Limits:** Light adds a point at a quarter weight, where no point lies within 1m and the room has fewer than 3 points, or where PadSpan was more than 1m wrong. Medium adds one at half weight where no point lies within 1m. Heavy adds one at full weight where the vacuum has none within 0.5m. Several visits to one spot within 0.5m share the weight of one point.
 
 ### FN098 Take back what one run added
@@ -1368,6 +1387,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Remembers:**
   - for each vacuum, the stop that runs, so that a restart can end it.
   - for each vacuum, why the program switched itself off.
+  - for each vacuum, that the first check passed, how many stops failed in a row, and that the stops of a mapping run failed.
 - **Limits:** A stop that is found more than 3 minutes late after a restart is asked about.
 
 ### FN104 See how right PadSpan places a vacuum's beacon
@@ -1400,6 +1420,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** PadSpan records the readings at each stop, a reading at the dock at night, one after a clean, the vacuum's track, the moments at which it stood still, and how strongly each scanner heard the beacon through the whole clean. **Download the readings** saves them as one file. Nothing leaves the house.
 - **Remembers:**
   - all of these for the house, with the vacuum that each came from. PadSpan's own backup leaves them out.
+  - for each vacuum, the day of the last reading at the dock.
 - **Limits:** 50MB at most, and 24 months at most, with the oldest months first to go. The signal through a whole clean stays for the last 40 cleans, with a value each two seconds, and it is not in the download. The dock reading takes 2 minutes at 03:00, after 30 minutes of charging.
 
 ### FN108 See what a vacuum found wrong in the house's map
@@ -1408,6 +1429,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Remembers:**
   - for each finding, that a person ignored it, or the answer.
   - what each answer changed, so that the undo can take it back, the newest first.
+  - for each finding at which a person was not sure, when that was. PadSpan asks again after 7 days.
 
 ## Home Assistant
 
@@ -1590,7 +1612,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** An administrator gives the address of ESPresense Companion, and PadSpan imports its floors, its rooms and the places of its scanners. It only adds: a floor or a room that is there already stays as it is. A new import takes the places of these scanners again and keeps a room that a person gave them.
 - **Remembers:**
   - the address. An administrator sets it.
-  - which ESPresense room is which area in Home Assistant.
+  - the room of each scanner that Home Assistant has no device for: the room whose outline holds it, or the room with its name.
 - **Outside:** ESPresense Companion, over HTTP.
 - **Limits:** No pictures, no calibration points and no settings of devices come along.
 
@@ -1682,7 +1704,8 @@ An administrator is a person whose Home Assistant account has administrator righ
 ### FN202 See and switch the lights and devices on a map of the house
 
 - **Does:** The Atlas draws the floors and rooms with the lights, fans, locks, sensors, doors and windows. A tap switches a light or a fan, a tap on a sensor says what it reads, and a tap on a lock opens its card. A temperature has a colour by its reading, and a motion sensor flashes and then fades. A box names the devices that lie on top of each other. A list under the map has each device, also the ones with no place, and a tap on a motion sensor shows its last 7 days. **Find active** goes to the next device that does something now.
-- **Remembers:** nothing
+- **Remembers:**
+  - for each browser, which kind of device is in front, and the last brightness of each light, so that a tap brings it back as bright as before.
 - **Limits:** Blue under 20°, red from 20°, and bright orange over 34°. Motion stays quiet for a few minutes after a restart.
 - **Outside:** Home Assistant's lights, fans, locks, sensors and covers.
 
@@ -1708,6 +1731,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** A person draws a light as a pendant, a sconce, a strip, a chandelier or another shape, in real centimetres and at its real angle. A person can pick several lights, move them together, give them the look of one light, and go back and forward through the changes before the save. Without a key it shows as a plain marker, and its shape stays for later.
 - **Remembers:**
   - for each placed device, its shape, its size and its angle. A person sets them.
+  - for each placed light, the colour of its marker, which shows when the light reports no colour. A person sets it. It is amber at first.
 - **Limits:** It needs a Pro key, a Bright Pro key or the add-on for smart lighting.
 
 ### FN206 Set the height of a device
@@ -1775,6 +1799,7 @@ An administrator is a person whose Home Assistant account has administrator righ
   - for each player: its room and its rank there, or that it is not on the map. A match stays also for a player that is not there now.
   - for each player: its volume limit, and for each source its own name, its rank, and whether it is hidden.
   - whether other players, such as TVs, are offered.
+  - that a person matched the players one time. PadSpan guesses no room after that, also for a player that a person took out.
 - **Limits:** A volume limit of 10% to 100%.
 - **Outside:** Home Assistant's media players.
 
@@ -1789,6 +1814,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** A chip on the Atlas steps through the kinds that the house has sensors for, and colours each room from its own sensors. Nothing crosses a wall, and a room with no sensor has no colour.
 - **Remembers:**
   - whether the chip is there. A person sets it. One for the house. It is off by default.
+  - for each browser, which of the three colourings shows.
 - **Limits:** It needs a Pro key or the add-on for climate and air quality. A reading that is older than an hour does not count. A temperature is blue below 19°C, green from 20.5°C to 23.5°C, amber at 25°C and red at 28°C. A humidity is orange at 20%, green from 40% to 60% and blue at 70%. Carbon dioxide is green at 400ppm, yellow at 1,000ppm and red at 1,500ppm.
 - **Outside:** Home Assistant's sensors.
 
@@ -1835,6 +1861,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** **Showcase** gives the whole map one of its themes, with its colours, edges, glow and light pools. One theme draws a forest round the house, also in 3D.
 - **Remembers:**
   - the theme. A person sets it. One for the house. Whether the show mode is on stays too.
+  - that the show mode was on before. The first time, a house in a country or a region with much forest gets the forest theme by itself, and never over a theme that a person picked.
 - **Limits:** 20 themes. It needs a Pro key, a Bright Pro key or the add-on for looks.
 
 ### FN222 Draw the glow of a light into its room
@@ -1849,14 +1876,16 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** A person saves the theme, the style, and if wanted the floor, the spacing and the layout under a name, and brings the look back with **Apply**.
 - **Remembers:**
   - each look with its name and its values. A person sets it.
-- **Limits:** It needs a Pro key or the add-on for looks.
+  - for each look, also the switches for what the map draws, how far the glow goes, how hard and how faint it is, and the zoom.
+- **Limits:** 50 looks at most. It needs a Pro key or the add-on for looks.
 
 ### FN224 Save the state of the whole house and bring it back
 
 - **Does:** A house preset keeps the state of each light and each fan. **Apply** asks first and puts the whole house back that way. Locks are never in it.
 - **Remembers:**
   - each preset with its name, and for each light and fan whether it is on, its brightness, its colour, its effect and its speed. A person sets it.
-- **Limits:** It needs a Pro key or the add-on for vacation mode and presets.
+  - for each fan, also its mode, whether it swings, and the direction in which it turns.
+- **Limits:** 20 presets at most, with 300 devices each. It needs a Pro key or the add-on for vacation mode and presets.
 - **Outside:** Home Assistant's lights and fans.
 
 ### FN225 Make the house look lived in
@@ -1878,6 +1907,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Remembers:**
   - whether it is on, the rain sensor, the weather entity, the warnings sensor, and the strength. A person sets them. One for the house. It is on by default.
   - since when the rain sensor is wet, so that one that is stuck for hours does not count.
+  - whether the 3D house draws rain and snow too. A person sets it. One for the house. It is on by default.
 - **Limits:** Strength from 0.5 to 1.5. Snow at 1°C or colder. A rain sensor with no report for 3 hours does not count, and neither does one that says wet for more than 3 hours while the weather entity says dry. The weather stays for 2 minutes when a sensor stops for a moment. It moves with a Pro key, and it stands still without one.
 - **Outside:** Home Assistant's weather, rain sensors, and the warnings of Environment Canada, MeteoAlarm, DWD, NINA, Météo-France and two integrations for the USA.
 
@@ -1888,6 +1918,8 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Remembers:**
   - whether the button shows. One choice for the house, and one for each screen. It shows by default.
   - for a test that runs, which lights were on before, also over a restart.
+  - the house's own list of emergency lights, which takes the place of the search by name. Only a command sets it.
+  - for a test that runs, which lights a person switched by hand on the card. They stay as the person left them.
 - **Limits:** PadSpan finds the lights by the word emergency in the name of a group or of a WLED light. It needs a Pro key, a Bright Pro key or the add-on for alarm and security.
 - **Outside:** Home Assistant's groups, lights and automations.
 
@@ -1957,7 +1989,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 - **Does:** Each phone, wall and computer has its own list of what the Atlas shows on it: people, music, shades, thermostats, buttons, the row of scenes, the other floors in a faint form, and whether a tap switches a light. In the 3D house, a screen can also draw each light as a round button, or take a tap on a room's floor as the switch for all its lights.
 - **Remembers:**
-  - for each screen, each choice of the list. A person sets it on that screen.
+  - for each screen, each choice of the list, which has 46 lines. Among them are the lights, their glow, the strips, the fans, the motion sensors, the readings, the doors, the windows, the locks, the railings, the scanners, the tags, the trails, the device codes, the stairs, the furniture, the room names, the outlines, the energy, the emergency button, the weather and the theme. A person sets each on that screen.
 - **Limits:** The list is on the new layout, which a Pro key and each wall screen have. On the classic layout, the settings of the house decide.
 
 ### FN341 Show the furniture of a room scan on the map
@@ -2077,6 +2109,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** A person drags along a wall, and an opening is there. A door has a height, a type, a hinge side and a swing, or the way that it slides and whether it is of glass. It follows a sensor or a cover, or it always shows as open, ajar or shut. It can have a colour of its own. A window has the heights of its sill and its head. When a person moves a room on the map, its doors and windows go with it.
 - **Remembers:**
   - for each opening: its wall and its place on it, its width, its height, its kind, its type, its hinge and swing, its sill and head, and what it follows. A person sets them. They save together with one press.
+  - for a folding door, its 2 to 4 panels, and for a gate, its one or two wings.
 - **Limits:** Steps of 5cm. It needs a Pro key.
 - **Outside:** Door sensors, window sensors and covers in Home Assistant.
 
@@ -2090,7 +2123,9 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** A person lays a strip round a room with gaps at the doors, under, behind or on top of a piece of furniture, along a rail, or by hand. A person sets its height and which way it shines. A person lets it leave gaps at doors and at windows, or runs it as plain wire where a rail ends. **Remove run** goes back to PadSpan's guess.
 - **Remembers:**
   - for each light that is a strip: its path, its height, and the direction in which it shines. A person sets them.
-- **Limits:** It needs a Pro key.
+  - for each strip, whether it is a closed ring, and the piece of furniture that it belongs to. It moves with that piece, and it stays when the piece goes.
+  - for a string of lights, how far it hangs down and the distance between its bulbs.
+- **Limits:** A string hangs down 1.5m at most, and its bulbs are 15cm to 2m apart. It needs a Pro key.
 
 ### FN243 Say what kind of lamp a light is
 
@@ -2132,6 +2167,7 @@ An administrator is a person whose Home Assistant account has administrator righ
   - the proposals of the last 10 sessions, with their reads.
   - what the last session changed, for its undo.
   - that a person hid the offer, and until when. The first **Not now** lasts 7 days, and each later one 30 days.
+  - for a person who leaves the helper, the step, the floorplan and the reads, so that it goes on there.
 - **Limits:** It is an experiment. It needs Claude, and Anthropic charges each read.
 - **Outside:** Home Assistant's Anthropic integration.
 
@@ -2291,7 +2327,9 @@ An administrator is a person whose Home Assistant account has administrator righ
 ### FN049 Show a sample house
 
 - **Does:** Until PadSpan hears its first scanner, it shows a sample house with every feature set up, and a yellow banner says so. A person can also look at it later. Nothing on it can be changed, and nothing there touches the real house. A new install goes to the real house by itself when a scanner is heard. A person goes back with **Back to my house**.
-- **Remembers:** for each browser, whether it shows the sample house. A person sets it. A new install starts with the sample house for everyone, until the first scanner is heard.
+- **Remembers:**
+  - for each browser, whether it shows the sample house. A person sets it. A new install starts with the sample house for everyone, until the first scanner is heard.
+  - for the house, that the move to the real house happened, or that a person chose before it. It happens one time.
 
 ### FN050 Go through the setup step by step
 
@@ -2347,6 +2385,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** The Overview shows cards that come and go: **Getting started** while the setup is not done, **Improve accuracy** after it, the Pro trial, and news for an administrator, such as that the 3D house is free now.
 - **Remembers:**
   - for each card that a person closed, that it is closed. One for the house.
+  - for each browser, which first hints and tours a person saw or closed, and which parts of a page are folded.
 - **Limits:** A wall screen never shows the news.
 
 ### FN200 Reload open screens from an automation
@@ -2370,6 +2409,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** An address with a kiosk word makes the Atlas or the Overview a wall screen. The map fills the screen, the menus and the setup go, and the controls fade after some time with no touch. Home Assistant's sidebar is hidden on that browser, and the screen stays awake. Offers and news never show there. **Show HA** brings the sidebar back.
 - **Remembers:**
   - for each screen, its zoom and its position of the map, also over a restart.
+  - for each browser, how the sidebar stood before, for **Show HA**.
 - **Limits:** 30 seconds with no touch. A screen stays awake only over HTTPS or on its own machine. The plain wall screen needs no key.
 - **Public names:** `/padspan-lights?kiosk=1` and `/padspan-ha?kiosk=1`
 
@@ -2455,6 +2495,8 @@ An administrator is a person whose Home Assistant account has administrator righ
   - whether tips are on. A person sets it. One for the house. It is on by default.
   - for each tip: when it was shown, whether a person closed it, and whether its function is in use now.
   - the order of the tips that the update check brought last.
+  - the first day of the install. No tip comes in the first week.
+  - for each browser of a person who is no administrator, that the tips are off there.
 - **Limits:** One a day at most, none in the first week, none that was seen before, and none on a wall screen.
 
 ### FN280 Show the Overview from above
@@ -2537,7 +2579,8 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Remembers:**
   - whether the check is on. A person sets it. One for the house.
   - The version that the last notification named does not stay: after a restart, the next check can show it again.
-- **Limits:** The request carries only the installed version. The first check comes between 5 minutes and 6 hours after a start, and then once a day.
+  - when the last check was.
+- **Limits:** The request carries only the installed version. The first check comes between 5 minutes and 6 hours after a start, and then once a day. When the last check was less than 20 hours ago, also before a restart, PadSpan leaves the first one out.
 - **Outside:** The server `padspan.traks.ca`, over HTTPS, and Home Assistant's notifications.
 
 ### FN053 Say after an update what changed
@@ -2624,7 +2667,8 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** An administrator makes a backup of the settings, the floorplans with their pictures, the layout, the calibration, the names, the alerts, the history, the look of the WLED lights and the 3D house. PadSpan makes one by itself before a large change, which holds only what that change touches. An administrator deletes a backup.
 - **Remembers:**
   - each backup: its time, its name, whether a person made it, and its content.
-- **Limits:** The 3 newest that a person made, and the 3 newest that PadSpan made. Guest stays, waiting messages, recordings, the count of the AI reads and the counters of the usage report are not in it. A backup holds the last day of the replay data.
+  - for each backup, the version of PadSpan that made it.
+- **Limits:** The 3 newest that a person made, and the 3 newest that PadSpan made. Some acts have a count of their own beside these: 6 for the line-up of floorplans by Claude, 6 for the rooms that Claude draws, 5 for the clean-up, 1 for the suggestions from the floorplans, and 3 each for the rename of a room, a merge, and the acts of a vacuum. Guest stays, waiting messages, recordings, the count of the AI reads and the counters of the usage report are not in it. A backup holds the last day of the replay data.
 
 ### FN315 Restore a backup in parts
 
@@ -2672,6 +2716,8 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** An administrator signs up with an email and gets a year of Pro. A preview shows what goes out. The sign-up is apart from the usage report, unless a tick links the two. **Stop being a tester** deletes it from the server.
 - **Remembers:**
   - the sign-up with its own random ID, so that a person can change it or take it back. It outlives a factory reset.
+  - for a tester, what the person gave beside the email: a name, a GitHub name, interests, own words of 500 characters at most, a time zone, and which lines about the setup stay out.
+  - that the maker switched the offer off.
 - **Limits:** The usage report stays on for that year.
 - **Outside:** The server `padspan.traks.ca`, over HTTPS.
 
@@ -2680,6 +2726,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** An invite can come with the answer to a usage report, and a card shows it to administrators. **Claim** sends an email address, and the key comes there. **Later** asks again. **No thanks** ends it.
 - **Remembers:**
   - the invite with its token and its last day, the answer, and when to ask again.
+  - that the maker switched the invites off.
 - **Limits:** **Later** means one week. A wall screen never shows it.
 - **Outside:** The server `traks.ca`, over HTTPS.
 
@@ -2689,6 +2736,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Remembers:**
   - the key, its kind, its end, and each add-on with its own end. An administrator enters the key. It outlives a factory reset.
   - when the last check was, and what the server said.
+  - the keys that the server refused, 8 at most and not readable, so that no backup brings one back.
 - **Limits:** A key works 14 days past its end. An add-on covers 2 years on up to three homes. A key that holds only add-ons newer than this version reads as an add-on key.
 - **Outside:** The server `traks.ca`, over HTTPS.
 
@@ -2705,6 +2753,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** A key works in several homes. The card lists them, names this one, and removes one that nobody uses. With more than two homes, each one keeps its usage report on, and the card says which home has it off and until when.
 - **Remembers:**
   - the name of this home, its token from the server, how many homes the key has, and the last word and the warning of the server.
+  - a random ID for the server, when Home Assistant has none of its own.
 - **Limits:** Five homes. The first two always count. 14 days to switch a report on again. A home that did not check in for 45 days frees its place.
 - **Outside:** The server `traks.ca`, over HTTPS.
 
@@ -2782,6 +2831,8 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Remembers:**
   - whether the function is on. A person sets it.
   - for each recording: its name, its start and end, its readings, its marks, and the calibration points if a person asked for them. A recording stays 14 days by default.
+  - for each recording, which devices it holds, and why it ended: by a person, by its time, by its size or by a restart.
+  - the house as it was at the recording: the settings, the scanners with their places and rooms, the rooms, the walls and the floors.
 - **Limits:** 1 to 60 minutes, and 25MB for one recording. 10 recordings and 200MB in all.
 - **Public names:** `padspan_ha.capture_start` with `minutes`, `label` and `include_calibration`. `padspan_ha.capture_mark` with `room`, `x_m`, `y_m` and `keys`. `padspan_ha.capture_stop`.
 

@@ -208,7 +208,7 @@ No library was found that changes the projection smoothly, so the client has its
 - A wall screen never shows an offer, a setup step, a trial, or a card that waits for a tap.
 - **A page cannot hide the Home Assistant header.** That needs an add-on or a kiosk browser. The page can hide the sidebar in its own browser, and it then shows a way to bring the sidebar back.
 - **A page can set the brightness of the screen only in Fully Kiosk,** when `Enable JavaScript Interface` is on. The page restores the earlier brightness when it closes.
-- Some choices belong to one screen: its zoom, its arrangement, its home view, and what it shows or hides. The browser of that screen stores them. They never change the setup of the home, and a backup does not contain them.
+- Some choices belong to one screen: its zoom, its arrangement, its home view, and each layer that it shows or hides. The browser of that screen stores them, also the last brightness of each light for a tap, the hints and tours that a person closed there, and the folded parts of a page. They never change the setup of the home, and a backup does not contain them.
 
 ## 10.8 What a person must confirm
 

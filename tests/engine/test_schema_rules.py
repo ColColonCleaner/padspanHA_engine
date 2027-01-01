@@ -110,6 +110,7 @@ NAMES = ("author", "floorplan", "building_element", "device", "scanner", "captur
 # (the rule's or the trigger's name, the statements)
 CASES = [
     ("scanner_feed_type_words", "UPDATE scanner SET feed_type = 'zigbee' WHERE id = 1"),
+    ("scanner_room_needs_no_device", "UPDATE scanner SET room_id = 1, home_assistant_device_id = 'made-up' WHERE id = 1"),
     ("person_entity_domain_words", "UPDATE person SET entity_id = 2, entity_domain = 'light'"),
     ("notification_recipient_notify_entity_domain_words", "INSERT INTO notification_recipient (notify_entity_id, notify_entity_domain) VALUES (1, 'light')"),
     ("notification_recipient_notify_entity_complete", "INSERT INTO notification_recipient (notify_entity_id) VALUES (1)"),
