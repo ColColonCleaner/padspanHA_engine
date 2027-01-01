@@ -23,7 +23,7 @@ forms are:
     AUTOINCREMENT for each `id`, and WITHOUT ROWID for each table with another key, or a comment that says why the
     table keeps its rowid
     a comment names only a table, a column or a word that exists, and it fits in 125 characters
-    one meaning for an ending: `_by` is a foreign key to `author`, `_number` counts from 1, and a hash ends in `_sha256`
+    one meaning for an ending: `_by` is a foreign key to `author`, `_number` counts from 1, `_position` counts from 0, and a hash ends in `_sha256`
     a column that SQLite computes only where a key, an index or a check needs it
     the name of the table at the start of each name of a rule, an index and a trigger
     `id` as the first column, and `retired_ms` right before the four columns of who and when
@@ -130,6 +130,8 @@ def _column_findings(db: sqlite3.Connection, table: str, above: str, body: str, 
             found.append(f"a name that ends in _by and references no author: {table}.{name}")
         if name.endswith("_number") and name not in references and name != "storey_number" and not re.search(rf"{name} (>= 1\b|BETWEEN 1 AND)", rest):
             found.append(f"a number that does not count from 1: {table}.{name}")
+        if name.endswith("_position") and kind == "INTEGER" and name not in references and not re.search(rf"{name} (>= 0\b|BETWEEN 0 AND)", rest):
+            found.append(f"a position that does not count from 0: {table}.{name}")
         if generated and len(re.findall(rf"\b{name}\b", code)) < 2:
             found.append(f"a computed column that no key, index or check needs: {table}.{name}")
         if "percent" in name:

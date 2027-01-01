@@ -70,7 +70,8 @@ The other words:
 | **segment** | An area of a robovac's map that the robovac cleans as one |
 | **group** | Several lights that work as one light |
 | **scene** | The states of lights and fans that a person saved under one name |
-| **preset** | Other things that a person saved under one name: rooms for a robovac to clean, or the look of the viewer |
+| **preset** | The rooms for a robovac to clean, which a person saved under one name |
+| **look** | The theme, the glow and the markers that the viewer has on every screen |
 | **strip** | A light that is a line of lights: a strip of LEDs or a string of bulbs |
 | **piece** | A piece of furniture, a set of stairs or a model that stands in the house |
 | **form** | How a thing looks in the house: its type, its size and its colors |
@@ -166,13 +167,13 @@ These rules hold for the places in the house:
 | Floorplans | `floorplan`, `floorplan_image`, `floorplan_known_length` |
 | The content of a room scan or a drawing file | `floorplan_file`, `floorplan_file_omitted_part`, `floorplan_file_room`, `floorplan_file_room_corner`, `floorplan_file_wall_end`, `floorplan_file_piece` |
 | What an AI read, asked and proposed | `floorplan_ai_session`, `floorplan_ai_read`, `floorplan_ai_question` with `floorplan_ai_question_point`, and `floorplan_ai_suggestion` with `floorplan_ai_suggestion_point`. Two more tables hold what only a proposed placement or proposed stairs have: `floorplan_ai_suggestion_placement`, `floorplan_ai_suggestion_stairs` |
-| Built walls, doors, windows, doorways and open edges | `building_element`, `building_element_point`. `building_element_entity` holds the contact sensor, the opener and the lock of a door or a window. `building_element_door` and `building_element_open_edge` hold what only a door or only an open edge has |
+| Built walls, doors, windows, doorways and open edges | `building_element`, `building_element_point`. `building_element_entity` holds the contact sensor, the opener and the lock of a door or a window. `building_element_door` holds what only a door has |
 | Subzones | `subzone`, `subzone_corner` |
 | Receivers | `receiver` |
 | The furniture, and the form of each piece, light, device and receiver that has one | `furniture_piece`, `thing_form` with `thing_form_color` |
 | Imported furniture libraries | `furniture_model_library`, `furniture_model`, `furniture_model_rotation`, `furniture_model_file` |
 | What the camera of the viewer follows by itself | `viewer_director_subject`, `viewer_director_subject_room`, `viewer_director_alarm` |
-| The views and the looks of the viewer that a person saved | `viewer_saved_view`, `viewer_preset` |
+| The views of the viewer that a person saved, the look in use, and the looks that a person saved | `viewer_saved_view`, `viewer_look` |
 
 - **Each thing has at most one form.** `thing_form` holds the type, the size and the colors of a piece of furniture, a light, a tag or a receiver, so the viewer reads one table. For a light, the type is a word such as `pendant`.
 - **The entities of doors and windows are rows,** one for each job: the state, the opener and the lock. When a door becomes a window, its entities stay.
@@ -182,7 +183,8 @@ These rules hold for the places in the house:
 - **No column holds the room of a lamp, a beacon, a receiver, a calibration point or a subzone.** The engine computes the room from the place, so it is still right when somebody changes an outline. When a receiver has no place, the engine uses the area of its device in Home Assistant.
 - **A room that a person stated has its own column.** Examples are the room in which a person walks for the calibration, the room that a robovac's segment represents, and the room where the keys belong. NULL means that nobody stated it.
 - **A suggestion from an AI has no effect until a person accepts it.** Its row holds the person's answer. When a person called a suggestion wrong, the engine keeps that row after the session ends, so that no later session proposes the same thing again.
-- **A saved view moves the camera of one screen, and a preset changes the look on every screen.** So they are two tables. A preset can reference a saved view. Each browser remembers which view is its home view.
+- **A saved view moves the camera of one screen, and a look applies to every screen.** So they are two tables. A saved look can reference a saved view. Each browser remembers which view is its home view.
+- **The look in use is the one row of `viewer_look` that has no name.** When a person chooses a saved look, the engine copies its values into that row. So a later change of the look in use changes no saved look.
 
 The engine never deletes a room, a floor or a receiver that the history, the calibration or another thing in the house references. It retires them. A person can delete a room, a floor or a receiver that nothing references, such as a room that the house never used. The engine then also deletes its parts and what it learned about it. That delete reads the whole history once, and it is rare.
 
@@ -216,6 +218,7 @@ The files of a furniture library are stored beside the database, because one lib
 - **When a device that nobody identified is old, the engine deletes it.** When a person created something for the device, such as a notification rule, the foreign key refuses that delete ([4.5.4 What a delete also deletes](#4.5.4%20What%20a%20delete%20also%20deletes)).
 - **The addresses of a device hold the time at which it was last heard.** The engine never deletes the newest address of a device because of its age.
 - **Several devices can send the same iBeacon identity.** `identifier_ibeacon` then holds the time of the proof and the fact that proved it.
+- **An iBeacon identity stays after the delete of its device.** The undo of the delete then gives the identity back to the device. The retention deletes an identity with no device later, but never a shared one.
 
 ### 4.4.3 Home Assistant's entities
 
@@ -227,7 +230,7 @@ Each entity that PadSpan uses is a row of `entity`, and every other table refere
 |---|---|
 | The lights of a room that follow people | `light_room_rule`, `light_room_rule_entity`, and a switch for each device |
 | A light group: smart bulbs that work as one light, with their wall control, their wake-up, their bedtime and their night light | `light_group`, `light_group_member`, `light_group_wake_up` with `light_group_wake_up_weekday`, and `light_group_bedtime` with `light_group_bedtime_weekday` |
-| A day curve, which several light groups can use: how bright and how warm the light is, and when the day starts and ends | `light_day_curve`, `light_day_curve_end` |
+| A day curve, which several light groups can use: how bright and how warm the light is, and when the day starts and ends | `light_day_curve`, `light_day_curve_sun_event` |
 | The room, the volume limit and the sources of a media player | `entity_media_player`, `entity_media_source` |
 | A light that is a line of lights, such as a strip, and its points | `entity_light_strip`, `entity_light_strip_point` |
 | WLED lights, their saved states and their groups | `light_wled`, `light_wled_state`, `light_wled_group` |
@@ -245,9 +248,9 @@ Each entity that PadSpan uses is a row of `entity`, and every other table refere
 
 | What it holds | Tables |
 |---|---|
-| A known place, what each receiver heard there, and which device sent the signal | `calibration_point`, `calibration_receiver_level`, `calibration_sender` |
+| A known place, what each receiver heard there, and which device sent the signal | `calibration_point`, `calibration_point_level`, `calibration_sender` |
 | The radio model in use, with the strength of each sender and the line of each receiver | `calibration_radio_model`, `calibration_radio_sender_level`, `calibration_radio_receiver_line` |
-| The test that a person starts on the Calibration page, and its result for each point | `calibration_accuracy_test`, `calibration_accuracy_test_point` |
+| The result of the test on the Calibration page for each point, and what the same test found before the last walk | `calibration_accuracy_test_point`, `calibration_accuracy_before_walk` |
 
 The results of the calibration have their own tables, because a test of the points takes minutes, and because a new model depends on the one before it. The engine can compute each result again, so a delete of a receiver also deletes its results.
 
@@ -273,7 +276,7 @@ The robovacs and the statistics read these tables and keep no copy.
 | A guest's stay, the rooms of the stay, the rooms that are off limits, and the notifications | `guest_stay`, `guest_stay_room`, `guest_stay_off_limits_room`, `guest_stay_notification` |
 | The totals of a stay from the pre-engine version | `guest_stay_earlier_total`, `guest_stay_earlier_total_room` |
 | The accuracy of each day, a person's count of the people in the house, and a person's answer to a finding | `accuracy_daily_statistic`, `accuracy_occupancy_check`, `accuracy_finding_answer` |
-| A capture, with its devices and their addresses | `capture_session`, `capture_device`, `capture_device_address` |
+| A capture, with its devices and their addresses | `capture`, `capture_device`, `capture_device_address` |
 | What happened during a capture: the reports, the answers of the solver, the changes of its inputs, and a person's statements | `capture_rssi_report`, `capture_device_location`, `capture_input_change`, `capture_statement` |
 
 **A guest's stay has its own rows,** because the engine keeps a stay longer than the history and the device. `guest_stay_room` has one row for each time that the guest was in a room. The whole summary of the stay is a query of these rows: the arrivals, the departures, each absence, and the time in each room. A notification of the stay references the row that caused it.
@@ -290,7 +293,7 @@ A tag on a robovac is a device like any other. The robovac knows its place on it
 |---|---|
 | The robovac with its tag and a person's choices, the alarm that its tag fell off, and its last stop because of an error | `robovac`, `robovac_tag_alarm`, `robovac_error_stop` |
 | The Beacon program, which pauses a robovac in a clean to measure its tag | `robovac_beacon_program` |
-| Its maps, their line-ups in the house, the maps as the robovac gave them, and their segments | `robovac_map`, `robovac_map_placement`, `robovac_map_read`, `robovac_segment` |
+| Its maps, their placements in the house, the maps as the robovac gave them, and their segments | `robovac_map`, `robovac_map_placement`, `robovac_map_read`, `robovac_segment` |
 | The cleaning presets | `robovac_preset`, `robovac_preset_room` |
 | Its outings: the track, and the accuracy before and after | `robovac_outing`, `robovac_outing_track`, `robovac_outing_accuracy` |
 | Its standstills, and its own Wi-Fi level | `robovac_standstill`, `robovac_wifi_level` |
@@ -298,7 +301,7 @@ A tag on a robovac is a device like any other. The robovac knows its place on it
 
 - **The model is Valetudo's.** The type of an outing, the status and the layers of a map have Valetudo's words. So the engine does not need the words of each maker.
 - **The address of a robovac is in the database, and its user and password are not.** A person sets the address up, and it is not a secret. Each robovac in use has an entity, an address or both, because the bridge needs one of them to reach it.
-- **A map and its line-up are separate.** A robovac can keep several maps, and a person can line up a map again. A segment, an outing and a standstill belong to the map, and the line-up gives their floor and their place in the house. So a new line-up updates one row, and it changes nothing that the robovac measured.
+- **A map and its placement are separate.** A robovac can keep several maps, and a person can line up a map again. A segment, an outing and a standstill belong to the map, and the placement gives their floor and their place in the house. So a new line-up updates one row, and it changes nothing that the robovac measured.
 - **A preset can reference only segments of its own robovac.** The foreign key refuses a segment of another robovac, because the robovac would then clean the wrong room.
 - **No table holds the area in which a robovac can drive.** The engine computes it from the maps and the tracks, and keeps it in memory. On the machine of 4.7, it computes the area from the tracks of 24 months in 3.5s.
 - **A clean and a room location run are both outings.** A run is an outing of the type `target`.
@@ -333,6 +336,7 @@ One history records every change to what a person or an AI set up. Its three tab
 - **The undo of an older act does not destroy later work.** When a later act updated the same columns of a row, the engine does not change that row, and the screen lists it.
 - **An undo can remove a thing that a measured history references,** such as a room in which a device was. The engine then retires the thing and does not delete it.
 - **An undo cannot create some rows again,** such as a phone key that a person deleted. When a restored row references such a row, the rule of that foreign key decides. The engine clears the reference, or does not create the row, or refuses the undo.
+- **The undo of a device's delete gives the device its identifiers back.** The thing can send on after the delete, and the engine then creates a new device that nobody identified. Before the undo, the engine deletes that new device, so its identifiers are free.
 - **Each row says who created it and who last updated it.** Each table has `created_ms`, `created_by`, `updated_ms` and `updated_by`, so a reader does not need to search the history. Nine tables do not have these columns. Four of them are `author` and the three tables of the history, where the act already has an author and a time. The other five have one row for each measurement or solve. Only the engine creates their rows, it never updates them, each row has its own time, and the columns would make `history_rssi_report` 60% larger.
 - **Some acts can be undone only after another one.** For example, the calibration points on a floorplan depend on its first measurement. So the engine refuses to undo that measurement while a later calibration point references the floorplan. The screen lists what a person must undo first.
 
@@ -340,7 +344,7 @@ Each table is in one of three lists in part 1 of the script, and a test checks t
 
 | The list | Its tables | Why |
 |---|---|---|
-| Needs an act | The house, the floorplans, the receivers, the notification rules, the lights, the presence automations, the scenes, the saved views and the presets | A change without an open act is an error |
+| Needs an act | The house, the floorplans, the receivers, the notification rules, the lights, the presence automations, the scenes, the saved views, the looks and the cleaning presets | A change without an open act is an error |
 | Recorded with an act | The devices, their identifiers, the calibration points, the robovacs and the settings | The engine also creates and updates these by itself, and that is not a change of the configuration |
 | Never recorded | What the engine measured or learned, the recordings, the stays of guests, the files of images and models, and the phone keys | It is a measurement or a large file, or a person must be able to delete it permanently |
 
@@ -387,7 +391,7 @@ The database enforces the rules. It refuses a delete that would lose something, 
 | A floorplan that nobody measured | It deletes each outline and each place that is only on this floorplan, because nobody measured them | The same |
 | An act that is older than the limit of the history | Nothing | Its changes with their values |
 | An address | It deletes the reports | What the address sent last, a guess and a question |
-| A room that no row references | It deletes the last test of the calibration when an answer in it references the room | The corners, and the offsets from a robovac |
+| A room that no row references | It deletes all rows of the calibration's last test when one of them references the room | The corners, and the offsets from a robovac |
 | A person | It deletes the person from the list that the camera follows | The person's figure. The devices stay, without a person |
 
 - **The engine deletes the history first, in small steps,** because a device can have several hundred thousand rows, and all other writes would wait for one large step. The rest is one transaction. If the engine stops in the middle, the thing still exists.

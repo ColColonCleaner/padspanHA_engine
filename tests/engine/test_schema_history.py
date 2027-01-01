@@ -22,7 +22,7 @@ HOUSE = """
     INSERT INTO device_notification_rule_room (device_id, room_id) VALUES (1, 1), (1, 2);
     INSERT INTO receiver (id, feed_source_id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 'r1', 1, 0.1, 0.2, 2.4);
     INSERT INTO calibration_point (id, floor_id, x_m, y_m, z_m, measured_ms) VALUES (1, 1, 1.1, 1.3, 1, 1);
-    INSERT INTO calibration_receiver_level (calibration_point_id, receiver_id, median_rssi_dbm, mean_rssi_dbm, rssi_standard_deviation_db, sample_count)
+    INSERT INTO calibration_point_level (calibration_point_id, receiver_id, median_rssi_dbm, mean_rssi_dbm, rssi_standard_deviation_db, sample_count)
         VALUES (1, 1, -60.1, -60.3, 1.7, 9)
 """
 
@@ -211,7 +211,7 @@ def test_the_undo_of_the_first_measurement_makes_the_placement_provisional_again
     before = state(db)
     with act(db, "floorplan_measure") as measured:
         db.execute("UPDATE floorplan SET placement_is_provisional = 0 WHERE id = 2")
-        db.execute("INSERT INTO floorplan_known_length (floorplan_id, measurement_number, first_point_x_fraction, first_point_y_fraction, second_point_x_fraction,"
+        db.execute("INSERT INTO floorplan_known_length (floorplan_id, known_length_number, first_point_x_fraction, first_point_y_fraction, second_point_x_fraction,"
                    " second_point_y_fraction, length_m) VALUES (2, 1, 0, 0, 1, 0, 9)")
     assert undo(db, [measured]) == []
     assert state(db) == before
@@ -255,6 +255,26 @@ def test_the_undo_of_a_merge_of_two_devices_separates_them_again(db) -> None:
     assert undo(db, [merge]) == []
     assert state(db) == before
     assert [db.execute(f"SELECT * FROM {table}").fetchall() for table in ("history_room_span", "history_device_location")] == history
+
+
+@pytest.mark.parametrize("heard_again", [False, True])
+def test_the_undo_of_the_delete_of_a_device_gives_its_ibeacon_identity_back(db, heard_again) -> None:
+    with act(db, "device_add"):
+        db.execute("INSERT INTO identifier_ibeacon (id, uuid, major, minor) VALUES (1, '00000000-0000-0000-0000-000000000001', 1, 1)")
+        db.execute("INSERT INTO device (id, name) VALUES (3, 'Keys')")
+        db.execute("INSERT INTO identifier_ibeacon_device (identifier_ibeacon_id, device_id) VALUES (1, 3)")
+    before = state(db)
+    with act(db, "device_delete") as deleted:
+        db.execute("DELETE FROM device WHERE id = 3")
+    if heard_again:
+        # The beacon sends on, so the identity gets a device that nobody identified. The engine deletes it before the undo.
+        with write(db, author=1, now=5):
+            db.execute("INSERT INTO device (id) VALUES (4)")
+            db.execute("INSERT INTO identifier_ibeacon_device (identifier_ibeacon_id, device_id) VALUES (1, 4)")
+        with write(db, author=1, now=6):
+            db.execute("DELETE FROM device WHERE id = 4 AND id NOT IN (SELECT id FROM device_known)")
+    assert undo(db, [deleted]) == []
+    assert state(db) == before
 
 
 @pytest.fixture

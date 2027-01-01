@@ -141,7 +141,7 @@ A layer is a group of things that a person can show or hide, such as the floorpl
 
 - **A layer works in every view.** A person can look at the signal strength in the plan, at an angle, or in the 3D house.
 - **A screen is a choice of layers, a camera position and a set of tools.** The Overview, the Atlas and the 3D house all use the same viewer with different choices.
-- **A person can save a view under a name,** in the plan, at an angle or in the 3D house, and go back to it on any screen. Each screen has its own home view, and it returns to that view when nobody uses it for some time. A person can also save a look with its theme as a preset, which then applies to every screen ([4.4.1 The house](./04_DATABASE.md#4.4.1%20The%20house)).
+- **A person can save a view under a name,** in the plan, at an angle or in the 3D house, and go back to it on any screen. Each screen has its own home view, and it returns to that view when nobody uses it for some time. A person can also save the look of the viewer with its theme under a name. A look always applies to every screen ([4.4.1 The house](./04_DATABASE.md#4.4.1%20The%20house)).
 - **All floors use the same scale of color.** If each floor had its own scale, a floor with bad coverage would look good.
 - **A quantity has the same scale of color on every screen.** So 23°C never looks hot on one screen and mild on another one.
 - **A colored layer does not blend through a wall.** The color of a room comes only from the sensors in that room.

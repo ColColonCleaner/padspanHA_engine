@@ -35,7 +35,7 @@ DELETED = {
         "floorplan_ai_suggestion_stairs.floorplan_ai_suggestion_id+suggestion_type"
     ),
     "building_element": (
-        "accuracy_finding_answer.building_element_id building_element_door.building_element_id+building_element_type building_element_entity.building_element_id+building_element_type building_element_open_edge.building_element_id+building_element_type "
+        "accuracy_finding_answer.building_element_id building_element_door.building_element_id+building_element_type building_element_entity.building_element_id+building_element_type "
         "building_element_point.building_element_id+building_element_type"
     ),
     "device": (
@@ -50,7 +50,7 @@ DELETED = {
     "entity_light_strip": "entity_light_strip_point.entity_id",
     "house_scene": "house_scene_fan.house_scene_id house_scene_light.house_scene_id",
     "light_room_rule": "light_room_rule_entity.room_id",
-    "light_day_curve": "light_day_curve_end.light_day_curve_id",
+    "light_day_curve": "light_day_curve_sun_event.light_day_curve_id",
     "light_group": (
         "light_group_bedtime.light_group_id light_group_member.light_group_id "
         "light_group_wake_up.light_group_id"
@@ -60,12 +60,11 @@ DELETED = {
     "light_wled": "light_wled_state.light_wled_id",
     "relay_build": "relay_build_part.relay_build_id",
     "calibration_sender": "calibration_radio_sender_level.calibration_sender_id",
-    "calibration_point": "accuracy_finding_answer.calibration_point_id calibration_accuracy_test_point.calibration_point_id calibration_receiver_level.calibration_point_id",
-    "calibration_accuracy_test": "calibration_accuracy_test_point.calibration_accuracy_test_id",
+    "calibration_point": "accuracy_finding_answer.calibration_point_id calibration_accuracy_test_point.calibration_point_id calibration_point_level.calibration_point_id",
     "calibration_radio_model": "calibration_radio_receiver_line.calibration_radio_model_id calibration_radio_sender_level.calibration_radio_model_id",
     "history_heard_span": "history_heard_span_receiver.identifier_address_id+start_ms",
-    "capture_session": "capture_device.capture_session_id capture_input_change.capture_session_id capture_statement.capture_session_id",
-    "capture_device": "capture_device_address.capture_device_id capture_device_location.capture_device_id capture_statement.capture_device_id+capture_session_id",
+    "capture": "capture_device.capture_id capture_input_change.capture_id capture_statement.capture_id",
+    "capture_device": "capture_device_address.capture_device_id capture_device_location.capture_device_id capture_statement.capture_device_id+capture_id",
     "capture_device_address": "capture_rssi_report.capture_device_address_id",
     "subzone": "subzone_corner.subzone_id",
     "guest_stay": "guest_stay_earlier_total.guest_stay_id guest_stay_off_limits_room.guest_stay_id guest_stay_room.guest_stay_id",
@@ -93,9 +92,9 @@ CLEARED = {
     "device": "calibration_sender.device_id capture_device.device_id guest_stay.device_id receiver.device_id",
     "entity": "floorplan_ai_suggestion.entity_id",
     "person": "device.person_id",
-    "furniture_piece": "floorplan_ai_suggestion.furniture_piece_id subzone.furniture_piece_id",
+    "furniture_piece": "entity_light_strip.furniture_piece_id floorplan_ai_suggestion.furniture_piece_id subzone.furniture_piece_id",
     "robovac_preset": "robovac_outing.robovac_preset_id",
-    "viewer_saved_view": "viewer_preset.viewer_saved_view_id",
+    "viewer_saved_view": "viewer_look.viewer_saved_view_id",
 }
 
 
@@ -125,5 +124,5 @@ def test_each_foreign_key_says_what_it_does_at_a_delete() -> None:
 def test_no_trigger_deletes_or_updates_a_persons_work() -> None:
     triggers = " ".join(sql for (sql,) in new_database().execute("SELECT sql FROM sqlite_master WHERE type = 'trigger'"))
     # A guess and an identity with no proof are results of the engine's own.
-    assert sorted(re.findall(r"DELETE FROM (\w+)", triggers)) == ["identifier_address_guess", "identifier_ibeacon"]
+    assert sorted(re.findall(r"DELETE FROM (\w+)", triggers)) == ["identifier_address_guess"]
     assert "UPDATE " not in triggers.replace("AFTER UPDATE ", "")

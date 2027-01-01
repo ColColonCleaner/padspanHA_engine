@@ -40,9 +40,9 @@ BASE = [
     f"INSERT INTO robovac_outing (id, robovac_id, outing_type, start_ms, end_ms, end_reason, started_outside) VALUES (1, 1, 'full', {T}, {T + 9}, 'docked', 0)",
     "INSERT INTO robovac_standstill (id, robovac_id, robovac_outing_id, standstill_type) VALUES (1, 1, 1, 'pause')",
     f"INSERT INTO robovac_room_offset_batch (id, newest_standstill_ms, standstill_count, standstills_sha256) VALUES (1, {T}, 3, '{DIGEST}')",
-    f"INSERT INTO capture_session (id, start_ms, device_selection, engine_version, data_mode, solver_input_version, solver_input) VALUES (1, {T}, 'known', '0', 'live', 1, '{{}}')",
-    f"INSERT INTO capture_statement (id, capture_session_id, start_ms, room_id) VALUES (1, 1, {T}, 1)",
-    "INSERT INTO capture_device (id, capture_session_id, device_id) VALUES (1, 1, 2)",
+    f"INSERT INTO capture (id, start_ms, device_selection, engine_version, data_mode, solver_input_version, solver_input) VALUES (1, {T}, 'known', '0', 'live', 1, '{{}}')",
+    f"INSERT INTO capture_statement (id, capture_id, start_ms, room_id) VALUES (1, 1, {T}, 1)",
+    "INSERT INTO capture_device (id, capture_id, device_id) VALUES (1, 1, 2)",
     f"INSERT INTO guest_stay (id, device_id, name, start_ms) VALUES (1, 1, 'Made-up guest', {T})",
     "INSERT INTO identifier_ibeacon (id, uuid, major, minor) VALUES (1, '00000000-0000-0000-0000-000000000000', 1, 1), (2, '00000000-0000-0000-0000-000000000000', 1, 2)",
     "INSERT INTO identifier_ibeacon_device (identifier_ibeacon_id, device_id) VALUES (1, 1), (2, 2)",
@@ -60,18 +60,18 @@ BASE = [
     "INSERT INTO light_day_curve (id, name) VALUES (1, 'Made-up curve')",
     "INSERT INTO light_group (id, name, light_day_curve_id) VALUES (1, 'Made-up group', 1)",
     "INSERT INTO light_wled_group (id, name) VALUES (1, 'Made-up group')",
-    "INSERT INTO light_wled (id, mac_address, control_method) VALUES (1, '5A:5A:5A:00:00:21', 'wled_sync')",
+    "INSERT INTO light_wled (id, mac_address, wled_sync_controls) VALUES (1, '5A:5A:5A:00:00:21', 1)",
     "INSERT INTO viewer_saved_view (id, name, list_position, projection, camera_target_x_m, camera_target_y_m, camera_target_z_m, camera_rotation_degrees, camera_tilt_degrees, visible_length_m, floor_gap_m,"
     " floor_shift_m) VALUES (1, 'Made-up view', 0, 'perspective', 1, 2, 0, 45, 35, 12, 0, 0)",
-    "INSERT INTO viewer_preset (id, name, list_position, theme_enabled, theme, lights_fitted_to_room, shows_brightness_lines, shows_beacons, shows_marker_codes,"
-    " shows_unchanged_lights, glow_enabled, glow_style, glow_reach_fraction, glow_edge_smoothness, glow_faintness_fraction) VALUES (1, 'Made-up preset', 0, 1, 'classic', 0, 0, 1, 0, 0, 1, 'halo', 0.5, -0.2, 0)",
+    "INSERT INTO viewer_look (id, name, list_position, theme_enabled, theme, shows_light_colors, lights_fitted_to_room, shows_brightness_lines, shows_beacons, shows_marker_codes,"
+    " shows_unchanged_lights, glow_enabled, glow_style, glow_reach_fraction, glow_edge_smoothness, glow_faintness_fraction) VALUES (1, 'Made-up preset', 0, 1, 'classic', 1, 0, 0, 1, 0, 0, 1, 'halo', 0.5, -0.2, 0)",
     "INSERT INTO house_scene (id, name, list_position) VALUES (1, 'Made-up scene', 0)",
     "INSERT INTO house_scene_light (house_scene_id, entity_id, turned_on, brightness_fraction, color_mode) VALUES (1, 2, 1, 0.5, 'brightness')",
     "INSERT INTO entity (id, home_assistant_entity_id) VALUES (6, 'fan.made_up')",
     "INSERT INTO house_scene_fan (house_scene_id, entity_id, turned_on, speed_fraction) VALUES (1, 6, 1, 0.5)",
     "INSERT INTO furniture_model_library (id, name) VALUES (1, 'Made-up library')",
     "INSERT INTO furniture_model (id, furniture_model_library_id, library_model_id, name, width_m, depth_m, height_m) VALUES (1, 1, 'sofa', 'Sofa', 2, 1, 1)",
-    f"INSERT INTO furniture_model_file (furniture_model_id, file_path, file_type, file_sha256) VALUES (1, 'sofa/sofa.obj', 'form', '{DIGEST}')",
+    f"INSERT INTO furniture_model_file (furniture_model_id, file_path, file_type, file_sha256) VALUES (1, 'sofa/sofa.obj', 'mesh', '{DIGEST}')",
 ]
 CHANGE = "INSERT INTO configuration_change (configuration_act_id, table_name, row_key, change_type) VALUES "
 VALUE = "INSERT INTO configuration_change_value VALUES "
@@ -98,12 +98,12 @@ PROPOSAL = "INSERT INTO floorplan_ai_suggestion (seen_sha256, floorplan_id, sugg
 SEEN = f") VALUES ('{DIGEST}', 1, 1, "
 QUESTION = "INSERT INTO floorplan_ai_question (floorplan_ai_session_id, question_number, floorplan_id, question_type"
 KEY = "INSERT INTO identifier_phone_key (identity_resolving_key, device_id, phone_name, "
-MEASURE = ("INSERT INTO floorplan_known_length (floorplan_id, measurement_number, first_point_x_fraction, first_point_y_fraction,"
+MEASURE = ("INSERT INTO floorplan_known_length (floorplan_id, known_length_number, first_point_x_fraction, first_point_y_fraction,"
            " second_point_x_fraction, second_point_y_fraction, length_m) VALUES ")
 REAL = "UPDATE floorplan SET placement_is_provisional = 0 WHERE id = 1"
 NAMES = {"author": 255, "floor": 80, "room": 100, "floorplan": 120, "building_element": 200, "device": 48, "receiver": 120, "entity": 120,
-         "capture_session": 60, "subzone": 40, "furniture_piece": 60, "guest_stay": 60, "robovac": 40,
-         "robovac_segment": 100, "robovac_preset": 40, "light_group": 60, "light_day_curve": 60, "light_wled_group": 60, "viewer_preset": 60, "viewer_saved_view": 60,
+         "capture": 60, "subzone": 40, "furniture_piece": 60, "guest_stay": 60, "robovac": 40,
+         "robovac_segment": 100, "robovac_preset": 40, "light_group": 60, "light_day_curve": 60, "light_wled_group": 60, "viewer_look": 60, "viewer_saved_view": 60,
          "furniture_model_library": 120, "furniture_model": 200}
 
 # (the rule's or the trigger's name, the statements)
@@ -154,7 +154,7 @@ CASES = [
     ("floorplan_ai_session_end_has_reason", SESSION + ", end_reason) VALUES ('scale', 5, 'person')"),
     ("floorplan_ai_session_ends_after_its_start", SESSION + ", end_ms, end_reason) VALUES ('scale', 5, 4, 'person')"),
     ("floorplan_ai_session_wait_needs_open_session", SESSION + ", end_ms, end_reason, waits_for_new_scale) VALUES ('rooms', 5, 6, 'person', 1)"),
-    ("floorplan_ai_read_end_ms_limit", "INSERT INTO floorplan_ai_read (floorplan_ai_session_id, read_number, floorplan_id, start_ms, end_ms) VALUES (1, 1, 1, 5, 4)"),
+    ("floorplan_ai_read_ends_after_its_start", "INSERT INTO floorplan_ai_read (floorplan_ai_session_id, read_number, floorplan_id, start_ms, end_ms) VALUES (1, 1, 1, 5, 4)"),
     ("floorplan_ai_read_ends_with_answer_or_failure", READ + ", end_ms) VALUES (1, 1, 1, 5, 6)"),
     ("floorplan_ai_read_ends_with_answer_or_failure", READ + ", ai_answer) VALUES (1, 1, 1, 5, '{}')"),
     ("floorplan_ai_read_ends_with_answer_or_failure", READ + ", end_ms, ai_answer, failure_code) VALUES (1, 1, 1, 5, 6, '{}', 'timeout')"),
@@ -189,10 +189,11 @@ CASES = [
     # The scenes and the presets of the flat view.
     *[("house_scene_light_off_has_no_state", f"UPDATE house_scene_light SET {facts}") for facts in ("turned_on = 0", "turned_on = 0, color_mode = NULL")],
     ("house_scene_light_color_complete", "UPDATE house_scene_light SET color_mode = 'hs', hue_degrees = 30"),
-    ("house_scene_light_color_complete", "UPDATE house_scene_light SET color_mode = 'rgb', red = 1, green = 1"),
+    ("house_scene_light_color_complete", "UPDATE house_scene_light SET color_mode = 'rgbww', rgb_color = '#010101', cold_white_fraction = 1"),
+    ("house_scene_light_rgb_color_form", "UPDATE house_scene_light SET color_mode = 'rgb', rgb_color = 'red'"),
     *[("house_scene_light_color_fits_mode", f"UPDATE house_scene_light SET {facts}") for facts in (
-        "color_mode = 'color_temp'", "color_temperature_kelvin = 3000", "color_mode = 'hs'", "color_mode = 'rgbw', red = 1, green = 1, blue = 1",
-        "color_mode = 'rgb', red = 1, green = 1, blue = 1, white = 1")],
+        "color_mode = 'color_temp'", "color_temperature_kelvin = 3000", "color_mode = 'hs'", "color_mode = 'rgbw', rgb_color = '#010101'",
+        "color_mode = 'rgb', rgb_color = '#010101', white_fraction = 1")],
     ("house_scene_light_entity_domain_words", "UPDATE house_scene_light SET entity_id = 4, entity_domain = 'lock'"),
     ("house_scene_fan_entity_domain_words", "UPDATE house_scene_fan SET entity_id = 4, entity_domain = 'lock'"),
     ("house_scene_fan_off_has_no_state", "UPDATE house_scene_fan SET turned_on = 0"),
@@ -207,8 +208,8 @@ CASES = [
     ("building_element_entity_building_element_type_words", "INSERT INTO building_element_entity (building_element_id, building_element_type, element_job, entity_id) VALUES (1, 'built_wall', 'lock', 4)"),
     ("building_element_entity_building_element_type_words", "INSERT INTO building_element_entity (building_element_id, building_element_type, element_job, entity_id) VALUES (2, 'door', 'lock', 4)",
      "UPDATE building_element SET building_element_type = 'doorway' WHERE id = 2"),
-    ("building_element_open_edge_building_element_type_words", "INSERT INTO building_element_open_edge (building_element_id, building_element_type, railing_type) VALUES (1, 'built_wall', 'glass')"),
-    ("building_element_open_edge_railing_type_words", "INSERT INTO building_element_open_edge (building_element_id, railing_type) VALUES (1, 'wood')"),
+    ("building_element_railing_type_words", "UPDATE building_element SET building_element_type = 'open_edge', railing_type = 'wood' WHERE id = 1"),
+    ("building_element_railing_needs_open_edge", "UPDATE building_element SET railing_type = 'glass' WHERE id = 1"),
     ("building_element_open_edge_is_empty", "UPDATE building_element SET building_element_type = 'open_edge', material = 'brick' WHERE id = 1"),
     ("building_element_open_edge_is_empty", "UPDATE building_element SET building_element_type = 'open_edge', attenuation_db = 3 WHERE id = 1"),
     *[("building_element_attenuation_db_limit", f"UPDATE building_element SET attenuation_db = {v} WHERE id = 1") for v in (-1, 31)],
@@ -306,13 +307,13 @@ CASES = [
         ("hand_change_ends_after_s", 86401),
         ("night_light_start_minute_of_day", 1440), ("night_light_end_minute_of_day", -1))],
     ("light_group_night_light_complete", GROUP + "night_light_start_minute_of_day = 5"),
-    ("light_day_curve_end_sun_event_words", "INSERT INTO light_day_curve_end (light_day_curve_id, sun_event, offset_s) VALUES (1, 'noon', 5)"),
-    ("light_day_curve_end_offset_s_limit", "INSERT INTO light_day_curve_end (light_day_curve_id, sun_event, offset_s) VALUES (1, 'sunset', 10801)"),
-    *[("light_day_curve_end_fixed_time_stands_alone", f"INSERT INTO light_day_curve_end (light_day_curve_id, sun_event, fixed_minute_of_day, {column}) VALUES (1, 'sunset', 420, 5)") for column in (
+    ("light_day_curve_sun_event_sun_event_words", "INSERT INTO light_day_curve_sun_event (light_day_curve_id, sun_event, offset_s) VALUES (1, 'noon', 5)"),
+    ("light_day_curve_sun_event_offset_s_limit", "INSERT INTO light_day_curve_sun_event (light_day_curve_id, sun_event, offset_s) VALUES (1, 'sunset', 10801)"),
+    *[("light_day_curve_sun_event_fixed_time_stands_alone", f"INSERT INTO light_day_curve_sun_event (light_day_curve_id, sun_event, fixed_minute_of_day, {column}) VALUES (1, 'sunset', 420, 5)") for column in (
         "offset_s", "earliest_minute_of_day", "latest_minute_of_day")],
-    ("light_day_curve_end_states_something", "INSERT INTO light_day_curve_end (light_day_curve_id, sun_event) VALUES (1, 'sunset')"),
-    ("light_day_curve_end_limits_in_order",
-     "INSERT INTO light_day_curve_end (light_day_curve_id, sun_event, earliest_minute_of_day, latest_minute_of_day) VALUES (1, 'sunrise', 500, 400)"),
+    ("light_day_curve_sun_event_states_something", "INSERT INTO light_day_curve_sun_event (light_day_curve_id, sun_event) VALUES (1, 'sunset')"),
+    ("light_day_curve_sun_event_limits_in_order",
+     "INSERT INTO light_day_curve_sun_event (light_day_curve_id, sun_event, earliest_minute_of_day, latest_minute_of_day) VALUES (1, 'sunrise', 500, 400)"),
     ("light_group_member_entity_domain_words", GROUP_MEMBER + ", entity_domain) VALUES (1, 4, 'bulb', 'lock')"),
     ("light_group_member_wall_control_needs_role", GROUP_MEMBER + ", wall_control_id) VALUES (1, 2, 'bulb', 2)"),
     *[(f"light_group_{timer}_{column}_limit", f"INSERT INTO light_group_{timer} (light_group_id, {column}) VALUES (1, {v})") for timer, column, v in (
@@ -320,9 +321,8 @@ CASES = [
         ("bedtime", "fade_s", 7201))],
     *[(f"light_group_{timer}_weekday_weekday_limit", f"INSERT INTO light_group_{timer} (light_group_id) VALUES (1)",
        f"INSERT INTO light_group_{timer}_weekday (light_group_id, weekday, minute_of_day) VALUES (1, 7, 400)") for timer in ("wake_up", "bedtime")],
-    ("light_wled_control_method_words", "UPDATE light_wled SET control_method = 'home_assistant'"),
-    ("light_wled_control_method_fits_group", "UPDATE light_wled SET control_method = NULL"),
-    ("light_wled_control_method_fits_group", "UPDATE light_wled SET light_wled_group_id = 1"),
+    ("light_wled_control_fits_group", "UPDATE light_wled SET wled_sync_controls = NULL"),
+    ("light_wled_control_fits_group", "UPDATE light_wled SET light_wled_group_id = 1"),
     ("light_wled_kept_sync_needs_change", "UPDATE light_wled SET keeps_stored_sync = 1"),
     ("light_wled_leader_needs_group", "UPDATE light_wled SET leads_group = 1"),
     ("light_wled_mac_address_form", "UPDATE light_wled SET mac_address = '5a:5a:5a:00:00:21'"),
@@ -337,14 +337,12 @@ CASES = [
     ("calibration_point_stationary_beacon_needs_sender", "INSERT INTO calibration_point (x_m, y_m, measured_ms, creation_method) VALUES (1, 1, 1, 'stationary_beacon')"),
     ("calibration_point_outing_needs_robovac", POINT + "robovac_outing_id) VALUES (1, 1, 1, 'spot', 1)"),
     *[(f"calibration_radio_model_{column}_limit", f"UPDATE calibration_radio_model SET {column} = 9") for column in ("test_correct_room_count", "test_previous_correct_room_count")],
-    ("calibration_accuracy_test_before_walk_complete", "INSERT INTO calibration_accuracy_test (id, tested_ms, before_walk_test_spot_count) VALUES (1, 1, 5)"),
     ("calibration_radio_model_weights_complete", "UPDATE calibration_radio_model SET radio_fit_weight = 0.5"),
     ("calibration_radio_model_floor_test_complete", "UPDATE calibration_radio_model SET floor_test_outcome = NULL"),
     ("calibration_radio_model_better_floor_needs_weights", "UPDATE calibration_radio_model SET floor_test_outcome = 'better'"),
     ("calibration_radio_model_floor_test_learned_correct_count_limit", "UPDATE calibration_radio_model SET floor_test_learned_correct_count = 10"),
     ("calibration_radio_model_input_sha256_form", "UPDATE calibration_radio_model SET input_sha256 = 'x'"),
-    ("calibration_accuracy_test_point_test_method_words", "INSERT INTO calibration_accuracy_test (id, tested_ms) VALUES (1, 1)",
-     "INSERT INTO calibration_accuracy_test_point (calibration_point_id, test_method) VALUES (1, 'guess')"),
+    ("calibration_accuracy_test_point_test_method_words", "INSERT INTO calibration_accuracy_test_point (calibration_point_id, test_method) VALUES (1, 'guess')"),
     ("calibration_radio_receiver_line_visit_count_limit", "INSERT INTO calibration_radio_receiver_line (receiver_id, calibration_radio_model_id, rssi_at_1m_dbm, slope_db_per_decade, visit_count, r_squared) VALUES (1, 1, -60, 20, -1, NULL)"),
     # The history and the captures.
     ("history_device_location_place_complete", "INSERT INTO history_device_location (device_id, solved_ms, x_m, y_m) VALUES (1, 1, 5, 5)"),
@@ -354,9 +352,9 @@ CASES = [
     ("history_device_location_solve_method_words", "INSERT INTO history_device_location (device_id, solved_ms, room_id, solve_method) VALUES (1, 1, 1, 'guess')"),
     ("history_room_span_ends_after_its_start", "INSERT INTO history_room_span (device_id, start_ms, end_ms, start_reason) VALUES (1, 9, 8, 'arrival')"),
     ("history_heard_span_ends_after_its_start", "INSERT INTO history_heard_span (identifier_address_id, start_ms, end_ms, strongest_rssi_dbm) VALUES (1, 9, 8, -70)"),
-    ("capture_session_end_has_reason", "UPDATE capture_session SET end_ms = start_ms WHERE id = 1"),
-    ("capture_session_ends_after_its_start", "UPDATE capture_session SET end_ms = 1, end_reason = 'person' WHERE id = 1"),
-    ("capture_session_discarded_device_record_count_limit", "UPDATE capture_session SET discarded_device_record_count = -1 WHERE id = 1"),
+    ("capture_end_has_reason", "UPDATE capture SET end_ms = start_ms WHERE id = 1"),
+    ("capture_ends_after_its_start", "UPDATE capture SET end_ms = 1, end_reason = 'person' WHERE id = 1"),
+    ("capture_discarded_device_record_count_limit", "UPDATE capture SET discarded_device_record_count = -1 WHERE id = 1"),
     ("capture_device_address_ends_after_its_start", "INSERT INTO capture_device_address (capture_device_id, address_or_espresense_id, start_ms, end_ms) VALUES (1, 'x', 2, 1)"),
     ("capture_device_location_place_complete", SOLVE + ", x_m, y_m) VALUES (1, 1, 1, 1)"),
     ("capture_statement_place_complete", "UPDATE capture_statement SET x_m = 1, y_m = 1 WHERE id = 1"),
@@ -390,7 +388,7 @@ CASES = [
     ("relay_build_build_type_words", BUILD + ") VALUES (1, 2, 'Gate', 'gate')"),
     ("relay_build_part_part_type_words", BUILD + ") VALUES (1, 2, 'Gate', 'momentary_opener')", "INSERT INTO relay_build_part (relay_build_id, part_type, home_assistant_id) VALUES (1, 'relay', 'a')"),
     # The 3D house and the client.
-    ("furniture_piece_stair_goes_to_another_floor", "UPDATE furniture_piece SET stair_to_floor_id = 1 WHERE id = 1"),
+    ("furniture_piece_stairs_go_to_another_floor", "UPDATE furniture_piece SET stairs_to_floor_id = 1 WHERE id = 1"),
     *[(f"thing_form_{size}_limit", FORM + f", device_id) VALUES ('x', {', '.join('0' if size == s else '1' for s in ('width_m', 'depth_m', 'height_m'))}, 1)")
       for size in ("width_m", "depth_m", "height_m")],
     *[(f"furniture_model_{size}_limit", f"UPDATE furniture_model SET {size} = 0 WHERE id = 1") for size in ("width_m", "depth_m", "height_m")],
@@ -405,6 +403,9 @@ CASES = [
     ("viewer_director_subject_references_one_thing", "INSERT INTO viewer_director_subject (list_position, person_id, device_id) VALUES (0, 1, 1)"),
     ("viewer_director_subject_trigger_event_words", "INSERT INTO viewer_director_subject (list_position, person_id, trigger_event) VALUES (0, 1, 'departure')"),
     *[("client_tip_tip_id_form", f"INSERT INTO client_tip (tip_id, dismissed) VALUES ('{v}', 1)") for v in ("", "Guest tags")],
+    ("viewer_look_saved_complete", "UPDATE viewer_look SET name = NULL"),
+    ("viewer_look_view_needs_name", "UPDATE viewer_look SET name = NULL, list_position = NULL, viewer_saved_view_id = 1"),
+    ("viewer_look_list_position_limit", "UPDATE viewer_look SET list_position = -1"),
     ("client_tip_states_something", "INSERT INTO client_tip (tip_id) VALUES ('guest_tags')"),
     ("client_tip_shown_complete", "INSERT INTO client_tip (tip_id, first_shown_ms) VALUES ('guest_tags', 5)"),
     ("client_tip_shown_complete", "INSERT INTO client_tip (tip_id, first_shown_ms, last_shown_ms) VALUES ('guest_tags', 5, 4)"),
@@ -436,7 +437,7 @@ CASES = [
     ("robovac_in_use_can_be_reached", "UPDATE robovac SET network_address = NULL WHERE id = 1"),
     ("robovac_network_address_form", "UPDATE robovac SET network_address = 'user@robovac' WHERE id = 1"),
     ("robovac_entity_domain_words", "UPDATE robovac SET entity_domain = 'light' WHERE id = 1"),
-    ("robovac_outing_line_up_check_words", OUTING + ", line_up_check) VALUES (1, 5, 6, 'idle', 0, 'ok')"),
+    ("robovac_outing_placement_check_words", OUTING + ", placement_check) VALUES (1, 5, 6, 'idle', 0, 'ok')"),
     ("robovac_standstill_place_needs_map", STILL + ", map_x_m, map_y_m) VALUES (1, 1, 'still', 1, 1)"),
     ("robovac_error_stop_outcome_words", "INSERT INTO robovac_error_stop (robovac_id, stopped_ms, outcome) VALUES (1, 5, 'going')"),
     ("robovac_wifi_level_access_point_bssid_form",
@@ -457,7 +458,7 @@ CASES = [
     ("robovac_standstill_place_complete", STILL + ", robovac_map_id, map_x_m) VALUES (1, 1, 'still', 1, 1)"),
     ("robovac_standstill_times_in_order", STILL + ", start_ms, end_ms) VALUES (1, 1, 'still', 4, 3)"),
     ("robovac_standstill_place_choice_needs_pause", STILL + ", place_choice_reason) VALUES (1, 1, 'still', 'probe')"),
-    ("robovac_standstill_check_needs_no_outing", STILL + ", line_up_check) VALUES (1, 1, 'still', 'fits')"),
+    ("robovac_standstill_check_needs_no_outing", STILL + ", placement_check) VALUES (1, 1, 'still', 'fits')"),
     ("robovac_standstill_alarm_and_dock", STILL + ", tag_fell_off_alarm) VALUES (1, 1, 'still', 0)"),
     ("robovac_standstill_no_outing_only_at_dock", STILL + ") VALUES (1, NULL, 'still')"),
     ("robovac_room_offset_offset_and_state", OFFSET + ", unlimited_offset_m, cell_disagreement_m) VALUES (1, 1, 1, 1, 1, 0.5, 'ready', 1, 1)"),
@@ -517,7 +518,7 @@ def test_each_json_text_is_in_the_list_of_the_scripts_head(house) -> None:
     found = {(table, column) for table, sql in tables.items() for column in re.findall(r"json_valid\((\w+)\)", sql)}
     assert found == {
         ("configuration_change", "row_key"), ("floorplan_ai_read", "ai_answer"), ("light_wled", "original_sync_settings"), ("light_wled_state", "saved_state"),
-        ("light_wled_state", "led_setup"), ("robovac_map_read", "map_data"), ("capture_session", "solver_input"), ("capture_device", "solver_state"),
+        ("light_wled_state", "led_setup"), ("robovac_map_read", "map_data"), ("capture", "solver_input"), ("capture_device", "solver_state"),
         ("capture_input_change", "changed_solver_input"), ("thing_form", "parameters"), ("thing_form", "details")}
 
 

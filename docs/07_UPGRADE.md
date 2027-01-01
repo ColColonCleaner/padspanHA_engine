@@ -148,13 +148,13 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 ### 7.7.1 The viewer
 
-- **A saved look of the flat map** becomes a row of `viewer_preset`. When it also has a view, that view becomes a row of `viewer_saved_view` with the same name, and the preset references it. The gap and the shift between the floors are in pixels in the old store, and the upgrade computes them in meters.
+- **A saved look of the flat map** becomes a row of `viewer_look`. When it also has a view, that view becomes a row of `viewer_saved_view` with the same name, and the look references it. The look that the flat map has at the upgrade becomes the row with no name. When a saved look does not say one of the choices, it takes that choice from this row. The gap and the shift between the floors are in pixels in the old store, and the upgrade computes them in meters.
 - **The saved views of the 3D house** are in the storage of each browser, where the engine cannot read them. When a browser opens the new version for the first time, the client sends its views once, and each one becomes a row of `viewer_saved_view`. The browser keeps the choice of its home view.
 
 ## 7.8 Calibration
 
 - Each point gets one sender. A point of a deleted device gets a sender with no device, one for each key, because the engine computes the strength of a sender from its points.
-- **A point that the pre-engine version created by itself from a stationary beacon keeps its mark `automatic`.** Nothing can prove today that the beacon was at its place then. So a person can find these points and delete them together.
+- **A point that the pre-engine version created by itself from a stationary beacon gets the creation method `stationary_beacon`.** Nothing can prove today that the beacon was at its place then. So a person can find these points and delete them together.
 - The upgrade omits the last result of the calibration test. A person runs the test again.
 - A point of a robovac references its outing, so a person can still delete the points of that outing.
 
@@ -162,11 +162,11 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 The pre-engine version keeps one store for each robovac, and its clean records in a separate store.
 
-- **The link of a map to a floorplan** becomes a map with one line-up. Its six numbers become a place and a rotation. When they also contain a different scale or a shear, the report records that, and the screen asks for a new line-up.
+- **The link of a map to a floorplan** becomes a map with a placement. Its six numbers become a place and a rotation. When they also contain a different scale or a shear, the report records that, and the screen asks for a new line-up.
 - **A place of an outing** is a place in the house in the old store. The upgrade computes its place on the robovac's map from the line-up that gave it. When the store does not say which line-up that was, the outing keeps its times and has no places, because a guess could be wrong and nothing would show the error.
 - **A direction in a robovac's own axes** becomes one on its map.
 - **A room location run and a clean** each become an outing. The stops of a run become standstills of the type `target`.
-- **The room of a segment** gets no row, because the store does not say whether a person confirmed it. The engine computes it from the line-up at each read. The screen shows the pairs, and a person can correct each one.
+- **The room of a segment** gets no row, because the store does not say whether a person confirmed it. The engine computes it from the placement at each read. The screen shows the pairs, and a person can correct each one.
 - **A preset names rooms by their names.** Each name finds its room, and the report lists a name that finds none, with the preset.
 - **A rename or a delete of a room did not reach these stores.** So each name in them can be out of date, and the upgrade treats none as proof.
 - **The switch for the room offsets** existed for each robovac, and the offsets were on when any switch was on. The switch becomes a single setting for the home. That setting is on when at least one switch was on.

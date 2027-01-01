@@ -83,6 +83,7 @@ def test_a_script_that_keeps_each_form_has_no_finding(script) -> None:
     (_with("-- How full.\n    charge INTEGER NOT NULL CONSTRAINT full_limit CHECK (charge > 0),"), "a name that does not start with its table: full_limit"),
     (_with("-- When. NULL: in use.\n    retired_ms INTEGER,"), "a column after retired_ms: tag.tag_type"),
     (SOUND.replace("    -- The number of the row.\n", "    -- The color.\n    color_name TEXT NOT NULL,\n    -- The number of the row.\n"), "a column before the id: tag.color_name"),
+    (_with("-- The place in the list.\n    list_position INTEGER NOT NULL,"), "a position that does not count from 0: tag.list_position"),
     (_with("-- The hash.\n    photo_digest TEXT NOT NULL,"), "a word that the names do not use: photo_digest"),
     (_with("-- The type in capitals.\n    capitals TEXT GENERATED ALWAYS AS (upper(tag_type)) VIRTUAL,"),
      "a computed column that no key, index or check needs: tag.capitals"),
