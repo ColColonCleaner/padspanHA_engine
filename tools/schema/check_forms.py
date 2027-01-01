@@ -44,7 +44,8 @@ SCHEMA = Path(__file__).resolve().parents[2] / "custom_components" / "padspan_ha
 COMMENT_WIDTH = 125
 # The words that the verbs in the script's head replace: create, delete, reference and drop.
 OLD_WORDS = "made|gone|links?|linked|removes|removed|(?<!to )remove"      # "to remove" is in the list, where it explains two verbs
-SHORT_WORDS = "config|digest|hash|look"  # a shortened word, two other words for a hash, and another word for an appearance
+# A shortened word, two other words for a hash, another word for an appearance, and words for which Home Assistant has a name.
+SHORT_WORDS = "config|digest|hash|look|receiver|robovac|maker|storey"
 BRITISH = re.compile(r"(?<![a-z])(?:[a-z]*(?:colour|favour|behaviour|neighbour|honour)[a-z]*|(?:centi|milli|kilo)?metres?|centres?|centred|grey|licences?|judgement|"
                      r"catalogues?|analys(?:e|ed|es)|(?:recogn|organ|real|normal|optim|minim|maxim|summar|synchron|initial|visual|categor)is(?:e|ed|es|ing|ation)|"
                      r"travell(?:ed|er|ing)|cancell(?:ed|ing)|labell(?:ed|ing)|modell(?:ed|ing)|programmes?|learnt)(?![a-z])", re.I)
@@ -128,7 +129,7 @@ def _column_findings(db: sqlite3.Connection, table: str, above: str, body: str, 
             found.append(f"a time that is no INTEGER: {table}.{name}")
         if name.endswith("_by") and references.get(name) != "author":
             found.append(f"a name that ends in _by and references no author: {table}.{name}")
-        if name.endswith("_number") and name not in references and name != "storey_number" and not re.search(rf"{name} (>= 1\b|BETWEEN 1 AND)", rest):
+        if name.endswith("_number") and name not in references and not re.search(rf"{name} (>= 1\b|BETWEEN 1 AND)", rest):
             found.append(f"a number that does not count from 1: {table}.{name}")
         if name.endswith("_position") and kind == "INTEGER" and name not in references and not re.search(rf"{name} (>= 0\b|BETWEEN 0 AND)", rest):
             found.append(f"a position that does not count from 0: {table}.{name}")

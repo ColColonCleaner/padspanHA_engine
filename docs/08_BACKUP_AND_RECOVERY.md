@@ -30,7 +30,7 @@ A snapshot holds the setup of the house with the history of its changes, and the
 
 - **The history:** the reports, the locations, the times in the rooms, and the times at which the home heard an address. The snapshot still has the newest location of each device and its newest time in a room, because they say where a thing was last.
 - **The recordings.**
-- **The track of a robovac in each outing,** because of its size. The snapshot has the outings and the standstills.
+- **The track of a vacuum in each outing,** because of its size. The snapshot has the outings and the standstills.
 - **The stays of the guests,** because a restore must never bring back the name of a guest that a person deleted.
 
 The database script lists these tables. A snapshot contains the images of the floorplans. It does not contain the files of the furniture libraries, because one library can have 400MB. In a test with a history of 6 million reports, a snapshot had 16MB and took 0.2s, and a whole copy had 263MB.
@@ -125,7 +125,7 @@ A person uses a factory reset for a new start, and sometimes for an uninstall. T
 
 - **The way that works is a backup of Home Assistant,** restored on the new machine. PadSpan's rooms and devices reference floors, areas and devices in Home Assistant. With a copy of only PadSpan's files, these references are wrong in another Home Assistant.
 - **A person switches the old machine off first.** Two machines with the same home both act on the same lights.
-- **The Bluetooth adapter in the new machine is a different receiver.** A person places it, and one action assigns the calibration from the old adapter to it.
+- **The Bluetooth adapter in the new machine is a different scanner.** A person places it, and one action assigns the calibration from the old adapter to it.
 
 ## 8.9 After an uninstall
 

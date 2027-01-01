@@ -23,7 +23,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** PadSpan's rooms are the areas in Home Assistant. A person adds, renames and removes a room there, and PadSpan follows. PadSpan shows and reports a room's name with the same letters as Home Assistant has it.
 - **Remembers:**
   - for each room, only what Home Assistant has no place for: its outline on a floorplan, its colour, its ceiling height, its split level and the like. Other functions name each one.
-- **Limits:** A room that a person only wants on the map needs an area and an outline, and no receiver. A room with no floor in Home Assistant is offered on every floorplan.
+- **Limits:** A room that a person only wants on the map needs an area and an outline, and no scanner. A room with no floor in Home Assistant is offered on every floorplan.
 - **Outside:** Home Assistant's area registry.
 
 ### FN002 Take the floors from Home Assistant and stack them
@@ -48,7 +48,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN005 Carry a new room name through PadSpan
 
-- **Does:** When a person renames an area in Home Assistant, PadSpan gives the new name to everything that it keeps for that room: the outline, the colour and the height, the neighbours, the receivers placed in it, its bounds on each floorplan, its calibration points and room walks, the Follow alerts that watch it, what PadSpan learned about it, and the map from rooms to tags. It makes a backup first and renames nothing without one, and it writes one line into Home Assistant's log.
+- **Does:** When a person renames an area in Home Assistant, PadSpan gives the new name to everything that it keeps for that room: the outline, the colour and the height, the neighbours, the scanners placed in it, its bounds on each floorplan, its calibration points and room walks, the Follow alerts that watch it, what PadSpan learned about it, and the map from rooms to tags. It makes a backup first and renames nothing without one, and it writes one line into Home Assistant's log.
 - **Remembers:**
   - an automatic backup from before the change, with the text **Before renaming room …** in the backup list. The last 3 stay.
   - Past records keep the old name: the movement history, lost and found, the recordings, the time line, the guest stays, the room label of a sub-zone, the room list of the Live Aboard director, the ESPresense room map, and the names inside a saved room scan or inside the undo of an AI plan.
@@ -63,7 +63,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN007 See every room in one table
 
-- **Does:** The **Rooms** screen lists each room with its name, its floor, its colour, whether its outline is drawn, its ceiling height, its split level, its kind of space, its surface, its receivers, who is in it now, and its lights. From a row, a person opens the outline on its floorplan, the receivers, or Home Assistant's own page for the name.
+- **Does:** The **Rooms** screen lists each room with its name, its floor, its colour, whether its outline is drawn, its ceiling height, its split level, its kind of space, its surface, its scanners, who is in it now, and its lights. From a row, a person opens the outline on its floorplan, the scanners, or Home Assistant's own page for the name.
 - **Remembers:** nothing
 
 ### FN008 Give a room its colour
@@ -127,18 +127,18 @@ An administrator is a person whose Home Assistant account has administrator righ
   - for each floor, its height and its base elevation, each one optional. A person sets them.
 - **Limits:** 2.8m where nobody set a height. The setup has this step only with two indoor floors or more.
 
-### FN060 Put a floorplan's rooms and receivers on the map of the house
+### FN060 Put a floorplan's rooms and scanners on the map of the house
 
-- **Does:** What a person draws on a floorplan is first only on that picture. **Put it on the map** adds its rooms and its receivers to the map of the house, which positions, the Overview and the Atlas use. It adds only what the map does not have yet, and it changes nothing that is there. One room can go on the map alone from the **Rooms** screen.
+- **Does:** What a person draws on a floorplan is first only on that picture. **Put it on the map** adds its rooms and its scanners to the map of the house, which positions, the Overview and the Atlas use. It adds only what the map does not have yet, and it changes nothing that is there. One room can go on the map alone from the **Rooms** screen.
 - **Remembers:**
-  - for the house, each room's outline and each receiver's place in metres, apart from the drawing on the floorplan.
-- **Limits:** A receiver that is on the map of the house is locked on each floorplan. A person moves it on the map, and the pin on each floorplan follows. A blank receiver that belongs to no real receiver is left out.
+  - for the house, each room's outline and each scanner's place in metres, apart from the drawing on the floorplan.
+- **Limits:** A scanner that is on the map of the house is locked on each floorplan. A person moves it on the map, and the pin on each floorplan follows. A blank scanner that belongs to no real scanner is left out.
 
-### FN061 Move the rooms and the receivers on the map of the house
+### FN061 Move the rooms and the scanners on the map of the house
 
-- **Does:** In Advanced mode, a person drags and resizes each room in metres and moves each receiver, and saves the corrections or discards them. One press straightens the edges that are nearly square. A person can also add a room there with no picture, by its name. A layout that the floorplans give can take the place of the saved one, after a look at both. PadSpan names the rooms that are drawn over each other. After a floorplan moved, one press draws its rooms again from it, and a room that a person corrected by hand stays as it is.
+- **Does:** In Advanced mode, a person drags and resizes each room in metres and moves each scanner, and saves the corrections or discards them. One press straightens the edges that are nearly square. A person can also add a room there with no picture, by its name. A layout that the floorplans give can take the place of the saved one, after a look at both. PadSpan names the rooms that are drawn over each other. After a floorplan moved, one press draws its rooms again from it, and a room that a person corrected by hand stays as it is.
 - **Remembers:**
-  - for the house, each room's outline and each receiver's place in metres. A person sets them.
+  - for the house, each room's outline and each scanner's place in metres. A person sets them.
 - **Limits:** A corner snaps to a near corner or edge, or to steps of 5cm, unless a person holds Alt. An edge that is less than 5cm out of square is straightened.
 
 ### FN062 Make a rough house from the rooms in Home Assistant
@@ -147,7 +147,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Remembers:**
   - for each room, whether it is still a box that PadSpan made.
   - for each floorplan, that it is a rough start.
-- **Limits:** A box is 3.5m wide, larger for a room with more than four devices, and 6m at most. A second press makes nothing. It changes no calibration point, no receiver and no wall.
+- **Limits:** A box is 3.5m wide, larger for a room with more than four devices, and 6m at most. A second press makes nothing. It changes no calibration point, no scanner and no wall.
 
 ### FN063 Start from a blank floor
 
@@ -240,7 +240,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN117 Learn how much signal a floor takes
 
-- **Does:** Each floor between a device and a receiver takes signal. PadSpan starts with one number and learns the real one for each pair of floors from the house's own data.
+- **Does:** Each floor between a device and a scanner takes signal. PadSpan starts with one number and learns the real one for each pair of floors from the house's own data.
 - **Remembers:**
   - for each pair of floors, the loss that PadSpan learned.
   - whether PadSpan learns it. A person sets it. One for the house. It is off by default.
@@ -249,7 +249,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN198 Import a whole house from a plan file
 
-- **Does:** An administrator gives PadSpan a file with the exact numbers of a house from a CAD program. It sets the floorplans, the floor heights and the rooms. It can give a floorplan a new picture and a new name. It can move the receivers, the pinned beacons, the lights and the walls into the frame of the plan, erase the calibration points, mark open edges, set walls with material and loss, put each light and device at its measured spot with its kind and its height, and put doors, windows, stairs and furniture into the 3D house. A room that the file has on another floor moves there with everything in it. A later import replaces its own walls. A dry run says what each step changes and writes nothing.
+- **Does:** An administrator gives PadSpan a file with the exact numbers of a house from a CAD program. It sets the floorplans, the floor heights and the rooms. It can give a floorplan a new picture and a new name. It can move the scanners, the pinned beacons, the lights and the walls into the frame of the plan, erase the calibration points, mark open edges, set walls with material and loss, put each light and device at its measured spot with its kind and its height, and put doors, windows, stairs and furniture into the 3D house. A room that the file has on another floor moves there with everything in it. A later import replaces its own walls. A dry run says what each step changes and writes nothing.
 - **Remembers:**
   - what it set, as for each other function.
 - **Limits:** The file is under Home Assistant's config folder, as JSON, and 2MB at most. The dry run is the default. The 3D parts need a Pro key.
@@ -265,7 +265,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 - **Does:** A person merges two or more rooms on the map. The outline of the room that stays goes round the others, and the others go. A backup comes first. A person also adds and removes single corners of an outline.
 - **Remembers:**
-  - the new outline of the room that stays. The calibration points of the rooms that go keep the old name of their room, and the receivers of these rooms have no room in PadSpan until the next look at Home Assistant.
+  - the new outline of the room that stays. The calibration points of the rooms that go keep the old name of their room, and the scanners of these rooms have no room in PadSpan until the next look at Home Assistant.
 - **Limits:** The rooms are on one floor and touch, at most 1m apart. The last 3 backups of a merge stay.
 
 ### FN356 Check a floorplan's size against a room scan
@@ -277,19 +277,19 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN357 Save copies of the maps
 
-- **Does:** A person saves a floorplan's picture, its rooms and receivers as a line drawing, both together, or the whole house with its floors one above the other. One file can hold every floorplan with its picture, its place and its size. PadSpan reads such a file back and leaves out a floorplan whose name exists already.
+- **Does:** A person saves a floorplan's picture, its rooms and scanners as a line drawing, both together, or the whole house with its floors one above the other. One file can hold every floorplan with its picture, its place and its size. PadSpan reads such a file back and leaves out a floorplan whose name exists already.
 - **Remembers:** nothing
 - **Limits:** PNG and SVG for the pictures, and JSON for the file.
 
 ### FN359 Learn which rooms lie beside each other
 
-- **Does:** PadSpan learns which rooms lie beside each other: two rooms belong together when their receivers often hear the same device strongly. The way to a device follows these connections.
+- **Does:** PadSpan learns which rooms lie beside each other: two rooms belong together when their scanners often hear the same device strongly. The way to a device follows these connections.
 - **Remembers:**
   - for each room, the rooms beside it. PadSpan learns them only while no room is drawn on the map. A rename of a room reaches them.
 
 ### FN368 Change the picture of a floorplan
 
-- **Does:** An administrator turns the picture, crops it, or puts a new picture in its place. The rooms, the receivers and the scale go with it. When PadSpan cannot keep the scale, it asks for a new measurement.
+- **Does:** An administrator turns the picture, crops it, or puts a new picture in its place. The rooms, the scanners and the scale go with it. When PadSpan cannot keep the scale, it asks for a new measurement.
 - **Remembers:**
   - for each floorplan, its picture as it is now. The one before does not stay.
 - **Limits:** Turns of 5, 15 and 90 degrees. A floorplan that is lined up with another one cannot be turned.
@@ -308,25 +308,25 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Remembers:**
   - for each floorplan, that a person said that its things are right. only for the setup: a house that keeps each place in metres does not need the question.
 
-## The receivers
+## The scanners
 
-### FN013 Hear Bluetooth through Home Assistant's receivers
+### FN013 Hear Bluetooth through Home Assistant's scanners
 
-- **Does:** PadSpan uses each Bluetooth receiver that Home Assistant has, with nothing to set up: ESPHome Bluetooth proxies, Shelly devices as scanners, the Bluetooth of the Home Assistant machine, and USB adapters. A new receiver shows up by itself.
-- **Remembers:** nothing of its own. The place, the signal adjustment and the calibration readings of a receiver stay when Home Assistant does not have it any more.
-- **Limits:** A reading that is older than about 15 seconds does not count for a room. A new receiver shows up within a minute. A Shelly scanner with no area of its own takes the area of its Shelly.
+- **Does:** PadSpan uses each Bluetooth scanner that Home Assistant has, with nothing to set up: ESPHome Bluetooth proxies, Shelly devices as scanners, the Bluetooth of the Home Assistant machine, and USB adapters. A new scanner shows up by itself.
+- **Remembers:** nothing of its own. The place, the signal adjustment and the calibration readings of a scanner stay when Home Assistant does not have it any more.
+- **Limits:** A reading that is older than about 15 seconds does not count for a room. A new scanner shows up within a minute. A Shelly scanner with no area of its own takes the area of its Shelly.
 - **Outside:** Home Assistant's Bluetooth integration.
 
-### FN014 Read ESPresense receivers over MQTT
+### FN014 Read ESPresense scanners over MQTT
 
-- **Does:** A person switches it on, and PadSpan reads the ESPresense nodes as receivers. The nodes show up within about ten seconds. The card says **Experimental**.
+- **Does:** A person switches it on, and PadSpan reads the ESPresense nodes as scanners. The nodes show up within about ten seconds. The card says **Experimental**.
 - **Remembers:**
   - whether it is on. A person sets it. One for the house.
   - the topic prefix, such as `espresense`. A person sets it.
 - **Limits:** It needs Home Assistant's MQTT integration.
 - **Outside:** ESPresense, over MQTT through Home Assistant.
 
-### FN015 Read Tasmota receivers over MQTT
+### FN015 Read Tasmota scanners over MQTT
 
 - **Does:** A person switches it on, and PadSpan reads the Bluetooth lists of Tasmota devices with an ESP32. It is experimental.
 - **Remembers:**
@@ -334,151 +334,151 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Limits:** Each Tasmota needs the settings `TelePeriod 10`, `BLEMaxAge 30` and `BLEAddrFilter 1`. A reading that is older than about 15 seconds does not count.
 - **Outside:** Tasmota, over MQTT with the topics `tele/+/BLE` and `stat/+/BLE`.
 
-### FN016 Fetch the readings of passive receivers again on a timer
+### FN016 Fetch the readings of passive scanners again on a timer
 
-- **Does:** Home Assistant 2026.4 and newer can hold back repeated readings of receivers that only listen, such as Shellys. PadSpan reads them again on a timer. One switch keeps the timer at 5 seconds also when the interval is longer.
+- **Does:** Home Assistant 2026.4 and newer can hold back repeated readings of scanners that only listen, such as Shellys. PadSpan reads them again on a timer. One switch keeps the timer at 5 seconds also when the interval is longer.
 - **Remembers:**
   - the interval. A person sets it. One for the house.
-  - whether passive receivers get 5 seconds always. A person sets it. One for the house. only for the setup: the result is that the readings are never older than some seconds.
+  - whether passive scanners get 5 seconds always. A person sets it. One for the house. only for the setup: the result is that the readings are never older than some seconds.
 - **Limits:** 5 seconds on a new install.
 - **Outside:** Home Assistant's Bluetooth integration.
 
-### FN017 Give a receiver its room
+### FN017 Give a scanner its room
 
-- **Does:** A receiver's room is the area of its device in Home Assistant. PadSpan lists each receiver with no area, and a person chooses its room with **Set room**, **Assign** or **Change**. That sets the area in Home Assistant. When the receiver's name holds a room's name, PadSpan has that room chosen already and says so.
+- **Does:** A scanner's room is the area of its device in Home Assistant. PadSpan lists each scanner with no area, and a person chooses its room with **Set room**, **Assign** or **Change**. That sets the area in Home Assistant. When the scanner's name holds a room's name, PadSpan has that room chosen already and says so.
 - **Remembers:** nothing
-- **Limits:** A receiver with no area gives no room.
+- **Limits:** A scanner with no area gives no room.
 - **Outside:** Home Assistant's device registry and area registry.
 
-### FN018 Place a receiver on the floorplan
+### FN018 Place a scanner on the floorplan
 
-- **Does:** A person puts a receiver at the spot on the floorplan where it is mounted, and drags it. **Put my receivers in their rooms** puts each receiver into the middle of its room, and a person drags it from there.
+- **Does:** A person puts a scanner at the spot on the floorplan where it is mounted, and drags it. **Put my receivers in their rooms** puts each scanner into the middle of its room, and a person drags it from there.
 - **Remembers:**
-  - for each receiver, one place in the house, in metres, that each floorplan follows. A person sets it, or PadSpan sets it to the middle of the room. PadSpan does not keep which of the two it was.
-- **Limits:** It needs a floorplan with a scale to give places between receivers.
+  - for each scanner, one place in the house, in metres, that each floorplan follows. A person sets it, or PadSpan sets it to the middle of the room. PadSpan does not keep which of the two it was.
+- **Limits:** It needs a floorplan with a scale to give places between scanners.
 
-### FN019 Set the height of a receiver
+### FN019 Set the height of a scanner
 
-- **Does:** A person sets how high above its own floor a receiver is, on the calibration screen, in the receiver step of the map, or in the table of receivers. All three show the same value.
+- **Does:** A person sets how high above its own floor a scanner is, on the calibration screen, in the scanner step of the map, or in the table of scanners. All three show the same value.
 - **Remembers:**
-  - for each receiver, its height above its floor. A person sets it.
-- **Limits:** It starts at 2.4m. A height can be set only for a receiver that has a place on a floorplan.
+  - for each scanner, its height above its floor. A person sets it.
+- **Limits:** It starts at 2.4m. A height can be set only for a scanner that has a place on a floorplan.
 
-### FN020 Adjust the signal of a receiver
+### FN020 Adjust the signal of a scanner
 
-- **Does:** A person gives a receiver a number of decibels that PadSpan adds to each reading from it. PadSpan shows a suggestion beside each box, and it never applies the suggestion by itself.
+- **Does:** A person gives a scanner a number of decibels that PadSpan adds to each reading from it. PadSpan shows a suggestion beside each box, and it never applies the suggestion by itself.
 - **Remembers:**
-  - for each receiver, its adjustment. A person sets it. It is 0 where nobody set one.
+  - for each scanner, its adjustment. A person sets it. It is 0 where nobody set one.
 - **Limits:** From -20dB to +20dB on the screens.
 
-### FN021 See every receiver in one table
+### FN021 See every scanner in one table
 
-- **Does:** The **Receivers** screen lists each receiver with its room, its floor, whether it is on a floorplan, its height, its signal adjustment, its status, how many devices it hears now, and when something last came from it. The Overview also says which ones ask the devices for more data at the moment, and which ones only listen. A list beside the floorplan also shows each receiver's room, its network address and its Wi-Fi network. **Problems only** shows the ones that need a person. A receiver that is gone shows faded, and a person removes it with its place. **Place** opens the map with that receiver picked.
+- **Does:** The **Receivers** screen lists each scanner with its room, its floor, whether it is on a floorplan, its height, its signal adjustment, its status, how many devices it hears now, and when something last came from it. The Overview also says which ones ask the devices for more data at the moment, and which ones only listen. A list beside the floorplan also shows each scanner's room, its network address and its Wi-Fi network. **Problems only** shows the ones that need a person. A scanner that is gone shows faded, and a person removes it with its place. **Place** opens the map with that scanner picked.
 - **Remembers:** nothing
 - **Limits:** The status is **Silent**, **Hearing less**, **Not in use**, **Not heard yet** or **Online**.
 
-### FN022 See that a receiver is silent
+### FN022 See that a scanner is silent
 
-- **Does:** PadSpan calls a receiver **Silent** when nothing came from it for some time, and the status dot in the top bar shows it. The setup of the map also lists the receivers on the floorplans that Home Assistant does not hear now. The list removes nothing.
-- **Remembers:** nothing. After a restart, a receiver is **Not heard yet** until it sends something.
+- **Does:** PadSpan calls a scanner **Silent** when nothing came from it for some time, and the status dot in the top bar shows it. The setup of the map also lists the scanners on the floorplans that Home Assistant does not hear now. The list removes nothing.
+- **Remembers:** nothing. After a restart, a scanner is **Not heard yet** until it sends something.
 - **Limits:** 10 minutes.
 
-### FN023 See that a receiver hears less than usual
+### FN023 See that a scanner hears less than usual
 
-- **Does:** The **Health** screen says that a receiver hears far fewer Bluetooth messages than normal while the other receivers are fine.
+- **Does:** The **Health** screen says that a scanner hears far fewer Bluetooth messages than normal while the other scanners are fine.
 - **Remembers:** nothing. PadSpan learns the normal count again after each restart.
-- **Limits:** Less than 30% of its normal count for 10 minutes, while another receiver is normal. It is over after 3 minutes above 60%. The normal count comes from about the last hour, after 30 minutes of learning. It counts the messages of each device, so that an empty room does not count.
+- **Limits:** Less than 30% of its normal count for 10 minutes, while another scanner is normal. It is over after 3 minutes above 60%. The normal count comes from about the last hour, after 30 minutes of learning. It counts the messages of each device, so that an empty room does not count.
 
-### FN024 See how often a receiver agrees with the others
+### FN024 See how often a scanner agrees with the others
 
-- **Does:** The **Health** screen shows for each receiver how often it points to the same room as the other receivers. The figure **Reliability** is for a person to read. It never makes a receiver count for less.
+- **Does:** The **Health** screen shows for each scanner how often it points to the same room as the other scanners. The figure **Reliability** is for a person to read. It never makes a scanner count for less.
 - **Remembers:** nothing. The figure starts again after a restart.
-- **Limits:** From 0.5 to 1, over the last 30 checks. Only the receiver that hears a device best is judged, and only when the room is very sure. It shows after 6 checks, and a warning below 0.7 comes after 12.
+- **Limits:** From 0.5 to 1, over the last 30 checks. Only the scanner that hears a device best is judged, and only when the room is very sure. It shows after 6 checks, and a warning below 0.7 comes after 12.
 
-### FN025 Switch a receiver off in PadSpan
+### FN025 Switch a scanner off in PadSpan
 
-- **Does:** A person excludes a receiver, and PadSpan uses nothing from it. When an excluded receiver still works after some days, an administrator sees one line about it on the Overview and on the receiver's row, with **Turn it back on** and **Keep it off**. PadSpan never turns it on by itself.
+- **Does:** A person excludes a scanner, and PadSpan uses nothing from it. When an excluded scanner still works after some days, an administrator sees one line about it on the Overview and on the scanner's row, with **Turn it back on** and **Keep it off**. PadSpan never turns it on by itself.
 - **Remembers:**
-  - for each receiver, whether it is excluded, and since when. A person sets it.
-  - for each excluded receiver, that a person chose **Keep it off**.
+  - for each scanner, whether it is excluded, and since when. A person sets it.
+  - for each excluded scanner, that a person chose **Keep it off**.
 - **Limits:** The line comes after 3 days.
 
-### FN026 See the room of each receiver by its address
+### FN026 See the room of each scanner by its address
 
-- **Does:** The **Health** screen lists each receiver by its Bluetooth address with its room.
+- **Does:** The **Health** screen lists each scanner by its Bluetooth address with its room.
 - **Remembers:** nothing
 
-### FN071 Put each receiver into the middle of its room
+### FN071 Put each scanner into the middle of its room
 
-- **Does:** **Put my receivers in their rooms** puts each receiver whose room has an outline in the middle of that room, on the map of the house. It says what it placed, what it could not place, and why. **Undo** takes the last ones back.
+- **Does:** **Put my receivers in their rooms** puts each scanner whose room has an outline in the middle of that room, on the map of the house. It says what it placed, what it could not place, and why. **Undo** takes the last ones back.
 - **Remembers:**
-  - which receivers it placed the last time and where, for the undo. They stay until the next press or the undo. The undo leaves a receiver that somebody moved since.
-- **Limits:** Only an administrator. A receiver gets the height of 2.4m. One that has a place already stays there.
+  - which scanners it placed the last time and where, for the undo. They stay until the next press or the undo. The undo leaves a scanner that somebody moved since.
+- **Limits:** Only an administrator. A scanner gets the height of 2.4m. One that has a place already stays there.
 
-### FN072 Say that a receiver sounds like it is in another room
+### FN072 Say that a scanner sounds like it is in another room
 
-- **Does:** Once there are calibration points, the setup says when the points that a receiver hears best are in another room than its own. A person changes its room with one button, or keeps it.
+- **Does:** Once there are calibration points, the setup says when the points that a scanner hears best are in another room than its own. A person changes its room with one button, or keeps it.
 - **Remembers:** nothing. A room that a person chose to keep is not suggested again until the page loads again.
-- **Limits:** PadSpan looks at the 5 points that the receiver hears best, and needs 3 of them in the other room. The text gives the count, such as 4 of 5 points.
+- **Limits:** PadSpan looks at the 5 points that the scanner hears best, and needs 3 of them in the other room. The text gives the count, such as 4 of 5 points.
 - **Outside:** Home Assistant's area registry.
 
-### FN118 Ignore weak readings of one receiver
+### FN118 Ignore weak readings of one scanner
 
-- **Does:** For a receiver that also hears the street or the neighbours, a person sets the weakest signal that counts. Positions and the count of phones do not use weaker readings from it. The lists, Forensics, Traceback and the calibration still see them.
+- **Does:** For a scanner that also hears the street or the neighbours, a person sets the weakest signal that counts. Positions and the count of phones do not use weaker readings from it. The lists, Forensics, Traceback and the calibration still see them.
 - **Remembers:**
-  - for each receiver, its weakest signal, or none. A person sets it. It is off by default.
+  - for each scanner, its weakest signal, or none. A person sets it. It is off by default.
 - **Limits:** From -110dBm to -30dBm. The examples are -90dBm for an outside wall and -80dBm beside a front door.
 
-### FN119 See what each receiver hears
+### FN119 See what each scanner hears
 
-- **Does:** The **Bluetooth** screen shows as lines and as lists which receiver hears which device and how strongly, the list of Bluetooth adverts, and the table of receivers with the signal adjustment, the exclusion and the weakest signal of each.
+- **Does:** The **Bluetooth** screen shows as lines and as lists which scanner hears which device and how strongly, the list of Bluetooth adverts, and the table of scanners with the signal adjustment, the exclusion and the weakest signal of each.
 - **Remembers:** nothing
 
-### FN120 Get a ready ESPHome configuration for a receiver
+### FN120 Get a ready ESPHome configuration for a scanner
 
-- **Does:** **ESPHome Configs** shows ready settings for a person who builds a receiver from an ESP32.
+- **Does:** **ESPHome Configs** shows ready settings for a person who builds a scanner from an ESP32.
 - **Remembers:** nothing
 - **Outside:** ESPHome.
 
-### FN326 Put a new receiver in the place of an old one
+### FN326 Put a new scanner in the place of an old one
 
-- **Does:** When a receiver goes and another one takes its place, a person moves the calibration of the old one to the new one.
-- **Remembers:** nothing of its own. The readings of the points then belong to the new receiver. A point that the new receiver heard already keeps the new reading, and the old one goes.
+- **Does:** When a scanner goes and another one takes its place, a person moves the calibration of the old one to the new one.
+- **Remembers:** nothing of its own. The readings of the points then belong to the new scanner. A point that the new scanner heard already keeps the new reading, and the old one goes.
 
-### FN330 Mark a receiver as lost
+### FN330 Mark a scanner as lost
 
-- **Does:** A person marks a receiver that is gone for good as lost or disabled, and brings it back later. It does not count as silent then, and what it recorded stays.
+- **Does:** A person marks a scanner that is gone for good as lost or disabled, and brings it back later. It does not count as silent then, and what it recorded stays.
 - **Remembers:**
-  - for each receiver, whether it is lost or disabled, and since when. A person sets it.
+  - for each scanner, whether it is lost or disabled, and since when. A person sets it.
 
-### FN349 Erase everything about one receiver
+### FN349 Erase everything about one scanner
 
-- **Does:** An administrator resets a receiver that was replaced or moved, and PadSpan forgets everything that it holds about it: its pins on the floorplans, its signal adjustment, whether it is lost or disabled, what PadSpan learned about it, and its readings in the calibration points. A point with no reading left goes too.
+- **Does:** An administrator resets a scanner that was replaced or moved, and PadSpan forgets everything that it holds about it: its pins on the floorplans, its signal adjustment, whether it is lost or disabled, what PadSpan learned about it, and its readings in the calibration points. A point with no reading left goes too.
 - **Remembers:** nothing
 - **Limits:** No backup comes first.
 
-### FN360 See where one more receiver helps
+### FN360 See where one more scanner helps
 
-- **Does:** PadSpan marks a room that is far from every receiver, and shows the spot where one more receiver helps most. A person can also drag a receiver that does not exist over the map, to see whether it would tell the rooms apart.
+- **Does:** PadSpan marks a room that is far from every scanner, and shows the spot where one more scanner helps most. A person can also drag a scanner that does not exist over the map, to see whether it would tell the rooms apart.
 - **Remembers:** nothing
 
-### FN361 Shift the readings of a receiver with another antenna
+### FN361 Shift the readings of a scanner with another antenna
 
-- **Does:** When a receiver gets another antenna, a person types how much stronger or weaker it hears now. PadSpan shifts its saved calibration readings by that number, so that the calibration stays good.
+- **Does:** When a scanner gets another antenna, a person types how much stronger or weaker it hears now. PadSpan shifts its saved calibration readings by that number, so that the calibration stays good.
 - **Remembers:** nothing of its own. The readings of the calibration points change.
 - **Limits:** From -30dB to +30dB.
 
-### FN362 See where the calibration puts a receiver
+### FN362 See where the calibration puts a scanner
 
-- **Does:** From the calibration points, PadSpan estimates where each receiver sits, and shows it on the floorplan.
+- **Does:** From the calibration points, PadSpan estimates where each scanner sits, and shows it on the floorplan.
 - **Remembers:** nothing
 
-### FN377 Measure the adjustment of each receiver with one tag
+### FN377 Measure the adjustment of each scanner with one tag
 
-- **Does:** A person holds one tag 1m from each placed receiver, one receiver after the other. PadSpan reads the tag there and gives each receiver the adjustment that makes all of them read the tag the same. A receiver that did not hear the tag is left out, and a list shows what each one got.
+- **Does:** A person holds one tag 1m from each placed scanner, one scanner after the other. PadSpan reads the tag there and gives each scanner the adjustment that makes all of them read the tag the same. A scanner that did not hear the tag is left out, and a list shows what each one got.
 - **Remembers:**
-  - for each receiver, its adjustment, the same one that a person can also type by hand.
-- **Limits:** 15 seconds or more for each receiver, and 5 signals or more.
+  - for each scanner, its adjustment, the same one that a person can also type by hand.
+- **Limits:** 15 seconds or more for each scanner, and 5 signals or more.
 
 ## The devices
 
@@ -517,7 +517,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN031 Add a phone's key to Home Assistant from PadSpan
 
-- **Does:** An administrator types a name and pastes a key. PadSpan listens to check that the key fits a phone that the receivers hear. Then it keeps the key itself, or it adds an entry to Home Assistant's Private BLE Device integration, by the screen on which the administrator adds it. A key that is the ID of a beacon is refused, and so is a key that is there already. With no match, the person can save the key in any case. An administrator can also delete such an entry from Home Assistant.
+- **Does:** An administrator types a name and pastes a key. PadSpan listens to check that the key fits a phone that the scanners hear. Then it keeps the key itself, or it adds an entry to Home Assistant's Private BLE Device integration, by the screen on which the administrator adds it. A key that is the ID of a beacon is refused, and so is a key that is there already. With no match, the person can save the key in any case. An administrator can also delete such an entry from Home Assistant.
 - **Remembers:** the key, as for the phones that PadSpan recognises. An entry in Home Assistant stays when PadSpan goes.
 - **Limits:** It listens for up to 30 seconds. A key can be 32 hex characters, base64, separated by colons, or start with `irk:`.
 - **Outside:** Home Assistant's Private BLE Device integration.
@@ -533,7 +533,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** A person puts the ESPHome package irk-capture on a spare ESP32. The wizard then takes the person through one device at a time: type its name and whose it is, pair the phone or the watch with the ESP32, find the key, and save it. Between two devices, the ESP32 gets a new Bluetooth identity.
 - **Remembers:**
   - for each device, its name, its key, and that an ESP32 read it. All of this stays in PadSpan. Whose device it is goes into the list of the devices that each person carries.
-- **Limits:** The ESP32 cannot be a receiver at the same time. Some watches need a kind of pairing that it cannot do.
+- **Limits:** The ESP32 cannot be a scanner at the same time. Some watches need a kind of pairing that it cannot do.
 - **Outside:** irk-capture, an ESPHome package, through its entities in Home Assistant.
 
 ### FN034 Check a key without saving it
@@ -565,7 +565,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN121 See every device in lists
 
-- **Does:** The **Devices** screen has a list of all devices, a list by room with each device's signal, the registry, and the door openers. A person names a device there, searches by name, address, maker or room, and shows only the devices with a name, without one, or not heard now. A slider limits the list to the devices of the last minute up to the last week. When very many unknown devices are near, the ones that no receiver heard lately stay out until a person opens the list.
+- **Does:** The **Devices** screen has a list of all devices, a list by room with each device's signal, the registry, and the door openers. A person names a device there, searches by name, address, manufacturer or room, and shows only the devices with a name, without one, or not heard now. A slider limits the list to the devices of the last minute up to the last week. When very many unknown devices are near, the ones that no scanner heard lately stay out until a person opens the list.
 - **Remembers:** nothing
 - **Limits:** Above 2,000 unknown devices, the ones with no signal for 15 minutes stay out, until fewer than 1,800 are there.
 
@@ -578,7 +578,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN123 Clear the devices that nobody named
 
-- **Does:** **Clear unidentified** removes the devices that nobody named or follows. One that a receiver hears again comes back.
+- **Does:** **Clear unidentified** removes the devices that nobody named or follows. One that a scanner hears again comes back.
 - **Remembers:** nothing
 
 ### FN124 Hide the devices that nobody named
@@ -589,10 +589,10 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN297 Find out which unknown device belongs to a person
 
-- **Does:** With **Walk-to-Identify**, a person walks into a room, and PadSpan lists the unknown devices that the receivers of that room hear much better than the others do, each with a percentage. The person names the right one.
+- **Does:** With **Walk-to-Identify**, a person walks into a room, and PadSpan lists the unknown devices that the scanners of that room hear much better than the others do, each with a percentage. The person names the right one.
 - **Remembers:**
   - whether it is on. A person sets it. One for the house. It is off by default.
-- **Limits:** It is experimental. It uses the last 30 seconds, and the room needs a receiver.
+- **Limits:** It is experimental. It uses the last 30 seconds, and the room needs a scanner.
 
 ### FN298 Say what kind of Apple device a signal is
 
@@ -603,21 +603,21 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN299 Drop chosen devices as they arrive
 
-- **Does:** A person ignores a device, and it leaves PadSpan at once: its pin, its marks on the floorplans and its calibration points go, after a backup of the points. After that it costs nothing and has no history. A list shows the ignored devices, and **Stop ignoring** tracks one again, without what was removed. Rules drop or keep devices by their ID, their beacon ID, their maker, their address or their name.
+- **Does:** A person ignores a device, and it leaves PadSpan at once: its pin, its marks on the floorplans and its calibration points go, after a backup of the points. After that it costs nothing and has no history. A list shows the ignored devices, and **Stop ignoring** tracks one again, without what was removed. Rules drop or keep devices by their ID, their beacon ID, their manufacturer, their address or their name.
 - **Remembers:**
   - the devices that it drops, by an ID that stays and never by an address.
   - each rule, with what it looks at and whether it drops or keeps. A person sets them.
 - **Limits:** The rules have no control in the panel.
 
-### FN327 Name the maker of a device
+### FN327 Name the manufacturer of a device
 
-- **Does:** PadSpan names the maker of a device from what the device sends and from lists inside PadSpan. It asks no server. It calls the maker sure only for an address that a receiver confirmed as fixed. For each other one it says **Probably**.
+- **Does:** PadSpan names the manufacturer of a device from what the device sends and from lists inside PadSpan. It asks no server. It calls the manufacturer sure only for an address that a scanner confirmed as fixed. For each other one it says **Probably**.
 - **Remembers:**
-  - for each address, that a receiver confirmed it as fixed. It stays until a factory reset. PadSpan keeps the 2,000 newest ones.
+  - for each address, that a scanner confirmed it as fixed. It stays until a factory reset. PadSpan keeps the 2,000 newest ones.
 
 ### FN346 Show one name for a device on every screen
 
-- **Does:** A device has the same name everywhere. The name that a person gave comes first, then the name in Home Assistant, then the name that the device sends, then its maker, such as **Samsung device**, and at last **Unnamed device**. The address stands beside the name. The device that PadSpan makes in Home Assistant never takes the name of a maker. An address is never saved as a name. Two devices with one general beacon name stay two devices.
+- **Does:** A device has the same name everywhere. The name that a person gave comes first, then the name in Home Assistant, then the name that the device sends, then its manufacturer, such as **Samsung device**, and at last **Unnamed device**. The address stands beside the name. The device that PadSpan makes in Home Assistant never takes the name of a manufacturer. An address is never saved as a name. Two devices with one general beacon name stay two devices.
 - **Remembers:** nothing of its own.
 - **Outside:** Home Assistant's device registry.
 
@@ -632,13 +632,13 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN348 Find the device in the hand
 
-- **Does:** A person presses start and holds a device against one receiver, or hides it in a metal box. PadSpan lists the devices whose signal became stronger or weaker, and the person names the right one.
+- **Does:** A person presses start and holds a device against one scanner, or hides it in a metal box. PadSpan lists the devices whose signal became stronger or weaker, and the person names the right one.
 - **Remembers:** nothing
 - **Limits:** About 20 seconds.
 
 ### FN363 Ask whether a new device is the one with a name
 
-- **Does:** A named or followed device with no key and no fixed ID can get a new address. When everything fits, PadSpan shows the name on the new address by itself: the new address started as the old one stopped, it sends the same name or data, the maker and the kind are the same, and two receivers hear it in the same place. When one of these is missing, PadSpan asks **This looks like Car Keys: same device?** **Undo** puts the name back.
+- **Does:** A named or followed device with no key and no fixed ID can get a new address. When everything fits, PadSpan shows the name on the new address by itself: the new address started as the old one stopped, it sends the same name or data, the manufacturer and the kind are the same, and two scanners hear it in the same place. When one of these is missing, PadSpan asks **This looks like Car Keys: same device?** **Undo** puts the name back.
 - **Remembers:**
   - for each such device, the address on which its name shows now, its first address, and the last 16 between them.
   - for each device, a **No** from a person, and when PadSpan asked last.
@@ -648,32 +648,32 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN364 See what PadSpan knows about a device
 
-- **Does:** The details of a device show its maker, its kind, how PadSpan knows it, its receivers, its address, and whether the address is fixed or changes. A person copies the raw signal for a report. The lists put the changing addresses with no name together by their kind, such as Windows PCs.
+- **Does:** The details of a device show its manufacturer, its kind, how PadSpan knows it, its scanners, its address, and whether the address is fixed or changes. A person copies the raw signal for a report. The lists put the changing addresses with no name together by their kind, such as Windows PCs.
 - **Remembers:** nothing of its own.
 - **Limits:** PadSpan reads only what kind of device sends, never what a person does, and it never connects to a device that is not the person's.
 
 ## The presence
 
-### FN038 Put a device in the room whose receiver hears it best
+### FN038 Put a device in the room whose scanner hears it best
 
-- **Does:** With no floorplan, a device is in the room of the receiver that hears it best. One receiver in the house gives only home or away.
+- **Does:** With no floorplan, a device is in the room of the scanner that hears it best. One scanner in the house gives only home or away.
 - **Remembers:** nothing
-- **Limits:** One receiver in each room that a person wants told apart.
+- **Limits:** One scanner in each room that a person wants told apart.
 
-### FN039 Place a device between the receivers
+### FN039 Place a device between the scanners
 
-- **Does:** With enough receivers on a floorplan with a scale, PadSpan works out a place between them. The device is then in the room whose outline holds that place, also in a room with no receiver.
+- **Does:** With enough scanners on a floorplan with a scale, PadSpan works out a place between them. The device is then in the room whose outline holds that place, also in a room with no scanner.
 - **Remembers:** nothing
-- **Limits:** Three or more receivers that have a place.
+- **Limits:** Three or more scanners that have a place.
 
 ### FN040 See who is where now, room by room
 
-- **Does:** The card **Who's where now** on the Overview lists each room that the receivers cover, the named devices in it, and a count of the other Bluetooth devices heard there. A row **Heard, no room yet** holds the named devices that only a receiver with no area hears. One line at the top says where the setup stands: no receiver yet, no area yet, one room only, one receiver with no area, or how many receivers cover how many rooms. The card needs no floorplan. Once the first room is on the map, the house takes its place.
+- **Does:** The card **Who's where now** on the Overview lists each room that the scanners cover, the named devices in it, and a count of the other Bluetooth devices heard there. A row **Heard, no room yet** holds the named devices that only a scanner with no area hears. One line at the top says where the setup stands: no scanner yet, no area yet, one room only, one scanner with no area, or how many scanners cover how many rooms. The card needs no floorplan. Once the first room is on the map, the house takes its place.
 - **Remembers:** nothing
 
 ### FN041 Say when a device is away
 
-- **Does:** A device that no receiver hears for some time is not at home any more.
+- **Does:** A device that no scanner hears for some time is not at home any more.
 - **Remembers:**
   - the time. A person sets it. One for the house.
 - **Limits:** Five minutes by default, from 1 minute to 24 hours.
@@ -688,9 +688,9 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN043 Count a phone that nobody set up as a person
 
-- **Does:** The card **People in building** lists who is at home with the room of each person. It counts a phone with no name as an **Unknown phone** in its room, when enough receivers hear it fairly strongly and what it sends looks like a phone or a watch. It gets no entity and no name. Keys, beacons, boxes and vehicles are not people.
+- **Does:** The card **People in building** lists who is at home with the room of each person. It counts a phone with no name as an **Unknown phone** in its room, when enough scanners hear it fairly strongly and what it sends looks like a phone or a watch. It gets no entity and no name. Keys, beacons, boxes and vehicles are not people.
 - **Remembers:** nothing
-- **Limits:** Two or more receivers.
+- **Limits:** Two or more scanners.
 
 ### FN044 Lend a guest tag to a guest
 
@@ -704,7 +704,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN045 See a guest's stay while it runs
 
-- **Does:** The **Guests** screen shows for each running stay where the guest is, or that no receiver hears the tag, since when, until when, and the time in each room so far. **Traceback** opens the tag's history for that stay. On the Overview, the Atlas and Live Aboard, the tag has the guest's name with a **Guest** badge. The Atlas lists the visitors in the house in a corner, each with the room.
+- **Does:** The **Guests** screen shows for each running stay where the guest is, or that no scanner hears the tag, since when, until when, and the time in each room so far. **Traceback** opens the tag's history for that stay. On the Overview, the Atlas and Live Aboard, the tag has the guest's name with a **Guest** badge. The Atlas lists the visitors in the house in a corner, each with the room.
 - **Remembers:**
   - for each stay, the time in each room.
 - **Limits:** The list on the Atlas shows on the new layout and on each wall screen. With Enhanced security on, only an administrator's screen shows the names.
@@ -719,7 +719,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN047 Keep a report of a guest's stay
 
-- **Does:** **Tag returned** ends a stay. The stay goes to **Past stays** with its report: first in, last out, each time out and back, the time in each room, the off-limits visits, and the notices. **Forget** deletes a stay with its name at once. A stay also ends at its end time, or by itself when no receiver hears the tag for a long time.
+- **Does:** **Tag returned** ends a stay. The stay goes to **Past stays** with its report: first in, last out, each time out and back, the time in each room, the off-limits visits, and the notices. **Forget** deletes a stay with its name at once. A stay also ends at its end time, or by itself when no scanner hears the tag for a long time.
 - **Remembers:**
   - for each finished stay, its report. It stays for the time that an administrator sets, and then PadSpan deletes it.
 - **Limits:** The time is not at all, 7, 30 or 90 days, with 30 as the default. A stay ends by itself after a week with no signal.
@@ -731,7 +731,7 @@ An administrator is a person whose Home Assistant account has administrator righ
   - whether it also counts by persons and by occupancy and motion sensors. A person sets it. One for the house.
   - how near the signals of two phones must be to count as one person. A person sets it. One for the house.
 - **Outside:** Persons, occupancy sensors and motion sensors in Home Assistant.
-- **Limits:** The count is never a count of devices. A phone with no name counts when two or more receivers hear it strongly. A motion sensor that is on for over an hour does not count. The signals of two phones can be 2dB to 30dB apart to count as one person.
+- **Limits:** The count is never a count of devices. A phone with no name counts when two or more scanners hear it strongly. A motion sensor that is on for over an hour does not count. The signals of two phones can be 2dB to 30dB apart to count as one person.
 
 ### FN126 Compare the count of people with the real count
 
@@ -741,7 +741,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN127 Follow one device
 
-- **Does:** The **Follow** screen shows one device: its room, its floor, when a receiver heard it last, and how its place was found: by the calibration points with a percentage, by the signal map, by what the receivers hear, or **Floor unsure**. A person picks it from a list with the strongest signal first, or searches by name, room or address. A diagram shows the rooms as boxes with a dot in the device's room. In Advanced mode it shows the receivers that hear it and its last changes of room.
+- **Does:** The **Follow** screen shows one device: its room, its floor, when a scanner heard it last, and how its place was found: by the calibration points with a percentage, by the signal map, by what the scanners hear, or **Floor unsure**. A person picks it from a list with the strongest signal first, or searches by name, room or address. A diagram shows the rooms as boxes with a dot in the device's room. In Advanced mode it shows the scanners that hear it and its last changes of room.
 - **Remembers:**
   - which devices are followed. A person sets it. The Overview draws a followed device as a marker. One list serves the house. A device that a person follows gets a name when it has none.
 
@@ -753,7 +753,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN129 Check each day how often PadSpan was right
 
-- **Does:** Once a day, PadSpan compares its own answers with things whose place is really known: the beacon of a robovac at its dock and at its stops, or the calibration points with their neighbours left out. One line on the Overview tells an administrator how often the floor and the room were right this week, from how many checks, and one thing to do about it.
+- **Does:** Once a day, PadSpan compares its own answers with things whose place is really known: the beacon of a vacuum at its dock and at its stops, or the calibration points with their neighbours left out. One line on the Overview tells an administrator how often the floor and the room were right this week, from how many checks, and one thing to do about it.
 - **Remembers:**
   - for each day, how many checks there were and how many had the right floor and the right room. It is in the backups.
   - in the browser, that a person hid the line.
@@ -789,7 +789,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 - **Does:** **New Objects** lists the devices that were heard for the first time in a time range.
 - **Remembers:**
-  - for each device, when a receiver heard it first. A device with a name keeps it. For a device with no name it goes when no receiver hears the device for 1, 2, 7 or 14 days, by a setting of the house. It is 1 day by default.
+  - for each device, when a scanner heard it first. A device with a name keeps it. For a device with no name it goes when no scanner hears the device for 1, 2, 7 or 14 days, by a setting of the house. It is 1 day by default.
 - **Limits:** Up to 7 days back, and only devices that PadSpan still knows. It knows 10,000 devices with no name at most, and 2,000 on a computer with little memory.
 
 ### FN135 See the time that each device spent in each room
@@ -812,10 +812,10 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN138 Search which devices were near between two times
 
-- **Does:** With **Forensics** on, PadSpan records each stretch of time in which it heard a device, also of a neighbour or of a person who passes. A person picks a start and an end, and gets the devices that were there, the longest first, with the time in the window, the strongest signal and the receivers. A person can hide the devices that have a name, and save the list as CSV. **Possible** shows a device that may have been there before the recording began.
+- **Does:** With **Forensics** on, PadSpan records each stretch of time in which it heard a device, also of a neighbour or of a person who passes. A person picks a start and an end, and gets the devices that were there, the longest first, with the time in the window, the strongest signal and the scanners. A person can hide the devices that have a name, and save the list as CSV. **Possible** shows a device that may have been there before the recording began.
 - **Remembers:**
   - whether it records. A person sets it and confirms it. It is off by default.
-  - for each stretch: the device, its start, its end, its strongest signal and the receivers that heard it.
+  - for each stretch: the device, its start, its end, its strongest signal and the scanners that heard it.
   - for how long the stretches stay. A person sets it. It holds also after the recording is off. **Delete all recorded data** deletes them at once.
 - **Limits:** 5,000 addresses at most, and 12 stretches a day for each address, with 50 at least. It checks each 60 seconds. More than 5 minutes with no signal ends a stretch. 7, 14, 30, 60 or 90 days, with 14 as the default. It needs a Pro key or an add-on. Without a key it stops the recording, and what it recorded stays for its time.
 
@@ -848,9 +848,9 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** On the map, a person taps somebody, types a message and sends it. PadSpan says it on a speaker in the room of that person, with the sender's name first. With no such speaker, it goes to the person's phone. For a person who is out, it waits. It says at once when it cannot send. The sender sees a message that waits and can cancel it, and so can an administrator.
 - **Remembers:**
   - whether it is on, the voice, and the quiet hours in which the phone gets each message. An administrator sets them. One for the house. It is off by default.
-  - each message that waits, with its text, its sender, its receiver and its time. It goes when it is delivered or cancelled, or when its time is over. It is never in a PadSpan backup.
+  - each message that waits, with its text, its sender, the person who gets it and its time. It goes when it is delivered or cancelled, or when its time is over. It is never in a PadSpan backup.
   - how the last message of each sender ended, with no text, for 24 hours.
-- **Limits:** It needs a Pro key and Home Assistant 2024.10. 300 characters. A message waits 12 hours at most, 5 for one person and 20 in all. One message each 5 seconds for a sender, and 6 a minute for one receiver. A room that is older than one minute does not count. PadSpan waits 45 seconds at most for a room that changes, and one and a half minutes for a person who comes home.
+- **Limits:** It needs a Pro key and Home Assistant 2024.10. 300 characters. A message waits 12 hours at most, 5 for one person and 20 in all. One message each 5 seconds for a sender, and 6 a minute for one person. A room that is older than one minute does not count. PadSpan waits 45 seconds at most for a room that changes, and one and a half minutes for a person who comes home.
 - **Outside:** Home Assistant's text to speech, media players of Sonos, Music Assistant and Squeezebox, Assist satellites, persons, and the Companion app.
 
 
@@ -875,31 +875,31 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN284 Wait before a device changes room
 
-- **Does:** A device moves to another room only when that room's receiver stays ahead for some time, so that it does not jump. A clear move next door needs half of the time.
+- **Does:** A device moves to another room only when that room's scanner stays ahead for some time, so that it does not jump. A clear move next door needs half of the time.
 - **Remembers:**
   - the time. A person sets it. One for the house.
 - **Limits:** 0 to 300 seconds, with 40 by default.
 
 ### FN285 Hold a device's room through a short gap
 
-- **Does:** The room of a device stays on the screens for some time when no receiver hears it. It changes only what shows.
+- **Does:** The room of a device stays on the screens for some time when no scanner hears it. It changes only what shows.
 - **Remembers:**
   - the time. A person sets it. One for the house. It is off by default.
 - **Limits:** 0 to 600 seconds, where 0 means off.
 
 ### FN286 Match the live signal with the calibration points
 
-- **Does:** PadSpan compares what the receivers hear with what they heard at each calibration point. The nearest points give the device one place in the house with its floor and its height, and the map draws the device there. The place between the receivers decides the room first, and the match decides it when that gives no room. A person can choose a learned model in its place, which is experimental. **Pick the better method for this house** uses the way that did better on hidden calibration spots.
+- **Does:** PadSpan compares what the scanners hear with what they heard at each calibration point. The nearest points give the device one place in the house with its floor and its height, and the map draws the device there. The place between the scanners decides the room first, and the match decides it when that gives no room. A person can choose a learned model in its place, which is experimental. **Pick the better method for this house** uses the way that did better on hidden calibration spots.
 - **Remembers:**
   - which of the two it is, and whether PadSpan picks the better way. A person sets them. One for the house. The match is the default, and the pick is off.
-- **Limits:** 5 calibration points or more, and two receivers or more that hear the device now. The 3 nearest points count, and the one that fits clearly best counts most. A receiver that misses one update keeps its last real reading for a short time.
+- **Limits:** 5 calibration points or more, and two scanners or more that hear the device now. The 3 nearest points count, and the one that fits clearly best counts most. A scanner that misses one update keeps its last real reading for a short time.
 
 ### FN287 Say that a room is not sure
 
-- **Does:** When too few receivers hear a device, or no calibration point fits, the device keeps its room and is marked as unsure.
+- **Does:** When too few scanners hear a device, or no calibration point fits, the device keeps its room and is marked as unsure.
 - **Remembers:**
   - whether it is on. A person sets it. One for the house. It is off by default.
-- **Limits:** Fewer than 3 receivers.
+- **Limits:** Fewer than 3 scanners.
 
 ### FN288 Use motion sensors to decide between two rooms
 
@@ -917,14 +917,14 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN290 Let the calibration help to pick the floor
 
-- **Does:** The calibration and the distances to the receivers help to pick the floor, only where a test in this house shows that this is clearly better.
+- **Does:** The calibration and the distances to the scanners help to pick the floor, only where a test in this house shows that this is clearly better.
 - **Remembers:**
   - whether it is on. A person sets it. One for the house. It is off by default.
   - the result of the test.
 
 ### FN291 Follow a device along its way on a map of the signal
 
-- **Does:** Where a robovac or the calibration measured enough, PadSpan follows a device along its way by a map of what each receiver hears where. It does not place the device anew at each update.
+- **Does:** Where a vacuum or the calibration measured enough, PadSpan follows a device along its way by a map of what each scanner hears where. It does not place the device anew at each update.
 - **Remembers:**
   - whether it is on. A person sets it. One for the house. It is off by default.
   - the map of the signal, from the readings.
@@ -935,7 +935,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Remembers:**
   - whether it is on. A person sets it. One for the house. It is off by default.
   - what it learned for each room, and in which rooms it pauses.
-  - whether PadSpan also learns how much weaker a receiver on another floor hears. A person sets it. One for the house. It is off by default.
+  - whether PadSpan also learns how much weaker a scanner on another floor hears. A person sets it. One for the house. It is off by default.
 
 
 ### FN293 Tune the distance and the smoothing of the signal
@@ -968,20 +968,20 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN331 Keep the last room of each device
 
-- **Does:** PadSpan keeps the last room in which it saw each device, so that a person finds a thing that no receiver hears now. A device never goes back to an unknown room after a restart. A person can clear the last room of one device.
+- **Does:** PadSpan keeps the last room in which it saw each device, so that a person finds a thing that no scanner hears now. A device never goes back to an unknown room after a restart. A person can clear the last room of one device.
 - **Remembers:**
   - for each device, its last room and when that was. It stays until a person clears it. It is in the backups, and a restore joins it with what came after. A device that nobody named or follows is not in it.
 - **Limits:** Only a command clears the last room of one device, and no screen offers it.
 
 ### FN342 Keep a device on its floor and indoors
 
-- **Does:** A reading from another floor counts for less. While a device is indoors, the readings for a room on an outdoor floor count for less too, and a move between indoors and outdoors needs a clear vote or a place on the map that agrees. When all receivers hear a device weaker than anything inside the house is heard, and that lasts, PadSpan puts it into the area of the outdoor receiver that hears it best. One strong signal brings it back inside.
+- **Does:** A reading from another floor counts for less. While a device is indoors, the readings for a room on an outdoor floor count for less too, and a move between indoors and outdoors needs a clear vote or a place on the map that agrees. When all scanners hear a device weaker than anything inside the house is heard, and that lasts, PadSpan puts it into the area of the outdoor scanner that hears it best. One strong signal brings it back inside.
 - **Remembers:** nothing
-- **Limits:** 15dB weaker for an outdoor room, and 10dB weaker for a receiver on another floor, or what PadSpan learned for the two floors. The weak signal must last about 30 seconds.
+- **Limits:** 15dB weaker for an outdoor room, and 10dB weaker for a scanner on another floor, or what PadSpan learned for the two floors. The weak signal must last about 30 seconds.
 
 ### FN371 Place the devices without anything learned
 
-- **Does:** To find out whether learned data puts devices in wrong rooms, a person makes PadSpan ignore everything that it learned or smoothed. It then places devices by the live signals and the places of the receivers alone. The calibration points and the settings stay. **Resume Normal** ends it, and the status dot is amber until then.
+- **Does:** To find out whether learned data puts devices in wrong rooms, a person makes PadSpan ignore everything that it learned or smoothed. It then places devices by the live signals and the places of the scanners alone. The calibration points and the settings stay. **Resume Normal** ends it, and the status dot is amber until then.
 - **Remembers:**
   - that it is on. It stays over a restart of Home Assistant, and it goes on until a person ends it.
 
@@ -994,57 +994,57 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ## The calibration
 
-### FN109 Decide a room's floor by the loudest receiver of each floor
+### FN109 Decide a room's floor by the loudest scanner of each floor
 
-- **Does:** Beside an open staircase, a receiver on the floor above can hear a device louder than the receivers on its own floor. With this switch, PadSpan works out the place as before, and it names the floor by each floor's loudest receiver. It holds for each device.
+- **Does:** Beside an open staircase, a scanner on the floor above can hear a device louder than the scanners on its own floor. With this switch, PadSpan works out the place as before, and it names the floor by each floor's loudest scanner. It holds for each device.
 - **Remembers:**
   - whether it is on. An administrator sets it. It is off by default.
 - **Limits:** It changes the floor when another floor leads by 8dB for two readings in a row, and it goes back when the lead is under 4dB.
 
-### FN110 Correct the places in a room by what a robovac showed
+### FN110 Correct the places in a room by what a vacuum showed
 
-- **Does:** In a room where the robovac's readings agree that PadSpan's places are off to one side, PadSpan moves the later places of each device back by that distance. The card says for each room how many readings it has and whether it is corrected, waiting or left alone. PadSpan works the corrections out again after each clean, and it judges each new set on readings that came later. A room that got worse is held back. When a receiver moves, a wall changes or the radio model changes, the old corrections stop.
+- **Does:** In a room where the vacuum's readings agree that PadSpan's places are off to one side, PadSpan moves the later places of each device back by that distance. The card says for each room how many readings it has and whether it is corrected, waiting or left alone. PadSpan works the corrections out again after each clean, and it judges each new set on readings that came later. A room that got worse is held back. When a scanner moves, a wall changes or the radio model changes, the old corrections stop.
 - **Remembers:**
   - whether it is on. An administrator sets it. It is off by default.
-  - each set of corrections with its time: for each room, the distance and the direction, and how well it did later. **Go back to the previous corrections** uses the set before. **Undo** switches off both this function and the floor by its loudest receiver, and puts every set away. PadSpan keeps the last 20 sets, and the last 5 times that a person pressed **Undo**.
+  - each set of corrections with its time: for each room, the distance and the direction, and how well it did later. **Go back to the previous corrections** uses the set before. **Undo** switches off both this function and the floor by its loudest scanner, and puts every set away. PadSpan keeps the last 20 sets, and the last 5 times that a person pressed **Undo**.
 - **Limits:** 2.5m at most, and less near a wall. It needs 4 readings at 3 different spots over 2 cleans. A room whose places are within half a metre is left alone.
 
-### FN111 Find receivers that are in the wrong place
+### FN111 Find scanners that are in the wrong place
 
-- **Does:** From what PadSpan stored already, it lists the receivers whose place on the map is worth a look, with a link to each. It has three checks: whether the signal fits over the collected points and the runs, the same over the robovac's stops alone, and whether the readings of a receiver changed at a date. A receiver is listed when two of the three agree, or when one alone is very strong. It moves nothing.
+- **Does:** From what PadSpan stored already, it lists the scanners whose place on the map is worth a look, with a link to each. It has three checks: whether the signal fits over the collected points and the runs, the same over the vacuum's stops alone, and whether the readings of a scanner changed at a date. A scanner is listed when two of the three agree, or when one alone is very strong. It moves nothing.
 - **Remembers:**
-  - for each receiver, that a person said **It's placed right**.
-- **Limits:** A receiver needs six spots of the robovac over 3m that lie round it. The check over the collected points needs 8 stays of a person or 40 stops of the robovac.
+  - for each scanner, that a person said **It's placed right**.
+- **Limits:** A scanner needs six spots of the vacuum over 3m that lie round it. The check over the collected points needs 8 stays of a person or 40 stops of the vacuum.
 
-### FN112 Clean up calibration points and receivers that look wrong
+### FN112 Clean up calibration points and scanners that look wrong
 
-- **Does:** Once a robovac gave readings, an administrator lets PadSpan compare the older calibration with what a robovac heard, and gets a list. For a point, a person keeps it, counts it half, moves it or deletes it. For a receiver, a person says that its place is right, ignores its readings from before a date, or moves it. The card says before each change what it does to the test spots. A backup comes first. **Undo** puts one change back exactly.
+- **Does:** Once a vacuum gave readings, an administrator lets PadSpan compare the older calibration with what a vacuum heard, and gets a list. For a point, a person keeps it, counts it half, moves it or deletes it. For a scanner, a person says that its place is right, ignores its readings from before a date, or moves it. The card says before each change what it does to the test spots. A backup comes first. **Undo** puts one change back exactly.
 - **Remembers:**
   - for each point, that a person kept it, and its lower weight.
-  - for each receiver, the date before which its readings do not count.
+  - for each scanner, the date before which its readings do not count.
   - the last 20 changes that a person made here, each with what it was before.
-- **Limits:** A point is listed when the robovac contradicts it at 4 different spots or more. A point that a person placed by hand is asked about two times.
+- **Limits:** A point is listed when the vacuum contradicts it at 4 different spots or more. A point that a person placed by hand is asked about two times.
 
 ### FN139 Walk a room to calibrate it
 
 - **Does:** A person picks the phone or the tag to carry, the floor and the room, and walks through that room until a ring is full. PadSpan shows how different the room sounds from the closest other room. The person saves the walk or discards it. PadSpan then tests itself again and shows the score before and after. A new walk of a room replaces only the earlier walk of that room, and a person can remove one walk.
 - **Remembers:**
   - whether the function is on. A person sets it. It is on by default. The walks stay in use when it is off.
-  - for each room, one walk with its points: what each receiver heard, the device, and the time.
+  - for each room, one walk with its points: what each scanner heard, the device, and the time.
 - **Limits:** 90 seconds. The room must be on the map of the house.
 
 ### FN140 Go through the calibration step by step
 
-- **Does:** **Guided calibration** takes a person through five steps: check where the receivers are, choose the device with the floor and the time at each spot, walk the house, compute the model, and finish. A mark on the floorplan shows the next target. A person leaves at any time and keeps each saved point.
+- **Does:** **Guided calibration** takes a person through five steps: check where the scanners are, choose the device with the floor and the time at each spot, walk the house, compute the model, and finish. A mark on the floorplan shows the next target. A person leaves at any time and keeps each saved point.
 - **Remembers:**
   - the points. The step stays while PadSpan is open in the browser, and a reload of the page starts at the first step again.
 
 ### FN141 Take a calibration point at a spot
 
-- **Does:** A person taps the floorplan where they stand, starts the collection, stands still, and then saves the point or discards it. PadSpan says when no receiver hears the device.
+- **Does:** A person taps the floorplan where they stand, starts the collection, stands still, and then saves the point or discards it. PadSpan says when no scanner hears the device.
 - **Remembers:**
-  - for each calibration point: its place in metres, its floor, its room, its device, its time, how it was made, and how strongly each receiver heard the device. It stays until a person erases it.
-  - nothing about the receivers of that time. PadSpan works out from the points themselves which receivers were in use when, and marks a point that was **taken with other receivers**.
+  - for each calibration point: its place in metres, its floor, its room, its device, its time, how it was made, and how strongly each scanner heard the device. It stays until a person erases it.
+  - nothing about the scanners of that time. PadSpan works out from the points themselves which scanners were in use when, and marks a point that was **taken with other receivers**.
 - **Limits:** 15, 30, 60 or 90 seconds, with 15 as the start and 60 as the advice. The floorplan needs a scale. 10 to 20 spots for each floor and at least 3 for each room are the advice.
 
 ### FN142 See where to stand next
@@ -1073,7 +1073,7 @@ An administrator is a person whose Home Assistant account has administrator righ
   - whether it is on. A person sets it. It is off on a new install.
   - for each point, that PadSpan took it by itself.
   - that an administrator answered the card.
-- **Limits:** One point each 10 minutes at most, and 50 points for each beacon, with the oldest first to go. Two receivers or more must hear the beacon well.
+- **Limits:** One point each 10 minutes at most, and 50 points for each beacon, with the oldest first to go. Two scanners or more must hear the beacon well.
 
 ### FN146 See how accurate the calibration is
 
@@ -1084,21 +1084,21 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN147 Say what is the next best thing for the accuracy
 
-- **Does:** **Results** gives one suggestion, the first that fits: measure a floorplan, calibrate the house, set the heights of the receivers, set the heights of the floors, compute the model again, add points in a room, or walk the house again.
+- **Does:** **Results** gives one suggestion, the first that fits: measure a floorplan, calibrate the house, set the heights of the scanners, set the heights of the floors, compute the model again, add points in a room, or walk the house again.
 - **Remembers:** nothing
 - **Limits:** It suggests a new walk when the newest point is over 90 days old.
 
 ### FN148 Work out the radio model by itself
 
-- **Does:** The radio model says how far away a signal of a receiver means. PadSpan works it out again after a change in the calibration, in a receiver or in a wall. It tests several ways, one of them from the pinned beacons, on calibration spots that it hides, and on the robovac's spots, and it changes to another way only where that one is clearly better. **Signal vs distance** shows what it came from and how it did. **Compute Model** makes a person start it by hand.
+- **Does:** The radio model says how far away a signal of a scanner means. PadSpan works it out again after a change in the calibration, in a scanner or in a wall. It tests several ways, one of them from the pinned beacons, on calibration spots that it hides, and on the vacuum's spots, and it changes to another way only where that one is clearly better. **Signal vs distance** shows what it came from and how it did. **Compute Model** makes a person start it by hand.
 - **Remembers:**
-  - the model: for the house and for each receiver, how its signal falls with distance, and what it was worked out from.
+  - the model: for the house and for each scanner, how its signal falls with distance, and what it was worked out from.
   - for each beacon and each phone, its own strength.
 - **Limits:** One or two minutes after a change. 4 points or more for the accuracy. It never changes a calibration point.
 
 ### FN149 Look through the calibration points and erase them
 
-- **Does:** The **Model** tab lists each calibration point, with one row for all automatic points of a pinned beacon, and a person erases one point, all points of one floorplan, or all points. It shows for each receiver how strongly it hears the points.
+- **Does:** The **Model** tab lists each calibration point, with one row for all automatic points of a pinned beacon, and a person erases one point, all points of one floorplan, or all points. It shows for each scanner how strongly it hears the points.
 - **Remembers:** nothing
 - **Limits:** The erase of one floorplan's points and of all points asks one more time, and no undo takes it back. A backup comes first, and with no backup PadSpan erases nothing.
 
@@ -1110,24 +1110,24 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN151 Compare the signal with the distance at each spot
 
-- **Does:** **Accuracy by spot** is a table with one row for each calibration point and one column for each receiver. The colour of a cell says that the signal fits the real distance, or that it makes the point seem farther or closer, or that the receiver never heard it.
+- **Does:** **Accuracy by spot** is a table with one row for each calibration point and one column for each scanner. The colour of a cell says that the signal fits the real distance, or that it makes the point seem farther or closer, or that the scanner never heard it.
 - **Remembers:** nothing
 - **Limits:** It needs a model that PadSpan computed.
 
 ### FN300 Check the calibration for gaps and old readings
 
-- **Does:** With **Check Now**, a person lets PadSpan check the calibration for gaps, for old readings and for a receiver that reads much stronger or weaker than the others. The result names up to three spots for each floorplan at which to stand. PadSpan never starts this check by itself, and its reminder switch changes nothing.
+- **Does:** With **Check Now**, a person lets PadSpan check the calibration for gaps, for old readings and for a scanner that reads much stronger or weaker than the others. The result names up to three spots for each floorplan at which to stand. PadSpan never starts this check by itself, and its reminder switch changes nothing.
 - **Remembers:**
   - the reminder switch. A person sets it. One for the house. It is off by default.
   - when a person ran the check last.
 - **Limits:** The rebuild does not build the reminder switch, by the owner's decision. **Check Now** stays.
 
-### FN301 Use receivers as beacons at a known place
+### FN301 Use scanners as beacons at a known place
 
-- **Does:** A placed receiver that also sends a beacon of PadSpan counts as a beacon that is pinned at that receiver. The pin follows the receiver, and nobody can move it. No list and no map shows it as a device, and it gets no entity in Home Assistant.
+- **Does:** A placed scanner that also sends a beacon of PadSpan counts as a beacon that is pinned at that scanner. The pin follows the scanner, and nobody can move it. No list and no map shows it as a device, and it gets no entity in Home Assistant.
 - **Remembers:**
   - whether it is on. A person sets it. One for the house. It is off by default.
-- **Public names:** the beacon ID `fde3b150-2f64-43ba-aee9-867f75ee4a6f`, with a major and a minor from the receiver's address
+- **Public names:** the beacon ID `fde3b150-2f64-43ba-aee9-867f75ee4a6f`, with a major and a minor from the scanner's address
 
 ### FN302 Compare the strength of the beacons
 
@@ -1136,192 +1136,192 @@ An administrator is a person whose Home Assistant account has administrator righ
   - whether the report shows. A person sets it. It is on by default.
   - for each beacon, whether it stands alone in the report.
 
-## The robovacs
+## The vacuums
 
-### FN073 Reach a robovac that runs Valetudo
+### FN073 Reach a vacuum that runs Valetudo
 
-- **Does:** A person gives the address of the robovac, and its user and password when its login is on. PadSpan then talks with the robovac itself, and it needs no entity in Home Assistant and no MQTT. For a robovac that Home Assistant knows over MQTT, PadSpan offers the address in one tap.
+- **Does:** A person gives the address of the vacuum, and its user and password when its login is on. PadSpan then talks with the vacuum itself, and it needs no entity in Home Assistant and no MQTT. For a vacuum that Home Assistant knows over MQTT, PadSpan offers the address in one tap.
 - **Remembers:**
-  - for each robovac, its address, its user and its password. An administrator sets them.
-- **Outside:** Valetudo, over the network at the robovac's address.
+  - for each vacuum, its address, its user and its password. An administrator sets them.
+- **Outside:** Valetudo, over the network at the vacuum's address.
 
-### FN074 Reach a robovac through Home Assistant
+### FN074 Reach a vacuum through Home Assistant
 
-- **Does:** A person picks one of the vacuums in Home Assistant. The list says how far PadSpan goes with each: room location runs, its map with its live place, or its card only. PadSpan reads nothing from a robovac before a person picks it.
+- **Does:** A person picks one of the vacuums in Home Assistant. The list says how far PadSpan goes with each: room location runs, its map with its live place, or its card only. PadSpan reads nothing from a vacuum before a person picks it.
 - **Remembers:**
-  - for each robovac, its vacuum entity in Home Assistant. An administrator sets it. A robovac with an address goes by its address.
+  - for each vacuum, its vacuum entity in Home Assistant. An administrator sets it. A vacuum with an address goes by its address.
 - **Outside:** Home Assistant's vacuum entities, with the integrations for Dreame, Xiaomi Miio, Roborock, Ecovacs, Shark and Valetudo, and the Xiaomi Cloud Map Extractor.
 
-### FN075 See what works with a robovac
+### FN075 See what works with a vacuum
 
-- **Does:** The robovac's card goes through each feature and says that it works, or the one thing to do with a link to its place, or that it does not work and why. It says when the map and the place come through the maker's cloud, and how often.
+- **Does:** The vacuum's card goes through each feature and says that it works, or the one thing to do with a link to its place, or that it does not work and why. It says when the map and the place come through the cloud of the manufacturer, and how often.
 - **Remembers:** nothing
 
-### FN076 Have more than one robovac
+### FN076 Have more than one vacuum
 
-- **Does:** An administrator adds another robovac on the card. Each one has its own card, map, link to a floor, presets, settings, beacon, runs and program switch, and tabs with their names. **Remove this robovac** deletes its link, its presets, its runs and its settings in PadSpan. The calibration points that it added stay.
+- **Does:** An administrator adds another vacuum on the card. Each one has its own card, map, link to a floor, presets, settings, beacon, runs and program switch, and tabs with their names. **Remove this vacuum** deletes its link, its presets, its runs and its settings in PadSpan. The calibration points that it added stay.
 - **Remembers:**
-  - each robovac with its name and everything that is its own. The readings of the program and the corrections from them belong to the house.
-  - for each screen, which robovac was used last.
-- **Limits:** Five robovacs. The first one is never removed this way, only unlinked.
+  - each vacuum with its name and everything that is its own. The readings of the program and the corrections from them belong to the house.
+  - for each screen, which vacuum was used last.
+- **Limits:** Five vacuums. The first one is never removed this way, only unlinked.
 
-### FN077 Make a floorplan from a robovac's map
+### FN077 Make a floorplan from a vacuum's map
 
-- **Does:** A person switches the feature on and imports the map of a robovac as a new floorplan with its rooms. Rooms that the house has already stay as they are.
+- **Does:** A person switches the feature on and imports the map of a vacuum as a new floorplan with its rooms. Rooms that the house has already stay as they are.
 - **Remembers:**
   - whether **Robovac Import** is on. A person sets it. One for the house.
-  - the floorplan with its rooms and its scale, and which robovac it came from.
+  - the floorplan with its rooms and its scale, and which vacuum it came from.
   - the map camera or the image in Home Assistant from which PadSpan reads the map, where a person picked one.
-- **Limits:** It needs a Pro key, a Bright Pro key or the add-on for robovacs.
-- **Outside:** Valetudo, or the map camera of the robovac in Home Assistant, or a map file.
+- **Limits:** It needs a Pro key, a Bright Pro key or the add-on for vacuums.
+- **Outside:** Valetudo, or the map camera of the vacuum in Home Assistant, or a map file.
 
-### FN078 Line a robovac's map up with the rooms of a floor
+### FN078 Line a vacuum's map up with the rooms of a floor
 
-- **Does:** On a floor with rooms, PadSpan draws the robovac's map over them where it fits best, with a score and the room that each room of the robovac lands in. A person drags it, nudges it and turns it, and then links it. The house's rooms never change. The robovac then shows live on that floor and can run in its rooms. **Undo** takes a link back.
+- **Does:** On a floor with rooms, PadSpan draws the vacuum's map over them where it fits best, with a score and the room that each room of the vacuum lands in. A person drags it, nudges it and turns it, and then links it. The house's rooms never change. The vacuum then shows live on that floor and can run in its rooms. **Undo** takes a link back.
 - **Remembers:**
-  - for each robovac, the floor that its map is linked to, with the position and the turn of the map in the house. An administrator sets it.
-  - the robovac's earlier maps, until a person removes them.
-- **Limits:** A map file cannot link a robovac.
+  - for each vacuum, the floor that its map is linked to, with the position and the turn of the map in the house. An administrator sets it.
+  - the vacuum's earlier maps, until a person removes them.
+- **Limits:** A map file cannot link a vacuum.
 
-### FN079 Line a robovac's saved map up by itself
+### FN079 Line a vacuum's saved map up by itself
 
-- **Does:** After the robovac saved its map, PadSpan tries each floor that has rooms. When it is sure, it links the map at once and offers **Undo**. When it is not sure, it draws the map over the rooms and waits for **Link it**. While the robovac maps a floor again, PadSpan lines the new map up from the place and the direction of its dock. A map that the robovac did not save is never lined up.
+- **Does:** After the vacuum saved its map, PadSpan tries each floor that has rooms. When it is sure, it links the map at once and offers **Undo**. When it is not sure, it draws the map over the rooms and waits for **Link it**. While the vacuum maps a floor again, PadSpan lines the new map up from the place and the direction of its dock. A map that the vacuum did not save is never lined up.
 - **Remembers:**
-  - for each robovac, the place and the direction of its dock on the map that is linked.
-- **Limits:** Sure means a good fit, nearly all of the robovac's floor inside the rooms, and no other floor that fits nearly as well.
+  - for each vacuum, the place and the direction of its dock on the map that is linked.
+- **Limits:** Sure means a good fit, nearly all of the vacuum's floor inside the rooms, and no other floor that fits nearly as well.
 
-### FN080 Say that a robovac's map changed
+### FN080 Say that a vacuum's map changed
 
-- **Does:** A robovac can lose its map and make a new one, or show another saved map. PadSpan sees it, says so on the card, and offers to fit the new map to the floor again. It starts no run and names no rooms while the map does not fit.
+- **Does:** A vacuum can lose its map and make a new one, or show another saved map. PadSpan sees it, says so on the card, and offers to fit the new map to the floor again. It starts no run and names no rooms while the map does not fit.
 - **Remembers:**
-  - for each robovac, what it needs to know its linked map again.
+  - for each vacuum, what it needs to know its linked map again.
 
-### FN081 Send a robovac to map a floor
+### FN081 Send a vacuum to map a floor
 
-- **Does:** An administrator sends a robovac to map the floor on which it is. The card shows how much floor it covered, its battery and the time. It says whether the robovac saved the map. A new mapping run over a saved map asks first.
-- **Remembers:** nothing that lasts. For 3 hours PadSpan knows that it started the run, so that it can line the new map up from the dock. A restart loses that, and the robovac maps on.
-- **Limits:** The robovac must charge on its dock with 40% battery or more. It is for the Dreame family.
+- **Does:** An administrator sends a vacuum to map the floor on which it is. The card shows how much floor it covered, its battery and the time. It says whether the vacuum saved the map. A new mapping run over a saved map asks first.
+- **Remembers:** nothing that lasts. For 3 hours PadSpan knows that it started the run, so that it can line the new map up from the dock. A restart loses that, and the vacuum maps on.
+- **Limits:** The vacuum must charge on its dock with 40% battery or more. It is for the Dreame family.
 - **Outside:** The Dreame integration in Home Assistant.
 
-### FN082 Back up a robovac's map and restore it
+### FN082 Back up a vacuum's map and restore it
 
-- **Does:** PadSpan makes the robovac keep a copy of its saved map after its rooms have names, and at any time with **Back up now**. When the robovac shows another map, the card offers to restore the copy first, with its date.
+- **Does:** PadSpan makes the vacuum keep a copy of its saved map after its rooms have names, and at any time with **Back up now**. When the vacuum shows another map, the card offers to restore the copy first, with its date.
 - **Remembers:**
-  - for each robovac, the last copy that PadSpan made: its date and its map. PadSpan reads from the robovac whether the copy is still there.
+  - for each vacuum, the last copy that PadSpan made: its date and its map. PadSpan reads from the vacuum whether the copy is still there.
 - **Limits:** The Dreame family.
 - **Outside:** The Dreame integration in Home Assistant.
 
-### FN083 Name a robovac's rooms from the floorplan
+### FN083 Name a vacuum's rooms from the floorplan
 
-- **Does:** PadSpan matches each room of the robovac to the rooms of the house by the floor that they share, and lists the names. A room of the robovac over two rooms of the house can be split along the wall between them. Two of its rooms in one room of the house get numbers, or are merged. A person changes the list and presses **Name them on the robovac**. One question names everything that happens.
-- **Remembers:** nothing. The names are in the robovac.
-- **Limits:** The robovac's map must be saved and lined up.
+- **Does:** PadSpan matches each room of the vacuum to the rooms of the house by the floor that they share, and lists the names. A room of the vacuum over two rooms of the house can be split along the wall between them. Two of its rooms in one room of the house get numbers, or are merged. A person changes the list and presses **Name them on the vacuum**. One question names everything that happens.
+- **Remembers:** nothing. The names are in the vacuum.
+- **Limits:** The vacuum's map must be saved and lined up.
 - **Outside:** The Dreame integration in Home Assistant, or Valetudo.
 
-### FN084 See a robovac live on the maps
+### FN084 See a vacuum live on the maps
 
-- **Does:** The robovac shows on the Atlas and in the 3D house where it is now, with its name. A tap opens its small card, and a press and hold opens its full card. It shows whether people and tags are shown or not. A tap and a badge say how far a clean is.
+- **Does:** The vacuum shows on the Atlas and in the 3D house where it is now, with its name. A tap opens its small card, and a press and hold opens its full card. It shows whether people and tags are shown or not. A tap and a badge say how far a clean is.
 - **Remembers:**
-  - for each robovac, whether its live position is on.
-- **Limits:** It needs a Pro key, a Bright Pro key or the add-on for robovacs.
+  - for each vacuum, whether its live position is on.
+- **Limits:** It needs a Pro key, a Bright Pro key or the add-on for vacuums.
 
-### FN085 Open a robovac's card from each screen
+### FN085 Open a vacuum's card from each screen
 
-- **Does:** A round button in the corner of the map opens the full card. With several robovacs, it opens the one that cleans, or the one that this screen used last. A smaller card can stand above it with the state, the battery and the presets.
+- **Does:** A round button in the corner of the map opens the full card. With several vacuums, it opens the one that cleans, or the one that this screen used last. A smaller card can stand above it with the state, the battery and the presets.
 - **Remembers:**
   - for each screen, whether the button shows, and whether the small card shows. A person sets each one. The small card is off by default.
-  - for the 3D house, whether a robovac's rugs and its furniture are laid out. A person sets each. One for the house.
+  - for the 3D house, whether a vacuum's rugs and its furniture are laid out. A person sets each. One for the house.
 - **Limits:** The button is only for an administrator.
 
 
-### FN086 Start, pause and dock a robovac
+### FN086 Start, pause and dock a vacuum
 
-- **Does:** The card shows what the robovac does and its battery, with **Start**, **Pause** and **Dock**. It says when a robovac does not answer. During a room location run it offers only **Dock (ends the run)**.
+- **Does:** The card shows what the vacuum does and its battery, with **Start**, **Pause** and **Dock**. It says when a vacuum does not answer. During a room location run it offers only **Dock (ends the run)**.
 - **Remembers:** nothing
-- **Limits:** The full card is only for an administrator. Anyone at the screen can start a clean, pause it and dock the robovac on the small card.
+- **Limits:** The full card is only for an administrator. Anyone at the screen can start a clean, pause it and dock the vacuum on the small card.
 - **Outside:** Valetudo, or Home Assistant's vacuum actions.
 
-### FN087 Choose whether a robovac vacuums or mops
+### FN087 Choose whether a vacuum vacuums or mops
 
-- **Does:** The cards show the robovac's cleaning mode, and a tap changes it: **Vacuum**, **Mop**, **Vacuum + mop**, or **Vacuum, then mop** where the robovac has it. It is the robovac's own setting, which each clean goes by.
-- **Remembers:** nothing. The mode is in the robovac.
+- **Does:** The cards show the vacuum's cleaning mode, and a tap changes it: **Vacuum**, **Mop**, **Vacuum + mop**, or **Vacuum, then mop** where the vacuum has it. It is the vacuum's own setting, which each clean goes by.
+- **Remembers:** nothing. The mode is in the vacuum.
 - **Outside:** Home Assistant's integrations for Dreame, Ecovacs and Valetudo over MQTT.
 
 ### FN088 Choose the mode in which new cleans start
 
-- **Does:** An administrator sets one mode in which each clean that PadSpan starts begins: **Vacuum**, **Mop**, **Vacuum + mop**, or **Last used**. PadSpan sets the robovac to it just before the clean. A mode that a person taps just before a start wins for that one clean. If the mode cannot be set, the clean does not start.
+- **Does:** An administrator sets one mode in which each clean that PadSpan starts begins: **Vacuum**, **Mop**, **Vacuum + mop**, or **Last used**. PadSpan sets the vacuum to it just before the clean. A mode that a person taps just before a start wins for that one clean. If the mode cannot be set, the clean does not start.
 - **Remembers:**
-  - for each robovac, the mode for new cleans. An administrator sets it. It is **Last used** by default.
+  - for each vacuum, the mode for new cleans. An administrator sets it. It is **Last used** by default.
 
 ### FN089 Clean the whole house or chosen rooms
 
-- **Does:** The cards list **Full house**, and then each room that the robovac can clean. A person taps rooms, and **Go** starts one clean of them in the order of the taps. **Full house** asks first. A room that is not on the robovac's map any more is refused, and nothing is cleaned. The card says when the robovac does not start. An administrator confirms which room of the robovac is which area in Home Assistant, as the card proposes it.
+- **Does:** The cards list **Full house**, and then each room that the vacuum can clean. A person taps rooms, and **Go** starts one clean of them in the order of the taps. **Full house** asks first. A room that is not on the vacuum's map any more is refused, and nothing is cleaned. The card says when the vacuum does not start. An administrator confirms which room of the vacuum is which area in Home Assistant, as the card proposes it.
 - **Remembers:**
-  - the picked rooms, only on that screen. They go when the clean starts, when the card closes, or when the robovac cleans.
+  - the picked rooms, only on that screen. They go when the clean starts, when the card closes, or when the vacuum cleans.
   - that a person agreed one time to clean by Home Assistant's own rooms.
-- **Limits:** The picked rooms go after 5 minutes with no tap. Rooms that are cleaned as zones go four at a time at most, and five on a Roborock. The card says so when the robovac does not clean one minute after the start.
+- **Limits:** The picked rooms go after 5 minutes with no tap. Rooms that are cleaned as zones go four at a time at most, and five on a Roborock. The card says so when the vacuum does not clean one minute after the start.
 - **Outside:** Valetudo, or Home Assistant's vacuum actions and its cleaning by area.
 
 ### FN090 Set up a cleaning preset
 
-- **Does:** An administrator gives a name to a group of rooms, and the cards list it as a button that starts a clean of them. The rooms are the robovac's own rooms, or rooms of the house that are cleaned as zones, or areas in Home Assistant. A room that is gone from the robovac's map is struck through until a person sets the preset up again.
+- **Does:** An administrator gives a name to a group of rooms, and the cards list it as a button that starts a clean of them. The rooms are the vacuum's own rooms, or rooms of the house that are cleaned as zones, or areas in Home Assistant. A room that is gone from the vacuum's map is struck through until a person sets the preset up again.
 - **Remembers:**
-  - for each robovac, each preset with its name and its rooms in their order. An administrator sets them. It goes with the robovac.
+  - for each vacuum, each preset with its name and its rooms in their order. An administrator sets them. It goes with the vacuum.
 
 ### FN091 See how far a clean is
 
-- **Does:** While a robovac cleans, the cards and the maps show the rooms that it cleans and how far it is in percent. The number comes from the robovac, or PadSpan estimates it from the area that is clean and the rooms of the clean.
+- **Does:** While a vacuum cleans, the cards and the maps show the rooms that it cleans and how far it is in percent. The number comes from the vacuum, or PadSpan estimates it from the area that is clean and the rooms of the clean.
 - **Remembers:**
-  - for the clean that runs, its rooms, until a restart. After a restart only the robovac's own number shows.
+  - for the clean that runs, its rooms, until a restart. After a restart only the vacuum's own number shows.
 - **Limits:** It never shows 100% before the clean ends. With no number and no estimate, it shows none.
 
-### FN092 Send a robovac home after an error
+### FN092 Send a vacuum home after an error
 
-- **Does:** When a robovac stops with an error in a clean that PadSpan started, PadSpan sends it to its dock. If it then only stands, PadSpan sends it one more time and never a third time. The cards say in which room and when it stopped, and what came of it. A robovac that a person paused is left alone.
+- **Does:** When a vacuum stops with an error in a clean that PadSpan started, PadSpan sends it to its dock. If it then only stands, PadSpan sends it one more time and never a third time. The cards say in which room and when it stopped, and what came of it. A vacuum that a person paused is left alone.
 - **Remembers:**
-  - for each robovac, whether it also does this for cleans that started outside PadSpan. An administrator sets it. It is off by default.
-  - for each robovac, the last stop with its time, its room and its result, until the next clean.
+  - for each vacuum, whether it also does this for cleans that started outside PadSpan. An administrator sets it. It is off by default.
+  - for each vacuum, the last stop with its time, its room and its result, until the next clean.
 - **Limits:** After an error of half a minute.
 
-### FN093 See a robovac's own map on its card
+### FN093 See a vacuum's own map on its card
 
-- **Does:** The card draws the robovac's map with its rooms, its dock and its place. **House** shows the floorplan with the robovac, and **Both** shows the two together. A robovac with no map data shows the picture of its map camera.
+- **Does:** The card draws the vacuum's map with its rooms, its dock and its place. **House** shows the floorplan with the vacuum, and **Both** shows the two together. A vacuum with no map data shows the picture of its map camera.
 - **Remembers:**
   - for each browser, which of the three a person chose last.
 - **Limits:** It reads the map each 10 seconds while the card is open.
 
-### FN094 Change a robovac's own settings from PadSpan
+### FN094 Change a vacuum's own settings from PadSpan
 
-- **Does:** The card lists each setting that the robovac has in Home Assistant, in groups: cleaning settings, sound, do not disturb, maintenance and others. A change goes straight to the robovac. A button that resets or deletes something asks first, and so does the choice of another map.
-- **Remembers:** nothing. The settings are in the robovac.
-- **Outside:** The robovac's entities in Home Assistant.
+- **Does:** The card lists each setting that the vacuum has in Home Assistant, in groups: cleaning settings, sound, do not disturb, maintenance and others. A change goes straight to the vacuum. A button that resets or deletes something asks first, and so does the choice of another map.
+- **Remembers:** nothing. The settings are in the vacuum.
+- **Outside:** The vacuum's entities in Home Assistant.
 
-### FN095 Learn the rooms with a robovac that carries a beacon
+### FN095 Learn the rooms with a vacuum that carries a beacon
 
-- **Does:** An administrator sticks a Bluetooth beacon on the robovac and starts a room location run, for each room or for one. The robovac drives to spots in each room and stands still there while PadSpan listens to the beacon. Then it goes home. **Stop** ends a run. The card shows the score of a person's own test spots before and after the run. A run ends when a person takes the robovac over, when a schedule starts it, or when its battery is low.
+- **Does:** An administrator sticks a Bluetooth beacon on the vacuum and starts a room location run, for each room or for one. The vacuum drives to spots in each room and stands still there while PadSpan listens to the beacon. Then it goes home. **Stop** ends a run. The card shows the score of a person's own test spots before and after the run. A run ends when a person takes the vacuum over, when a schedule starts it, or when its battery is low.
 - **Remembers:**
-  - for each robovac, which beacon is on it. An administrator sets it.
-  - for each run: its robovac, its map, its start and end, how it ended, and the scores before and after.
-  - for each spot of a run: its place, its room, the direction of the robovac, and each receiver's readings. The spots stay with the run, also when they go into no calibration.
-  - that a person agreed one time to a kind of robovac that PadSpan did not drive before.
+  - for each vacuum, which beacon is on it. An administrator sets it.
+  - for each run: its vacuum, its map, its start and end, how it ended, and the scores before and after.
+  - for each spot of a run: its place, its room, the direction of the vacuum, and each scanner's readings. The spots stay with the run, also when they go into no calibration.
+  - that a person agreed one time to a kind of vacuum that PadSpan did not drive before.
   - A run that a restart stopped is over, and its points stay.
-- **Limits:** Spots about 1.5m apart and 40cm or more from a wall. About 20 seconds at each spot. Two hours for a run. A run starts only while the robovac charges on its dock with 40% battery or more, and it ends below 20%. A backup of the calibration comes before each run. PadSpan keeps the last 20 runs, and each older one whose points are still there.
+- **Limits:** Spots about 1.5m apart and 40cm or more from a wall. About 20 seconds at each spot. Two hours for a run. A run starts only while the vacuum charges on its dock with 40% battery or more, and it ends below 20%. A backup of the calibration comes before each run. PadSpan keeps the last 20 runs, and each older one whose points are still there.
 - **Outside:** Valetudo, or the integrations for Dreame, Xiaomi Miio and Roborock in Home Assistant.
 
 ### FN096 Notice that the beacon fell off during a run
 
-- **Does:** PadSpan compares the readings of the spots with each other. When the readings do not change while the robovac moves on, the beacon came off. The run ends there, the card says so, and the later spots go neither into the calibration nor into the search for mistakes. At the end of a run, the robovac goes back to one or two earlier spots to check.
+- **Does:** PadSpan compares the readings of the spots with each other. When the readings do not change while the vacuum moves on, the beacon came off. The run ends there, the card says so, and the later spots go neither into the calibration nor into the search for mistakes. At the end of a run, the vacuum goes back to one or two earlier spots to check.
 - **Remembers:**
   - for each run, from which spot on the beacon was off.
-- **Limits:** A receiver counts at a spot with 8 readings or more. It needs three receivers to show a fall. Two spots 2m or more apart with readings that stay within 2dB show it.
+- **Limits:** A scanner counts at a spot with 8 readings or more. It needs three scanners to show a fall. Two spots 2m or more apart with readings that stay within 2dB show it.
 
-### FN097 Choose how much a robovac adds to the calibration
+### FN097 Choose how much a vacuum adds to the calibration
 
-- **Does:** A slider says how much the robovac's spots count: **Off**, **Light**, **Medium** or **Heavy**. Nothing is picked before a person picks it, and a run needs it. When a person moves it, the card says what it changes for the earlier runs, and a person applies it to them or leaves them.
+- **Does:** A slider says how much the vacuum's spots count: **Off**, **Light**, **Medium** or **Heavy**. Nothing is picked before a person picks it, and a run needs it. When a person moves it, the card says what it changes for the earlier runs, and a person applies it to them or leaves them.
 - **Remembers:**
-  - for each robovac, the choice, or that nobody chose yet. An administrator sets it.
-  - for each calibration point from a robovac, its run or its clean, and its weight.
-- **Limits:** Light adds a point at a quarter weight, where no point lies within 1m and the room has fewer than 3 points, or where PadSpan was more than 1m wrong. Medium adds one at half weight where no point lies within 1m. Heavy adds one at full weight where the robovac has none within 0.5m. Several visits to one spot within 0.5m share the weight of one point.
+  - for each vacuum, the choice, or that nobody chose yet. An administrator sets it.
+  - for each calibration point from a vacuum, its run or its clean, and its weight.
+- **Limits:** Light adds a point at a quarter weight, where no point lies within 1m and the room has fewer than 3 points, or where PadSpan was more than 1m wrong. Medium adds one at half weight where no point lies within 1m. Heavy adds one at full weight where the vacuum has none within 0.5m. Several visits to one spot within 0.5m share the weight of one point.
 
 ### FN098 Take back what one run added
 
@@ -1337,22 +1337,22 @@ An administrator is a person whose Home Assistant account has administrator righ
   - for each run or clean, that its spots wait, or that a person said that its beacon was off. The wait is only for the setup: it comes from a question of earlier versions.
 - **Limits:** Spots of a run go away after 7 days.
 
-### FN100 Read the Wi-Fi signal where a robovac is
+### FN100 Read the Wi-Fi signal where a vacuum is
 
-- **Does:** At each spot of a run, the robovac reports its Wi-Fi signal. With a switch, PadSpan also reads it while the robovac cleans. The map of the Wi-Fi coverage shows both, and other integrations can read them.
+- **Does:** At each spot of a run, the vacuum reports its Wi-Fi signal. With a switch, PadSpan also reads it while the vacuum cleans. The map of the Wi-Fi coverage shows both, and other integrations can read them.
 - **Remembers:**
-  - for each robovac, whether it collects while it cleans. An administrator sets it. It is off by default.
+  - for each vacuum, whether it collects while it cleans. An administrator sets it. It is off by default.
   - each reading with its place, its signal and its time, apart for spots and for cleans.
 - **Limits:** The last 2,000 readings at spots, and the last 5,000 on the move. A reading each 5 seconds while it cleans. A reading on the move counts a tenth of one at a spot.
-- **Outside:** Valetudo, or the robovac's entities in Home Assistant.
+- **Outside:** Valetudo, or the vacuum's entities in Home Assistant.
 
 ### FN101 Pause a clean to read the beacon
 
-- **Does:** The **Beacon improvement program** makes the robovac stop during its ordinary cleans at a place that it already cleaned. PadSpan listens to the beacon there, and then the same clean goes on. A mapping run that PadSpan started makes such stops too. PadSpan never sends the robovac anywhere for it. A clean that mops makes no stop. Its status says **Pausing for a beacon reading** with the seconds left.
+- **Does:** The **Beacon improvement program** makes the vacuum stop during its ordinary cleans at a place that it already cleaned. PadSpan listens to the beacon there, and then the same clean goes on. A mapping run that PadSpan started makes such stops too. PadSpan never sends the vacuum anywhere for it. A clean that mops makes no stop. Its status says **Pausing for a beacon reading** with the seconds left.
 - **Remembers:**
-  - for each robovac, whether the program is on. An administrator sets it. It is off by default.
-  - for each robovac, whether it also pauses cleans that started outside PadSpan. It is off by default.
-  - for each stop: its place, its room, its time and each receiver's readings.
+  - for each vacuum, whether the program is on. An administrator sets it. It is off by default.
+  - for each vacuum, whether it also pauses cleans that started outside PadSpan. It is off by default.
+  - for each stop: its place, its room, its time and each scanner's readings.
 - **Limits:** 90 seconds for a stop. The stops add 30% to a clean at most.
 - **Outside:** Valetudo, or Home Assistant's vacuum actions.
 
@@ -1360,50 +1360,50 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 - **Does:** Anyone at the screen can end a stop at once with **Skip**. **Bypass beacon improvement program** makes the next clean, or the one that runs, go with no stops. After that clean the program goes on by itself.
 - **Remembers:**
-  - for each robovac, that the next clean goes with no stops.
+  - for each vacuum, that the next clean goes with no stops.
 
-### FN103 Never leave a robovac paused after a beacon stop
+### FN103 Never leave a vacuum paused after a beacon stop
 
-- **Does:** PadSpan starts the robovac again when a stop ends early for any reason, such as a low battery or a restart of Home Assistant. When somebody else commands the robovac, the clean makes no more stops. When the robovac does not go on, the cards say so with **Resume**. After its first stop, PadSpan checks that the same clean went on. If not, or after two failed stops in a row, it switches the program off and says why.
+- **Does:** PadSpan starts the vacuum again when a stop ends early for any reason, such as a low battery or a restart of Home Assistant. When somebody else commands the vacuum, the clean makes no more stops. When the vacuum does not go on, the cards say so with **Resume**. After its first stop, PadSpan checks that the same clean went on. If not, or after two failed stops in a row, it switches the program off and says why.
 - **Remembers:**
-  - for each robovac, the stop that runs, so that a restart can end it.
-  - for each robovac, why the program switched itself off.
+  - for each vacuum, the stop that runs, so that a restart can end it.
+  - for each vacuum, why the program switched itself off.
 - **Limits:** A stop that is found more than 3 minutes late after a restart is asked about.
 
-### FN104 See how right PadSpan places a robovac's beacon
+### FN104 See how right PadSpan places a vacuum's beacon
 
-- **Does:** The card scores where PadSpan placed the beacon at rest against where the robovac was: the right floor and the right room with a range, the typical error, and one line for each room. A map shows each survey spot as right, wrong room, wrong floor or not visited yet. It also shows the last clean with its readings, the time that they added, and why a clean made none.
+- **Does:** The card scores where PadSpan placed the beacon at rest against where the vacuum was: the right floor and the right room with a range, the typical error, and one line for each room. A map shows each survey spot as right, wrong room, wrong floor or not visited yet. It also shows the last clean with its readings, the time that they added, and why a clean made none.
 - **Remembers:**
   - the survey spots, a fixed set. Nothing is ever tuned on them.
-  - for each reading, where PadSpan placed the beacon and where the robovac was.
+  - for each reading, where PadSpan placed the beacon and where the vacuum was.
   - for each clean, its readings, the time added, and the reason for none.
 - **Limits:** About one survey spot for each 5m² of a room.
 
 ### FN105 Say that the beacon fell off during a clean
 
-- **Does:** When the beacon's readings stay the same while the robovac cleans far away, the card says **Beacon fell off on last run**, the robovac button flashes, and the phones that get alerts are told once. The later readings of that clean do not count, and no stop follows until a person presses **It's back on** or PadSpan sees the beacon ride again. When the alarm was wrong, it goes away by itself.
+- **Does:** When the beacon's readings stay the same while the vacuum cleans far away, the card says **Beacon fell off on last run**, the vacuum button flashes, and the phones that get alerts are told once. The later readings of that clean do not count, and no stop follows until a person presses **It's back on** or PadSpan sees the beacon ride again. When the alarm was wrong, it goes away by itself.
 - **Remembers:**
-  - for each robovac, that its beacon is off, and since when.
+  - for each vacuum, that its beacon is off, and since when.
 - **Limits:** After about two minutes with readings that stay.
 - **Outside:** Home Assistant's notify services.
 
 ### FN106 Turn a clean's readings into calibration points
 
-- **Does:** With the slider on Light, Medium or Heavy, the readings of a clean add calibration points while the robovac cleans, after a backup and never at a survey spot. On Heavy, the moments at which the robovac stood still by itself add points too. The card lists for each clean how many readings became points and why the others did not, each clean with its own undo.
+- **Does:** With the slider on Light, Medium or Heavy, the readings of a clean add calibration points while the vacuum cleans, after a backup and never at a survey spot. On Heavy, the moments at which the vacuum stood still by itself add points too. The card lists for each clean how many readings became points and why the others did not, each clean with its own undo.
 - **Remembers:**
   - for each clean, its readings and which calibration points came from it.
 - **Limits:** One stop in four goes to a survey spot. A spot from an earlier clean takes three visits at most.
 
 ### FN107 Keep the readings of the beacon program
 
-- **Does:** PadSpan records the readings at each stop, a reading at the dock at night, one after a clean, the robovac's track, the moments at which it stood still, and how strongly each receiver heard the beacon through the whole clean. **Download the readings** saves them as one file. Nothing leaves the house.
+- **Does:** PadSpan records the readings at each stop, a reading at the dock at night, one after a clean, the vacuum's track, the moments at which it stood still, and how strongly each scanner heard the beacon through the whole clean. **Download the readings** saves them as one file. Nothing leaves the house.
 - **Remembers:**
-  - all of these for the house, with the robovac that each came from. PadSpan's own backup leaves them out.
+  - all of these for the house, with the vacuum that each came from. PadSpan's own backup leaves them out.
 - **Limits:** 50MB at most, and 24 months at most, with the oldest months first to go. The signal through a whole clean stays for the last 40 cleans, with a value each two seconds, and it is not in the download. The dock reading takes 2 minutes at 03:00, after 30 minutes of charging.
 
-### FN108 See what a robovac found wrong in the house's map
+### FN108 See what a vacuum found wrong in the house's map
 
-- **Does:** The card lists what looks wrong, each with how sure it is: a receiver whose place or signal is worth a look, floor that the robovac drives and no room covers, calibration points in the wrong room, and doors and openings. For a doorway, it asks whether it is a door that is usually open or closed, an open space, a wall, or one room in place of two. The answer **one room** changes nothing by itself, and a person merges the rooms on the map. Nothing changes before a person chooses it. An answer changes only the walls that positions use, after a backup. Each finding has **Show me** and **Ignore**, and each change has an undo.
+- **Does:** The card lists what looks wrong, each with how sure it is: a scanner whose place or signal is worth a look, floor that the vacuum drives and no room covers, calibration points in the wrong room, and doors and openings. For a doorway, it asks whether it is a door that is usually open or closed, an open space, a wall, or one room in place of two. The answer **one room** changes nothing by itself, and a person merges the rooms on the map. Nothing changes before a person chooses it. An answer changes only the walls that positions use, after a backup. Each finding has **Show me** and **Ignore**, and each change has an undo.
 - **Remembers:**
   - for each finding, that a person ignored it, or the answer.
   - what each answer changed, so that the undo can take it back, the newest first.
@@ -1436,9 +1436,9 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** The screen **Wi-Fi coverage** draws for each floor and each band how strongly the access points hear the house, for all of them or for one. A table gives each room with its middle reading and a word for it. A list says what to fix, the most urgent first. An administrator puts each access point on the map like any other device, and says which Wi-Fi device is which phone. Until then the drawing shows the access point where the devices that hear it best suggest it.
 - **Remembers:**
   - for each access point, its place on the map. An administrator sets it.
-  - for each browser, whether the robovac's readings show.
+  - for each browser, whether the vacuum's readings show.
   - UniFi Utopia keeps the readings of the survey, and which Wi-Fi device belongs to which phone. PadSpan asks it for both.
-- **Limits:** It needs a Pro key or the add-on for Wi-Fi coverage. It shows only while the survey answers. The colours go from -85dBm to -45dBm. The readings come from phones that sit still for about a minute, from the receivers, from placed devices, and from a robovac.
+- **Limits:** It needs a Pro key or the add-on for Wi-Fi coverage. It shows only while the survey answers. The colours go from -85dBm to -45dBm. The readings come from phones that sit still for about a minute, from the scanners, from placed devices, and from a vacuum.
 - **Outside:** The integration UniFi Utopia with its Wi-Fi survey.
 
 
@@ -1446,13 +1446,13 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN176 Give each named device a tracker and sensors
 
-- **Does:** Home Assistant gets one device for each named device in PadSpan, with a tracker whose state is the room, a sensor for the room, a sensor for the distance to the nearest receiver, and one distance sensor for each receiver. A person attaches the tracker to a person in Home Assistant. The attributes tell the signal, how sure the room is, the last room, and why it is in this room. A person can switch off each kind of entity.
+- **Does:** Home Assistant gets one device for each named device in PadSpan, with a tracker whose state is the room, a sensor for the room, a sensor for the distance to the nearest scanner, and one distance sensor for each scanner. A person attaches the tracker to a person in Home Assistant. The attributes tell the signal, how sure the room is, the last room, and why it is in this room. A person can switch off each kind of entity.
 - **Remembers:**
   - for each kind of entity, whether PadSpan makes it. A person sets it. One for the house.
   - for each device, the ID that its entities keep, also after a new name or a new address.
   - for each device, its last room.
   - for a device whose address changes, how many addresses it had and five of them.
-- **Limits:** The attributes that change at each update stay out of Home Assistant's history. The attribute that says why the device is in this room is there only with a switch of its own, which is off by default. The position as latitude and longitude is there only when the house has an origin. A distance sensor for a receiver comes when that receiver hears the device first.
+- **Limits:** The attributes that change at each update stay out of Home Assistant's history. The attribute that says why the device is in this room is there only with a switch of its own, which is off by default. The position as latitude and longitude is there only when the house has an origin. A distance sensor for a scanner comes when that scanner hears the device first.
 - **Outside:** Home Assistant's device tracker and sensor entities.
 - **Public names:** `device_tracker.<device>` with the attributes `address`, `padspan_id`, `rssi`, `age_s`, `user_label`, `home`, `last_room`, `guest_session`, `guest_name`, `guest_since`, `guest_until`, `guest_off_limits`, `guest_in_off_limits`, `source_type`, `latitude`, `longitude` and `gps_accuracy`. `sensor.<device>_area` with `kind`, `address`, `padspan_id`, `rssi`, `age_s`, `sources`, `home`, `last_room`, `room_confidence`, `rssi_margin_confidence`, `room_unsure`, `ibeacon_uuid`, `ibeacon_major`, `ibeacon_minor`, `num_addresses`, `all_addresses` and `room_reason`. `sensor.<device>_distance` with `rssi`, `tx_power`, `age_s` and `room`. `sensor.<device>_distance_<receiver>` with `scanner`, `rssi`, `age_s` and `room`. The unique IDs `padspan_ha__<id>__tracker`, `padspan_ha__<id>__area`, `padspan_ha__<id>__distance` and `padspan_ha__<id>__dist__<receiver>`.
 
@@ -1477,7 +1477,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN179 Give PadSpan's own state to Home Assistant
 
-- **Does:** PadSpan has a device in Home Assistant with sensors for its own work: how many calibration points there are, the typical error, the share of rooms that are right, how far the pinned devices drift, and how many receivers have a place. Buttons restart PadSpan and start and stop a signal recording, and a sensor says that a recording runs.
+- **Does:** PadSpan has a device in Home Assistant with sensors for its own work: how many calibration points there are, the typical error, the share of rooms that are right, how far the pinned devices drift, and how many scanners have a place. Buttons restart PadSpan and start and stop a signal recording, and a sensor says that a recording runs.
 - **Remembers:** nothing of its own.
 - **Limits:** A new value each 30 seconds. The button starts a recording of 60 minutes.
 - **Outside:** Home Assistant sensors, a binary sensor and buttons.
@@ -1585,7 +1585,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN306 Import from ESPresense Companion
 
-- **Does:** An administrator gives the address of ESPresense Companion, and PadSpan imports its floors, its rooms and the places of its receivers. It only adds: a floor or a room that is there already stays as it is. A new import takes the places of these receivers again and keeps a room that a person gave them.
+- **Does:** An administrator gives the address of ESPresense Companion, and PadSpan imports its floors, its rooms and the places of its scanners. It only adds: a floor or a room that is there already stays as it is. A new import takes the places of these scanners again and keeps a room that a person gave them.
 - **Remembers:**
   - the address. An administrator sets it.
   - which ESPresense room is which area in Home Assistant.
@@ -1594,7 +1594,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN336 Leave the other integrations as they are
 
-- **Does:** PadSpan reads the devices, the entities, the areas and the settings of other integrations, and it changes none of them by itself. Only a button that a person presses changes one thing: a phone's key in Private BLE Device, the area of a receiver or a light, a sensor of the Companion app that was switched off, or the removal of an area or an entity.
+- **Does:** PadSpan reads the devices, the entities, the areas and the settings of other integrations, and it changes none of them by itself. Only a button that a person presses changes one thing: a phone's key in Private BLE Device, the area of a scanner or a light, a sensor of the Companion app that was switched off, or the removal of an area or an entity.
 - **Remembers:**
   - what the door builder made in Home Assistant, so that **Remove** deletes exactly that.
 - **Outside:** Each other integration in Home Assistant.
@@ -2002,9 +2002,9 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN199 Import a furniture library
 
-- **Does:** An administrator imports a furniture library of Sweet Home 3D, and its pieces are there for the 3D house, each with its name, its size, its maker and its licence. A new import of the same library takes the place of the old one. A dry run counts and writes nothing.
+- **Does:** An administrator imports a furniture library of Sweet Home 3D, and its pieces are there for the 3D house, each with its name, its size, its manufacturer and its licence. A new import of the same library takes the place of the old one. A dry run counts and writes nothing.
 - **Remembers:**
-  - for each library: its name and its pieces, each with its model, its pictures, its size, its maker and its licence.
+  - for each library: its name and its pieces, each with its model, its pictures, its size, its manufacturer and its licence.
 - **Limits:** The dry run is the default.
 - **Outside:** Libraries of Sweet Home 3D (SH3F).
 - **Public names:** `padspan_ha.models_import` with `file`, `library` and `dry_run`
@@ -2059,9 +2059,9 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN238 Show people and tags on the map
 
-- **Does:** The Atlas and the 3D house show where the people are, and with a second switch the tags and the receivers. On the flat map a person is a round marker with an initial, and in the 3D house a figure or a soft marker that walks. A ring round a tag says how sure its place is. A tap says where they are and since when. The 3D house can draw their trails of the last 30 minutes. There, a person steps through the people who are at home with a tap for each one, and lets the picture follow one of them through the house until somebody touches it.
+- **Does:** The Atlas and the 3D house show where the people are, and with a second switch the tags and the scanners. On the flat map a person is a round marker with an initial, and in the 3D house a figure or a soft marker that walks. A ring round a tag says how sure its place is. A tap says where they are and since when. The 3D house can draw their trails of the last 30 minutes. There, a person steps through the people who are at home with a tap for each one, and lets the picture follow one of them through the house until somebody touches it.
 - **Remembers:**
-  - whether people show, and whether tags and receivers show. A person sets each. One for the house.
+  - whether people show, and whether tags and scanners show. A person sets each. One for the house.
 - **Limits:** It needs a Pro key.
 
 ### FN239 Set up the 3D house step by step
@@ -2116,7 +2116,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN246 Let Claude line up the floorplans of one floor
 
-- **Does:** Claude lines up several floorplans of one floor, such as a measured one and an architect's sheet. It asks at most three small questions for a floor, such as the same corner on two floorplans. Only a picture moves. One press takes the session back. A floorplan that is filed under the wrong floor can go to the right one, when nothing is drawn on it. The rooms, the receivers, the calibration points and the floorplan that set the scale stay. A backup comes before each save.
+- **Does:** Claude lines up several floorplans of one floor, such as a measured one and an architect's sheet. It asks at most three small questions for a floor, such as the same corner on two floorplans. Only a picture moves. One press takes the session back. A floorplan that is filed under the wrong floor can go to the right one, when nothing is drawn on it. The rooms, the scanners, the calibration points and the floorplan that set the scale stay. A backup comes before each save.
 - **Remembers:**
   - for each floorplan, its new position, as for a floorplan that a person lines up.
   - for each proposal, the person's answer, and the reason for a wrong one.
@@ -2159,7 +2159,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN251 Use a real 3D model as furniture
 
-- **Does:** A person finds a model of an imported furniture library by its name, its category, its maker, its licence or its library, and places it at its real size. The model keeps its own materials, or it takes one colour.
+- **Does:** A person finds a model of an imported furniture library by its name, its category, its manufacturer, its licence or its library, and places it at its real size. The model keeps its own materials, or it takes one colour.
 - **Remembers:**
   - for each such piece: its model, and whether it has its own materials or a colour.
 
@@ -2171,28 +2171,28 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Limits:** The room scan needs its switch in the features.
 - **Outside:** Files of Sweet Home 3D (SH3D) and of RoomPlan (USDZ or JSON).
 
-### FN253 Place furniture that a robovac drove round
+### FN253 Place furniture that a vacuum drove round
 
-- **Does:** PadSpan finds the shapes round which a robovac drove, and offers each one with what it most likely is, its room, its size and how many cleans saw it. A person picks its kind, and it stands there at that size. One press places all clear ones. A person can give a piece that stands there the size of a shape. A rug that the robovac found is offered as a rug.
+- **Does:** PadSpan finds the shapes round which a vacuum drove, and offers each one with what it most likely is, its room, its size and how many cleans saw it. A person picks its kind, and it stands there at that size. One press places all clear ones. A person can give a piece that stands there the size of a shape. A rug that the vacuum found is offered as a rug.
 - **Remembers:**
-  - for each robovac, the shapes that it found with how many cleans saw each, and one coarse copy of its newest map.
+  - for each vacuum, the shapes that it found with how many cleans saw each, and one coarse copy of its newest map.
   - in the browser, the shapes that a person called no furniture.
 - **Limits:** A shape needs two maps from different cleans. A rug under 0.3m² is left out, and a carpet over 85% of a room is its floor.
-- **Outside:** The robovac's map, by Valetudo or by Home Assistant.
+- **Outside:** The vacuum's map, by Valetudo or by Home Assistant.
 
-### FN254 Cut doorways where a robovac drives through
+### FN254 Cut doorways where a vacuum drives through
 
-- **Does:** PadSpan makes a doorway, or an opening with no wall over it, where the robovac goes from one room to the next. It leaves out a place that has a door, a window or a doorway already.
+- **Does:** PadSpan makes a doorway, or an opening with no wall over it, where the vacuum goes from one room to the next. It leaves out a place that has a door, a window or a doorway already.
 - **Remembers:**
   - the openings, as for each one that a person draws, and whether a wall stands over it.
 
-### FN255 Take the kind of floor from a robovac
+### FN255 Take the kind of floor from a vacuum
 
-- **Does:** Each room with no chosen floor gets the kind that the robovac's app has for it. A floor that a person chose never changes. Where the robovac keeps photos of what it found, an administrator can send some of them to the AI, which reads the colour.
+- **Does:** Each room with no chosen floor gets the kind that the vacuum's app has for it. A floor that a person chose never changes. Where the vacuum keeps photos of what it found, an administrator can send some of them to the AI, which reads the colour.
 - **Remembers:**
   - the floor of each room, as for one that a person chooses.
 - **Limits:** Eight photos, two for each room, and five minutes at most. Nothing goes out before a person presses **Send**.
-- **Outside:** The robovac's maker cloud for the photos, and Home Assistant's AI Task.
+- **Outside:** The cloud of the vacuum's manufacturer for the photos, and Home Assistant's AI Task.
 
 ### FN256 Choose the floor and the wall colours of a room
 
@@ -2219,18 +2219,18 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN259 Let a piece of furniture act like its real device
 
-- **Does:** A person links a piece to an entity of Home Assistant. A lamp then glows in its colour, a TV lights up, a fan turns, a washer shakes, and a robovac leaves its dock. The link follows a new entity name. When the entity goes, the piece stays and says **Unlinked**.
+- **Does:** A person links a piece to an entity of Home Assistant. A lamp then glows in its colour, a TV lights up, a fan turns, a washer shakes, and a vacuum leaves its dock. The link follows a new entity name. When the entity goes, the piece stays and says **Unlinked**.
 - **Remembers:**
   - for each piece, its entity in Home Assistant. A person sets it.
 - **Outside:** Home Assistant's entities.
 
 ### FN260 Give each person a figure
 
-- **Does:** Each person of Home Assistant can have a figure in the 3D house, made with sliders for the body, the hair, the face and the clothes, or from a photo. The figure stands in the person's room, walks through the doors from room to room, and sits down by a sofa or a chair. A photo needs the person's agreement first. A tag and a receiver can have a look of their own too.
+- **Does:** Each person of Home Assistant can have a figure in the 3D house, made with sliders for the body, the hair, the face and the clothes, or from a photo. The figure stands in the person's room, walks through the doors from room to room, and sits down by a sofa or a chair. A photo needs the person's agreement first. A tag and a scanner can have a look of their own too.
 - **Remembers:**
   - for each person: the figure with its body, its hair, its face and its clothes. A person sets them. It goes when the person goes from Home Assistant, and it never leaves the house.
   - The photo is never kept.
-  - for a tag and for a receiver, its look in the 3D house, or the usual one. A person sets it.
+  - for a tag and for a scanner, its look in the 3D house, or the usual one. A person sets it.
 - **Limits:** Figures need a Pro key. A figure is simple or lifelike. The editor does not open on a wall screen.
 - **Outside:** Home Assistant's persons and its AI Task.
 
@@ -2288,12 +2288,12 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN049 Show a sample house
 
-- **Does:** Until PadSpan hears its first receiver, it shows a sample house with every feature set up, and a yellow banner says so. A person can also look at it later. Nothing on it can be changed, and nothing there touches the real house. A new install goes to the real house by itself when a receiver is heard. A person goes back with **Back to my house**.
-- **Remembers:** for each browser, whether it shows the sample house. A person sets it. A new install starts with the sample house for everyone, until the first receiver is heard.
+- **Does:** Until PadSpan hears its first scanner, it shows a sample house with every feature set up, and a yellow banner says so. A person can also look at it later. Nothing on it can be changed, and nothing there touches the real house. A new install goes to the real house by itself when a scanner is heard. A person goes back with **Back to my house**.
+- **Remembers:** for each browser, whether it shows the sample house. A person sets it. A new install starts with the sample house for everyone, until the first scanner is heard.
 
 ### FN050 Go through the setup step by step
 
-- **Does:** The page **Setup** lists the steps in order: a floorplan, its scale, the rooms, the floor heights, the receivers, a phone or a watch, and the calibration. Each step opens its tool, with a bar that says which step it is and a way back. **Skip for now** goes on.
+- **Does:** The page **Setup** lists the steps in order: a floorplan, its scale, the rooms, the floor heights, the scanners, a phone or a watch, and the calibration. Each step opens its tool, with a bar that says which step it is and a way back. **Skip for now** goes on.
 - **Remembers:**
   - which step a person was at, and which steps were skipped. One for the house. only for the setup: PadSpan reads from the house itself which steps are done.
 - **Limits:** The step for the floor heights is only there with two or more indoor floors. The step for the calibration counts as done at five calibration points.
@@ -2317,7 +2317,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN157 See the house with its people and devices on the Overview
 
-- **Does:** The **Overview** draws the floors one above the other with each room in its colour, the receivers as rings that are green or grey, and the followed devices as markers with their name and how sure PadSpan is of the place. **Pins** shows the other named devices. Basic mode shows only counts and the map. Advanced mode adds cards for the people, the rooms, the objects, the receivers and the calibration, with full lists.
+- **Does:** The **Overview** draws the floors one above the other with each room in its colour, the scanners as rings that are green or grey, and the followed devices as markers with their name and how sure PadSpan is of the place. **Pins** shows the other named devices. Basic mode shows only counts and the map. Advanced mode adds cards for the people, the rooms, the objects, the scanners and the calibration, with full lists.
 - **Remembers:**
   - which of these the map draws: the walls, a trail behind each device, the last place of devices that are away, and the outdoor areas. A person sets each. One for the house. Each is off by default.
 - **Limits:** It updates each 5 seconds.
@@ -2331,7 +2331,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN159 Show the live map on a whole screen
 
-- **Does:** The **Live Tracker** is the live map alone. A person drags and zooms it, searches a device, a room or a receiver, and centres it on a device. It counts rooms, tracked devices and receivers, it lists the receivers with how many devices each hears, and it shows each change of room for a moment.
+- **Does:** The **Live Tracker** is the live map alone. A person drags and zooms it, searches a device, a room or a scanner, and centres it on a device. It counts rooms, tracked devices and scanners, it lists the scanners with how many devices each hears, and it shows each change of room for a moment.
 - **Remembers:** nothing of its own. **Save** keeps how far the floors stand apart and which floor shows, the same values as on the Overview. The other controls go with a reload of the page.
 
 ### FN160 Learn PadSpan with walkthroughs and the manual
@@ -2556,7 +2556,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Remembers:**
   - all of its data, until a person deletes the files.
 - **Limits:** Door openers built from relays stay as Home Assistant scripts, automations, a helper and an entity. Tags in Home Assistant's tag list, an iPhone key and the past states in Home Assistant's database stay too.
-- **Outside:** Home Assistant, WLED, and the maker's server.
+- **Outside:** Home Assistant, WLED, and the server of PadSpan's maker.
 
 ### FN196 Say when a save could not be confirmed
 
@@ -2600,13 +2600,13 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN311 Let only administrators do what puts the house at risk
 
-- **Does:** PadSpan uses the accounts of Home Assistant and has none of its own. Each user can open it, see everything, and use the lights and the alarm. Some acts need an administrator always: the backups and the reset, phone keys, floorplans and imports, the larger steps of the layout, the erase of all calibration, sub-zones, the AI, recordings and Forensics, the licence, the usage report, guest tags, power teams, Vacation Mode, the settings of WLED, a restart, and who may see PadSpan. PadSpan says so to a person who tries.
+- **Does:** PadSpan uses the accounts of Home Assistant and has none of its own. Each user can open it, see everything, and use the lights and the alarm. Some acts need an administrator always: the backups and the reset, Identity Resolving Keys, floorplans and imports, the larger steps of the layout, the erase of all calibration, sub-zones, the AI, recordings and Forensics, the licence, the usage report, guest tags, power teams, Vacation Mode, the settings of WLED, a restart, and who may see PadSpan. PadSpan says so to a person who tries.
 - **Remembers:** nothing
 - **Outside:** Home Assistant's users.
 
 ### FN312 Let only administrators change the shared setup
 
-- **Does:** With **Enhanced security** on, only an administrator changes what counts for the whole house: names of devices, calibration points, rooms, receivers, walls, alerts, the history, the 3D house, and the settings that every screen shows. A person still sees and uses everything, and can give a receiver its room.
+- **Does:** With **Enhanced security** on, only an administrator changes what counts for the whole house: names of devices, calibration points, rooms, scanners, walls, alerts, the history, the 3D house, and the settings that every screen shows. A person still sees and uses everything, and can give a scanner its room.
 - **Remembers:**
   - whether it is on. An administrator sets it. One for the house. It is on for a new install.
 
@@ -2730,18 +2730,18 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN162 Show a dot when something needs a look
 
-- **Does:** A dot in the top bar shows only when something is wrong, with the number of issues and their names. Red means that PadSpan does not answer, that the positions failed, or that no receiver reports. Amber means that a receiver is silent, that a receiver hears far fewer devices than usual, or that the learning is paused. A press opens **Health**.
+- **Does:** A dot in the top bar shows only when something is wrong, with the number of issues and their names. Red means that PadSpan does not answer, that the positions failed, or that no scanner reports. Amber means that a scanner is silent, that a scanner hears far fewer devices than usual, or that the learning is paused. A press opens **Health**.
 - **Remembers:** nothing
-- **Limits:** Amber comes after about 10 seconds, and red after about 15. A receiver is silent after 10 minutes. For the first two minutes after the page opens, the dot does not say that no receiver reports. A receiver that a person marked as lost, disabled or excluded does not count. A wall screen shows only red.
+- **Limits:** Amber comes after about 10 seconds, and red after about 15. A scanner is silent after 10 minutes. For the first two minutes after the page opens, the dot does not say that no scanner reports. A scanner that a person marked as lost, disabled or excluded does not count. A wall screen shows only red.
 
 ### FN163 See whether PadSpan works
 
-- **Does:** The **Health** screen shows the version, whether the house or the sample shows, how long the last refresh took, the health of the receivers, and the problems. A button runs a short check: whether PadSpan runs, whether it has rooms, and whether an error stands. It says what to do for each one that fails.
+- **Does:** The **Health** screen shows the version, whether the house or the sample shows, how long the last refresh took, the health of the scanners, and the problems. A button runs a short check: whether PadSpan runs, whether it has rooms, and whether an error stands. It says what to do for each one that fails.
 - **Remembers:** nothing
 
 ### FN164 List the problems of the setup
 
-- **Does:** **Problems found** lists automatic checks of the whole setup, the most serious first, each with **Fix this**, **Worth fixing** or **Good to know**, with what to do and a button to the right screen. The checks cover the rooms that PadSpan mixes up, the accuracy of the calibration, floorplans with no scale or with a scale that does not fit their rooms, receivers that often disagree, an old calibration, and rooms whose signal keeps changing.
+- **Does:** **Problems found** lists automatic checks of the whole setup, the most serious first, each with **Fix this**, **Worth fixing** or **Good to know**, with what to do and a button to the right screen. The checks cover the rooms that PadSpan mixes up, the accuracy of the calibration, floorplans with no scale or with a scale that does not fit their rooms, scanners that often disagree, an old calibration, and rooms whose signal keeps changing.
 - **Remembers:** nothing
 - **Limits:** A calibration is old after 60 days, and worth a new walk after 90. The list is new each 30 seconds.
 
@@ -2753,30 +2753,30 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Limits:** A pair counts from 10 moves there and straight back, when these are half of the changes between the two rooms or more. 15 pairs at most. An error is amber from 1.2m and red from 2.25m.
 
 
-### FN166 Check and repair the layout of rooms and receivers
+### FN166 Check and repair the layout of rooms and scanners
 
-- **Does:** **Room and receiver layout** lists checks of PadSpan's model of the house in metres that pass or fail. Its tools read the receivers' rooms again from Home Assistant, name the receivers whose room differs there, and clear the places of all receivers, beacons and walls after a backup.
+- **Does:** **Room and receiver layout** lists checks of PadSpan's model of the house in metres that pass or fail. Its tools read the scanners' rooms again from Home Assistant, name the scanners whose room differs there, and clear the places of all scanners, beacons and walls after a backup.
 - **Remembers:** nothing of its own.
 
 ### FN167 See what PadSpan hears in numbers
 
-- **Does:** The **Monitor** screen shows what PadSpan hears by receiver and by room: how many devices each receiver hears, with a grade for its signal, and up to 8 devices in each room with the busiest room first. It also shows how fresh the readings are, the rooms with nothing in them, and the receivers with no place. **Export for support** makes a report.
+- **Does:** The **Monitor** screen shows what PadSpan hears by scanner and by room: how many devices each scanner hears, with a grade for its signal, and up to 8 devices in each room with the busiest room first. It also shows how fresh the readings are, the rooms with nothing in them, and the scanners with no place. **Export for support** makes a report.
 - **Remembers:** nothing
 
-### FN168 Check the setup and rank the receivers
+### FN168 Check the setup and rank the scanners
 
-- **Does:** The **QA** screen shows checks of the setup, the devices in rooms that PadSpan does not know, the rooms with no receiver, the backups, and each receiver with its rank. The rank comes from a score with its reason and a verdict: how loudly the receiver hears the devices that others hear too, how many devices it hears, and how recent and steady its readings are.
+- **Does:** The **QA** screen shows checks of the setup, the devices in rooms that PadSpan does not know, the rooms with no scanner, the backups, and each scanner with its rank. The rank comes from a score with its reason and a verdict: how loudly the scanner hears the devices that others hear too, how many devices it hears, and how recent and steady its readings are.
 - **Remembers:** nothing
 - **Limits:** A score of 0 to 100: 40% for the hardware, 30% for the coverage and 30% for the reliability.
 
 ### FN169 Look into the live data as an expert
 
-- **Does:** The screen **Presence** shows in which rooms each device was seen and what each receiver hears. The screen **Sandbox** shows the live data under the surface. Both change nothing.
+- **Does:** The screen **Presence** shows in which rooms each device was seen and what each scanner hears. The screen **Sandbox** shows the live data under the surface. Both change nothing.
 - **Remembers:** nothing
 
-### FN197 Record the signals of all receivers for a replay
+### FN197 Record the signals of all scanners for a replay
 
-- **Does:** An administrator starts a recording, and PadSpan writes down what each receiver hears from each tracked device at each update, with the room and the place that it chose. A mark says where a device really is. PadSpan replays a recording with other settings and scores the rooms that they give. A person can put the calibration points into the recording, and saves a recording to a file.
+- **Does:** An administrator starts a recording, and PadSpan writes down what each scanner hears from each tracked device at each update, with the room and the place that it chose. A mark says where a device really is. PadSpan replays a recording with other settings and scores the rooms that they give. A person can put the calibration points into the recording, and saves a recording to a file.
 - **Remembers:**
   - whether the function is on. A person sets it.
   - for each recording: its name, its start and end, its readings, its marks, and the calibration points if a person asked for them. A recording stays 14 days by default.
@@ -2785,7 +2785,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN332 Make a report for support
 
-- **Does:** A person makes a report to copy or to save as a file, and PadSpan sends it nowhere. **Diagnostics** holds the versions, the timings, the state, the floorplans' names and the person's own devices. **Export for support** adds what the receivers hear now. Home Assistant's own diagnostics file holds little. A key of a phone never stands in a report, and the same phone has the same number in the whole report.
+- **Does:** A person makes a report to copy or to save as a file, and PadSpan sends it nowhere. **Diagnostics** holds the versions, the timings, the state, the floorplans' names and the person's own devices. **Export for support** adds what the scanners hear now. Home Assistant's own diagnostics file holds little. A key of a phone never stands in a report, and the same phone has the same number in the whole report.
 - **Remembers:** nothing
 - **Limits:** The own devices of the last 24 hours. 200 devices and 200 adverts at most, and each own device in any case.
 - **Outside:** Home Assistant's diagnostics.
@@ -2812,7 +2812,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN366 Grade how well the signal model fits the house
 
-- **Does:** PadSpan gives the house a grade from A to F, from four measures: how many rooms have a learned signal, how far off it is at the calibration spots, how steady each room's signal is, and how clearly the signal falls between floors. It names up to five things to do next. A table shows each room and each receiver, with the numbers of the model.
+- **Does:** PadSpan gives the house a grade from A to F, from four measures: how many rooms have a learned signal, how far off it is at the calibration spots, how steady each room's signal is, and how clearly the signal falls between floors. It names up to five things to do next. A table shows each room and each scanner, with the numbers of the model.
 - **Remembers:** nothing
 - **Limits:** The measure of the distance is full at 0m and empty at 3m.
 

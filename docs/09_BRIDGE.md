@@ -34,39 +34,39 @@ The engine writes its log to stderr. The bridge passes each line to Home Assista
 | Path | Home Assistant | What it gives |
 |---|---|---|
 | The general callback | Each version | Each new address, and each change of an advertisement |
-| The callback for one address | From 2026.10 | Each packet of that address from each receiver |
-| The list of a receiver | Each version | What the receiver holds, with the time at which it heard it |
+| The callback for one address | From 2026.10 | Each packet of that address from each scanner |
+| The list of a scanner | Each version | What the scanner holds, with the time at which it heard it |
 | MQTT | Each version, when a person turned the MQTT switch on | The messages of ESPresense and of Tasmota, which the engine reads |
 
-The bridge follows each address that it hears with a callback of its own, and it stops when the engine reports that the address was removed. Before 2026.10, the list of each receiver is the feed. The engine takes the same batches in both cases.
+The bridge follows each address that it hears with a callback of its own, and it stops when the engine reports that the address was removed. Before 2026.10, the list of each scanner is the feed. The engine takes the same batches in both cases.
 
 ### 9.2.2 What the paths leave out
 
-- **Repeat reports of a passive receiver can be held back** since Home Assistant 2026.4. A Shelly is such a receiver. The remedy is a read of its list every 5s. The interval is a setting: 0 in a new install, which turns the read off, and 5s in an upgraded home that never chose one. A separate switch keeps the interval at 5s for a home that needs it. Whether the callback for one address carries these reports is not proven on a real passive receiver ([12.4 What is not proven](./12_RELEASE.md#12.4%20What%20is%20not%20proven)).
+- **Repeat reports of a passive scanner can be held back** since Home Assistant 2026.4. A Shelly is such a scanner. The remedy is a read of its list every 5s. The interval is a setting: 0 in a new install, which turns the read off, and 5s in an upgraded home that never chose one. A separate switch keeps the interval at 5s for a home that needs it. Whether the callback for one address carries these reports is not proven on a real passive scanner ([12.4 What is not proven](./12_RELEASE.md#12.4%20What%20is%20not%20proven)).
 - **Some packets of Apple devices never reach the callback for one address.** The type of a device can be in such a packet. So the bridge reads each list slowly too, every 30s, only for the type.
-- **A receiver keeps a device in its list after the device left.** Tasmota does so with its default settings. So a list does not prove that something is there now, and only the receiver's own time counts.
-- **A Tasmota receiver needs three commands in its console:** `TelePeriod 10`, `BLEMaxAge 30` and `BLEAddrFilter 1`. Without the first one it reports every 300s, and without the last one it never reports a device that changes its address. 10s is the shortest period that Tasmota takes ([its commands](https://tasmota.github.io/docs/Commands/)).
-- **An iBeacon needs its whole payload.** A receiver that truncates the manufacturer data for the company identifier `0x004C` makes one beacon look like several devices.
+- **A scanner keeps a device in its list after the device left.** Tasmota does so with its default settings. So a list does not prove that something is there now, and only the scanner's own time counts.
+- **A Tasmota scanner needs three commands in its console:** `TelePeriod 10`, `BLEMaxAge 30` and `BLEAddrFilter 1`. Without the first one it reports every 300s, and without the last one it never reports a device that changes its address. 10s is the shortest period that Tasmota takes ([its commands](https://tasmota.github.io/docs/Commands/)).
+- **An iBeacon needs its whole payload.** A scanner that truncates the manufacturer data for the company identifier `0x004C` makes one beacon look like several devices.
 
 ### 9.2.3 The batch
 
 The bridge collects for 100ms and sends one batch, even an empty one. It drops the oldest reports of unknown addresses when the pipe is full, and it counts them. The callbacks do nothing but append to a list.
 
-### 9.2.4 The receivers
+### 9.2.4 The scanners
 
-- The area of a receiver is the area of its device in Home Assistant. There, the scanner of a Shelly is a separate device beside the Shelly itself. When the scanner has no area, the bridge uses the area of the Shelly.
-- A receiver with no area gives no room. A phone next to it then gets the room that belongs to the next receiver. The screen then shows a wrong room, and not an empty answer. So the screen names each receiver with no area before anything else.
-- The home's own Bluetooth adapter is a receiver like any other, in the room of the machine.
+- The area of a scanner is the area of its device in Home Assistant. There, the scanner of a Shelly is a separate device beside the Shelly itself. When the scanner has no area, the bridge uses the area of the Shelly.
+- A scanner with no area gives no room. A phone next to it then gets the room that belongs to the next scanner. The screen then shows a wrong room, and not an empty answer. So the screen names each scanner with no area before anything else.
+- The home's own Bluetooth adapter is a scanner like any other, in the room of the machine.
 
 ### 9.2.5 Phones and watches
 
 A phone changes its address every few minutes. It identifies itself through a beacon in the Companion app, or somebody gives Home Assistant its key.
 
-- **Home Assistant takes a key only while it hears the phone.** So the bridge listens first, for up to 30s, and it shows what to do, instead of Home Assistant's own message: wake the phone and hold it near a receiver.
+- **Home Assistant takes a key only while it hears the phone.** So the bridge listens first, for up to 30s, and it shows what to do, instead of Home Assistant's own message: wake the phone and hold it near a scanner.
 - **A key comes in four forms:** 32 hexadecimal digits, the same with colons, base64 that ends with `=`, and each of them with `irk:` in front.
 - **A key that somebody adds in Home Assistant itself counts at once.** The bridge follows the entries of Private BLE Device through their events, and it does not poll a list.
 - **A watch has its own key,** which is not the key of its phone. A watch with a fixed address needs none.
-- **The beacon of the Companion app starts on its weakest level,** so a receiver hears it only from nearby. The bridge reads the level and tells the person which setting to change. The beacon can also be off in two places, in the app and as a disabled entity of Home Assistant, and the two need different steps.
+- **The beacon of the Companion app starts on its weakest transmit power,** so a scanner hears it only from nearby. The bridge reads the power and tells the person which setting to change. The beacon can also be off in two places, in the app and as a disabled entity of Home Assistant, and the two need different steps.
 - **Android can stop the app to save its battery.** The phone then goes silent after a time, and the screen names this cause.
 
 ## 9.3 What Home Assistant sees
@@ -78,9 +78,9 @@ The entities, events and actions are a stable interface. People's automations de
 - **Only a device with a name gets entities.** A home hears thousands of unnamed ones.
 - **The bridge finds an entity by its unique id,** and never by its entity id, because a person can rename that. The unique id holds the `id` of the device in the database.
 - **An entity writes its state only when the state or an attribute changed.**
-- **An attribute that changes with each solve stays out of the recorder,** such as the level, the age, the confidence and the reason of a room. It stays on the entity, so that a template can read it.
-- **The state of a tracker is the room's name exactly as Home Assistant writes the area,** because automations compare the text. `not_home` means that no receiver heard the device for the away time. `unknown` means that it has no room yet.
-- **A distance is empty while the receiver does not hear the device.** A frozen number would be wrong.
+- **An attribute that changes with each solve stays out of the recorder,** such as the signal strength, the age, the confidence and the reason of a room. It stays on the entity, so that a template can read it.
+- **The state of a tracker is the room's name exactly as Home Assistant writes the area,** because automations compare the text. `not_home` means that no scanner heard the device for the away time. `unknown` means that it has no room yet.
+- **A distance is empty while the scanner does not hear the device.** A frozen number would be wrong.
 - **A new kind of entity appears at once** for each device when a person turns it on, with no reload.
 
 A person entity can still show `home` and no room, when it has another tracker such as GPS. Home Assistant prefers that one. The screen shows that next to the person.
@@ -116,12 +116,12 @@ The tracker of a lent tag and the event of a stay hold the guest's name, because
 - **The bridge decides, for each command and each topic.** A screen also hides a button that a user may not use, but that is only a convenience and no protection. A wall screen is signed in as somebody, and each person who passes has the rights of that user.
 - **A command has one of three rules:** always for an administrator, for an administrator while `Enhanced security` is on, or for each user. A test names each command with its rule, and a command with no rule fails it.
 - **`Enhanced security` is on in a new install.** An upgraded home keeps what it had until an administrator chooses.
-- **Each user can switch a light and set a receiver's room.** The second one is open on purpose, because a wrong room is the most common fault, and the person in the room sees it.
+- **Each user can switch a light and set a scanner's room.** The second one is open on purpose, because a wrong room is the most common fault, and the person in the room sees it.
 - **`Administrators only` hides the panels, and not the entities.** The text of the switch says so.
 
 ### 9.4.1 What never reaches a browser
 
-A phone's key, the license key, the sign-in data of a robovac, and the token of an outside service. A phone's key lets its holder follow the phone anywhere. In a report for support, the bridge puts a number in its place, and one phone has the same number in the whole report.
+A phone's key, the license key, the sign-in data of a vacuum, and the token of an outside service. A phone's key lets its holder follow the phone anywhere. In a report for support, the bridge puts a number in its place, and one phone has the same number in the whole report.
 
 ### 9.4.2 An image and a file
 
@@ -133,7 +133,7 @@ A phone's key, the license key, the sign-in data of a robovac, and the token of 
 
 ### 9.5.1 Rules for every action
 
-- **A person's manual change wins.** A light that a person turned off stays off until each person left the room. A color that a person chose stays until the light is turned on again. When somebody else gives a robovac an order, the bridge does not control it until that clean ends.
+- **A person's manual change wins.** A light that a person turned off stays off until each person left the room. A color that a person chose stays until the light is turned on again. When somebody else gives a vacuum an order, the bridge does not control it until that clean ends.
 - **The bridge does each action once.** The bridge marks a daily action, such as the morning message, as done before it sends it. A restart then never does it twice.
 - **A missing state is not `off`.** `unavailable` and `unknown` never end an alarm, never mean `dry` and never mean `closed`.
 - When the bridge changes a setting on another device, it stores the old value and restores it at the end. The sync of a WLED light is such a setting.
@@ -180,27 +180,27 @@ A phone's key, the license key, the sign-in data of a robovac, and the token of 
 - **Home Assistant's recorder keeps the words of each message** as long as its events, which is 10 days by default. PadSpan cannot prevent that, and the screen says so.
 - Each user has a limit, because each person at a wall screen can send.
 
-### 9.5.6 Robovacs
+### 9.5.6 Vacuums
 
-The bridge has one driver for each maker. All drivers have the same interface, which follows Valetudo, the open software for robovacs. A driver translates the maker's data into Valetudo's words:
+The bridge has one driver for each manufacturer. All drivers have the same interface, which follows Valetudo, the open software for robot vacuums. A driver translates the manufacturer's data into Valetudo's words:
 
 - the status, with one of the values `error`, `docked`, `idle`, `returning`, `cleaning`, `paused`, `manual_control` and `moving`, and a flag such as `segment`, `zone`, `target` or `mapping`
 - the map in cm, with its origin at the top left corner and y down, with its layers, its segments and the things on it
 - the names of the capabilities, such as `GoToLocationCapability` or `MapSegmentationCapability`
 
-The driver of a robovac with Valetudo passes all of this on as it comes. The engine decides where a run goes, when a pause comes and what a map means, and the driver acts. A command names a capability, and a screen shows a control only when the robovac has that capability. The bridge stores the user and the password of a robovac, and its orders after an error. It gets the address from the engine. It stores nothing else about it.
+The driver of a vacuum with Valetudo passes all of this on as it comes. The engine decides where a run goes, when a pause comes and what a map means, and the driver acts. A command names a capability, and a screen shows a control only when the vacuum has that capability. The bridge stores the user and the password of a vacuum, and its orders after an error. It gets the address from the engine. It stores nothing else about it.
 
-- **The map can change.** A robovac can lose its map and create a new one with a different rotation. Before each use, the engine checks that the map is still the one that was lined up. The engine never lines up a map that the robovac did not save.
+- **The map can change.** A vacuum can lose its map and create a new one with a different rotation. Before each use, the engine checks that the map is still the one that was lined up. The engine never lines up a map that the vacuum did not save.
 - **A segment can become another area and keep its id.** The engine compares each new map with the one before and then retires the old segment. When a clean names a retired segment, the engine refuses the whole clean, and never only a part. Home Assistant silently leaves such a room out.
-- **An order that the robovac accepted does not prove a start.** After a minute, the bridge checks whether the robovac cleans.
-- **A robovac that the bridge paused never stays paused:** the bridge lets it go on before an unload, before Home Assistant stops, and at a low battery. Each order to pause has an end time, and at that time the bridge lets the robovac go on by itself, even when the engine does not answer. After a restart, the engine says which pause was its own.
+- **An order that the vacuum accepted does not prove a start.** After a minute, the bridge checks whether the vacuum cleans.
+- **A vacuum that the bridge paused never stays paused:** the bridge lets it go on before an unload, before Home Assistant stops, and at a low battery. Each order to pause has an end time, and at that time the bridge lets the vacuum go on by itself, even when the engine does not answer. After a restart, the engine says which pause was its own.
 - **A run starts on the charging dock with 40% or more,** and it ends below 20%.
-- **A place through a maker's cloud is old when it arrives.** An arrival counts only with a new sample.
-- **Some robovacs clean a small square at each stop, and some speak aloud at the volume 0.** The screen says that before the first run, and a person must accept it.
-- **An entity that is disabled stays disabled.** The rooms of some robovacs need a camera with map data that is off by default. The screen names it, and a person turns it on.
-- **A robovac takes a limited number of zones in one order:** four, and five for a Roborock. Home Assistant's integration for Shark takes a room's name only in title case.
-- **A robovac that stopped with an error goes home at most two times** by the bridge's order. After that it needs help from a person, and the screen reports that.
-- **After a robovac's first pause, the engine looks whether the same clean goes on.** Some robovacs start a new one. The engine then disables the Beacon program of that robovac.
+- **A place through a manufacturer's cloud is old when it arrives.** An arrival counts only with a new sample.
+- **Some vacuums clean a small square at each stop, and some speak aloud at the volume 0.** The screen says that before the first run, and a person must accept it.
+- **An entity that is disabled stays disabled.** The rooms of some vacuums need a camera with map data that is off by default. The screen names it, and a person turns it on.
+- **A vacuum takes a limited number of zones in one order:** four, and five for a Roborock. Home Assistant's integration for Shark takes a room's name only in title case.
+- **A vacuum that stopped with an error goes home at most two times** by the bridge's order. After that it needs help from a person, and the screen reports that.
+- **After a vacuum's first pause, the engine looks whether the same clean goes on.** Some vacuums start a new one. The engine then disables the Beacon program of that vacuum.
 
 ### 9.5.7 Music
 
@@ -269,7 +269,7 @@ Two copies of the integration in `custom_components` also cause this, and the me
 
 ## 9.9 Next to Bermuda
 
-Bermuda reads the same receivers at the same time, and both work. The bridge never writes to Bermuda's devices and entities, and a test checks that. Its devices can appear in PadSpan a second time, so a switch hides them.
+Bermuda reads the same scanners at the same time, and both work. The bridge never writes to Bermuda's devices and entities, and a test checks that. Its devices can appear in PadSpan a second time, so a switch hides them.
 
 ## 9.10 The license
 
@@ -290,17 +290,17 @@ What a person set up is in the database of the engine ([4.4.3 Home Assistant's e
 | What | Why it must outlive a restart | In a backup of PadSpan |
 |---|---|---|
 | The license with its state, and the sign-up as a tester | It opens the features | Yes. The better license stays at a restore |
-| The user and the password of a robovac, and the keys of a cloud service | They are secrets, and the engine never gets one | No |
+| The user and the password of a vacuum, and the keys of a cloud service | They are secrets, and the engine never gets one | No |
 | Whether the report on use is on, with its counters, such as how long the setup took | Only the bridge sends it | No |
 | Each share of a piece of furniture: its id, its owner token, and the piece itself while it waits for the server | The token is a secret, and a person can take a share back after a factory reset too | No |
 | Who may do what: `Enhanced security` and `Administrators only` | The bridge checks each command, even while the engine starts | Yes |
 | Each active alarm: its sensor, its kind, its start, and which of its messages went out | No alarm gets lost, and no message is sent twice | No |
-| Each spoken message that waits, and how the last one of each sender ended | A message can wait for hours | No, because it holds the words of a person |
+| Each announcement that waits, and how the last one of each sender ended | A message can wait for hours | No, because it holds the words of a person |
 | The last day of the morning message | No day gets the morning message twice | No |
 | A test of the emergency lights that runs, with the lights that were on before | Its end leaves these lights on | No |
 | The brightness and the color that a light group and its members have now, with the last wake-up and the last bedtime | A restart never repeats a wake-up | No |
 | The last command to each WLED light, with its result | The light has the correct state after a power cut | No |
-| How often the bridge sent a robovac home after an error, and when | It sends at most two such orders | No |
+| How often the bridge sent a vacuum home after an error, and when | It sends at most two such orders | No |
 | The vacation mode: whether it runs, since when and by whom, the routine that it learned, the earlier vacations, and what it switched | The routine never learns from an empty house | No. A restore leaves it as it is |
 | The reads of an AI in each month, with the estimate of their cost | One notification for each month | No |
 | A notice of the bridge itself that it sent or that a person dismissed, such as the one about copies of a file. The client's notices are in the engine's database | A person gets it only once, also while the engine does not run | No |

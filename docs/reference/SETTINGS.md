@@ -7,7 +7,7 @@ This is the list of the keys of the table `setting` ([4.4.7 Settings](../04_DATA
 - **Function:** the number in [FUNCTIONS.md](./FUNCTIONS.md).
 - **Old key:** the key in the settings file of the pre-engine version, for the upgrade. `none` means that the pre-engine version had the value in another place or not at all.
 
-## The receivers and the signals
+## The scanners and the signals
 
 | Key | Value | Default | Function | Old key |
 |---|---|---|---|---|
@@ -17,9 +17,9 @@ This is the list of the keys of the table `setting` ([4.4.7 Settings](../04_DATA
 | `tasmota_enabled` | mark | 0 | FN015 | `tasmota_ble_enabled` |
 | `ripple_enabled` | mark | 0 | FN305 | `ripple_enabled` |
 | `bermuda_devices_ignored` | mark | 0 | FN048 | `bermuda_ignore` |
-| `receiver_list_interval_s` | 0 to 60, s. 0: no read | 0 | FN016 | `ble_reseed_interval_s` |
-| `receiver_list_always_5s` | mark | 0 | FN016 | `aggressive_ble_reseed` |
-| `receiver_beacons_enabled` | mark | 0 | FN301 | `receiver_beacons` |
+| `scanner_list_interval_s` | 0 to 60, s. 0: no read | 0 | FN016 | `ble_reseed_interval_s` |
+| `scanner_list_always_5s` | mark | 0 | FN016 | `aggressive_ble_reseed` |
+| `scanner_beacons_enabled` | mark | 0 | FN301 | `receiver_beacons` |
 
 ## The devices
 
@@ -54,7 +54,7 @@ This is the list of the keys of the table `setting` ([4.4.7 Settings](../04_DATA
 | `solver_motion_sensors_enabled` | mark | 0 | FN288 | `positioning_sensor_fusion` |
 | `solver_still_devices_held` | mark | 0 | FN289 | `positioning_stay_put` |
 | `solver_floor_by_calibration_enabled` | mark | 0 | FN290 | `positioning_floor_choice` |
-| `solver_floor_by_loudest_receiver_enabled` | mark | 0 | FN109 | `positioning_room_floor` |
+| `solver_floor_by_loudest_scanner_enabled` | mark | 0 | FN109 | `positioning_room_floor` |
 | `solver_signal_map_enabled` | mark | 0 | FN291 | `positioning_signal_map` |
 | `solver_room_offsets_enabled` | mark | 0 | FN110 | none |
 | `solver_learning_ignored` | mark | 0 | FN371 | none |
@@ -107,9 +107,9 @@ This is the list of the keys of the table `setting` ([4.4.7 Settings](../04_DATA
 | `morning_message_has_empty_rooms` | mark | 1 | FN172 | `yesterday_home_lines` |
 | `morning_message_has_lights` | mark | 1 | FN172 | `yesterday_home_lines` |
 | `morning_message_has_energy` | mark | 1 | FN172 | `yesterday_home_lines` |
-| `spoken_message_enabled` | mark | 0 | FN173 | `tell_enabled` |
-| `spoken_message_quiet_hours_start_minute_of_day` | 0 to 1439, min | none | FN173 | `tell_quiet` |
-| `spoken_message_quiet_hours_end_minute_of_day` | 0 to 1439, min | none | FN173 | `tell_quiet` |
+| `announcement_enabled` | mark | 0 | FN173 | `tell_enabled` |
+| `announcement_quiet_hours_start_minute_of_day` | 0 to 1439, min | none | FN173 | `tell_quiet` |
+| `announcement_quiet_hours_end_minute_of_day` | 0 to 1439, min | none | FN173 | `tell_quiet` |
 
 ## What PadSpan gives to Home Assistant
 
@@ -119,7 +119,7 @@ This is the list of the keys of the table `setting` ([4.4.7 Settings](../04_DATA
 | `home_assistant_room_sensor_enabled` | mark | 1 | FN176 | `ha_entity_area_enabled` |
 | `home_assistant_room_reason_enabled` | mark | 0 | FN176 | `room_reason_attribute` |
 | `home_assistant_distance_sensor_enabled` | mark | 1 | FN176 | `ha_entity_distance_enabled` |
-| `home_assistant_receiver_distance_sensor_enabled` | mark | 1 | FN176 | `ha_entity_scanner_distance_enabled` |
+| `home_assistant_scanner_distance_sensor_enabled` | mark | 1 | FN176 | `ha_entity_scanner_distance_enabled` |
 | `home_assistant_occupancy_sensor_enabled` | mark | 0 | FN177 | `ha_entity_occupancy_enabled` |
 | `home_assistant_subzone_sensors_enabled` | mark | 0 | FN178 | `subzones_enabled` |
 | `home_assistant_room_change_event_enabled` | mark | 0 | FN183 | `tags_room_events_enabled` |
@@ -173,14 +173,14 @@ This is the list of the keys of the table `setting` ([4.4.7 Settings](../04_DATA
 | `viewer_signal_difference_enabled` | mark | 0 | FN283 | `distortion_map_enabled` |
 | `viewer_signal_difference_fraction` | 0 to 1 | 0.5 | FN283 | `distortion_intensity` |
 
-## The floorplans, the robovacs, the furniture and the AI
+## The floorplans, the vacuums, the furniture and the AI
 
 | Key | Value | Default | Function | Old key |
 |---|---|---|---|---|
 | `house_rooms_from_home_assistant` | mark | 1 | FN329 | none |
-| `robovac_floorplan_enabled` | mark | 0 | FN077 | `vacuum_import_enabled` |
-| `robovac_rugs_placed` | mark | 1 | FN085 | `robot_build_rugs` |
-| `robovac_furniture_placed` | mark | 1 | FN085 | `robot_build_furniture` |
+| `vacuum_floorplan_enabled` | mark | 0 | FN077 | `vacuum_import_enabled` |
+| `vacuum_rugs_placed` | mark | 1 | FN085 | `robot_build_rugs` |
+| `vacuum_furniture_placed` | mark | 1 | FN085 | `robot_build_furniture` |
 | `room_offset_start_ms` | time, ms | none | FN110 | none |
 | `ai_floorplans_enabled` | mark | 0 | FN274 | `ai_plans_enabled` |
 | `ai_floorplan_line_up_enabled` | mark | 0 | FN274 | `ai_plan_build_enabled` |
@@ -231,12 +231,12 @@ This is the list of the keys of the table `setting` ([4.4.7 Settings](../04_DATA
 
 | Key | Value | Default | Function | Old key |
 |---|---|---|---|---|
-| `setup_open_step` | 'floorplan', 'scale', 'rooms', 'floor_heights', 'receivers', 'phone' or 'calibration' | none | FN050 | `setup_progress` |
+| `setup_open_step` | 'floorplan', 'scale', 'rooms', 'floor_heights', 'scanners', 'phone' or 'calibration' | none | FN050 | `setup_progress` |
 | `setup_floorplan_skipped` | mark | 0 | FN050 | `setup_progress` |
 | `setup_scale_skipped` | mark | 0 | FN050 | `setup_progress` |
 | `setup_rooms_skipped` | mark | 0 | FN050 | `setup_progress` |
 | `setup_floor_heights_skipped` | mark | 0 | FN050 | `setup_progress` |
-| `setup_receivers_skipped` | mark | 0 | FN050 | `setup_progress` |
+| `setup_scanners_skipped` | mark | 0 | FN050 | `setup_progress` |
 | `setup_phone_skipped` | mark | 0 | FN050 | `setup_progress` |
 | `setup_calibration_skipped` | mark | 0 | FN050 | `setup_progress` |
 | `purpose_whole_house` | 1 to 4, the position in the order of the answers | none | FN310 | `purpose` |
@@ -250,11 +250,11 @@ The settings file of the pre-engine version also has these keys. Each one goes t
 
 | Old keys | Where the value goes |
 |---|---|
-| `scanner_offsets`, `scanner_min_rssi`, `excluded_scanners`, `excluded_since`, `excluded_keep_off` | Columns of `receiver` |
+| `scanner_offsets`, `scanner_min_rssi`, `excluded_scanners`, `excluded_since`, `excluded_keep_off` | Columns of `scanner` |
 | `espresense_room_map` | `room.espresense_room_id` |
 | `excluded_objects`, `ingest_rules` | `identifier_ingest_rule`, and `device.tracking_choice` for a known device |
 | `followed_addrs`, `follow_add`, `follow_remove` | `device.tracking_choice` |
-| `irk_devices` | `identifier_phone_key` |
+| `irk_devices` | `identifier_identity_resolving_key` |
 | `room_tag_map` | `device.expected_room_id` |
 | `distance_stationary_devices` | `device.stationary` |
 | `lights_follow_people` | `device.switches_room_lights` |

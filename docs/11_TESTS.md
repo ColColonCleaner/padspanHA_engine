@@ -59,13 +59,13 @@ A passing test and a code review do not show how a screen behaves in use. So a p
 
 ## 11.3 Fakes that behave like the real thing
 
-A fake Bluetooth home has receivers and devices with their real habits, because a feed with no delay hides most faults:
+A fake Bluetooth home has scanners and devices with their real habits, because a feed with no delay hides most faults:
 
-- **Receivers:** a proxy that reports each packet, a passive one whose repeat reports are held back, one that reports over MQTT, and one that goes silent and comes back.
+- **Scanners:** a proxy that reports each packet, a passive one whose repeat reports are held back, one that reports over MQTT, and one that goes silent and comes back.
 - **Devices:** a phone that changes its address, a tag that sleeps, two tags with one shared iBeacon identity, a device that gives its name only to an active scan, and a crowd of strangers.
-- **Times:** the interval of a device, the batch of a receiver, a delay with a variation, and lost packets. The profile of each kind is a file, and each number in it names its source: a measurement or a data sheet.
+- **Times:** the interval of a device, the batch of a scanner, a delay with a variation, and lost packets. The profile of each kind is a file, and each number in it names its source: a measurement or a data sheet.
 
-A fake proves how the product handles a case. It does not prove that a real receiver does the same.
+A fake proves how the product handles a case. It does not prove that a real scanner does the same.
 
 A clock that the test sets makes ten minutes of traffic run in a few seconds.
 
@@ -77,12 +77,12 @@ Two measurements from one spot are nearly equal, so a random split tests a measu
 
 ### 11.4.2 How a score is read
 
-- **The report shows each score next to a simple baseline,** which is the strongest receiver's room. A method that does not beat the baseline is not worth its cost.
+- **The report shows each score next to a simple baseline,** which is the strongest scanner's room. A method that does not beat the baseline is not worth its cost.
 - **A missing answer counts as a wrong answer,** and the report also counts missing answers separately. Otherwise a method that gives no answer looks good.
 - **The first 5s after a mark do not count.** A person marks the room at its door.
 - **Two cases have two scores:** a person who stays, and the 40s after a change of room. A filter helps the first and harms the second.
 - One walk is one person, one device and one afternoon. A decision needs walks of several days.
-- The score of a tag on a robovac, 10cm above the floor and at rest, says little about a phone in a pocket.
+- The score of a tag on a vacuum, 10cm above the floor and at rest, says little about a phone in a pocket.
 
 ### 11.4.3 The comparison with the pre-engine version
 
@@ -97,7 +97,7 @@ The same comparison runs on the owner's machine with the recordings of a real ho
 
 ## 11.5 Data
 
-- **No data of a real home is in the repository:** no name, no address, no room, no capture. A made-up address has a prefix that no maker has. A git hook scans each commit.
+- **No data of a real home is in the repository:** no name, no address, no room, no capture. A made-up address has a prefix that no manufacturer has. A git hook scans each commit.
 - **A private copy of a real home stays on the owner's machine.** An environment variable names its folder, and the test is skipped when the variable is absent. It prints the kind of a difference and its count, and never a value.
 - When a test fails on private data, a developer writes an invented file with the same shape. That file stays in the repository as a test.
 
@@ -105,8 +105,8 @@ The same comparison runs on the owner's machine with the recordings of a real ho
 
 | Case | Size |
 |---|---|
-| A large home | 600 addresses, 9 receivers, 750 advertisements each second |
-| A home next to a busy street | 3,000 addresses, 19 receivers, 3,750 advertisements each second |
+| A large home | 600 addresses, 9 scanners, 750 advertisements each second |
+| A home next to a busy street | 3,000 addresses, 19 scanners, 3,750 advertisements each second |
 | The worst home that was reported | 80,000 devices in memory |
 
 The machine has 2 cores and 4 threads, which is the class of a small server for Home Assistant. When a result depends on the speed of the machine, the report names the machine.

@@ -39,7 +39,7 @@ When a page is hidden, the client ends its streams and keeps its stores. When th
 
 ### 10.2.4 Age and time
 
-A record holds the time at which a device was last heard. The client computes the age from that time and updates it each second. The age has the same format on every screen. When a signal level is more than an hour old, the screen shows a dash in place of the number.
+A record holds the time at which a device was last heard. The client computes the age from that time and updates it each second. The age has the same format on every screen. When a signal strength is more than an hour old, the screen shows a dash in place of the number.
 
 ### 10.2.5 An edit
 
@@ -56,7 +56,7 @@ Several screens need the same parts, so the client has one component for each pa
 
 ### 10.3.2 The words
 
-Every screen uses the words of [1.4 The words](./01_ARCHITECTURE.md#1.4%20The%20words). So a receiver is called a receiver on every screen, and never a scanner or a radio.
+Every screen uses the words of [1.4 The words](./01_ARCHITECTURE.md#1.4%20The%20words). So a scanner is called a scanner on every screen, and never a scanner or a radio.
 
 Each text has a stable key, and each language has a catalog, English too. When the English text itself is the key, a corrected spelling error breaks every translation of that text. The bridge uses the same catalogs for its messages.
 
@@ -87,8 +87,8 @@ When one part of a screen fails, the error appears in that part, with a button t
 | The case | What the screen shows |
 |---|---|
 | No data arrived yet | That it waits, and for what |
-| A receiver has no area | The receiver's name, with a list of rooms to choose from |
-| Only receivers with no area hear a device | `Heard, no room yet` |
+| A scanner has no area | The scanner's name, with a list of rooms to choose from |
+| Only scanners with no area hear a device | `Heard, no room yet` |
 | The engine starts again | A message that says so, over the last known state |
 | A filter hides things | How many things it hides |
 | The room of a device is known, and its exact place is not | `Room only`, with no point in the viewer |
@@ -97,20 +97,20 @@ When one part of a screen fails, the error appears in that part, with a button t
 ### 10.4.4 What a value claims
 
 - A place is an estimate, so a marker shows the radius or the confidence of that estimate.
-- A device that no receiver hears is not `gone`. Its battery can be empty.
+- A device that no scanner hears is not `gone`. Its battery can be empty.
 - A Bluetooth address does not identify a person. The search in the past calls its results leads.
-- When the solver does not use a figure, the screen says so. Without that text, a person can think that the reliability of a receiver changes how much the solver trusts it.
+- When the solver does not use a figure, the screen says so. Without that text, a person can think that the reliability of a scanner changes how much the solver trusts it.
 
 ### 10.4.5 First use
 
-- A new install shows the sample house until a receiver hears the first device. A banner says that the house is a sample. Each browser remembers its own choice between the sample house and the real one.
+- A new install shows the sample house until a scanner hears the first device. A banner says that the house is a sample. Each browser remembers its own choice between the sample house and the real one.
 - An alarm in the real home also appears while the sample house is on the screen.
 - A setup step is complete when the home's own data shows that it is. A press on a button does not complete it.
 - **There is one model of the house.** When a person draws a room, the room is part of the house at once, with no second step.
 - A floorplan needs one known length before the client can compute a place on it. The screen asks for a long wall, because a small error matters less on a long wall. It also asks for a second length at a right angle to the first, which shows whether the image is stretched.
 - When only some rooms are drawn, the screen still lists every device, also one in a room that is not drawn.
-- **A person chooses a new receiver from the list of receivers that the home hears,** and then sets its place. A click in the viewer never creates a receiver, because a receiver that does not exist in the home cannot hear anything.
-- **When PadSpan put a receiver in the middle of its room, its place is a guess.** The screen marks the receiver until a person moves it or confirms its place. The same applies to receivers that all have the default height of 2.4m.
+- **A person chooses a new scanner from the list of scanners that the home hears,** and then sets its place. A click in the viewer never creates a scanner, because a scanner that does not exist in the home cannot hear anything.
+- **When PadSpan put a scanner in the middle of its room, its place is a guess.** The screen marks the scanner until a person moves it or confirms its place. The same applies to scanners that all have the default height of 2.4m.
 - **A guide keeps its current step for two hours,** because a person can leave the browser during a guide, for example to scan a room with another app.
 - **When a step needs an administrator, the screen says so before the person starts the step.**
 - **A mode with fewer screens lists the screens that it hides.** Otherwise a person thinks that a missing tab is a fault.
@@ -137,7 +137,7 @@ The camera has two projections, as in a CAD program:
 
 ### 10.5.2 The layers
 
-A layer is a group of things that a person can show or hide, such as the floorplans, the walls, the furniture, the receivers, the signal strength, the weather or the people. The viewer does no work for a hidden layer.
+A layer is a group of things that a person can show or hide, such as the floorplans, the walls, the furniture, the scanners, the signal strength, the weather or the people. The viewer does no work for a hidden layer.
 
 - **A layer works in every view.** A person can look at the signal strength from above, at an angle, or in the 3D house.
 - **A screen is a choice of layers, a view and a set of tools.** The Overview, the Atlas and the 3D house all use the same viewer with different choices.
@@ -211,7 +211,7 @@ No library was found that changes the projection smoothly, so the client has its
 
 ## 10.8 What a person must confirm
 
-The screen asks a question before an action that a tap by accident could start and that is hard to undo: to unlock a door, to arm or disarm an alarm, to start `Full house` for a robovac, to end an alarm, and to end the vacation mode. When a person can undo an action, the screen asks nothing and offers `Undo`.
+The screen asks a question before an action that a tap by accident could start and that is hard to undo: to unlock a door, to arm or disarm an alarm, to start `Full house` for a vacuum, to end an alarm, and to end the vacation mode. When a person can undo an action, the screen asks nothing and offers `Undo`.
 
 **One screen shows the history of all changes.** For each act, it shows the time, who or what did it, and each value before and after. A person can undo one act, or every act after a chosen point. Before an undo of several acts, the screen shows what will change ([4.5.2 The history of the configuration](./04_DATABASE.md#4.5.2%20The%20history%20of%20the%20configuration)).
 
@@ -223,7 +223,7 @@ When a person deletes an area, Home Assistant loses that area too, and the devic
 
 ## 10.9 What leaves the browser
 
-- A person can share a clip of a past day. The clip contains no device name, address, signal level, floor name, image or date. The screen lists what it leaves out before the person saves the clip. The browser records the clip in real time, so the tab must stay visible.
+- A person can share a clip of a past day. The clip contains no device name, address, signal strength, floor name, image or date. The screen lists what it leaves out before the person saves the clip. The browser records the clip in real time, so the tab must stay visible.
 - A report for support contains the names of rooms and devices, and addresses. Issues on GitHub are public, so the screen says that before the person copies the report.
 - When a person shares a piece of furniture, the shared data contains its shape, its colors and the texts that the person typed. The client refuses a text that looks like an email address, a phone number or a link.
 - The browser loads an album cover directly from the music service. The privacy document says so.

@@ -1,6 +1,6 @@
 # 6. The live state
 
-The live state is what the engine knows now and holds in memory: the receivers, the reports, which address belongs to which device, and each device's place. An event changes the part that it concerns, and the engine never rebuilds the whole state. The database holds what must outlive the process.
+The live state is what the engine knows now and holds in memory: the scanners, the reports, which address belongs to which device, and each device's place. An event changes the part that it concerns, and the engine never rebuilds the whole state. The database holds what must outlive the process.
 
 > [!IMPORTANT]
 > This document is a proposal. No code follows it yet, and [6.9 Open decisions](#6.9%20Open%20decisions) lists what is not settled.
@@ -68,7 +68,7 @@ A handler that fails for one record counts the fault, logs it and goes on with t
 One writer thread owns the connection that writes ([5.3.1 One connection writes](./05_SQLITE_RULES.md#5.3.1%20One%20connection%20writes)). The loop gives it jobs in a queue. The kind of event decides what comes first, the live state or the database:
 
 - **A person's change goes to the database first.** The command checks the request against the live state, gives the writer one transaction and waits. After the commit it changes the live state in one step and answers. When the write fails, nothing changed, and the answer reports the failure. The command keeps a lock from the check to the change, so two such commands never overlap. No command waits for the bridge while it has the lock.
-- **An order to pause a robovac goes to the database first too.** After a restart, the engine must know that the pause was its own. So it commits the time of the order before the bridge sends it.
+- **An order to pause a vacuum goes to the database first too.** After a restart, the engine must know that the pause was its own. So it commits the time of the order before the bridge sends it.
 - **Every other event changes the live state first.** Its rows go to the database with the next batch. They are history, or the engine can work them out again.
 
 ### 6.2.11 The live state decides what the retention deletes
@@ -84,11 +84,11 @@ A table in the repository names each frame, input, command, timer and task, with
 | Part | What it holds | What keeps it over a restart |
 |---|---|---|
 | Home Assistant's facts | The areas, floors, devices, entities and states that the bridge sends, each kind as one object | Nothing. The bridge sends them again |
-| Receivers | For each receiver its place, its room, its marks, its offset and its health | `receiver`. The room follows from the place, or else from the area of its device in Home Assistant |
-| Reports | For each address and receiver the newest level with its time, the samples for the filter and the rate. An index by address and one by device, and an order by the time last heard | `history_rssi_report` has the reports of known and followed devices. The first solve after a start does not use them, and it waits for new reports |
+| Scanners | For each scanner its place, its room, its marks, its offset and its health | `scanner`. The room follows from the place, or else from the area of its device in Home Assistant |
+| Reports | For each address and scanner the newest signal strength with its time, the samples for the filter and the rate. An index by address and one by device, and an order by the time last heard | `history_rssi_report` has the reports of known and followed devices. The first solve after a start does not use them, and it waits for new reports |
 | Identity | For each address its device, and the proof or the guess behind it | The `identifier_` tables. A guess that has no table starts empty |
 | Devices | One record for each device, and one for each address with no device: the names, the type, the marks, and the times first and last heard | `device` and `identifier_address` |
-| Robovacs | Where each one is, its state, the rooms of the clean that runs, and the part of a floor that it can reach | `robovac` and its tables. The engine computes the part of the floor again at its start. The rooms of a clean are lost, and the robovac itself reports its progress |
+| Vacuums | Where each one is, its state, the rooms of the clean that runs, and the part of a floor that it can reach | `vacuum` and its tables. The engine computes the part of the floor again at its start. The rooms of a clean are lost, and the vacuum itself reports its progress |
 | Solver | The state of its filters and votes, and each device's location with its reason | The newest row of the device in `history_device_location`, with the rows before it as its past. The filters start empty |
 | Presence | Who is home or away, which device gives each person's place and since when, which room a device holds through a gap, the running stays, and where a lost thing was last | The stays of the guests with their times in the rooms, and the newest row of each device in `history_device_location`. The rest follows from the reports |
 | The house and the calibration | The floors, rooms, building elements, places and calibration points, as objects that a change replaces | Their tables |
@@ -102,10 +102,10 @@ A device record stays from the first report to the end of its lifetime. `Heard n
 | Event | What it changes |
 |---|---|
 | A batch of reports | The reports. A new address or new content in an advertisement also changes the identity and the devices |
-| An input from Home Assistant | The object of that kind, and then only the records whose source changed, such as the area of one receiver |
+| An input from Home Assistant | The object of that kind, and then only the records whose source changed, such as the area of one scanner |
 | A command | The records that it names, after its write |
 | The start of a solve | Nothing. The guesses that need a regular step run one step before the solve starts |
-| The end of a solve | The solver's state, the presence and the receivers' health |
+| The end of a solve | The solver's state, the presence and the scanners' health |
 | A timer | The one record that its entry names |
 | A `SUBSCRIBE` | Nothing. The engine reads the live state once for the snapshot, and each later delta comes from the change sets |
 
@@ -128,7 +128,7 @@ Each solve looks at every device, even a silent one, because the answer for a si
 |---|---|---|
 | Each thing that a person creates, updates or deletes | At its command, before the answer | Nothing |
 | The end of a stay, a change of room, a notification that the engine sent | When it happens | Nothing |
-| The start and the end of a robovac's outing, a standstill that ended, the alarm of a fallen tag, a stop by an error | When it happens | Nothing. The standstill that runs is lost |
+| The start and the end of a vacuum's outing, a standstill that ended, the alarm of a fallen tag, a stop by an error | When it happens | Nothing. The standstill that runs is lost |
 | The start and the end of a capture, of a session of an AI and of each of its reads | When it happens | Nothing |
 | A new address or device | With the next batch, or at once when a command names it | It is heard again |
 | The history of locations and reports, which also says where each device was last | Every 300s (proposed) | 300s of history. A device in the house gets a new location at the first solves |

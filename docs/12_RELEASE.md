@@ -36,7 +36,7 @@ A new default reaches a home only when nobody chose a value. The engine writes a
 
 ## 12.3 A fresh install
 
-The engine creates an empty database. The screen shows the sample house until the first receiver is heard. `Enhanced security` is on.
+The engine creates an empty database. The screen shows the sample house until the first scanner is heard. `Enhanced security` is on.
 
 ## 12.4 What is not proven
 
@@ -44,7 +44,7 @@ The design depends on each of these claims, and nobody has confirmed them on a r
 
 | The claim | What proves it |
 |---|---|
-| The callback for one address carries each repeat report of a passive receiver | A home with a Shelly on Home Assistant 2026.10 or later. If it is false, the read of each list stays |
+| The callback for one address carries each repeat report of a passive scanner | A home with a Shelly on Home Assistant 2026.10 or later. If it is false, the read of each list stays |
 | The engine starts, stops and dies with its parent on each install type | A run on each type |
 | Home Assistant calls the hook before a backup on 2024.8 and later, for each way to start a backup | A backup on the oldest and the newest version |
 | A copy with the checkpoints off is whole, as in the test of [8.3.1 The hook](./08_BACKUP_AND_RECOVERY.md#8.3.1%20The%20hook), on the disk of a small machine too | The same test on an SD card |

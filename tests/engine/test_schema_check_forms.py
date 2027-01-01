@@ -24,7 +24,7 @@ SOUND = """-- The tags. `heard_ms` says when.
 CREATE TABLE tag (
     -- The number of the row.
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- When a receiver heard the tag. NULL: never.
+    -- When a scanner heard the tag. NULL: never.
     heard_ms INTEGER,
     -- What the tag is.
     tag_type TEXT NOT NULL CHECK (tag_type IN ('key', 'bag'))
@@ -50,7 +50,7 @@ WHO = ("-- Four columns say it in each table: `created_ms`. These tables do not 
     pytest.param(_with("-- ---- the place. NULL: none.\n    -- The x.\n    x_m REAL,\n    -- The y.\n    y_m REAL,"), id="the group's heading says it"),
     pytest.param(_with("-- The room.\n    room TEXT,").replace("says when.", "says when. NULL in a column: not known."), id="the table's comment says it"),
     pytest.param(_with("-- Whose. It is not a foreign key: another system owns it.\n    person_id INTEGER NOT NULL,"), id="a number with a reason for no foreign key"),
-    pytest.param(_with("-- The maker. NULL: not known.\n    make TEXT,"), id="the make of a device is no old word"),
+    pytest.param(_with("-- The manufacturer. NULL: not known.\n    make TEXT,"), id="the make of a device is no old word"),
     pytest.param(_with("-- The part.\n    part_number INTEGER NOT NULL CHECK (part_number BETWEEN 1 AND 9),"), id="a number that counts from 1"),
     pytest.param(_with("-- The type in capitals.\n    capitals TEXT GENERATED ALWAYS AS (upper(tag_type)) VIRTUAL,")
                  + "-- By the capitals.\nCREATE INDEX tag_by_capitals ON tag (capitals);\n", id="a computed column with an index"),
@@ -78,7 +78,7 @@ def test_a_script_that_keeps_each_form_has_no_finding(script) -> None:
     (_with("-- How.\n    found_by TEXT NOT NULL,"), "a name that ends in _by and references no author: tag.found_by"),
     (_with("-- The part, from 0.\n    part_number INTEGER NOT NULL CHECK (part_number >= 0),"), "a number that does not count from 1: tag.part_number"),
     (_with("-- The color.\n    tag_colour TEXT NOT NULL,"), "a British spelling: line 8: colour"),
-    (SOUND.replace("says when.", "says when a receiver recognises it."), "a British spelling: line 1: recognises"),
+    (SOUND.replace("says when.", "says when a scanner recognises it."), "a British spelling: line 1: recognises"),
     (SOUND + "-- By the type.\nCREATE INDEX types ON tag (tag_type);\n", "a name that does not start with its table: types"),
     (_with("-- How full.\n    charge INTEGER NOT NULL CONSTRAINT full_limit CHECK (charge > 0),"), "a name that does not start with its table: full_limit"),
     (_with("-- When. NULL: in use.\n    retired_ms INTEGER,"), "a column after retired_ms: tag.tag_type"),

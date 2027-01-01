@@ -191,7 +191,7 @@ The engine decides, and the bridge acts. When an engine rule needs an action in 
 
 `BRIDGE_REQUESTS` lists every action that the engine may request. The engine cannot send any other request, and the bridge checks the name and the data again. The list is empty until an engine part needs its first action.
 
-Each request is for one specific action with its data, such as `ask this receiver for its list`. There is no general request that can call any action. So a fault in the engine cannot switch or publish anything that the list does not name.
+Each request is for one specific action with its data, such as `ask this scanner for its list`. There is no general request that can call any action. So a fault in the engine cannot switch or publish anything that the list does not name.
 
 ## 2.8 Events for Home Assistant
 

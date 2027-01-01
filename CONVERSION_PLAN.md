@@ -33,7 +33,7 @@ This file says how PadSpan HA becomes an engine in its own process, a thin integ
 4. **The data is safe.** It lies in one SQLite database with snapshots, and each backup of Home Assistant holds it. A power loss takes nothing that PadSpan called saved. The upgrade leaves the store files as they are.
 5. **The developer can accept the result.** Each feature that his service needs stays, such as the license. The code keeps the rules of his repository, with these departures: the client is Svelte 5 with a build, the work happens on `main` of this repository, and a test of a change on a running Home Assistant comes in the last two phases.
 6. **No inefficient way of the pre-engine version goes forward.** A part can work in a fundamentally different way inside, where a person gets the same result. The engine holds the live state in memory, and each event updates its own part of it.
-7. **A place is as fresh as its data.** The solver runs each second on the newest reports that it has. No slow receiver slows it down, and a marker moves smoothly on the screen.
+7. **A place is as fresh as its data.** The solver runs each second on the newest reports that it has. No slow scanner slows it down, and a marker moves smoothly on the screen.
 8. **A person can undo each change of the configuration,** back to any point, and also what an AI changed. One history holds each change, with the value from before and the value after it ([4.5.2 The history of the configuration](./docs/04_DATABASE.md#4.5.2%20The%20history%20of%20the%20configuration)).
 9. **A reader understands the database from its script.** A clear and cohesive schema comes first. A speed that nobody notices and the size of the file come after it ([4.1 The aims](./docs/04_DATABASE.md#4.1%20The%20aims)).
 10. **The house is three-dimensional everywhere behind the screens.** Each thing has one place, with an x, a y and a z, and each part of the application reads that one. A view in two dimensions is a picture of it, for a person who wants that view or works more easily in it ([4.3 Places](./docs/04_DATABASE.md#4.3%20Places)).
@@ -53,7 +53,7 @@ Before somebody writes a feature, they read two things: its functions on the lis
 
 - **Each function on the list is built.** Where a part of one is not built, its **Limits** say so.
 - **A feature that is claimed and does not work is not built,** apart from the ones in the table below.
-- **7 features could not be proven without a real device or a live home.** They are built as the list describes them, with no promise: the wake lock of a wall screen, the night dimming on a Fully Kiosk tablet, three makes of robovacs, the identification by a tap on an NFC tag, the link of a phone by an NFC scan, the blueprints, and the import from ESPresense Companion.
+- **7 features could not be proven without a real device or a live home.** They are built as the list describes them, with no promise: the wake lock of a wall screen, the night dimming on a Fully Kiosk tablet, three makes of vacuums, the identification by a tap on an NFC tag, the link of a phone by an NFC scan, the blueprints, and the import from ESPresense Companion.
 - **A function leaves the list only by the owner's decision.**
 
 | Feature that does not work in the pre-engine version | Decision |
@@ -73,7 +73,7 @@ Before somebody writes a feature, they read two things: its functions on the lis
 | ID | About | Decision |
 |---|---|---|
 | D1 | Who may change the home's setup | An administrator, by default in a new install. An upgraded home keeps its choice |
-| D2 | The timer that reads each receiver's list | It stays. A new install starts at 0, which turns it off. An upgraded home keeps its value, or 5s. `Optimize for scale` goes, because the streams do what it did |
+| D2 | The timer that reads each scanner's list | It stays. A new install starts at 0, which turns it off. An upgraded home keeps its value, or 5s. `Optimize for scale` goes, because the streams do what it did |
 | D3 | The texts | A stable key for each text, and a catalog for English too |
 | D4 | The colors | Each color comes from a named role |
 | D5 | The skins | Both stay |
@@ -85,7 +85,7 @@ Before somebody writes a feature, they read two things: its functions on the lis
 | D11 | The settings store | Choices, states and learned data are apart |
 | D12 | `CPU Mode` | It stays. `Dedicated core` binds the engine to one core, and the two other values do not |
 | D13 | The interval of the solve | 1s by default. It was 5s. The upgrade changes a stored 5 to 1 once, and it keeps every other value. A marker moves smoothly between two places |
-| D14 | The age limit of a reading | 10s, as a time that no interval changes. It was three intervals. A receiver that sends its list more seldom has a longer limit, one that fits its own interval |
+| D14 | The age limit of a reading | 10s, as a time that no interval changes. It was three intervals. A scanner that sends its list more seldom has a longer limit, one that fits its own interval |
 | D15 | What a power loss may take | Nothing that PadSpan answered with `saved`. SQLite's `synchronous` is `FULL` |
 
 A decision that changes or removes a setting, a command or a stored value names each function that it touches.
@@ -110,8 +110,8 @@ Home Assistant
 
 A feature that computes from readings belongs to the engine, with its data. A feature that acts on Home Assistant or calls the network belongs to the bridge. A feature that does both splits there: the engine decides, and the bridge acts. Each fact has one owner and one stored form. [1.3 Which part owns a feature](./docs/01_ARCHITECTURE.md#1.3%20Which%20part%20owns%20a%20feature) gives the cases.
 
-- **The engine** owns the feed's content, the identity of devices, the solver, the calibration, the house with its floorplans and its furniture, the presence and the guests, the history, the captures, the maps and the outings of robovacs with what they teach, the rules for reading floorplans with an AI, and the settings of these.
-- **The bridge** owns the care of the engine, the feed from Home Assistant, the entities, the events and the actions, the rights of users, the lights and WLED, the drivers of robovacs, the vacation mode, the energy, the alarms, the messages to people, the door openers, the license, and each call to the outside.
+- **The engine** owns the feed's content, the identity of devices, the solver, the calibration, the house with its floorplans and its furniture, the presence and the guests, the history, the captures, the maps and the outings of vacuums with what they teach, the rules for reading floorplans with an AI, and the settings of these.
+- **The bridge** owns the care of the engine, the feed from Home Assistant, the entities, the events and the actions, the rights of users, the lights and WLED, the drivers of vacuums, the vacation mode, the energy, the alarms, the messages to people, the door openers, the license, and each call to the outside.
 - **The client** owns the screens, and it computes no place.
 
 ### 5.2 The contract
@@ -124,13 +124,13 @@ The bridge starts it with Home Assistant's own Python and a short environment. I
 
 ### 5.4 The data
 
-One SQLite file holds everything, also the images of the floorplans. Each place is stored in meters in one frame of the house. A report names an address, and the address names its device, so the engine can learn later whose it was. The history is in rows, and the guests, the robovacs and the statistics read them ([4.4 The tables](./docs/04_DATABASE.md#4.4%20The%20tables)). One thread writes, in batches, because an SD card wears out ([4.7 How much the engine writes](./docs/04_DATABASE.md#4.7%20How%20much%20the%20engine%20writes)). [5. The rules for SQLite](./docs/05_SQLITE_RULES.md) hold for each statement.
+One SQLite file holds everything, also the images of the floorplans. Each place is stored in meters in one frame of the house. A report names an address, and the address names its device, so the engine can learn later whose it was. The history is in rows, and the guests, the vacuums and the statistics read them ([4.4 The tables](./docs/04_DATABASE.md#4.4%20The%20tables)). One thread writes, in batches, because an SD card wears out ([4.7 How much the engine writes](./docs/04_DATABASE.md#4.7%20How%20much%20the%20engine%20writes)). [5. The rules for SQLite](./docs/05_SQLITE_RULES.md) hold for each statement.
 
 The engine creates a snapshot once each day and before a risky action. It checks the file at each start, and it restores the newest good snapshot by itself ([8.5 The check at the start](./docs/08_BACKUP_AND_RECOVERY.md#8.5%20The%20check%20at%20the%20start)). A Home Assistant backup contains a whole copy, and the engine continues to work during the backup ([8.3 The backup of Home Assistant](./docs/08_BACKUP_AND_RECOVERY.md#8.3%20The%20backup%20of%20Home%20Assistant)).
 
 ### 5.5 The bridge
 
-It feeds the engine with a callback for each address, or with the lists of the receivers before Home Assistant 2026.10 ([9.2 The Bluetooth feed](./docs/09_BRIDGE.md#9.2%20The%20Bluetooth%20feed)). The entities, events and actions keep their names and fields, because automations of people hang on them ([9.3 What Home Assistant sees](./docs/09_BRIDGE.md#9.3%20What%20Home%20Assistant%20sees)). It checks the rights for each command. [9.5 Actions on real things](./docs/09_BRIDGE.md#9.5%20Actions%20on%20real%20things) holds the rules for a light, a lock, an alarm and a robovac.
+It feeds the engine with a callback for each address, or with the lists of the scanners before Home Assistant 2026.10 ([9.2 The Bluetooth feed](./docs/09_BRIDGE.md#9.2%20The%20Bluetooth%20feed)). The entities, events and actions keep their names and fields, because automations of people hang on them ([9.3 What Home Assistant sees](./docs/09_BRIDGE.md#9.3%20What%20Home%20Assistant%20sees)). It checks the rights for each command. [9.5 Actions on real things](./docs/09_BRIDGE.md#9.5%20Actions%20on%20real%20things) holds the rules for a light, a lock, an alarm and a vacuum.
 
 ### 5.6 The client
 
@@ -179,14 +179,14 @@ The cleanup of the pre-engine version, the list of its functions, the decisions 
 In this order, because each step stands on the one before it:
 
 1. The live state with its events, its timers and its change sets.
-2. The feed: the batches, the lists of the receivers, ESPresense and Tasmota.
+2. The feed: the batches, the lists of the scanners, ESPresense and Tasmota.
 3. The identity of a device: proofs, guesses, and the merge and the split.
 4. The house: floors, rooms, building elements, subzones, and floorplans with their scale.
-5. The solver: levels, room, floor, place, the vote and the reason.
+5. The solver: signal strengths, room, floor, place, the vote and the reason.
 6. The calibration, the models, their test on unseen places, and the learning.
 7. The presence: home and away, guests, lost things, and the count of people.
 8. The history, the retention, the captures and their replay.
-9. The data of robovacs, of the furniture, and of the reading of floorplans.
+9. The data of vacuums, of the furniture, and of the reading of floorplans.
 10. Each topic and each command of the engine.
 
 **The gate:** each module has its tests. On walks and recordings with known places, the solver names the right room and the right floor at least as often as the pre-engine version, and its error in meters is no larger ([11.4.3 The comparison with the pre-engine version](./docs/11_TESTS.md#11.4.3%20The%20comparison%20with%20the%20pre-engine%20version)). 99 of 100 solves take less than 200ms on a machine with 2 cores. Every function that needs only the engine is done.
@@ -198,7 +198,7 @@ In this order, because each step stands on the one before it:
 3. The relay of commands and streams, with the rights and the flow control.
 4. The entities, the events, the actions and Assist, with the ids of an upgraded home.
 5. The hook of the backup.
-6. Each feature that acts: the lights that follow people, the light groups, WLED, the vacation mode, the energy, the alarms, the messages, the door openers and the robovacs.
+6. Each feature that acts: the lights that follow people, the light groups, WLED, the vacation mode, the energy, the alarms, the messages, the door openers and the vacuums.
 7. The license and all other calls to the outside.
 
 **The gate:** each module has its tests with a fake engine. Each action, event and entity equals the one of the pre-engine version in its name and its fields. A test names the rule of access of each command. The check `hassfest` passes. Every function that needs only the bridge, or the bridge and the engine, is done.
@@ -208,7 +208,7 @@ In this order, because each step stands on the one before it:
 1. A server with made-up data that speaks the contract, so a screen can be seen with no Home Assistant.
 2. The frame of the application, the streams, the stores and the shared parts.
 3. The viewer, which shows the house on each screen ([10.5 The viewer](./docs/10_CLIENT.md#10.5%20The%20viewer)): the scene, the camera, the layers and the markers. A measurement on the weakest wall screen comes first.
-4. Health and Diagnostics. The Overview. The live screens: Live Tracker, Follow, Devices, Receivers, Rooms, Occupancy, Bluetooth, Presence and Monitor.
+4. Health and Diagnostics. The Overview. The live screens: Live Tracker, Follow, Devices, Scanners, Rooms, Occupancy, Bluetooth, Presence and Monitor.
 5. Setup, Calibration and Mapping.
 6. The Atlas and the wall screens.
 7. The furniture: the edit tools and the libraries.
@@ -252,6 +252,6 @@ The owner decides each of these. The first two wait before other work can start.
 
 [12.4 What is not proven](./docs/12_RELEASE.md#12.4%20What%20is%20not%20proven) lists each claim that the design rests on, with what would prove it. The three with the largest effect are these:
 
-- the callback for one address carries each reading of a passive receiver, such as a Shelly
+- the callback for one address carries each reading of a passive scanner, such as a Shelly
 - the engine starts and stops on each install type
 - the writes of a day are small enough for an SD card

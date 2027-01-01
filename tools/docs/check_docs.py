@@ -48,6 +48,12 @@ HARD_PHRASES = (
     (re.compile(r"\bwith no word\b", re.I), "silently"),
     (re.compile(r"\bname of then\b", re.I), "the name that it had"),
     (re.compile(r"\b(?:(?:an?|another|its|own|same|saved|the) looks?|views and looks)\b", re.I), "appearance"),
+    # A word of an earlier version, and the name that Home Assistant's documentation gives the same thing.
+    (re.compile(r"\breceivers?\b", re.I), "scanner"),
+    (re.compile(r"\brobovacs?\b", re.I), "vacuum"),
+    (re.compile(r"\bmakers?\b", re.I), "manufacturer"),
+    (re.compile(r"\bstorey\b", re.I), "floor"),
+    (re.compile(r"\bphone keys?\b", re.I), "Identity Resolving Key"),
 )
 NAME = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*(?:\.[a-z][a-z0-9_]*)?")
 

@@ -21,7 +21,7 @@ A heading number such as 1.3.2 is unique in the whole set, because its first par
 
 ## 1.1 What PadSpan HA does
 
-PadSpan HA is a custom integration for Home Assistant. It shows a home on its floorplans and in 3D, with each light, lock and sensor in its room. It also says in which room each Bluetooth device is, from what the home's Bluetooth receivers hear.
+PadSpan HA is a custom integration for Home Assistant. It shows a home on its floorplans and in 3D, with each light, lock and sensor in its room. It also says in which room each Bluetooth device is, from what the home's Bluetooth scanners hear.
 
 ### 1.1.1 The goals of the rebuild
 
@@ -84,7 +84,7 @@ Two copies of the same fact become different over time, and nothing reports it, 
 These data never reach the engine:
 
 - the license key and its state
-- the user and the password of a robovac
+- the user and the password of a vacuum
 - the access keys of a cloud service
 - the data of a config entry of another integration, apart from the few facts that the contract names
 
@@ -96,21 +96,21 @@ Each thing has one name. The screens, the log lines, the commands, the database 
 
 | Word | What it names |
 |---|---|
-| **receiver** | A thing that hears Bluetooth for the home: a proxy, an adapter, or a node that reports over MQTT |
+| **scanner** | A thing that hears Bluetooth for the home: a proxy, an adapter, or a node that reports over MQTT |
 | **device** | One physical thing that sends Bluetooth, or that Home Assistant tracks |
-| **identifier** | What a device sends that names it: an address, an iBeacon identity, an Eddystone id, a phone key, or an entity of Home Assistant |
-| **report** | One item of a feed: what one receiver heard of one address at one time |
+| **identifier** | What a device sends that names it: an address, an iBeacon identity, an Eddystone id, an Identity Resolving Key, or an entity of Home Assistant |
+| **report** | One item of a feed: what one scanner heard of one address at one time |
 | **solve** | One run of the solver. It gives each device its room and its place |
 | **solve interval** | The time from the start of one solve to the start of the next one |
 | **live state** | What the engine knows now and holds in memory |
 | **floorplan** | An image of one floor |
-| **robovac** | A vacuum cleaner that drives by itself, of any maker |
-| **map** | A robovac's own map, and nothing else |
-| **segment** | An area of a robovac's map that the robovac cleans as one. It can cover part of a room, or more than one room |
-| **outing** | One trip of a robovac from its start to its end: a clean, a mapping pass, or a room location run |
+| **vacuum** | A robot vacuum cleaner, of any manufacturer |
+| **map** | A vacuum's own map, and nothing else |
+| **segment** | An area of a vacuum's map that the vacuum cleans as one. It can cover part of a room, or more than one room |
+| **outing** | One trip of a vacuum from its start to its end: a clean, a mapping pass, or a room location run |
 | **building element** | A built wall, a door, a window, a doorway or an open edge. The term comes from the built element in [IFC](https://standards.buildingsmart.org/IFC/DEV/IFC4_3/HTML/lexical/IfcBuiltElement.html), the standard of the building industry |
 | **subzone** | An area inside a room, or on a floor with no room |
-| **standstill** | A period in which a robovac did not move |
+| **standstill** | A period in which a vacuum did not move |
 | **snapshot** | A copy of the database. The first event of a stream is also called a snapshot. These documents then say `the snapshot of a stream` |
 | **pre-engine version** | Any version of PadSpan HA that has no engine process and no database |
 | **upgrade** | The move of a home and its data from one version to a newer one |
@@ -158,7 +158,7 @@ A person or another program sees some engine names without any context: the name
 
 ### 1.6.2 A missing report is not a weak report
 
-A decision never changes because a report is absent. `Nobody heard the device` and `one receiver heard it weakly` are two different facts, and each rule handles them separately ([3.4.4 Missing evidence](./03_ENGINE.md#3.4.4%20Missing%20evidence)).
+A decision never changes because a report is absent. `Nobody heard the device` and `one scanner heard it weakly` are two different facts, and each rule handles them separately ([3.4.4 Missing evidence](./03_ENGINE.md#3.4.4%20Missing%20evidence)).
 
 ### 1.6.3 A value on a screen proves nothing about the solve
 

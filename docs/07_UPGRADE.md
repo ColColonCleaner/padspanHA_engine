@@ -37,7 +37,7 @@ The upgrade takes a home from **the pre-engine version** of PadSpan HA to a vers
 
 Some files are not for the engine:
 
-- The bridge keeps the stores of its own features, such as the license and the sign-in data of a robovac.
+- The bridge keeps the stores of its own features, such as the license and the sign-in data of a vacuum.
 - The settings are one file with keys for both parts. The engine reads its own keys. The bridge gets the license key and each key of its own, and the database never holds them.
 - The pre-engine version renames a file that it cannot read to `padspan_ha.<name>.unreadable.<time>`. The upgrade does not use such a file, and the list in 7.3.6 names it.
 
@@ -84,7 +84,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 ### 7.5.1 Floors and rooms
 
 - **A floor** is known by the id of Home Assistant's floor, or by a word of PadSpan's own. The bridge sends the list of Home Assistant's floors before the upgrade starts. An area with no floor is normal in a home with one floor. In every other home, its room has no floor until a person draws it.
-- **A floor with no storey number** gets its position in the order from its name, and the screen asks the person to set the level of the floor in Home Assistant, which gives the storey number. The number decides how much a floor weakens the signal.
+- **A floor with no level** gets one from the order of the floors by their names, and the screen asks the person to set the level in Home Assistant. The level decides how much a floor weakens the signal.
 - **The height of a floor that a person set** is kept. Home Assistant has no such value.
 - **A room** has its name as its key in the store files. The upgrade creates one row for each room, with the area of Home Assistant that has that name. Every other row then references the room by its `id`.
 - **A name that no area has** is from a rename while PadSpan was not running, or from a record of the past. The upgrade creates a retired room for it, with the floor where the record gives one. So no record of the past loses its room.
@@ -112,15 +112,15 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - **When a thing has different places on the flat map and in the 3D house,** it gets the place on the map, because the rules use that one. The report names each such thing.
 - **A placeholder box** for a room that nobody drew keeps its mark with `starter_house`, so the drawing step is still open for it.
 
-## 7.6 Devices and receivers
+## 7.6 Devices and scanners
 
-- A receiver gets no room, because its place gives the room. Without a place, the area of its device in Home Assistant gives it.
+- A scanner gets no room, because its place gives the room. Without a place, the area of its device in Home Assistant gives it.
 - The devices that belong in each room, from the action `set_room_tag_map`, become the expected rooms of those devices. A stationary device with a place gets none, because its place gives its room.
 - A device with a name or a mark from a person becomes a known device. Every other device becomes an address with no device, or a device that nobody identified.
 - A proof with no time gets the time at which the address was first heard.
 - When several devices send the same iBeacon identity, the identity gets one row, and each of the devices gets a row that references it.
-- The id of a receiver in the old store has the feed as its first part, such as `tasmota_`. It becomes `receiver.feed_type` and the id without that part.
-- A receiver with the mark `lost` becomes a retired one. A receiver that another mark disables becomes a disabled one.
+- The id of a scanner in the old store has the feed as its first part, such as `tasmota_`. It becomes `scanner.feed_type` and the id without that part.
+- A scanner with the mark `lost` becomes a retired one. A scanner that another mark disables becomes a disabled one.
 - **A device that a person pinned, or marked as one that never moves,** becomes a stationary device. The pre-engine version had two lists for that one fact.
 - **The devices that a person carries** become `device.person_id`. When a device was in two lists, the pre-engine version gave it to the first person, and so does the upgrade. For a person with no list, the pre-engine version used a device that had the person's own name. The upgrade gives such a device to that person, because a name alone no longer decides anything.
 - **The new database does not store the order of a person's devices.** The device that moved last gives the person's place, and not the first device in a list.
@@ -156,26 +156,26 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 ## 7.8 Calibration
 
-- Each point gets one sender. A point of a deleted device gets a sender with no device, one for each key, because the engine computes the strength of a sender from its points. Two more senders are for the points that name no device: one for the points of robovacs, and one for all others.
+- Each point gets one sender. A point of a deleted device gets a sender with no device, one for each key, because the engine computes the signal strength at 1m of a sender from its points. Two more senders are for the points that name no device: one for the points of vacuums, and one for all others.
 - **A point that the pre-engine version created by itself from a stationary beacon gets the creation method `stationary_beacon`.** Nothing can prove today that the beacon was at its place then. So a person can find these points and delete them together.
 - The upgrade omits the last result of the calibration test. The engine runs the test again on the first day. It also omits the score of the last walk through a room, because the old store has it only as a percentage, with no count of spots.
-- A point of a robovac references its outing, so a person can still delete the points of that outing.
+- A point of a vacuum references its outing, so a person can still delete the points of that outing.
 
-### 7.8.1 Robovacs
+### 7.8.1 Vacuums
 
-The pre-engine version keeps one store for each robovac, and its clean records in a separate store.
+The pre-engine version keeps one store for each vacuum, and its clean records in a separate store.
 
 - **The link of a map to a floorplan** becomes a map with a placement. Its six numbers become a place and a rotation. The method of the line-up is `fit` where the store says that the engine did it, and `person` otherwise. When they also contain a different scale or a shear, the report records that, and the screen asks for a new line-up.
-- **A place of an outing** is a place in the house in the old store. The upgrade computes its place on the robovac's map from the line-up that gave it. When the store does not say which line-up that was, the outing keeps its times and has no places, because a guess could be wrong and nothing would show the error.
-- **A direction in a robovac's own axes** becomes one on its map.
+- **A place of an outing** is a place in the house in the old store. The upgrade computes its place on the vacuum's map from the line-up that gave it. When the store does not say which line-up that was, the outing keeps its times and has no places, because a guess could be wrong and nothing would show the error.
+- **A direction in a vacuum's own axes** becomes one on its map.
 - **A room location run and a clean** each become an outing. The stops of a run become standstills of the type `target`. When the store does not say how many targets the run planned, its two counts of targets stay NULL.
 - **The room of a segment** gets no row, because the store does not say whether a person confirmed it. The engine computes it from the placement at each read. The screen shows the pairs, and a person can correct each one.
 - **A preset names rooms by their names.** Each name finds its room, and the report lists a name that finds none, with the preset.
 - **A rename or a delete of a room did not reach these stores.** So each name in them can be out of date, and the upgrade treats none as proof.
-- **The switch for the room offsets** existed for each robovac, and the offsets were on when any switch was on. The switch becomes a single setting for the home. That setting is on when at least one switch was on.
-- **The upgrade omits a candidate for a calibration point that waited for a person.** The robovac gives it again when it next stands there.
+- **The switch for the room offsets** existed for each vacuum, and the offsets were on when any switch was on. The switch becomes a single setting for the home. That setting is on when at least one switch was on.
+- **The upgrade omits a candidate for a calibration point that waited for a person.** The vacuum gives it again when it next stands there.
 - **The upgrade omits the furniture shapes.** The engine computes them again after two outings.
-- The address goes into the row of the robovac. The bridge's own store gets the user and the password, under the new `id`.
+- The address goes into the row of the vacuum. The bridge's own store gets the user and the password, under the new `id`.
 
 ## 7.9 History
 

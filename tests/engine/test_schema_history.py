@@ -12,7 +12,7 @@ from schema_db import new_database
 from schema_history import LAST_UPDATE, act, columns_of, lists, record, recorded_columns_of, undo, undo_to, write
 
 HOUSE = """
-    INSERT INTO floor (id, name, storey_number, bottom_z_m, top_z_m) VALUES (1, 'Ground', 0, 0, 2.8), (2, 'Upstairs', 1, 2.8, 5.6);
+    INSERT INTO floor (id, name, level, bottom_z_m, top_z_m) VALUES (1, 'Ground', 0, 0, 2.8), (2, 'Upstairs', 1, 2.8, 5.6);
     INSERT INTO floorplan (id, name, floor_id, placement_is_provisional, placed_origin_x_m, placed_origin_y_m, placed_width_m, placed_depth_m,
             floorplan_image_id) VALUES (1, 'One', 1, 0, 0, 0, 10.1, 8.7, 1);
     INSERT INTO room (id, floor_id, name, outline_creation_method) VALUES (1, 1, 'Kitchen', 'drawn'), (2, 1, 'Hall', 'drawn');
@@ -20,10 +20,10 @@ HOUSE = """
     INSERT INTO device (id) VALUES (1), (2);
     INSERT INTO device_notification_rule (device_id, notifies_on_arrival) VALUES (1, 1);
     INSERT INTO device_notification_rule_room (device_id, room_id) VALUES (1, 1), (1, 2);
-    INSERT INTO receiver (id, feed_type, feed_source_id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 'espresense', 'r1', 1, 0.1, 0.2, 2.4);
+    INSERT INTO scanner (id, feed_type, feed_source_id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 'espresense', 'r1', 1, 0.1, 0.2, 2.4);
     INSERT INTO calibration_sender (id) VALUES (1);
     INSERT INTO calibration_point (id, floor_id, x_m, y_m, z_m, measured_ms, calibration_sender_id) VALUES (1, 1, 1.1, 1.3, 1, 1, 1);
-    INSERT INTO calibration_point_level (calibration_point_id, receiver_id, median_rssi_dbm, mean_rssi_dbm, rssi_standard_deviation_db, sample_count)
+    INSERT INTO calibration_point_signal_strength (calibration_point_id, scanner_id, median_rssi_dbm, mean_rssi_dbm, rssi_standard_deviation_db, sample_count)
         VALUES (1, 1, -60.1, -60.3, 1.7, 9)
 """
 
@@ -32,7 +32,7 @@ def move_floorplan(db: sqlite3.Connection) -> None:
     """Turn floorplan 1 by 0.3 radians and make it larger, with each thing on it. No place has a whole number after it."""
     along, across = 1.07 * math.cos(0.3), 1.07 * math.sin(0.3)
     db.execute("UPDATE floorplan SET placed_rotation_degrees = placed_rotation_degrees + ?, placed_width_m = placed_width_m * 1.07 WHERE id = 1", (math.degrees(0.3),))
-    for table, x, y in (("room_corner", "x_m", "y_m"), ("receiver", "placed_x_m", "placed_y_m"), ("calibration_point", "x_m", "y_m")):
+    for table, x, y in (("room_corner", "x_m", "y_m"), ("scanner", "placed_x_m", "placed_y_m"), ("calibration_point", "x_m", "y_m")):
         db.execute(f"UPDATE {table} SET {x} = {x} * ?1 - {y} * ?2, {y} = {x} * ?2 + {y} * ?1", (along, across))
 
 
@@ -82,23 +82,23 @@ def test_each_table_is_in_one_of_the_three_lists() -> None:
     assert sorted(listed) == sorted(tables)
 
 
-def test_the_history_holds_no_large_file_and_no_phone_key(db) -> None:
+def test_the_history_holds_no_large_file_and_no_identity_resolving_key(db) -> None:
     named = lists()
     for table in named["needs an act"] + named["recorded with an act"]:
         assert [c[1] for c in db.execute(f"PRAGMA table_info({table})") if c[2] == "BLOB"] == [], table
-    assert "identifier_phone_key" in named["never recorded"]
+    assert "identifier_identity_resolving_key" in named["never recorded"]
 
 
 # Each reference by which a delete of a recorded row changes a row that the history does not record, with what then happens.
 NO_UNDO_GIVES_BACK = {
     "the engine measures, computes or asks it again": {
         "identifier_address_payload.identifier_address_id", "identifier_address_question.identifier_address_id", "identifier_address_question.device_id",
-        "light_wled_state.light_wled_id", "light_wled_original_sync.light_wled_id", "calibration_radio_sender_strength.calibration_sender_id", "calibration_radio_receiver_line.receiver_id",
-        "accuracy_test_point.calibration_point_id", "robovac_map_read.robovac_map_id", "robovac_wifi_level.robovac_id", "robovac_room_offset.room_id"},
+        "light_wled_state.light_wled_id", "light_wled_original_sync.light_wled_id", "calibration_radio_sender_signal_strength.calibration_sender_id", "calibration_radio_scanner_line.scanner_id",
+        "accuracy_test_point.calibration_point_id", "vacuum_map_read.vacuum_map_id", "vacuum_wifi_signal_strength.vacuum_id", "vacuum_room_offset.room_id"},
     "what the AI answered is already in its suggestions": {"floorplan_ai_read.floorplan_id", "floorplan_ai_read.floorplan_ai_session_id"},
-    "the alarm or the error is over": {"robovac_tag_alarm.robovac_id", "robovac_error_stop.robovac_id"},
+    "the alarm or the error is over": {"vacuum_tag_alarm.vacuum_id", "vacuum_error_stop.vacuum_id"},
     "the comment of the history names the lost reference": {
-        "capture_device.device_id", "guest_stay.device_id", "robovac_outing.robovac_preset_id", "robovac_tag_alarm.room_id", "robovac_error_stop.room_id"},
+        "capture_device.device_id", "guest_stay.device_id", "vacuum_outing.vacuum_preset_id", "vacuum_tag_alarm.room_id", "vacuum_error_stop.room_id"},
 }
 
 
@@ -110,17 +110,17 @@ def test_each_row_that_no_undo_gives_back_is_known(db) -> None:
 
 
 def test_a_change_holds_the_value_before_it_and_after_it(db) -> None:
-    with act(db, "receiver_change") as number:
-        db.execute("UPDATE receiver SET placed_x_m = 0.123456789012345, name = 'Shelf' WHERE id = 1")
+    with act(db, "scanner_change") as number:
+        db.execute("UPDATE scanner SET placed_x_m = 0.123456789012345, name = 'Shelf' WHERE id = 1")
     change = db.execute("SELECT id, table_name, row_key, change_type FROM configuration_change WHERE configuration_act_id = ?", (number,)).fetchall()
-    assert [tuple(c)[1:] for c in change] == [("receiver", "[1]", "update")]
+    assert [tuple(c)[1:] for c in change] == [("scanner", "[1]", "update")]
     values = db.execute("SELECT column_name, before_value, after_value FROM configuration_change_value WHERE configuration_change_id = ? ORDER BY 1", (change[0][0],)).fetchall()
     assert values == [("name", None, "Shelf"), ("placed_x_m", 0.1, 0.123456789012345)]
 
 
 def test_an_update_that_changes_nothing_records_no_change(db) -> None:
-    with act(db, "receiver_change") as number:
-        db.execute("UPDATE receiver SET placed_x_m = placed_x_m")
+    with act(db, "scanner_change") as number:
+        db.execute("UPDATE scanner SET placed_x_m = placed_x_m")
     assert db.execute("SELECT count(*) FROM configuration_change WHERE configuration_act_id = ?", (number,)).fetchone() == (0,)
 
 
@@ -179,10 +179,10 @@ def test_one_undo_undoes_a_group_of_acts(db) -> None:
 def test_the_undo_of_an_older_act_keeps_what_a_later_act_updated(db) -> None:
     with act(db, "floorplan_move") as moved:
         move_floorplan(db)
-    with act(db, "receiver_move"):
-        db.execute("UPDATE receiver SET placed_x_m = 7.7")
-    assert undo(db, [moved]) == [("receiver", "[1]", "changed later")]
-    assert db.execute("SELECT placed_x_m, (SELECT x_m FROM room_corner WHERE room_id = 1 AND outline_position = 0) FROM receiver").fetchone() == (7.7, 0.1)
+    with act(db, "scanner_move"):
+        db.execute("UPDATE scanner SET placed_x_m = 7.7")
+    assert undo(db, [moved]) == [("scanner", "[1]", "changed later")]
+    assert db.execute("SELECT placed_x_m, (SELECT x_m FROM room_corner WHERE room_id = 1 AND outline_position = 0) FROM scanner").fetchone() == (7.7, 0.1)
 
 
 def test_the_undo_creates_no_row_whose_place_another_row_has(db) -> None:
@@ -203,15 +203,15 @@ def test_a_new_room_with_a_measured_history_is_retired(db) -> None:
 
 def test_a_foreign_key_to_a_row_that_no_undo_creates_follows_its_own_delete_rule(db) -> None:
     # Device 2 is not known, so the engine deletes it by itself and with no act.
-    with act(db, "receiver_change"):
-        db.execute("UPDATE receiver SET device_id = 2")
+    with act(db, "scanner_change"):
+        db.execute("UPDATE scanner SET device_id = 2")
         db.execute("INSERT INTO identifier_address_refusal (device_id, address) VALUES (2, '5A:5A:5A:00:00:11')")
-    with act(db, "receiver_clear_device") as cleared:
-        db.execute("UPDATE receiver SET device_id = NULL")
+    with act(db, "scanner_clear_device") as cleared:
+        db.execute("UPDATE scanner SET device_id = NULL")
         db.execute("DELETE FROM identifier_address_refusal")
     db.execute("DELETE FROM device WHERE id = 2")
-    assert sorted(undo(db, [cleared])) == [("identifier_address_refusal", '[2,"5A:5A:5A:00:00:11"]', "parent deleted"), ("receiver", "[1]", "parent deleted")]
-    assert db.execute("SELECT device_id, (SELECT count(*) FROM identifier_address_refusal) FROM receiver").fetchone() == (None, 0)
+    assert sorted(undo(db, [cleared])) == [("identifier_address_refusal", '[2,"5A:5A:5A:00:00:11"]', "parent deleted"), ("scanner", "[1]", "parent deleted")]
+    assert db.execute("SELECT device_id, (SELECT count(*) FROM identifier_address_refusal) FROM scanner").fetchone() == (None, 0)
 
 
 def test_the_undo_of_a_cut_finds_the_old_image(db) -> None:
@@ -311,7 +311,7 @@ def test_a_row_says_who_created_it_and_who_updated_it_last(actors) -> None:
     assert actors.execute(WHO_AND_WHEN + "room ORDER BY id").fetchall() == [(1, 1, 70, 3), (1, 1, 1, 1)]
     # The engine's own write is no act, and the row says it too.
     with write(actors, author=2, now=80):
-        actors.execute("UPDATE device SET maker = 'Made-up maker' WHERE id = 1")
+        actors.execute("UPDATE device SET manufacturer = 'Made-up manufacturer' WHERE id = 1")
     assert actors.execute(WHO_AND_WHEN + "device WHERE id = 1").fetchone() == (1, 1, 80, 2)
 
 
@@ -323,7 +323,7 @@ def test_an_update_by_a_foreign_key_says_who_and_when_too(actors) -> None:
 
 def test_an_update_with_no_author_is_refused(actors) -> None:
     with pytest.raises(sqlite3.IntegrityError, match="an update needs an author"):
-        actors.execute("UPDATE device SET maker = 'Made-up maker' WHERE id = 1")
+        actors.execute("UPDATE device SET manufacturer = 'Made-up manufacturer' WHERE id = 1")
 
 
 def test_an_undo_keeps_who_created_the_row_and_is_its_last_update(actors) -> None:
