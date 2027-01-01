@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 47. This one script creates all tables, indexes and triggers.
+-- The PadSpan engine's database, schema version 48. This one script creates all tables, indexes and triggers.
 --
 -- The parts of the script, in order:
 --    1. The authors, and the history of the configuration for each undo
@@ -237,9 +237,8 @@
 --         map gives the place in the house with its z, so a better placement corrects all of these places.
 --       - a point of an object that is a line, in meters from the place of the object (`object_x_m`, `object_y_m` and
 --         `object_z_m`). So a move or a rotation of the object moves all of its points.
---     Only the calibration points of a vacuum are stored with a place in the house although the map gives it. A fit reads
---     the points of persons and of vacuums in one query, so all points have the same form. The comment of
---     `vacuum_map_placement` says when the engine computes them again.
+--     So a calibration point from a standstill of a vacuum has no place of its own. One engine function gives the place of
+--     each point to every reader, from the point or from its standstill.
 --     No column says on which floorplan a thing is. A floorplan shows each thing on its floor whose place is inside the area
 --     of the image. For an outline or the line of a building element, the place is its middle. So a person can drag a thing
 --     to another floorplan or to another floor, and the engine updates only its place and its floor.
@@ -439,9 +438,9 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --     preset of an outing, and the room of an alarm or an error of a vacuum.
 --   - Before the undo of a device's delete, the engine deletes each device that nobody identified and that got an
 --     identifier of the deleted device since then. So the device gets its identifiers back.
--- After an undo, the engine computes the results of the updated rows again, such as the calibration points of a vacuum's
--- map. It also compares the floors, the rooms and the entities with Home Assistant again. So a name or an id that Home
--- Assistant changed since then is right at once.
+-- After an undo, the engine computes the results of the updated rows again, such as the radio model. It also compares the
+-- floors, the rooms and the entities with Home Assistant again. So a name or an id that Home Assistant changed since then is
+-- right at once.
 --
 -- Each table of the database is in one of three lists:
 --
@@ -2945,6 +2944,11 @@ CREATE INDEX calibration_walk_by_room ON calibration_walk (room_id) WHERE room_i
 -- The engine creates no point at a provisional place, because its meters would be a guess. The room of a point is the room
 -- that contains its place, so it is still right when somebody changes an outline.
 --
+-- A point from a standstill of a vacuum has the place of that standstill, which is on the vacuum's map. The engine computes
+-- its floor and its place in the house from the placement of the map (`vacuum_map_placement`), with the height of the
+-- vacuum. So a new line-up, and its undo, also correct the points, and they update no point. While a map has no placement,
+-- no fit uses its points. Only an old point from the upgrade can be from a vacuum and have its own place.
+--
 -- A walk of a person gives several points (`calibration_walk`). A walk with the camera gives one point for each cube of 0.5m
 -- through which the phone went, at the place and the height that the camera measured.
 --
@@ -2958,8 +2962,8 @@ CREATE TABLE calibration_point (
     -- stationary beacon. 'walk': a walk of a person, which has its own row. 'beacon_tune': the tune of the house's beacons.
     -- 'vacuum': a vacuum.
     creation_method       TEXT NOT NULL DEFAULT 'spot' CONSTRAINT calibration_point_creation_method_words CHECK (creation_method IN ('spot', 'stationary_beacon', 'walk', 'beacon_tune', 'vacuum')),
-    -- ---- the place
-    -- The floor of the place. NULL: nothing says which floor, as at an old point from the upgrade.
+    -- ---- the place. NULL in the floor, the x, the y and the z: the standstill of a vacuum gives it
+    -- The floor of the place. NULL beside an x: nothing says which floor, as at an old point from the upgrade.
     floor_id              INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
     -- The room in which a person said they were at the measurement at a spot. It is a second fact beside the place, and the
     -- list of findings shows the points where the two say another room, because then an outline can be wrong. It is the room
@@ -2967,11 +2971,11 @@ CREATE TABLE calibration_point (
     -- vacuum, or the point is from a walk, whose own row says the room.
     stated_room_id        INTEGER REFERENCES room (id) ON DELETE RESTRICT,
     -- The x of the place in the house.
-    x_m                   REAL NOT NULL,
+    x_m                   REAL,
     -- The y of the place in the house.
-    y_m                   REAL NOT NULL,
-    -- The z of the place in the house: where the sender was during the measurement. NULL: the floor is not known. The fit
-    -- then uses only the x and the y.
+    y_m                   REAL,
+    -- The z of the place in the house: where the sender was during the measurement. NULL beside an x: the floor is not
+    -- known. The fit then uses only the x and the y.
     z_m                   REAL CONSTRAINT calibration_point_z_m_limit CHECK (z_m BETWEEN -100 AND 600),
     -- 1: nobody gave the height of the sender, and the engine took the one that the house has for a carried device.
     z_is_provisional      INTEGER NOT NULL DEFAULT 0 CHECK (z_is_provisional IN (0, 1)),
@@ -2991,13 +2995,16 @@ CREATE TABLE calibration_point (
     -- The outing that the point belongs to. A person can delete the points of one outing. NULL: the point belongs to no
     -- outing.
     vacuum_outing_id      INTEGER REFERENCES vacuum_outing (id) ON DELETE RESTRICT,
-    -- The standstill that gave the point. A standstill gives one point at most. NULL: not known, or the point is from no
-    -- outing.
+    -- The standstill that gave the point, and its place. A standstill gives one point at most. NULL: the point is from no
+    -- outing, or it is an old point of a vacuum whose standstill is not known or has no place on a map.
     vacuum_standstill_id  INTEGER,
     created_ms            INTEGER NOT NULL,
     created_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms            INTEGER NOT NULL,
     updated_by            INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A point has its own x and y, or a standstill gives the whole place.
+    CONSTRAINT calibration_point_has_one_place
+        CHECK ((x_m IS NULL) = (vacuum_standstill_id IS NOT NULL) AND (x_m IS NULL) = (y_m IS NULL) AND (x_m IS NOT NULL OR floor_id IS NULL)),
     -- The height of a sender counts only where the floor is known.
     CONSTRAINT calibration_point_z_needs_floor CHECK ((z_m IS NULL) = (floor_id IS NULL)),
     -- A mark for a usual height needs the z that the engine computed from it.
@@ -4609,17 +4616,15 @@ CREATE UNIQUE INDEX vacuum_map_manufacturer_map ON vacuum_map (vacuum_id, manufa
 -- `placed_rotation_degrees`, and then adds the other three numbers. So a point of the flat map gets a place in three
 -- dimensions. The tag is higher than that, by the height of the vacuum.
 --
--- What the vacuum measured stays on the map: its tracks, its standstills, its Wi-Fi signal strengths and the survey spots.
--- The engine computes their places in the house from the placement. So a new line-up updates only one row, and it also
--- corrects the earlier outings. When a map has no row here, nothing on it has a place in the house, and the engine does not
--- use it. When a vacuum draws a new map, the engine creates a new row of `vacuum_map`, and the old map keeps its last
--- placement. The history of the configuration holds the earlier placements.
+-- What the vacuum measured stays on the map: its tracks, its standstills with their calibration points, its Wi-Fi signal
+-- strengths and the survey spots. The engine computes their places in the house from the placement. So a new line-up updates
+-- only one row, and it also corrects the earlier outings and the calibration. When a map has no row here, nothing on it has
+-- a place in the house, and the engine does not use it. When a vacuum draws a new map, the engine creates a new row of
+-- `vacuum_map`, and the old map keeps its last placement. The history of the configuration holds the earlier placements.
 --
--- Only one result of a map is stored with its place in the house: the calibration points of the vacuum. The engine computes
--- them again in the transaction of the line-up, each one from its standstill. When a point has no standstill, the engine
--- moves it by the difference between the two placements. An undo of a line-up does the same. No table holds the part of the
--- floor that a vacuum reached. The engine computes it in the background, at its start and after a new line-up, and keeps it
--- in memory.
+-- An old calibration point of a vacuum that names no standstill has its own place in the house. At a new line-up, the engine
+-- moves it by the difference between the two placements. No table holds the part of the floor that a vacuum reached. The
+-- engine computes it in the background, at its start and after a new line-up, and keeps it in memory.
 CREATE TABLE vacuum_map_placement (
     -- The map.
     vacuum_map_id           INTEGER PRIMARY KEY REFERENCES vacuum_map (id) ON DELETE RESTRICT,

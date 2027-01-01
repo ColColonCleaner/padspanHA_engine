@@ -887,6 +887,19 @@ def test_a_new_line_up_moves_what_the_vacuum_recorded_on_the_map(mapped) -> None
     assert row(mapped, place) == (1.2, 1.2)
 
 
+def test_a_line_up_corrects_the_calibration_points_of_the_map_and_updates_none(mapped) -> None:
+    mapped.execute("INSERT INTO calibration_point (id, creation_method, measured_ms, calibration_sender_id, vacuum_outing_id, vacuum_standstill_id) VALUES (1, 'vacuum', 1, 1, 1, 1)")
+    place = ("SELECT m.floor_id, s.map_x_m + m.placed_origin_x_m, p.x_m FROM calibration_point p JOIN vacuum_standstill s ON s.id = p.vacuum_standstill_id"
+             " LEFT JOIN vacuum_map_placement m USING (vacuum_map_id)")
+    assert row(mapped, place) == (1, 2.2, None)
+    mapped.execute("UPDATE vacuum_map_placement SET floor_id = 2, placed_origin_x_m = 3")
+    assert row(mapped, place) == (2, 4.2, None)
+    # The undo of the only line-up leaves the point with no place, and a later line-up gives it one again.
+    mapped.execute("DELETE FROM vacuum_map_placement")
+    assert row(mapped, place) == (None, None, None)
+    assert refused(mapped, "DELETE FROM vacuum_standstill") == "FOREIGN KEY constraint failed"
+
+
 def test_an_outing_and_a_standstill_are_on_a_map_of_their_own_vacuum(mapped) -> None:
     # Map 2 is of vacuum 2. Map 3 is of the same vacuum, and the outing drove on map 1.
     assert refused(mapped, "UPDATE vacuum_outing SET vacuum_map_id = 2") == "FOREIGN KEY constraint failed"

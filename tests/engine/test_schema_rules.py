@@ -355,7 +355,9 @@ CASES = [
         "rain_sensor", "weather", "weather_warning", "text_to_speech", "ai_task", "second_ai_task")],
     ("entity_media_source_states_something", "INSERT INTO entity_media_source (entity_id, source_name) VALUES (1, 'Radio')"),
     # The calibration.
-    ("calibration_point_standstill_needs_outing", POINT + "vacuum_standstill_id) VALUES (1, 1, 1, 1, 'vacuum', 1)"),
+    ("calibration_point_standstill_needs_outing", POINT + "vacuum_standstill_id) VALUES (1, NULL, NULL, 1, 'vacuum', 1)"),
+    *[("calibration_point_has_one_place", POINT + f"vacuum_outing_id, vacuum_standstill_id, floor_id) VALUES (1, {place})") for place in (
+        "1, 1, 1, 'vacuum', 1, 1, NULL", "NULL, NULL, 1, 'vacuum', 1, NULL, NULL", "1, NULL, 1, 'vacuum', 1, NULL, NULL", "NULL, NULL, 1, 'vacuum', 1, 1, 1")],
     ("calibration_point_outing_needs_vacuum", POINT + "vacuum_outing_id) VALUES (1, 1, 1, 1, 'spot', 1)"),
     *[(f"calibration_radio_model_{column}_limit", f"UPDATE calibration_radio_model SET {column} = 9") for column in ("test_correct_room_count", "test_previous_correct_room_count")],
     ("calibration_radio_model_weights_complete", "UPDATE calibration_radio_model SET radio_fit_weight = 0.5"),

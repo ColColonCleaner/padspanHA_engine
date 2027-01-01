@@ -174,6 +174,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - **Each walk through a room becomes a row of `calibration_walk`,** with the points of that room's walk. Each number of a walk with the phone's camera becomes a row too. So a person can now delete such a walk at any time.
 - **The type of the radio model in use** stays. The upgrade omits the numbers of the model, because the engine computes them from the points.
 - The upgrade omits the last result of the calibration test. The engine runs the test again on the first day. It also omits the score of the last walk through a room, because the old store has it only as a percentage, with no count of spots.
+- **A point of a vacuum references its standstill,** and takes its place from there. Where the store names no standstill, or the standstill has no place on a map, the point keeps the place that it has in the old file.
 - A point of a vacuum references its outing, so a person can still delete the points of that outing. Its weight goes to the outing as the influence of the vacuum. Only a point with no known outing keeps the weight itself.
 
 ### 7.8.1 Vacuums

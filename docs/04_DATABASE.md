@@ -150,7 +150,7 @@ The names follow these rules:
 Three kinds of place are not stored in the house's coordinates, but in coordinates of their own. The engine computes the place in the house from them:
 
 - **A place on an image** is stored as a fraction of the image's width and height. These are the two ends of a known length, the places in an imported file, and the places that an AI proposed.
-- **A place that a vacuum measured** is stored on the vacuum's own map, in meters from the map's origin ([3.9.5 The map of a vacuum](./03_ENGINE.md#3.9.5%20The%20map%20of%20a%20vacuum)).
+- **A place that a vacuum measured** is stored on the vacuum's own map, in meters from the map's origin ([3.9.5 The map of a vacuum](./03_ENGINE.md#3.9.5%20The%20map%20of%20a%20vacuum)). A calibration point of a vacuum takes its place from there too, through its standstill.
 - **A point of a strip** is stored in meters from the place of its object. So a move or a rotation of the strip updates one row.
 
 These rules hold for the places in the house:
@@ -282,6 +282,8 @@ Each entity that PadSpan uses is a row of `entity`, and every other table refere
 | A known place, what each scanner heard there, and which device sent the signal | `calibration_point`, `calibration_point_signal_strength`, `calibration_sender` |
 | A walk of a person that gave several points: through one room, or through the house with the phone's camera | `calibration_walk` |
 | The type of the radio model in use, and the last test of the types | `calibration_radio_model` |
+
+Each point has its place in the house, except a point of a vacuum. Its standstill has the place, on the vacuum's map. So no line-up updates a point, and one engine function gives the place of each point to every reader.
 
 Each point has a sender. The upgrade creates two senders for old points that name no device: one for the points of vacuums, and one for all others.
 
