@@ -100,7 +100,7 @@ NO_UNDO_GIVES_BACK = {
     "the score tells about the time of the walk": {"accuracy_calibration_score.calibration_walk_id"},
     "the alarm or the error is over": {"vacuum_tag_alarm.vacuum_id", "vacuum_error_stop.vacuum_id"},
     "the comment of the history names the lost reference": {
-        "capture_device.device_id", "guest_stay.device_id", "vacuum_outing.vacuum_preset_id", "vacuum_tag_alarm.room_id", "vacuum_error_stop.room_id"},
+        "guest_stay.device_id", "vacuum_outing.vacuum_preset_id", "vacuum_tag_alarm.room_id", "vacuum_error_stop.room_id"},
 }
 
 

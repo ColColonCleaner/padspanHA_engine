@@ -86,7 +86,7 @@ def test_no_row_holds_a_floorplan_beside_its_place(db) -> None:
 
 def test_the_places_that_can_follow_a_floorplan_are_a_whole_list(db) -> None:
     # The engine's move of a floorplan updates the places in each of these tables. A new table with a place belongs in one of the lists.
-    of_a_time = {"history_device_location", "capture_device_location", "capture_statement", "accuracy_finding_answer"}
+    of_a_time = {"history_device_location", "accuracy_finding_answer"}
     found = set()
     for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
         columns = {column[1] for column in db.execute(f"PRAGMA table_info({table})")}
@@ -302,8 +302,6 @@ def identified(db):
         INSERT INTO device_notification_rule_room (device_id, room_id) VALUES (1, 1);
         INSERT INTO calibration_point (id, x_m, y_m, measured_ms, creation_method, calibration_sender_id) VALUES (1, 1, 1, 1, 'stationary_beacon', 1), (2, 1, 1, 1, 'spot', 1);
         INSERT INTO presence_automation (id, trigger_event, device_id, entity_action, entity_id, entity_domain) VALUES (1, 'arrival', 1, 'turn_on', 2, 'light'), (2, 'arrival', 2, 'turn_on', 2, 'light');
-        INSERT INTO capture (id, start_ms, device_selection, engine_version, solver_input_version, solver_input) VALUES (1, 1, 'picked', '0', 1, '{}');
-        INSERT INTO capture_device (id, capture_id, device_id, device_name) VALUES (1, 1, 1, 'Keys');
         INSERT INTO history_room_span (device_id, start_ms, end_ms, room_id, start_reason) VALUES (1, 1, 2, 1, 'arrival');""")
     return db
 
@@ -365,7 +363,6 @@ def test_the_delete_of_a_device_deletes_its_parts_and_keeps_the_rest(identified)
     assert db.execute("SELECT id, calibration_sender_id FROM calibration_point").fetchall() == [(2, 1)]
     assert db.execute("SELECT id, device_id FROM calibration_sender").fetchall() == [(1, None)]
     assert db.execute("SELECT id, device_id FROM presence_automation").fetchall() == [(2, 2)]
-    assert row(db, "SELECT device_id, device_name FROM capture_device") == (None, "Keys")
     assert row(db, "SELECT count(*) FROM history_room_span") == (0,)
 
 
@@ -980,19 +977,6 @@ def test_a_new_radio_model_leaves_no_result_of_the_old_one(identified) -> None:
 
 
 # -- the other rules -----------------------------------------------------------------------------------------------------
-
-def test_a_capture_that_goes_takes_each_of_its_rows(identified) -> None:
-    identified.executescript("""
-        INSERT INTO capture_device_address (id, capture_device_id, address_or_espresense_id, start_ms) VALUES (1, 1, '5A:5A:5A:00:00:01', 1);
-        INSERT INTO capture_rssi_report (capture_device_address_id, reported_ms, scanner_id, rssi_dbm) VALUES (1, 1, 1, -60);
-        INSERT INTO capture_device_location (capture_device_id, solved_ms) VALUES (1, 1);
-        INSERT INTO capture_input_change (capture_id, changed_ms, changed_solver_input) VALUES (1, 1, '{}');
-        INSERT INTO capture_statement (capture_id, capture_device_id, start_ms, room_id) VALUES (1, 1, 1, 1);""")
-    tables = [name for (name,) in identified.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'capture@_%' ESCAPE '@'")]
-    assert all(row(identified, f"SELECT count(*) FROM {table}") == (1,) for table in tables)
-    identified.execute("DELETE FROM capture")
-    assert {table: row(identified, f"SELECT count(*) FROM {table}") for table in tables} == {table: (0,) for table in tables}
-
 
 def test_two_texts_that_differ_by_the_letter_case_alone_are_one_ingest_rule(db) -> None:
     insert = "INSERT INTO identifier_ingest_rule (list_position, matched_property, matched_value, rule_action) VALUES "

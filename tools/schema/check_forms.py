@@ -2,9 +2,9 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""Check that the database script keeps the forms that its own head promises.
+"""Check that a database script keeps the forms that the head of schema.sql promises.
 
-    python tools/schema/check_forms.py          check custom_components/padspan_ha/engine/storage/schema.sql
+    python tools/schema/check_forms.py          check schema.sql and capture.sql in custom_components/padspan_ha/engine/storage/
     python tools/schema/check_forms.py FILE     check another script
 
 The tool loads the script into a database in memory and reads its comments.
@@ -41,6 +41,7 @@ import sys
 from pathlib import Path
 
 SCHEMA = Path(__file__).resolve().parents[2] / "custom_components" / "padspan_ha" / "engine" / "storage" / "schema.sql"
+CAPTURE = SCHEMA.with_name("capture.sql")
 COMMENT_WIDTH = 125
 # The words that the verbs in the script's head replace: create, delete, reference and drop.
 OLD_WORDS = "made|gone|links?|linked|removes|removed|(?<!to )remove"      # "to remove" is in the list, where it explains two verbs
@@ -197,12 +198,14 @@ def findings(text: str) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    path = Path(argv[0]) if argv else SCHEMA
-    found = findings(path.read_text(encoding="utf-8"))
-    for line in found:
-        print(line)
-    print(f"{'FAIL' if found else 'PASS'}: {path.name} has {len(found)} findings")
-    return 1 if found else 0
+    failed = False
+    for path in [Path(argv[0])] if argv else [SCHEMA, CAPTURE]:
+        found = findings(path.read_text(encoding="utf-8"))
+        for line in found:
+            print(line)
+        print(f"{'FAIL' if found else 'PASS'}: {path.name} has {len(found)} findings")
+        failed = failed or bool(found)
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

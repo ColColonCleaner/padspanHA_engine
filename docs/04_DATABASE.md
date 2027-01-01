@@ -1,6 +1,6 @@
 # 4. The database
 
-The engine keeps its data in one SQLite file, `padspan.db`. One script creates all tables, indexes and triggers: `custom_components/padspan_ha/engine/storage/schema.sql`. That script defines the schema, and this document explains it. The comment at the top of the script states the rules for all tables. Each table, column, check, key and index also has its own comment.
+The engine keeps its data in one SQLite file, `padspan.db`. One script creates all tables, indexes and triggers: `custom_components/padspan_ha/engine/storage/schema.sql`. Only a capture has a file of its own, by the script `custom_components/padspan_ha/engine/storage/capture.sql` ([4.4.5 The history](#4.4.5%20The%20history)). The first script defines the schema, and this document explains it. The comment at the top of the script states the rules for all tables. Each table, column, check, key and index also has its own comment.
 
 > [!IMPORTANT]
 > The schema is a proposal. No engine code uses it yet, no data from a real home was loaded into it, and it can change. [4.10 Choices of the design](#4.10%20Choices%20of%20the%20design) lists the choices that a reader could make differently.
@@ -76,7 +76,8 @@ The other words:
 | **notice** | A text on a screen that a person can dismiss |
 | **tip** | A notice about a feature of PadSpan or about its accuracy. The client has the list of all tips |
 | **span** | A period with a start and an end |
-| **snapshot** | A copy of the database that the engine creates, without the history, the recordings and the stays of guests ([8.2 Snapshots](./08_BACKUP_AND_RECOVERY.md#8.2%20Snapshots)) |
+| **snapshot** | A copy of the database that the engine creates, without the history and the stays of guests ([8.2 Snapshots](./08_BACKUP_AND_RECOVERY.md#8.2%20Snapshots)) |
+| **capture** | A recording of the signals and of the solver's answers that a person started, for a later replay. Each one is a file of its own |
 | **outing** | One trip of a vacuum from its start to its end: a clean, a mapping pass, or a room location run |
 | **standstill** | A period in which a vacuum did not move |
 | **map** | A vacuum's own map, and nothing else |
@@ -311,14 +312,19 @@ The vacuums and the statistics read these tables and keep no copy.
 | The totals of a stay from the pre-engine version | `guest_stay_earlier_total`, `guest_stay_earlier_total_room` |
 | The newest test of the calibration for each point, and the scores before and after new points | `accuracy_test_point`, `accuracy_calibration_score` |
 | The accuracy of each day, a person's count of the people in the house, and a person's answer to a finding | `accuracy_daily_statistic`, `accuracy_occupancy_check`, `accuracy_finding_answer` |
-| A capture, with its devices and their addresses | `capture`, `capture_device`, `capture_device_address` |
-| What happened during a capture: the reports, the answers of the solver, the changes of its inputs, and a person's statements | `capture_rssi_report`, `capture_device_location`, `capture_input_change`, `capture_statement` |
 
 **A guest's stay has its own rows,** because the engine keeps a stay longer than the history and the device. `guest_stay_room` has one row for each time that the guest was in a room. The whole summary of the stay is a query of these rows: the arrivals, the departures, each absence, and the time in each room. A notification of the stay references the row that caused it.
 
 **The accuracy has a long-term statistic.** For the days that the history still has, and for the newest test of the calibration, a query says how often the solver was right, for the house and for each room. `accuracy_daily_statistic` holds one row for each day and each kind of known place, and the engine never deletes them. Home Assistant does the same: [it deletes its states after some days, and it keeps its long-term statistics](https://data.home-assistant.io/docs/statistics/).
 
-**A capture is a recording,** so its devices, addresses, reports and answers are in the `capture_` tables. A delete or a merge of a device changes nothing in a capture. A person can only delete a whole capture.
+**A capture is a SQLite file of its own,** and no row of the database names it. A replay reads one capture as a whole, and nothing that happens to the house later can change a recording. So a delete, a merge, an undo or a restore never touches a capture, and a room that a capture names can still be deleted. A person saves or deletes the whole file. The engine reads the row of `capture` from each file at its start, for the list on the screen. The tables in the file are:
+
+| What | Tables |
+|---|---|
+| The capture, with its devices and their addresses | `capture`, `capture_device`, `capture_device_address` |
+| What happened during it: the reports, the answers of the solver, the changes of its inputs, and a person's statements | `capture_rssi_report`, `capture_device_location`, `capture_input_change`, `capture_statement` |
+
+These rows have the `id` that a room, a floor, a scanner or a device had in the house, with no foreign key. The names and the places are in `capture.solver_input`, which holds the house as it was at the start. `user_version` holds the version of the file's form. For an older form, a replay works on a copy that the engine migrated, and the file does not change.
 
 ### 4.4.6 Vacuums
 
@@ -383,7 +389,7 @@ Each table is in one of three lists in part 1 of the script, and a test checks t
 |---|---|---|
 | Needs an act | The house, the floorplans, the notification rules, the lights, the presence automations, the scenes, the views, the appearances and the cleaning presets | A change without an open act is an error |
 | Recorded with an act | The devices, the scanners, the identifiers, the calibration points and walks, the vacuums, the rooms that are off limits for a guest, the settings, what an AI asked and proposed, and the keys from the upgrade | The engine also creates and updates these by itself, and that is not a change of the configuration |
-| Never recorded | What the engine measured or learned, the recordings, the stays of guests, the files of images and models, and the Identity Resolving Keys | It is a measurement or a large file, or a person must be able to delete it permanently |
+| Never recorded | What the engine measured or learned, the stays of guests, the files of images and models, and the Identity Resolving Keys | It is a measurement or a large file, or a person must be able to delete it permanently |
 
 The history can contain the e-mail address of a recipient. So a support report contains the acts, the tables and the columns, and never a value.
 
@@ -392,13 +398,13 @@ The history can contain the e-mail address of a recipient. So a support report c
 A merge is one transaction, and a person chooses which of the two things stays. The kept thing gets everything that applies from now on. The records of the past stay with the other thing, and the engine keeps its row. So an undo of the merge separates the two again and loses nothing.
 
 - **Two devices:** the kept device gets the identifiers, the sender of the calibration points, the presence automations, the old keys that an automation can hold, and the marks. It also takes the place of the other device in the list that the camera follows, on the Locate screen, as the tag of a vacuum, and as the device that a scanner belongs to. It keeps its own name when it has one. The row of the other device stays as a merged device. Its column `merged_into` references the kept device, and the row holds nothing else that a person set. No screen lists it. The engine refuses to merge a device with a guest into another one, because a stay cannot be undone. The person then keeps that device, or ends the stay first. The engine also refuses to merge the tags of two vacuums.
-  - **The history, the captures and the ended stays** still reference the merged device, because they were measured with it. A reader of a device's history reads the rows of both. When both have a row for the same time, the row of the kept device counts. So no device is in two rooms at the same time.
+  - **The history and the ended stays** still reference the merged device, because they were measured with it. A reader of a device's history reads the rows of both. When both have a row for the same time, the row of the kept device counts. So no device is in two rooms at the same time.
   - **A device can have only one object and one notification rule.** The kept device gets those of the other one only when it has none. The rooms and the recipients of a notification rule move only together with the rule, because a rule without rooms watches every room.
   - **An Identity Resolving Key** goes to the kept device. The history does not record keys, so an undo leaves the key there. The screen says so before the merge.
   - **The engine deletes a merged device** when the act of the merge is deleted because of its age and no row references the device.
 - **Two rooms:** the kept room gets an outline around both, and the engine retires the other room. Three things happen to the rows that reference the retired room. The table after this list names each table, and a test compares it with the foreign keys.
   - **Rows that apply from now on** get the kept room: the devices that belong in it, the media players, the segments of a vacuum, the lists of rooms, the walks for the calibration, and the rooms that people stated at calibration points. When both rooms have lights that follow people, the kept room gets all of these lights, and it keeps its own delay and hours.
-  - **Rows about the past** keep the retired room, and a screen shows the name that it had: the history, the captures, the stays of guests, the scores, the answers to a finding, and the last alarm and the last error of a vacuum.
+  - **Rows about the past** keep the retired room, and a screen shows the name that it had: the history, the stays of guests, the scores, the answers to a finding, and the last alarm and the last error of a vacuum.
   - **The engine deletes the offsets** that it computed for the retired room, because it computes them again.
 - **Two entities:** when Home Assistant gives one entity the id of another, the engine updates every reference to one row and deletes the other row.
 
@@ -407,7 +413,7 @@ What a merge of two rooms does to each table that references a room:
 | What happens | The tables |
 |---|---|
 | The row gets the kept room | `floorplan_suggestion`, `scanner`, `device`, `device_notification_rule_room`, `entity_media_player`, `light_room_rule`, `calibration_walk`, `calibration_point`, `guest_stay_off_limits_room`, `viewer_director_subject_room`, `vacuum_segment`, `vacuum_preset_room` |
-| The row keeps the retired room | `room_corner`, `accuracy_test_point`, `history_device_location`, `history_room_span`, `capture_device_location`, `capture_statement`, `accuracy_finding_answer`, `guest_stay_room`, `guest_stay_earlier_total_room`, `vacuum_tag_alarm`, `vacuum_error_stop` |
+| The row keeps the retired room | `room_corner`, `accuracy_test_point`, `history_device_location`, `history_room_span`, `accuracy_finding_answer`, `guest_stay_room`, `guest_stay_earlier_total_room`, `vacuum_tag_alarm`, `vacuum_error_stop` |
 | The engine deletes the row and computes it again | `vacuum_room_offset` |
 
 ### 4.5.4 What a delete also deletes
@@ -460,7 +466,6 @@ A column holds a JSON text only when three things are true: another program defi
 | The sync settings, the LED setup and the states of a WLED light | WLED gives them, and it gets the same text back. A later version of WLED adds fields, and the light must get those back too |
 | The map of a vacuum | Valetudo defines the form. The engine reads the map as a whole, like an image |
 | The answer of an AI | It is what the AI said. The engine creates the questions and the suggestions from it, and those have columns |
-| The solver's input and state in a capture | The version of the solver that wrote them defines the form. A replay needs the whole value |
 | The parameters of a form, and the sheet that describes a piece | Each of the 40 types of things has different parameters, and the client's builders define them. The shared library defines the fields of the sheet. With one row for each parameter, they need 98 bytes and not 41 |
 | The key of a changed row in the history of the configuration | Each table has different key columns. One row for each part of a key needs 34 bytes and not 8 |
 
@@ -497,10 +502,10 @@ To read the path of one device over a day takes 8ms, which a person does not not
 | An address without a device | When the home did not hear it for some time. The engine uses the time in the live state, and not the column in the database ([6.2 The rules](./06_LIVE_STATE.md#6.2%20The%20rules)) |
 | A device that nobody identified | The same |
 | A device that a person named, followed or placed | Never. Only a person deletes it |
-| A device that was merged into another one | When the act of the merge is deleted, and no row in the history, a capture or a stay references the device |
+| A device that was merged into another one | When the act of the merge is deleted, and no row in the history or a stay references the device |
 | An act in the history of the configuration | After a period that a setting defines. The default is 365 days |
 | A guest's stay that ended, with its summary | After a period that an administrator sets, or when a person deletes it |
-| A capture | When a person deletes it, or some days after its end. A setting defines the number of days, with a default of 14, because a capture shows where people were |
+| A capture, which is a whole file | When a person deletes it, or some days after its end. A setting defines the number of days, with a default of 14, because a capture shows where people were |
 
 The engine deletes old rows in small steps, so no long transaction blocks the other writes.
 
@@ -529,6 +534,7 @@ Each row gives the choice in the script with its reason, and the alternative.
 | How does an undo work | One history has the value of each change before and after it. So a person can undo every act, and no table needs a column for an undo | Separate code and data for each act that a person can undo |
 | How long can a person undo an act | A setting, with a default of 365 days, because the changes of a year are small | A maximum number of acts |
 | Where are the images of the floorplans | In the database, so each snapshot contains them | As files beside it |
+| Where is a capture | In a SQLite file of its own, because a replay reads it alone and nothing that happens to the house may change it | In seven tables of the database. A capture would then block the delete of a room or a scanner, and a restore would have to copy each capture |
 | Where are the files of 3D models | Beside the database, because one library can have 400MB | In the database |
 | In which form are the 3D models | As one glTF file for each model, which the import creates | As the files of the library. Two more tables would then hold the path of each file and the rotation of each model, and the client would read a second form |
 | What does a snapshot contain | The setup of the house, the results of the calibration, and the last place and the last room of each device. A Home Assistant backup contains the whole file | A whole copy each day |

@@ -200,6 +200,7 @@ A restore can bring a file that another machine wrote or that somebody changed. 
 | `tests/engine/test_schema_behaviour.py` | What each trigger does, and what refuses a delete |
 | `tests/engine/test_schema_deletes.py` | The whole list of what a delete also deletes or clears. A new foreign key of this kind fails it until somebody judged it |
 | `tests/engine/test_schema_history.py` | Each table is in one of the three lists of the history, and an undo restores each earlier value |
+| `tests/engine/test_capture_file.py` | Each rule in the script for a capture's file, and that the file needs nothing from the database |
 | `tools/schema/check_forms.py` | The form of each table and column: the names, the units, the comments, the verbs and the rules of 5.2 |
 
 A commit that changes the script also changes its tests.

@@ -92,6 +92,14 @@ def test_a_phrase_that_stops_a_reader_is_a_finding(found, text, plain) -> None:
     assert hits[0].startswith(f"docs/01_HOUSE.md:15: write `{plain}` and not `")
 
 
+def test_a_table_of_the_second_script_is_a_name_too(found, tmp_path) -> None:
+    for path, table in ((check.SCHEMA, "room"), (check.CAPTURE, "capture")):
+        script = tmp_path / path
+        script.parent.mkdir(parents=True, exist_ok=True)
+        script.write_text(f"CREATE TABLE {table} (id INTEGER PRIMARY KEY, name TEXT);\n", encoding="utf-8")
+    assert found(**{"01_HOUSE": ONE + "\n`room.name`, `capture.name` and `capture.title`\n"}) == ["docs/01_HOUSE.md:15: the database has no capture.title"]
+
+
 def test_a_hard_phrase_in_a_comment_of_the_script_is_a_finding(found, tmp_path) -> None:
     script = tmp_path / check.SCHEMA
     script.parent.mkdir(parents=True)

@@ -40,6 +40,8 @@ HEADER = re.compile(r"(#{1,6}) +(.*?) *$")
 NUMBERED = re.compile(r"(\d+(?:\.\d+)*)\.? +(\S.*)")
 LINK = re.compile(r"\[([^\]]*)\]\(([^)\s]+)\)")
 SCHEMA = Path("custom_components", "padspan_ha", "engine", "storage", "schema.sql")
+# The script for the file of one capture. The documents name its tables like those of the database.
+CAPTURE = SCHEMA.with_name("capture.sql")
 # A phrase that a new reader first understands in a wrong sense, and its plain form.
 HARD_PHRASES = (
     (re.compile(r"\beach other (?!(?:and|as|at|by|for|from|in|on|or|to|up|when|with)\b)[a-z]+", re.I), "every other"),
@@ -203,8 +205,8 @@ def findings(root: Path) -> list[str]:
              if path.exists()}
     found = [] if documents else ["docs/: the tool found no document to check"]
     numbers: dict[int, str] = {}
-    script = root / SCHEMA
-    tables, others = schema_names(script.read_text(encoding="utf-8")) if script.exists() else ({}, set())
+    scripts = {path.name: (root / path).read_text(encoding="utf-8") for path in (SCHEMA, CAPTURE) if (root / path).exists()}
+    tables, others = schema_names("\n".join(scripts.values()))
     for path in documents:
         match = DOCUMENT.fullmatch(path.name)
         if match is None:
@@ -222,9 +224,9 @@ def findings(root: Path) -> list[str]:
         found += _link_findings(root, path, texts)
         if path in documents or path.parent == root:
             found += _wording_findings(path.relative_to(root).as_posix(), _lines(texts[path]))
-    if script.exists():
-        rows = enumerate(script.read_text(encoding="utf-8").split("\n"), 1)
-        found += _wording_findings(SCHEMA.name, [(number, re.sub(r"`[^`]*`", "", row)) for number, row in rows if row.lstrip().startswith("--")])
+    for name, script in scripts.items():
+        rows = enumerate(script.split("\n"), 1)
+        found += _wording_findings(name, [(number, re.sub(r"`[^`]*`", "", row)) for number, row in rows if row.lstrip().startswith("--")])
     return found
 
 

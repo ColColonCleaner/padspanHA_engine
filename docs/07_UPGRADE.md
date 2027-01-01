@@ -195,6 +195,7 @@ The pre-engine version keeps one store for each vacuum, and its clean records in
 
 - Two successive changes of room become one span.
 - **The last room of a device,** which the old store holds in addition to the log, becomes the end of its newest span. When the log has no span in that room, the upgrade creates one with the same start and end, and it does not count as an arrival. The last place goes into `history_device_location`.
+- **Each capture** becomes a file of its own. The transaction of the upgrade does not cover these files, so an upgrade that starts again replaces each one.
 - A record of the past can name a room that no longer exists. 7.5.1 says what the upgrade creates for it.
 - **The upgrade keeps the whole report of a guest's stay.** The pre-engine version kept totals and counts, and not each period in a room. So `guest_stay_earlier_total` and `guest_stay_earlier_total_room` hold the first arrival, the last departure, the two counts and the time in each room. The summary of the stay adds them to the new rows, even for a stay that is running at the upgrade. When the guest was in a room that is off limits, that becomes a row of half a minute. The summary does not add its time, because the total of that room has it already. When the home no longer has that room, the upgrade creates a retired room, so the summary still has its name.
 

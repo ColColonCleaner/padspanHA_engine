@@ -9,6 +9,7 @@ import sqlite3
 from pathlib import Path
 
 SCHEMA = Path(__file__).resolve().parents[2] / "custom_components" / "padspan_ha" / "engine" / "storage" / "schema.sql"
+CAPTURE = SCHEMA.with_name("capture.sql")
 
 
 def new_database(*, as_written: bool = False) -> sqlite3.Connection:

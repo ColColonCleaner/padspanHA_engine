@@ -41,9 +41,6 @@ BASE = [
     f"INSERT INTO vacuum_outing (id, vacuum_id, outing_type, start_ms, end_ms, end_reason, started_outside) VALUES (1, 1, 'full', {T}, {T + 9}, 'docked', 0)",
     "INSERT INTO vacuum_standstill (id, vacuum_id, vacuum_outing_id, standstill_type) VALUES (1, 1, 1, 'pause')",
     f"INSERT INTO vacuum_room_offset_batch (id, newest_standstill_ms, standstills_sha256) VALUES (1, {T}, '{DIGEST}')",
-    f"INSERT INTO capture (id, start_ms, device_selection, engine_version, solver_input_version, solver_input) VALUES (1, {T}, 'known', '0', 1, '{{}}')",
-    f"INSERT INTO capture_statement (id, capture_id, start_ms, room_id) VALUES (1, 1, {T}, 1)",
-    "INSERT INTO capture_device (id, capture_id, device_id) VALUES (1, 1, 2)",
     "INSERT INTO device_notification_rule (device_id, notifies_on_arrival) VALUES (2, 1)",
     f"INSERT INTO guest_stay (id, device_id, name, start_ms) VALUES (1, 1, 'Made-up guest', {T})",
     "INSERT INTO identifier_advertised_identity (id, identity_type, uuid, major, minor) VALUES (1, 'ibeacon', '00000000-0000-0000-0000-000000000000', 1, 1), (2, 'ibeacon', '00000000-0000-0000-0000-000000000000', 1, 2)",
@@ -76,7 +73,6 @@ BASE = [
 ]
 CHANGE = "INSERT INTO configuration_change (configuration_act_id, table_name, row_key, change_type) VALUES "
 VALUE = "INSERT INTO configuration_change_value VALUES "
-SOLVE = "INSERT INTO capture_device_location (capture_device_id, solved_ms"
 OUTING = "INSERT INTO vacuum_outing (vacuum_id, start_ms, end_ms, end_reason, started_outside"
 STILL = "INSERT INTO vacuum_standstill (vacuum_id, vacuum_outing_id, standstill_type"
 LINE_UP = "INSERT INTO vacuum_map_placement (vacuum_map_id, floor_id, placed_origin_x_m, placed_origin_y_m, placed_origin_z_m, placed_rotation_degrees, line_up_method, placed_ms"
@@ -106,7 +102,7 @@ KEY = "INSERT INTO identifier_identity_resolving_key (identity_resolving_key, de
 MEASURE = ("INSERT INTO floorplan_known_length (floorplan_id, known_length_number, first_point_x_fraction, first_point_y_fraction,"
            " second_point_x_fraction, second_point_y_fraction, length_m) VALUES ")
 REAL = "UPDATE floorplan SET placement_is_provisional = 0 WHERE id = 1"
-NAMES = ("author", "floorplan", "building_element", "device", "scanner", "capture", "subzone", "house_object", "guest_stay", "vacuum",
+NAMES = ("author", "floorplan", "building_element", "device", "scanner", "subzone", "house_object", "guest_stay", "vacuum",
          "vacuum_preset", "light_group", "light_day_curve", "light_wled_group", "viewer_appearance", "viewer_view", "furniture_model")
 
 # (the rule's or the trigger's name, the statements)
@@ -369,20 +365,13 @@ CASES = [
     ("calibration_radio_model_input_sha256_form", "UPDATE calibration_radio_model SET input_sha256 = 'x'"),
     ("accuracy_test_point_test_method_words", "INSERT INTO accuracy_test_point (calibration_point_id, test_method) VALUES (1, 'guess')"),
     ("calibration_radio_scanner_line_visit_count_limit", "INSERT INTO calibration_radio_scanner_line (scanner_id, calibration_radio_model_id, rssi_at_1m_dbm, slope_db_per_decade, visit_count, r_squared) VALUES (1, 1, -60, 20, -1, NULL)"),
-    # The history and the captures.
+    # The history.
     ("history_device_location_place_complete", "INSERT INTO history_device_location (device_id, solved_ms, x_m, y_m) VALUES (1, 1, 5, 5)"),
     ("history_device_location_before_offset_complete", "INSERT INTO history_device_location (device_id, solved_ms, room_id, before_room_offset_x_m) VALUES (1, 1, 1, 5)"),
     ("history_device_location_has_an_answer", "INSERT INTO history_device_location (device_id, solved_ms) VALUES (1, 1)"),
     ("history_device_location_solve_method_words", "INSERT INTO history_device_location (device_id, solved_ms, room_id, solve_method) VALUES (1, 1, 1, 'guess')"),
     ("history_room_span_ends_after_its_start", "INSERT INTO history_room_span (device_id, start_ms, end_ms, start_reason) VALUES (1, 9, 8, 'arrival')"),
     ("history_heard_span_ends_after_its_start", "INSERT INTO history_heard_span (identifier_address_id, start_ms, end_ms, strongest_rssi_dbm) VALUES (1, 9, 8, -70)"),
-    ("capture_end_has_reason", "UPDATE capture SET end_ms = start_ms WHERE id = 1"),
-    ("capture_ends_after_its_start", "UPDATE capture SET end_ms = 1, end_reason = 'person' WHERE id = 1"),
-    ("capture_device_address_ends_after_its_start", "INSERT INTO capture_device_address (capture_device_id, address_or_espresense_id, start_ms, end_ms) VALUES (1, 'x', 2, 1)"),
-    ("capture_device_location_place_complete", SOLVE + ", x_m, y_m) VALUES (1, 1, 1, 1)"),
-    ("capture_statement_place_complete", "UPDATE capture_statement SET x_m = 1, y_m = 1 WHERE id = 1"),
-    ("capture_statement_provisional_needs_z", "UPDATE capture_statement SET z_is_provisional = 1 WHERE id = 1"),
-    ("capture_statement_ends_after_its_start", "UPDATE capture_statement SET end_ms = 1 WHERE id = 1"),
     # The scores, the learning.
     ("accuracy_daily_statistic_counts", "UPDATE accuracy_daily_statistic SET correct_room_count = 5"),
     # The guests and the automations.
@@ -613,8 +602,7 @@ def test_each_json_text_is_in_the_list_of_the_scripts_head(house) -> None:
     found = {(table, column) for table, sql in tables.items() for column in re.findall(r"json_valid\((\w+)\)", sql)}
     assert found == {
         ("configuration_change", "row_key"), ("floorplan_ai_read", "ai_answer"), ("light_wled_original_sync", "sync_settings"), ("light_wled_state", "saved_state"),
-        ("light_wled_state", "led_setup"), ("vacuum_map_read", "map_data"), ("capture", "solver_input"), ("capture_device", "solver_state"),
-        ("capture_input_change", "changed_solver_input"), ("house_object", "parameters"), ("house_object", "details")}
+        ("light_wled_state", "led_setup"), ("vacuum_map_read", "map_data"), ("house_object", "parameters"), ("house_object", "details")}
 
 
 def test_a_word_from_an_open_list_has_one_form_and_no_limit_on_its_length() -> None:

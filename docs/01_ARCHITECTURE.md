@@ -185,6 +185,6 @@ A manual install can replace only some files, and a browser can hold an old clie
 ## 1.7 Privacy
 
 - Each report, place and name stays in the home. The engine makes no network call.
-- A capture and a diagnostics file can hold addresses, names and rooms. A capture stays out of PadSpan's own backups, and a factory reset deletes it.
+- A capture and a diagnostics file can hold addresses, names and rooms. Each capture is a file of its own. It is not in PadSpan's own backups, and a factory reset deletes it.
 - A report on the use of the product is sent only after an administrator turned it on. It holds counts, and it holds no address, no name and no key.
 - A log line holds no key and no token.

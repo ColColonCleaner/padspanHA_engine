@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 45. This one script creates all tables, indexes and triggers.
+-- The PadSpan engine's database, schema version 46. This one script creates all tables, indexes and triggers.
 --
 -- The parts of the script, in order:
 --    1. The authors, and the history of the configuration for each undo
@@ -13,15 +13,14 @@
 --       the relay wizard built
 --   10. The calibration
 --   11. The history
---   12. The captures
---   13. The accuracy
---   14. The subzones
---   15. The guests
---   16. The presence automations
---   17. The objects in the house, and the viewer
---   18. The settings, and what the client keeps for the house
---   19. The vacuums
---   20. The upgrade from the pre-engine version
+--   12. The accuracy
+--   13. The subzones
+--   14. The guests
+--   15. The presence automations
+--   16. The objects in the house, and the viewer
+--   17. The settings, and what the client keeps for the house
+--   18. The vacuums
+--   19. The upgrade from the pre-engine version
 --
 -- Rules for all tables:
 --
@@ -135,10 +134,11 @@
 --       shared library   the furniture that houses share over a server. A furniture library is a file that a person imported
 --       span         a period with a start and an end
 --       snapshot     a copy of the database that the engine creates. Part 11 says which tables it does not have
+--       capture      a recording of the signals and of the solver's answers, for a later replay. Each one is a file of its
+--                    own beside the database, and the script `capture.sql` creates it. No row here names a capture
 --     While a span runs, its `end_ms` is NULL. In the history and in `guest_stay_room`, `end_ms` holds the last known time
---     instead, and the live state in memory says whether the span still runs. In a part of a capture, such as a statement, a
---     NULL means that the part holds until the end of the capture. The row of a standstill is created at its end, so a NULL
---     there means that the time is not known.
+--     instead, and the live state in memory says whether the span still runs. The row of a standstill is created at its end,
+--     so a NULL there means that the time is not known.
 --     In a column that says who or what did something, the word 'person' means whoever used the screen. It does not mean a
 --     row of `person`, which holds Home Assistant's persons. An `author` is who or what creates or updates a row.
 --     Each verb names one operation on a row. All comments, documents and messages use these verbs:
@@ -224,9 +224,9 @@
 --     top of a floor changes, a room with its own top keeps that top.
 --     These tables have a z that moves with its floor:
 --       room building_element subzone house_object calibration_point accuracy_finding_answer vacuum_map_placement
---     And these keep their z. The first three are records of the past. The last one holds the point at which a camera looks,
+--     And these keep their z. The first one is a record of the past. The last one holds the point at which a camera looks,
 --     and that point does not belong to a thing:
---       history_device_location capture_device_location capture_statement viewer_view
+--       history_device_location viewer_view
 --     The floor of a thing is a fact of its own. The viewer draws the thing with that floor, and the solver
 --     counts the floors that a signal crosses from it. The z cannot give the floor: a lamp under a gallery hangs higher
 --     than the surface of the gallery, but it belongs to the hall.
@@ -275,11 +275,10 @@
 --     time of the upgrade. None of the four has a default, so an INSERT without them is an error. An UPDATE cannot forget
 --     them, because a TEMP trigger sets the last two after each update, also after one by a foreign key. When an undo
 --     creates a deleted row again, the row gets its original time and author, and the undo counts as its last update.
---     Nine tables do not have the four columns. For `author`, `configuration_act`, `configuration_change` and
---     `configuration_change_value`, the act gives the author and the time. The other five have one row for each measurement
---     or solve: `history_rssi_report`, `history_device_location`, `capture_rssi_report`, `capture_device_location` and
---     `vacuum_outing_track`. Only the engine creates their rows, each row has its own time, and the four columns would make
---     the largest tables much larger.
+--     Seven tables do not have the four columns. For `author`, `configuration_act`, `configuration_change` and
+--     `configuration_change_value`, the act gives the author and the time. The other three have one row for each measurement
+--     or solve: `history_rssi_report`, `history_device_location` and `vacuum_outing_track`. Only the engine creates their
+--     rows, each row has its own time, and the four columns would make the largest tables much larger.
 --
 --   Descriptions.
 --     Each table and each column has a comment directly above it that says what it means. Only the four columns of who and
@@ -326,8 +325,6 @@
 --       - what another system gave and gets back, or what a replay needs byte for byte: the answer of an AI in
 --         `floorplan_ai_read`, the settings and the states of a WLED light in `light_wled_original_sync` and
 --         `light_wled_state`, and the map of a vacuum in `vacuum_map_read`
---       - the solver's own input and state in `capture`, `capture_input_change` and `capture_device`. Their form
---         belongs to the version of the solver that wrote them
 --       - `parameters` and `details` in `house_object`. Each of the 40 types of objects has different parameters, and the
 --         client's builders define them. The shared library defines the fields of the sheet
 --       - the key of a changed row in `configuration_change`, because each table has different key columns
@@ -438,7 +435,7 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --     delete rule of that foreign key then decides: the engine clears the reference, or does not create the row, or refuses
 --     the undo.
 --   - An undo cannot create a deleted measured history again, and no row of the third list. It also does not give back a
---     reference that the act cleared in a row of that list: the device of an ended stay, the device of a capture, the
+--     reference that the act cleared in a row of that list: the device of an ended stay, the
 --     preset of an outing, and the room of an alarm or an error of a vacuum.
 --   - Before the undo of a device's delete, the engine deletes each device that nobody identified and that got an
 --     identifier of the deleted device since then. So the device gets its identifiers back.
@@ -477,8 +474,8 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --     identifier_identity_resolving_key light_wled_original_sync light_wled_state client_locate_device
 --     calibration_radio_sender_signal_strength calibration_radio_scanner_line accuracy_calibration_score
 --     accuracy_test_point calibration_radio_model history_rssi_report history_device_location history_room_span
---     history_heard_span history_heard_span_scanner capture capture_device capture_device_address capture_rssi_report
---     capture_device_location capture_input_change capture_statement accuracy_daily_statistic accuracy_occupancy_check
+--     history_heard_span history_heard_span_scanner
+--     accuracy_daily_statistic accuracy_occupancy_check
 --     guest_stay guest_stay_room guest_stay_earlier_total guest_stay_earlier_total_room guest_stay_recipient
 --     guest_stay_notification furniture_model_library furniture_model
 --     client_notice vacuum_tag_alarm vacuum_error_stop vacuum_map_read vacuum_outing vacuum_outing_track
@@ -1544,11 +1541,11 @@ CREATE TABLE building_element_entity (
 -- `history_device_location`, up to its newest location. When a scanner heard it last is in its addresses.
 --
 -- When two rows are one device, a person merges them and chooses the row that the engine keeps. The kept device gets the
--- identifiers of the other one, and each fact and each row of a person's work that it lacks. The other row stays as a
--- merged device: it references the kept one, and it holds nothing that a person set. Its history, its captures and its
--- ended stays keep it, because they were measured under it. So an undo has nothing to separate. A reader of a device's
--- history takes the rows of the device and of each one that was merged into it. Where two of them have a row at one time,
--- the row of the kept device counts. Part 4.5.3 of `docs/04_DATABASE.md` gives the steps.
+-- identifiers of the other one, and each fact and each row of a person's work that it lacks. The other row stays as a merged
+-- device: it references the kept one, and it holds nothing that a person set. Its history and its ended stays keep it,
+-- because they were measured under it. So an undo has nothing to separate. A reader of a device's history takes the rows of
+-- the device and of each one that was merged into it. Where two of them have a row at one time, the row of the kept device
+-- counts. Part 4.5.3 of `docs/04_DATABASE.md` gives the steps.
 --
 -- The engine deletes a device by its own code, because most rows that reference the device refuse the delete. It has two
 -- such acts:
@@ -1562,8 +1559,8 @@ CREATE TABLE building_element_entity (
 --     one.
 -- Each of the two refuses the device of a running stay and the tag of a vacuum in use, until a person ends the stay or takes
 -- the tag off. Each one clears the device and its proof in the addresses, and keeps the addresses with their signal. The
--- engine keeps the other calibration points with their sender. It keeps the ended stays of the device's guests and the
--- captures with no device.
+-- engine keeps the other calibration points with their sender. It keeps the ended stays of the device's guests with no
+-- device.
 CREATE TABLE device (
     -- The key of the row.
     id                                         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -3188,20 +3185,18 @@ CREATE TABLE calibration_radio_model (
 --   identifier_address with a     the limit of the reports           The device's newest address, an address with the
 --   device or a guess                                                proof 'first_address', 'person' or 'public', and an
 --                                                                    address that a row of the line above references.
---   device not in `device_known`  the limit of the strangers         A merged device, by the line for it below. A capture
---                                                                    keeps its own rows.
+--   device not in `device_known`  the limit of the strangers         A merged device, by the line for it below.
 --   identifier_advertised_
 --   identity with no device       the limit of the acts              An identity that several devices share, because its row
 --                                                                    holds the proof.
---   device that was merged        the limit of the acts              A device that the history, a capture or a stay
---                                                                    references. The engine keeps no newest row for it.
+--   device that was merged        the limit of the acts              A device that the history or a stay references.
+--                                                                    The engine keeps no newest row for it.
 --   identifier_address_refusal    the newest 64 of a device          Nothing.
 --   guest_stay that ended         a setting                          Nothing.
 --   configuration_act             a setting, 365 days at first       Nothing. CASCADE deletes its changes.
 --   floorplan_ai_session          the newest 10                      Each suggestion that a person called wrong.
 --   floorplan_image that no       at once                            An image that a value in the history references.
 --   floorplan references
---   capture that ended            a setting, 14 days at first        Nothing. CASCADE deletes each of its rows.
 --   vacuum_outing_track           24 months                          Nothing.
 --   vacuum_map_read               the newest 6 of a map              The first one since the line-up.
 --   vacuum_wifi_signal_strength   the newest 2000 from standstills   Nothing.
@@ -3223,7 +3218,6 @@ CREATE TABLE calibration_radio_model (
 -- the whole file. A snapshot does not have the rows of these tables, and only this list names them:
 --   - all tables of this part, because of their size. The snapshot still has the rows of `history_device_location` and
 --     `history_room_span` that say where each device was last
---   - `capture` and all tables whose name starts with `capture_`, because of their size
 --   - `vacuum_outing_track`, because of its size. The snapshot has the outings and the standstills
 --   - all tables whose name starts with `guest_stay`. Otherwise a restore could bring back the name of a guest that a person
 --     deleted
@@ -3252,7 +3246,6 @@ CREATE TABLE calibration_radio_model (
 --   - one row for each second, for the tag of a vacuum in an outing and in a standstill on the dock. The engine computes
 --     the mean, the spread and the count of a calibration point at the standstill from these rows and their
 --     `advertisement_count`.
--- A capture has its own rows, in `capture_rssi_report`.
 --
 -- This is the largest table. Its foreign key to the scanner has no index, because every query names the address. Only the
 -- delete of a scanner must read the whole table, and that is rare.
@@ -3286,8 +3279,7 @@ CREATE TABLE history_rssi_report (
 --   - one row for each solve, for the tag of a vacuum in an outing and in a standstill on the dock.
 --
 -- Other tables hold the other kinds of place. `house_object` has the place that a person gave a device, and no solve updates
--- it. `vacuum_outing_track` and `vacuum_standstill` have the places that a vacuum measured. `capture_device_location` has
--- the answers during a capture.
+-- it. `vacuum_outing_track` and `vacuum_standstill` have the places that a vacuum measured.
 --
 -- The newest row of a device says at which place it was last, and its newest span with a room says in which room
 -- (`history_room_span`). The Lost and Found screen reads both, and the tracker reads the last room. The engine never deletes
@@ -3428,219 +3420,7 @@ CREATE TABLE history_heard_span_scanner (
     FOREIGN KEY (identifier_address_id, start_ms) REFERENCES history_heard_span (identifier_address_id, start_ms) ON DELETE CASCADE
 ) STRICT, WITHOUT ROWID;
 
--- ====================================================================== 12. The captures
-
--- A capture that a person started: a recording of the house for a later replay of the solver. It holds the devices that
--- a person picked, or each known device.
---
--- The capture has its own rows for the devices, their addresses, the reports, the solver's answers and a person's
--- statements. So a recording never changes when old history is deleted, or when a device is deleted or merged. The history
--- also gets its usual rows while a capture runs. The engine deletes only whole captures: when a person deletes one, or some
--- days after its end. A setting holds the number of days, with a default of 14, because a capture shows where people were.
-CREATE TABLE capture (
-    -- The key of the row.
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The name that a person gave the capture. NULL: none.
-    name                 TEXT CONSTRAINT capture_name_limit CHECK (length(name) >= 1),
-    -- ---- the span
-    -- The time of the start.
-    start_ms             INTEGER NOT NULL,
-    -- The time of the end. NULL: the capture runs.
-    end_ms               INTEGER,
-    -- Why the capture ended. 'person': a person ended it. 'planned_end': its planned time was over. 'size_limit':
-    -- its count of rows in `capture_rssi_report` reached the engine's limit. 'engine_stop': the engine's own stop
-    -- ended it. 'engine_restart': the engine stopped with no end, and it ended the capture at its next start. NULL: the
-    -- capture runs.
-    end_reason           TEXT CONSTRAINT capture_end_reason_words CHECK (end_reason IN ('person', 'planned_end', 'size_limit', 'engine_restart', 'engine_stop')),
-    -- ---- what a replay needs
-    -- Which devices the capture holds. 'picked': the ones that a person picked for it. 'known': each known device.
-    device_selection     TEXT NOT NULL CONSTRAINT capture_device_selection_words CHECK (device_selection IN ('picked', 'known')),
-    -- The engine's version.
-    engine_version       TEXT NOT NULL CONSTRAINT capture_engine_version_limit CHECK (length(engine_version) >= 1),
-    -- The version of the form of `solver_input`, by the solver's own count.
-    solver_input_version INTEGER NOT NULL,
-    -- Each input of the solver at the start, except the signals: each setting that it reads, the time between two solves,
-    -- the count of solves that a change of room needs, the calibration points, and the house as the solver sees it: each
-    -- scanner's place, room, floor and signal offsets, each room's center, the bottom and the top of each floor, the
-    -- building elements and the lines of the scanners. The calibration points are whole where the person asked for them at
-    -- the start. Where not, the value has a hash of them, so that a replay says when the points of the house are others now.
-    -- A person can change the house after the capture, so a replay reads this value whole. The form belongs to the solver's
-    -- version, and no query reads inside.
-    solver_input         TEXT NOT NULL CHECK (json_valid(solver_input)),
-    created_ms           INTEGER NOT NULL,
-    created_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A capture that ended says why, and a running one has no reason.
-    CONSTRAINT capture_end_has_reason CHECK ((end_ms IS NULL) = (end_reason IS NULL)),
-    -- No capture ends before its start.
-    CONSTRAINT capture_ends_after_its_start CHECK (end_ms IS NULL OR end_ms >= start_ms)
-) STRICT;
--- One capture runs at most. After a stop of the engine, the engine ends the open capture as 'engine_restart'
--- before a new one starts.
-CREATE UNIQUE INDEX capture_one_running ON capture ((end_ms IS NULL)) WHERE end_ms IS NULL;
-
--- A device as a capture recorded it.
-CREATE TABLE capture_device (
-    -- The key of the row.
-    id           INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The capture.
-    capture_id   INTEGER NOT NULL REFERENCES capture (id) ON DELETE CASCADE,
-    -- The device in the house. A merge changes nothing here: the device of the row then references the kept one. NULL: the
-    -- device was deleted, and the capture keeps its recording.
-    device_id    INTEGER REFERENCES device (id) ON DELETE SET NULL,
-    -- The name of the device at the start of the capture, as `device.name` or the device itself gave it. It is never the
-    -- name of a guest, because a capture outlives the stay. NULL: it had none.
-    device_name  TEXT CONSTRAINT capture_device_device_name_limit CHECK (length(device_name) >= 1),
-    -- The solver's inner state for the device after its first solve in the capture, which a replay starts from. NULL:
-    -- the capture has no solve for the device.
-    solver_state TEXT CHECK (solver_state IS NULL OR json_valid(solver_state)),
-    created_ms   INTEGER NOT NULL,
-    created_by   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms   INTEGER NOT NULL,
-    updated_by   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- The parent key of a person's statement: its device is a device of its capture.
-    UNIQUE (id, capture_id)
-) STRICT;
--- The devices of a capture.
-CREATE INDEX capture_device_by_capture ON capture_device (capture_id);
--- The captures of a device, for its delete.
-CREATE INDEX capture_device_by_device ON capture_device (device_id) WHERE device_id IS NOT NULL;
-
--- An address that was a device's address in a capture, by a proof or by a guess. The solver uses the strongest signal over
--- the addresses that a device has at a solve, so a replay needs each one with its time. A later guess or merge updates the
--- address of a device in the house, and not here.
-CREATE TABLE capture_device_address (
-    -- The key of the row.
-    id                       INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The device of the capture.
-    capture_device_id        INTEGER NOT NULL REFERENCES capture_device (id) ON DELETE CASCADE,
-    -- The Bluetooth address, or the ESPresense id of a device with no address, as `identifier_address` held it.
-    address_or_espresense_id TEXT NOT NULL CONSTRAINT capture_device_address_address_or_espresense_id_limit CHECK (length(address_or_espresense_id) >= 1),
-    -- The time from which it was the device's address in the capture.
-    start_ms                 INTEGER NOT NULL,
-    -- The time until which it was the device's address. NULL: until the end of the capture.
-    end_ms                   INTEGER,
-    created_ms               INTEGER NOT NULL,
-    created_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms               INTEGER NOT NULL,
-    updated_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A device of a capture can have an address again after another one.
-    UNIQUE (capture_device_id, address_or_espresense_id, start_ms),
-    -- No span ends before its start.
-    CONSTRAINT capture_device_address_ends_after_its_start CHECK (end_ms IS NULL OR end_ms >= start_ms)
-) STRICT;
-
--- One signal strength that one scanner measured for an address of a device in a capture. The engine creates a row for each
--- report, and not one for each 10s as in `history_rssi_report`, because a replay runs each step of the solver again.
-CREATE TABLE capture_rssi_report (
-    -- The address that the scanner heard.
-    capture_device_address_id INTEGER NOT NULL REFERENCES capture_device_address (id) ON DELETE CASCADE,
-    -- The time of the report.
-    reported_ms               INTEGER NOT NULL,
-    -- The scanner that measured the signal strength.
-    scanner_id                INTEGER NOT NULL REFERENCES scanner (id) ON DELETE RESTRICT,
-    -- The signal strength as the scanner measured it, with no offset. A signal strength of 0 or of -127dBm means no signal,
-    -- and the engine creates no row for it.
-    rssi_dbm                  REAL NOT NULL CONSTRAINT capture_rssi_report_rssi_dbm_limit CHECK (rssi_dbm > -127 AND rssi_dbm <= 20 AND rssi_dbm <> 0),
-    -- Only from ESPresense: the distance that the node computed. NULL: the scanner gave no distance.
-    espresense_distance_m     REAL CONSTRAINT capture_rssi_report_espresense_distance_m_limit CHECK (espresense_distance_m >= 0),
-    -- The signal strengths of an address in a capture, in the order of time.
-    PRIMARY KEY (capture_device_address_id, reported_ms, scanner_id)
-) STRICT, WITHOUT ROWID;
-
--- The solver's answer for a device at one solve of a capture. Each solve has a row for each device of the capture that the
--- engine heard, even when there is no new signal strength, because a replay solves at the same times. For a stationary
--- beacon, the row also has the solver's answer and not the place that a person gave.
-CREATE TABLE capture_device_location (
-    -- The device of the capture.
-    capture_device_id        INTEGER NOT NULL REFERENCES capture_device (id) ON DELETE CASCADE,
-    -- The time of the solve.
-    solved_ms                INTEGER NOT NULL,
-    -- The floor of the place. NULL: the solver gave no floor.
-    floor_id                 INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
-    -- The room of the place. NULL: the solver gave no room.
-    room_id                  INTEGER REFERENCES room (id) ON DELETE RESTRICT,
-    -- The x of the place in the house. NULL in the x, the y and the z: the solver gave no place.
-    x_m                      REAL,
-    -- The y of the place in the house.
-    y_m                      REAL,
-    -- The z of the place in the house.
-    z_m                      REAL,
-    -- The solver's confidence in the room. NULL: the solver gave no room.
-    room_confidence_fraction REAL CONSTRAINT capture_device_location_room_confidence_fraction_limit CHECK (room_confidence_fraction BETWEEN 0 AND 1),
-    -- The radius of the smallest sphere round the place that holds the device with a stated confidence. NULL: the solver
-    -- gave no place.
-    confidence_radius_m      REAL CONSTRAINT capture_device_location_confidence_radius_m_limit CHECK (confidence_radius_m >= 0),
-    -- The locations of a device in a capture, in the order of time.
-    PRIMARY KEY (capture_device_id, solved_ms),
-    -- A place has all three numbers, or the solver gave none.
-    CONSTRAINT capture_device_location_place_complete CHECK ((x_m IS NULL) = (y_m IS NULL) AND (x_m IS NULL) = (z_m IS NULL))
-) STRICT, WITHOUT ROWID;
-
--- A change of the solver's inputs during a capture, such as a setting or the place of a scanner. A replay applies it at its
--- time. One row holds each part that changed at that time. A row can hold the text of a whole house, so the table keeps its
--- rowid.
-CREATE TABLE capture_input_change (
-    -- The capture.
-    capture_id           INTEGER NOT NULL REFERENCES capture (id) ON DELETE CASCADE,
-    -- The time of the change.
-    changed_ms           INTEGER NOT NULL,
-    -- The parts of `capture.solver_input` that changed, each with its whole new value, in the same form.
-    changed_solver_input TEXT NOT NULL CHECK (json_valid(changed_solver_input)),
-    created_ms           INTEGER NOT NULL,
-    created_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms           INTEGER NOT NULL,
-    updated_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- The changes in a capture, in the order of time.
-    PRIMARY KEY (capture_id, changed_ms)
-) STRICT;
-
--- A statement of a person during a capture: this device, or each device of the capture, was in this room in this
--- span, at this place if the person gave one. A new statement ends each span that is open. A replay scores the
--- solver's answers against the spans.
-CREATE TABLE capture_statement (
-    -- The key of the row.
-    id                INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The capture.
-    capture_id        INTEGER NOT NULL REFERENCES capture (id) ON DELETE CASCADE,
-    -- The device of the capture that the statement is for. A statement for several devices is a row for each one. NULL:
-    -- each device of the capture.
-    capture_device_id INTEGER,
-    -- The time from which the statement holds.
-    start_ms          INTEGER NOT NULL,
-    -- The time at which the person ended the statement or created another one. NULL: the statement holds until the end of
-    -- the capture.
-    end_ms            INTEGER,
-    -- The room that the device was in.
-    room_id           INTEGER NOT NULL REFERENCES room (id) ON DELETE RESTRICT,
-    -- The x of the place in the house that the person gave. NULL in the x, the y and the z: the person gave only a room.
-    x_m               REAL,
-    -- The y of that place.
-    y_m               REAL,
-    -- The z of that place.
-    z_m               REAL,
-    -- 1: the person gave no height, and the engine took the one that the house has for a carried device.
-    z_is_provisional  INTEGER NOT NULL DEFAULT 0 CHECK (z_is_provisional IN (0, 1)),
-    created_ms        INTEGER NOT NULL,
-    created_by        INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms        INTEGER NOT NULL,
-    updated_by        INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- It includes the capture, so a statement can only be about a device of the same capture.
-    FOREIGN KEY (capture_device_id, capture_id) REFERENCES capture_device (id, capture_id) ON DELETE CASCADE,
-    -- A place has all three numbers, or the person gave only a room.
-    CONSTRAINT capture_statement_place_complete CHECK ((x_m IS NULL) = (y_m IS NULL) AND (x_m IS NULL) = (z_m IS NULL)),
-    -- A mark for a usual height needs the z that the engine computed from it.
-    CONSTRAINT capture_statement_provisional_needs_z CHECK (z_is_provisional = 0 OR z_m IS NOT NULL),
-    -- No statement ends before its start.
-    CONSTRAINT capture_statement_ends_after_its_start CHECK (end_ms IS NULL OR end_ms >= start_ms)
-) STRICT;
--- The spans of a capture, in the order of time.
-CREATE INDEX capture_statement_by_capture ON capture_statement (capture_id, start_ms);
--- The spans of one device in a capture.
-CREATE INDEX capture_statement_by_device ON capture_statement (capture_device_id, capture_id) WHERE capture_device_id IS NOT NULL;
-
--- ====================================================================== 13. The accuracy
+-- ====================================================================== 12. The accuracy
 
 -- The score of the calibration before and after new points, so that a person sees what the new points changed: each walk of
 -- a person, and each room location run of a vacuum. A score is the summary of the test (`accuracy_test_point`) at that time.
@@ -3838,7 +3618,7 @@ CREATE INDEX accuracy_finding_answer_by_scanner ON accuracy_finding_answer (scan
 -- The answers about a calibration point, for the delete of the point.
 CREATE INDEX accuracy_finding_answer_by_point ON accuracy_finding_answer (calibration_point_id) WHERE calibration_point_id IS NOT NULL;
 
--- ====================================================================== 14. The subzones
+-- ====================================================================== 13. The subzones
 
 -- A subzone: a part of a room or of a floor, such as a desk or the upper one of two beds, with a rule for when a device is
 -- in it. The engine compares the place of a device with its outline, its bottom and its top. `subzone_corner` holds the
@@ -3898,7 +3678,7 @@ CREATE TABLE subzone_corner (
 -- The corners of a subzone, in their order. No two corners have one position.
 CREATE UNIQUE INDEX subzone_corner_by_subzone ON subzone_corner (subzone_id, outline_position);
 
--- ====================================================================== 15. The guests
+-- ====================================================================== 14. The guests
 
 -- One stay of one guest in the house, with one guest tag. Queries of its rows in `guest_stay_room` and
 -- `guest_stay_notification` give the summary of the stay, while it runs and after its end.
@@ -4080,7 +3860,7 @@ CREATE TABLE guest_stay_notification (
     PRIMARY KEY (guest_stay_room_id, notification_type)
 ) STRICT, WITHOUT ROWID;
 
--- ====================================================================== 16. The presence automations
+-- ====================================================================== 15. The presence automations
 
 -- A presence automation: an action on a Home Assistant entity that an arrival or a departure of a device starts. It is
 -- PadSpan's own, and it is not in Home Assistant's list of automations. The engine runs it while no person is present. For
@@ -4116,7 +3896,7 @@ CREATE TABLE presence_automation (
     FOREIGN KEY (entity_id, entity_domain) REFERENCES entity (id, domain) ON DELETE RESTRICT
 ) STRICT;
 
--- ====================================================================== 17. The objects in the house, and the viewer
+-- ====================================================================== 16. The objects in the house, and the viewer
 -- The viewer has one model of the house: its floors, its rooms, its building elements and its objects. The solver and the
 -- rules read the places from the same rows. The tables here hold the objects, the furniture libraries, what the director
 -- follows, and the saved views and appearances.
@@ -4587,7 +4367,7 @@ CREATE TABLE viewer_appearance_layer (
     PRIMARY KEY (viewer_appearance_id, layer)
 ) STRICT, WITHOUT ROWID;
 
--- ================================================= 18. The settings, and what the client keeps for the house
+-- ================================================= 17. The settings, and what the client keeps for the house
 
 -- A setting with one value: a number, a text or a mark. It is a choice of a person for the whole house. What the engine
 -- learns or computes is not a setting, and the part that it belongs to has a table for it.
@@ -4663,7 +4443,7 @@ CREATE TABLE client_locate_device (
     FOREIGN KEY (used_by, author_type) REFERENCES author (id, author_type) ON DELETE RESTRICT
 ) STRICT;
 
--- ====================================================================== 19. The vacuums
+-- ====================================================================== 18. The vacuums
 --
 -- A vacuum knows its place on its own map, and a tag on the vacuum sends a Bluetooth signal. So each standstill gives a
 -- known place with a measured signal. The Beacon program compares that place with the solver's answer for the tag.
@@ -5478,7 +5258,7 @@ CREATE TABLE vacuum_room_offset (
     CONSTRAINT vacuum_room_offset_limited_needs_offset CHECK (offset_limited = 0 OR offset_state = 'ready')
 ) STRICT, WITHOUT ROWID;
 
--- ====================================================================== 20. The upgrade from the pre-engine version
+-- ====================================================================== 19. The upgrade from the pre-engine version
 -- The pre-engine version of PadSpan HA kept its data in Home Assistant's store files. When a home installs this version over
 -- it, the upgrade reads those files once and creates the rows of this database. The tables of this part are only for that
 -- upgrade, and a later version of the schema drops them.
