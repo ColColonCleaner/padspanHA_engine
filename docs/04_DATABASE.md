@@ -281,15 +281,15 @@ Each entity that PadSpan uses is a row of `entity`, and every other table refere
 |---|---|
 | A known place, what each scanner heard there, and which device sent the signal | `calibration_point`, `calibration_point_signal_strength`, `calibration_sender` |
 | A walk of a person that gave several points: through one room, or through the house with the phone's camera | `calibration_walk` |
-| The radio model in use, with the signal strength at 1m of each sender and the line of each scanner | `calibration_radio_model`, `calibration_radio_sender_signal_strength`, `calibration_radio_scanner_line` |
+| The type of the radio model in use, and the last test of the types | `calibration_radio_model` |
 
 Each point has a sender. The upgrade creates two senders for old points that name no device: one for the points of vacuums, and one for all others.
 
 A walk is a row, so a person can see what one walk changed and delete it whole at any time. The foreign keys then delete its points and its scores.
 
-The results of the calibration have their own tables, because a test of the points takes minutes, and because a new model depends on the one before it. The engine can compute each result again, so a delete of a scanner also deletes its results.
+**A result of the calibration has a table only when the engine cannot compute it at its start.** That holds for the results of the tests, because a test of the points takes minutes, and for the type of the radio model in use, because a new type depends on the one before it. `calibration_radio_model` has one row with that type, the last test of the types, and the weights with which the solver chooses a floor.
 
-One row of `calibration_radio_model` is the model in use. It owns the signal strength at 1m of each sender and, for each scanner, the signal strength at 1m with the loss over distance. A delete of the model deletes these too, so no result of an older model can stay. The same row holds the weights with which the solver chooses a floor, because the engine learns them together with the model.
+**No table holds the numbers of the radio model:** the signal strength at 1m of each sender, and the line of each scanner. The engine computes them from the type and the points, at its start and after each change, and it keeps them in memory. So they always fit the points. In a test with made-up points, a fit for 40 senders, 30 scanners and 2000 points took 0.1s in plain Python, and one for 80 senders, 60 scanners and 6000 points took 0.5s.
 
 **No table holds what the engine learns from daily use,** because the history gives it. The engine learns how strongly each scanner hears a device in each room compared with the other scanners, and how much a floor weakens the signal. In a made-up home with 20 devices and 6 scanners, one day of reports gives at least 10,000 samples for each room and scanner, and the engine reads them in 2.3s at its start. The pre-engine version stored a mean in which the newest 20 samples have the most weight, so the history contains more. A query of `history_room_span` counts the moves between two rooms, and how often the solver mixes them up. The engine computes from the outlines which rooms are next to each other. In a home without outlines, it uses the usual moves.
 
@@ -522,6 +522,7 @@ Each row gives the choice in the script with its reason, and the alternative.
 | Where are the e-mail address, the notify entity and the notify action of a recipient | In the database, because a person set them up, and each one only once | In the bridge, or in each rule |
 | How is the summary of a guest's stay stored | One row for each time in a room, created when it happens. The time in each room is important, and the engine keeps the history for a shorter period than the stay | Totals at the end of the stay, which do not say when the guest was in a room |
 | How are the places of things on a floorplan stored | In meters in the house, with a z. The engine updates them when a floorplan moves | As fractions of the image. Each read would then compute the place, and a thing without a floorplan would need a second form |
+| Where is a wall between two rooms | As a side of each room, because its two faces are at two places and can have two colors. The solver counts it once | As one row that both rooms reference. Each long wall would then need a split where a third room starts, and a move of one room would change the other one |
 | How is the height of a thing stored | As a z in the house, like its x and its y. The solver and the viewer then read one place with no other row. When the surface of a floor moves, the engine moves the things on it | As a height above the floor. Each reader would then need the floor, its surface at that place, and a rule for a gallery or a sunken room |
 | Where does the floorplan of a vacuum's map get its place | From the placement of the map, so the two cannot differ | In both rows. The engine would then have to keep them equal at each move and at each undo |
 | Which reports does the history keep | Those of known and followed devices, because no function reads the others | Every report of every address, which is about 173 million rows each day for 500 addresses |

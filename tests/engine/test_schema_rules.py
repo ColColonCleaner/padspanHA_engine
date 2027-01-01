@@ -364,7 +364,6 @@ CASES = [
     ("calibration_radio_model_floor_test_learned_correct_count_limit", "UPDATE calibration_radio_model SET floor_test_learned_correct_count = 10"),
     ("calibration_radio_model_input_sha256_form", "UPDATE calibration_radio_model SET input_sha256 = 'x'"),
     ("accuracy_test_point_test_method_words", "INSERT INTO accuracy_test_point (calibration_point_id, test_method) VALUES (1, 'guess')"),
-    ("calibration_radio_scanner_line_visit_count_limit", "INSERT INTO calibration_radio_scanner_line (scanner_id, calibration_radio_model_id, rssi_at_1m_dbm, slope_db_per_decade, visit_count, r_squared) VALUES (1, 1, -60, 20, -1, NULL)"),
     # The history.
     ("history_device_location_place_complete", "INSERT INTO history_device_location (device_id, solved_ms, x_m, y_m) VALUES (1, 1, 5, 5)"),
     ("history_device_location_before_offset_complete", "INSERT INTO history_device_location (device_id, solved_ms, room_id, before_room_offset_x_m) VALUES (1, 1, 1, 5)"),

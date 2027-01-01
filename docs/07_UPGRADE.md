@@ -172,6 +172,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - Each point gets one sender. A point of a deleted device gets a sender with no device, one for each key, because the engine computes the signal strength at 1m of a sender from its points. Two more senders are for the points that name no device: one for the points of vacuums, and one for all others.
 - **A point that the pre-engine version created by itself from a stationary beacon gets the creation method `stationary_beacon`.** Nothing can prove today that the beacon was at its place then. So a person can find these points and delete them together.
 - **Each walk through a room becomes a row of `calibration_walk`,** with the points of that room's walk. Each number of a walk with the phone's camera becomes a row too. So a person can now delete such a walk at any time.
+- **The type of the radio model in use** stays. The upgrade omits the numbers of the model, because the engine computes them from the points.
 - The upgrade omits the last result of the calibration test. The engine runs the test again on the first day. It also omits the score of the last walk through a room, because the old store has it only as a percentage, with no count of spots.
 - A point of a vacuum references its outing, so a person can still delete the points of that outing. Its weight goes to the outing as the influence of the vacuum. Only a point with no known outing keeps the weight itself.
 

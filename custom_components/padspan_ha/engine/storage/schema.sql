@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 46. This one script creates all tables, indexes and triggers.
+-- The PadSpan engine's database, schema version 47. This one script creates all tables, indexes and triggers.
 --
 -- The parts of the script, in order:
 --    1. The authors, and the history of the configuration for each undo
@@ -472,9 +472,8 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --     author configuration_act configuration_change configuration_change_value floorplan_image floorplan_ai_read
 --     identifier_address_payload identifier_address_question identifier_advertised_identity
 --     identifier_identity_resolving_key light_wled_original_sync light_wled_state client_locate_device
---     calibration_radio_sender_signal_strength calibration_radio_scanner_line accuracy_calibration_score
---     accuracy_test_point calibration_radio_model history_rssi_report history_device_location history_room_span
---     history_heard_span history_heard_span_scanner
+--     accuracy_calibration_score accuracy_test_point calibration_radio_model history_rssi_report
+--     history_device_location history_room_span history_heard_span history_heard_span_scanner
 --     accuracy_daily_statistic accuracy_occupancy_check
 --     guest_stay guest_stay_room guest_stay_earlier_total guest_stay_earlier_total_room guest_stay_recipient
 --     guest_stay_notification furniture_model_library furniture_model
@@ -2903,9 +2902,9 @@ CREATE TABLE relay_build_part (
 -- ====================================================================== 10. The calibration
 
 -- One sender whose signal the calibration points measured. The radio model computes the signal strength at 1m of each sender
--- from the points of that sender (`calibration_radio_sender_signal_strength`), so the points of a deleted device keep one
--- sender. The engine deletes a sender with no device and no point. The upgrade creates two senders for old points that name
--- no device: one for the points of vacuums, and one for all others.
+-- from the points of that sender, so the points of a deleted device keep one sender. The engine deletes a sender with no
+-- device and no point. The upgrade creates two senders for old points that name no device: one for the points of vacuums,
+-- and one for all others.
 CREATE TABLE calibration_sender (
     -- The key of the row.
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -3058,48 +3057,14 @@ CREATE INDEX calibration_point_signal_strength_by_scanner ON calibration_point_s
 
 -- ------------------------------------------- what the engine computes from the calibration points
 
--- The signal strength at 1m of one sender in the radio model in use. A sender with no row: the model computed none for it.
-CREATE TABLE calibration_radio_sender_signal_strength (
-    -- The sender.
-    calibration_sender_id      INTEGER PRIMARY KEY REFERENCES calibration_sender (id) ON DELETE CASCADE,
-    -- The radio model that computed the value. A delete of the model deletes each row.
-    calibration_radio_model_id INTEGER NOT NULL DEFAULT 1 REFERENCES calibration_radio_model (id) ON DELETE CASCADE,
-    -- The signal strength of the sender at 1m.
-    rssi_at_1m_dbm             REAL NOT NULL,
-    created_ms                 INTEGER NOT NULL,
-    created_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms                 INTEGER NOT NULL,
-    updated_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
-) STRICT;
-
--- The line of one scanner in the radio model in use. The line gives the signal strength for each distance, from the one at
--- 1m and the loss for each tenfold distance. Some models have no lines for the scanners. The table is then empty, and the
--- engine computes the line of each scanner from the calibration points at its start.
-CREATE TABLE calibration_radio_scanner_line (
-    -- The scanner.
-    scanner_id                 INTEGER PRIMARY KEY REFERENCES scanner (id) ON DELETE CASCADE,
-    -- The radio model that has the line. A delete of the model deletes each row.
-    calibration_radio_model_id INTEGER NOT NULL DEFAULT 1 REFERENCES calibration_radio_model (id) ON DELETE CASCADE,
-    -- The signal strength that the line gives at a distance of 1m. The scanner's difference from the house is this value
-    -- less `calibration_radio_model.house_rssi_at_1m_dbm`.
-    rssi_at_1m_dbm             REAL NOT NULL,
-    -- How much the signal strength falls for each tenfold distance.
-    slope_db_per_decade        REAL NOT NULL,
-    -- The count of visits that the line was computed from.
-    visit_count                INTEGER NOT NULL CONSTRAINT calibration_radio_scanner_line_visit_count_limit CHECK (visit_count >= 0),
-    -- How well the line fits the visits: the coefficient of determination, R squared. NULL: not computed.
-    r_squared                  REAL,
-    created_ms                 INTEGER NOT NULL,
-    created_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms                 INTEGER NOT NULL,
-    updated_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
-) STRICT;
-
--- The radio model in use: the answer of the last test of each type of model against the calibration points. The table has
--- one row, or none before the first test. The solver reads the row at each solve. The test keeps the type in use unless
--- another type is clearly better, and it runs some minutes after the engine's start. So the row holds what no computation at
--- the start gives. For a new model, the engine deletes the row and creates a new one. The delete also deletes the values of
--- the senders and the lines of the scanners, so no row belongs to another model.
+-- The type of the radio model in use, and the last test of the types against the calibration points. The table has one row,
+-- or none before the first test. The test keeps the type in use unless another type is clearly better, and it takes minutes.
+-- So the row holds what the engine cannot compute at its start.
+--
+-- No table holds the numbers of the model: the usual signal strength at 1m of a sender in this house, the one of each
+-- sender, and the line of each scanner, which says how its signal strength falls with the distance. The engine computes them
+-- from the type and the calibration points, at its start and after each change of a point, a scanner or a wall, and it keeps
+-- them in memory. So they always fit the points, and a delete of a scanner or a sender leaves no old number.
 CREATE TABLE calibration_radio_model (
     -- The key of the one row.
     id                               INTEGER PRIMARY KEY CHECK (id = 1),
@@ -3112,12 +3077,8 @@ CREATE TABLE calibration_radio_model (
     -- What the test decided. 'too_few_spots': it had too few test spots, and it kept the type in use. 'kept': it kept the
     -- type in use. 'better': another type was clearly better, and it is in use now.
     test_outcome                     TEXT NOT NULL CONSTRAINT calibration_radio_model_test_outcome_words CHECK (test_outcome IN ('too_few_spots', 'kept', 'better')),
-    -- The count of visits that the model was computed from. NULL: the record of the model gives no count.
-    visit_count                      INTEGER CONSTRAINT calibration_radio_model_visit_count_limit CHECK (visit_count >= 0),
-    -- The usual signal strength at 1m of a sender in this house. NULL: the model gives none.
-    house_rssi_at_1m_dbm             REAL,
-    -- ---- what the model was computed from
-    -- The hash of the inputs. The engine computes the model again when this value changes.
+    -- The hash of the inputs of the test, and of the version of the solver's own functions for the model. When it differs
+    -- from the hash of the present inputs, the engine runs the test again.
     input_sha256                     TEXT NOT NULL CONSTRAINT calibration_radio_model_input_sha256_form CHECK (length(input_sha256) = 64 AND input_sha256 NOT GLOB '*[^0-9a-f]*'),
     -- The time from which each answer of the solver changed for good. The room offsets of the vacuums learn only from
     -- standstills after it. NULL: no such time.

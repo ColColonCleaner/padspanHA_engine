@@ -94,7 +94,7 @@ def test_the_history_holds_no_large_file_and_no_identity_resolving_key(db) -> No
 NO_UNDO_GIVES_BACK = {
     "the engine measures, computes or asks it again": {
         "identifier_address_payload.identifier_address_id", "identifier_address_question.identifier_address_id", "identifier_address_question.device_id",
-        "light_wled_state.light_wled_id", "calibration_radio_sender_signal_strength.calibration_sender_id", "calibration_radio_scanner_line.scanner_id",
+        "light_wled_state.light_wled_id",
         "accuracy_test_point.calibration_point_id", "vacuum_map_read.vacuum_map_id", "vacuum_wifi_signal_strength.vacuum_id", "vacuum_room_offset.room_id"},
     "what the AI answered is already in its suggestions": {"floorplan_ai_read.floorplan_id", "floorplan_ai_read.floorplan_ai_session_id"},
     "the score tells about the time of the walk": {"accuracy_calibration_score.calibration_walk_id"},

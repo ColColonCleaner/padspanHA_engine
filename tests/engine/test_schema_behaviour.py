@@ -963,19 +963,6 @@ def test_the_cell_of_a_standstill_is_the_square_that_holds_its_place(mapped) -> 
     assert row(mapped, "SELECT half_meter_cell_x_index, half_meter_cell_y_index FROM vacuum_standstill") == (2, -1)
 
 
-# -- the calibration -----------------------------------------------------------------------------------------------------
-
-def test_a_new_radio_model_leaves_no_result_of_the_old_one(identified) -> None:
-    model = "INSERT INTO calibration_radio_model (id, radio_model_type, test_outcome, input_sha256) VALUES (1, '{}', 'better', '" + "0" * 64 + "')"
-    identified.execute(model.format("lines"))
-    identified.execute("INSERT INTO calibration_radio_sender_signal_strength (calibration_sender_id, rssi_at_1m_dbm) VALUES (1, -59)")
-    identified.execute("INSERT INTO calibration_radio_scanner_line (scanner_id, rssi_at_1m_dbm, slope_db_per_decade, visit_count) VALUES (1, -60, 20, 9)")
-    identified.execute("DELETE FROM calibration_radio_model")
-    identified.execute(model.format("scale"))
-    results = "SELECT (SELECT count(*) FROM calibration_radio_sender_signal_strength), (SELECT count(*) FROM calibration_radio_scanner_line), (SELECT count(*) FROM calibration_sender)"
-    assert row(identified, results) == (0, 0, 1)
-
-
 # -- the other rules -----------------------------------------------------------------------------------------------------
 
 def test_two_texts_that_differ_by_the_letter_case_alone_are_one_ingest_rule(db) -> None:

@@ -133,6 +133,7 @@ Each solve looks at every device, even a silent one, because the answer for a si
 | A new address or device | With the next batch, or at once when a command names it | It is heard again |
 | The history of locations and reports, which also says where each device was last | Every 300s (proposed) | 300s of history. A device in the house gets a new location at the first solves |
 | What the solver learned | Never. The engine learns it again from the history at its start | Nothing |
+| The numbers of the radio model | Never. The engine computes them from the calibration points at its start | Nothing |
 | The time last heard | With a batch | A few minutes, and the next report corrects it |
 
 A normal stop writes each open batch. [4.7 How much the engine writes](./04_DATABASE.md#4.7%20How%20much%20the%20engine%20writes) gives the amounts that are written.
