@@ -108,7 +108,9 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - **A room with a drawing on several floorplans** has one outline in the house. The report names each drawing that differs from it.
 - **A round room or subzone** becomes two corners: its center, and a point on the circle. Its wall has one color. When a person gave different colors to parts of a round wall, the wall gets the color of the room, and the report names it.
 - **A color** in a form other than `#rrggbb` becomes NULL, and the report names it.
-- When the client does not know a material, the upgrade adds that word after the building element's name. The building element then has no material.
+- **A wall whose loss is the usual one of its material** keeps only the material, because the person chose that and typed no number. A wall with another loss keeps the number.
+- **A building element with no type** gets one from its material, its name and the class of its entity.
+- When PadSpan does not know a material, the upgrade adds that word after the building element's name. The building element then has no material.
 - **A door or a window** can be in two store files, one for the flat map and one for the 3D house of the pre-engine version. The upgrade creates one row for it. When the two records lie on the same line and have the same type, they are the same door or window. The row then gets the entity from the map, and its type, its swing and its color from the 3D house.
 - **The shape, the style and the railing of stairs** become a row of `house_object_stairs`. Stairs with no shape become straight ones.
 - **Each height above a floor** becomes a z in the house, computed from the surface of the thing's floor. When a store has no height for a thing, the row gets the usual height for that type and the mark `_is_provisional`.
@@ -169,7 +171,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - **A point that the pre-engine version created by itself from a stationary beacon gets the creation method `stationary_beacon`.** Nothing can prove today that the beacon was at its place then. So a person can find these points and delete them together.
 - **Each walk through a room becomes a row of `calibration_walk`,** with the points of that room's walk. Each number of a walk with the phone's camera becomes a row too. So a person can now delete such a walk at any time.
 - The upgrade omits the last result of the calibration test. The engine runs the test again on the first day. It also omits the score of the last walk through a room, because the old store has it only as a percentage, with no count of spots.
-- A point of a vacuum references its outing, so a person can still delete the points of that outing.
+- A point of a vacuum references its outing, so a person can still delete the points of that outing. Its weight goes to the outing as the influence of the vacuum. Only a point with no known outing keeps the weight itself.
 
 ### 7.8.1 Vacuums
 

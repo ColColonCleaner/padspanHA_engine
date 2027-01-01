@@ -328,7 +328,7 @@ def test_a_persons_work_and_the_history_refuse_the_delete_of_a_device(identified
         INSERT INTO identifier_identity_resolving_key (device_id, identity_resolving_key, phone_name) VALUES (1, '00000000000000000000000000000001', 'Made-up phone');
         INSERT INTO person (id, entity_id) VALUES (1, 6);
         UPDATE device SET person_id = 1 WHERE id = 1;
-        INSERT INTO viewer_director_subject (list_position, device_id) VALUES (0, 1);
+        INSERT INTO viewer_director_subject (list_position, device_id, trigger_event) VALUES (0, 1, 'arrival');
         INSERT INTO client_locate_device (used_by, device_id) VALUES (1, 1);
         INSERT INTO history_device_location (device_id, solved_ms, room_id) VALUES (1, 1, 1);""")
     for step in STEPS_OF_A_DEVICE:

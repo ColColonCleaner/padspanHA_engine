@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 43. This one script creates all tables, indexes and triggers.
+-- The PadSpan engine's database, schema version 44. This one script creates all tables, indexes and triggers.
 --
 -- The parts of the script, in order:
 --    1. The authors, and the history of the configuration for each undo
@@ -459,7 +459,7 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --     light_group_bedtime light_group_bedtime_weekday light_wled_group light_wled relay_build relay_build_part subzone
 --     subzone_corner presence_automation identifier_ingest_rule house_object house_object_color house_object_stairs
 --     house_object_strip house_object_strip_point viewer_director_subject viewer_director_subject_room
---     viewer_director_entity viewer_view viewer_appearance viewer_appearance_layer vacuum_map_placement vacuum_preset
+--     viewer_view viewer_appearance viewer_appearance_layer vacuum_map_placement vacuum_preset
 --     vacuum_preset_room accuracy_finding_answer
 --
 --   recorded with an act: the engine also creates and updates these rows by itself, and that is not a change of the
@@ -607,7 +607,7 @@ CREATE UNIQUE INDEX floor_home_assistant_floor ON floor (home_assistant_floor_id
 -- PadSpan, the bridge first updates the area, so the two never differ. The outline keeps its x and its y, because all floors
 -- have the same coordinate system. In the same transaction, the engine updates the floor of each thing inside the outline or
 -- on one of its sides, and it changes the z of the thing by the difference between the two surfaces. These things are the
--- subzones, the scanners, the beacons, the entities, the doors and windows, and the furniture.
+-- subzones, the objects, and the doors and windows.
 --
 -- A Home Assistant area can have no floor. In a home with only one floor, the room is on that floor. In any other home, the
 -- room has no floor until a person draws it or assigns it to one. Until then a person can draw it on any floorplan, and no
@@ -656,12 +656,13 @@ CREATE TABLE room (
     floor_color             TEXT CONSTRAINT room_floor_color_form CHECK (floor_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
     -- The color of each wall of the room that has no color of its own in `room_corner`. NULL: the default color.
     wall_color              TEXT CONSTRAINT room_wall_color_form CHECK (wall_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
-    -- The material of each wall of the room that has none of its own in `room_corner`, by the client's word, as in
-    -- `building_element.material`. A new door or window in the wall starts with it. NULL: not known.
+    -- The material of each wall of the room that has none of its own in `room_corner`, by PadSpan's word, as in
+    -- `building_element.material`. NULL: nobody gave one.
     wall_material           TEXT CONSTRAINT room_wall_material_form CHECK (wall_material GLOB '[a-z]*' AND wall_material NOT GLOB '*[^a-z0-9_]*'),
     -- ---- how the walls of the room weaken a signal
-    -- How much weaker a signal is after it went through a wall of the room that has no value of its own in `room_corner`.
-    -- NULL: the solver does not count these walls.
+    -- How much weaker a signal is after it went through a wall of the room, when a person typed a value for all of its
+    -- walls. NULL: nobody did. A wall for which no row gives a loss or a material does not count for the solver
+    -- (`room_corner`).
     wall_attenuation_db     REAL CONSTRAINT room_wall_attenuation_db_limit CHECK (wall_attenuation_db BETWEEN 0 AND 30),
     -- ---- the life of the row
     -- The time at which the engine retired the room: Home Assistant deleted its area, a person retired the room, or a merge
@@ -697,9 +698,13 @@ CREATE UNIQUE INDEX room_espresense_room ON room (espresense_room_id) WHERE reti
 -- connects to the first one. An outline has three corners or more. A round room has exactly two: the center of the circle,
 -- and a point on it. The floor of a room is flat, so all corners share the bottom and the top in `room`.
 --
--- A wall of the room goes from one corner to the next one. So a corner holds the color and the loss of the wall that starts
--- there, and a client names a wall by the `id` of that corner. When a person adds a corner to a wall, the engine creates one
--- row, and all other walls keep their id, their color and their loss. So a wall follows each change of the outline.
+-- A wall of the room goes from one corner to the next one. So a corner holds the color, the material and the loss of the
+-- wall that starts there, and a client names a wall by the `id` of that corner. When a person adds a corner to a wall, the
+-- engine creates one row, and all other walls keep their id and their facts. So a wall follows each change of the outline.
+--
+-- The loss of a wall is the first one of these that somebody gave: the loss in its corner, the usual loss of the material in
+-- its corner, the loss in `room`, and the usual loss of the material in `room`. The engine has the list of the usual losses,
+-- so no row holds one.
 --
 -- Where two rooms share a wall, each of them has its side, with its own color. The solver counts the wall only once, with
 -- the higher loss of the two sides. Where a building element stands on the wall, the solver uses the loss of that element.
@@ -719,8 +724,8 @@ CREATE TABLE room_corner (
     wall_color          TEXT CONSTRAINT room_corner_wall_color_form CHECK (wall_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
     -- The material of the wall that starts at this corner. NULL: `room.wall_material`.
     wall_material       TEXT CONSTRAINT room_corner_wall_material_form CHECK (wall_material GLOB '[a-z]*' AND wall_material NOT GLOB '*[^a-z0-9_]*'),
-    -- How much weaker a signal is after it went through the wall that starts at this corner. NULL:
-    -- `room.wall_attenuation_db`.
+    -- How much weaker a signal is after it went through the wall that starts at this corner, when a person typed a value for
+    -- it. NULL: nobody did.
     wall_attenuation_db REAL CONSTRAINT room_corner_wall_attenuation_db_limit CHECK (wall_attenuation_db BETWEEN 0 AND 30),
     created_ms          INTEGER NOT NULL,
     created_by          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
@@ -1371,8 +1376,8 @@ CREATE TABLE floorplan_suggestion_placement (
 --
 -- No column references the wall that contains a door, because the two ends of the door already say it. A door, a window, a
 -- doorway or an open edge on the line of a wall is a gap in that wall. The solver uses the loss of the opening there, and
--- the loss of the wall when nobody gave the opening one. When two elements of one type are at the same place, it uses only
--- the one with the lower `id`.
+-- the loss of the wall when nobody gave the opening a loss or a material. When two elements of one type are at the same
+-- place, it uses only the one with the lower `id`.
 --
 -- When a person moves a room, the engine also moves each door, window, doorway and open edge on a side of the room, even
 -- when the next room shares that side.
@@ -1387,16 +1392,16 @@ CREATE TABLE building_element (
     -- it came with an imported house, and the next import of a house replaces it.
     creation_method         TEXT NOT NULL DEFAULT 'drawn' CONSTRAINT building_element_creation_method_words CHECK (creation_method IN ('drawn', 'import')),
     -- ---- what the building element is
-    -- What it is. When the client gives no type at a save, the engine computes it from the material, the name and the class
-    -- of the door's entity. A doorway is an opening without a door.
+    -- What it is. A doorway is an opening without a door.
     building_element_type   TEXT NOT NULL CONSTRAINT building_element_building_element_type_words CHECK (building_element_type IN ('built_wall', 'door', 'window', 'doorway', 'open_edge')),
-    -- The material, by the client's word, such as `drywall`. The solver uses the word `metal`: a metal door or window does
-    -- not weaken a signal while its sensor says that it is open. When a person types a text of their own, it goes into the
-    -- name. NULL: the material is not known, or there is nothing, as at an open edge.
+    -- The material, by PadSpan's word, such as `drywall`. It gives the element its usual loss, and a later version can add
+    -- words. A metal door or window does not weaken a signal while its sensor says that it is open. When a person types a
+    -- text of their own, it goes into the name. NULL: the material is not known, or there is nothing, as at an open edge.
     material                TEXT CONSTRAINT building_element_material_form CHECK (material GLOB '[a-z]*' AND material NOT GLOB '*[^a-z0-9_]*'),
-    -- How much weaker a signal is after it went through the building element. An open edge has 0. NULL: nobody gave this
-    -- door, window or doorway a value, such as when a person drew it only for the picture. The built wall around it then
-    -- counts, as if the opening was not there.
+    -- How much weaker a signal is after it went through the building element, when a person typed a value. NULL: nobody did,
+    -- and the usual loss of the material counts. With no material, a built wall has the usual loss of an unknown one. A
+    -- door, a window or a doorway then counts as the wall around it, as if the opening was not there. An open edge has no
+    -- loss.
     attenuation_db          REAL CONSTRAINT building_element_attenuation_db_limit CHECK (attenuation_db BETWEEN 0 AND 30),
     -- The railing on an open edge. NULL: nobody said whether it has one, or the element has another type.
     railing_type            TEXT CONSTRAINT building_element_railing_type_words CHECK (railing_type IN ('glass', 'none')),
@@ -1415,10 +1420,8 @@ CREATE TABLE building_element (
     created_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms              INTEGER NOT NULL,
     updated_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- There is nothing at an open edge, so it has no material and does not weaken a signal.
-    CONSTRAINT building_element_open_edge_is_empty CHECK (building_element_type <> 'open_edge' OR (material IS NULL AND attenuation_db IS 0)),
-    -- A built wall always has a loss.
-    CONSTRAINT building_element_built_wall_has_attenuation CHECK (building_element_type <> 'built_wall' OR attenuation_db IS NOT NULL),
+    -- There is nothing at an open edge, so it has no material, and no person types a loss for it.
+    CONSTRAINT building_element_open_edge_is_empty CHECK (building_element_type <> 'open_edge' OR (material IS NULL AND attenuation_db IS NULL)),
     -- Only an open edge has a railing.
     CONSTRAINT building_element_railing_needs_open_edge CHECK (railing_type IS NULL OR building_element_type = 'open_edge'),
     -- A window has a sill. Where nobody gave its height, the engine took the usual one.
@@ -2982,9 +2985,11 @@ CREATE TABLE calibration_point (
     calibration_sender_id INTEGER NOT NULL REFERENCES calibration_sender (id) ON DELETE RESTRICT,
     -- The time at which the engine measured the signal strengths.
     measured_ms           INTEGER NOT NULL,
-    -- How much the point counts in a fit, against a usual point with the weight 1. A person lowers it for one point on the
-    -- Cleanup card. For a point of a vacuum, `vacuum.calibration_points_influence` gives it.
-    weight                REAL NOT NULL DEFAULT 1 CONSTRAINT calibration_point_weight_limit CHECK (weight > 0 AND weight <= 10),
+    -- How much the point counts in a fit, as a fraction of a usual point. A person lowers it for one point on the Cleanup
+    -- card. The fit multiplies it by the weight that the influence of the point's outing gives
+    -- (`vacuum_outing.calibration_points_influence`). An old point of a vacuum with no known outing has its whole weight
+    -- here.
+    weight_fraction       REAL NOT NULL DEFAULT 1 CONSTRAINT calibration_point_weight_fraction_limit CHECK (weight_fraction BETWEEN 0.01 AND 1),
     -- ---- what the point belongs to
     -- The walk that gave the point. NULL: the point is from no walk.
     calibration_walk_id   INTEGER REFERENCES calibration_walk (id) ON DELETE CASCADE,
@@ -4415,26 +4420,37 @@ CREATE TABLE house_object_strip_point (
 -- The points of a line, in their order. No two points have one position.
 CREATE UNIQUE INDEX house_object_strip_point_by_line ON house_object_strip_point (house_object_id, line_position);
 
--- A person or a device to which the director moves the camera when it enters a room or arrives at the house. A subject with
--- no row in `viewer_director_subject_room`: each room.
+-- A thing to which the director moves the camera by itself: a person or a device that enters a room or arrives at the house,
+-- or an entity at which something happens, such as a ring of a doorbell, an open door or a flood alarm. All of them are in
+-- one list. A person or a device with no row in `viewer_director_subject_room`: each room.
 CREATE TABLE viewer_director_subject (
     -- The key of the row.
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The position of the subject in the list that a person ordered.
-    list_position INTEGER NOT NULL CONSTRAINT viewer_director_subject_list_position_limit CHECK (list_position >= 0),
-    -- The person that the camera follows. The list has each person once. NULL: the subject is a device.
-    person_id     INTEGER UNIQUE REFERENCES person (id) ON DELETE RESTRICT,
-    -- The device that the camera follows. The list has each device once. NULL: the subject is a person.
-    device_id     INTEGER UNIQUE REFERENCES device (id) ON DELETE RESTRICT,
-    -- 'room_change': the camera moves to the subject when it enters a room. 'arrival': when it arrives at the house. Before
-    -- a subject gets the word 'arrival', the engine deletes its list of rooms.
-    trigger_event TEXT NOT NULL DEFAULT 'room_change' CONSTRAINT viewer_director_subject_trigger_event_words CHECK (trigger_event IN ('room_change', 'arrival')),
-    created_ms    INTEGER NOT NULL,
-    created_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms    INTEGER NOT NULL,
-    updated_by    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A subject is a person or a device.
-    CONSTRAINT viewer_director_subject_references_one_thing CHECK ((person_id IS NULL) <> (device_id IS NULL)),
+    list_position    INTEGER NOT NULL CONSTRAINT viewer_director_subject_list_position_limit CHECK (list_position >= 0),
+    -- The person that the camera follows. The list has each person once. NULL: the subject is a device or an entity.
+    person_id        INTEGER UNIQUE REFERENCES person (id) ON DELETE RESTRICT,
+    -- The device that the camera follows. The list has each device once. NULL: the subject is a person or an entity.
+    device_id        INTEGER UNIQUE REFERENCES device (id) ON DELETE RESTRICT,
+    -- The entity at which something happens, of the domain 'event', 'binary_sensor' or 'alarm_control_panel'. The list has
+    -- each entity once, and 12 entities at most. NULL: the subject is a person or a device.
+    entity_id        INTEGER UNIQUE REFERENCES entity (id) ON DELETE RESTRICT,
+    -- What starts the move. 'room_change': the person or the device enters a room. 'arrival': it arrives at the house.
+    -- 'entity_event': something happens at the entity. Before a subject gets the word 'arrival', the engine deletes its list
+    -- of rooms.
+    trigger_event    TEXT NOT NULL CONSTRAINT viewer_director_subject_trigger_event_words CHECK (trigger_event IN ('room_change', 'arrival', 'entity_event')),
+    -- The camera of the house whose image the screen shows after the move to an entity, of the domain 'camera'. NULL: none.
+    camera_entity_id INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
+    created_ms       INTEGER NOT NULL,
+    created_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms       INTEGER NOT NULL,
+    updated_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A subject is a person, a device or an entity.
+    CONSTRAINT viewer_director_subject_references_one_thing CHECK ((person_id IS NOT NULL) + (device_id IS NOT NULL) + (entity_id IS NOT NULL) = 1),
+    -- An entity enters no room and arrives at no house. A person and a device have no event of their own.
+    CONSTRAINT viewer_director_subject_trigger_fits_subject CHECK ((trigger_event = 'entity_event') = (entity_id IS NOT NULL)),
+    -- Only the card of an entity shows the image of a camera.
+    CONSTRAINT viewer_director_subject_camera_needs_entity CHECK (camera_entity_id IS NULL OR entity_id IS NOT NULL),
     -- The parent key of the rooms.
     UNIQUE (id, trigger_event)
 ) STRICT;
@@ -4457,21 +4473,6 @@ CREATE TABLE viewer_director_subject_room (
     -- It includes the word, so a subject for its arrival has no rooms.
     FOREIGN KEY (viewer_director_subject_id, trigger_event) REFERENCES viewer_director_subject (id, trigger_event) ON DELETE CASCADE
 ) STRICT, WITHOUT ROWID;
-
--- An entity to which the director moves the camera when something happens there, such as a ring of a doorbell, an open door
--- or a flood alarm. The house has 12 at most.
-CREATE TABLE viewer_director_entity (
-    -- The entity, of the domain 'event', 'binary_sensor' or 'alarm_control_panel'.
-    entity_id        INTEGER PRIMARY KEY REFERENCES entity (id) ON DELETE RESTRICT,
-    -- The position of the entity in the list that a person ordered.
-    list_position    INTEGER NOT NULL CONSTRAINT viewer_director_entity_list_position_limit CHECK (list_position >= 0),
-    -- The camera of the house whose image the screen shows then, of the domain `camera`. NULL: none.
-    camera_entity_id INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
-    created_ms       INTEGER NOT NULL,
-    created_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms       INTEGER NOT NULL,
-    updated_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
-) STRICT;
 
 -- A view of the house: from where the viewer shows it, and which floors. The row with no name is the view of the house, with
 -- which each screen starts. Every other row is a view that a person saved under a name. When a person chooses one, only the
@@ -5165,7 +5166,9 @@ CREATE TABLE vacuum_outing (
     -- sets the version of today in each of them. NULL: no version judged it.
     tag_rules_version            INTEGER,
     -- ---- the calibration points from the outing's standstills
-    -- The influence that held when the engine last created points of the outing. NULL: the outing gave no point yet.
+    -- The influence that counts for the points of the outing: 'low' gives each one a quarter of the weight of a usual point,
+    -- 'medium' a half, and 'high' the whole. It is the one that the vacuum had at the end of the outing. When a person moves
+    -- the slider, they choose whether the earlier outings get the new one too. NULL: the outing gave no point yet.
     calibration_points_influence TEXT CONSTRAINT vacuum_outing_calibration_points_influence_words CHECK (calibration_points_influence IN ('low', 'medium', 'high')),
     -- 1: a person took back what the outing added to the calibration. No standstill of it gives a point again, also not
     -- after a move of the slider, and no score, no room offset and no finding uses one. An undo of that act sets 0.

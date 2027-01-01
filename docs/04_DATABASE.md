@@ -190,7 +190,7 @@ These rules hold for the places in the house:
 | The objects: each thing that stands, hangs or lies in the house, with its place and its form. Stairs have a row of their own for what only they have | `house_object` with `house_object_color`, `house_object_stairs` |
 | A strip or another line of lights, and its points | `house_object_strip`, `house_object_strip_point` |
 | Imported furniture libraries | `furniture_model_library`, `furniture_model`, `furniture_model_rotation`, `furniture_model_file` |
-| What the camera of the viewer follows by itself | `viewer_director_subject`, `viewer_director_subject_room`, `viewer_director_entity` |
+| What the camera of the viewer follows by itself: a person, a device or an entity, in one list | `viewer_director_subject`, `viewer_director_subject_room` |
 | The view and the appearance of the house, and the ones that a person saved, with the layers that each appearance shows | `viewer_view`, `viewer_appearance`, `viewer_appearance_layer` |
 
 - **Each thing that stands in the house is an object.** `house_object` holds the place, the type, the size and the colors of a piece of furniture, a lamp, a sensor, a scanner or a beacon. The viewer draws it from one row at each position of its camera, and the solver reads the same place.
@@ -204,6 +204,7 @@ These rules hold for the places in the house:
 - **No column holds the room of a lamp, a beacon, a scanner, a calibration point or a subzone.** The engine computes the room from the place, so it is still right when somebody changes an outline. When a scanner has no place, the engine uses the area of its device in Home Assistant.
 - **A room that a person stated has its own column.** Examples are the room of a walk for the calibration, the room that a vacuum's segment represents, and the room where the keys belong. NULL means that nobody stated it.
 - **A suggestion has no effect until a person accepts it.** It is a room, a piece of furniture, stairs or another thing that a file or an AI proposes, and its row holds the person's answer. So a screen has one list and one form for all of them. When a person called a suggestion of an AI wrong, the engine keeps that row after the session ends, so that no later session proposes the same thing again.
+- **A row holds a loss only when a person typed it.** The material of a wall says the usual loss, so the two can never disagree.
 - **A wall of a room is a side of its outline, with its color, its material and its loss.** So a wall follows each change of the outline, and the viewer and the solver read the same wall. A built wall is a separate thing, for a wall that is not a side of a room.
 - **A view says from where the viewer shows the house, and an appearance says what it draws and how.** So they are two tables of the same form. In each table, the one row with no name belongs to the house, and every other row is one that a person saved under a name.
 - **Each screen starts with the view and the appearance of the house.** A browser can remember a saved view as its home view, a saved appearance for its screen, and another one for the time after sunset.

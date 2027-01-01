@@ -236,9 +236,18 @@ A new learned model replaces the old one only when its score is better at the pl
 
 ### 3.5.3 Building elements
 
-A wall of a room and a building element, such as a built wall or a door, can have a loss in dB. A wall with no loss counts for nothing in the solver. Where two rooms share a wall, the solver counts it once, with the higher loss of the two sides. The usual published values for walls are too high here, because the signal also goes around the wall through doors. So the defaults are lower. Metal lath under old plaster is the opposite case, because it blocks the signal like a metal sheet.
+A wall of a room and a building element, such as a built wall or a door, can have a loss in dB. It comes from its material, or from a number that a person typed. The engine has the list of the usual losses, so a better number in a later version also reaches the walls that a person drew before:
 
-A door, a window or a doorway is a gap in its wall. Where a signal goes through the gap, the engine uses the loss of the opening and not the one of the wall. When nobody gave the opening a loss, such as for a door that a person drew only for the picture, the loss of the wall counts.
+| The material | Its usual loss |
+|---|---|
+| `brick` | 4dB |
+| `concrete` | 8dB |
+| `metal` | 12dB |
+| Another one, or not known | 6dB |
+
+A wall of a room for which nobody gave a material or a number counts for nothing in the solver. Where two rooms share a wall, the solver counts it once, with the higher loss of the two sides. The usual published values for walls are too high here, because the signal also goes around the wall through doors. So the defaults are lower. Metal lath under old plaster is the opposite case, because it blocks the signal like a metal sheet.
+
+A door, a window or a doorway is a gap in its wall. Where a signal goes through the gap, the engine uses the loss of the opening and not the one of the wall. When nobody gave the opening a loss or a material, such as for a door that a person drew only for the picture, the loss of the wall counts.
 
 A floor has a loss too. It starts at 10dB, and the engine learns the value for each pair of floors. It does not learn the loss of a wall.
 
@@ -249,7 +258,7 @@ A vacuum knows its own place, so each standstill gives a known place with a meas
 - **The tag can fall off.** The scanners then still hear it, and every later report is wrong. The engine cannot rely on a person to notice it. It finds the fall by itself, because the signal strengths stay the same while the vacuum moves on. It keeps the standstills up to the last one that is proven, and it leaves out all later ones.
 - **A fixed margin in dB does not prove a change,** because the spread of the signal strengths is different in each home. The engine compares the change with the spread that it measured at that spot, on three scanners or more.
 - **When the vacuum moved during a standstill,** that standstill gives no point.
-- **A person chooses the weight of these points.** They never change a point that a person measured, and a person can delete all points of one outing together.
+- **A person chooses the weight of these points** with the influence of the vacuum: a quarter, a half or the whole of a usual point. Each outing keeps the influence that counts for its points, and the fit reads it there. The points never change a point that a person measured, and a person can delete all points of one outing together.
 - **The engine learns nothing from one stop in four.** Only the spots of these stops give an honest score.
 - **When the engine computed an offset for a room,** that offset ends at once when a scanner, a building element or the radio model changes.
 - **One sign that a scanner has the wrong place is not a proof,** because a wall that nobody drew gives the same sign. So the engine names a scanner only when two of three independent checks agree, or when one of them is very strong.
