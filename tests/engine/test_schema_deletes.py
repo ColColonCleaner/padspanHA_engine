@@ -41,7 +41,7 @@ DELETED = {
     ),
     "device": (
         "identifier_address_guess.device_id identifier_address_question.device_id identifier_address_refusal.device_id "
-        "identifier_advertised_identity_device.device_id identifier_entity.device_id"
+        "identifier_advertised_identity_device.device_id identifier_entity.device_id upgrade_device_key.device_id"
     ),
     "device_notification_rule": "device_notification_rule_room.device_id",
     "identifier_address": "identifier_address_guess.identifier_address_id identifier_address_payload.identifier_address_id identifier_address_question.identifier_address_id",
@@ -58,7 +58,7 @@ DELETED = {
     ),
     "light_group_wake_up": "light_group_wake_up_weekday.light_group_id",
     "light_group_bedtime": "light_group_bedtime_weekday.light_group_id",
-    "light_wled": "light_wled_original_sync.light_wled_id light_wled_state.light_wled_id",
+    "light_wled": "light_wled_state.light_wled_id",
     "relay_build": "relay_build_part.relay_build_id",
     "calibration_sender": "calibration_radio_sender_signal_strength.calibration_sender_id",
     "calibration_point": "accuracy_finding_answer.calibration_point_id accuracy_test_point.calibration_point_id calibration_point_signal_strength.calibration_point_id",

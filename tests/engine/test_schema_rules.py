@@ -28,7 +28,7 @@ BASE = [
     "UPDATE device SET guest_tag = 1 WHERE id = 1",
     f"INSERT INTO identifier_address (id, address, first_heard_ms, last_heard_ms) VALUES (1, '5A:5A:5A:00:00:11', {T}, {T}), (2, '5A:5A:5A:00:00:12', {T}, {T})",
     "INSERT INTO scanner (id, feed_type, feed_source_id) VALUES (1, 'espresense', 'made-up-1'), (2, 'espresense', 'made-up-2')",
-    "INSERT INTO furniture_piece (id, placed_floor_id, creation_method, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 'editor', 1, 1, 0)",
+    "INSERT INTO furniture_piece (id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 1, 1, 0)",
     "INSERT INTO entity (id, home_assistant_entity_id) VALUES (1, 'media_player.made_up'), (2, 'light.made_up'), (3, 'scene.made_up'), (4, 'lock.made_up'), (5, 'person.made_up')",
     "INSERT INTO person (id, entity_id) VALUES (1, 5)",
     "INSERT INTO building_element (id, floor_id, name, building_element_type, attenuation_db, bottom_z_m, top_z_m) VALUES (1, 1, 'Wall', 'built_wall', 4, NULL, NULL), (2, 1, 'Door', 'door', NULL, NULL, 2.1), (3, 1, 'Window', 'window', NULL, 0.9, 2.1)",
@@ -104,10 +104,8 @@ KEY = "INSERT INTO identifier_identity_resolving_key (identity_resolving_key, de
 MEASURE = ("INSERT INTO floorplan_known_length (floorplan_id, known_length_number, first_point_x_fraction, first_point_y_fraction,"
            " second_point_x_fraction, second_point_y_fraction, length_m) VALUES ")
 REAL = "UPDATE floorplan SET placement_is_provisional = 0 WHERE id = 1"
-NAMES = {"author": 255, "floorplan": 120, "building_element": 200, "device": 48, "scanner": 120, "entity": 120,
-         "capture": 60, "subzone": 40, "furniture_piece": 60, "guest_stay": 60, "vacuum": 40,
-         "vacuum_preset": 40, "light_group": 60, "light_day_curve": 60, "light_wled_group": 60, "viewer_appearance": 60, "viewer_view": 60,
-         "furniture_model": 200}
+NAMES = ("author", "floorplan", "building_element", "device", "scanner", "entity", "capture", "subzone", "furniture_piece", "guest_stay", "vacuum",
+         "vacuum_preset", "light_group", "light_day_curve", "light_wled_group", "viewer_appearance", "viewer_view", "furniture_model")
 
 # (the rule's or the trigger's name, the statements)
 CASES = [
@@ -124,7 +122,7 @@ CASES = [
      "INSERT INTO accuracy_calibration_score (test_moment, test_method, test_spot_count, correct_room_count) VALUES ('before', 'nearest_points', 5, 5)"),
     ("scanner_feed_source_id_limit", "UPDATE scanner SET feed_source_id = '' WHERE id = 1"),
     ("furniture_model_library_model_id_limit", "UPDATE furniture_model SET library_model_id = '' WHERE id = 1"),
-    *[(f"{t}_name_limit", f"UPDATE {t} SET name = '{v}' WHERE id = 1") for t, n in NAMES.items() for v in ("", "a" * (n + 1))],
+    *[(f"{t}_name_limit", f"UPDATE {t} SET name = '' WHERE id = 1") for t in NAMES],
     # The history of the configuration.
     ("author_author_type_words", "INSERT INTO author (author_type) VALUES ('robot')"),
     ("author_home_assistant_user_id_limit", "UPDATE author SET home_assistant_user_id = ''"),
@@ -163,6 +161,11 @@ CASES = [
     ("floorplan_known_length_length_m_limit", REAL, MEASURE + "(1, 1, 0.5, 0.5, 0.6, 0.5, 0)"),
     ("floorplan_known_length_needs_measured_place", REAL, MEASURE + "(1, 1, 0.5, 0.5, 0.6, 0.5, 1)", "UPDATE floorplan_known_length SET placement_is_provisional = 1"),
     *[("building_element_material_form", f"UPDATE building_element SET material = '{v}' WHERE id = 1") for v in ("", "Metal", "my brick wall", "_x")],
+    ("floorplan_file_room_wall_height_m_limit", "INSERT INTO floorplan_file_room (floorplan_id, file_room_number, wall_height_m) VALUES (2, 1, 0)"),
+    ("upgrade_device_key_key_type_words", "INSERT INTO upgrade_device_key (key_type, pre_engine_key, device_id) VALUES ('unique_id', 'x', 1)"),
+    ("upgrade_device_key_pre_engine_key_limit", "INSERT INTO upgrade_device_key (key_type, pre_engine_key, device_id) VALUES ('event', '', 1)"),
+    ("upgrade_unique_id_pre_engine_unique_id_limit", "INSERT INTO upgrade_unique_id (pre_engine_unique_id, table_name, table_row_id) VALUES ('', 'device', 1)"),
+    ("upgrade_unique_id_table_name_form", "INSERT INTO upgrade_unique_id (pre_engine_unique_id, table_name, table_row_id) VALUES ('x', 'Device', 1)"),
     ("floorplan_file_room_file_room_name_limit", "INSERT INTO floorplan_file_room (floorplan_id, file_room_number, file_room_name) VALUES (2, 1, '')"),
     *[("floorplan_file_room_file_room_number_limit", f"INSERT INTO floorplan_file_room (floorplan_id, file_room_number) VALUES (2, {v})") for v in (0, 61)],
     # The sessions of the AI.
@@ -278,7 +281,6 @@ CASES = [
      "UPDATE identifier_advertised_identity SET shared_since_ms = NULL, shared_reason = NULL WHERE id = 1"),
     ("identifier_address_advertised_name_limit", f"UPDATE identifier_address SET advertised_name = '{'a' * 249}' WHERE id = 1"),
     ("identifier_advertised_identity_device_insert_needs_proof", "INSERT INTO identifier_advertised_identity_device (identifier_advertised_identity_id, device_id) VALUES (1, 2)"),
-    ("identifier_identity_resolving_key_creation_method_words", KEY + "creation_method) VALUES ('" + "0" * 32 + "', 1, 'Phone', 'post')"),
     ("identifier_identity_resolving_key_tie_needs_device", KEY + "home_assistant_device_tied_ms) VALUES ('" + "0" * 32 + "', 1, 'Phone', 1)"),
     # The scanners, and the places and the signal strengths.
     *[(f"{table}_placed_z_m_limit", f"UPDATE {table} SET placed_z_m = {v}, {others} WHERE id = 1") for table, others in (

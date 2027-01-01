@@ -83,7 +83,7 @@ After it, the bridge deletes each entity of PadSpan whose device or subzone the 
 
 A person can restore some parts of a backup of PadSpan. These rules hold:
 
-- **A restore of the floorplans restores the places of the house too.** One without the other gives a wrong map.
+- **A restore of the floorplans restores the places of the house too.** One without the other shows things at wrong places.
 - **When the backup does not have a part, the engine does not change that part.**
 - **The engine adds the history from the backup to the present history,** and it replaces nothing.
 - **The bridge keeps the better license.** It compares the two, because a backup can be older than a purchase.

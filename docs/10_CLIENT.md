@@ -180,7 +180,7 @@ Beside the viewer there is a list of the floors and rooms, with the devices and 
 - **It replaces the viewer when the browser cannot draw it.** The viewer needs WebGL 2, the browser's interface to the graphics chip. All supported browsers have it, but it can be turned off, and the graphics chip can restart while the page is open. The screen then shows the list, the reason and a button to try again. It also tries again by itself, at most three times.
 - An alarm is in the list too, so it reaches a person when the viewer does not work.
 
-There is no second map for that case, because a second map would need its own code for each layer.
+There is no second viewer for that case, because a second viewer would need its own code for each layer.
 
 ### 10.5.7 How a drawing is checked
 

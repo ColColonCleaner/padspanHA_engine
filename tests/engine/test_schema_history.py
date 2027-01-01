@@ -93,7 +93,7 @@ def test_the_history_holds_no_large_file_and_no_identity_resolving_key(db) -> No
 NO_UNDO_GIVES_BACK = {
     "the engine measures, computes or asks it again": {
         "identifier_address_payload.identifier_address_id", "identifier_address_question.identifier_address_id", "identifier_address_question.device_id",
-        "light_wled_state.light_wled_id", "light_wled_original_sync.light_wled_id", "calibration_radio_sender_signal_strength.calibration_sender_id", "calibration_radio_scanner_line.scanner_id",
+        "light_wled_state.light_wled_id", "calibration_radio_sender_signal_strength.calibration_sender_id", "calibration_radio_scanner_line.scanner_id",
         "accuracy_test_point.calibration_point_id", "vacuum_map_read.vacuum_map_id", "vacuum_wifi_signal_strength.vacuum_id", "vacuum_room_offset.room_id"},
     "what the AI answered is already in its suggestions": {"floorplan_ai_read.floorplan_id", "floorplan_ai_read.floorplan_ai_session_id"},
     "the alarm or the error is over": {"vacuum_tag_alarm.vacuum_id", "vacuum_error_stop.vacuum_id"},
@@ -170,7 +170,7 @@ def test_one_undo_undoes_a_group_of_acts(db) -> None:
     with act(db, "ai_room") as first:
         db.execute("INSERT INTO room (id, floor_id, name) VALUES (3, 1, 'Pantry')")
     with act(db, "ai_stairs", first=first):
-        db.execute("INSERT INTO furniture_piece (id, placed_floor_id, creation_method, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 'editor', 1, 1, 0)")
+        db.execute("INSERT INTO furniture_piece (id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 1, 1, 0)")
     group = [i for (i,) in db.execute("SELECT id FROM configuration_act WHERE id = ?1 OR first_act_id = ?1", (first,))]
     assert undo(db, group) == []
     assert state(db) == before

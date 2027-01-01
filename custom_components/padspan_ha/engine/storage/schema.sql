@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 33. This one script creates all tables, indexes and triggers.
+-- The PadSpan engine's database, schema version 34. This one script creates all tables, indexes and triggers.
 --
 -- The parts of the script, in order:
 --    1. The authors, and the history of the configuration for each undo
@@ -19,7 +19,7 @@
 --   15. The guests
 --   16. The presence automations
 --   17. The furniture, and what the viewer shows
---   18. The settings
+--   18. The settings, and what the client keeps for the house
 --   19. The vacuums
 --   20. The upgrade from the pre-engine version
 --
@@ -55,8 +55,11 @@
 --       signal strength   how strongly a scanner hears a signal. The name of such a column contains `rssi`
 --       manufacturer   the company that makes a thing: a device, a model of furniture or a vacuum
 --       announcement   a message that a media player speaks to a person
---     Two words look like a word of Home Assistant and name another thing:
---       room         a volume of the house with an outline. It can represent a Home Assistant area, which has no outline
+--     Three words look like a word of Home Assistant and name another thing:
+--       room         a part of the house with an outline, a bottom and a top. It can represent a Home Assistant area,
+--                    which has no outline
+--       device       a thing that sends Bluetooth signals or that Home Assistant tracks. Home Assistant's own device is an
+--                    entry in its registry, and a column that holds the id of one is `home_assistant_device_id`
 --       tag          a device that moves with a person, a guest or a vacuum. Home Assistant's `tag` is an NFC tag
 --     The other words:
 --       floorplan    an image of one floor
@@ -73,7 +76,6 @@
 --       floor material   the material of a room's floor, indoors and outdoors
 --       line-up      the act that gives a floorplan or a vacuum's map its placement, by a person or by the engine
 --       outline      the closed line around a room or a subzone as seen from above, and a `corner` is a point of it
---       volume       a floor, a room, a subzone or a building element: its outline or its line, with a bottom and a top
 --       wall         one straight side of a room, from one corner to the next one
 --       building element   a built wall, a door, a window, a doorway or an open edge. It is an upright surface with a place
 --                    in the house. The term comes from the built element in IFC, the standard of the building industry
@@ -120,7 +122,7 @@
 --       known        describes a device that the engine keeps, because a person or a rule did something with it. The view
 --                    `device_known` lists these devices
 --       alarm        a state that needs a person now, such as smoke, or a tag that fell off a vacuum
---       notification a message to a person about the move of a device
+--       notification rule   what says when the engine sends a person a notification about the move of a device
 --       notice       a text on a screen that a person can dismiss
 --       tip          a notice about a feature of PadSpan or about its accuracy. The client has the list of all tips
 --       shared library   the furniture that houses share over a server. A furniture library is a file that a person imported
@@ -157,6 +159,7 @@
 --       place        to give a thing its place in the house
 --       move         to give a thing another place
 --       line up      to give a floorplan or a vacuum's map its placement
+--       save         to keep what a person changed on a screen. The engine then creates, updates or deletes the rows
 --       install      to put a version of PadSpan into Home Assistant. No text calls a new version an update
 --       upgrade      to move a home and its data to a later version. The upgrade from the pre-engine version creates the
 --                    rows of this database from the files of that version
@@ -175,7 +178,7 @@
 --     name contains `manufacturer_` when a vacuum's own software gives the id. It is not a foreign key, because the other
 --     system owns it.
 --     `name` is the text that a screen shows for a thing. A person can update it, so no row and no client uses it as a key.
---     It has 1 character or more, up to the limit of its table. NULL means that nobody gave the thing a name. A floor and a
+--     It has 1 character or more. NULL means that nobody gave the thing a name. A floor and a
 --     room always have a name. When they represent a Home Assistant floor or area, the name comes from there, and a person
 --     changes it there. The row holds a copy for two cases: Home Assistant did not answer yet, or it deleted the area.
 --     A relation between two rows is a foreign key, and no query matches two tables by a name. Only a guess that the engine
@@ -203,9 +206,9 @@
 --     `placed_y_m` and `placed_z_m`. When nobody gave the height of a thing, the engine uses the usual height for its type
 --     and sets a mark that ends in `_is_provisional`. So each reader gets a complete place, and a screen can ask for the
 --     real height. When a piece of furniture shows an entity, only the piece has a place, and the entity is there too.
---     A volume has a bottom and a top: `bottom_z_m` and `top_z_m`. When a subzone or a building element has none of its own,
---     it gets them from its room, and outside of a room from its floor. When a room has none of its own, it gets them from
---     its floor. One engine function gives them to every reader.
+--     A floor, a room, a subzone and a building element have a bottom and a top: `bottom_z_m` and `top_z_m`. When a subzone
+--     or a building element has none of its own, it gets them from its room, and outside of a room from its floor. When a
+--     room has none of its own, it gets them from its floor. One engine function gives them to every reader.
 --     No column holds a height above a floor. A person types and reads such a height, and the engine computes the z from
 --     it and from the surface at that place. A column that ends in `height_m` is a size.
 --     When the bottom of a floor or a room changes, the engine moves each thing on it by the same difference, in the same
@@ -275,7 +278,8 @@
 --     comment of the first one or of the group says it. For example, the comment of an x also holds for its y.
 --
 --   Types and units.
---     Each table is STRICT, so a column holds only values of its declared type (SQLite 3.37.0 and later).
+--     Each table is STRICT, so a column holds only values of its declared type (SQLite 3.37.0 and later). The engine needs
+--     SQLite 3.45.3 or later.
 --     The engine does not round. A value that it measures, computes or stores is a REAL in full precision, and only a
 --     screen rounds. A computation uses a whole number only where its method needs one, such as the column of a cell in a
 --     grid. An INTEGER holds a count, a time, an order, or a whole number that a person or a sender gave.
@@ -287,12 +291,12 @@
 --     left edge and y from the top edge. On the image it is from 0 to 1.
 --     An angle is a REAL in degrees (`_degrees`), in each table. So a quarter turn is exactly 90. Each thing stands upright,
 --     so a rotation is always around the vertical axis.
---     A duration that a person sets is in seconds (`_s`). A duration that the engine measures is an INTEGER in
---     milliseconds (`_ms`), as a time is. A time of the day is an INTEGER of minutes after midnight (`_minute_of_day`).
---     An unknown fact is NULL. No list of words has a word such as `unknown`.
+--     A duration that a person sets is in seconds (`_s`). How long the engine keeps rows is in days (`_days`). A duration
+--     that the engine measures is an INTEGER in milliseconds (`_ms`), as a time is. A time of the day is an INTEGER of
+--     minutes after midnight (`_minute_of_day`). An unknown fact is NULL. No list of words has a word such as `unknown`.
 --     A signal strength that a scanner measured is a REAL in dBm (`_dbm`). A power that a sender states about itself is a
 --     whole number of dBm.
---     An id that has a written form is TEXT in that form. A Bluetooth address is `AA:BB:CC:DD:EE:FF` in upper case. A
+--     An id that has a format is TEXT in that format. A Bluetooth address is `AA:BB:CC:DD:EE:FF` in upper case. A
 --     UUID has 36 characters with its hyphens, in lower case. A hash, a key and an Eddystone id are hexadecimal
 --     digits in lower case. A BLOB holds only raw data.
 --     A color is TEXT in the form `#rrggbb`, in lower case.
@@ -302,19 +306,15 @@
 --     A word that PadSpan's own code gives, such as the id of a text, a type or a reason, is lower case English with
 --     underscores, such as `guest_tags`. When a column accepts only some words, its CHECK lists them. When a later version
 --     adds words, the CHECK holds only this form.
---     Every other text has 1 character or more. Three kinds of text have different maximum lengths:
---       - a text that a person typed has the maximum length that the screen allows
---       - a text that another program sent, by a radio, a feed or a file, and that only a person reads, has a maximum
---         length, because a sender could send too much. The engine shortens a longer one
---       - an id, a path or a command word from another system has no maximum length. Neither has the name of a floor, of a
---         room or of a vacuum's segment, because another system gives it and a rule compares it. The engine never shortens
---         one, because a shortened id would be a different id. The id of an entity is the exception, because Home Assistant
---         itself allows only 255 characters
+--     Every other text has 1 character or more. A column has a maximum length only when a standard or another system gives
+--     one, such as 254 characters for an e-mail address, 255 for the id of an entity, or 248 for a Bluetooth name. The
+--     engine never shortens a text, because a shortened id would be a different id.
 --     Normally, each fact has a column, and each item of a list has a row. A column holds a JSON text only when three things
 --     are true: another program defines the form of the value, every reader reads the whole value, and no query reads a part
 --     of it. These are all such columns:
 --       - what another system gave and gets back, or what a replay needs byte for byte: the answer of an AI in
---         `floorplan_ai_read`, the settings and the states of a WLED light in `light_wled` and `light_wled_state`, and the
+--         `floorplan_ai_read`, the settings and the states of a WLED light in `light_wled_original_sync` and
+--         `light_wled_state`, and the
 --         map of a vacuum in `vacuum_map_read`
 --       - the solver's own input and state in `capture`, `capture_input_change` and `capture_device`. Their form
 --         belongs to the version of the solver that wrote them
@@ -366,7 +366,9 @@
 --     column for an undo, and when a person deletes a thing, its row is really deleted.
 --
 --   Rules in the schema.
---     A list of allowed words, a limit, and a rule for several columns are each a CHECK with a name. An error contains that
+--     A list of allowed words, a limit, and a rule for several columns are each a CHECK with a name. The check of a mark and
+--     the check of a JSON text have none. They are the same in each table, and SQLite's error then contains the check itself
+--     with its column. For a CHECK with a name, the error contains that
 --     name, and ALTER TABLE can replace such a CHECK (SQLite 3.53.0 and later). An older SQLite needs a copy of the table,
 --     by the steps in part 5.6 of `docs/05_SQLITE_RULES.md`. A rule for several columns handles NULL
 --     explicitly, because SQLite accepts a row when a CHECK gives NULL. Only the limit of a count by another count stands at
@@ -393,7 +395,7 @@ CREATE TABLE author (
     home_assistant_user_id TEXT CONSTRAINT author_home_assistant_user_id_limit CHECK (length(home_assistant_user_id) >= 1),
     -- The name of that user, as Home Assistant gives it. The engine updates it when the user gets another one, and keeps it
     -- when Home Assistant deletes the user. NULL: no user is known, or the user has no name.
-    name                   TEXT CONSTRAINT author_name_limit CHECK (length(name) BETWEEN 1 AND 255),
+    name                   TEXT CONSTRAINT author_name_limit CHECK (length(name) >= 1),
     -- Only a Home Assistant user has a name here.
     CONSTRAINT author_name_needs_user CHECK (name IS NULL OR home_assistant_user_id IS NOT NULL),
     -- The parent key of a user's own choice.
@@ -449,12 +451,12 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --     vacuum_map_placement vacuum_preset vacuum_preset_room accuracy_finding_answer
 --
 --   recorded with an act: the engine also creates and updates these rows by itself, and that is not a change of the
---   configuration. A setting that only says how far a person went in a guide also needs no act.
+--   configuration.
 --     device scanner identifier_address identifier_address_guess identifier_address_refusal
 --     identifier_advertised_identity_device identifier_entity floorplan_ai_session floorplan_ai_question
 --     floorplan_ai_question_point floorplan_ai_suggestion floorplan_ai_suggestion_point floorplan_ai_suggestion_placement
 --     floorplan_ai_suggestion_stairs calibration_sender calibration_point calibration_point_signal_strength vacuum
---     vacuum_beacon_program vacuum_map vacuum_segment setting upgrade_key
+--     vacuum_beacon_program vacuum_map vacuum_segment setting upgrade_device_key
 --
 --   never recorded: a measurement, a result, a recording, a large file, a secret, what a screen remembers for a user, and
 --   the report of the upgrade. The rooms that are off limits belong to a guest's stay, and a survey spot is the engine's own
@@ -471,7 +473,7 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --     guest_stay_off_limits_room guest_stay_notification furniture_model_library furniture_model furniture_model_rotation
 --     furniture_model_file client_notice vacuum_tag_alarm vacuum_error_stop vacuum_map_read vacuum_outing
 --     vacuum_outing_track vacuum_standstill vacuum_wifi_signal_strength vacuum_survey_spot vacuum_room_offset_batch
---     vacuum_room_offset upgrade_store_file upgrade_note
+--     vacuum_room_offset upgrade_store_file upgrade_note upgrade_unique_id
 
 -- One act: everything that one command from a person, an AI, Home Assistant or the engine changed. An act that changed
 -- nothing has no row.
@@ -585,9 +587,9 @@ CREATE TABLE floor (
 -- computes the id from the name. So a new floor with the name of a deleted one gets the same id.
 CREATE UNIQUE INDEX floor_home_assistant_floor ON floor (home_assistant_floor_id) WHERE retired_ms IS NULL;
 
--- One room of the house: a named area on one floor. A room is a volume in the house, in meters. It has an outline, a bottom
--- and a top, or no outline when nobody drew it yet. `room_corner` holds the corners of the outline. Every floorplan of the
--- floor shows the outline at the place where it is in the house.
+-- One room of the house: a named area on one floor. It has an outline, a bottom and a top, in meters in the house, or no
+-- outline when nobody drew it yet. `room_corner` holds the corners of the outline. Every floorplan of the floor shows the
+-- outline at the place where it is in the house.
 --
 -- The floor of a room is the floor of its area in Home Assistant. When a person assigns the room to another floor in
 -- PadSpan, the bridge first updates the area, so the two never differ. The outline keeps its x and its y, because all floors
@@ -739,8 +741,8 @@ CREATE TABLE floorplan (
     id                       INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The floor that the image shows. NULL: nobody assigned the floorplan to a floor yet.
     floor_id                 INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
-    -- The name of the floorplan.
-    name                     TEXT NOT NULL CONSTRAINT floorplan_name_limit CHECK (length(name) BETWEEN 1 AND 120),
+    -- The name that a person gave the floorplan. NULL: nobody gave one, and the screen shows the name of its floor.
+    name                     TEXT CONSTRAINT floorplan_name_limit CHECK (length(name) >= 1),
     -- What the image is. 'sketch': a person's own drawing, which is not to scale. 'scale_drawing': a drawing whose lengths
     -- have one scale, such as an architect's. 'blank': a blank floor of a size that a person typed. 'starter_house': a blank
     -- floor that the starter house created from the rooms of Home Assistant. 'scan': an image that PadSpan drew from the
@@ -859,8 +861,7 @@ CREATE TABLE floorplan_known_length (
 -- ------------------------------------------------ what a file gave
 
 -- The facts about a floorplan that PadSpan drew from a file: a room scan, or a drawing from another program. The places from
--- the file are places on the image, because they belong to the image and move with it. A room scan also gives the height of
--- the walls. When a person assigns the scan to a room that has no top of its own, the engine sets `room.top_z_m` from it.
+-- the file are places on the image, because they belong to the image and move with it.
 CREATE TABLE floorplan_file (
     -- The floorplan.
     floorplan_id           INTEGER PRIMARY KEY,
@@ -906,7 +907,10 @@ CREATE TABLE floorplan_file_room (
     -- The number of the room in the file's order, from 1.
     file_room_number INTEGER NOT NULL CONSTRAINT floorplan_file_room_file_room_number_limit CHECK (file_room_number BETWEEN 1 AND 60),
     -- The name that the file gives the room. NULL: the file gives none.
-    file_room_name   TEXT CONSTRAINT floorplan_file_room_file_room_name_limit CHECK (length(file_room_name) BETWEEN 1 AND 200),
+    file_room_name   TEXT CONSTRAINT floorplan_file_room_file_room_name_limit CHECK (length(file_room_name) >= 1),
+    -- The height of the walls, which a room scan gives. When a person assigns the room and the room of the house has no top
+    -- of its own, the engine sets `room.top_z_m` from this height. NULL: the file gives none.
+    wall_height_m    REAL CONSTRAINT floorplan_file_room_wall_height_m_limit CHECK (wall_height_m > 0),
     -- The room of the house that it represents, as a person assigned it. NULL: nobody did. The engine then computes at each
     -- read which room the shape fits.
     room_id          INTEGER REFERENCES room (id) ON DELETE RESTRICT,
@@ -970,7 +974,7 @@ CREATE TABLE floorplan_file_piece (
     -- The number of the piece in the file's order, from 1.
     file_piece_number INTEGER NOT NULL CONSTRAINT floorplan_file_piece_file_piece_number_limit CHECK (file_piece_number >= 1),
     -- The name that the file gives the piece. NULL: the file gives none.
-    file_piece_name   TEXT CONSTRAINT floorplan_file_piece_file_piece_name_limit CHECK (length(file_piece_name) BETWEEN 1 AND 200),
+    file_piece_name   TEXT CONSTRAINT floorplan_file_piece_file_piece_name_limit CHECK (length(file_piece_name) >= 1),
     -- The x of the piece's place on the image.
     x_fraction        REAL NOT NULL,
     -- The y of the piece's place on the image.
@@ -1045,7 +1049,7 @@ CREATE TABLE floorplan_ai_question (
     other_floorplan_id      INTEGER REFERENCES floorplan (id) ON DELETE CASCADE,
     -- ---- what the AI read, for 'printed_length'
     -- The text on the image, as the AI read it. NULL: the question has the other type.
-    printed_text            TEXT CONSTRAINT floorplan_ai_question_printed_text_limit CHECK (length(printed_text) BETWEEN 1 AND 200),
+    printed_text            TEXT CONSTRAINT floorplan_ai_question_printed_text_limit CHECK (length(printed_text) >= 1),
     -- The length that the text says, by the AI.
     read_length_m           REAL CONSTRAINT floorplan_ai_question_read_length_m_limit CHECK (read_length_m > 0),
     -- ---- the person's answer
@@ -1170,7 +1174,7 @@ CREATE TABLE floorplan_ai_suggestion (
     -- The length that the image prints, for a known length. NULL: another type.
     length_m                REAL CONSTRAINT floorplan_ai_suggestion_length_m_limit CHECK (length_m > 0),
     -- The name that the image prints in the room. NULL: it prints none, or another type.
-    printed_room_name       TEXT CONSTRAINT floorplan_ai_suggestion_printed_room_name_limit CHECK (length(printed_room_name) BETWEEN 1 AND 100),
+    printed_room_name       TEXT CONSTRAINT floorplan_ai_suggestion_printed_room_name_limit CHECK (length(printed_room_name) >= 1),
     -- The type of the door, as in `building_element_door`. NULL: the image does not show it, or another type of suggestion.
     door_type               TEXT CONSTRAINT floorplan_ai_suggestion_door_type_words CHECK (door_type IN ('hinged', 'double', 'sliding', 'barn', 'pocket', 'bifold', 'overhead', 'rollup', 'tiltup', 'gate')),
     -- The sides of the stairs that have a railing. NULL: the AI did not say which, or another type.
@@ -1336,7 +1340,7 @@ CREATE TABLE building_element (
     -- The floor that the element belongs to.
     floor_id                INTEGER NOT NULL REFERENCES floor (id) ON DELETE RESTRICT,
     -- The name that a person gave the building element. NULL: a person gave none.
-    name                    TEXT CONSTRAINT building_element_name_limit CHECK (length(name) BETWEEN 1 AND 200),
+    name                    TEXT CONSTRAINT building_element_name_limit CHECK (length(name) >= 1),
     -- How the building element was created. 'drawn': a person drew it, or accepted it from a file or a proposal. 'import':
     -- it came with an imported house, and the next import of a house replaces it.
     creation_method         TEXT NOT NULL DEFAULT 'drawn' CONSTRAINT building_element_creation_method_words CHECK (creation_method IN ('drawn', 'import')),
@@ -1524,7 +1528,7 @@ CREATE TABLE device (
     merged_into                                INTEGER REFERENCES device (id) ON DELETE RESTRICT,
     -- ---- what the device is called
     -- The name that a person gave. NULL: a person gave none, and the screens show the name that the device sends.
-    name                                       TEXT CONSTRAINT device_name_limit CHECK (length(name) BETWEEN 1 AND 48),
+    name                                       TEXT CONSTRAINT device_name_limit CHECK (length(name) >= 1),
     -- The type of the device, as one word in lower case, such as `phone`. The engine computes it from what the device
     -- sends, so the list is open. The row holds it, because a device does not always send the same content, and the newest
     -- content does not always give the type. A new version of the engine computes it again when it hears the device. The tag
@@ -1533,9 +1537,9 @@ CREATE TABLE device (
     device_type                                TEXT CONSTRAINT device_device_type_form CHECK (device_type GLOB '[a-z]*' AND device_type NOT GLOB '*[^a-z0-9_]*'),
     -- The manufacturer of the device, as the engine computes it from what the device sends. The row holds it and the model
     -- for the same reason as the type. NULL: the engine does not know it.
-    manufacturer                               TEXT CONSTRAINT device_manufacturer_limit CHECK (length(manufacturer) BETWEEN 1 AND 120),
+    manufacturer                               TEXT CONSTRAINT device_manufacturer_limit CHECK (length(manufacturer) >= 1),
     -- The model of the device, as the engine computes it. NULL: the engine does not know it.
-    model                                      TEXT CONSTRAINT device_model_limit CHECK (length(model) BETWEEN 1 AND 120),
+    model                                      TEXT CONSTRAINT device_model_limit CHECK (length(model) >= 1),
     -- ---- the marks that a person or a rule set
     -- 'followed': a person follows the device, and the engine never discards its reports as those of a background device.
     -- 'ignored': a person told the engine to ignore the device. The engine discards each advertisement of each identifier of
@@ -1709,7 +1713,7 @@ CREATE TABLE device_notification_rule_room (
 CREATE TABLE identifier_address (
     -- The key of the row.
     id                       INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The Bluetooth address. NULL: the row is for an ESPresense id with no address.
+    -- The Bluetooth address. An address has one row. NULL: the row is for an ESPresense id with no address.
     address                  TEXT UNIQUE CONSTRAINT identifier_address_address_form CHECK (address GLOB '[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]:[0-9A-F][0-9A-F]'),
     -- The id that an ESPresense node gave for the address, such as `apple:1005:9-26`. Many addresses can have the same id,
     -- so the id does not identify a device. A row without a Bluetooth address has this id as its key. NULL: no ESPresense
@@ -1954,9 +1958,7 @@ CREATE TABLE identifier_identity_resolving_key (
     identity_resolving_key        TEXT NOT NULL UNIQUE CONSTRAINT identifier_identity_resolving_key_identity_resolving_key_form CHECK (length(identity_resolving_key) = 32 AND identity_resolving_key NOT GLOB '*[^0-9a-f]*'),
     -- The phone's name when the row was created. It tells the keys of one device apart after a merge. `device.name` is the
     -- name that a person gave the device, and the screen shows that one first.
-    phone_name                    TEXT NOT NULL CONSTRAINT identifier_identity_resolving_key_phone_name_limit CHECK (length(phone_name) BETWEEN 1 AND 120),
-    -- How the key came here. 'typed': a person typed it. 'capture_board': an ESP32 board captured it from the phone.
-    creation_method               TEXT NOT NULL DEFAULT 'typed' CONSTRAINT identifier_identity_resolving_key_creation_method_words CHECK (creation_method IN ('typed', 'capture_board')),
+    phone_name                    TEXT NOT NULL CONSTRAINT identifier_identity_resolving_key_phone_name_limit CHECK (length(phone_name) >= 1),
     -- The phone's device in Home Assistant. NULL: the key is tied to none.
     home_assistant_device_id      TEXT CONSTRAINT identifier_identity_resolving_key_home_assistant_device_id_limit CHECK (length(home_assistant_device_id) >= 1),
     -- The time at which the key was tied to that device. Where two keys have one such device, the one with the later time
@@ -2002,8 +2004,8 @@ CREATE TABLE identifier_ingest_rule (
     -- whole Eddystone UID as `<namespace>_<instance>`. 'uuid': an iBeacon UUID, for each major and minor number. 'oui': the
     -- manufacturer's part of an address, its first three bytes. 'address': a whole address. 'name': an advertised name.
     matched_property TEXT NOT NULL CONSTRAINT identifier_ingest_rule_matched_property_words CHECK (matched_property IN ('advertised_identity', 'uuid', 'oui', 'address', 'name')),
-    -- The value, in the written form of its property: an address and an `oui` in upper case, and a UUID in lower case. For a
-    -- name, upper and lower case count as one. A value has no space at its start or at its end.
+    -- The value, in the format of its property: an address and an `oui` in upper case, and a UUID in lower case. For a name,
+    -- upper and lower case count as one. A value has no space at its start or at its end.
     matched_value    TEXT NOT NULL COLLATE NOCASE CONSTRAINT identifier_ingest_rule_matched_value_limit CHECK (length(matched_value) >= 1),
     -- What the rule does with an advertisement that matches. 'accept': no later rule discards it.
     rule_action      TEXT NOT NULL CONSTRAINT identifier_ingest_rule_rule_action_words CHECK (rule_action IN ('discard', 'accept')),
@@ -2011,7 +2013,7 @@ CREATE TABLE identifier_ingest_rule (
     created_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms       INTEGER NOT NULL,
     updated_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A value has the written form of its property, so a rule with a fault in its value is refused and not silent.
+    -- A value has the format of its property, so a rule with a fault in its value is refused and not silent.
     CONSTRAINT identifier_ingest_rule_value_fits_property
         CHECK (CASE matched_property
                    WHEN 'advertised_identity' THEN matched_value GLOB '????????-????-????-????-????????????_[0-9]*_[0-9]*'
@@ -2045,7 +2047,7 @@ CREATE TABLE scanner (
     -- address in `identifier_address`.
     feed_source_id            TEXT NOT NULL CONSTRAINT scanner_feed_source_id_limit CHECK (length(feed_source_id) >= 1),
     -- The name that a person gave the scanner. NULL: a person gave none.
-    name                      TEXT CONSTRAINT scanner_name_limit CHECK (length(name) BETWEEN 1 AND 120),
+    name                      TEXT CONSTRAINT scanner_name_limit CHECK (length(name) >= 1),
     -- ---- the place in the house. The room of the scanner has no column: it is the room that holds the place. For a scanner
     -- ---- with no place, it is the room of the area that its device has in Home Assistant. When a person gives a scanner a
     -- ---- room, the bridge sets that area.
@@ -2105,9 +2107,11 @@ CREATE TABLE scanner (
 
 -- ====================================================================== 8. The persons
 
--- A person of Home Assistant that PadSpan knows: someone who carries devices, and who can have a figure in the viewer.
--- When Home Assistant deletes the person, the engine keeps the row until somebody deletes it in PadSpan. It deletes the
--- figure at once (`person_figure`). The delete of the row clears the person of each device.
+-- A person of Home Assistant that PadSpan knows: someone who carries devices, and who can have a figure in the viewer. The
+-- person is a row of its own and not only an entity, so that the devices, the figure and the camera of the viewer can
+-- reference nothing else than a person. When Home Assistant deletes the person, the engine keeps the row until somebody
+-- deletes it in PadSpan. It deletes the figure at once (`person_figure`). The delete of the row clears the person of each
+-- device.
 --
 -- Where the person is has no column, because the engine computes it from the person's devices (`device.person_id`). A person
 -- with a phone, a watch and a tag can leave some of them behind. So the place comes from the device that moved last, and not
@@ -2132,8 +2136,6 @@ CREATE TABLE person (
 CREATE TABLE person_figure (
     -- The person.
     person_id           INTEGER PRIMARY KEY REFERENCES person (id) ON DELETE CASCADE,
-    -- How the figure was created: from a photo, or in the editor.
-    creation_method     TEXT NOT NULL CONSTRAINT person_figure_creation_method_words CHECK (creation_method IN ('photo', 'editor')),
     -- How the client draws the figure.
     figure_style        TEXT NOT NULL CONSTRAINT person_figure_figure_style_words CHECK (figure_style IN ('simple', 'lifelike')),
     -- The height of the figure.
@@ -2191,7 +2193,7 @@ CREATE TABLE entity (
     -- The domain of that id: the part before the dot, such as `light`. SQLite computes it.
     domain                   TEXT NOT NULL GENERATED ALWAYS AS (substr(home_assistant_entity_id, 1, instr(home_assistant_entity_id, '.') - 1)) STORED,
     -- The label of the entity's marker, as a person set it. NULL: a person set none.
-    name                     TEXT CONSTRAINT entity_name_limit CHECK (length(name) BETWEEN 1 AND 120),
+    name                     TEXT CONSTRAINT entity_name_limit CHECK (length(name) >= 1),
     -- ---- the place in the house. When a piece of furniture shows the entity, only the piece has a place. When the light is
     -- ---- a strip, only its points have places (`entity_light_strip`). In both cases, the engine clears the place here, and
     -- ---- it gives the entity a place again when the piece or the strip is deleted.
@@ -2314,7 +2316,7 @@ CREATE TABLE entity_media_source (
     -- The name of the source, as the media player gives it.
     source_name   TEXT NOT NULL CONSTRAINT entity_media_source_source_name_limit CHECK (length(source_name) >= 1),
     -- The name that a person gave the source, which the room's controls show. NULL: the source's own name.
-    name          TEXT CONSTRAINT entity_media_source_name_limit CHECK (length(name) BETWEEN 1 AND 60),
+    name          TEXT CONSTRAINT entity_media_source_name_limit CHECK (length(name) >= 1),
     -- The position of the source in the list. NULL: after each source with a position.
     list_position INTEGER CONSTRAINT entity_media_source_list_position_limit CHECK (list_position >= 0),
     -- 1: the room's controls do not show the source.
@@ -2428,7 +2430,7 @@ CREATE TABLE house_scene (
     -- The key of the row.
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The name that a person gave the scene.
-    name          TEXT NOT NULL CONSTRAINT house_scene_name_limit CHECK (length(name) BETWEEN 1 AND 60),
+    name          TEXT NOT NULL CONSTRAINT house_scene_name_limit CHECK (length(name) >= 1),
     -- The position of the scene in the list.
     list_position INTEGER NOT NULL CONSTRAINT house_scene_list_position_limit CHECK (list_position >= 0),
     created_ms    INTEGER NOT NULL,
@@ -2595,7 +2597,7 @@ CREATE TABLE light_day_curve (
     -- The key of the row.
     id                                      INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The name of the curve. NULL: the standard curve of the house.
-    name                                    TEXT CONSTRAINT light_day_curve_name_limit CHECK (length(name) BETWEEN 1 AND 60),
+    name                                    TEXT CONSTRAINT light_day_curve_name_limit CHECK (length(name) >= 1),
     -- The brightness from sunrise to sunset. 1 is the full brightness of a light.
     day_brightness_fraction                 REAL NOT NULL DEFAULT 1 CONSTRAINT light_day_curve_day_brightness_fraction_limit CHECK (day_brightness_fraction BETWEEN 0.01 AND 1),
     -- The brightness in the middle of the night.
@@ -2659,7 +2661,7 @@ CREATE TABLE light_group (
     -- The key of the row. The group's light in Home Assistant takes its unique id from it.
     id                              INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The name of the group.
-    name                            TEXT NOT NULL CONSTRAINT light_group_name_limit CHECK (length(name) BETWEEN 1 AND 60),
+    name                            TEXT NOT NULL CONSTRAINT light_group_name_limit CHECK (length(name) >= 1),
     -- The wall control: the dimmer or the switch that feeds the bulbs. NULL: none feeds them.
     wall_control_id                 INTEGER,
     -- The domain of that entity.
@@ -2799,7 +2801,7 @@ CREATE TABLE light_wled_group (
     -- The key of the row.
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The name of the group.
-    name       TEXT NOT NULL CONSTRAINT light_wled_group_name_limit CHECK (length(name) BETWEEN 1 AND 60),
+    name       TEXT NOT NULL CONSTRAINT light_wled_group_name_limit CHECK (length(name) >= 1),
     -- The sync group of WLED that is this group's own, and no other group has it. The sync of WLED then controls the group
     -- and keeps its lights equal. NULL: PadSpan does that.
     sync_group INTEGER UNIQUE CONSTRAINT light_wled_group_sync_group_limit CHECK (sync_group BETWEEN 1 AND 8),
@@ -2843,10 +2845,11 @@ CREATE UNIQUE INDEX light_wled_leader ON light_wled (light_wled_group_id) WHERE 
 -- The sync settings that a WLED light had before PadSpan took control of it, for itself or for a group. The bridge reads
 -- them from the light. They are a fact about the light and not a choice of a person, so no undo changes them. When PadSpan
 -- no longer controls the light, the bridge sets them in the light again, and the engine then deletes the row. So a light
--- that PadSpan never controlled has no row.
+-- that PadSpan never controlled has no row. The engine creates the row before the bridge changes the light, and a light with
+-- a row refuses its delete. So nothing deletes the settings before the light has them again.
 CREATE TABLE light_wled_original_sync (
     -- The light.
-    light_wled_id        INTEGER PRIMARY KEY REFERENCES light_wled (id) ON DELETE CASCADE,
+    light_wled_id        INTEGER PRIMARY KEY REFERENCES light_wled (id) ON DELETE RESTRICT,
     -- The settings, as WLED gives them.
     sync_settings        TEXT NOT NULL CHECK (json_valid(sync_settings)),
     -- 1: the light still has these settings. It refused the change, or the bridge did not ask, because the controller has a
@@ -3229,7 +3232,7 @@ CREATE TABLE calibration_radio_model (
 -- and creates many in one transaction, because each address is on a different page of the file.
 --
 -- How many rows the engine creates, for each address and each scanner:
---   - one row for each 10s, for the addresses of a known device. A setting holds the 10s.
+--   - one row for each 10s, for the addresses of a known device.
 --   - one row for each second, for the tag of a vacuum in an outing and in a standstill on the dock. The engine computes
 --     the mean, the spread and the count of a calibration point at the standstill from these rows and their
 --     `advertisement_count`.
@@ -3262,7 +3265,7 @@ CREATE TABLE history_rssi_report (
 --
 -- How many rows the engine creates. Each one is the solver's answer to at least one new signal strength of the device, so a
 -- solve with no new signal strength creates none:
---   - one row for each 10s, for a known device. The same setting as for the reports holds the 10s. `history_room_span` also
+--   - one row for each 10s, for a known device. `history_room_span` also
 --     has the changes of room between two rows. For a stationary beacon, the rows show the error of the solver. It has no
 --     span, because it is always in the room of its place.
 --   - one row for each solve, for the tag of a vacuum in an outing and in a standstill on the dock.
@@ -3375,8 +3378,8 @@ CREATE INDEX history_room_span_by_end ON history_room_span (end_ms);
 
 -- A span of time in which the house heard one address, by whichever scanner. A new span starts when no scanner heard the
 -- address for more than 300s. The scanners of a span are its rows of `history_heard_span_scanner`. The search for the
--- addresses that were present in a time reads both. The engine creates the rows only while this recorder is
--- enabled, which is a setting. It is disabled at first.
+-- addresses that were present in a time reads both. The engine creates the rows only while the setting
+-- 'history_heard_span_enabled' is 1.
 CREATE TABLE history_heard_span (
     -- The address. Its span refuses the delete of the address.
     identifier_address_id INTEGER NOT NULL REFERENCES identifier_address (id) ON DELETE RESTRICT,
@@ -3430,7 +3433,7 @@ CREATE TABLE capture (
     -- The key of the row.
     id                            INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The name that a person gave the capture. NULL: none.
-    name                          TEXT CONSTRAINT capture_name_limit CHECK (length(name) BETWEEN 1 AND 60),
+    name                          TEXT CONSTRAINT capture_name_limit CHECK (length(name) >= 1),
     -- ---- the span
     -- The time of the start.
     start_ms                      INTEGER NOT NULL,
@@ -3441,7 +3444,7 @@ CREATE TABLE capture (
     -- ended it. 'engine_restart': the engine stopped with no end, and it ended the capture at its next start. NULL: the
     -- capture runs.
     end_reason                    TEXT CONSTRAINT capture_end_reason_words CHECK (end_reason IN ('person', 'planned_end', 'size_limit', 'engine_restart', 'engine_stop')),
-    -- The count of records of a device that the recorder discarded, because a solve had more devices than its limit.
+    -- The count of records of a device that the engine discarded, because a solve had more devices than its limit.
     discarded_device_record_count INTEGER NOT NULL DEFAULT 0 CONSTRAINT capture_discarded_device_record_count_limit CHECK (discarded_device_record_count >= 0),
     -- ---- what a replay needs
     -- Which devices the capture holds. 'picked': the ones that a person picked for it. 'known': each known device.
@@ -3455,11 +3458,11 @@ CREATE TABLE capture (
     solver_input_version          INTEGER NOT NULL,
     -- Each input of the solver at the start, except the signals: each setting that it reads, the time between two solves,
     -- the count of solves that a change of room needs, the calibration points, and the house as the solver sees it: each
-    -- scanner's place, room, floor and signal offsets, each room's center, the floors' volumes, the building elements and
-    -- the lines of the scanners. The calibration points are whole where the person asked for them at the start. Where not,
-    -- the value has a hash of them, so that a replay says when the points of the house are others now. A person can
-    -- change the house after the capture, so a replay reads this value whole. The form belongs to the solver's version, and
-    -- no query reads inside.
+    -- scanner's place, room, floor and signal offsets, each room's center, the bottom and the top of each floor, the
+    -- building elements and the lines of the scanners. The calibration points are whole where the person asked for them at
+    -- the start. Where not, the value has a hash of them, so that a replay says when the points of the house are others now.
+    -- A person can change the house after the capture, so a replay reads this value whole. The form belongs to the solver's
+    -- version, and no query reads inside.
     solver_input                  TEXT NOT NULL CHECK (json_valid(solver_input)),
     created_ms                    INTEGER NOT NULL,
     created_by                    INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
@@ -3485,7 +3488,7 @@ CREATE TABLE capture_device (
     device_id    INTEGER REFERENCES device (id) ON DELETE SET NULL,
     -- The name of the device at the start of the capture, as `device.name` or the device itself gave it. It is never the
     -- name of a guest, because a capture outlives the stay. NULL: it had none.
-    device_name  TEXT CONSTRAINT capture_device_device_name_limit CHECK (length(device_name) BETWEEN 1 AND 248),
+    device_name  TEXT CONSTRAINT capture_device_device_name_limit CHECK (length(device_name) >= 1),
     -- The solver's inner state for the device after its first solve in the capture, which a replay starts from. NULL:
     -- the capture has no solve for the device.
     solver_state TEXT CHECK (solver_state IS NULL OR json_valid(solver_state)),
@@ -3838,16 +3841,15 @@ CREATE INDEX accuracy_finding_answer_by_point ON accuracy_finding_answer (calibr
 -- ====================================================================== 14. The subzones
 
 -- A subzone: a part of a room or of a floor, such as a desk or the upper one of two beds, with a rule for when a device is
--- in it. It is a volume, and the engine compares the place of a device with its outline, its bottom and its top.
--- `subzone_corner` holds the corners of the outline. The room of the subzone is the room that contains the middle of its
--- outline.
+-- in it. The engine compares the place of a device with its outline, its bottom and its top. `subzone_corner` holds the
+-- corners of the outline. The room of the subzone is the room that contains the middle of its outline.
 CREATE TABLE subzone (
     -- The key of the row.
     id                 INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The floor that the subzone is on.
     floor_id           INTEGER NOT NULL REFERENCES floor (id) ON DELETE RESTRICT,
     -- The name that a person gave the subzone.
-    name               TEXT NOT NULL CONSTRAINT subzone_name_limit CHECK (length(name) BETWEEN 1 AND 40),
+    name               TEXT NOT NULL CONSTRAINT subzone_name_limit CHECK (length(name) >= 1),
     -- ---- the bottom and the top
     -- The z of the bottom. NULL: the surface of the floor there.
     bottom_z_m         REAL CONSTRAINT subzone_bottom_z_m_limit CHECK (bottom_z_m BETWEEN -50 AND 600),
@@ -3905,7 +3907,7 @@ CREATE TABLE guest_stay (
     -- The guest tag's device. NULL: the stay ended, and the device was deleted.
     device_id                       INTEGER REFERENCES device (id) ON DELETE SET NULL,
     -- The name of the guest.
-    name                            TEXT NOT NULL CONSTRAINT guest_stay_name_limit CHECK (length(name) BETWEEN 1 AND 60),
+    name                            TEXT NOT NULL CONSTRAINT guest_stay_name_limit CHECK (length(name) >= 1),
     -- 1: the guest counts as someone at home, as a house-sitter does for the vacation mode.
     counts_as_home                  INTEGER NOT NULL DEFAULT 0 CHECK (counts_as_home IN (0, 1)),
     -- ---- the span
@@ -4129,11 +4131,11 @@ CREATE TABLE furniture_model (
     -- The model's own id in the library's file.
     library_model_id           TEXT NOT NULL CONSTRAINT furniture_model_library_model_id_limit CHECK (length(library_model_id) >= 1),
     -- The name of the model.
-    name                       TEXT NOT NULL CONSTRAINT furniture_model_name_limit CHECK (length(name) BETWEEN 1 AND 200),
+    name                       TEXT NOT NULL CONSTRAINT furniture_model_name_limit CHECK (length(name) >= 1),
     -- The category, by the library's word. NULL: the file gives none.
     category                   TEXT CONSTRAINT furniture_model_category_limit CHECK (length(category) >= 1),
     -- The manufacturer of the model. NULL: the file gives none.
-    manufacturer               TEXT CONSTRAINT furniture_model_manufacturer_limit CHECK (length(manufacturer) BETWEEN 1 AND 200),
+    manufacturer               TEXT CONSTRAINT furniture_model_manufacturer_limit CHECK (length(manufacturer) >= 1),
     -- The license, whole, because a part of a license is another license. NULL: the file gives none.
     license                    TEXT CONSTRAINT furniture_model_license_limit CHECK (length(license) >= 1),
     -- The real width of the thing.
@@ -4211,10 +4213,7 @@ CREATE TABLE furniture_piece (
     -- The key of the row.
     id                      INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The name that a person gave the piece. NULL: none.
-    name                    TEXT CONSTRAINT furniture_piece_name_limit CHECK (length(name) BETWEEN 1 AND 60),
-    -- How the piece was created. 'editor': in the editor. 'photo': from a photo. 'shared_library': from the shared library.
-    -- 'import': from a file, also one of a furniture library.
-    creation_method         TEXT NOT NULL CONSTRAINT furniture_piece_creation_method_words CHECK (creation_method IN ('editor', 'photo', 'shared_library', 'import')),
+    name                    TEXT CONSTRAINT furniture_piece_name_limit CHECK (length(name) >= 1),
     -- ---- the place in the house
     -- The floor that the piece is on.
     placed_floor_id         INTEGER NOT NULL REFERENCES floor (id) ON DELETE RESTRICT,
@@ -4270,8 +4269,9 @@ CREATE TABLE thing_form (
     -- ---- the shared library
     -- The item of the shared library that the form was created from. NULL: from no library.
     shared_library_item_id       TEXT CONSTRAINT thing_form_shared_library_item_id_limit CHECK (length(shared_library_item_id) >= 1),
-    -- The id under which this house sent the form to the shared library. The bridge keeps the owner token and a share that
-    -- waits under it, because it keeps them over a factory reset. NULL: not sent, or a person withdrew it.
+    -- The id under which this house sent the form to the shared library. An id belongs to one form. The bridge keeps the
+    -- owner token and a share that waits under it, because it keeps them over a factory reset. NULL: not sent, or a person
+    -- withdrew it.
     shared_library_submission_id TEXT UNIQUE CONSTRAINT thing_form_shared_library_submission_id_limit CHECK (length(shared_library_submission_id) >= 1),
     -- ---- the form
     -- The type of thing, by the builder's word, such as `stairs`, `pendant`, `sconce` or `chandelier`. The engine keeps a
@@ -4395,7 +4395,7 @@ CREATE TABLE viewer_view (
     -- The key of the row.
     id                      INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The name of the view. The client proposes the name of the room at which the camera looks. NULL: the view of the house.
-    name                    TEXT CONSTRAINT viewer_view_name_limit CHECK (length(name) BETWEEN 1 AND 60),
+    name                    TEXT CONSTRAINT viewer_view_name_limit CHECK (length(name) >= 1),
     -- The position of a saved view in the list. NULL: the view of the house.
     list_position           INTEGER CONSTRAINT viewer_view_list_position_limit CHECK (list_position >= 0),
     -- ---- the camera
@@ -4452,7 +4452,7 @@ CREATE TABLE viewer_appearance (
     -- The key of the row.
     id                          INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The name that the person gave the appearance. NULL: the appearance of the house.
-    name                        TEXT CONSTRAINT viewer_appearance_name_limit CHECK (length(name) BETWEEN 1 AND 60),
+    name                        TEXT CONSTRAINT viewer_appearance_name_limit CHECK (length(name) >= 1),
     -- The position of a saved appearance in the list. NULL: the appearance of the house.
     list_position               INTEGER CONSTRAINT viewer_appearance_list_position_limit CHECK (list_position >= 0),
     -- ---- the theme and the sun
@@ -4520,10 +4520,10 @@ CREATE TABLE viewer_appearance (
 -- The house has one appearance of its own.
 CREATE UNIQUE INDEX viewer_appearance_of_house ON viewer_appearance ((name IS NULL)) WHERE name IS NULL;
 
--- ====================================================================== 18. The settings
+-- ================================================= 18. The settings, and what the client keeps for the house
 
--- A setting with one value: a number, a text or a mark. It is a choice of a person, or how far a person went in a guide of
--- the client. What the engine learns or computes is not a setting, and the part that it belongs to has a table for it.
+-- A setting with one value: a number, a text or a mark. It is a choice of a person for the whole house. What the engine
+-- learns or computes is not a setting, and the part that it belongs to has a table for it.
 --
 -- The engine's code has the list of the keys, with the type, the range and the default of each one, and the document
 -- `docs/reference/SETTINGS.md` shows that list. The engine checks each value when it creates, updates or reads it. When a
@@ -4615,8 +4615,8 @@ CREATE TABLE client_locate_device (
 -- under the `id` of its row. All other facts and all choices of a person are here.
 --
 -- Some facts are only in the live state in memory, and no column holds them: where the vacuum is now, its status, its
--- battery, its error, the rooms of the clean that runs, and what the vacuum can do. Two settings apply to the whole house:
--- whether the solver applies the room offsets, and whether a vacuum's measurements decide the floor material of a room.
+-- battery, its error, the rooms of the clean that runs, and what the vacuum can do. Whether the solver applies the room
+-- offsets is a setting of the whole house.
 
 -- A vacuum. It is not a Bluetooth device. The tag on it is a device, and the vacuum references it. The standstills reference
 -- the vacuum and not the tag, so they still belong to the vacuum after it gets a new tag.
@@ -4643,7 +4643,7 @@ CREATE TABLE vacuum (
     -- address, or it finds the entity beside the vacuum's.
     map_entity_id                INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
     -- The name that a person gave the vacuum. NULL: a person gave none.
-    name                         TEXT CONSTRAINT vacuum_name_limit CHECK (length(name) BETWEEN 1 AND 40),
+    name                         TEXT CONSTRAINT vacuum_name_limit CHECK (length(name) >= 1),
     -- The position of the vacuum in the list of vacuums.
     list_position                INTEGER NOT NULL CONSTRAINT vacuum_list_position_limit CHECK (list_position >= 0),
     -- ---- what a person chose for the vacuum
@@ -4752,7 +4752,7 @@ CREATE TABLE vacuum_error_stop (
     -- The room in which it stopped. NULL: not known, or the room was deleted.
     room_id    INTEGER REFERENCES room (id) ON DELETE SET NULL,
     -- The error in the vacuum's own words. NULL: it gave none.
-    error_text TEXT CONSTRAINT vacuum_error_stop_error_text_limit CHECK (length(error_text) BETWEEN 1 AND 200),
+    error_text TEXT CONSTRAINT vacuum_error_stop_error_text_limit CHECK (length(error_text) >= 1),
     -- The outcome, as the bridge said it at the end of its work:
     --   'left_to_person': a person has the vacuum, so the bridge sent nothing.
     --   'cannot_go_home': the vacuum takes no order to go home. 'not_sent': the order did not reach the vacuum.
@@ -4928,7 +4928,7 @@ CREATE TABLE vacuum_preset (
     -- The vacuum.
     vacuum_id     INTEGER NOT NULL REFERENCES vacuum (id) ON DELETE CASCADE,
     -- The name of the preset.
-    name          TEXT NOT NULL CONSTRAINT vacuum_preset_name_limit CHECK (length(name) BETWEEN 1 AND 40),
+    name          TEXT NOT NULL CONSTRAINT vacuum_preset_name_limit CHECK (length(name) >= 1),
     -- The position of the preset in the vacuum's list.
     list_position INTEGER NOT NULL CONSTRAINT vacuum_preset_list_position_limit CHECK (list_position >= 0),
     created_ms    INTEGER NOT NULL,
@@ -4997,7 +4997,8 @@ CREATE TABLE vacuum_outing (
     tag_address_id                INTEGER REFERENCES identifier_address (id) ON DELETE RESTRICT,
     -- The vacuum's map on which it drove. The placement of the map gives the floor. NULL: the vacuum gave no map.
     vacuum_map_id                 INTEGER,
-    -- The preset that the outing ran. NULL: it ran none, or that preset was deleted.
+    -- The preset that the outing ran, which is one of the same vacuum. The engine checks that, because a key with the vacuum
+    -- would also clear the vacuum at a delete of the preset. NULL: it ran none, or that preset was deleted.
     vacuum_preset_id              INTEGER REFERENCES vacuum_preset (id) ON DELETE SET NULL,
     -- ---- what the outing was for
     -- The type. 'full': a clean of each place that the vacuum reaches, which Valetudo calls `none`. The others are
@@ -5200,7 +5201,7 @@ CREATE TABLE vacuum_standstill (
     -- Why the Beacon program chose the place of a pause. 'probe': no pause was in its cell yet. 'revisit': earlier pauses
     -- were in the cell, and the vacuum now has another heading. 'near_stairs': the cell near the stairs, each 14 days.
     -- 'survey': a cell of `vacuum_survey_spot`. Such a standstill never becomes a calibration point, so that the scores have
-    -- places that the calibration never saw. NULL: no pause.
+    -- places that the calibration never saw. NULL: no pause, or a pause whose reason the engine lost in a restart.
     place_choice_reason        TEXT CONSTRAINT vacuum_standstill_place_choice_reason_words CHECK (place_choice_reason IN ('survey', 'probe', 'revisit', 'near_stairs')),
     -- Why the standstill ended early, or measured nothing:
     --   'pause_skipped': a person ended this pause.
@@ -5473,28 +5474,41 @@ CREATE TABLE upgrade_note (
     PRIMARY KEY (store_file_name, note_number)
 ) STRICT, WITHOUT ROWID;
 
--- One key by which Home Assistant knows a thing of the pre-engine version, with the row that the thing has now. The bridge
--- gives each entity its new unique id by it. The entity keeps its entity id, so no automation that uses an entity changes.
---
--- An automation, a script or a dashboard can also hold such a key itself, because the events, the scans of NFC tags and one
--- attribute of the pre-engine version carried it. While a device has its row here, the bridge sends the old key and accepts
--- it. The screen shows each reference that it finds and what it becomes. When a person agrees, the client saves the new
--- references in Home Assistant, and the engine deletes the rows of that device in the same step. From then on, the bridge
--- sends the `id`. Part 7.10 of `docs/07_UPGRADE.md` gives the steps.
-CREATE TABLE upgrade_key (
+-- One unique id by which Home Assistant knows an entity of the pre-engine version, with the row that the entity shows now.
+-- The bridge gives each entity its new unique id by it. The entity keeps its entity id, so no automation that uses an entity
+-- changes. When the bridge is done with all of them, the engine deletes the rows. Part 7.10.2 of `docs/07_UPGRADE.md` gives
+-- the steps.
+CREATE TABLE upgrade_unique_id (
+    -- The unique id, as the pre-engine version wrote it.
+    pre_engine_unique_id TEXT PRIMARY KEY CONSTRAINT upgrade_unique_id_pre_engine_unique_id_limit CHECK (length(pre_engine_unique_id) >= 1),
     -- The table that holds the new row, by its name in this schema.
-    table_name     TEXT NOT NULL CONSTRAINT upgrade_key_table_name_form CHECK (table_name GLOB '[a-z]*' AND table_name NOT GLOB '*[^a-z0-9_]*'),
-    -- Where Home Assistant can hold the key. 'unique_id': in the unique id of an entity. 'event': in the data of an event,
-    -- and in the id of an NFC tag that the bridge creates from it. 'attribute': in an attribute of a tracker or a sensor.
-    key_type       TEXT NOT NULL CONSTRAINT upgrade_key_key_type_words CHECK (key_type IN ('unique_id', 'event', 'attribute')),
+    table_name           TEXT NOT NULL CONSTRAINT upgrade_unique_id_table_name_form CHECK (table_name GLOB '[a-z]*' AND table_name NOT GLOB '*[^a-z0-9_]*'),
+    -- The `id` of the new row. It is not a foreign key, because the row can be in one of several tables, and the bridge
+    -- needs it only in the minutes after the upgrade.
+    table_row_id         INTEGER NOT NULL,
+    created_ms           INTEGER NOT NULL,
+    created_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms           INTEGER NOT NULL,
+    updated_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+) STRICT, WITHOUT ROWID;
+
+-- One key of a device of the pre-engine version that an automation, a script or a dashboard can hold, because the events,
+-- the scans of NFC tags and one attribute carried it. While a device has its row here, the bridge sends the old key and
+-- accepts it. The screen shows each reference that it finds and what it becomes. When a person agrees, the client saves the
+-- new references in Home Assistant, and the engine deletes the rows of that device in the same step. From then on, the
+-- bridge sends the `id` of the device. Part 7.10.3 of `docs/07_UPGRADE.md` gives the steps.
+CREATE TABLE upgrade_device_key (
+    -- Where Home Assistant can hold the key. 'event': in the data of an event, and in the id of an NFC tag that the bridge
+    -- creates from it. 'attribute': in an attribute of a tracker or a sensor.
+    key_type       TEXT NOT NULL CONSTRAINT upgrade_device_key_key_type_words CHECK (key_type IN ('event', 'attribute')),
     -- The key, as the pre-engine version wrote it.
-    pre_engine_key TEXT NOT NULL CONSTRAINT upgrade_key_pre_engine_key_limit CHECK (length(pre_engine_key) >= 1),
-    -- The `id` of the new row. It is not a foreign key, because the row can be in one of several tables.
-    table_row_id   INTEGER NOT NULL,
+    pre_engine_key TEXT NOT NULL CONSTRAINT upgrade_device_key_pre_engine_key_limit CHECK (length(pre_engine_key) >= 1),
+    -- The device. A merge gives the key to the kept device.
+    device_id      INTEGER NOT NULL REFERENCES device (id) ON DELETE CASCADE,
     created_ms     INTEGER NOT NULL,
     created_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms     INTEGER NOT NULL,
     updated_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A key names one thing at one place.
-    PRIMARY KEY (table_name, key_type, pre_engine_key)
+    -- A key names one device at one kind of place.
+    PRIMARY KEY (key_type, pre_engine_key)
 ) STRICT, WITHOUT ROWID;

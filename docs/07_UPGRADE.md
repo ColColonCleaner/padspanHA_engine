@@ -75,7 +75,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 - When a value has the wrong form, such as an address without colons, the upgrade converts it. If that is not possible, it creates no row and lists the value.
 - A number outside its range becomes the nearest end of the range. A word that no list knows becomes `not known` or the default, and the report names it.
-- The upgrade omits a setting that no code reads.
+- The upgrade omits a setting that no code reads. [SETTINGS.md](./reference/SETTINGS.md) gives each old key and where its value goes. A duration becomes seconds, a length becomes meters, and a percentage becomes a fraction.
 - Some keys in the settings file only record that a step of an earlier upgrade ran. Such a key is not a setting. The engine reads it when a rule here needs it, and the database stores no such key.
 - **When a person measured a place and a program guessed a different one, the upgrade uses the person's.**
 
@@ -202,16 +202,16 @@ A unique id is not a reference: no automation can name an entity by it. Home Ass
 
 ### 7.10.2 The entities
 
-1. The engine creates the rows of `upgrade_key`. Each row holds an old key, the kind of place where Home Assistant can hold that key, and the new `id`.
+1. The engine creates the rows of `upgrade_unique_id`, each with an old unique id and the new `id`, and the rows of `upgrade_device_key`, each with an old key and its device.
 2. The bridge gives each entity of PadSpan its new unique id, and each device its new identifier. Both keep their ids in Home Assistant, their names and their history.
 3. The bridge updates the ids in its own stores.
-4. It tells the engine that it is done, and the engine deletes the rows with the type `unique_id`.
+4. It tells the engine that it is done, and the engine deletes the rows of `upgrade_unique_id`.
 
 A stop between two of these steps does no harm, because each step can run again.
 
 ### 7.10.3 The references to an old key
 
-**An old key works until somebody replaces it.** While a device has a row in `upgrade_key`, the bridge sends the old key in the events, the tag and the attribute, and an action accepts it. So each automation runs after the upgrade as before.
+**An old key works until somebody replaces it.** While a device has a row in `upgrade_device_key`, the bridge sends the old key in the events, the tag and the attribute, and an action accepts it. So each automation runs after the upgrade as before.
 
 1. **The screen looks for the old keys.** An administrator opens it, and the client asks Home Assistant for the content of each automation, each script and each dashboard, by the commands that Home Assistant's own editors use. An old key is long and has a form of its own, so the search compares the whole key.
 2. **The screen lists each reference,** with the automation, the position in it, and the text before and after the change. The new text has the `id` instead of the key, and nothing else changes.

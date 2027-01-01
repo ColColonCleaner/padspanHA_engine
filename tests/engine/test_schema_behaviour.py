@@ -24,7 +24,7 @@ HOUSE = """
     INSERT INTO entity (id, home_assistant_entity_id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m)
         VALUES (1, 'light.strip', NULL, NULL, NULL, NULL), (2, 'light.desk', NULL, NULL, NULL, NULL), (3, 'binary_sensor.door', NULL, NULL, NULL, NULL),
             (4, 'sensor.shelf', 1, 1, 1, 2.0), (5, 'sensor.desk', 1, 2, 2, 0.8), (6, 'person.made_up', NULL, NULL, NULL, NULL);
-    INSERT INTO furniture_piece (id, placed_floor_id, creation_method, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 'editor', 1, 1, 0), (2, 1, 'editor', 5, 5, 0);
+    INSERT INTO furniture_piece (id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 1, 1, 0), (2, 1, 5, 5, 0);
     INSERT INTO entity_light_strip (entity_id, floor_id, shine_direction) VALUES (1, 1, 'down');
     INSERT INTO entity_light_strip (entity_id, floor_id, shine_direction, furniture_piece_id) VALUES (2, 1, 'down', 1);
     INSERT INTO entity_light_strip_point (entity_id, line_position, x_m, y_m, z_m) VALUES (1, 0, 0, 0, 1), (1, 1, 1, 0, 1), (2, 0, 0, 0, 1), (2, 1, 1, 0, 1);
@@ -329,7 +329,7 @@ def test_the_delete_of_a_person_keeps_the_devices_with_no_person(identified) -> 
     db.executescript("""
         INSERT INTO person (id, entity_id) VALUES (1, 6);
         UPDATE device SET person_id = 1;
-        INSERT INTO person_figure VALUES (1, 'editor', 'simple', 1.75, 'medium', 'short', 0, 0, 0, 'hoodie', 'shorts',
+        INSERT INTO person_figure VALUES (1, 'simple', 1.75, 'medium', 'short', 0, 0, 0, 'hoodie', 'shorts',
             '#3a2a1a', '#c8956d', '#5b3a26', '#224466', '#333333', '#2b2b2f', 1, 1, 1, 1);
         DELETE FROM person;""")
     assert db.execute("SELECT DISTINCT person_id FROM device").fetchall() == [(None,)]
@@ -525,6 +525,21 @@ def test_a_room_can_have_no_floor_until_a_person_draws_it(db) -> None:
     db.execute("INSERT INTO room (id, name, home_assistant_area_id) VALUES (3, 'Garage', 'garage')")
     assert refused(db, "UPDATE room SET outline_creation_method = 'drawn' WHERE id = 3") == "CHECK constraint failed: room_outline_needs_floor"
     db.execute("UPDATE room SET floor_id = 1, outline_creation_method = 'drawn' WHERE id = 3")
+
+
+def test_a_wled_light_stays_until_it_has_its_own_sync_settings_again(db) -> None:
+    db.executescript("""
+        INSERT INTO light_wled (id, mac_address, wled_sync_controls) VALUES (1, '5A:5A:5A:00:00:21', 0);
+        INSERT INTO light_wled_original_sync (light_wled_id, sync_settings) VALUES (1, '{}');""")
+    assert refused(db, "DELETE FROM light_wled") == "FOREIGN KEY constraint failed"
+    db.executescript("DELETE FROM light_wled_original_sync; DELETE FROM light_wled;")
+
+
+def test_the_old_key_of_a_device_goes_with_the_device(db) -> None:
+    db.executescript("INSERT INTO device (id) VALUES (9); INSERT INTO upgrade_device_key (key_type, pre_engine_key, device_id) VALUES ('event', 'made_up_key', 9);")
+    assert refused(db, "INSERT INTO upgrade_device_key (key_type, pre_engine_key, device_id) VALUES ('attribute', 'made_up_key', 99)") == "FOREIGN KEY constraint failed"
+    db.execute("DELETE FROM device WHERE id = 9")
+    assert row(db, "SELECT count(*) FROM upgrade_device_key") == (0,)
 
 
 def test_the_house_has_one_standard_curve_and_a_group_needs_a_curve(db) -> None:

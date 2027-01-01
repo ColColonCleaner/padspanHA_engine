@@ -375,7 +375,7 @@ A person can lend a tag to a guest for a stay.
 - **While the stay runs, the tag's own notification rule is off,** and the stay sends its own notifications.
 - **People forget to end a stay.** So it ends by itself when nobody heard the tag for a week.
 - **The stay keeps its own record of the time in each room.** The engine writes this record during the stay, in addition to the history. The summary of the stay is a query of these rows: the first arrival, the last departure, each absence, and the time in each room. So the summary stays right when the engine deletes old history, and when a person deletes the tag.
-- The name of a guest is never in a usage report or in PadSpan's own backup. While `Enhanced security` is on, only an administrator sees the name on a map.
+- The name of a guest is never in a usage report or in PadSpan's own backup. While `Enhanced security` is on, only an administrator sees the name in the viewer.
 - **A beacon does not warn the person who carries it,** and in many countries it is illegal to track a person without their consent. So the screen asks the person to tell their guest.
 - An AirTag cannot be a guest tag. The guest's phone warns about it, and it plays a sound when it is away from its owner.
 

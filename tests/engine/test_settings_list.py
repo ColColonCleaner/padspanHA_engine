@@ -30,7 +30,7 @@ def test_each_default_fits_the_value() -> None:
         words = re.findall(r"'([^']+)'", value)
         if default == "none":
             continue
-        if value == "mark":
+        if value.startswith("mark"):
             assert default in ("0", "1"), key
         elif words:
             assert default.strip("'") in words, key

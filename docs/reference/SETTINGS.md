@@ -2,7 +2,7 @@
 
 This is the list of the keys of the table `setting` ([4.4.7 Settings](../04_DATABASE.md#4.4.7%20Settings)). A key has a row only when somebody set a value. Without a row, the default counts.
 
-- **Value:** `mark` is 0 or 1. A range gives the smallest and the largest number with the unit, and both ends are possible. Words in quotation marks are the only possible texts.
+- **Value:** `mark` is 0 or 1. The units follow the head of the script: seconds for a duration, days for how long the engine keeps rows, meters for a length. A range gives the smallest and the largest number with the unit, and both ends are possible. Words in quotation marks are the only possible texts.
 - **Default:** `none` means that the function has no value until a person gives one.
 - **Function:** the number in [FUNCTIONS.md](./FUNCTIONS.md).
 - **Old key:** the key in the settings file of the pre-engine version, for the upgrade. `none` means that the pre-engine version had the value in another place or not at all.
@@ -25,8 +25,8 @@ This is the list of the keys of the table `setting` ([4.4.7 Settings](../04_DATA
 
 | Key | Value | Default | Function | Old key |
 |---|---|---|---|---|
-| `device_away_after_min` | 1 to 1440, min | 5 | FN041 | `away_timeout_m` |
-| `device_not_carried_away_after_h` | 0.5 to 48, h | none | FN042 | `thing_away_timeout_h` |
+| `device_away_after_s` | 60 to 86400, s | 300 | FN041 | `away_timeout_m` |
+| `device_not_carried_away_after_s` | 1800 to 172800, s | none | FN042 | `thing_away_timeout_h` |
 | `device_room_shown_through_gap_s` | 0 to 600, s | 0 | FN285 | `hold_last_room_s` |
 | `device_address_rotation_enabled` | mark | 0 | FN037 | `mac_rotation_bridging` |
 | `device_apple_type_enabled` | mark | 0 | FN298 | `apple_auto_classify` |
@@ -81,7 +81,7 @@ This is the list of the keys of the table `setting` ([4.4.7 Settings](../04_DATA
 | Key | Value | Default | Function | Old key |
 |---|---|---|---|---|
 | `guest_tags_enabled` | mark | 0 | FN044 | `guest_tags_enabled` |
-| `guest_stay_retention_days` | 0, 7, 30 or 90, days | 30 | FN047 | `guest_retention_days` |
+| `guest_stay_retention_days` | 0, 7, 30 or 90, days. 0: the engine deletes a stay when it ends | 30 | FN047 | `guest_retention_days` |
 | `occupancy_sensors_enabled` | mark | 1 | FN125 | `occupancy_hybrid_enabled` |
 | `occupancy_same_person_rssi_difference_db` | 2 to 30, dB | 8 | FN125 | `occupancy_cluster_threshold` |
 | `history_rssi_report_retention_days` | 1 or more, days | 7 | FN292 | none |
@@ -136,16 +136,16 @@ This is the list of the keys of the table `setting` ([4.4.7 Settings](../04_DATA
 |---|---|---|---|---|
 | `light_room_rules_enabled` | mark | 0 | FN175 | `lights_follow_enabled` |
 | `energy_enabled` | mark | 0 | FN152 | `energy_enabled` |
-| `energy_room_empty_after_min` | 1 to 240, min | 15 | FN152 | `energy_empty_after_min` |
+| `energy_room_empty_after_s` | 60 to 14400, s | 900 | FN152 | `energy_empty_after_min` |
 | `energy_shows_who_was_home` | mark | 0 | FN152 | `energy_spikes_enabled` |
 | `vacation_switched_fraction` | 0.05 to 1 | 1 | FN225 | `vacation_mode_intensity` |
 | `vacation_routine` | 'last_week' or 'month_average' | 'last_week' | FN225 | `vacation_mode_source` |
 | `vacation_only_after_sunset` | mark | 0 | FN225 | `vacation_mode_dark_only` |
-| `vacation_sunset_offset_min` | -60 to 120, min | 0 | FN225 | `vacation_mode_dark_offset_min` |
+| `vacation_sunset_offset_s` | -3600 to 7200, s | 0 | FN225 | `vacation_mode_dark_offset_min` |
 | `vacation_end_ms` | time, ms | none | FN225 | `vacation_mode_end_at` |
 | `vacation_pauses_while_home` | mark | 0 | FN225 | `vacation_mode_pause_home` |
 | `vacation_bedtime_minute_of_day` | 0 to 1439, min | none | FN225 | `vacation_mode_bedtime` |
-| `vacation_light_longest_time_min` | 15 to 720, min | none | FN225 | `vacation_mode_max_on_min` |
+| `vacation_light_longest_time_s` | 900 to 43200, s | none | FN225 | `vacation_mode_max_on_min` |
 | `vacation_light_highest_count` | 1 to 50 | none | FN225 | `vacation_mode_max_lights` |
 
 ## The Atlas and the viewer
@@ -209,36 +209,28 @@ This is the list of the keys of the table `setting` ([4.4.7 Settings](../04_DATA
 | `main_list_monitor` | mark | 0 | FN155 | `advanced_extra_tabs` |
 | `main_list_qa` | mark | 0 | FN155 | `advanced_extra_tabs` |
 | `main_list_sandbox` | mark | 0 | FN155 | `advanced_extra_tabs` |
+| `panel_open_pages_listed` | mark. 1: an automation can also load an open page again, or show a message on it | 0 | FN200 | `screens_remote_enabled` |
 | `update_check_enabled` | mark | 1 | FN052 | `update_check_enabled` |
 | `release_notes_seen_version` | text | none | FN053 | `whatsnew_seen_version` |
 | `tips_enabled` | mark | 1 | FN279 | `tips_enabled` |
-| `accuracy_tips_dismissed` | mark | 0 | FN279 | none |
+| `accuracy_tips_dismissed` | mark. 1: a person dismissed all tips about the accuracy, also those of later versions | 0 | FN279 | `accuracy_tips_hidden`, with the word 'all' |
 
 ## The wall screens
 
 | Key | Value | Default | Function | Old key |
 |---|---|---|---|---|
-| `wall_screen_size_in` | 10 to 120, inches. No row: the size comes from the screen | none | FN267 | `wall_screen_in` |
+| `wall_screen_diagonal_m` | 0.254 to 3.048, m. No row: the size comes from the screen | none | FN267 | `wall_screen_in` |
 | `wall_distance_m` | 0.3 to 10, m | 2.5 | FN267 | `wall_distance_m` |
-| `wall_text_size_arcmin` | 14 to 36, arcminutes | 20 | FN267 | `wall_text_arcmin` |
+| `wall_text_size_degrees` | 0.23 to 0.6, degrees of the view of a person at that distance | 0.33 | FN267 | `wall_text_arcmin` |
 | `wall_night_dim_fraction` | 0 to 0.7 | 0 | FN269 | `wall_night_dim` |
 | `wall_picture_moves` | mark | 0 | FN269 | `wall_pixel_shift` |
-| `wall_floor_shown_s` | 10 to 600, s. No row: the floor stays | none | FN270 | `wall_floor_cycle_s` |
+| `wall_floor_shown_s` | 15 to 300, s. No row: the floor stays | none | FN270 | `wall_floor_cycle_s` |
 | `wall_fully_kiosk_enabled` | mark | 0 | FN271 | `wall_fully` |
-| `wall_remote_reload_enabled` | mark | 0 | FN200 | `screens_remote_enabled` |
 
-## The setup
+## The purpose of the house
 
 | Key | Value | Default | Function | Old key |
 |---|---|---|---|---|
-| `setup_open_step` | 'floorplan', 'scale', 'rooms', 'floor_heights', 'scanners', 'phone' or 'calibration' | none | FN050 | `setup_progress` |
-| `setup_floorplan_skipped` | mark | 0 | FN050 | `setup_progress` |
-| `setup_scale_skipped` | mark | 0 | FN050 | `setup_progress` |
-| `setup_rooms_skipped` | mark | 0 | FN050 | `setup_progress` |
-| `setup_floor_heights_skipped` | mark | 0 | FN050 | `setup_progress` |
-| `setup_scanners_skipped` | mark | 0 | FN050 | `setup_progress` |
-| `setup_phone_skipped` | mark | 0 | FN050 | `setup_progress` |
-| `setup_calibration_skipped` | mark | 0 | FN050 | `setup_progress` |
 | `purpose_whole_house` | 1 to 4, the position in the order of the answers | none | FN310 | `purpose` |
 | `purpose_presence` | 1 to 4, as above | none | FN310 | `purpose` |
 | `purpose_floorplan` | 1 to 4, as above | none | FN310 | `purpose` |
@@ -275,14 +267,17 @@ The settings file of the pre-engine version also has these keys. Each one goes t
 | `light_theme`, `day_theme` | The words 'light' and 'day' of `panel_theme` |
 | `hidden_map_ids` | `floorplan`, the mark for a hidden floorplan |
 | `ai_map_wizard` | `client_notice`, as the offer of the helper. The sessions say the rest |
-| `tips_state`, `trial_nudge_done`, `tester_nudge_done`, `lifetime_card_done`, `addon_sale_card_done`, `boxing_day_card_done`, `house3d_free_card_done`, `c4local_offer_done`, `trial_end_week_done`, `trial_end_day_done`, `trial_end_no_thanks`, `beacon_auto_told`, `accuracy_tips_hidden`, `purpose_ask` | `client_notice` |
+| `tips_state`, `trial_nudge_done`, `tester_nudge_done`, `lifetime_card_done`, `addon_sale_card_done`, `boxing_day_card_done`, `house3d_free_card_done`, `c4local_offer_done`, `trial_end_week_done`, `trial_end_day_done`, `trial_end_no_thanks`, `beacon_auto_told`, `purpose_ask` | `client_notice` |
+| `accuracy_tips_hidden`, without the word 'all' | `client_notice`, one row for each tip |
 | `telemetry_enabled`, `telemetry_asked`, `telemetry_heard`, `telemetry_heard_ask`, `telemetry_install_id`, `telemetry_last_day`, `report_locked_key`, `first_seen_ts`, `calibration_points_seen`, `maps_seen`, `addon_report_seen`, `onboarding`, `tester_signup`, `pro_invite`, `server_offers`, `server_checked_at`, `forensics_license_key`, `forensics_license_expires`, `license_is_trial`, `license_home_token`, `license_home_label`, `license_home_status`, `license_homes_used`, `license_homes_padspan`, `license_homes_warning`, `license_install_id` | The bridge, for the report on use and the license |
 | `panels_admin_only`, `enhanced_security` | The bridge, for the rights |
 | `flood_latches`, `zigbee_twins_told`, `yesterday_home_sent_day`, `power_teams_colour`, `power_teams_slept`, `power_teams_woke` | The bridge, for its unfinished work |
 | `vacation_mode_enabled`, `vacation_mode_enabled_at`, `vacation_mode_last_off`, `vacation_mode_pattern`, `vacation_mode_pattern_built_at`, `vacation_mode_pattern_until`, `vacation_mode_pattern_prev`, `vacation_mode_pattern_attempt`, `vacation_mode_pattern_for`, `vacation_mode_pattern_source`, `vacation_mode_pattern_prev_source`, `vacation_mode_pattern_end`, `vacation_mode_trip_source`, `vacation_mode_periods`, `vacation_mode_tracked_since` | The bridge, for the vacation mode |
 | `emergency_entities` | The report of the upgrade. No screen sets this list, and the test of the emergency lights finds them by their name (FN227) |
+| `atlas_weather_rain_wet_since` | The bridge, which gets it again from the sensor |
+| `server_tips_rank` | Omitted. The next update check, within a day, gives the order of the tips again |
 | `data_mode` | Omitted. Each browser says whether it shows the sample house (FN049) |
 | `optimize_for_scale` | Omitted. The streams do what it did |
-| `phone_wizard_enabled`, `iphone_irk_guide`, `onboarding_completed` | Omitted. The new setup needs none of them |
-| `roomplan_import_enabled`, `lights_showcase_seen`, `room_audio_matched`, `room_audio_speakers`, `launch_card_done`, `atlas_3d_showcase`, `beacon_auto_by`, `health_reminder_enabled`, `occupancy_multiplier`, `occupancy_dwell_min`, `server_tips_rank`, `atlas_weather_rain_wet_since`, `traceback_house_focus`, `maps_iso_floor_gap`, `maps_iso_horiz_gap`, `maps_iso_focus` | Omitted. No function needs a stored value for them |
+| `phone_wizard_enabled`, `iphone_irk_guide`, `onboarding_completed`, `setup_progress` | Omitted. The home's own data says which steps of the setup are complete |
+| `roomplan_import_enabled`, `lights_showcase_seen`, `room_audio_matched`, `room_audio_speakers`, `launch_card_done`, `atlas_3d_showcase`, `beacon_auto_by`, `health_reminder_enabled`, `occupancy_multiplier`, `occupancy_dwell_min`, `traceback_house_focus`, `maps_iso_floor_gap`, `maps_iso_horiz_gap`, `maps_iso_focus` | Omitted. No function needs a stored value for them |
 | `room_walk_default_v1_applied`, `room_speed_v1_applied`, `atlas_default_v1_applied`, `vendor_lookup_enabled` | Omitted. They only record a step of an earlier upgrade |

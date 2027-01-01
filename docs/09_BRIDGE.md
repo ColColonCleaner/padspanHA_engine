@@ -296,6 +296,7 @@ What a person set up is in the database of the engine ([4.4.3 Home Assistant's e
 | Who may do what: `Enhanced security` and `Administrators only` | The bridge checks each command, even while the engine starts | Yes |
 | Each active alarm: its sensor, its kind, its start, and which of its messages went out | No alarm gets lost, and no message is sent twice | No |
 | Each announcement that waits, and how the last one of each sender ended | A message can wait for hours | No, because it holds the words of a person |
+| Since when the rain sensor is wet | A sensor that stays wet for hours does not count as rain, also after a restart | No |
 | The last day of the morning message | No day gets the morning message twice | No |
 | A test of the emergency lights that runs, with the lights that were on before | Its end leaves these lights on | No |
 | The brightness and the color that a light group and its members have now, with the last wake-up and the last bedtime | A restart never repeats a wake-up | No |

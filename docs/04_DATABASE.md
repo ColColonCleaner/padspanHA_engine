@@ -32,11 +32,12 @@ Each word names one thing. **When Home Assistant's documentation names a thing, 
 | **AI Task** | The entity that reads an image for PadSpan | [AI Task](https://www.home-assistant.io/integrations/ai_task/) |
 | **light group**, **scene**, **automation**, **notification**, **person**, **area** | As in Home Assistant | [Glossary](https://www.home-assistant.io/docs/glossary/) |
 
-Two words look like a word of Home Assistant and name another thing:
+Three words look like a word of Home Assistant and name another thing:
 
 | Word | Home Assistant's word | Why it differs |
 |---|---|---|
-| **room** | area | A room is a volume with an outline, a bottom and a top. An area is a group of devices and has no outline. A room can represent an area, and a room can also have no area |
+| **device** | device | A device here is a thing that sends Bluetooth signals or that Home Assistant tracks. Home Assistant's own device is an entry in its registry, and a column that holds the id of one is `home_assistant_device_id` |
+| **room** | area | A room is a part of the house with an outline, a bottom and a top. An area is a group of devices and has no outline. A room can represent an area, and a room can also have no area |
 | **tag** | none | A device that moves with a person, a guest or a vacuum. Home Assistant's `tag` is an NFC tag. These documents always write `NFC tag` for that one |
 
 The other words:
@@ -51,7 +52,6 @@ The other words:
 | **layer** | A group of things that the viewer can show or hide, such as the furniture or the floorplans |
 | **marker** | A flat sign that the viewer or a floorplan's image shows at the place of a thing |
 | **width, depth and height** | The size of a thing: its two sides seen from above, and how high it is |
-| **volume** | A floor, a room, a subzone or a building element: its outline or its line, with a bottom and a top |
 | **outline** | The closed line around a room or a subzone, as seen from above. A **corner** is a point of it. An outline with exactly two corners is a circle: its center, and a point on it |
 | **wall** | One straight side of a room, from one corner to the next one |
 | **building element** | A built wall, a door, a window, a doorway or an open edge. It is an upright surface with a place in the house. The term comes from the built element in [IFC](https://standards.buildingsmart.org/IFC/DEV/IFC4_3/HTML/lexical/IfcBuiltElement.html), the standard of the building industry |
@@ -70,7 +70,7 @@ The other words:
 | **known** | Describes a device that the engine keeps, because a person or a rule did something with it |
 | **author** | Who or what creates or updates a row: a user at a screen, an AI, Home Assistant, the engine or the upgrade |
 | **alarm** | A state that needs a person now, such as smoke, or a tag that fell off a vacuum |
-| **notification** | A message to a person about the move of a device. A **notification rule** says when the engine sends it |
+| **notification rule** | What says when the engine sends a person a notification about the move of a device |
 | **notice** | A text on a screen that a person can dismiss |
 | **tip** | A notice about a feature of PadSpan or about its accuracy. The client has the list of all tips |
 | **span** | A period with a start and an end |
@@ -125,6 +125,7 @@ The other words:
 | **place** | Gives a thing its place in the house |
 | **move** | Gives a thing another place |
 | **line up** | Gives a floorplan or a vacuum's map its placement |
+| **save** | Keeps what a person changed on a screen. The engine then creates, updates or deletes the rows |
 | **install** | Puts a version of PadSpan into Home Assistant. No text calls a new version an update, because an update changes a row |
 | **upgrade** | Moves a home and its data to a later version. The upgrade from the pre-engine version creates the rows of this database from the files of that version |
 
@@ -156,7 +157,7 @@ These rules hold for the places in the house:
 - **A share of a whole is a fraction from 0 to 1,** such as the confidence in a room or a brightness. No column holds a percentage.
 - **The engine does not round.** It stores and computes each value in full precision, and only a screen rounds. A computation uses a whole number only where its method needs one, such as the column of a cell in a grid. SQLite stores a number with a fraction in 8 bytes, so a rounded number would need the same space ([Datatypes in SQLite](https://www.sqlite.org/datatype3.html)).
 - **A floorplan that nobody measured has a provisional placement.** When a thing is only on such a floorplan, no solve uses it, and the engine creates no calibration point there. When a person deletes such a floorplan, the engine deletes these places too. When a person deletes a measured floorplan, each thing keeps its place.
-- **A volume has a bottom and a top.** When a subzone or a building element has none of its own, it gets them from its room, and outside of a room from its floor. When a room has none of its own, it gets them from its floor. So sunken rooms, galleries and half-high walls are possible. One engine function gives these heights to every reader.
+- **A floor, a room, a subzone and a building element have a bottom and a top.** When a subzone or a building element has none of its own, it gets them from its room, and outside of a room from its floor. When a room has none of its own, it gets them from its floor. So sunken rooms, galleries and half-high walls are possible. One engine function gives these heights to every reader.
 - **No column holds a height above a floor.** A person types and reads such a height, and the engine computes the z from it. When the bottom of a floor changes, the engine moves each thing on that floor by the same difference.
 - **When nobody gave a height, the row says so.** The engine uses the usual height for that type of thing and sets a mark that ends in `_is_provisional`. So each reader gets a complete place, and a screen can ask for the real height. A size is different: a light or a tag can have a form with no size. The column is then NULL, and the client draws the usual size of that type.
 - **The floor of a thing is a fact of its own.** The z cannot give it. For example, a lamp under a gallery hangs higher than the surface of the gallery, but it belongs to the hall.
@@ -327,12 +328,12 @@ A tag on a vacuum is a device like any other. The vacuum knows its place on its 
 
 ### 4.4.7 Settings
 
-`setting` holds each choice that has one value for the whole house, such as how long the engine keeps the history, and how far a person went in a guide. The settings are a part of the configuration. The other parts, such as the rooms, the lights and the rules, have their own tables. A value that the engine computes and must keep is in a table of its part, such as `calibration_radio_model`.
+`setting` holds each choice that has one value for the whole house, such as how long the engine keeps the history. The settings are a part of the configuration. The other parts, such as the rooms, the lights and the rules, have their own tables. A value that the engine computes and must keep is in a table of its part, such as `calibration_radio_model`.
 
 The engine's code has the list of all settings, with the type, the range and the default of each one. [SETTINGS.md](./reference/SETTINGS.md) shows that list, with the function of each setting and its key in the pre-engine version. It checks each value when it creates, updates or reads it. A setting is a row and not a column for two reasons. First, versions often add and remove settings. Second, a wrong setting has a safe value, which is its default. No other fact in the database has that.
 
 - A list whose items have several facts has its own table, such as `presence_automation`. A choice for a thing is a column of that thing, such as `device.tracking_choice`.
-- A list whose items have only one fact is a group of settings, such as the skipped steps of the setup.
+- A list whose items have only one fact is a group of settings, such as the lines of the morning message.
 - A notice about the whole house has several facts, such as when a screen last showed it and until when a person put it off. So these notices, and the tips among them, have the table `client_notice`.
 - No setting holds the id of an entity, because a new entity id would break the setting, and nothing would report it. A row of `entity_house_job` references the entity instead.
 
@@ -373,7 +374,7 @@ The history can contain the e-mail address of a notification rule. So a support 
 
 A merge is one transaction, and a person chooses which of the two things stays. The kept thing gets everything that applies from now on. The records of the past stay with the other thing, and the engine keeps its row. So an undo of the merge separates the two again and loses nothing.
 
-- **Two devices:** the kept device gets the identifiers, the calibration points, the presence automations and the marks. It keeps its own name when it has one. The row of the other device stays as a merged device. Its column `merged_into` references the kept device, and the row holds nothing else that a person set. No screen lists it. The engine refuses to merge a device with a guest into another one, because a stay cannot be undone. The person then keeps that device, or ends the stay first. The engine also refuses to merge the tags of two vacuums.
+- **Two devices:** the kept device gets the identifiers, the calibration points, the presence automations, the old keys that an automation can hold, and the marks. It keeps its own name when it has one. The row of the other device stays as a merged device. Its column `merged_into` references the kept device, and the row holds nothing else that a person set. No screen lists it. The engine refuses to merge a device with a guest into another one, because a stay cannot be undone. The person then keeps that device, or ends the stay first. The engine also refuses to merge the tags of two vacuums.
   - **The history, the captures and the ended stays** still reference the merged device, because they were measured with it. A reader of a device's history reads the rows of both. When both have a row for the same time, the row of the kept device counts. So no device is in two rooms at the same time.
   - **A device can have only one place, one form and one notification rule.** The kept device gets those of the other one only when it has none. The rooms of a notification rule move only together with the rule, because a rule without rooms watches every room.
   - **An Identity Resolving Key** goes to the kept device. The history does not record keys, so an undo leaves the key there. The screen says so before the merge.
@@ -412,7 +413,8 @@ The database enforces the rules. It refuses a delete that would lose something, 
 
 | The delete | What the engine's code does first | What the foreign keys also delete |
 |---|---|---|
-| A device | It clears the device in its addresses, and keeps the addresses with their signal. It deletes the devices that were merged into it, the notification rule, the Identity Resolving Keys, the presence automations, its form in the viewer, its line in the list that the camera follows, the choice of a user on the Locate screen, the history and the automatic calibration points | The other identifiers, the guesses and the refusals |
+| A WLED light | The bridge first gives the light its original sync settings again. The engine then deletes those settings and the saved states | Nothing |
+| A device | It clears the device in its addresses, and keeps the addresses with their signal. It deletes the devices that were merged into it, the notification rule, the Identity Resolving Keys, the presence automations, its form in the viewer, its line in the list that the camera follows, the choice of a user on the Locate screen, the history, the old keys from the pre-engine version and the automatic calibration points | The other identifiers, the guesses and the refusals |
 | A device that nobody identified | It clears the addresses and deletes the history. Its code names no table with a person's work | The same |
 | A measured floorplan | Nothing. Each thing on it keeps its place | The known lengths, the content of its file, and what an AI read. The engine keeps the image as long as an undo can need it |
 | A floorplan that nobody measured | It deletes each outline and each place that is only on this floorplan, because nobody measured them | The same |
@@ -451,7 +453,7 @@ A column holds a JSON text only when three things are true: another program defi
 
 **A word of PadSpan's own code has one form.** An act, a theme or a reason of a failure is lower case English with underscores. When a later version adds words to such a list, the `CHECK` holds only the form, and no number of characters.
 
-**An id, a path or a word from another system has no maximum length.** Nothing says how long it can be, and a shortened id would be a different id. So the engine never shortens one. The name of a floor and of a room comes from Home Assistant, and an automation compares it, so it has no maximum length either. A name that another program sent and that only a person reads has a maximum length, because a sender could send too much. A text that a person types has the maximum length of its field.
+**A text has a maximum length only when a standard or another system gives one.** Examples are 254 characters for an e-mail address, 255 for the id of an entity, and 248 for a Bluetooth name. No fact gives a limit for any other text, such as a name that a person types. The engine never shortens a text, because a shortened id would be a different id.
 
 ## 4.7 How much the engine writes
 
