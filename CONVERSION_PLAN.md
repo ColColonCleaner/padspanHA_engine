@@ -181,7 +181,7 @@ In this order, because each step stands on the one before it:
 1. The live state with its events, its timers and its change sets.
 2. The feed: the batches, the lists of the scanners, ESPresense and Tasmota.
 3. The identity of a device: proofs, guesses, and the merge and the split.
-4. The house: floors, rooms, building elements, subzones, and floorplans with their scale.
+4. The house: floors, rooms, floor components, subzones, and floorplans with their scale.
 5. The solver: signal strengths, room, floor, place, the vote and the reason.
 6. The calibration, the models, their test on unseen places, and the learning.
 7. The presence: home and away, guests, lost things, and the count of people.

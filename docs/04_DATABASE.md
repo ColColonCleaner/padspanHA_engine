@@ -55,7 +55,7 @@ The other words:
 | **width, depth and height** | The size of a thing: its two sides seen from above, and how high it is |
 | **outline** | The closed line around a room or a subzone, as seen from above. A **corner** is a point of it. A round outline has two rows: its center, and a point on the circle |
 | **wall** | One straight side of a room, from one corner to the next one |
-| **building element** | A built wall, a door, a window, a doorway or an open edge. It is an upright surface with a place in the house. The term comes from the built element in [IFC](https://standards.buildingsmart.org/IFC/DEV/IFC4_3/HTML/lexical/IfcBuiltElement.html), the standard of the building industry |
+| **floor component** | A built wall, a door, a window, a doorway or an open edge. It is an upright surface with a place in the house. |
 | **entity** | A Home Assistant entity |
 | **report** | One item of a feed: what one scanner heard of one address at one time |
 | **signal strength at 1m** | How strongly a scanner hears one sender at a distance of 1m. The name of such a column contains `rssi` and `1m` |
@@ -162,7 +162,7 @@ These rules hold for the places in the house:
 - **A share of a whole is a fraction from 0 to 1,** such as the confidence in a room or a brightness. No column holds a percentage.
 - **The engine does not round.** It stores and computes each value in full precision, and only a screen rounds. A computation uses a whole number only where its method needs one, such as the column of a cell in a grid. SQLite stores a number with a fraction in 8 bytes, so a rounded number would need the same space ([Datatypes in SQLite](https://www.sqlite.org/datatype3.html)).
 - **A floorplan that nobody measured has a provisional placement.** When only such floorplans show a thing, its x and its y are a guess. The same holds for a thing that no floorplan shows, when its floor has only such floorplans. On a floor with no floorplan, each place counts. No solve uses it, and the engine creates no calibration point there. This is not the same as a mark such as `z_is_provisional` at a thing, which says only that one number is the usual one. When a person deletes such a floorplan, the engine deletes these places too. When a person deletes a measured floorplan, each thing keeps its place.
-- **A floor, a room, a subzone and a building element have a bottom and a top.** When a subzone or a building element has none of its own, it gets them from its room, and outside of a room from its floor. When a room has none of its own, it gets them from its floor. So sunken rooms, galleries and half-high walls are possible. One engine function gives these heights to every reader.
+- **A floor, a room, a subzone and a floor component have a bottom and a top.** When a subzone or a floor component has none of its own, it gets them from its room, and outside of a room from its floor. When a room has none of its own, it gets them from its floor. So sunken rooms, galleries and half-high walls are possible. One engine function gives these heights to every reader.
 - **No column holds a height above a floor.** A person types and reads such a height, and the engine computes the z from it. When the bottom of a floor changes, the engine moves each thing on that floor by the same difference.
 - **When nobody gave a height, the row says so.** The engine uses the usual height for that type of thing and sets a mark that ends in `_is_provisional`. So each reader gets a complete place, and a screen can ask for the real height. A size is different: a light or a tag can have a form with no size. The column is then NULL, and the client draws the usual size of that type.
 - **The floor of a thing is a fact of its own.** The z cannot give it. For example, a lamp under a gallery hangs higher than the surface of the gallery, but it belongs to the hall.
@@ -173,7 +173,7 @@ These rules hold for the places in the house:
 
 ![1000](./images/database.png)
 
-The picture shows version 52 of the script. The tables in the file of a capture are not in it. [The same picture as an SVG](./images/database.svg) is sharp at any size. Each box is a table, and each line of text in it is a column. An arrow goes from a foreign key to the key that it references. For a column with a fixed list of values, the box shows the values. Below its columns, a box shows the indexes and the checks of the whole table. The four columns that say who created and updated a row, and when, share one line of text, and the picture draws no arrows for them.
+The picture shows version 52 of the script. Since then, the tables `floor_component` and `relay` have new names, and the WLED lights are members of the light groups. The tables in the file of a capture are not in it. [The same picture as an SVG](./images/database.svg) is sharp at any size. Each box is a table, and each line of text in it is a column. An arrow goes from a foreign key to the key that it references. For a column with a fixed list of values, the box shows the values. Below its columns, a box shows the indexes and the checks of the whole table. The four columns that say who created and updated a row, and when, share one line of text, and the picture draws no arrows for them.
 
 ### 4.4.1 The house
 
@@ -182,16 +182,16 @@ The picture shows version 52 of the script. The tables in the file of a capture 
 | Who or what created and updated a row | `author` |
 | The history of each change by a person or an AI, for each undo ([4.5.2](#4.5.2%20The%20history%20of%20the%20configuration)) | `configuration_act`, `configuration_change`, `configuration_change_value` |
 | Floors, rooms and the corners of their outlines | `floor`, `room`, `room_corner` |
+| The floor components: built walls, doors, windows, doorways and open edges | `floor_component`, `floor_component_point`. `floor_component_entity` holds the contact sensor, the opener and the lock of a door or a window. `floor_component_door` holds what only a door has |
+| The objects: each thing that stands, hangs or lies in the house, with its place and its form. Stairs have a row of their own for what only they have | `house_object` with `house_object_color`, `house_object_stairs` |
+| A strip or another line of lights, and its points | `house_object_strip`, `house_object_strip_point` |
+| Imported furniture libraries | `furniture_model_library`, `furniture_model` |
 | Floorplans. `floorplan_vacuum_map` says which map of a vacuum a floorplan shows, and which part of it | `floorplan`, `floorplan_image`, `floorplan_known_length`, `floorplan_vacuum_map` |
 | The file of a room scan or of a drawing: the ends of its walls, and what the import omitted | `floorplan_file`, `floorplan_file_wall_end`, `floorplan_file_omitted_part` |
 | What an AI read and asked | `floorplan_ai_session`, `floorplan_ai_read`, and `floorplan_ai_question` with `floorplan_ai_question_point` |
 | What a file or an AI proposes for the house | `floorplan_suggestion` with `floorplan_suggestion_point`. `floorplan_suggestion_placement` holds what only a proposed placement has |
-| Built walls, doors, windows, doorways and open edges | `building_element`, `building_element_point`. `building_element_entity` holds the contact sensor, the opener and the lock of a door or a window. `building_element_door` holds what only a door has |
 | Subzones | `subzone`, `subzone_corner` |
 | Scanners | `scanner` |
-| The objects: each thing that stands, hangs or lies in the house, with its place and its form. Stairs have a row of their own for what only they have | `house_object` with `house_object_color`, `house_object_stairs` |
-| A strip or another line of lights, and its points | `house_object_strip`, `house_object_strip_point` |
-| Imported furniture libraries | `furniture_model_library`, `furniture_model` |
 | What the camera of the viewer follows by itself: a person, a device or an entity, in one list | `viewer_director_subject`, `viewer_director_subject_room` |
 | The view and the appearance of the house, and the ones that a person saved, with the layers that each appearance shows | `viewer_view`, `viewer_appearance`, `viewer_appearance_layer` |
 
@@ -261,19 +261,22 @@ Each entity that PadSpan uses is a row of `entity`, and every other table refere
 | What a person set up | Tables |
 |---|---|
 | The lights of a room that follow people | `light_room_rule`, `light_room_rule_entity`, and a mark of each device |
-| A light group: smart bulbs that work as one light, with their wall control, their wake-up, their bedtime and their night light | `light_group`, `light_group_member`, `light_group_wake_up` with `light_group_wake_up_weekday`, and `light_group_bedtime` with `light_group_bedtime_weekday` |
+| A light group: smart bulbs, WLED lights or both, which work as one light, with their wall control, their wake-up, their bedtime and their night light | `light_group`, `light_group_member`, `light_group_wake_up` with `light_group_wake_up_weekday`, and `light_group_bedtime` with `light_group_bedtime_weekday` |
 | A day curve, which several light groups can use: how bright and how warm the light is, and when the day starts and ends | `light_day_curve`, `light_day_curve_sun_event` |
 | The room, the volume limit and the sources of a media player | `entity_media_player`, `entity_media_source` |
-| WLED lights, their saved states and their groups, and the sync settings that a light had before | `light_wled`, `light_wled_state`, `light_wled_group`, `light_wled_original_sync` |
-| The scenes of the house and the relay builds | `house_scene`, `house_scene_light`, `house_scene_fan`, `relay_build` and `relay_build_part` |
+| What only a WLED light has: its controller, its saved states, and the sync settings that it had before | `light_wled`, `light_wled_state`, `light_wled_original_sync` |
+| The scenes of the house | `house_scene`, `house_scene_light`, `house_scene_fan` |
+| Each opener, lock or light that the relay wizard created from relays, with what it created in Home Assistant | `relay`, `relay_part` |
 | The one entity that a person selected for a job of the whole house: the rain sensor, the weather, the weather warnings, the voice of a message, and the AI that reads pictures | `entity_house_job` |
 | A single fact about an entity, such as that a sensor is not a leak sensor | A column of `entity` |
 
 **Some rows let PadSpan switch something while no person is present:** the presence automations, the lights of a room and the light groups. Each of these rows also holds the domain of its entity. The foreign key checks the domain, and a check lists the allowed ones. So even with a fault in the code, such a row can never reference a lock or a garage door.
 
-**A relay build lists only what the wizard created,** so that a person can delete exactly those things. The relays and the times are in Home Assistant's scripts, where a person can change them. A copy in the database would then be wrong. The engine creates the row of the build before the first part, so a stop in the middle leaves no part that no row names.
+**A row of `relay` lists only what the wizard created,** so that a person can delete exactly those things. The physical relays and the times are in Home Assistant's scripts, where a person can change them. A copy in the database would then be wrong. The engine creates the row before the first part, so a stop in the middle leaves no part that no row names.
 
-**The key of a WLED light is its hardware address.** Home Assistant gives such a controller one light entity for each part of its LEDs, and these entities change with the parts. So the row references no entity, and the bridge finds the entities by the address. The sync settings that the light had before are a fact about the light and no choice of a person. So they have a table of their own, and no undo changes them.
+**All lights use one kind of group.** A light group can contain smart bulbs, WLED lights, or both, and its curve of the day, its wake-up, its bedtime and its wall control work for each of them. The role of a member says what the group sets: everything, everything except the color, or only the color. A WLED light that keeps its color comes on with its newest saved state. When the group has a sync group of WLED, the WLED lights follow the one that leads, and PadSpan switches every other member itself.
+
+**The key of a WLED light is its hardware address.** Home Assistant gives such a controller one light entity for each part of its LEDs, and one more for all of them only when it has several parts or an option is on ([WLED integration](https://www.home-assistant.io/integrations/wled/)). So no entity always stands for the whole light. The row references none, the bridge finds the entities by the address, and a light group references the WLED light itself. The sync settings that the light had before are a fact about the light and no choice of a person. So they have a table of their own, and no undo changes them.
 
 **The standard curve of the light is a row too.** It is the row of `light_day_curve` with no name. Each light group references a curve, so a person can change the light of all groups with the standard curve in one place.
 
@@ -441,7 +444,8 @@ The database enforces the rules. It refuses a delete that would lose something, 
 
 | The delete | What the engine's code does first | What the foreign keys also delete |
 |---|---|---|
-| A WLED light | The bridge first gives the light its original sync settings again. The engine then deletes those settings and the saved states | Nothing |
+| A WLED light | It takes the light out of its group. The bridge then gives the light its original sync settings again. The engine then deletes those settings and the saved states | Nothing |
+| A light group | Nothing. When the sync of WLED controlled the group, the bridge gives each WLED light its own choice again | Its members, its wake-up and its bedtime. The lights stay |
 | A device | It clears the device in its addresses, and keeps the addresses with their signal. It deletes the devices that were merged into it, the notification rule, the Identity Resolving Keys, the presence automations, its object, its line in the list that the camera follows, the choice of a user on the Locate screen, the history, the old keys from the pre-engine version and the automatic calibration points | The other identifiers, the guesses and the refusals |
 | A device that nobody identified | It clears the addresses and deletes the history. Its code names no table with a person's work | The same |
 | A measured floorplan | Nothing. Each thing on it keeps its place | The known lengths, the content of its file, and what an AI read. The engine keeps the image as long as an undo can need it |

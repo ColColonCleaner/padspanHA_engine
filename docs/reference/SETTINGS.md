@@ -243,13 +243,13 @@ The settings file of the pre-engine version also has these keys. Each one goes t
 | `atlas_3d_carries` | `device.person_id` |
 | `locate_self_key` | `client_locate_device` |
 | `lights_follow_rooms` | `light_room_rule`, `light_room_rule_entity` |
-| `wled_teams`, `power_teams` | The `light_wled` and the `light_group` tables |
+| `wled_teams`, `power_teams` | The `light_group` tables, and the `light_wled` tables for what only a WLED light has |
 | `whole_house_presets` | `house_scene` with its lights and fans |
 | `padspan_automations` | `presence_automation` |
 | `atlas_3d_director`, `atlas_3d_director_people` | The `viewer_director_` tables |
 | `room_audio_matches`, `room_audio_sources`, `room_audio_limits` | `entity_media_player`, `entity_media_source` |
 | `door_opener_ids`, `light_shapes`, `light_type_overrides`, `lights_hidden`, `atlas_excluded_entities`, `atlas_included_entities`, `leak_not_sensors`, `leak_count_anyway`, `leak_sensor_choice`, `energy_always_on`, `vacation_mode_anchors` | Columns of `entity` |
-| `door_composites` | `relay_build`, `relay_build_part` |
+| `door_composites` | `relay`, `relay_part` |
 | `emergency_notify`, `yesterday_home_enabled`, `yesterday_home_target` | The marks of `notification_recipient`, and `alarm_substitute_phone_enabled` |
 | `tell_tts_entity`, `atlas_weather_rain_entity`, `atlas_weather_condition_entity`, `atlas_weather_warning_entity`, `atlas_3d_ai_task_entity`, `atlas_3d_ai_task_backup_entity` | `entity_house_job` |
 | `lights_showcase_presets`, `lights_fit_rooms`, `lights_isolux`, `lights_hide_untouched`, `lights_hide_device_codes`, `lights_show_beacons`, `lights_automorph_enabled`, `lights_automorph_room_pct`, `lights_automorph_hardness`, `lights_automorph_style`, `lights_automorph_subtlety`, `lights_showcase`, `lights_showcase_theme`, `atlas_live_colours`, `atlas_weather_enabled`, `atlas_weather_strength`, `atlas_3d_people`, `atlas_3d_tags`, `atlas_3d_weather`, `atlas_3d_sun_follow`, `atlas_3d_sun_angle`, `atlas_3d_look`, `atlas_3d_contrast`, `overview_show_walls`, `overview_show_outdoor`, `overview_show_trails`, `overview_persistent_pins` | `viewer_appearance`, and `viewer_appearance_layer` for each layer |

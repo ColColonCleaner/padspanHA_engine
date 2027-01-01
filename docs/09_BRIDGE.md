@@ -137,7 +137,7 @@ A phone's key, the license key, the sign-in data of a vacuum, and the token of a
 - **The bridge does each action once.** The bridge marks a daily action, such as the morning message, as done before it sends it. A restart then never does it twice.
 - **A missing state is not `off`.** `unavailable` and `unknown` never end an alarm, never mean `dry` and never mean `closed`.
 - When the bridge changes a setting on another device, it stores the old value and restores it at the end. The sync of a WLED light is such a setting.
-- **What the bridge creates in Home Assistant** is always on one list, so the bridge can delete each one. The parts of a relay are rows of `relay_build_part`, and the bridge's own list holds everything else. An entry of Private BLE Device is on no list. A person asked for it, and it stays when PadSpan goes.
+- **What the bridge creates in Home Assistant** is always on one list, so the bridge can delete each one. The parts of a relay are rows of `relay_part`, and the bridge's own list holds everything else. An entry of Private BLE Device is on no list. A person asked for it, and it stays when PadSpan goes.
 
 ### 9.5.2 Lights
 
@@ -148,6 +148,7 @@ A phone's key, the license key, the sign-in data of a vacuum, and the token of a
 - A tag that stays at one place, such as keys, keeps a room lit. So a person can exclude any device from the light rule.
 - **A smart bulb behind a wall switch loses its power with the switch,** and it comes back in the wrong color. A light group combines the switch and its bulbs into one light. When the switch is on again, the bridge sets the bulbs again, and the screen names a bulb that did not answer.
 - **A smart bulb needs the full output of a dimmer.** So the dimmer goes back to full, and the level that a person set at the wall becomes the brightness of the bulbs.
+- **A WLED light can be in the same group as smart bulbs.** The bridge sends it one command for the whole light. When the role of the light says that it keeps its color, the command contains its newest saved state with the brightness of the group. When the sync of WLED controls the group, only the WLED light that leads gets a command.
 - **A wake-up does not change a light that is already on.**
 - **A day curve belongs to the house and not to one group.** Several groups can use the same curve, so a person can change the light of the whole house in one place. [Adaptive Lighting](https://github.com/basnijholt/adaptive-lighting), Circadian Lighting, FLARE and LightLayer all keep the curve separate from the lights. The sun's part of the curve comes from Adaptive Lighting.
 - **A brightness that a person set and a color that a person set are two separate facts.** Somebody who dims a group at the wall keeps the color of the day, and somebody who sets a color keeps the brightness of the day.
@@ -236,7 +237,7 @@ The relay that opens and the relay that closes must be different, and the form c
 - A daily check starts at a random time after the start, so that all homes do not ask at the same moment.
 - The report on use is off until an administrator has seen its content and turns it on. Before each send, the bridge checks each value. When one looks like an address, a key or an entity id, it sends nothing.
 - The engine holds the rules and the sessions of the reading of floorplans by an AI. The bridge makes each call to the AI Task that a person chose, and it counts the cost as an estimate.
-- No read by an AI starts by itself, for two reasons. A read costs money. A floorplan also shows everything that is printed on it, such as a name or an address. A result never changes the calibration or a building element.
+- No read by an AI starts by itself, for two reasons. A read costs money. A floorplan also shows everything that is printed on it, such as a name or an address. A result never changes the calibration or a floor component.
 
 ### 9.6.1 A read by an AI
 

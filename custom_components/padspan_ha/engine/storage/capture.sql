@@ -44,7 +44,7 @@ CREATE TABLE capture (
     -- Each input of the solver at the start, except the signals: each setting that it reads, the time between two solves,
     -- the count of solves that a change of room needs, the calibration points, and the house as the solver sees it. The
     -- house has each scanner with its name, its place, its room and its signal offsets, each room and each floor with its
-    -- name, its bottom and its top, the building elements, and the lines of the scanners. The calibration points are whole
+    -- name, its bottom and its top, the floor components, and the lines of the scanners. The calibration points are whole
     -- where the person asked for them at the start. Where not, the value has a hash of them, so that a replay says when the
     -- points of the house are others now. The form belongs to the version of the solver.
     solver_input         TEXT NOT NULL CHECK (json_valid(solver_input)),

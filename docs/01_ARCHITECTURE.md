@@ -108,7 +108,7 @@ Each thing has one name. The screens, the log lines, the commands, the database 
 | **map** | A vacuum's own map, and nothing else |
 | **segment** | An area of a vacuum's map that the vacuum cleans as one. It can cover part of a room, or more than one room |
 | **outing** | One trip of a vacuum from its start to its end: a clean, a mapping pass, or a room location run |
-| **building element** | A built wall, a door, a window, a doorway or an open edge. The term comes from the built element in [IFC](https://standards.buildingsmart.org/IFC/DEV/IFC4_3/HTML/lexical/IfcBuiltElement.html), the standard of the building industry |
+| **floor component** | A built wall, a door, a window, a doorway or an open edge. |
 | **subzone** | An area inside a room, or on a floor with no room |
 | **standstill** | A period in which a vacuum did not move |
 | **snapshot** | A copy of the database. The first event of a stream is also called a snapshot. These documents then say `the snapshot of a stream` |

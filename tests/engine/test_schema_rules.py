@@ -31,7 +31,7 @@ BASE = [
     "INSERT INTO house_object (id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m, form_type, width_m, depth_m) VALUES (1, 1, 1, 1, 0, 'sofa', 2, 1)",
     "INSERT INTO entity (id, home_assistant_entity_id) VALUES (1, 'media_player.made_up'), (2, 'light.made_up'), (3, 'scene.made_up'), (4, 'lock.made_up'), (5, 'person.made_up')",
     "INSERT INTO person (id, entity_id) VALUES (1, 5)",
-    "INSERT INTO building_element (id, floor_id, name, building_element_type, attenuation_db, bottom_z_m, top_z_m) VALUES (1, 1, 'Wall', 'built_wall', 4, NULL, NULL), (2, 1, 'Door', 'door', NULL, NULL, 2.1), (3, 1, 'Window', 'window', NULL, 0.9, 2.1)",
+    "INSERT INTO floor_component (id, floor_id, name, floor_component_type, attenuation_db, bottom_z_m, top_z_m) VALUES (1, 1, 'Wall', 'built_wall', 4, NULL, NULL), (2, 1, 'Door', 'door', NULL, NULL, 2.1), (3, 1, 'Window', 'window', NULL, 0.9, 2.1)",
     "INSERT INTO calibration_sender (id) VALUES (1)",
     "INSERT INTO calibration_point (id, x_m, y_m, measured_ms, calibration_sender_id) VALUES (1, 1, 1, 1, 1)",
     "INSERT INTO vacuum (id, list_position, network_address) VALUES (1, 0, 'one.made.up')",
@@ -59,7 +59,6 @@ BASE = [
     "INSERT INTO light_room_rule (room_id) VALUES (1)",
     "INSERT INTO light_day_curve (id, name) VALUES (1, 'Made-up curve')",
     "INSERT INTO light_group (id, name, light_day_curve_id) VALUES (1, 'Made-up group', 1)",
-    "INSERT INTO light_wled_group (id, name) VALUES (1, 'Made-up group')",
     "INSERT INTO light_wled (id, mac_address, wled_sync_controls) VALUES (1, '5A:5A:5A:00:00:21', 1)",
     "INSERT INTO viewer_view (id, name, list_position, projection, camera_target_x_m, camera_target_y_m, camera_target_z_m, camera_rotation_degrees, camera_tilt_degrees, visible_length_m, floor_gap_m,"
     " floor_shift_m) VALUES (1, 'Made-up view', 0, 'perspective', 1, 2, 0, 45, 35, 12, 0, 0)",
@@ -79,7 +78,7 @@ STILL = "INSERT INTO vacuum_standstill (vacuum_id, vacuum_outing_id, standstill_
 LINE_UP = "INSERT INTO vacuum_map_placement (vacuum_map_id, floor_id, placed_origin_x_m, placed_origin_y_m, placed_origin_z_m, placed_rotation_degrees, line_up_method, placed_ms"
 WIFI = "INSERT INTO vacuum_wifi_signal_strength (vacuum_id, measured_ms, connection_state, vacuum_standstill_id, vacuum_map_id, map_x_m, map_y_m) VALUES (1, 1, 'connected', "
 PLAYER = "INSERT INTO entity_media_player (entity_id"
-BUILD = "INSERT INTO relay_build (id, entity_id, build_type"
+RELAY = "INSERT INTO relay (id, entity_id, relay_type"
 ANSWER = "INSERT INTO accuracy_finding_answer (answer, finding_type"
 OFFSET = "INSERT INTO vacuum_room_offset (vacuum_room_offset_batch_id, room_id, standstill_count, cell_count, clean_count, median_error_m, offset_state"
 WALK = "INSERT INTO calibration_walk (id, walk_type) VALUES (1, 'camera')"
@@ -103,8 +102,8 @@ KEY = "INSERT INTO identifier_identity_resolving_key (identity_resolving_key, de
 MEASURE = ("INSERT INTO floorplan_known_length (floorplan_id, known_length_number, first_point_x_fraction, first_point_y_fraction,"
            " second_point_x_fraction, second_point_y_fraction, length_m) VALUES ")
 REAL = "UPDATE floorplan SET placement_is_provisional = 0 WHERE id = 1"
-NAMES = ("author", "floorplan", "building_element", "device", "subzone", "house_object", "guest_stay", "vacuum",
-         "vacuum_preset", "light_group", "light_day_curve", "light_wled_group", "viewer_appearance", "viewer_view", "furniture_model")
+NAMES = ("author", "floorplan", "floor_component", "device", "subzone", "house_object", "guest_stay", "vacuum",
+         "vacuum_preset", "light_group", "light_day_curve", "viewer_appearance", "viewer_view", "furniture_model")
 
 # (the rule's or the trigger's name, the statements)
 CASES = [
@@ -169,7 +168,7 @@ CASES = [
     ("floorplan_known_length_has_two_points", REAL, MEASURE + "(1, 1, 0.5, 0.5, 0.5, 0.5, 1)"),
     ("floorplan_known_length_length_m_limit", REAL, MEASURE + "(1, 1, 0.5, 0.5, 0.6, 0.5, 0)"),
     ("floorplan_known_length_needs_measured_place", REAL, MEASURE + "(1, 1, 0.5, 0.5, 0.6, 0.5, 1)", "UPDATE floorplan_known_length SET placement_is_provisional = 1"),
-    *[("building_element_material_form", f"UPDATE building_element SET material = '{v}' WHERE id = 1") for v in ("", "Metal", "my brick wall", "_x")],
+    *[("floor_component_material_form", f"UPDATE floor_component SET material = '{v}' WHERE id = 1") for v in ("", "Metal", "my brick wall", "_x")],
     ("upgrade_device_key_key_type_words", "INSERT INTO upgrade_device_key (key_type, pre_engine_key, device_id) VALUES ('unique_id', 'x', 1)"),
     ("upgrade_device_key_pre_engine_key_limit", "INSERT INTO upgrade_device_key (key_type, pre_engine_key, device_id) VALUES ('event', '', 1)"),
     ("upgrade_unique_id_pre_engine_unique_id_limit", "INSERT INTO upgrade_unique_id (pre_engine_unique_id, table_name, table_row_id) VALUES ('', 'device', 1)"),
@@ -192,7 +191,7 @@ CASES = [
     ("floorplan_suggestion_marker_fits_type", PROPOSAL + ", floorplan_ai_session_id" + SEEN + "'placement', 1)"),
     ("floorplan_suggestion_found_in_read_count_limit", WHOLE + f", floorplan_ai_session_id) VALUES ('ai', '{DIGEST}', 1, 1, 0, 'placement', 1)"),
     ("floorplan_suggestion_no_room_needs_room", PROPOSAL + ", floorplan_ai_session_id, answer" + SEEN + "'door', 1, 'no_room')"),
-    ("floorplan_suggestion_reference_fits_type", PROPOSAL + ", floorplan_ai_session_id, building_element_id" + SEEN + "'room', 1, 1)"),
+    ("floorplan_suggestion_reference_fits_type", PROPOSAL + ", floorplan_ai_session_id, floor_component_id" + SEEN + "'room', 1, 1)"),
     ("floorplan_suggestion_wrong_reason_words", PROPOSAL + ", floorplan_ai_session_id, answer, wrong_reason" + SEEN + "'door', 1, 'wrong', 'ugly')"),
     ("floorplan_suggestion_reason_needs_wrong", PROPOSAL + ", floorplan_ai_session_id, answer, wrong_reason" + SEEN + "'door', 1, 'right', 'wrong_place')"),
     ("floorplan_suggestion_reference_fits_type", PROPOSAL + ", floorplan_ai_session_id, stairs_suggestion_id" + SEEN + "'door', 1, 1)"),
@@ -245,31 +244,31 @@ CASES = [
         ("camera_target_z_m", 601), ("camera_tilt_degrees", -1), ("camera_tilt_degrees", 91), ("visible_length_m", 0), ("floor_gap_m", -1), ("floor_shift_m", 101))],
     ("house_object_color_color_position_limit", "INSERT INTO house_object_color (house_object_id, color_position, color) VALUES (1, 6, '#5b6b7a')"),
     ("house_object_color_color_form", "INSERT INTO house_object_color (house_object_id, color_position, color) VALUES (1, 0, 'red')"),
-    # The building elements.
-    ("building_element_entity_inverted_needs_state", "INSERT INTO building_element_entity (building_element_id, building_element_type, element_job, entity_id, state_inverted) VALUES (3, 'window', 'lock', 4, 1)"),
-    ("building_element_entity_element_job_words", "INSERT INTO building_element_entity (building_element_id, building_element_type, element_job, entity_id) VALUES (2, 'door', 'bell', 4)"),
-    ("building_element_entity_building_element_type_words", "INSERT INTO building_element_entity (building_element_id, building_element_type, element_job, entity_id) VALUES (1, 'built_wall', 'lock', 4)"),
-    ("building_element_entity_building_element_type_words", "INSERT INTO building_element_entity (building_element_id, building_element_type, element_job, entity_id) VALUES (2, 'door', 'lock', 4)",
-     "UPDATE building_element SET building_element_type = 'doorway' WHERE id = 2"),
-    ("building_element_railing_type_words", "UPDATE building_element SET building_element_type = 'open_edge', railing_type = 'wood' WHERE id = 1"),
-    ("building_element_railing_needs_open_edge", "UPDATE building_element SET railing_type = 'glass' WHERE id = 1"),
-    ("building_element_open_edge_is_empty", "UPDATE building_element SET building_element_type = 'open_edge', material = 'brick' WHERE id = 1"),
-    ("building_element_open_edge_is_empty", "UPDATE building_element SET building_element_type = 'open_edge', attenuation_db = 3 WHERE id = 1"),
-    *[("building_element_attenuation_db_limit", f"UPDATE building_element SET attenuation_db = {v} WHERE id = 1") for v in (-1, 31)],
-    ("building_element_creation_method_words", "UPDATE building_element SET creation_method = 'by_hand' WHERE id = 1"),
-    *[("building_element_provisional_needs_z", f"UPDATE building_element SET {end}_z_is_provisional = 1 WHERE id = 1") for end in ("bottom", "top")],
-    ("building_element_point_opening_has_two_ends", "INSERT INTO building_element_point (building_element_id, building_element_type, line_position, x_m, y_m) VALUES (2, 'door', 2, 0, 0)"),
-    ("building_element_point_opening_has_two_ends", "INSERT INTO building_element_point (building_element_id, building_element_type, line_position, x_m, y_m) VALUES (1, 'built_wall', 2, 0, 0)",
-     "UPDATE building_element SET building_element_type = 'door', top_z_m = 2.1 WHERE id = 1"),
-    ("building_element_door_shown_state_words", "INSERT INTO building_element_door (building_element_id, shown_state) VALUES (2, 'shut')"),
-    ("building_element_window_has_bottom", "UPDATE building_element SET bottom_z_m = NULL WHERE id = 3"),
-    ("building_element_bottom_needs_wall_or_window", "UPDATE building_element SET bottom_z_m = 0.9 WHERE id = 2"),
-    *[("building_element_opening_has_top", f"UPDATE building_element SET top_z_m = NULL WHERE id = {number}") for number in (2, 3)],
-    ("building_element_open_edge_has_no_top", "UPDATE building_element SET building_element_type = 'open_edge', attenuation_db = NULL, top_z_m = 1 WHERE id = 1"),
-    ("building_element_top_above_bottom", "UPDATE building_element SET bottom_z_m = 2, top_z_m = 2 WHERE id = 3"),
-    *[("building_element_building_element_type_words", f"UPDATE building_element SET building_element_type = '{v}' WHERE id = 1") for v in ("opening", "wall")],
-    ("building_element_door_door_type_words", "INSERT INTO building_element_door (building_element_id, door_type) VALUES (2, 'trapdoor')"),
-    ("building_element_door_building_element_type_words", "INSERT INTO building_element_door (building_element_id, building_element_type) VALUES (1, 'wall')"),
+    # The floor components.
+    ("floor_component_entity_inverted_needs_state", "INSERT INTO floor_component_entity (floor_component_id, floor_component_type, component_job, entity_id, state_inverted) VALUES (3, 'window', 'lock', 4, 1)"),
+    ("floor_component_entity_component_job_words", "INSERT INTO floor_component_entity (floor_component_id, floor_component_type, component_job, entity_id) VALUES (2, 'door', 'bell', 4)"),
+    ("floor_component_entity_floor_component_type_words", "INSERT INTO floor_component_entity (floor_component_id, floor_component_type, component_job, entity_id) VALUES (1, 'built_wall', 'lock', 4)"),
+    ("floor_component_entity_floor_component_type_words", "INSERT INTO floor_component_entity (floor_component_id, floor_component_type, component_job, entity_id) VALUES (2, 'door', 'lock', 4)",
+     "UPDATE floor_component SET floor_component_type = 'doorway' WHERE id = 2"),
+    ("floor_component_railing_type_words", "UPDATE floor_component SET floor_component_type = 'open_edge', railing_type = 'wood' WHERE id = 1"),
+    ("floor_component_railing_needs_open_edge", "UPDATE floor_component SET railing_type = 'glass' WHERE id = 1"),
+    ("floor_component_open_edge_is_empty", "UPDATE floor_component SET floor_component_type = 'open_edge', material = 'brick' WHERE id = 1"),
+    ("floor_component_open_edge_is_empty", "UPDATE floor_component SET floor_component_type = 'open_edge', attenuation_db = 3 WHERE id = 1"),
+    *[("floor_component_attenuation_db_limit", f"UPDATE floor_component SET attenuation_db = {v} WHERE id = 1") for v in (-1, 31)],
+    ("floor_component_creation_method_words", "UPDATE floor_component SET creation_method = 'by_hand' WHERE id = 1"),
+    *[("floor_component_provisional_needs_z", f"UPDATE floor_component SET {end}_z_is_provisional = 1 WHERE id = 1") for end in ("bottom", "top")],
+    ("floor_component_point_opening_has_two_ends", "INSERT INTO floor_component_point (floor_component_id, floor_component_type, line_position, x_m, y_m) VALUES (2, 'door', 2, 0, 0)"),
+    ("floor_component_point_opening_has_two_ends", "INSERT INTO floor_component_point (floor_component_id, floor_component_type, line_position, x_m, y_m) VALUES (1, 'built_wall', 2, 0, 0)",
+     "UPDATE floor_component SET floor_component_type = 'door', top_z_m = 2.1 WHERE id = 1"),
+    ("floor_component_door_shown_state_words", "INSERT INTO floor_component_door (floor_component_id, shown_state) VALUES (2, 'shut')"),
+    ("floor_component_window_has_bottom", "UPDATE floor_component SET bottom_z_m = NULL WHERE id = 3"),
+    ("floor_component_bottom_needs_wall_or_window", "UPDATE floor_component SET bottom_z_m = 0.9 WHERE id = 2"),
+    *[("floor_component_opening_has_top", f"UPDATE floor_component SET top_z_m = NULL WHERE id = {number}") for number in (2, 3)],
+    ("floor_component_open_edge_has_no_top", "UPDATE floor_component SET floor_component_type = 'open_edge', attenuation_db = NULL, top_z_m = 1 WHERE id = 1"),
+    ("floor_component_top_above_bottom", "UPDATE floor_component SET bottom_z_m = 2, top_z_m = 2 WHERE id = 3"),
+    *[("floor_component_floor_component_type_words", f"UPDATE floor_component SET floor_component_type = '{v}' WHERE id = 1") for v in ("opening", "wall")],
+    ("floor_component_door_door_type_words", "INSERT INTO floor_component_door (floor_component_id, door_type) VALUES (2, 'trapdoor')"),
+    ("floor_component_door_floor_component_type_words", "INSERT INTO floor_component_door (floor_component_id, floor_component_type) VALUES (1, 'wall')"),
     # The devices and their identifiers.
     ("device_device_type_form", "UPDATE device SET device_type = 'Phone' WHERE id = 2"),
     *[("device_has_one_carrier", f"UPDATE device SET {carriers} WHERE id = 3") for carriers in ("person_id = 1", "guest_tag = 1", "vacuum_id = NULL, person_id = 1, guest_tag = 1")],
@@ -347,18 +346,22 @@ CASES = [
     ("light_day_curve_sun_event_states_something", "INSERT INTO light_day_curve_sun_event (light_day_curve_id, sun_event) VALUES (1, 'sunset')"),
     ("light_day_curve_sun_event_limits_in_order",
      "INSERT INTO light_day_curve_sun_event (light_day_curve_id, sun_event, earliest_minute_of_day, latest_minute_of_day) VALUES (1, 'sunrise', 500, 400)"),
-    ("light_group_member_entity_domain_words", GROUP_MEMBER + ", entity_domain) VALUES (1, 4, 'bulb', 'lock')"),
-    ("light_group_member_wall_control_needs_role", GROUP_MEMBER + ", wall_control_id) VALUES (1, 2, 'bulb', 2)"),
+    ("light_group_member_entity_domain_words", GROUP_MEMBER + ", entity_domain) VALUES (1, 4, 'full', 'lock')"),
+    ("light_group_member_member_role_words", GROUP_MEMBER + ", entity_domain) VALUES (1, 2, 'bulb', 'light')"),
+    ("light_group_member_entity_complete", GROUP_MEMBER + ") VALUES (1, 2, 'full')"),
+    ("light_group_member_is_one_light", GROUP_MEMBER + ") VALUES (1, NULL, 'full')"),
+    ("light_group_member_is_one_light", GROUP_MEMBER + ", entity_domain, light_wled_id) VALUES (1, 2, 'full', 'light', 1)"),
+    ("light_group_member_leader_is_wled", GROUP_MEMBER + ", entity_domain, leads_wled_sync) VALUES (1, 2, 'full', 'light', 1)"),
+    ("light_group_member_leader_is_wled", "INSERT INTO light_group_member (light_group_id, light_wled_id, member_role, leads_wled_sync) VALUES (1, 1, 'color_only', 1)"),
+    ("light_group_off_action_words", GROUP + "off_action = 'bulbs_off'"),
+    ("light_group_wled_sync_group_limit", GROUP + "wled_sync_group = 9"),
+    ("light_group_member_wall_control_needs_role", GROUP_MEMBER + ", entity_domain, wall_control_id) VALUES (1, 2, 'full', 'light', 2)"),
     *[(f"light_group_{timer}_{column}_limit", f"INSERT INTO light_group_{timer} (light_group_id, {column}) VALUES (1, {v})") for timer, column, v in (
         ("wake_up", "fade_s", 5401), ("wake_up", "color_temperature_kelvin", 1499), ("wake_up", "light_stays_s", 0), ("wake_up", "brightness_fraction", 0),
         ("bedtime", "fade_s", 7201))],
     *[(f"light_group_{timer}_weekday_weekday_limit", f"INSERT INTO light_group_{timer} (light_group_id) VALUES (1)",
        f"INSERT INTO light_group_{timer}_weekday (light_group_id, weekday, minute_of_day) VALUES (1, 7, 400)") for timer in ("wake_up", "bedtime")],
-    ("light_wled_control_fits_group", "UPDATE light_wled SET wled_sync_controls = NULL"),
-    ("light_wled_control_fits_group", "UPDATE light_wled SET light_wled_group_id = 1"),
-    ("light_wled_leader_needs_group", "UPDATE light_wled SET leads_group = 1"),
     ("light_wled_mac_address_form", "UPDATE light_wled SET mac_address = '5a:5a:5a:00:00:21'"),
-    ("light_wled_group_sync_group_limit", "UPDATE light_wled_group SET sync_group = 9"),
     # The entities that a setting references.
     ("entity_house_job_house_job_words", "INSERT INTO entity_house_job (house_job, entity_id, entity_domain) VALUES ('siren', 2, 'light')"),
     *[("entity_house_job_domain_fits_job", f"INSERT INTO entity_house_job (house_job, entity_id, entity_domain) VALUES ('{job}', 2, 'light')") for job in (
@@ -408,8 +411,8 @@ CASES = [
     ("identifier_ingest_rule_matched_value_limit", "INSERT INTO identifier_ingest_rule (list_position, matched_property, matched_value, rule_action) VALUES (0, 'name', '', 'accept')"),
     # The upgrade and the relay wizard.
     ("upgrade_note_note_type_form", "INSERT INTO upgrade_note (store_file_name, note_number, record_type, note_type) VALUES ('padspan_ha.made_up', 1, 'room_outline', 'Two rooms.')"),
-    ("relay_build_build_type_words", BUILD + ") VALUES (1, 2, 'gate')"),
-    ("relay_build_part_part_type_words", BUILD + ") VALUES (1, 2, 'momentary_opener')", "INSERT INTO relay_build_part (relay_build_id, part_type, home_assistant_id) VALUES (1, 'relay', 'a')"),
+    ("relay_relay_type_words", RELAY + ") VALUES (1, 2, 'gate')"),
+    ("relay_part_part_type_words", RELAY + ") VALUES (1, 2, 'momentary_opener')", "INSERT INTO relay_part (relay_id, part_type, home_assistant_id) VALUES (1, 'relay', 'a')"),
     # The 3D house and the client.
     ("house_object_stairs_form_type_words", STAIRS + ", form_type) VALUES (1, 'straight', 'table')"),
     *[("house_object_stairs_stairs_shape_form", STAIRS + f") VALUES (1, '{word}')") for word in ("", "Spiral", "two flights")],

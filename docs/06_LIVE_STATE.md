@@ -91,7 +91,7 @@ A table in the repository names each frame, input, command, timer and task, with
 | Vacuums | Where each one is, its state, and the part of a floor that it can reach | `vacuum` and its tables. The engine computes the part of the floor again at its start. The bridge keeps the rooms of the clean that runs, and the vacuum itself reports its progress |
 | Solver | The state of its filters and votes, and each device's location with its reason | The newest row of the device in `history_device_location`, with the rows before it as its past. The filters start empty |
 | Presence | Who is home or away, which device gives each person's place and since when, which room a device holds through a gap, the running stays, and where a lost thing was last | The stays of the guests with their times in the rooms, and the newest row of each device in `history_device_location`. The rest follows from the reports |
-| The house and the calibration | The floors, rooms, building elements, places and calibration points, as objects that a change replaces | Their tables |
+| The house and the calibration | The floors, rooms, floor components, places and calibration points, as objects that a change replaces | Their tables |
 | Settings | Each setting with its value | `setting` |
 | Counters | What the diagnostics show | Nothing |
 

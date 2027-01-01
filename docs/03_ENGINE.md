@@ -118,7 +118,7 @@ A source without a regular interval has the limit of 10s, so its last report can
 1. **Smooth** the signal strength of each scanner over time, for each device.
 2. **Correct** each signal strength by the offset of its scanner, and leave out each signal strength below the scanner's weakest signal.
 3. **Place** the device. The engine uses the calibration points whose signal strengths are similar to the present ones. When three or more scanners have a place, it also uses the distances to them.
-4. **Choose the floor** and the room, with the building elements and the floors between the device and each scanner.
+4. **Choose the floor** and the room, with the floor components and the floors between the device and each scanner.
 5. **Hold** the answer with a vote over a period, so that one wrong solve does not change it.
 
 Each answer has a confidence. A screen can show it as a percentage, or as the radius of a sphere in which the device is. The radius needs its own method, and that method is not designed yet.
@@ -234,9 +234,9 @@ Two measurements at one spot are nearly the same. When a test leaves out only si
 
 A new learned model replaces the old one only when its score is better at the places that it did not learn from. A home with too few points keeps its present model. The screen shows only this score, and never another one that looks better.
 
-### 3.5.3 Building elements
+### 3.5.3 Floor components
 
-A wall of a room and a building element, such as a built wall or a door, can have a loss in dB. It comes from its material, or from a number that a person typed. The engine has the list of the usual losses, so a better number in a later version also reaches the walls that a person drew before:
+A wall of a room and a floor component, such as a built wall or a door, can have a loss in dB. It comes from its material, or from a number that a person typed. The engine has the list of the usual losses, so a better number in a later version also reaches the walls that a person drew before:
 
 | The material | Its usual loss |
 |---|---|
@@ -260,7 +260,7 @@ A vacuum knows its own place, so each standstill gives a known place with a meas
 - **When the vacuum moved during a standstill,** that standstill gives no point.
 - **A person chooses the weight of these points** with the influence of the vacuum: a quarter, a half or the whole of a usual point. Each outing keeps the influence that counts for its points, and the fit reads it there. The points never change a point that a person measured, and a person can delete all points of one outing together.
 - **The engine learns nothing from one stop in four.** Only the spots of these stops give an honest score.
-- **When the engine computed an offset for a room,** that offset ends at once when a scanner, a building element or the radio model changes.
+- **When the engine computed an offset for a room,** that offset ends at once when a scanner, a floor component or the radio model changes.
 - **One sign that a scanner has the wrong place is not a proof,** because a wall that nobody drew gives the same sign. So the engine names a scanner only when two of three independent checks agree, or when one of them is very strong.
 
 ### 3.5.5 The daily check

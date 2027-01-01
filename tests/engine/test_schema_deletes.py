@@ -30,9 +30,9 @@ DELETED = {
     "floorplan_ai_session": "floorplan_ai_question.floorplan_ai_session_id+session_type floorplan_ai_read.floorplan_ai_session_id",
     "floorplan_ai_question": "floorplan_ai_question_point.floorplan_ai_session_id+question_number",
     "floorplan_suggestion": "floorplan_suggestion_placement.floorplan_suggestion_id+suggestion_type floorplan_suggestion_point.floorplan_suggestion_id+suggestion_type",
-    "building_element": (
-        "accuracy_finding_answer.building_element_id building_element_door.building_element_id+building_element_type building_element_entity.building_element_id+building_element_type "
-        "building_element_point.building_element_id+building_element_type"
+    "floor_component": (
+        "accuracy_finding_answer.floor_component_id floor_component_door.floor_component_id+floor_component_type floor_component_entity.floor_component_id+floor_component_type "
+        "floor_component_point.floor_component_id+floor_component_type"
     ),
     "device": (
         "identifier_address_guess.device_id identifier_address_question.device_id identifier_address_refusal.device_id "
@@ -53,7 +53,7 @@ DELETED = {
     "light_group_wake_up": "light_group_wake_up_weekday.light_group_id",
     "light_group_bedtime": "light_group_bedtime_weekday.light_group_id",
     "light_wled": "light_wled_state.light_wled_id",
-    "relay_build": "relay_build_part.relay_build_id",
+    "relay": "relay_part.relay_id",
     "calibration_walk": "accuracy_calibration_score.calibration_walk_id calibration_point.calibration_walk_id",
     "calibration_point": "accuracy_finding_answer.calibration_point_id accuracy_test_point.calibration_point_id calibration_point_signal_strength.calibration_point_id",
     "history_heard_span": "history_heard_span_scanner.identifier_address_id+start_ms",
@@ -80,7 +80,7 @@ CLEARED = {
     "floorplan_ai_session": "floorplan_suggestion.floorplan_ai_session_id",
     "floorplan_suggestion": "floorplan_suggestion.stairs_suggestion_id",
     "device": "calibration_sender.device_id guest_stay.device_id scanner.device_id",
-    "building_element": "floorplan_suggestion.building_element_id",
+    "floor_component": "floorplan_suggestion.floor_component_id",
     "person": "device.person_id",
     "vacuum": "device.vacuum_id",
     "house_object": "floorplan_suggestion.house_object_id house_object.attached_to subzone.attached_to",

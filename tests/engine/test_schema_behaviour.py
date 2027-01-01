@@ -23,10 +23,10 @@ HOUSE = """
     INSERT INTO room_corner (room_id, outline_position, x_m, y_m) VALUES (1, 0, 0, 0), (1, 1, 1, 0), (1, 2, 1, 1), (2, 0, 5, 5), (2, 1, 6, 5), (2, 2, 6, 6);
     INSERT INTO entity (id, home_assistant_entity_id) VALUES (1, 'light.strip'), (2, 'light.desk'), (3, 'binary_sensor.door'), (4, 'sensor.shelf'), (5, 'sensor.desk'),
             (6, 'person.made_up');
-    INSERT INTO building_element (id, floor_id, building_element_type, attenuation_db, top_z_m) VALUES (1, 1, 'door', NULL, 2.1), (2, 1, 'built_wall', 6, NULL);
-    INSERT INTO building_element_point (building_element_id, building_element_type, line_position, x_m, y_m) VALUES (1, 'door', 0, 0, 0), (1, 'door', 1, 1, 0), (2, 'built_wall', 0, 0, 0), (2, 'built_wall', 1, 1, 0);
-    INSERT INTO building_element_door (building_element_id, door_type) VALUES (1, 'sliding');
-    INSERT INTO building_element_entity (building_element_id, building_element_type, element_job, entity_id) VALUES (1, 'door', 'state', 3);
+    INSERT INTO floor_component (id, floor_id, floor_component_type, attenuation_db, top_z_m) VALUES (1, 1, 'door', NULL, 2.1), (2, 1, 'built_wall', 6, NULL);
+    INSERT INTO floor_component_point (floor_component_id, floor_component_type, line_position, x_m, y_m) VALUES (1, 'door', 0, 0, 0), (1, 'door', 1, 1, 0), (2, 'built_wall', 0, 0, 0), (2, 'built_wall', 1, 1, 0);
+    INSERT INTO floor_component_door (floor_component_id, door_type) VALUES (1, 'sliding');
+    INSERT INTO floor_component_entity (floor_component_id, floor_component_type, component_job, entity_id) VALUES (1, 'door', 'state', 3);
     INSERT INTO subzone (id, floor_id, name) VALUES (1, 1, 'Desk'), (2, 1, 'Sofa');
     INSERT INTO subzone_corner (subzone_id, outline_position, x_m, y_m) VALUES (1, 0, 0, 0), (1, 1, 1, 0), (1, 2, 1, 1);
     INSERT INTO scanner (id, feed_type, feed_source_id) VALUES (1, 'espresense', 'r1'), (2, 'espresense', 'r2');
@@ -41,7 +41,7 @@ HOUSE = """
     INSERT INTO calibration_sender (id, device_id) VALUES (1, 1);
 """
 # Each table with a place that can follow a floorplan.
-PLACES = ["room_corner", "building_element_point", "subzone_corner", "house_object", "calibration_point"]
+PLACES = ["room_corner", "floor_component_point", "subzone_corner", "house_object", "calibration_point"]
 POINT = "INSERT INTO calibration_point (id, floor_id, x_m, y_m, z_m, measured_ms, calibration_sender_id) VALUES (1, 1, 1, 1, 1, 1, 1)"
 DELETE_FLOORPLAN = "DELETE FROM floorplan WHERE id = 1"
 
@@ -131,7 +131,7 @@ def test_a_floorplan_with_a_provisional_place_takes_no_measured_fact(db) -> None
 
 # An outline and a line are flat, and the thing that they belong to has a bottom and a top. A floorplan lies on its floor. A
 # vacuum measures at one height, so a room offset has no z. An AI proposes a new placement of a floorplan.
-FLAT = {"room_corner", "subzone_corner", "building_element_point", "floorplan", "floorplan_suggestion_placement", "vacuum_room_offset"}
+FLAT = {"room_corner", "subzone_corner", "floor_component_point", "floorplan", "floorplan_suggestion_placement", "vacuum_room_offset"}
 
 
 def test_each_place_in_the_house_has_three_numbers(db) -> None:
@@ -258,12 +258,12 @@ def test_only_a_session_that_lines_up_floorplans_asks_a_question(proposed) -> No
 
 def test_a_suggestion_outlives_the_door_that_it_became(proposed) -> None:
     proposed.executescript("""
-        INSERT INTO building_element (id, floor_id, building_element_type, top_z_m) VALUES (91, 1, 'door', 2.1);
+        INSERT INTO floor_component (id, floor_id, floor_component_type, top_z_m) VALUES (91, 1, 'door', 2.1);
         INSERT INTO floorplan_suggestion (id, source_type, floorplan_ai_session_id, floorplan_id, suggestion_number, suggestion_type, found_in_read_count, x_fraction, y_fraction, basis_sha256,
-                building_element_id, answer)
+                floor_component_id, answer)
             VALUES (4, 'ai', 1, 1, 4, 'door', 2, 0.5, 0.5, printf('%064d', 0), 91, 'new');
-        DELETE FROM building_element WHERE id = 91;""")
-    assert row(proposed, "SELECT building_element_id, answer FROM floorplan_suggestion WHERE id = 4") == (None, "new")
+        DELETE FROM floor_component WHERE id = 91;""")
+    assert row(proposed, "SELECT floor_component_id, answer FROM floorplan_suggestion WHERE id = 4") == (None, "new")
 
 
 def test_the_rooms_and_the_furniture_of_a_file_are_suggestions_with_no_session(db) -> None:
@@ -467,7 +467,7 @@ def test_a_row_that_switches_an_entity_cannot_have_another_domain_than_the_entit
     for statement in ("INSERT INTO presence_automation (device_id, trigger_event, entity_action, entity_id, entity_domain) VALUES (1, 'arrival', 'turn_on', 3, 'light')",
                       "INSERT INTO light_room_rule_entity (room_id, entity_id, entity_domain) VALUES (1, 3, 'light')",
                       "UPDATE light_group SET wall_control_id = 3, wall_control_domain = 'switch'",
-                      "INSERT INTO light_group_member (light_group_id, entity_id, member_role) VALUES (1, 3, 'bulb')",
+                      "INSERT INTO light_group_member (light_group_id, entity_id, entity_domain, member_role) VALUES (1, 3, 'light', 'full')",
                       "INSERT INTO entity_house_job (house_job, entity_id, entity_domain) VALUES ('weather', 3, 'weather')"):
         assert refused(db, statement) == "FOREIGN KEY constraint failed", statement
 
@@ -666,24 +666,24 @@ def test_a_retired_floor_or_room_frees_the_ids_that_other_systems_gave_it(db) ->
     db.execute(espresense)
 
 
-def test_a_relay_build_that_goes_takes_the_list_of_its_parts(db) -> None:
-    db.execute("INSERT INTO relay_build (id, build_type) VALUES (1, 'two_direction_opener')")
-    db.execute("INSERT INTO relay_build_part (relay_build_id, part_type, home_assistant_id) VALUES (1, 'script', 'blind_open'), (1, 'script', 'blind_close'), (1, 'template_entry', 'made-up-entry')")
+def test_a_relay_that_goes_takes_the_list_of_its_parts(db) -> None:
+    db.execute("INSERT INTO relay (id, relay_type) VALUES (1, 'two_direction_opener')")
+    db.execute("INSERT INTO relay_part (relay_id, part_type, home_assistant_id) VALUES (1, 'script', 'blind_open'), (1, 'script', 'blind_close'), (1, 'template_entry', 'made-up-entry')")
     # The entity comes last. After a stop before it, the row still names each part that exists.
-    db.execute("UPDATE relay_build SET entity_id = 3")
-    db.execute("DELETE FROM relay_build")
-    assert row(db, "SELECT count(*) FROM relay_build_part") == (0,)
+    db.execute("UPDATE relay SET entity_id = 3")
+    db.execute("DELETE FROM relay")
+    assert row(db, "SELECT count(*) FROM relay_part") == (0,)
 
 
 def test_the_type_of_a_barrier_goes_to_its_points(db) -> None:
-    db.execute("UPDATE building_element SET building_element_type = 'window', bottom_z_m = 0.9, top_z_m = 2.1 WHERE id = 2")
-    assert db.execute("SELECT DISTINCT building_element_type FROM building_element_point WHERE building_element_id = 2").fetchall() == [("window",)]
+    db.execute("UPDATE floor_component SET floor_component_type = 'window', bottom_z_m = 0.9, top_z_m = 2.1 WHERE id = 2")
+    assert db.execute("SELECT DISTINCT floor_component_type FROM floor_component_point WHERE floor_component_id = 2").fetchall() == [("window",)]
 
 
 @pytest.mark.parametrize(("table", "parent", "key", "order", "more"), [
     ("room_corner", "room_id", 2, "outline_position", ""),
     ("subzone_corner", "subzone_id", 1, "outline_position", ""),
-    ("building_element_point", "building_element_id", 2, "line_position", ", building_element_type"),
+    ("floor_component_point", "floor_component_id", 2, "line_position", ", floor_component_type"),
     ("house_object_strip_point", "house_object_id", 4, "line_position", ", object_z_m"),
 ])
 def test_a_new_point_moves_the_later_points_one_by_one(db, table, parent, key, order, more) -> None:
@@ -697,18 +697,18 @@ def test_a_new_point_moves_the_later_points_one_by_one(db, table, parent, key, o
         (point, n) for n, point in enumerate([ids[0][0], new, *(i for (i,) in ids[1:])])]
 
 
-def test_a_group_that_goes_takes_its_own_rows_and_waits_for_its_wled_lights(db) -> None:
+def test_a_group_that_goes_takes_its_own_rows_and_no_light(db) -> None:
     db.executescript("""
         INSERT INTO light_day_curve (id, name) VALUES (1, 'Bedroom');
         INSERT INTO light_group (id, name, light_day_curve_id) VALUES (1, 'Team', 1);
-        INSERT INTO light_group_member (light_group_id, entity_id, member_role) VALUES (1, 1, 'bulb');
+        INSERT INTO light_group_member (light_group_id, entity_id, entity_domain, member_role) VALUES (1, 1, 'light', 'full');
         INSERT INTO light_group_wake_up (light_group_id) VALUES (1);
         INSERT INTO light_group_wake_up_weekday (light_group_id, weekday, minute_of_day) VALUES (1, 0, 400);
         INSERT INTO light_group_bedtime (light_group_id) VALUES (1);
         INSERT INTO light_group_bedtime_weekday (light_group_id, weekday, minute_of_day) VALUES (1, 0, 1320);
         INSERT INTO light_day_curve_sun_event (light_day_curve_id, sun_event, fixed_minute_of_day) VALUES (1, 'sunset', 1200);
-        INSERT INTO light_wled_group (id, name) VALUES (1, 'Strips');
-        INSERT INTO light_wled (id, mac_address, light_wled_group_id, leads_group) VALUES (1, '5A:5A:5A:00:00:21', 1, 1), (2, '5A:5A:5A:00:00:22', 1, 0);
+        INSERT INTO light_wled (id, mac_address, wled_sync_controls) VALUES (1, '5A:5A:5A:00:00:21', 1), (2, '5A:5A:5A:00:00:22', 0);
+        INSERT INTO light_group_member (light_group_id, light_wled_id, member_role, leads_wled_sync) VALUES (1, 1, 'keeps_color', 1), (1, 2, 'keeps_color', 0);
         INSERT INTO light_wled_state (light_wled_id, saved_ms, saved_state, led_setup) VALUES (2, 1, '{}', '{}');
         """)
     # The curve stays while a group uses it, and it outlives the group.
@@ -717,14 +717,28 @@ def test_a_group_that_goes_takes_its_own_rows_and_waits_for_its_wled_lights(db) 
     assert row(db, "SELECT count(*) FROM light_day_curve_sun_event") == (1,)
     for part in ("member", "wake_up", "wake_up_weekday", "bedtime", "bedtime_weekday"):
         assert row(db, f"SELECT count(*) FROM light_group_{part}") == (0,), part
-    assert refused(db, "UPDATE light_wled SET leads_group = 1 WHERE id = 2") == "UNIQUE constraint failed: light_wled.light_wled_group_id"
-    # The engine first clears the group of each light, and sets what runs the light from then on.
-    assert refused(db, "DELETE FROM light_wled_group") == "FOREIGN KEY constraint failed"
-    db.execute("UPDATE light_wled SET light_wled_group_id = NULL, leads_group = 0, wled_sync_controls = 0")
-    db.execute("DELETE FROM light_wled_group")
+    # Each WLED light stays, with the choice that it had before the group.
+    assert db.execute("SELECT id, wled_sync_controls FROM light_wled ORDER BY id").fetchall() == [(1, 1), (2, 0)]
     assert row(db, "SELECT count(*) FROM light_wled_state") == (1,)
     db.execute("DELETE FROM light_wled")
     assert row(db, "SELECT count(*) FROM light_wled_state") == (0,)
+
+
+def test_a_light_group_can_have_bulbs_and_wled_lights_together(db) -> None:
+    member = "INSERT INTO light_group_member (light_group_id, {}, member_role{}) VALUES ({}, 'full'{})"
+    db.executescript("""
+        INSERT INTO light_day_curve (id, name) VALUES (1, 'Bedroom');
+        INSERT INTO light_group (id, name, light_day_curve_id, wled_sync_group) VALUES (1, 'Team', 1, 1), (2, 'Team 2', 1, NULL);
+        INSERT INTO light_wled (id, mac_address, wled_sync_controls) VALUES (1, '5A:5A:5A:00:00:21', 0), (2, '5A:5A:5A:00:00:22', 0);""")
+    db.execute(member.format("entity_id, entity_domain", "", "1, 1, 'light'", ""))
+    db.execute(member.format("light_wled_id", ", leads_wled_sync", "1, 1", ", 1"))
+    # Another light cannot lead too, and a light in one group cannot be in a second one.
+    assert refused(db, member.format("light_wled_id", ", leads_wled_sync", "1, 2", ", 1")) == "UNIQUE constraint failed: light_group_member.light_group_id"
+    assert refused(db, member.format("light_wled_id", "", "2, 1", "")) == "UNIQUE constraint failed: light_group_member.light_wled_id"
+    assert refused(db, member.format("entity_id, entity_domain", "", "2, 1, 'light'", "")) == "UNIQUE constraint failed: light_group_member.entity_id"
+    # Two groups never share a sync group, and a WLED light in a group refuses its delete.
+    assert refused(db, "UPDATE light_group SET wled_sync_group = 1 WHERE id = 2") == "UNIQUE constraint failed: light_group.wled_sync_group"
+    assert refused(db, "DELETE FROM light_wled WHERE id = 1") == "FOREIGN KEY constraint failed"
 
 
 def test_the_two_methods_of_the_accuracy_test_stand_side_by_side(identified) -> None:
@@ -738,12 +752,12 @@ def test_the_two_methods_of_the_accuracy_test_stand_side_by_side(identified) -> 
 
 def test_a_new_id_of_an_entity_is_one_row_and_each_link_stays(db) -> None:
     db.execute("UPDATE entity SET home_assistant_entity_id = 'binary_sensor.front_door' WHERE id = 3")
-    assert row(db, "SELECT e.home_assistant_entity_id FROM building_element_entity b JOIN entity e ON e.id = b.entity_id") == ("binary_sensor.front_door",)
+    assert row(db, "SELECT e.home_assistant_entity_id FROM floor_component_entity b JOIN entity e ON e.id = b.entity_id") == ("binary_sensor.front_door",)
 
 
 @pytest.mark.parametrize("statement", [
     pytest.param("DELETE FROM entity WHERE id = 3", id="an entity that a door names"),
-    pytest.param("UPDATE building_element SET building_element_type = 'window', bottom_z_m = 0.9 WHERE id = 1", id="the type of a building element with a door's facts"),
+    pytest.param("UPDATE floor_component SET floor_component_type = 'window', bottom_z_m = 0.9 WHERE id = 1", id="the type of a floor component with a door's facts"),
     pytest.param("INSERT INTO floorplan_file (floorplan_id, floorplan_type) VALUES (1, 'scan')", id="what a file gave on a floorplan from no file"),
 ])
 def test_a_row_that_another_row_needs_stays_as_it_is(db, statement) -> None:
@@ -751,13 +765,13 @@ def test_a_row_that_another_row_needs_stays_as_it_is(db, statement) -> None:
 
 
 def test_a_door_that_becomes_a_window_keeps_its_entities(db) -> None:
-    to_window = "UPDATE building_element SET building_element_type = 'window', bottom_z_m = 0.9 WHERE id = 1"
-    db.execute("DELETE FROM building_element_door")
+    to_window = "UPDATE floor_component SET floor_component_type = 'window', bottom_z_m = 0.9 WHERE id = 1"
+    db.execute("DELETE FROM floor_component_door")
     db.execute(to_window)
-    assert row(db, "SELECT building_element_type, element_job, entity_id FROM building_element_entity") == ("window", "state", 3)
-    to_wall = "UPDATE building_element SET building_element_type = 'built_wall', attenuation_db = 6 WHERE id = 1"
-    assert refused(db, to_wall) == "CHECK constraint failed: building_element_entity_building_element_type_words"
-    db.execute("DELETE FROM building_element_entity")
+    assert row(db, "SELECT floor_component_type, component_job, entity_id FROM floor_component_entity") == ("window", "state", 3)
+    to_wall = "UPDATE floor_component SET floor_component_type = 'built_wall', attenuation_db = 6 WHERE id = 1"
+    assert refused(db, to_wall) == "CHECK constraint failed: floor_component_entity_floor_component_type_words"
+    db.execute("DELETE FROM floor_component_entity")
     db.execute(to_wall)
 
 

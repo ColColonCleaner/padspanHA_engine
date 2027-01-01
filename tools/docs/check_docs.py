@@ -56,6 +56,7 @@ HARD_PHRASES = (
     (re.compile(r"\bmakers?\b", re.I), "manufacturer"),
     (re.compile(r"\bstorey\b", re.I), "floor"),
     (re.compile(r"\bphone keys?\b", re.I), "Identity Resolving Key"),
+    (re.compile(r"\bbuilding elements?\b", re.I), "floor component"),
 )
 NAME = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*(?:\.[a-z][a-z0-9_]*)?")
 
