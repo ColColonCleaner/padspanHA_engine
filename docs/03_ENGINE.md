@@ -216,7 +216,7 @@ A person can have several devices, such as a phone, a watch and a tag on the key
 
 ### 3.5.1 A point
 
-A calibration point is a known place with the signal strengths that each scanner heard there. It comes from a person who stands at a place, from a device with a fixed place, or from a vacuum that stands still.
+A calibration point is a known place with the signal strengths that each scanner heard there. It comes from a person who stands at a place or walks, from a device with a fixed place, or from a vacuum that stands still.
 
 - A point needs at least two scanners, and enough samples from each one. A point with only one scanner fits many places, and it pulls other devices to its own place.
 - The engine keeps the count and the spread of the samples, so a poor point has less weight.
@@ -230,7 +230,7 @@ A calibration point is a known place with the signal strengths that each scanner
 
 ### 3.5.2 A test leaves out whole places
 
-Two measurements at one spot are nearly the same. When a test leaves out only single measurements, a nearly equal one stays in, and the result looks almost perfect. So a test leaves out a whole spot, a whole visit or a whole walk. The screen shows the score beside the score of a simple method, which always takes the room of the strongest scanner.
+Two measurements at one spot are nearly the same. When a test leaves out only single measurements, a nearly equal one stays in, and the result looks almost perfect. So a test leaves out a whole spot, a whole visit or a whole walk through a room. The screen shows the score beside the score of a simple method, which always takes the room of the strongest scanner.
 
 A new learned model replaces the old one only when its score is better at the places that it did not learn from. A home with too few points keeps its present model. The screen shows only this score, and never another one that looks better.
 
@@ -259,6 +259,22 @@ A vacuum knows its own place, so each standstill gives a known place with a meas
 Once each day, the engine compares its answers with things whose place is known: the tag on a vacuum at its dock and at its standstills, and the calibration spots, where each spot is left out of its own test. The check of the spots is the same test that the Calibration page shows, so there is only one. The engine runs it once each day, and when a person asks. An administrator sees how often the floor and the room were right, and one thing to do at most. The check changes no place.
 
 The engine also learns from its own answers when it is sure of the room. Such learning can make an error stronger. So the engine stops it for a room in which the daily check often finds a wrong answer. It starts again when the answers for that room are right again. The newest test of the spots and the history of the vacuums' tags give the result for each room.
+
+### 3.5.6 A walk with the phone's camera
+
+A person can calibrate the house in three ways: at single spots, with a walk through one room, or with a walk through the house with the phone's camera. The camera walk is an option. One such walk gives many places with their measured height, but only some phones can do it.
+
+- **The phone knows its own place.** The browser gives it through WebXR, in meters and in a coordinate system that starts where the phone started. The phone also measures the distance to what it sees ([WebXR Depth Sensing](https://immersive-web.github.io/depth-sensing/)). No image of the camera leaves the phone.
+- **A line-up connects the phone's coordinates with the house.** The person points the phone at the floor and at the walls, and the engine finds the place at which the measured distances fit the walls of the rooms. The viewer draws the house over the camera's picture, so the person sees whether the two agree, and corrects it. When two places fit about equally well, such as in two equal rooms, the engine asks for the room.
+- **The engine computes the line-up, and not the client.** So a test can run it with recorded distances and without a phone.
+- **The person walks with the device in the same hand as the phone,** because the engine uses the phone's place and height for the device. The screen says that before the start. So the height of such a point is measured and not the usual one.
+- **The engine creates one point for each cube of 0.5m.** A point needs two scanners with at least three signal strengths each. The place of a signal is between the two nearest places of the phone in time. The engine does not use a signal when the camera lost its place, when the two places are more than 0.5s apart, or when the phone jumped.
+- **One walk can go through several rooms and floors,** and up the stairs. The engine leaves out each place in no room, and each place on a floor whose floorplans nobody measured.
+- **The screen shows the points in the house before the save,** with the count of the points that the engine left out and why. A correction of the line-up moves all points of the walk, also after the walk.
+- **The track and the signals of a walk are only in memory** until the save. When the connection breaks for a moment, the phone keeps its track and sends it later. When the page closes, the engine discards the walk.
+- **The engine says at once when something goes wrong:** when no signal of the device arrives any more, such as after a change of its address, or when the camera's floor moved away from the floor of the house.
+- **A saved walk is one act and one row** (`calibration_walk`). So a person can undo it or delete it at any time. A second walk adds points and replaces none.
+- **The score of the calibration treats the points of a camera walk like single spots.** It leaves out each point within 1.5m of the tested one. It cannot leave out the whole walk, because a house can have only that one.
 
 ## 3.6 Captures
 
@@ -290,7 +306,7 @@ A model fit, a test of the calibration and the geometry of an import take second
 - **An area can have no floor, even in a home with several floors.** Its room then has no floor, and a person can draw it on any floorplan. No rule that compares floors uses it. When a person draws the room, it gets the floor of that floorplan.
 - **When an area is deleted in Home Assistant,** its room is retired and keeps its outline. The screen lists it. A person then reactivates it, gives its outline to another room, or deletes it.
 - **The bridge compares the areas at each start,** because an area can get a new name while PadSpan does not run, and no event then reports it.
-- **The engine never merges two rooms because they have the same name.** Only a person merges them.
+- **The engine never merges two rooms because they have the same name.** Only a person merges them. When a new area has the name of a room with no area, the engine creates a second room, and the screen asks whether the two are one.
 - **A room that moves to another floor keeps its outline,** with its subzones and the things inside it. The image of the old floorplan stays on its floor. When a person changes the floor in PadSpan, the bridge writes the change into Home Assistant first, so the two never differ.
 - **The same id does not prove that two areas are the same place.** Home Assistant builds the id of an area from its name. So a new area with the name of a deleted one gets the same id, and it can be a different place. The engine creates a new room, and the screen offers the retired one.
 - **The order of the floors decides the loss of the signal between them.** Home Assistant can give a floor a level. When it has none, the engine guesses the order from the name, and the screen asks for the level.
@@ -307,6 +323,7 @@ When a home has no floorplan, a person can ask for a starter house. It has one b
 - **The house in meters is what counts.** An image only helps to draw it. When a person deletes a floorplan that was measured, its rooms and its calibration points stay ([4.3 Places](./04_DATABASE.md#4.3%20Places)).
 - **The place of a thing decides which floorplans show it.** The database stores no link from a thing to a floorplan. So a person can drag a thing to another floorplan or to another floor.
 - **When a person changes the place, the size, the rotation or the shear of a floorplan, they choose what moves:** only the image, or the image with the things on it. Before the save, the screen lists the things, and it lists the calibration points separately ([4.3 Places](./04_DATABASE.md#4.3%20Places)).
+- **A person can replace the image.** The known lengths, the content of the old file and the suggestions belong to the old image, so the engine deletes them. The placement stays only when the new image has the same proportions and the person says that it shows the same area. Otherwise it is provisional again, and the screen asks for a new measurement. The rooms and the things keep their places in the house.
 - **When an AI lines up an image, only the image moves.** Each thing on the image keeps its place.
 - The engine refuses a line-up that puts more than half of the floorplan's calibration points outside the image.
 
@@ -330,6 +347,7 @@ The engine has one model for all vacuums, with the words and the units of Valetu
 - **A map moves with the rooms that it covers.** When all of these rooms move by the same amount, the map moves with them. When only some of them move, the engine lines up the map again, and a person checks it.
 - **A segment is not a room.** A person can split a room into two segments, and a segment can cover two rooms. So a segment has a room only when a person assigned one. For every other segment, the engine computes the room at each read, and nothing stores it. So an automatic match never replaces a person's choice.
 - **After a split, a merge or a new map, the same number can name a different segment.** A preset that references the old segment is then out of date, and a person corrects it.
+- **A floorplan can show the map of a vacuum.** It has the place of the map. A person who moves the image lines up the map with the same act.
 - **The engine lines up only a map that the vacuum saved.** The vacuum draws an unsaved map again in each run, and that map can have another rotation. The vacuum saves a map when it returns to its dock by itself.
 - **The engine lines up a map by itself only when it is sure:** the fit is good, nearly all of the vacuum's floor is inside the rooms, and no other floor fits nearly as well. In every other case, a person checks the line-up and accepts it.
 

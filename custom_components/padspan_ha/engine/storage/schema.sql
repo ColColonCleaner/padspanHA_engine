@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 42. This one script creates all tables, indexes and triggers.
+-- The PadSpan engine's database, schema version 43. This one script creates all tables, indexes and triggers.
 --
 -- The parts of the script, in order:
 --    1. The authors, and the history of the configuration for each undo
@@ -106,7 +106,7 @@
 --       automation   an action that an event starts. A `presence_automation` is PadSpan's own, and it is not in Home
 --                    Assistant's list of automations
 --       wall control a dimmer or a switch on the wall that controls smart bulbs
---       strip        an object that is a line of lights: a strip of LEDs or a string of bulbs (`house_object_line`)
+--       strip        an object that is a line of lights: a strip of LEDs or a string of bulbs (`house_object_strip`)
 --       object       a thing that stands, hangs or lies in the house: furniture, stairs, a lamp, a sensor, a scanner or a
 --                    beacon (`house_object`). It can represent an entity, a device or a scanner
 --       suggestion   a thing that a file or an AI proposes for the house. It changes nothing until a person accepts it
@@ -247,7 +247,10 @@
 --     same transaction, so that each thing stays at the same point of the image. The rotation of the things changes too, and
 --     when the image is mirrored, the hinges of a door change sides. When a thing is also on another measured floorplan, the
 --     engine does not move it unless the person selects it, because its place fits the other floorplan.
---     When a thing is only on floorplans with a provisional placement, its place is provisional too, and no solve reads it.
+--     `Provisional` has two forms. When only floorplans with a provisional placement show a thing, or when its floor has no
+--     other floorplan, its x and its y are a guess of the engine, and no solve reads the place. A mark that ends in
+--     `_is_provisional` at a thing says that one number is the usual one, such as the height of a scanner. The solver uses
+--     such a number, and a screen asks for the real one.
 --
 --   The order of the columns.
 --     First `id`, or the other columns of the key in the key's order. Then the foreign keys to the rows that the row belongs
@@ -447,30 +450,29 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --
 --   needs an act: a change without an open act is an error, so the history contains every change of the configuration.
 --     floor room room_corner floorplan floorplan_known_length floorplan_file floorplan_file_omitted_part
---     floorplan_file_wall_end building_element building_element_point
+--     floorplan_file_wall_end floorplan_vacuum_map building_element building_element_point
 --     building_element_door building_element_entity notification_recipient device_notification_rule
 --     device_notification_rule_room device_notification_rule_recipient person
 --     person_figure entity entity_media_player entity_media_source
 --     entity_house_job house_scene house_scene_light house_scene_fan light_room_rule light_room_rule_entity light_day_curve
 --     light_day_curve_sun_event light_group light_group_member light_group_wake_up light_group_wake_up_weekday
 --     light_group_bedtime light_group_bedtime_weekday light_wled_group light_wled relay_build relay_build_part subzone
---     subzone_corner presence_automation identifier_ingest_rule house_object house_object_color house_object_line
---     house_object_line_point viewer_director_subject viewer_director_subject_room viewer_director_entity viewer_view
---     viewer_appearance viewer_appearance_layer vacuum_map_placement vacuum_preset vacuum_preset_room
---     accuracy_finding_answer
+--     subzone_corner presence_automation identifier_ingest_rule house_object house_object_color house_object_stairs
+--     house_object_strip house_object_strip_point viewer_director_subject viewer_director_subject_room
+--     viewer_director_entity viewer_view viewer_appearance viewer_appearance_layer vacuum_map_placement vacuum_preset
+--     vacuum_preset_room accuracy_finding_answer
 --
 --   recorded with an act: the engine also creates and updates these rows by itself, and that is not a change of the
 --   configuration.
 --     device scanner identifier_address identifier_address_guess identifier_address_refusal
 --     identifier_advertised_identity_device identifier_entity floorplan_ai_session floorplan_ai_question
 --     floorplan_ai_question_point floorplan_suggestion floorplan_suggestion_point floorplan_suggestion_placement
---     calibration_sender calibration_point calibration_point_signal_strength vacuum
---     vacuum_beacon_program vacuum_map vacuum_segment setting upgrade_device_key
+--     calibration_sender calibration_walk calibration_point calibration_point_signal_strength vacuum
+--     vacuum_beacon_program vacuum_map vacuum_segment guest_stay_off_limits_room setting upgrade_device_key
 --
 --   never recorded: a measurement, a result, a recording, a large file, a secret, what a screen remembers for a user, and
---   the report of the upgrade. The rooms that are off limits belong to a guest's stay, and a survey spot is the engine's own
---   choice. A guest's name is not recorded either, because a person must be able to delete it permanently. When a person
---   deletes an Identity Resolving Key, no undo creates it again.
+--   the report of the upgrade. A survey spot is the engine's own choice. A guest's name is not recorded either, because a
+--   person must be able to delete it permanently. When a person deletes an Identity Resolving Key, no undo creates it again.
 --     author configuration_act configuration_change configuration_change_value floorplan_image floorplan_ai_read
 --     identifier_address_payload identifier_address_question identifier_advertised_identity
 --     identifier_identity_resolving_key light_wled_original_sync light_wled_state
@@ -479,7 +481,7 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --     history_room_span history_heard_span history_heard_span_scanner capture capture_device capture_device_address
 --     capture_rssi_report capture_device_location capture_input_change capture_statement accuracy_daily_statistic
 --     accuracy_occupancy_check guest_stay guest_stay_room guest_stay_earlier_total guest_stay_earlier_total_room
---     guest_stay_off_limits_room guest_stay_recipient guest_stay_notification furniture_model_library furniture_model
+--     guest_stay_recipient guest_stay_notification furniture_model_library furniture_model
 --     furniture_model_rotation
 --     furniture_model_file client_notice vacuum_tag_alarm vacuum_error_stop vacuum_map_read vacuum_outing
 --     vacuum_outing_track vacuum_standstill vacuum_wifi_signal_strength vacuum_survey_spot vacuum_room_offset_batch
@@ -654,6 +656,9 @@ CREATE TABLE room (
     floor_color             TEXT CONSTRAINT room_floor_color_form CHECK (floor_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
     -- The color of each wall of the room that has no color of its own in `room_corner`. NULL: the default color.
     wall_color              TEXT CONSTRAINT room_wall_color_form CHECK (wall_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
+    -- The material of each wall of the room that has none of its own in `room_corner`, by the client's word, as in
+    -- `building_element.material`. A new door or window in the wall starts with it. NULL: not known.
+    wall_material           TEXT CONSTRAINT room_wall_material_form CHECK (wall_material GLOB '[a-z]*' AND wall_material NOT GLOB '*[^a-z0-9_]*'),
     -- ---- how the walls of the room weaken a signal
     -- How much weaker a signal is after it went through a wall of the room that has no value of its own in `room_corner`.
     -- NULL: the solver does not count these walls.
@@ -673,14 +678,16 @@ CREATE TABLE room (
     -- The ceiling is above the floor.
     CONSTRAINT room_top_above_bottom CHECK (bottom_z_m IS NULL OR top_z_m IS NULL OR top_z_m > bottom_z_m)
 ) STRICT;
--- Two rooms in use cannot have the same name. `Hall` and `hall` are different names. A retired room keeps its name, and
--- another room can still use that name.
+-- Two rooms in use that represent no area cannot have the same name. `Hall` and `hall` are different names. A retired room
+-- keeps its name, and another room can still use that name. Home Assistant refuses a second area with one name, so the index
+-- does not have the rooms with an area. When a new area has the name of a room with no area, the engine creates a second
+-- room, and the screen asks whether the two are one.
 --
 -- When a person reactivates a room, it has its corners and its calibration points again. After a merge, the kept room keeps
 -- the points that it got. Home Assistant computes the id of an area from its name. So a new area with the name of a deleted
 -- one gets the same id, and it can be a different place. The engine then creates a new room, and the screen also offers the
 -- retired one. A person decides, because neither the name nor the id proves that it is the same room.
-CREATE UNIQUE INDEX room_name ON room (name) WHERE retired_ms IS NULL;
+CREATE UNIQUE INDEX room_name ON room (name) WHERE retired_ms IS NULL AND home_assistant_area_id IS NULL;
 -- Only one room in use can represent a Home Assistant area.
 CREATE UNIQUE INDEX room_home_assistant_area ON room (home_assistant_area_id) WHERE retired_ms IS NULL;
 -- Only one room in use can represent an ESPresense room.
@@ -710,6 +717,8 @@ CREATE TABLE room_corner (
     -- The color, inside the room, of the wall that starts at this corner. In a round room, the point on the circle holds the
     -- color of the whole wall, and the center has none. NULL: `room.wall_color`.
     wall_color          TEXT CONSTRAINT room_corner_wall_color_form CHECK (wall_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
+    -- The material of the wall that starts at this corner. NULL: `room.wall_material`.
+    wall_material       TEXT CONSTRAINT room_corner_wall_material_form CHECK (wall_material GLOB '[a-z]*' AND wall_material NOT GLOB '*[^a-z0-9_]*'),
     -- How much weaker a signal is after it went through the wall that starts at this corner. NULL:
     -- `room.wall_attenuation_db`.
     wall_attenuation_db REAL CONSTRAINT room_corner_wall_attenuation_db_limit CHECK (wall_attenuation_db BETWEEN 0 AND 30),
@@ -723,11 +732,11 @@ CREATE UNIQUE INDEX room_corner_by_room ON room_corner (room_id, outline_positio
 
 -- ====================================================================== 3. The floorplans
 
--- A floorplan: one image of one floor, on which a person draws the rooms and places the scanners. A floor can have several
--- floorplans. The row holds the placement of the image in the house, and `floorplan_image` holds the image and its size.
--- The image lies on the surface of its floor, so its placement needs no z. When a person draws or places a thing on the
--- image, the engine uses the placement to compute the place in meters, and it stores only that. The z of the thing comes
--- from its height above the surface at that place.
+-- A floorplan: one image of one floor, or a blank area of it, on which a person draws the rooms and places the scanners. A
+-- floor can have several floorplans. The row holds the placement of the image in the house, and `floorplan_image` holds the
+-- image and its size. The image lies on the surface of its floor, so its placement needs no z. When a person draws or places
+-- a thing on the image, the engine uses the placement to compute the place in meters, and it stores only that. The z of the
+-- thing comes from its height above the surface at that place.
 --
 -- A new floorplan has a provisional placement, because an image does not say how large the floor is. The engine uses a usual
 -- size and lines up the image with the rooms of the floor. When nothing on the floor is measured, a person can draw at once.
@@ -740,10 +749,10 @@ CREATE UNIQUE INDEX room_corner_by_room ON room_corner (room_id, outline_positio
 -- comment at the top of this script says. The screen lists the things before the save, and it lists the calibration points
 -- separately. When an AI lines up a floorplan, only the image moves.
 --
--- What a vacuum measured is stored on its own map. When the floorplan's image comes from that map, or when the rooms that
--- the map covers move, the map gets a new placement in the same transaction. When all of these rooms move by the same
--- amount, the map moves with them. When only some of them move, the engine lines up the map with the rooms again, and a
--- person checks it. The measured places on the map never change (`vacuum_map_placement`).
+-- What a vacuum measured is stored on its own map. When a person moves the floorplan of such a map, the engine updates the
+-- placement of the map. When the rooms that the map covers move, the map gets a new placement in the same transaction. When
+-- all of these rooms move by the same amount, the map moves with them. When only some of them move, the engine lines up the
+-- map with the rooms again, and a person checks it. The measured places on the map never change (`vacuum_map_placement`).
 --
 -- When a person assigns a floorplan to another floor, they also choose whether the things on it move too. For each such
 -- thing, the engine updates the floor and changes the z by the difference between the two surfaces.
@@ -759,37 +768,40 @@ CREATE UNIQUE INDEX room_corner_by_room ON room_corner (room_id, outline_positio
 CREATE TABLE floorplan (
     -- The key of the row.
     id                       INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The floor that the image shows. NULL: nobody assigned the floorplan to a floor yet.
+    -- The floor that the image shows. NULL: nobody assigned the floorplan to a floor yet, or the map of a vacuum gives it.
     floor_id                 INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
     -- The name that a person gave the floorplan. NULL: nobody gave one, and the screen shows the name of its floor.
     name                     TEXT CONSTRAINT floorplan_name_limit CHECK (length(name) >= 1),
     -- What the image is. 'sketch': a person's own drawing, which is not to scale. 'scale_drawing': a drawing whose lengths
-    -- have one scale, such as an architect's. 'blank': a blank floor of a size that a person typed. 'starter_house': a blank
-    -- floor that the starter house created from the rooms of Home Assistant. 'scan': an image that PadSpan drew from the
-    -- file of a room scan. 'drawing_file': an image that PadSpan drew from the file of a drawing program, such as a DXF
-    -- file. The facts of these two are in `floorplan_file`. 'vacuum_map': the image of a vacuum's own map.
+    -- have one scale, such as an architect's. 'blank': a blank area of a size that a person typed. 'starter_house': a blank
+    -- area that the starter house created from the rooms of Home Assistant. These two have no image. 'scan': an image that
+    -- PadSpan drew from the file of a room scan. 'drawing_file': an image that PadSpan drew from the file of a drawing
+    -- program, such as a DXF file. The facts of these two are in `floorplan_file`. 'vacuum_map': the image of a vacuum's own
+    -- map.
     floorplan_type           TEXT NOT NULL DEFAULT 'scale_drawing' CONSTRAINT floorplan_floorplan_type_words CHECK (floorplan_type IN ('sketch', 'scale_drawing', 'blank', 'starter_house', 'scan', 'drawing_file', 'vacuum_map')),
     -- 1: a person hid the floorplan in the lists of all floorplans. They can show it again.
     hidden                   INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1)),
     -- ---- the placement of the image in the house. At a rotation of 0, the house's x goes to the right of the image, and
     -- ---- its y goes down it. A positive rotation goes from the x axis to the y axis. A mirrored image has a shear of 180.
     -- ---- When a client saves a line-up, it also sends the old numbers that it saw. When one of them differs from the row,
-    -- ---- somebody else moved the floorplan in the meantime, and the engine refuses the save.
+    -- ---- somebody else moved the floorplan in the meantime, and the engine refuses the save. NULL in the six columns: the
+    -- ---- image is the one of a vacuum's map. The engine computes its placement from the one of the map
+    -- ---- (`floorplan_vacuum_map`).
     -- The x of the place in the house of the image's top left corner.
-    placed_origin_x_m        REAL NOT NULL,
+    placed_origin_x_m        REAL,
     -- The y of the place in the house of the image's top left corner.
-    placed_origin_y_m        REAL NOT NULL,
+    placed_origin_y_m        REAL,
     -- The width of the area in the house that the image shows.
-    placed_width_m           REAL NOT NULL CONSTRAINT floorplan_placed_width_m_limit CHECK (placed_width_m > 0),
+    placed_width_m           REAL CONSTRAINT floorplan_placed_width_m_limit CHECK (placed_width_m > 0),
     -- The depth of the area in the house that the image shows, along the height of the image. When the image is not to
     -- scale, the two lengths do not have the same proportion as the image.
-    placed_depth_m           REAL NOT NULL CONSTRAINT floorplan_placed_depth_m_limit CHECK (placed_depth_m > 0),
+    placed_depth_m           REAL CONSTRAINT floorplan_placed_depth_m_limit CHECK (placed_depth_m > 0),
     -- The rotation of the image in the house.
-    placed_rotation_degrees  REAL NOT NULL DEFAULT 0,
+    placed_rotation_degrees  REAL,
     -- The shear of the image's vertical axis against its horizontal axis.
-    placed_shear_degrees     REAL NOT NULL DEFAULT 0,
+    placed_shear_degrees     REAL,
     -- 1: the placement is the engine's guess, because nobody measured the floorplan or lined it up with another one. The
-    -- first measurement or line-up sets 0, and only an undo of that act sets 1 again.
+    -- first measurement or line-up sets 0. An undo of that act sets 1 again, and so does a new image with another scale.
     placement_is_provisional INTEGER NOT NULL DEFAULT 1 CHECK (placement_is_provisional IN (0, 1)),
     -- ---- the scale
     -- 1: the sizes of the rooms look wrong for the measured scale, and a person said that the scale is right. No screen then
@@ -803,7 +815,12 @@ CREATE TABLE floorplan (
     -- new row and updates this reference. So a browser can compare this number with the image that it shows, and a drawing
     -- on an older image is out of date. After a cut or a turn, the engine updates the places on the image: the known
     -- lengths, the places from a file, and the questions and suggestions of an AI. The things in the house do not move.
-    floorplan_image_id       INTEGER NOT NULL UNIQUE REFERENCES floorplan_image (id) ON DELETE RESTRICT,
+    --
+    -- At a replace, the places on the old image say nothing about the new one. So the engine deletes the known lengths, the
+    -- row of `floorplan_file`, the questions and the suggestions, and the type becomes the one of the new image. The
+    -- placement stays only when the new image has the same proportions and the person says that it shows the same area.
+    -- Otherwise the placement is provisional again, and the screen asks for a new measurement. NULL: a blank floorplan.
+    floorplan_image_id       INTEGER UNIQUE REFERENCES floorplan_image (id) ON DELETE RESTRICT,
     created_ms               INTEGER NOT NULL,
     created_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms               INTEGER NOT NULL,
@@ -812,8 +829,16 @@ CREATE TABLE floorplan (
     UNIQUE (id, floorplan_type),
     -- A person can only confirm a measured scale, and not a guessed one.
     CONSTRAINT floorplan_confirmed_scale_is_measured CHECK (scale_confirmed = 0 OR placement_is_provisional = 0),
-    -- A vacuum measures its map with a laser, so a person can move and turn the image of the map, but not shear it.
-    CONSTRAINT floorplan_vacuum_map_has_no_shear CHECK (floorplan_type <> 'vacuum_map' OR placed_shear_degrees = 0),
+    -- The floorplan of a vacuum's map has the place of that map, and no second one here. Every other floorplan has a whole
+    -- placement.
+    CONSTRAINT floorplan_placement_fits_type
+        CHECK ((floorplan_type = 'vacuum_map') = (placed_origin_x_m IS NULL) AND (placed_origin_x_m IS NULL) = (placed_origin_y_m IS NULL)
+               AND (placed_origin_x_m IS NULL) = (placed_width_m IS NULL) AND (placed_origin_x_m IS NULL) = (placed_depth_m IS NULL)
+               AND (placed_origin_x_m IS NULL) = (placed_rotation_degrees IS NULL) AND (placed_origin_x_m IS NULL) = (placed_shear_degrees IS NULL)),
+    -- The map of a vacuum gives the floor too, and a laser measured it, so nothing about its placement is a guess.
+    CONSTRAINT floorplan_vacuum_map_is_measured CHECK (floorplan_type <> 'vacuum_map' OR (floor_id IS NULL AND placement_is_provisional = 0)),
+    -- Only a blank floorplan has no image.
+    CONSTRAINT floorplan_image_fits_type CHECK ((floorplan_image_id IS NULL) = (floorplan_type IN ('blank', 'starter_house'))),
     -- The parent key of a known length, which needs a measured placement.
     UNIQUE (id, placement_is_provisional)
 ) STRICT;
@@ -937,6 +962,39 @@ CREATE TABLE floorplan_file_wall_end (
     -- The ends of a file's walls have the numbers of their order.
     PRIMARY KEY (floorplan_id, wall_end_number)
 ) STRICT, WITHOUT ROWID;
+
+-- ------------------------------------------------ a floorplan from the map of a vacuum
+
+-- The facts about a floorplan whose image PadSpan drew from the map of a vacuum: which map it is, and which part of the map
+-- the image shows. The floorplan has no placement of its own. The engine computes it from the placement of the map and from
+-- this part, so the two can never disagree. When a person cuts or turns the image, only this part changes. A floorplan of a
+-- map that nobody lined up has no placement yet, and no screen shows it in the house.
+CREATE TABLE floorplan_vacuum_map (
+    -- The floorplan.
+    floorplan_id         INTEGER PRIMARY KEY,
+    -- The type of that floorplan. Only a floorplan of this type can have a row here.
+    floorplan_type       TEXT NOT NULL DEFAULT 'vacuum_map' CONSTRAINT floorplan_vacuum_map_floorplan_type_words CHECK (floorplan_type IN ('vacuum_map')),
+    -- The map. It has one floorplan at most. The engine keeps the row of a map that the vacuum lost, so the floorplan keeps
+    -- its place too.
+    vacuum_map_id        INTEGER NOT NULL UNIQUE REFERENCES vacuum_map (id) ON DELETE RESTRICT,
+    -- ---- the part of the map that the image shows, in meters on the map
+    -- The x of the image's top left corner.
+    map_origin_x_m       REAL NOT NULL,
+    -- The y of that corner.
+    map_origin_y_m       REAL NOT NULL,
+    -- The width of the part.
+    map_width_m          REAL NOT NULL CONSTRAINT floorplan_vacuum_map_map_width_m_limit CHECK (map_width_m > 0),
+    -- The depth of the part.
+    map_depth_m          REAL NOT NULL CONSTRAINT floorplan_vacuum_map_map_depth_m_limit CHECK (map_depth_m > 0),
+    -- The rotation of the image on the map.
+    map_rotation_degrees REAL NOT NULL DEFAULT 0,
+    created_ms           INTEGER NOT NULL,
+    created_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms           INTEGER NOT NULL,
+    updated_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- It includes the type, so only a floorplan from a vacuum's map has such a row.
+    FOREIGN KEY (floorplan_id, floorplan_type) REFERENCES floorplan (id, floorplan_type) ON DELETE CASCADE
+) STRICT;
 
 -- ------------------------------------------------ what an AI read and asked
 
@@ -1179,7 +1237,7 @@ CREATE TABLE floorplan_suggestion (
     floor_id                INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
     -- The room, for the outline of a room. NULL: the house does not have this room yet, or another type. For a room of a
     -- file, nobody assigned one yet, and the engine computes at each read which room the shape fits.
-    room_id                 INTEGER REFERENCES room (id) ON DELETE RESTRICT,
+    room_id                 INTEGER REFERENCES room (id) ON DELETE SET NULL,
     -- The door or the window. NULL: the house does not have it yet, or another type.
     building_element_id     INTEGER REFERENCES building_element (id) ON DELETE SET NULL,
     -- For a railing, the suggestion of the stairs beside it. When a person called the stairs wrong, the railing needs no
@@ -1308,7 +1366,8 @@ CREATE TABLE floorplan_suggestion_placement (
 -- solver computes a weaker signal when the straight line from the device to the scanner goes through a building element, and
 -- not when that line passes above or below it. A wall of a room is not a building element: it is a side of the room's
 -- outline, and its loss is in `room_corner`. A built wall stands somewhere else, such as in the middle of a room or outside
--- of all rooms. An open edge says that a part of a room's side has no wall.
+-- of all rooms. An open edge says that a part of a room's side has no wall. A built wall has no color, and the viewer draws
+-- it in the color of its material.
 --
 -- No column references the wall that contains a door, because the two ends of the door already say it. A door, a window, a
 -- doorway or an open edge on the line of a wall is a gap in that wall. The solver uses the loss of the opening there, and
@@ -1604,7 +1663,7 @@ CREATE INDEX device_by_kept_device ON device (merged_into) WHERE merged_into IS 
 -- of a scanner is not known by that alone, because no list shows it. A test compares this list with the foreign keys.
 CREATE VIEW device_known AS
 SELECT id FROM device
-WHERE name IS NOT NULL OR tracking_choice IS NOT NULL OR stationary = 1 OR guest_tag = 1 OR switches_room_lights = 0
+WHERE merged_into IS NULL AND (name IS NOT NULL OR tracking_choice IS NOT NULL OR stationary = 1 OR guest_tag = 1 OR switches_room_lights = 0
    OR alone_in_beacon_report = 1 OR rssi_at_1m_dbm IS NOT NULL OR expected_room_id IS NOT NULL
    OR identity_resolving_key_notice_dismissed = 1 OR person_id IS NOT NULL
    OR id IN (SELECT device_id FROM device_notification_rule UNION ALL SELECT device_id FROM identifier_identity_resolving_key
@@ -1612,7 +1671,7 @@ WHERE name IS NOT NULL OR tracking_choice IS NOT NULL OR stationary = 1 OR guest
              UNION ALL SELECT device_id FROM house_object UNION ALL SELECT device_id FROM viewer_director_subject
              UNION ALL SELECT device_id FROM client_locate_device UNION ALL SELECT tag_device_id FROM vacuum
              UNION ALL SELECT device_id FROM guest_stay WHERE end_ms IS NULL
-             UNION ALL SELECT merged_into FROM device WHERE merged_into IS NOT NULL);
+             UNION ALL SELECT merged_into FROM device WHERE merged_into IS NOT NULL));
 
 -- A recipient: a phone, an e-mail address or an action of Home Assistant to which PadSpan sends notifications. A person adds
 -- each one once. The notification rule of a device and the stay of a guest then choose from these recipients, and the marks
@@ -1641,10 +1700,10 @@ CREATE TABLE notification_recipient (
     -- 1: it receives each notification of a rule or a stay that has no recipient of its own.
     receives_by_default          INTEGER NOT NULL DEFAULT 0 CHECK (receives_by_default IN (0, 1)),
     -- 1: it receives a notification when an alarm in the house starts, when it ends, and when it lasts too long. The engine
-    -- accepts this mark for 5 recipients at most, and the next one too.
+    -- accepts this mark for 5 recipients at most.
     receives_alarms              INTEGER NOT NULL DEFAULT 1 CHECK (receives_alarms IN (0, 1)),
     -- 1: it receives the other notifications about the house: that the vacation mode ended, and that a tag fell off a
-    -- vacuum.
+    -- vacuum. The engine accepts this mark for 5 recipients at most.
     receives_house_notifications INTEGER NOT NULL DEFAULT 1 CHECK (receives_house_notifications IN (0, 1)),
     -- 1: it receives the message of each morning about the day before. No row with this mark: the engine creates no message.
     receives_morning_message     INTEGER NOT NULL DEFAULT 0 CHECK (receives_morning_message IN (0, 1)),
@@ -2859,15 +2918,37 @@ CREATE TABLE calibration_sender (
     updated_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
+-- A walk of a person who carried a sender, so that the engine could measure its signal at several places. The walk groups
+-- its calibration points, so a person can see what one walk changed, and delete it whole. When the last point of a walk is
+-- deleted, the engine deletes the walk too.
+CREATE TABLE calibration_walk (
+    -- The key of the row.
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- How the engine knew the places. 'room': the person said the room and walked through it. A new walk in the same room
+    -- replaces it. 'camera': the phone in the person's hand followed its own place with its camera, after the person lined
+    -- up the drawn house with the real walls. Such a walk can go through several rooms and floors, and it replaces no other
+    -- walk.
+    walk_type  TEXT NOT NULL CONSTRAINT calibration_walk_walk_type_words CHECK (walk_type IN ('room', 'camera')),
+    -- The room through which the person walked. NULL: a walk with the camera, whose points have their measured places.
+    room_id    INTEGER REFERENCES room (id) ON DELETE RESTRICT,
+    created_ms INTEGER NOT NULL,
+    created_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms INTEGER NOT NULL,
+    updated_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A person starts a walk through a room by saying the room, and no other walk has one.
+    CONSTRAINT calibration_walk_room_fits_type CHECK ((walk_type = 'room') = (room_id IS NOT NULL))
+) STRICT;
+-- The walks through a room, for the walk that replaces them. A room has more than one only after a merge of two rooms.
+CREATE INDEX calibration_walk_by_room ON calibration_walk (room_id) WHERE room_id IS NOT NULL;
+
 -- A calibration point: one known place in the house, with the signal strength that each scanner measured for a sender at
 -- that place. The fit of each scanner and the match of a device's room read the points.
 --
 -- The engine creates no point at a provisional place, because its meters would be a guess. The room of a point is the room
 -- that contains its place, so it is still right when somebody changes an outline.
 --
--- When a person walks through a room, the engine creates several points with the `creation_method` 'room_walk'. A new walk
--- in the same room replaces them, so a room has the points of only one walk. The newest such points give the room of the
--- last walk.
+-- A walk of a person gives several points (`calibration_walk`). A walk with the camera gives one point for each cube of 0.5m
+-- through which the phone went, at the place and the height that the camera measured.
 --
 -- The points of a vacuum that are at the same spot of its map, 0.5m apart at most, count as one point. Each fit divides the
 -- weight of each of these points by their number. The engine computes these groups at each fit, in the order of the ids. So
@@ -2876,16 +2957,16 @@ CREATE TABLE calibration_point (
     -- The key of the row.
     id                    INTEGER PRIMARY KEY AUTOINCREMENT,
     -- How the point was created. 'spot': a person stood at a spot. 'stationary_beacon': the engine's own measurement of a
-    -- stationary beacon. 'room_walk': a walk through a room. 'beacon_tune': the tune of the house's beacons. 'vacuum': a
-    -- vacuum.
-    creation_method       TEXT NOT NULL DEFAULT 'spot' CONSTRAINT calibration_point_creation_method_words CHECK (creation_method IN ('spot', 'stationary_beacon', 'room_walk', 'beacon_tune', 'vacuum')),
+    -- stationary beacon. 'walk': a walk of a person, which has its own row. 'beacon_tune': the tune of the house's beacons.
+    -- 'vacuum': a vacuum.
+    creation_method       TEXT NOT NULL DEFAULT 'spot' CONSTRAINT calibration_point_creation_method_words CHECK (creation_method IN ('spot', 'stationary_beacon', 'walk', 'beacon_tune', 'vacuum')),
     -- ---- the place
     -- The floor of the place. NULL: nothing says which floor, as at an old point from the upgrade.
     floor_id              INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
-    -- The room in which a person said they were at the measurement: in a walk, and at a spot. It is a second fact beside the
-    -- place, and the list of findings shows the points where the two say another room, because then an outline can be
-    -- wrong. It is the room of the point only in a walk and where the floor is not known. NULL: nobody said a room, as at a
-    -- point of a stationary beacon or of a vacuum.
+    -- The room in which a person said they were at the measurement at a spot. It is a second fact beside the place, and the
+    -- list of findings shows the points where the two say another room, because then an outline can be wrong. It is the room
+    -- of the point only where the floor is not known. NULL: nobody said a room, as at a point of a stationary beacon or of a
+    -- vacuum, or the point is from a walk, whose own row says the room.
     stated_room_id        INTEGER REFERENCES room (id) ON DELETE RESTRICT,
     -- The x of the place in the house.
     x_m                   REAL NOT NULL,
@@ -2904,7 +2985,9 @@ CREATE TABLE calibration_point (
     -- How much the point counts in a fit, against a usual point with the weight 1. A person lowers it for one point on the
     -- Cleanup card. For a point of a vacuum, `vacuum.calibration_points_influence` gives it.
     weight                REAL NOT NULL DEFAULT 1 CONSTRAINT calibration_point_weight_limit CHECK (weight > 0 AND weight <= 10),
-    -- ---- what a vacuum's point belongs to
+    -- ---- what the point belongs to
+    -- The walk that gave the point. NULL: the point is from no walk.
+    calibration_walk_id   INTEGER REFERENCES calibration_walk (id) ON DELETE CASCADE,
     -- The outing that the point belongs to. A person can delete the points of one outing. NULL: the point belongs to no
     -- outing.
     vacuum_outing_id      INTEGER REFERENCES vacuum_outing (id) ON DELETE RESTRICT,
@@ -2921,14 +3004,18 @@ CREATE TABLE calibration_point (
     CONSTRAINT calibration_point_provisional_needs_z CHECK (z_is_provisional = 0 OR z_m IS NOT NULL),
     -- A standstill that gave a point was in an outing.
     CONSTRAINT calibration_point_standstill_needs_outing CHECK (vacuum_standstill_id IS NULL OR vacuum_outing_id IS NOT NULL),
-    -- A person starts a walk by saying the room.
-    CONSTRAINT calibration_point_walk_needs_room CHECK (creation_method <> 'room_walk' OR stated_room_id IS NOT NULL),
+    -- Only the points of a walk have a walk, and each of them has one.
+    CONSTRAINT calibration_point_walk_fits_method CHECK ((creation_method = 'walk') = (calibration_walk_id IS NOT NULL)),
+    -- The room of a walk is stored once, in the row of the walk.
+    CONSTRAINT calibration_point_walk_has_the_room CHECK (calibration_walk_id IS NULL OR stated_room_id IS NULL),
     -- Only the points of a vacuum belong to an outing.
     CONSTRAINT calibration_point_outing_needs_vacuum CHECK (vacuum_outing_id IS NULL OR creation_method = 'vacuum'),
     -- It holds the outing too, so a point and its standstill have one outing.
     FOREIGN KEY (vacuum_standstill_id, vacuum_outing_id) REFERENCES vacuum_standstill (id, vacuum_outing_id) ON DELETE RESTRICT
 ) STRICT;
--- The points of the last walk through a room.
+-- The points of a walk. Most points have none.
+CREATE INDEX calibration_point_by_walk ON calibration_point (calibration_walk_id) WHERE calibration_walk_id IS NOT NULL;
+-- The points at which a person said a room, for a merge of two rooms.
 CREATE INDEX calibration_point_by_stated_room ON calibration_point (stated_room_id) WHERE stated_room_id IS NOT NULL;
 -- The points of a sender, and the automatic ones among them.
 CREATE INDEX calibration_point_by_sender ON calibration_point (calibration_sender_id, creation_method);
@@ -3097,7 +3184,8 @@ CREATE TABLE calibration_radio_model (
 --   identifier_address with a     the limit of the reports           The device's newest address, an address with the
 --   device or a guess                                                proof 'first_address', 'person' or 'public', and an
 --                                                                    address that a row of the line above references.
---   device not in `device_known`  the limit of the strangers         Nothing. A capture keeps its own rows.
+--   device not in `device_known`  the limit of the strangers         A merged device, by the line for it below. A capture
+--                                                                    keeps its own rows.
 --   identifier_advertised_
 --   identity with no device       the limit of the acts              An identity that several devices share, because its row
 --                                                                    holds the proof.
@@ -3137,9 +3225,10 @@ CREATE TABLE calibration_radio_model (
 --     deleted
 -- When the engine restores a snapshot, it takes the rows of these tables from the replaced file, if it can read that file.
 -- When such a row references a scanner, a room or a floor that the snapshot does not have, the engine copies that row too
--- and retires it. A device with a running stay is a guest tag again. When the snapshot does not have a device, the engine
--- does not copy the history of that device, and it copies an ended stay of that device without the device. It does not copy
--- the track of an outing that the snapshot does not have.
+-- and retires it. A device with a running stay is a guest tag again, and the engine copies its row when the snapshot does
+-- not have it. When the snapshot does not have another device, the engine does not copy the history of that device, and it
+-- copies an ended stay of that device without the device. It does not copy the track of an outing that the snapshot does not
+-- have.
 --
 -- A restore takes two more things from the replaced file, because they are about the present and not about the setup:
 --   - the options of the vacation mode, so that a restore never changes a mode that runs: the `vacation_` settings, and
@@ -3550,44 +3639,43 @@ CREATE INDEX capture_statement_by_device ON capture_statement (capture_device_id
 
 -- ====================================================================== 13. The accuracy
 
--- The score of the calibration before and after new points, so that a person sees what the new points changed: the walk of a
--- person through each room, and each room location run of a vacuum. A score is the summary of the test
--- (`accuracy_test_point`) at that time. The points change later, so no query can compute an old score again. When a person
--- deletes the points of a walk or walks through the room again, the engine deletes the earlier scores of that walk.
+-- The score of the calibration before and after new points, so that a person sees what the new points changed: each walk of
+-- a person, and each room location run of a vacuum. A score is the summary of the test (`accuracy_test_point`) at that time.
+-- The points change later, so no query can compute an old score again.
 CREATE TABLE accuracy_calibration_score (
     -- The key of the row.
-    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The room through which a person walked. NULL: a room location run created the points.
-    room_id            INTEGER REFERENCES room (id) ON DELETE RESTRICT,
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- The walk that created the points. NULL: a room location run created them.
+    calibration_walk_id INTEGER REFERENCES calibration_walk (id) ON DELETE CASCADE,
     -- The room location run that created the points. NULL: a walk created them.
-    vacuum_outing_id   INTEGER,
+    vacuum_outing_id    INTEGER,
     -- The type of that outing. Only a room location run can have a score. NULL: no outing created the points.
-    outing_type        TEXT CONSTRAINT accuracy_calibration_score_outing_type_words CHECK (outing_type IN ('target')),
+    outing_type         TEXT CONSTRAINT accuracy_calibration_score_outing_type_words CHECK (outing_type IN ('target')),
     -- When the engine tested: before the new points, or after it created them.
-    test_moment        TEXT NOT NULL CONSTRAINT accuracy_calibration_score_test_moment_words CHECK (test_moment IN ('before', 'after')),
+    test_moment         TEXT NOT NULL CONSTRAINT accuracy_calibration_score_test_moment_words CHECK (test_moment IN ('before', 'after')),
     -- The method to compute a place that the test judged, as in `accuracy_test_point`.
-    test_method        TEXT NOT NULL CONSTRAINT accuracy_calibration_score_test_method_words CHECK (test_method IN ('nearest_points', 'trained_model')),
+    test_method         TEXT NOT NULL CONSTRAINT accuracy_calibration_score_test_method_words CHECK (test_method IN ('nearest_points', 'trained_model')),
     -- The count of test spots in a room with an outline.
-    test_spot_count    INTEGER NOT NULL CONSTRAINT accuracy_calibration_score_test_spot_count_limit CHECK (test_spot_count >= 0),
+    test_spot_count     INTEGER NOT NULL CONSTRAINT accuracy_calibration_score_test_spot_count_limit CHECK (test_spot_count >= 0),
     -- The count of those spots whose room was right.
-    correct_room_count INTEGER NOT NULL CONSTRAINT accuracy_calibration_score_correct_room_count_limit CHECK (correct_room_count BETWEEN 0 AND test_spot_count),
+    correct_room_count  INTEGER NOT NULL CONSTRAINT accuracy_calibration_score_correct_room_count_limit CHECK (correct_room_count BETWEEN 0 AND test_spot_count),
     -- The median distance in three dimensions between the place that the method gave and the spot. NULL: it gave none.
-    median_error_m     REAL CONSTRAINT accuracy_calibration_score_median_error_m_limit CHECK (median_error_m >= 0),
-    created_ms         INTEGER NOT NULL,
-    created_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms         INTEGER NOT NULL,
-    updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    median_error_m      REAL CONSTRAINT accuracy_calibration_score_median_error_m_limit CHECK (median_error_m >= 0),
+    created_ms          INTEGER NOT NULL,
+    created_by          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms          INTEGER NOT NULL,
+    updated_by          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- It includes the type, so no other outing has a score.
     FOREIGN KEY (vacuum_outing_id, outing_type) REFERENCES vacuum_outing (id, outing_type) ON DELETE CASCADE,
-    -- A score belongs to a walk through a room or to a room location run.
-    CONSTRAINT accuracy_calibration_score_references_one_thing CHECK ((room_id IS NULL) <> (vacuum_outing_id IS NULL)),
+    -- A score belongs to a walk or to a room location run.
+    CONSTRAINT accuracy_calibration_score_references_one_thing CHECK ((calibration_walk_id IS NULL) <> (vacuum_outing_id IS NULL)),
     -- A score of an outing names the outing with its type.
     CONSTRAINT accuracy_calibration_score_outing_has_type CHECK ((vacuum_outing_id IS NULL) = (outing_type IS NULL))
 ) STRICT;
 -- A room location run has one score for each moment and each method.
 CREATE UNIQUE INDEX accuracy_calibration_score_of_outing ON accuracy_calibration_score (vacuum_outing_id, test_moment, test_method) WHERE vacuum_outing_id IS NOT NULL;
--- The walk through a room has one score for each moment and each method.
-CREATE UNIQUE INDEX accuracy_calibration_score_of_walk ON accuracy_calibration_score (room_id, test_moment, test_method) WHERE room_id IS NOT NULL;
+-- A walk has one score for each moment and each method.
+CREATE UNIQUE INDEX accuracy_calibration_score_of_walk ON accuracy_calibration_score (calibration_walk_id, test_moment, test_method) WHERE calibration_walk_id IS NOT NULL;
 
 -- What the test of the calibration found for one calibration point by one method. The test leaves out one spot after the
 -- other, and computes the place of each of its points from the remaining points. It tests both methods that compute a place,
@@ -3668,7 +3756,8 @@ CREATE TABLE accuracy_occupancy_check (
 -- calibration point. The engine computes the findings again from the outings, the standstills and the house, and it hides
 -- each one with an answer here. A finding is the same one when its type and its things are the same, and its place is at
 -- most 1m away. This table holds each such answer, and no other table does. A new answer deletes the row and creates a new
--- one, so `created_ms` is the time of the answer.
+-- one, so `created_ms` is the time of the answer. When a person moves a scanner, the engine deletes the answers about its
+-- place and its signal, because they were about the earlier place.
 CREATE TABLE accuracy_finding_answer (
     -- The key of the row.
     id                   INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -4178,9 +4267,6 @@ CREATE TABLE house_object (
     -- The object that this one stands on or hangs on, such as the shelf above a strip of lights. When a person moves or
     -- rotates that object, the engine moves this one with it. NULL: it is attached to none, or that object was deleted.
     attached_to                  INTEGER REFERENCES house_object (id) ON DELETE SET NULL,
-    -- Only for stairs: the floor to which they lead. When a person selected none, the engine uses the next floor up. NULL:
-    -- the object is not a set of stairs, or the stairs do not lead to a floor of the house and have their own height.
-    stairs_to_floor_id           INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
     -- ---- the form
     -- The type of the object, by the builder's word, such as `stairs`, `pendant`, `hexagon` or `scanner`. The engine keeps a
     -- type that a version of the client does not know, and the client draws it as a box. So the list is open. NULL: nobody
@@ -4194,9 +4280,10 @@ CREATE TABLE house_object (
     height_m                     REAL CONSTRAINT house_object_height_m_limit CHECK (height_m > 0),
     -- The model from an imported furniture library that the object shows. NULL: the client's builder draws the type.
     furniture_model_id           INTEGER REFERENCES furniture_model (id) ON DELETE RESTRICT,
-    -- What the client's builder draws the type from: a flat JSON object of 40 values at most, such as the shape, the style
-    -- and the railing of a set of stairs. The engine checks the form and the words at the save, and no later step reads a
-    -- value. NULL: the type has none, or each has its default.
+    -- What the client's builder draws the type from: a flat JSON object of 40 values at most, such as the count of drawers
+    -- and the style of the legs. What the rules or other rows read has columns, as the stairs do (`house_object_stairs`).
+    -- The engine checks the form and the words at the save, and no later step reads a value. NULL: the type has none, or
+    -- each has its default.
     parameters                   TEXT CHECK (parameters IS NULL OR json_valid(parameters)),
     -- The sheet that describes the object to a person: 40 plain fields at most, which a person typed or an AI read from a
     -- photo. A share takes it to the shared library. No picture is drawn from it. NULL: nobody described the object.
@@ -4229,9 +4316,8 @@ CREATE TABLE house_object (
         CHECK (placed_floor_id IS NOT NULL OR (placed_x_y_is_provisional = 0 AND placed_z_is_provisional = 0)),
     -- Only an object with a place can be attached, and not to itself.
     CONSTRAINT house_object_attached_needs_place CHECK (attached_to IS NULL OR (attached_to <> id AND placed_floor_id IS NOT NULL)),
-    -- Only stairs lead to a floor, and not to the one on which they start.
-    CONSTRAINT house_object_stairs_go_to_another_floor
-        CHECK (stairs_to_floor_id IS NULL OR (form_type IS 'stairs' AND stairs_to_floor_id IS NOT placed_floor_id))
+    -- The parent key of the facts about stairs.
+    UNIQUE (id, form_type)
 ) STRICT;
 -- The objects of an entity, for its place and for its delete.
 CREATE INDEX house_object_by_entity ON house_object (entity_id) WHERE entity_id IS NOT NULL;
@@ -4255,19 +4341,49 @@ CREATE TABLE house_object_color (
     PRIMARY KEY (house_object_id, color_position)
 ) STRICT, WITHOUT ROWID;
 
+-- What only a set of stairs has. They connect two floors, a person can walk over them in the viewer, and they open a hole in
+-- the upper floor.
+CREATE TABLE house_object_stairs (
+    -- The object.
+    house_object_id INTEGER PRIMARY KEY,
+    -- The type of that object. Only an object of this type can have a row here.
+    form_type       TEXT NOT NULL DEFAULT 'stairs' CONSTRAINT house_object_stairs_form_type_words CHECK (form_type IN ('stairs')),
+    -- The floor to which they lead. When a person selected none, the engine uses the next floor up. The engine refuses the
+    -- floor on which they start. NULL: they do not lead to a floor of the house and have their own height.
+    to_floor_id     INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
+    -- The shape, by the client's word, such as `straight`. A later version adds words, so the list is open.
+    stairs_shape    TEXT NOT NULL CONSTRAINT house_object_stairs_stairs_shape_form CHECK (stairs_shape GLOB '[a-z]*' AND stairs_shape NOT GLOB '*[^a-z0-9_]*'),
+    -- The style of the steps, by the client's word. The list is open too. NULL: the usual one.
+    stairs_style    TEXT CONSTRAINT house_object_stairs_stairs_style_form CHECK (stairs_style GLOB '[a-z]*' AND stairs_style NOT GLOB '*[^a-z0-9_]*'),
+    -- The direction in which stairs with a turn go. NULL: the shape has no turn.
+    turn_direction  TEXT CONSTRAINT house_object_stairs_turn_direction_words CHECK (turn_direction IN ('left', 'right')),
+    -- The sides that have a railing. NULL: none.
+    railing_sides   TEXT CONSTRAINT house_object_stairs_railing_sides_words CHECK (railing_sides IN ('left', 'right', 'both')),
+    -- The style of the railing: with balusters, with no top rail, or one bar. NULL: no railing, or the usual one.
+    railing_style   TEXT CONSTRAINT house_object_stairs_railing_style_words CHECK (railing_style IN ('balustrade', 'no_top_rail', 'single_bar')),
+    created_ms      INTEGER NOT NULL,
+    created_by      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms      INTEGER NOT NULL,
+    updated_by      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- It includes the type, so only stairs have such a row, and it follows a change of the type only after its delete.
+    FOREIGN KEY (house_object_id, form_type) REFERENCES house_object (id, form_type) ON DELETE CASCADE,
+    -- A railing with a style is on one side at least.
+    CONSTRAINT house_object_stairs_style_needs_railing CHECK (railing_style IS NULL OR railing_sides IS NOT NULL)
+) STRICT;
+
 -- An object that is a line of lights, such as a strip under a shelf or a string of bulbs. Its 2 to 64 points are rows of
--- `house_object_line_point`. An object without a row here is not a line.
-CREATE TABLE house_object_line (
+-- `house_object_strip_point`. An object without a row here is not a line.
+CREATE TABLE house_object_strip (
     -- The object.
     house_object_id INTEGER PRIMARY KEY REFERENCES house_object (id) ON DELETE CASCADE,
     -- The way that the lights shine: up, down, into the room or at the wall.
-    shine_direction TEXT NOT NULL CONSTRAINT house_object_line_shine_direction_words CHECK (shine_direction IN ('up', 'down', 'room', 'wall')),
+    shine_direction TEXT NOT NULL CONSTRAINT house_object_strip_shine_direction_words CHECK (shine_direction IN ('up', 'down', 'room', 'wall')),
     -- 1: the line closes from the last point to the first one, such as round a room.
     closed_loop     INTEGER NOT NULL DEFAULT 0 CHECK (closed_loop IN (0, 1)),
     -- How far a string of bulbs hangs down between two points. NULL: the line does not hang.
-    sag_m           REAL CONSTRAINT house_object_line_sag_m_limit CHECK (sag_m BETWEEN 0 AND 1.5),
+    sag_m           REAL CONSTRAINT house_object_strip_sag_m_limit CHECK (sag_m BETWEEN 0 AND 1.5),
     -- The distance between two bulbs of a string. NULL: the line has no single bulbs.
-    spacing_m       REAL CONSTRAINT house_object_line_spacing_m_limit CHECK (spacing_m BETWEEN 0.15 AND 2),
+    spacing_m       REAL CONSTRAINT house_object_strip_spacing_m_limit CHECK (spacing_m BETWEEN 0.15 AND 2),
     created_ms      INTEGER NOT NULL,
     created_by      INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms      INTEGER NOT NULL,
@@ -4276,13 +4392,13 @@ CREATE TABLE house_object_line (
 
 -- One point of a line. Its place is in meters from the place of the object, along the axes of the object before its
 -- rotation. So when a person moves or rotates the object, or assigns it to another floor, no point changes.
-CREATE TABLE house_object_line_point (
+CREATE TABLE house_object_strip_point (
     -- The key of the row.
     id                 INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The object that is the line.
-    house_object_id    INTEGER NOT NULL REFERENCES house_object_line (house_object_id) ON DELETE CASCADE,
+    house_object_id    INTEGER NOT NULL REFERENCES house_object_strip (house_object_id) ON DELETE CASCADE,
     -- The position of the point along the line, from 0.
-    line_position      INTEGER NOT NULL CONSTRAINT house_object_line_point_line_position_limit CHECK (line_position BETWEEN 0 AND 63),
+    line_position      INTEGER NOT NULL CONSTRAINT house_object_strip_point_line_position_limit CHECK (line_position BETWEEN 0 AND 63),
     -- The x of the point from the place of the object.
     object_x_m         REAL NOT NULL,
     -- The y of the point from the place of the object.
@@ -4297,7 +4413,7 @@ CREATE TABLE house_object_line_point (
     updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 -- The points of a line, in their order. No two points have one position.
-CREATE UNIQUE INDEX house_object_line_point_by_line ON house_object_line_point (house_object_id, line_position);
+CREATE UNIQUE INDEX house_object_strip_point_by_line ON house_object_strip_point (house_object_id, line_position);
 
 -- A person or a device to which the director moves the camera when it enters a room or arrives at the house. A subject with
 -- no row in `viewer_director_subject_room`: each room.
@@ -4572,7 +4688,7 @@ CREATE TABLE client_notice (
 -- device, the screen asks.
 CREATE TABLE client_locate_device (
     -- The user: an `author` of the type 'person'.
-    user_id     INTEGER PRIMARY KEY,
+    used_by     INTEGER PRIMARY KEY,
     -- The type of that author. The one value refuses a row for an AI or for the engine.
     author_type TEXT NOT NULL DEFAULT 'person' CONSTRAINT client_locate_device_author_type_words CHECK (author_type IN ('person')),
     -- The device that the user carries.
@@ -4582,7 +4698,7 @@ CREATE TABLE client_locate_device (
     updated_ms  INTEGER NOT NULL,
     updated_by  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- It includes the type, so only a user has such a choice.
-    FOREIGN KEY (user_id, author_type) REFERENCES author (id, author_type) ON DELETE RESTRICT
+    FOREIGN KEY (used_by, author_type) REFERENCES author (id, author_type) ON DELETE RESTRICT
 ) STRICT;
 
 -- ====================================================================== 19. The vacuums
@@ -4764,13 +4880,6 @@ CREATE TABLE vacuum_map (
     manufacturer_map_id    TEXT CONSTRAINT vacuum_map_manufacturer_map_id_limit CHECK (length(manufacturer_map_id) >= 1),
     -- 1: the vacuum saved the map. 0: it draws the map again at its next outing, so nobody lines it up.
     saved_by_vacuum        INTEGER NOT NULL DEFAULT 1 CHECK (saved_by_vacuum IN (0, 1)),
-    -- The floorplan whose image is this map, and no other map. The two always have the same place in the house. When a
-    -- person moves the floorplan or assigns it to another floor, the engine moves the map in the same transaction. When the
-    -- map gets another placement by a line-up, the engine moves the image of the floorplan, and no thing on it. NULL: no
-    -- floorplan shows the map, or that floorplan was deleted. The engine then keeps the placement.
-    floorplan_id           INTEGER UNIQUE,
-    -- The type of that floorplan. The one value refuses a floorplan of another type. NULL: the map has no floorplan.
-    floorplan_type         TEXT CONSTRAINT vacuum_map_floorplan_type_words CHECK (floorplan_type IN ('vacuum_map')),
     -- ---- the backup of the map that the vacuum itself keeps, and from which a person can restore the map. NULL in both
     -- ---- columns: PadSpan ordered none.
     -- The backup's id, by the driver.
@@ -4787,11 +4896,7 @@ CREATE TABLE vacuum_map (
     -- A backup has its id at the manufacturer and its time.
     CONSTRAINT vacuum_map_backup_complete CHECK ((manufacturer_backup_id IS NULL) = (backed_up_ms IS NULL)),
     -- The parent key of an outing and of a standstill: the map is one of their vacuum.
-    UNIQUE (id, vacuum_id),
-    -- The reference and its type are both set or both NULL, because the foreign key uses both.
-    CONSTRAINT vacuum_map_floorplan_has_type CHECK ((floorplan_id IS NULL) = (floorplan_type IS NULL)),
-    -- It includes the type, so only a floorplan from a vacuum's map can represent the map.
-    FOREIGN KEY (floorplan_id, floorplan_type) REFERENCES floorplan (id, floorplan_type) ON DELETE SET NULL
+    UNIQUE (id, vacuum_id)
 ) STRICT;
 -- A vacuum has one map with one id.
 CREATE UNIQUE INDEX vacuum_map_manufacturer_map ON vacuum_map (vacuum_id, manufacturer_map_id) WHERE retired_ms IS NULL AND manufacturer_map_id IS NOT NULL;
@@ -4827,10 +4932,10 @@ CREATE TABLE vacuum_map_placement (
     placed_origin_z_m       REAL NOT NULL CONSTRAINT vacuum_map_placement_placed_origin_z_m_limit CHECK (placed_origin_z_m BETWEEN -50 AND 500),
     -- The rotation of the map.
     placed_rotation_degrees REAL NOT NULL,
-    -- How the map was lined up. 'person': a person did it, or checked the line-up and agreed. 'fit': the engine was
-    -- sure of the fit. 'dock': the engine placed a new map by the dock and the heading of the map before. 'floorplan': a
-    -- person moved the map's floorplan.
-    line_up_method          TEXT NOT NULL CONSTRAINT vacuum_map_placement_line_up_method_words CHECK (line_up_method IN ('person', 'fit', 'dock', 'floorplan')),
+    -- How the map was lined up. 'person': a person did it, also by a move of the map's floorplan, or checked the line-up and
+    -- agreed. 'fit': the engine was sure of the fit. 'dock': the engine placed a new map by the dock and the heading of the
+    -- map before.
+    line_up_method          TEXT NOT NULL CONSTRAINT vacuum_map_placement_line_up_method_words CHECK (line_up_method IN ('person', 'fit', 'dock')),
     -- ---- how good the fit was, for the person who checks it. NULL in both columns: the engine computed no fit.
     -- How good the fit was. 1 is a perfect one.
     fit_fraction            REAL CONSTRAINT vacuum_map_placement_fit_fraction_limit CHECK (fit_fraction BETWEEN 0 AND 1),

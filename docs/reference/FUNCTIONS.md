@@ -1050,6 +1050,31 @@ An administrator is a person whose Home Assistant account has administrator righ
   - for each room, one walk with its points: what each scanner heard, the device, and the time.
 - **Limits:** 90 seconds. The room must be on the map of the house.
 
+### FN382 Walk the house with the phone's camera to calibrate it
+
+- **Does:** A person walks through the house with a phone that follows its own place with its camera, and carries the device that the scanners hear. PadSpan ties each signal to the place where the phone was at that moment, and makes calibration points from it. One walk covers as many rooms and floors as the person likes.
+  - **Start.** The person picks the device to carry, as for a room walk, and opens **Walk a room** in the calibration on that phone. A card says whether this browser can do it, and prepares the 3D house. **Start the AR walk with depth** opens the camera over the whole screen, with all buttons on top of the picture. A second button starts the same picture without the depth sensor. That one cannot find the phone's place, so it cannot record.
+  - **Find the phone's place.** The person chooses the room they stand in, or leaves it at any room, and taps **Find my place**. They aim a small square first at the floor and then at the walls, and move the phone slowly. The phone measures the distance to what it sees. PadSpan looks for the place and the direction at which these distances fit the walls of the 3D house, again and again while the scan runs. The 3D house appears over the camera picture as soon as there is a first answer, and moves when a better answer comes. PadSpan says whether the place still changes, holds or is sure. The person taps **Done** when the drawn walls lie on the real walls. The house is then locked to the picture.
+  - **Correct it.** With **Adjust**, the person moves or turns the house by small or large steps and makes it fainter or stronger. **Place again** throws the place away and starts a new scan. **Plan** shows a plan of the floor with the phone on it, and **Hide house** takes the drawn house away.
+  - **Record.** The person taps **Record**, walks slowly, and taps **Stop**. PadSpan counts the signals during the walk.
+  - **Save or not.** PadSpan shows how many points it can save and how many it left out because they lie in no room. **Save** stores them and starts the accuracy test again. **Discard** throws the walk away. **Undo** takes back the walk that was just saved, and only that one. To leave with **Exit AR** before the save throws the walk away.
+- **Remembers:**
+  - for a walk: only its number. Each of its points carries it. PadSpan makes it. There is no list of the walks, and nothing else about a walk stays.
+  - for each point: its place in meters, its floor, the height of the phone above that floor, its device, the time of the save, that a camera walk made it, the number of its walk, and for each scanner up to 200 signal values with their middle value, their spread and their count. PadSpan works all of it out, and the person only chose the device. It has no room's name and no spot on a floorplan's picture. There is no limit for the number of points or walks. A point stays until a person takes back the walk or erases the point.
+  - for each scan of the walls: one record with the measured distances, the places of the phone, the walls of the house at the height of the phone and the answers that PadSpan found. It serves only to study a wrong answer later. PadSpan keeps the newest 30 for the house in Home Assistant's own folder. No screen shows them.
+  - in the phone's own browser: nothing. The chosen device, the chosen room, the place of the house, the steps of the correction and the strength of the picture are gone when the page closes.
+- **Limits:**
+  - The phone needs a browser that can show things over its camera and follow its own place, such as Chrome on an Android phone, and a depth sensor or a depth estimate that the browser may read. The view inside an app may not have it. The page must come over https.
+  - The phone needs its connection to Home Assistant for the whole recording. One message that fails ends the recording, and the walk cannot be saved.
+  - The house needs at least one room with a drawn outline. The 3D house is ready after some seconds, and PadSpan gives up after 40 seconds.
+  - One walk at a time for the house. A new one closes an open one without a save. With the setting for more security on, only an administrator records.
+  - The scan: 10 minutes at most. The square covers 10 degrees of the view. Distances from 0.5m to 3.5m count. Nothing counts while the phone turns faster than 45 degrees in a second. PadSpan works out the place about every 3 seconds. The place is sure when 3 answers in a row lie within 0.25m and 4 degrees on one floor, and fit clearly better than each other place.
+  - The correction: steps of 10cm and 2 degrees, or 50cm and 15 degrees. The house shows at 85% strength at the start, and from 10% to 90%.
+  - The recording: no fixed time. It is made for about 30 minutes. It stops taking in more after 400,000 signals or 120,000 places of the phone, and does not say so.
+  - A point: one for each cube of 50cm that the phone went through, with at least 3 signals of a scanner and at least 2 such scanners. A walking speed over 2m in a second, a gap of more than half a second, and each moment in which the camera lost its place do not count. A point outside each drawn room is left out. The height is kept from 0m to 3m.
+  - **Undo** works until the person starts the next recording or leaves the camera picture. After that, a person can only erase the points one by one, or all points of the house.
+- **Outside:** WebXR in the phone's browser, with its tracking, its depth and its detected walls. On Android the phone's ARCore does that work. Home Assistant's Bluetooth gives the signals.
+
 ### FN140 Go through the calibration step by step
 
 - **Does:** **Guided calibration** takes a person through five steps: check where the scanners are, choose the device with the floor and the time at each spot, walk the house, compute the model, and finish. A mark on the floorplan shows the next target. A person leaves at any time and keeps each saved point.

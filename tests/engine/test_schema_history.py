@@ -14,7 +14,7 @@ from schema_history import LAST_UPDATE, act, columns_of, lists, record, recorded
 HOUSE = """
     INSERT INTO floor (id, name, level, bottom_z_m, top_z_m) VALUES (1, 'Ground', 0, 0, 2.8), (2, 'Upstairs', 1, 2.8, 5.6);
     INSERT INTO floorplan (id, name, floor_id, placement_is_provisional, placed_origin_x_m, placed_origin_y_m, placed_width_m, placed_depth_m,
-            floorplan_image_id) VALUES (1, 'One', 1, 0, 0, 0, 10.1, 8.7, 1);
+            placed_rotation_degrees, placed_shear_degrees, floorplan_image_id) VALUES (1, 'One', 1, 0, 0, 0, 10.1, 8.7, 0, 0, 1);
     INSERT INTO room (id, floor_id, name, outline_creation_method) VALUES (1, 1, 'Kitchen', 'drawn'), (2, 1, 'Hall', 'drawn');
     INSERT INTO room_corner (room_id, outline_position, x_m, y_m) VALUES (1, 0, 0.1, 0.7), (1, 1, 3.3, 0.7), (1, 2, 3.3, 2.9), (2, 0, 4.1, 0.3), (2, 1, 6.7, 0.3), (2, 2, 6.7, 5.9);
     INSERT INTO device (id) VALUES (1), (2);
@@ -97,6 +97,7 @@ NO_UNDO_GIVES_BACK = {
         "light_wled_state.light_wled_id", "calibration_radio_sender_signal_strength.calibration_sender_id", "calibration_radio_scanner_line.scanner_id",
         "accuracy_test_point.calibration_point_id", "vacuum_map_read.vacuum_map_id", "vacuum_wifi_signal_strength.vacuum_id", "vacuum_room_offset.room_id"},
     "what the AI answered is already in its suggestions": {"floorplan_ai_read.floorplan_id", "floorplan_ai_read.floorplan_ai_session_id"},
+    "the score tells about the time of the walk": {"accuracy_calibration_score.calibration_walk_id"},
     "the alarm or the error is over": {"vacuum_tag_alarm.vacuum_id", "vacuum_error_stop.vacuum_id"},
     "the comment of the history names the lost reference": {
         "capture_device.device_id", "guest_stay.device_id", "vacuum_outing.vacuum_preset_id", "vacuum_tag_alarm.room_id", "vacuum_error_stop.room_id"},
@@ -228,8 +229,8 @@ def test_the_undo_of_a_cut_finds_the_old_image(db) -> None:
 
 def test_the_undo_of_the_first_measurement_makes_the_placement_provisional_again(db) -> None:
     with act(db, "floorplan_add"):
-        db.execute("INSERT INTO floorplan (id, name, floor_id, placed_origin_x_m, placed_origin_y_m, placed_width_m, placed_depth_m, floorplan_image_id)"
-                   " VALUES (2, 'Two', 1, 0, 0, 5, 5, 3)")
+        db.execute("INSERT INTO floorplan (id, name, floor_id, placed_origin_x_m, placed_origin_y_m, placed_width_m, placed_depth_m, placed_rotation_degrees, placed_shear_degrees,"
+                   " floorplan_image_id) VALUES (2, 'Two', 1, 0, 0, 5, 5, 0, 0, 3)")
     before = state(db)
     with act(db, "floorplan_measure") as measured:
         db.execute("UPDATE floorplan SET placement_is_provisional = 0 WHERE id = 2")

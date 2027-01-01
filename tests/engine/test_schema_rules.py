@@ -17,12 +17,12 @@ from schema_db import SCHEMA, new_database
 
 T = 1_798_400_000_000               # a time in milliseconds
 DIGEST = "0" * 64                   # a sha256
-PLAN = ("INSERT INTO floorplan (id, name, floor_id, floorplan_image_id, floorplan_type, placed_origin_x_m, placed_origin_y_m, placed_width_m, placed_depth_m)"
-        " VALUES ")
+PLAN = ("INSERT INTO floorplan (id, name, floor_id, floorplan_image_id, floorplan_type, placed_origin_x_m, placed_origin_y_m, placed_width_m, placed_depth_m,"
+        " placed_rotation_degrees, placed_shear_degrees) VALUES ")
 BASE = [
     "INSERT INTO floor (id, name, level, bottom_z_m, top_z_m) VALUES (1, 'Ground', 0, 0, 2.8), (2, 'Upstairs', 1, 2.8, 5.6)",
     "INSERT INTO floorplan_image (id, width_pixels, height_pixels) VALUES (1, 1000, 800), (2, 1000, 800)",
-    PLAN + "(1, 'Floorplan', 1, 1, 'scale_drawing', 0, 0, 10, 8), (2, 'Scan', 1, 2, 'scan', 0, 0, 10, 8)",
+    PLAN + "(1, 'Floorplan', 1, 1, 'scale_drawing', 0, 0, 10, 8, 0, 0), (2, 'Scan', 1, 2, 'scan', 0, 0, 10, 8, 0, 0)",
     "INSERT INTO room (id, floor_id, name) VALUES (1, 1, 'Kitchen'), (2, 1, 'Hall')",
     "INSERT INTO device (id) VALUES (1), (2), (3)",
     "UPDATE device SET guest_tag = 1 WHERE id = 1",
@@ -86,7 +86,10 @@ PLAYER = "INSERT INTO entity_media_player (entity_id"
 BUILD = "INSERT INTO relay_build (id, entity_id, build_type"
 ANSWER = "INSERT INTO accuracy_finding_answer (answer, finding_type"
 OFFSET = "INSERT INTO vacuum_room_offset (vacuum_room_offset_batch_id, room_id, standstill_count, cell_count, clean_count, median_error_m, offset_state"
+WALK = "INSERT INTO calibration_walk (id, walk_type) VALUES (1, 'camera')"
 POINT = "INSERT INTO calibration_point (calibration_sender_id, x_m, y_m, measured_ms, creation_method, "
+STAIRS = "INSERT INTO house_object_stairs (house_object_id, stairs_shape"
+MAP_IMAGE = "INSERT INTO floorplan_vacuum_map (floorplan_id, vacuum_map_id, map_origin_x_m, map_origin_y_m, map_width_m, map_depth_m"
 STAY = "INSERT INTO guest_stay (device_id, name, start_ms, end_ms, end_reason) VALUES "
 GUEST_ROOM = "INSERT INTO guest_stay_room (id, guest_stay_id, room_id, start_ms, end_ms, start_reason) VALUES (1, 1, 1, "
 OBJECT = "INSERT INTO house_object (form_type, width_m, depth_m, height_m"
@@ -145,6 +148,8 @@ CASES = [
     ("room_top_above_bottom", "UPDATE room SET bottom_z_m = 0.3, top_z_m = 0.3 WHERE id = 1"),
     ("room_corner_wall_color_form", "INSERT INTO room_corner (room_id, outline_position, x_m, y_m, wall_color) VALUES (1, 0, 0, 0, '#5B6B7A')"),
     ("room_corner_outline_position_limit", "INSERT INTO room_corner (room_id, outline_position, x_m, y_m) VALUES (1, -1, 0, 0)"),
+    *[(f"{table}_wall_material_form", f"{change} SET wall_material = 'Brick'") for table, change in (("room", "UPDATE room"),)],
+    ("room_corner_wall_material_form", "INSERT INTO room_corner (room_id, outline_position, x_m, y_m, wall_material) VALUES (1, 0, 0, 0, 'old brick')"),
     ("room_color_form", "UPDATE room SET color = 'red' WHERE id = 1"),
     ("floor_home_assistant_floor_id_limit", "UPDATE floor SET home_assistant_floor_id = '' WHERE id = 1"),
     ("room_home_assistant_area_id_limit", "UPDATE room SET home_assistant_area_id = '' WHERE id = 1"),
@@ -406,9 +411,14 @@ CASES = [
     ("relay_build_build_type_words", BUILD + ") VALUES (1, 2, 'gate')"),
     ("relay_build_part_part_type_words", BUILD + ") VALUES (1, 2, 'momentary_opener')", "INSERT INTO relay_build_part (relay_build_id, part_type, home_assistant_id) VALUES (1, 'relay', 'a')"),
     # The 3D house and the client.
-    ("house_object_stairs_go_to_another_floor", "UPDATE house_object SET form_type = 'stairs', stairs_to_floor_id = 1 WHERE id = 1"),
-    ("house_object_stairs_go_to_another_floor", "UPDATE house_object SET stairs_to_floor_id = 2 WHERE id = 1"),
-    ("house_object_line_shine_direction_words", "INSERT INTO house_object_line (house_object_id, shine_direction) VALUES (1, 'left')"),
+    ("house_object_stairs_form_type_words", STAIRS + ", form_type) VALUES (1, 'straight', 'table')"),
+    *[("house_object_stairs_stairs_shape_form", STAIRS + f") VALUES (1, '{word}')") for word in ("", "Spiral", "two flights")],
+    ("house_object_stairs_stairs_style_form", STAIRS + ", stairs_style) VALUES (1, 'straight', 'Open')"),
+    ("house_object_stairs_turn_direction_words", STAIRS + ", turn_direction) VALUES (1, 'straight', 'up')"),
+    ("house_object_stairs_railing_sides_words", STAIRS + ", railing_sides) VALUES (1, 'straight', 'none')"),
+    ("house_object_stairs_railing_style_words", STAIRS + ", railing_sides, railing_style) VALUES (1, 'straight', 'both', 'glass')"),
+    ("house_object_stairs_style_needs_railing", STAIRS + ", railing_style) VALUES (1, 'straight', 'single_bar')"),
+    ("house_object_strip_shine_direction_words", "INSERT INTO house_object_strip (house_object_id, shine_direction) VALUES (1, 'left')"),
     *[(f"house_object_{size}_limit", OBJECT + f", device_id) VALUES ('x', {', '.join('0' if size == s else '1' for s in ('width_m', 'depth_m', 'height_m'))}, 1)")
       for size in ("width_m", "depth_m", "height_m")],
     *[(f"furniture_model_{size}_limit", f"UPDATE furniture_model SET {size} = 0 WHERE id = 1") for size in ("width_m", "depth_m", "height_m")],
@@ -437,17 +447,32 @@ CASES = [
     ("client_notice_put_off_complete", "INSERT INTO client_notice (notice_id, put_off_count) VALUES ('floorplan_helper', 1)"),
     ("client_notice_put_off_complete", "INSERT INTO client_notice (notice_id, dismissed, put_off_until_ms) VALUES ('floorplan_helper', 1, 5)"),
     ("client_notice_put_off_count_limit", "INSERT INTO client_notice (notice_id, put_off_count, put_off_until_ms) VALUES ('floorplan_helper', -1, 5)"),
-    ("client_locate_device_author_type_words", "INSERT INTO client_locate_device (user_id, author_type, device_id) VALUES (1, 'ai', 1)"),
+    ("client_locate_device_author_type_words", "INSERT INTO client_locate_device (used_by, author_type, device_id) VALUES (1, 'ai', 1)"),
     ("building_element_built_wall_has_attenuation", "UPDATE building_element SET attenuation_db = NULL WHERE id = 1"),
     ("accuracy_calibration_score_outing_has_type",
      "INSERT INTO accuracy_calibration_score (vacuum_outing_id, test_moment, test_method, test_spot_count, correct_room_count) VALUES (1, 'before', 'nearest_points', 5, 5)"),
     *[("setting_setting_key_form", f"INSERT INTO setting (setting_key, value) VALUES ('{key}', 1)") for key in ("", "Quiet", "quiet mode", "1st")],
     *[("setting_value_is_one_value", f"INSERT INTO setting (setting_key, value) VALUES ('quiet_mode', {value})") for value in ("x'00'", "''")],
-    ("calibration_point_walk_needs_room", "INSERT INTO calibration_point (calibration_sender_id, x_m, y_m, measured_ms, creation_method) VALUES (1, 1, 1, 1, 'room_walk')"),
+    ("calibration_walk_walk_type_words", "INSERT INTO calibration_walk (walk_type) VALUES ('garden')"),
+    ("calibration_walk_room_fits_type", "INSERT INTO calibration_walk (walk_type) VALUES ('room')"),
+    ("calibration_walk_room_fits_type", "INSERT INTO calibration_walk (walk_type, room_id) VALUES ('camera', 1)"),
+    ("calibration_point_walk_fits_method", "INSERT INTO calibration_point (calibration_sender_id, x_m, y_m, measured_ms, creation_method) VALUES (1, 1, 1, 1, 'walk')"),
+    ("calibration_point_walk_fits_method", WALK, POINT + "calibration_walk_id) VALUES (1, 1, 1, 1, 'spot', 1)"),
+    ("calibration_point_walk_has_the_room", WALK, POINT + "calibration_walk_id, stated_room_id) VALUES (1, 1, 1, 1, 'walk', 1, 1)"),
     # The vacuums.
     ("accuracy_calibration_score_outing_type_words",
      "INSERT INTO accuracy_calibration_score (vacuum_outing_id, outing_type, test_moment, test_method, test_spot_count, correct_room_count) VALUES (1, 'full', 'before', 'nearest_points', 5, 5)"),
-    ("floorplan_vacuum_map_has_no_shear", "UPDATE floorplan SET floorplan_type = 'vacuum_map', placed_shear_degrees = 180 WHERE id = 1"),
+    # The floorplan of a vacuum's map takes its floor and its placement from the map, and every other one has its own.
+    ("floorplan_placement_fits_type", "UPDATE floorplan SET floorplan_type = 'vacuum_map', floor_id = NULL WHERE id = 1"),
+    *[("floorplan_placement_fits_type", f"UPDATE floorplan SET {column} = NULL WHERE id = 1")
+      for column in ("placed_origin_x_m", "placed_origin_y_m", "placed_width_m", "placed_depth_m", "placed_rotation_degrees", "placed_shear_degrees")],
+    *[("floorplan_vacuum_map_is_measured", f"INSERT INTO floorplan (name, floorplan_type, floorplan_image_id, {column}) VALUES ('x', 'vacuum_map', 1, {value})")
+      for column, value in (("floor_id, placement_is_provisional", "1, 0"), ("placement_is_provisional", "1"))],
+    ("floorplan_image_fits_type", "UPDATE floorplan SET floorplan_image_id = NULL WHERE id = 1"),
+    *[("floorplan_image_fits_type", f"UPDATE floorplan SET floorplan_type = '{name}' WHERE id = 1") for name in ("blank", "starter_house")],
+    ("floorplan_vacuum_map_floorplan_type_words", MAP_IMAGE + ", floorplan_type) VALUES (1, 1, 0, 0, 5, 5, 'scan')"),
+    ("floorplan_vacuum_map_map_width_m_limit", MAP_IMAGE + ") VALUES (1, 1, 0, 0, 0, 5)"),
+    ("floorplan_vacuum_map_map_depth_m_limit", MAP_IMAGE + ") VALUES (1, 1, 0, 0, 5, 0)"),
     ("vacuum_entity_has_domain", "UPDATE vacuum SET entity_domain = 'vacuum' WHERE id = 1"),
     ("vacuum_accepted_run_driver_limit", "UPDATE vacuum SET accepted_run_driver = '' WHERE id = 1"),
     ("vacuum_beacon_program_failed_pause_needs_enabled", "INSERT INTO vacuum_beacon_program (vacuum_id, last_pause_not_resumed) VALUES (1, 1)"),
@@ -455,8 +480,6 @@ CASES = [
     ("vacuum_map_backup_complete", "UPDATE vacuum_map SET manufacturer_backup_id = 'x' WHERE id = 1"),
     ("vacuum_map_placement_line_up_method_words", LINE_UP + ") VALUES (1, 1, 0, 0, 0, 0, 'guess', 5)"),
     ("vacuum_map_placement_fit_complete", LINE_UP + ", fit_fraction) VALUES (1, 1, 0, 0, 0, 0, 'fit', 5, 0.9)"),
-    ("vacuum_map_floorplan_has_type", "UPDATE vacuum_map SET floorplan_id = 1 WHERE id = 1"),
-    ("vacuum_map_floorplan_type_words", "UPDATE vacuum_map SET floorplan_id = 1, floorplan_type = 'scale_drawing' WHERE id = 1"),
     ("vacuum_preset_room_references_one_thing", "INSERT INTO vacuum_preset_room (vacuum_preset_id, vacuum_id, list_position) VALUES (1, 1, 0)"),
     ("vacuum_preset_room_references_one_thing", "INSERT INTO vacuum_preset_room (vacuum_preset_id, vacuum_id, list_position, room_id, vacuum_segment_id) VALUES (1, 1, 0, 1, 1)"),
     ("vacuum_outing_outing_type_words", OUTING + ", outing_type) VALUES (1, 5, 6, 'idle', 0, 'job')"),
@@ -544,6 +567,8 @@ def test_a_table_for_one_type_of_its_parent_refuses_each_other_type(house) -> No
     for statement in (
         "INSERT INTO viewer_director_subject_room (viewer_director_subject_id, room_id) VALUES (1, 1)",
         "INSERT INTO accuracy_calibration_score (vacuum_outing_id, outing_type, test_moment, test_method, test_spot_count, correct_room_count) VALUES (1, 'target', 'before', 'nearest_points', 5, 5)",
+        STAIRS + ") VALUES (1, 'straight')",
+        MAP_IMAGE + ") VALUES (1, 1, 0, 0, 5, 5)",
     ):
         with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY constraint failed"):
             house.execute(statement)

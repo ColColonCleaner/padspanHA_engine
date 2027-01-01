@@ -24,7 +24,7 @@ DELETED = {
     "floorplan": (
         "floorplan_ai_question.floorplan_id floorplan_ai_question.other_floorplan_id floorplan_ai_read.floorplan_id "
         "floorplan_file.floorplan_id+floorplan_type floorplan_known_length.floorplan_id+placement_is_provisional "
-        "floorplan_suggestion.floorplan_id"
+        "floorplan_suggestion.floorplan_id floorplan_vacuum_map.floorplan_id+floorplan_type"
     ),
     "floorplan_file": "floorplan_file_omitted_part.floorplan_id floorplan_file_wall_end.floorplan_id",
     "floorplan_ai_session": "floorplan_ai_question.floorplan_ai_session_id+session_type floorplan_ai_read.floorplan_ai_session_id",
@@ -55,6 +55,7 @@ DELETED = {
     "light_wled": "light_wled_state.light_wled_id",
     "relay_build": "relay_build_part.relay_build_id",
     "calibration_sender": "calibration_radio_sender_signal_strength.calibration_sender_id",
+    "calibration_walk": "accuracy_calibration_score.calibration_walk_id calibration_point.calibration_walk_id",
     "calibration_point": "accuracy_finding_answer.calibration_point_id accuracy_test_point.calibration_point_id calibration_point_signal_strength.calibration_point_id",
     "calibration_radio_model": "calibration_radio_scanner_line.calibration_radio_model_id calibration_radio_sender_signal_strength.calibration_radio_model_id",
     "history_heard_span": "history_heard_span_scanner.identifier_address_id+start_ms",
@@ -66,8 +67,8 @@ DELETED = {
     "guest_stay_room": "guest_stay_notification.guest_stay_room_id",
     "guest_stay_earlier_total": "guest_stay_earlier_total_room.guest_stay_id",
     "furniture_model": "furniture_model_file.furniture_model_id furniture_model_rotation.furniture_model_id",
-    "house_object": "house_object_color.house_object_id house_object_line.house_object_id",
-    "house_object_line": "house_object_line_point.house_object_id",
+    "house_object": "house_object_color.house_object_id house_object_stairs.house_object_id+form_type house_object_strip.house_object_id",
+    "house_object_strip": "house_object_strip_point.house_object_id",
     "viewer_appearance": "viewer_appearance_layer.viewer_appearance_id",
     "viewer_director_subject": "viewer_director_subject_room.viewer_director_subject_id+trigger_event",
     "vacuum": "vacuum_beacon_program.vacuum_id vacuum_error_stop.vacuum_id vacuum_preset.vacuum_id vacuum_tag_alarm.vacuum_id vacuum_wifi_signal_strength.vacuum_id",
@@ -81,8 +82,7 @@ DELETED = {
 # For each table: the foreign keys that a delete of its row clears. Each such row is true without the reference.
 CLEARED = {
     "configuration_act": "configuration_act.first_act_id configuration_act.undoes_act_id floorplan_ai_session.first_act_id",
-    "room": "vacuum_error_stop.room_id vacuum_tag_alarm.room_id",
-    "floorplan": "vacuum_map.floorplan_id+floorplan_type",
+    "room": "floorplan_suggestion.room_id vacuum_error_stop.room_id vacuum_tag_alarm.room_id",
     "floorplan_image": "floorplan_ai_read.floorplan_image_id",
     "floorplan_ai_session": "floorplan_suggestion.floorplan_ai_session_id",
     "floorplan_suggestion": "floorplan_suggestion.stairs_suggestion_id",

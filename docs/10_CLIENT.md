@@ -165,6 +165,8 @@ A layer is a group of things that a person can show or hide, such as the floorpl
 - A person who changes rooms walks through the door between the rooms, and not through the wall.
 - When Home Assistant no longer has the entity of a thing, the thing stays in its place with the label `Unlinked`. When Home Assistant no longer has a person, the engine deletes the figure of that person.
 
+- **The same scene can lie over the picture of a phone's camera.** The calibration walk uses it, so a person sees the drawn walls on the real ones ([3.5.6 A walk with the phone's camera](./03_ENGINE.md#3.5.6%20A%20walk%20with%20the%20phone's%20camera)). The page needs https and a browser with WebXR and depth, such as Chrome on Android. The client asks the browser for both before it offers the walk. Where one is missing, the screen says which one, and it offers the walk through a room. No button starts a camera picture that cannot record.
+
 ### 10.5.5 The cost
 
 - **The viewer draws a frame only when something changed.** A wall screen runs all day, so a still house must use almost no power.

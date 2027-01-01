@@ -73,7 +73,7 @@ A clock that the test sets makes ten minutes of traffic run in a few seconds.
 
 ### 11.4.1 A test leaves out whole places
 
-Two measurements from one spot are nearly equal, so a random split tests a measurement against its twin. In a published study, one method had a median error of 0.66m on places that it knew and 9.42m on places that it did not ([arXiv 2610.22680](https://arxiv.org/abs/2610.22680)). So a test leaves out a whole spot with each point within 1.5m, a whole visit, or a whole walk.
+Two measurements from one spot are nearly equal, so a random split tests a measurement against its twin. In a published study, one method had a median error of 0.66m on places that it knew and 9.42m on places that it did not ([arXiv 2610.22680](https://arxiv.org/abs/2610.22680)). So a test leaves out a whole spot with each point within 1.5m, a whole visit, or a whole walk through a room. The points of a walk with the phone's camera count as spots, because such a walk can be the only one of the house.
 
 ### 11.4.2 How a score is read
 

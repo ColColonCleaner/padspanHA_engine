@@ -98,7 +98,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - The upgrade stores a mirrored floorplan as a rotation and a shear that give the same result. The reason is that each length in the schema is above 0.
 - **The upgrade omits the link between two floorplans.** It also omits the empty margins that the pre-engine version added to an image so that things from another floorplan had space on it. Each floorplan now has its own placement in the house, so a thing can be outside of an image.
 - A correction of a floorplan becomes an act in the history, so a person can undo it. The scan itself holds which room of the house a scanned room represents.
-- **Built walls that run along all sides of a room** become the loss of the walls of that room, as **Enclose** made them in the pre-engine version. They then follow the room when a person changes its outline. Every other built wall stays as it is.
+- **The walls that Enclose made around a room** become the loss of that room's walls. They then follow the room when a person changes its outline. The upgrade finds them by their form: they have the loss of 3dB that **Enclose** gives, and they run along all sides of the room. Every other built wall stays a built wall with its material, also where it runs along a room.
 - **The rooms and the furniture from a room scan or a drawing file** become suggestions. A piece that a person kept is an object already, and its suggestion says so.
 - **The upgrade keeps the sessions of an AI** with their reads, even an open session, because a read costs a person money. A person can still undo the newest one of each kind. The upgrade also keeps a suggestion that a person called wrong, so that no session proposes it again.
 - The upgrade omits the text that a person could give a floorplan or a calibration point, because no screen shows it.
@@ -110,6 +110,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - **A color** in a form other than `#rrggbb` becomes NULL, and the report names it.
 - When the client does not know a material, the upgrade adds that word after the building element's name. The building element then has no material.
 - **A door or a window** can be in two store files, one for the flat map and one for the 3D house of the pre-engine version. The upgrade creates one row for it. When the two records lie on the same line and have the same type, they are the same door or window. The row then gets the entity from the map, and its type, its swing and its color from the 3D house.
+- **The shape, the style and the railing of stairs** become a row of `house_object_stairs`. Stairs with no shape become straight ones.
 - **Each height above a floor** becomes a z in the house, computed from the surface of the thing's floor. When a store has no height for a thing, the row gets the usual height for that type and the mark `_is_provisional`.
 - **When a thing has different places on the flat map and in the 3D house,** it gets the place on the map, because the rules use that one. The report names each such thing.
 - **A placeholder box** for a room that nobody drew keeps its mark with `starter_house`, so the drawing step is still open for it.
@@ -166,6 +167,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 - Each point gets one sender. A point of a deleted device gets a sender with no device, one for each key, because the engine computes the signal strength at 1m of a sender from its points. Two more senders are for the points that name no device: one for the points of vacuums, and one for all others.
 - **A point that the pre-engine version created by itself from a stationary beacon gets the creation method `stationary_beacon`.** Nothing can prove today that the beacon was at its place then. So a person can find these points and delete them together.
+- **Each walk through a room becomes a row of `calibration_walk`,** with the points of that room's walk. Each number of a walk with the phone's camera becomes a row too. So a person can now delete such a walk at any time.
 - The upgrade omits the last result of the calibration test. The engine runs the test again on the first day. It also omits the score of the last walk through a room, because the old store has it only as a percentage, with no count of spots.
 - A point of a vacuum references its outing, so a person can still delete the points of that outing.
 

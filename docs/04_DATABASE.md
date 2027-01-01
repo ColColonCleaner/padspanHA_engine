@@ -159,7 +159,7 @@ These rules hold for the places in the house:
 - **A place is in meters and not a fraction of an image,** for three reasons. A thing can be in the house without any floorplan. Several floorplans can show the same room. And the solver compares places from all floorplans. So the engine computes the places once when a floorplan moves, and not at each read.
 - **A share of a whole is a fraction from 0 to 1,** such as the confidence in a room or a brightness. No column holds a percentage.
 - **The engine does not round.** It stores and computes each value in full precision, and only a screen rounds. A computation uses a whole number only where its method needs one, such as the column of a cell in a grid. SQLite stores a number with a fraction in 8 bytes, so a rounded number would need the same space ([Datatypes in SQLite](https://www.sqlite.org/datatype3.html)).
-- **A floorplan that nobody measured has a provisional placement.** When a thing is only on such a floorplan, no solve uses it, and the engine creates no calibration point there. When a person deletes such a floorplan, the engine deletes these places too. When a person deletes a measured floorplan, each thing keeps its place.
+- **A floorplan that nobody measured has a provisional placement.** When a thing is only on such a floorplan, or when its floor has no other floorplan, its x and its y are a guess. No solve uses it, and the engine creates no calibration point there. This is not the same as a mark such as `z_is_provisional` at a thing, which says only that one number is the usual one. When a person deletes such a floorplan, the engine deletes these places too. When a person deletes a measured floorplan, each thing keeps its place.
 - **A floor, a room, a subzone and a building element have a bottom and a top.** When a subzone or a building element has none of its own, it gets them from its room, and outside of a room from its floor. When a room has none of its own, it gets them from its floor. So sunken rooms, galleries and half-high walls are possible. One engine function gives these heights to every reader.
 - **No column holds a height above a floor.** A person types and reads such a height, and the engine computes the z from it. When the bottom of a floor changes, the engine moves each thing on that floor by the same difference.
 - **When nobody gave a height, the row says so.** The engine uses the usual height for that type of thing and sets a mark that ends in `_is_provisional`. So each reader gets a complete place, and a screen can ask for the real height. A size is different: a light or a tag can have a form with no size. The column is then NULL, and the client draws the usual size of that type.
@@ -180,15 +180,15 @@ These rules hold for the places in the house:
 | Who or what created and updated a row | `author` |
 | The history of each change by a person or an AI, for each undo ([4.5.2](#4.5.2%20The%20history%20of%20the%20configuration)) | `configuration_act`, `configuration_change`, `configuration_change_value` |
 | Floors, rooms and the corners of their outlines | `floor`, `room`, `room_corner` |
-| Floorplans | `floorplan`, `floorplan_image`, `floorplan_known_length` |
+| Floorplans. `floorplan_vacuum_map` says which map of a vacuum a floorplan shows, and which part of it | `floorplan`, `floorplan_image`, `floorplan_known_length`, `floorplan_vacuum_map` |
 | The file of a room scan or of a drawing: the ends of its walls, and what the import omitted | `floorplan_file`, `floorplan_file_wall_end`, `floorplan_file_omitted_part` |
 | What an AI read and asked | `floorplan_ai_session`, `floorplan_ai_read`, and `floorplan_ai_question` with `floorplan_ai_question_point` |
 | What a file or an AI proposes for the house | `floorplan_suggestion` with `floorplan_suggestion_point`. `floorplan_suggestion_placement` holds what only a proposed placement has |
 | Built walls, doors, windows, doorways and open edges | `building_element`, `building_element_point`. `building_element_entity` holds the contact sensor, the opener and the lock of a door or a window. `building_element_door` holds what only a door has |
 | Subzones | `subzone`, `subzone_corner` |
 | Scanners | `scanner` |
-| The objects: each thing that stands, hangs or lies in the house, with its place and its form | `house_object` with `house_object_color` |
-| A strip or another line of lights, and its points | `house_object_line`, `house_object_line_point` |
+| The objects: each thing that stands, hangs or lies in the house, with its place and its form. Stairs have a row of their own for what only they have | `house_object` with `house_object_color`, `house_object_stairs` |
+| A strip or another line of lights, and its points | `house_object_strip`, `house_object_strip_point` |
 | Imported furniture libraries | `furniture_model_library`, `furniture_model`, `furniture_model_rotation`, `furniture_model_file` |
 | What the camera of the viewer follows by itself | `viewer_director_subject`, `viewer_director_subject_room`, `viewer_director_entity` |
 | The view and the appearance of the house, and the ones that a person saved, with the layers that each appearance shows | `viewer_view`, `viewer_appearance`, `viewer_appearance_layer` |
@@ -198,12 +198,13 @@ These rules hold for the places in the house:
 - **An object can be attached to another one,** such as a strip under a shelf. When a person moves the shelf, the strip moves with it.
 - **The entities of doors and windows are rows,** one for each job: the state, the opener and the lock. When a door becomes a window, its entities stay.
 - **A room in a file is only a suggestion.** Its row holds its name in the file and the room of the house that it represents. When a person corrects a floorplan, the engine compares the two outlines.
-- **`floorplan_image` holds the width and the height of the image in pixels,** even when the image file is missing. The floorplan holds the size of the area that the image shows, in meters.
+- **The floorplan of a vacuum's map has no placement of its own.** The map has one, and the engine computes the place of the image from it. When a person drags the image, the engine updates the placement of the map. So the image and the vacuum's path always fit each other.
+- **`floorplan_image` holds the width and the height of the image in pixels,** even when the image file is missing. A blank floorplan has no image. The floorplan holds the size of the area that the image shows, in meters.
 - **When a person can edit the points of an outline or a line, each point is a row with its own `id`.** So an update of one point changes no other row, and the history says which point changed. The points from a file or from an AI have no `id`, because nobody edits them.
 - **No column holds the room of a lamp, a beacon, a scanner, a calibration point or a subzone.** The engine computes the room from the place, so it is still right when somebody changes an outline. When a scanner has no place, the engine uses the area of its device in Home Assistant.
-- **A room that a person stated has its own column.** Examples are the room in which a person walks for the calibration, the room that a vacuum's segment represents, and the room where the keys belong. NULL means that nobody stated it.
+- **A room that a person stated has its own column.** Examples are the room of a walk for the calibration, the room that a vacuum's segment represents, and the room where the keys belong. NULL means that nobody stated it.
 - **A suggestion has no effect until a person accepts it.** It is a room, a piece of furniture, stairs or another thing that a file or an AI proposes, and its row holds the person's answer. So a screen has one list and one form for all of them. When a person called a suggestion of an AI wrong, the engine keeps that row after the session ends, so that no later session proposes the same thing again.
-- **A wall of a room is a side of its outline, with its color and its loss.** So a wall follows each change of the outline, and the viewer and the solver read the same wall. A built wall is a separate thing, for a wall that is not a side of a room.
+- **A wall of a room is a side of its outline, with its color, its material and its loss.** So a wall follows each change of the outline, and the viewer and the solver read the same wall. A built wall is a separate thing, for a wall that is not a side of a room.
 - **A view says from where the viewer shows the house, and an appearance says what it draws and how.** So they are two tables of the same form. In each table, the one row with no name belongs to the house, and every other row is one that a person saved under a name.
 - **Each screen starts with the view and the appearance of the house.** A browser can remember a saved view as its home view, a saved appearance for its screen, and another one for the time after sunset.
 - **Each layer that an appearance shows is a row of `viewer_appearance_layer`,** such as the furniture, the people, the shades or the signal strength. No layer belongs to only one position of the camera. A new layer needs a new word and no new column.
@@ -276,9 +277,12 @@ Each entity that PadSpan uses is a row of `entity`, and every other table refere
 | What it holds | Tables |
 |---|---|
 | A known place, what each scanner heard there, and which device sent the signal | `calibration_point`, `calibration_point_signal_strength`, `calibration_sender` |
+| A walk of a person that gave several points: through one room, or through the house with the phone's camera | `calibration_walk` |
 | The radio model in use, with the signal strength at 1m of each sender and the line of each scanner | `calibration_radio_model`, `calibration_radio_sender_signal_strength`, `calibration_radio_scanner_line` |
 
 Each point has a sender. The upgrade creates two senders for old points that name no device: one for the points of vacuums, and one for all others.
+
+A walk is a row, so a person can see what one walk changed and delete it whole at any time. The foreign keys then delete its points and its scores.
 
 The results of the calibration have their own tables, because a test of the points takes minutes, and because a new model depends on the one before it. The engine can compute each result again, so a delete of a scanner also deletes its results.
 
@@ -376,7 +380,7 @@ Each table is in one of three lists in part 1 of the script, and a test checks t
 | The list | Its tables | Why |
 |---|---|---|
 | Needs an act | The house, the floorplans, the notification rules, the lights, the presence automations, the scenes, the views, the appearances and the cleaning presets | A change without an open act is an error |
-| Recorded with an act | The devices, the scanners, the identifiers, the calibration points, the vacuums, the settings, what an AI asked and proposed, and the keys from the upgrade | The engine also creates and updates these by itself, and that is not a change of the configuration |
+| Recorded with an act | The devices, the scanners, the identifiers, the calibration points and walks, the vacuums, the rooms that are off limits for a guest, the settings, what an AI asked and proposed, and the keys from the upgrade | The engine also creates and updates these by itself, and that is not a change of the configuration |
 | Never recorded | What the engine measured or learned, the recordings, the stays of guests, the files of images and models, and the Identity Resolving Keys | It is a measurement or a large file, or a person must be able to delete it permanently |
 
 The history can contain the e-mail address of a recipient. So a support report contains the acts, the tables and the columns, and never a value.
@@ -385,13 +389,13 @@ The history can contain the e-mail address of a recipient. So a support report c
 
 A merge is one transaction, and a person chooses which of the two things stays. The kept thing gets everything that applies from now on. The records of the past stay with the other thing, and the engine keeps its row. So an undo of the merge separates the two again and loses nothing.
 
-- **Two devices:** the kept device gets the identifiers, the calibration points, the presence automations, the old keys that an automation can hold, and the marks. It keeps its own name when it has one. The row of the other device stays as a merged device. Its column `merged_into` references the kept device, and the row holds nothing else that a person set. No screen lists it. The engine refuses to merge a device with a guest into another one, because a stay cannot be undone. The person then keeps that device, or ends the stay first. The engine also refuses to merge the tags of two vacuums.
+- **Two devices:** the kept device gets the identifiers, the sender of the calibration points, the presence automations, the old keys that an automation can hold, and the marks. It also takes the place of the other device in the list that the camera follows, on the Locate screen, as the tag of a vacuum, and as the device that a scanner belongs to. It keeps its own name when it has one. The row of the other device stays as a merged device. Its column `merged_into` references the kept device, and the row holds nothing else that a person set. No screen lists it. The engine refuses to merge a device with a guest into another one, because a stay cannot be undone. The person then keeps that device, or ends the stay first. The engine also refuses to merge the tags of two vacuums.
   - **The history, the captures and the ended stays** still reference the merged device, because they were measured with it. A reader of a device's history reads the rows of both. When both have a row for the same time, the row of the kept device counts. So no device is in two rooms at the same time.
   - **A device can have only one object and one notification rule.** The kept device gets those of the other one only when it has none. The rooms and the recipients of a notification rule move only together with the rule, because a rule without rooms watches every room.
   - **An Identity Resolving Key** goes to the kept device. The history does not record keys, so an undo leaves the key there. The screen says so before the merge.
   - **The engine deletes a merged device** when the act of the merge is deleted because of its age and no row references the device.
 - **Two rooms:** the kept room gets an outline around both, and the engine retires the other room. Three things happen to the rows that reference the retired room. The table after this list names each table, and a test compares it with the foreign keys.
-  - **Rows that apply from now on** get the kept room: the devices that belong in it, the media players, the segments of a vacuum, the lists of rooms, and the rooms that people stated at calibration points. When both rooms have lights that follow people, the kept room gets all of these lights, and it keeps its own delay and hours.
+  - **Rows that apply from now on** get the kept room: the devices that belong in it, the media players, the segments of a vacuum, the lists of rooms, the walks for the calibration, and the rooms that people stated at calibration points. When both rooms have lights that follow people, the kept room gets all of these lights, and it keeps its own delay and hours.
   - **Rows about the past** keep the retired room, and a screen shows the name that it had: the history, the captures, the stays of guests, the scores, the answers to a finding, and the last alarm and the last error of a vacuum.
   - **The engine deletes the offsets** that it computed for the retired room, because it computes them again.
 - **Two entities:** when Home Assistant gives one entity the id of another, the engine updates every reference to one row and deletes the other row.
@@ -400,8 +404,8 @@ What a merge of two rooms does to each table that references a room:
 
 | What happens | The tables |
 |---|---|
-| The row gets the kept room | `floorplan_suggestion`, `scanner`, `device`, `device_notification_rule_room`, `entity_media_player`, `light_room_rule`, `calibration_point`, `guest_stay_off_limits_room`, `viewer_director_subject_room`, `vacuum_segment`, `vacuum_preset_room` |
-| The row keeps the retired room | `room_corner`, `accuracy_test_point`, `accuracy_calibration_score`, `history_device_location`, `history_room_span`, `capture_device_location`, `capture_statement`, `accuracy_finding_answer`, `guest_stay_room`, `guest_stay_earlier_total_room`, `vacuum_tag_alarm`, `vacuum_error_stop` |
+| The row gets the kept room | `floorplan_suggestion`, `scanner`, `device`, `device_notification_rule_room`, `entity_media_player`, `light_room_rule`, `calibration_walk`, `calibration_point`, `guest_stay_off_limits_room`, `viewer_director_subject_room`, `vacuum_segment`, `vacuum_preset_room` |
+| The row keeps the retired room | `room_corner`, `accuracy_test_point`, `history_device_location`, `history_room_span`, `capture_device_location`, `capture_statement`, `accuracy_finding_answer`, `guest_stay_room`, `guest_stay_earlier_total_room`, `vacuum_tag_alarm`, `vacuum_error_stop` |
 | The engine deletes the row and computes it again | `vacuum_room_offset` |
 
 ### 4.5.4 What a delete also deletes
@@ -511,6 +515,8 @@ Each row gives the choice in the script with its reason, and the alternative.
 | Where are the e-mail address, the notify entity and the notify action of a recipient | In the database, because a person set them up, and each one only once | In the bridge, or in each rule |
 | How is the summary of a guest's stay stored | One row for each time in a room, created when it happens. The time in each room is important, and the engine keeps the history for a shorter period than the stay | Totals at the end of the stay, which do not say when the guest was in a room |
 | How are the places of things on a floorplan stored | In meters in the house, with a z. The engine updates them when a floorplan moves | As fractions of the image. Each read would then compute the place, and a thing without a floorplan would need a second form |
+| How is the height of a thing stored | As a z in the house, like its x and its y. The solver and the viewer then read one place with no other row. When the surface of a floor moves, the engine moves the things on it | As a height above the floor. Each reader would then need the floor, its surface at that place, and a rule for a gallery or a sunken room |
+| Where does the floorplan of a vacuum's map get its place | From the placement of the map, so the two cannot differ | In both rows. The engine would then have to keep them equal at each move and at each undo |
 | Which reports does the history keep | Those of known and followed devices, because no function reads the others | Every report of every address, which is about 173 million rows each day for 500 addresses |
 | How long does the engine keep the history | A setting, with a default of 7 days for the reports and 30 days for the places. The pre-engine version keeps 7 days | Another period |
 | Where are the places that a vacuum measured | On its own map, where the vacuum measured them. A new line-up then updates one row | In the house. Each new line-up would then update every one of them |

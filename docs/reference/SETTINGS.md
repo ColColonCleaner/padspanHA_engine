@@ -72,7 +72,7 @@ This is the list of the keys of the table `setting` ([4.4.7 Settings](../04_DATA
 | `learning_enabled` | mark | 0 | FN292 | `adaptive_learning_enabled` |
 | `learning_floor_loss_enabled` | mark | 0 | FN117 | `adaptive_floor_detection` |
 | `learning_start_ms` | time, ms | none | FN292 | none |
-| `calibration_room_walk_enabled` | mark | 1 | FN139 | `calibration_room_walk` |
+| `calibration_walk_enabled` | mark | 1 | FN139 | `calibration_room_walk` |
 | `calibration_stationary_beacon_points_enabled` | mark | 0 | FN145 | `beacon_auto_calibrate` |
 | `calibration_beacon_report_enabled` | mark | 1 | FN302 | `beacon_profiling_enabled` |
 | `calibration_last_check_ms` | time, ms | none | FN300 | `health_reminder_last_ts` |
