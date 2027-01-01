@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 50. This one script creates all tables, indexes and triggers.
+-- The PadSpan engine's database, schema version 51. This one script creates all tables, indexes and triggers.
 --
 -- The parts of the script, in order:
 --    1. The authors, and the history of the configuration for each undo
@@ -783,7 +783,8 @@ CREATE TABLE floorplan (
     -- program, such as a DXF file. The facts of these two are in `floorplan_file`. 'vacuum_map': the image of a vacuum's own
     -- map.
     floorplan_type           TEXT NOT NULL DEFAULT 'scale_drawing' CONSTRAINT floorplan_floorplan_type_words CHECK (floorplan_type IN ('sketch', 'scale_drawing', 'blank', 'starter_house', 'scan', 'drawing_file', 'vacuum_map')),
-    -- 1: a person hid the floorplan in the lists of all floorplans. They can show it again.
+    -- 1: a person hid the floorplan. The viewer does not draw its image, and the lists show it only on request. The things
+    -- on it stay in the house. A person can show it again.
     hidden                   INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1)),
     -- ---- the placement of the whole image in the house. At a rotation of 0, the house's x goes to the right of the image,
     -- ---- and its y goes down it. A positive rotation goes from the x axis to the y axis. A mirrored image has a shear of
@@ -1229,6 +1230,9 @@ CREATE TABLE floorplan_suggestion (
     -- The rotation on the image, for stairs and for furniture. NULL: another type.
     rotation_degrees        REAL,
     -- ---- what the source proposes
+    -- Why the AI proposes it, in the AI's own words, such as the title and the names of the rooms that show another floor.
+    -- The screen shows it beside the suggestion. NULL: the AI gave no reason, or a file proposes it.
+    source_reason           TEXT CONSTRAINT floorplan_suggestion_source_reason_limit CHECK (length(source_reason) >= 1),
     -- The name of a room or of a piece of furniture, as the image prints it or as the file gives it. NULL: there is none, or
     -- another type.
     source_name             TEXT CONSTRAINT floorplan_suggestion_source_name_limit CHECK (length(source_name) >= 1),
@@ -1301,7 +1305,7 @@ CREATE TABLE floorplan_suggestion (
     -- Only an AI has sessions and reads, and only its suggestions have a hash of what it saw.
     CONSTRAINT floorplan_suggestion_facts_fit_source
         CHECK ((source_type = 'ai') = (found_in_read_count IS NOT NULL) AND (source_type = 'ai') = (basis_sha256 IS NOT NULL)
-               AND (source_type = 'ai' OR floorplan_ai_session_id IS NULL)),
+               AND (source_type = 'ai' OR (floorplan_ai_session_id IS NULL AND source_reason IS NULL))),
     -- A file proposes only rooms and furniture, and only a file proposes furniture.
     CONSTRAINT floorplan_suggestion_type_fits_source
         CHECK ((source_type <> 'file' OR suggestion_type IN ('room', 'furniture')) AND (suggestion_type <> 'furniture' OR source_type = 'file')),
@@ -1710,7 +1714,8 @@ WHERE merged_into IS NULL AND (name IS NOT NULL OR tracking_choice IS NOT NULL O
 --
 -- A kind of notification that no row receives is off. Only `receives_by_default` has a substitute: when no row has that
 -- mark, the recipient that was added first has its role, and the screen names it. While the table has no row at all, the
--- bridge picks a phone that Home Assistant knows, so that an alarm reaches somebody.
+-- bridge picks a phone that Home Assistant knows, so that an alarm reaches somebody. The setting
+-- 'alarm_substitute_phone_enabled' says whether it does that.
 CREATE TABLE notification_recipient (
     -- The key of the row.
     id                           INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -2157,10 +2162,9 @@ CREATE TABLE scanner (
     feed_type                 TEXT NOT NULL CONSTRAINT scanner_feed_type_words CHECK (feed_type IN ('home_assistant', 'espresense', 'tasmota')),
     -- The id that the feed uses for the scanner in each report: the Bluetooth address of the scanner for 'home_assistant',
     -- the name of the node for 'espresense', and the topic for 'tasmota'. When the scanner also sends, its device has an
-    -- address in `identifier_address`.
+    -- address in `identifier_address`. The name of a scanner is the one of its device in Home Assistant. A scanner with no
+    -- device there shows this id.
     feed_source_id            TEXT NOT NULL CONSTRAINT scanner_feed_source_id_limit CHECK (length(feed_source_id) >= 1),
-    -- The name that a person gave the scanner. NULL: a person gave none.
-    name                      TEXT CONSTRAINT scanner_name_limit CHECK (length(name) >= 1),
     -- ---- the signal
     -- The offset that a person set for the scanner. The solver adds it to each signal strength of the scanner, also to the
     -- signal strengths in `calibration_point_signal_strength`. It is an input of the solver, and no result.
@@ -2541,7 +2545,7 @@ CREATE TABLE house_scene_fan (
 -- ------------------------------------------------ the lights that PadSpan switches
 -- These tables hold what a person set up. The bridge reads them and switches the lights. The bridge keeps the present state
 -- in its own stores: the brightness and the color of a light or a group, the last wake-up and the last bedtime of a group,
--- the last command to a WLED light with its result, and which lights somebody turned off by hand.
+-- and the last command to a WLED light with its result. Which lights somebody turned off by hand is only in memory.
 
 -- The lights of one room that PadSpan turns on and off as people move. A device that switches them has a 1 in
 -- `device.switches_room_lights`. A room with no row: PadSpan switches no light in it. Whether PadSpan does this at all is a
@@ -2980,9 +2984,10 @@ CREATE INDEX calibration_walk_by_room ON calibration_walk (room_id) WHERE room_i
 -- that contains its place, so it is still right when somebody changes an outline.
 --
 -- A point from a standstill of a vacuum has the place of that standstill, which is on the vacuum's map. The engine computes
--- its floor and its place in the house from the placement of the map (`vacuum_map_placement`), with the height of the
--- vacuum. So a new line-up, and its undo, also correct the points, and they update no point. While a map has no placement,
--- no fit uses its points. Only an old point from the upgrade can be from a vacuum and have its own place.
+-- its floor and its place in the house from the placement of the map (`vacuum_map_placement`), and adds the usual height of
+-- a tag on a vacuum, which is 0.1m. So a new line-up, and its undo, also correct the points, and they update no point. While
+-- a map has no placement, no fit uses its points. Only an old point from the upgrade can be from a vacuum and have its own
+-- place.
 --
 -- A walk of a person gives several points (`calibration_walk`). A walk with the camera gives one point for each cube of 0.5m
 -- through which the phone went, at the place and the height that the camera measured.
@@ -3978,7 +3983,8 @@ CREATE TABLE house_object (
     -- The key of the row.
     id                           INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The name that a person gave the object, which its marker shows. NULL: none. The marker then shows the name of the
-    -- thing that the object represents, or the type of the object.
+    -- thing that the object represents, or the type of the object. The name of a device is in `device.name`, so the object
+    -- of a device has none.
     name                         TEXT CONSTRAINT house_object_name_limit CHECK (length(name) >= 1),
     -- How the object was created, which the editor shows under its name. 'editor': in the editor. 'photo': from a photo.
     -- 'shared_library': from the shared library. 'import': from a file, also one of a furniture library.
@@ -4047,6 +4053,8 @@ CREATE TABLE house_object (
     -- An object represents one thing at most.
     CONSTRAINT house_object_represents_one_thing
         CHECK ((entity_id IS NOT NULL) + (device_id IS NOT NULL) + (scanner_id IS NOT NULL) <= 1),
+    -- A device has one name, and it is in the row of the device.
+    CONSTRAINT house_object_of_a_device_has_no_name CHECK (device_id IS NULL OR name IS NULL),
     -- An object that represents nothing has a place and a type. It has a width and a depth, or it shows a model, which has
     -- them. Only for other objects can the engine and the client compute what is missing.
     CONSTRAINT house_object_alone_is_complete
@@ -4463,8 +4471,8 @@ CREATE TABLE client_locate_device (
 -- under the `id` of its row. All other facts and all choices of a person are here.
 --
 -- Some facts are only in the live state in memory, and no column holds them: where the vacuum is now, its status, its
--- battery, its error, the rooms of the clean that runs, and what the vacuum can do. Whether the solver applies the room
--- offsets is a setting of the whole house.
+-- battery, its error, and what the vacuum can do. The bridge keeps the rooms of the clean that runs, also over a restart.
+-- Whether the solver applies the room offsets is a setting of the whole house.
 
 -- A vacuum. It is not a Bluetooth device. The tag on it is a device (`device.vacuum_id`). The standstills reference the
 -- vacuum and not the tag, so they still belong to the vacuum after it gets a new tag.
@@ -4644,7 +4652,8 @@ CREATE UNIQUE INDEX vacuum_map_manufacturer_map ON vacuum_map (vacuum_id, manufa
 -- The placement of a vacuum's map in the house. The vacuum's laser measures real lengths, so the map needs no scale, and the
 -- placement has only four numbers. To get the place of a point on the map, the engine rotates it around the map's origin by
 -- `placed_rotation_degrees`, and then adds the other three numbers. So a point of the flat map gets a place in three
--- dimensions. The tag is higher than that, by the height of the vacuum.
+-- dimensions. The tag is 0.1m higher than that, which is the usual height of a tag on a vacuum. No person types this height,
+-- so the engine's code has the number.
 --
 -- What the vacuum measured stays on the map: its tracks, its standstills with their calibration points, its Wi-Fi signal
 -- strengths and the survey spots. The engine computes their places in the house from the placement. So a new line-up updates

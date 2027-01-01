@@ -103,7 +103,7 @@ KEY = "INSERT INTO identifier_identity_resolving_key (identity_resolving_key, de
 MEASURE = ("INSERT INTO floorplan_known_length (floorplan_id, known_length_number, first_point_x_fraction, first_point_y_fraction,"
            " second_point_x_fraction, second_point_y_fraction, length_m) VALUES ")
 REAL = "UPDATE floorplan SET placement_is_provisional = 0 WHERE id = 1"
-NAMES = ("author", "floorplan", "building_element", "device", "scanner", "subzone", "house_object", "guest_stay", "vacuum",
+NAMES = ("author", "floorplan", "building_element", "device", "subzone", "house_object", "guest_stay", "vacuum",
          "vacuum_preset", "light_group", "light_day_curve", "light_wled_group", "viewer_appearance", "viewer_view", "furniture_model")
 
 # (the rule's or the trigger's name, the statements)
@@ -182,6 +182,8 @@ CASES = [
     ("floorplan_ai_read_end_has_answer_or_failure", READ + ", ai_answer) VALUES (1, 1, 1, 5, '{}')"),
     ("floorplan_ai_read_end_has_answer_or_failure", READ + ", failure_code) VALUES (1, 1, 1, 5, 'timeout')"),
     ("floorplan_suggestion_marker_fits_type", WHOLE + f", floorplan_ai_session_id) VALUES ('ai', '{DIGEST}', 1, 1, 1, 'door', 1)"),
+    ("floorplan_suggestion_facts_fit_source", "INSERT INTO floorplan_suggestion (source_type, floorplan_id, suggestion_number, x_fraction, y_fraction, suggestion_type,"
+     " source_reason) VALUES ('file', 2, 1, 0.5, 0.5, 'room', 'Made-up reason')"),
     ("floorplan_suggestion_marker_fits_type", PROPOSAL + ", floorplan_ai_session_id" + SEEN + "'placement', 1)"),
     ("floorplan_suggestion_found_in_read_count_limit", WHOLE + f", floorplan_ai_session_id) VALUES ('ai', '{DIGEST}', 1, 1, 0, 'placement', 1)"),
     ("floorplan_suggestion_no_room_needs_room", PROPOSAL + ", floorplan_ai_session_id, answer" + SEEN + "'door', 1, 'no_room')"),
@@ -419,6 +421,7 @@ CASES = [
     ("house_object_shared_library_submission_id_limit", OBJECT + ", device_id, shared_library_submission_id) VALUES ('x', 1, 1, 1, 1, '')"),
     *[("house_object_alone_is_complete", f"UPDATE house_object SET {fact} = NULL WHERE id = 1") for fact in ("form_type", "width_m", "depth_m")],
     ("house_object_alone_is_complete", OBJECT + ") VALUES ('x', 1, 1, 1)"),
+    ("house_object_of_a_device_has_no_name", "INSERT INTO house_object (device_id, name) VALUES (1, 'Second name')"),
     ("house_object_library_item_fits_method", "UPDATE house_object SET shared_library_item_id = 'made-up-item', creation_method = 'photo' WHERE id = 1"),
     ("house_object_represents_one_thing", OBJECT + ", device_id, scanner_id) VALUES ('x', 1, 1, 1, 1, 1)"),
     ("viewer_director_subject_references_one_thing", "INSERT INTO viewer_director_subject (list_position, trigger_event, person_id, device_id) VALUES (0, 'arrival', 1, 1)"),
