@@ -38,7 +38,7 @@ The upgrade takes a home from **the pre-engine version** of PadSpan HA to a vers
 Some files are not for the engine:
 
 - The bridge keeps the stores of its own features, such as the license and the sign-in data of a vacuum.
-- The settings are one file with keys for both parts. The engine reads its own keys. The bridge gets the license key and each key of its own, and the database never holds them.
+- The configuration keys of the pre-engine version are in one file, for both parts. The engine reads its own keys. The bridge gets the license key and each key of its own, and the database never holds them.
 - The pre-engine version renames a file that it cannot read to `padspan_ha.<name>.unreadable.<time>`. The upgrade does not use such a file, and the list in 7.3.6 names it.
 
 ## 7.3 The rules of the run
@@ -49,7 +49,7 @@ The upgrade runs in one transaction into a database with no row. A stop in the m
 
 ### 7.3.2 The store files stay as they are
 
-The engine opens the files only for reading, and it changes or deletes none of them. First it creates a compressed copy of each file in `padspan_ha/pre-upgrade/`. A person can use the pre-engine version again for a day, and that would change the original files. The copy of the settings has only the engine's keys, so the engine's folder has no license key and no sign-in data. A factory reset deletes the store files and their copies ([8.7 The factory reset](./08_BACKUP_AND_RECOVERY.md#8.7%20The%20factory%20reset)).
+The engine opens the files only for reading, and it changes or deletes none of them. First it creates a compressed copy of each file in `padspan_ha/pre-upgrade/`. A person can use the pre-engine version again for a day, and that would change the original files. The copy of the file with the keys has only the engine's keys, so the engine's folder has no license key and no sign-in data. A factory reset deletes the store files and their copies ([8.7 The factory reset](./08_BACKUP_AND_RECOVERY.md#8.7%20The%20factory%20reset)).
 
 ### 7.3.3 No later start reads them again
 
@@ -67,7 +67,7 @@ A person then has two options. They repair the file, for example from a backup, 
 
 ### 7.3.6 The upgrade lists each omission
 
-`upgrade_note` holds each record that the upgrade omitted or changed, with the id of a sentence for a person and the values in it. The screen shows this list once, and a person can find it later in the settings. A person must learn about a moved floorplan from this list, and not by accident.
+`upgrade_note` holds each record that the upgrade omitted or changed, with the id of a sentence for a person and the values in it. The screen shows this list once, and a person can find it later on the configuration screen. A person must learn about a moved floorplan from this list, and not by accident.
 
 A test checks the rule for each store: each record of the file is a row, or it is on that list.
 
@@ -75,8 +75,8 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 - When a value has the wrong form, such as an address without colons, the upgrade converts it. If that is not possible, it creates no row and lists the value.
 - A number outside its range becomes the nearest end of the range. A word that no list knows becomes `not known` or the default, and the report names it.
-- The upgrade omits a setting that no code reads. [SETTINGS.md](./reference/SETTINGS.md) gives each old key and where its value goes. A duration becomes seconds, a length becomes meters, and a percentage becomes a fraction.
-- Some keys in the settings file only record that a step of an earlier upgrade ran. Such a key is not a setting. The engine reads it when a rule here needs it, and the database stores no such key.
+- The upgrade omits a key that no code reads. [CONFIGURATION.md](./reference/CONFIGURATION.md) gives each old key and where its value goes. A duration becomes seconds, a length becomes meters, and a percentage becomes a fraction.
+- Some keys in that file only record that a step of an earlier upgrade ran. Such a key is not a part of the configuration. The engine reads it when a rule here needs it, and the database stores no such key.
 - **When a person measured a place and a program guessed a different one, the upgrade uses the person's.**
 
 ## 7.5 The house
@@ -145,8 +145,8 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - **The room of a scanner** goes into its row only when Home Assistant has no device for the scanner. Otherwise the area of that device gives it.
 - **Each different target of a notification becomes one recipient** (`notification_recipient`). It is a notify entity where the old file names one. The name of an action stays a name. A rule with a target and an e-mail address gets two recipients.
 - **The notifications in Home Assistant itself** become one recipient with the action `notify.persistent_notification`. A running stay that showed them there gets this recipient beside its others.
-- **The first five targets of the notification rules receive the alarms and the other notifications about the house,** as in the pre-engine version. When the messages about alarms were off, no recipient gets the mark `receives_alarms`, and the setting 'alarm_substitute_phone_enabled' is 0. The target of the morning message gets its mark only when that message was on.
-- An entity that a setting names becomes a row of `entity_house_job`. It must still fit the rule for its job, such as a sensor for weather warnings that is not a leak sensor. The report lists one that does not fit.
+- **The first five targets of the notification rules receive the alarms and the other notifications about the house,** as in the pre-engine version. When the messages about alarms were off, no recipient gets the mark `receives_alarms`, and the configuration key 'alarm_substitute_phone_enabled' is 0. The target of the morning message gets its mark only when that message was on.
+- An entity that an old key names becomes a row of `entity_house_job`. It must still fit the rule for its job, such as a sensor for weather warnings that is not a leak sensor. The report lists one that does not fit.
 - **A device of Home Assistant can hold entities of PadSpan and of another integration.** Before Home Assistant 2026.8, two integrations that registered the same Bluetooth address shared one device. They still share that device after the upgrade. So the bridge finds its entities by their unique id, and it never treats such a device as its own.
 - The upgrade omits and lists an automation that can never run: one with an unknown trigger or action, or one that fits no device.
 - **An automation that names its device by a text** becomes one rule for each known device with that name. A name decides nothing after the upgrade, so a device that gets the name later gets no rule. Two rules with the same device, event and entity become one.
@@ -190,7 +190,7 @@ The pre-engine version keeps one store for each vacuum, and its clean records in
 - **The room of a segment** gets no row, because the store does not say whether a person confirmed it. The engine computes it from the placement at each read. The screen shows the pairs, and a person can correct each one.
 - **A preset names rooms by their names.** Each name finds its room, and the report lists a name that finds none, with the preset.
 - **A rename or a delete of a room did not reach these stores.** So each name in them can be out of date, and the upgrade treats none as proof.
-- **The switch for the room offsets** existed for each vacuum, and the offsets were on when any switch was on. The switch becomes a single setting for the home. That setting is on when at least one switch was on.
+- **The switch for the room offsets** existed for each vacuum, and the offsets were on when any switch was on. The switch becomes a single configuration key for the home. That key is on when at least one switch was on.
 - **The upgrade omits a candidate for a calibration point that waited for a person.** The vacuum gives it again when it next stands there.
 - **The upgrade omits the furniture shapes.** The engine computes them again after two outings.
 - The address goes into the row of the vacuum. The bridge's own store gets the user and the password, under the new `id`.
@@ -198,10 +198,10 @@ The pre-engine version keeps one store for each vacuum, and its clean records in
 ## 7.9 History
 
 - Two successive changes of room become one span.
-- **The last room of a device,** which the old store holds in addition to the log, becomes the end of its newest span. When the log has no span in that room, the upgrade creates one with the same start and end, and it does not count as an arrival. The last place goes into `history_device_location`.
+- **The last room of a device,** which the old store holds in addition to the log, becomes the end of its newest span. When the log has no span in that room, the upgrade creates one with the same start and end, and it does not count as an arrival. The last place goes into `positioning_device_location`.
 - **Each capture** becomes a file of its own. The transaction of the upgrade does not cover these files, so an upgrade that starts again replaces each one.
 - A record of the past can name a room that no longer exists. 7.5.1 says what the upgrade creates for it.
-- **The upgrade keeps the whole report of a guest's stay.** The pre-engine version kept totals and counts, and not each period in a room. So `guest_stay_earlier_total` and `guest_stay_earlier_total_room` hold the first arrival, the last departure, the two counts and the time in each room. The summary of the stay adds them to the new rows, even for a stay that is running at the upgrade. When the guest was in a room that is off limits, that becomes a row of half a minute. The summary does not add its time, because the total of that room has it already. When the home no longer has that room, the upgrade creates a retired room, so the summary still has its name.
+- **The upgrade keeps the whole report of a guest's stay.** The pre-engine version kept totals and counts, and not each period in a room. So `guest_stay_pre_engine_total` and `guest_stay_pre_engine_total_room` hold the first arrival, the last departure, the two counts and the time in each room. The summary of the stay adds them to the new rows, even for a stay that is running at the upgrade. When the guest was in a room that is off limits, that becomes a row of half a minute. The summary does not add its time, because the total of that room has it already. When the home no longer has that room, the upgrade creates a retired room, so the summary still has its name.
 
 ## 7.10 The ids in Home Assistant
 
@@ -248,7 +248,7 @@ The store files are also still on the disk. But the entities have their new uniq
 
 ## 7.12 The import from PadSpan Bright
 
-PadSpan Bright is another product, the edition with only lights. So its data needs an import, and not an upgrade. A home that has it can import its house: the floors, rooms, walls, lights, floorplans, settings and the 3D house. The import uses the rules for a value and for the house above, and these three:
+PadSpan Bright is another product, the edition with only lights. So its data needs an import, and not an upgrade. A home that has it can import its house: the floors, rooms, walls, lights, floorplans, configuration and the 3D house. The import uses the rules for a value and for the house above, and these three:
 
 - It runs only into an empty house. If the house has a floor, a room or a floorplan, the screen does not offer the import.
 - The engine creates a snapshot of the database first.

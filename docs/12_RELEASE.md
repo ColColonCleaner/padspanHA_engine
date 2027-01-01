@@ -28,11 +28,11 @@ The archive of a release has no extra top-level folder. Its `manifest.json` must
 
 A beta goes only to a person who asked for one. A person asks for a beta with a switch entity. That entity is disabled by default, in HACS and in the Marketplace. So the text for testers tells them to enable the entity before they switch it on.
 
-A tool generates the lists in the user manual from the code, such as the entities, the events, the actions and the settings with their defaults. A list that a person maintains by hand contradicts the code after a few releases.
+A tool generates the lists in the user manual from the code, such as the entities, the events, the actions and the configuration keys with their defaults. A list that a person maintains by hand contradicts the code after a few releases.
 
 ### 12.2.1 A default that changes
 
-A new default reaches a home only when nobody chose a value. The engine writes a `setting` row only when somebody sets a value, and never for a default. So the engine can tell a chosen value from a default. A change to a default therefore needs no upgrade step and no mark that such a step ran.
+A new default reaches a home only when nobody chose a value. The engine writes a row of `configuration_general` only when somebody sets a value, and never for a default. So the engine can tell a chosen value from a default. A change to a default therefore needs no upgrade step and no mark that such a step ran.
 
 ## 12.3 A fresh install
 

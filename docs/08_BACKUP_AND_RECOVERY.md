@@ -10,7 +10,7 @@ The engine's data is one file. This document says which copies of it exist, how 
 | A backup of PadSpan | To restore a state that a person chose, in parts or whole | A person, with a button |
 | A backup of Home Assistant | To move to a new machine, or to lose nothing when the machine fails | Home Assistant |
 
-To undo a change, a person needs none of these. The database holds the history of each change, and a person can undo each act after any point in it ([4.5.2 The history of the configuration](./04_DATABASE.md#4.5.2%20The%20history%20of%20the%20configuration)). A copy is for data that the history of changes does not hold, such as a measured history that a person deleted.
+To undo a change, a person needs none of these. The database holds each change, and a person can undo each act after any point in time ([4.5.2 The configuration changes](./04_DATABASE.md#4.5.2%20The%20configuration%20changes)). A copy is for data that the configuration changes do not hold, such as a measured history that a person deleted.
 
 The first two are on the same disk as the database. So the screen says that they do not replace the third one.
 
@@ -75,7 +75,7 @@ An administrator chooses it on the screen or with the action `padspan_ha.restore
 1. The engine creates a snapshot of the present state, so a person can undo the restore itself with another restore.
 2. It checks the chosen file ([5.7 A file from elsewhere](./05_SQLITE_RULES.md#5.7%20A%20file%20from%20elsewhere)) and migrates a copy of it to the present version of the schema.
 3. It raises each counter of the ids to its value in the present database. A number that Home Assistant or a client still holds then never means a different thing ([4.5.1 SQLite never reuses an id](./04_DATABASE.md#4.5.1%20SQLite%20never%20reuses%20an%20id)).
-4. It copies the history and the stays of the guests from the present file, for each device and address that the copy has. It also copies an ended stay whose device the copy lacks, and the track of each outing that the copy has. It does not change the options of the vacation mode, also not the lights that stay on through the evening (`entity.vacation_evening_light`). It keeps the sync settings that each WLED light had before PadSpan controlled it (`light_wled_original_sync`), because an older copy can lack them. The copy holds the newest location and the newest time in a room of each device, so the later one of the two is the newest row after the restore.
+4. It copies the history and the stays of the guests from the present file, for each device and address that the copy has. It also copies an ended stay whose device the copy lacks, and the track of each outing that the copy has. It does not change the options of the vacation mode, also not the lights that stay on through the evening (`entity.vacation_evening_light`). It keeps the sync configuration that each WLED light had before PadSpan controlled it (`light_wled_original_sync`), because an older copy can lack them. The copy holds the newest location and the newest time in a room of each device, so the later one of the two is the newest row after the restore.
 5. It closes the database, replaces the file, deletes the old log, and starts again. A person does not have to reload anything.
 
 After it, the bridge deletes each entity of PadSpan whose device or subzone the database does not have. A piece of furniture with no model file shows as a box, and the screen asks for the library again.

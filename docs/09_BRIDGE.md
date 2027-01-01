@@ -42,7 +42,7 @@ The bridge follows each address that it hears with a callback of its own, and it
 
 ### 9.2.2 What the paths leave out
 
-- **Repeat reports of a passive scanner can be held back** since Home Assistant 2026.4. A Shelly is such a scanner. The remedy is a read of its list every 5s. The interval is a setting: 0 in a new install, which turns the read off, and 5s in an upgraded home that never chose one. A separate switch keeps the interval at 5s for a home that needs it. Whether the callback for one address carries these reports is not proven on a real passive scanner ([12.4 What is not proven](./12_RELEASE.md#12.4%20What%20is%20not%20proven)).
+- **Repeat reports of a passive scanner can be held back** since Home Assistant 2026.4. A Shelly is such a scanner. The remedy is a read of its list every 5s. The interval is a configuration key: 0 in a new install, which turns the read off, and 5s in an upgraded home that never chose one. A separate switch keeps the interval at 5s for a home that needs it. Whether the callback for one address carries these reports is not proven on a real passive scanner ([12.4 What is not proven](./12_RELEASE.md#12.4%20What%20is%20not%20proven)).
 - **Some packets of Apple devices never reach the callback for one address.** The type of a device can be in such a packet. So the bridge reads each list slowly too, every 30s, only for the type.
 - **A scanner keeps a device in its list after the device left.** Tasmota does so with its default settings. So a list does not prove that something is there now, and only the scanner's own time counts.
 - **A Tasmota scanner needs three commands in its console:** `TelePeriod 10`, `BLEMaxAge 30` and `BLEAddrFilter 1`. Without the first one it reports every 300s, and without the last one it never reports a device that changes its address. 10s is the shortest period that Tasmota takes ([its commands](https://tasmota.github.io/docs/Commands/)).
@@ -136,7 +136,7 @@ A phone's key, the license key, the sign-in data of a vacuum, and the token of a
 - **A person's manual change wins.** A light that a person turned off stays off until each person left the room. A color that a person chose stays until the light is turned on again. When somebody else gives a vacuum an order, the bridge does not control it until that clean ends.
 - **The bridge does each action once.** The bridge marks a daily action, such as the morning message, as done before it sends it. A restart then never does it twice.
 - **A missing state is not `off`.** `unavailable` and `unknown` never end an alarm, never mean `dry` and never mean `closed`.
-- When the bridge changes a setting on another device, it stores the old value and restores it at the end. The sync of a WLED light is such a setting.
+- When the bridge changes a value on another device, it stores the old one and restores it at the end. The sync of a WLED light is such a value.
 - **What the bridge creates in Home Assistant** is always on one list, so the bridge can delete each one. The parts of a relay are rows of `relay_part`, and the bridge's own list holds everything else. An entry of Private BLE Device is on no list. A person asked for it, and it stays when PadSpan goes.
 
 ### 9.5.2 Lights
@@ -253,7 +253,7 @@ The relay that opens and the relay that closes must be different, and the form c
 ## 9.7 The config flow and the repairs
 
 - **The config flow imports as little as it can.** An import error in any module of the integration shows as `Config flow could not be loaded`, with no cause.
-- **There is only one config entry.** It never repeats a setting that is in the database.
+- **There is only one config entry.** It never repeats a choice that is in the database.
 - **A repair issue** exists for: an engine that does not stay up, a database that failed its check, an upgrade that stopped, a write that failed, a disk with little space, a network share, and files of two versions. Each one names the cause and the next step, and it goes away by itself when the cause does.
 
 ## 9.8 Two versions at the same time
@@ -286,7 +286,7 @@ The bridge holds the key and asks the developer's server once each day. The engi
 
 ## 9.11 What the bridge stores
 
-What a person set up is in the database of the engine ([4.4.7 The Home Assistant entities](./04_DATABASE.md#4.4.7%20The%20Home%20Assistant%20entities)). The bridge keeps three kinds of data in its own stores: secrets, counts of its own work, and the state of actions that are not finished. The bridge runs these actions, and they must continue while the engine restarts.
+What a person set up is in the database of the engine ([4.4.10 Home Assistant entities](./04_DATABASE.md#4.4.10%20Home%20Assistant%20entities)). The bridge keeps three kinds of data in its own stores: secrets, counts of its own work, and the state of actions that are not finished. The bridge runs these actions, and they must continue while the engine restarts.
 
 | What | Why it must outlive a restart | In a backup of PadSpan |
 |---|---|---|
@@ -305,7 +305,7 @@ What a person set up is in the database of the engine ([4.4.7 The Home Assistant
 | A test of the emergency lights that runs, with the lights that were on before | Its end leaves these lights on | No |
 | The brightness and the color that a light group and its members have now, with the last wake-up and the last bedtime | A restart never repeats a wake-up | No |
 | The last command to each WLED light, with its result, also a change of its sync that the light did not get yet | The light has the correct state after a power cut, and no light keeps the sync of a group that is gone | No |
-| The backups of the settings and the presets of each WLED light, as files. The 20 newest stay | A person can restore a light after a wrong change | No |
+| The backups of the configuration and the presets of each WLED light, as files. The 20 newest stay | A person can restore a light after a wrong change | No |
 | The clean of a vacuum that runs, with its rooms | The screen shows how far the clean is, also after a restart | No |
 | How often the bridge sent a vacuum home after an error, and when | It sends at most two such orders | No |
 | The vacation mode: whether it runs, since when and by whom, when and how it last ended, the routine that it learned, the earlier vacations, and what it switched | The routine never learns from an empty house | No. A restore leaves it as it is |

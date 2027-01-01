@@ -1,7 +1,7 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""The history of the configuration: what each change records in it, and what an undo does (storage/schema.sql, part 1)."""
+"""The configuration changes: what each change records, and what an undo does (storage/schema.sql, part 1)."""
 from __future__ import annotations
 
 import math
@@ -18,8 +18,8 @@ HOUSE = """
     INSERT INTO room (id, floor_id, name, outline_creation_method, outline_shape) VALUES (1, 1, 'Kitchen', 'drawn', 'polygon'), (2, 1, 'Hall', 'drawn', 'polygon');
     INSERT INTO room_corner (room_id, outline_position, x_m, y_m) VALUES (1, 0, 0.1, 0.7), (1, 1, 3.3, 0.7), (1, 2, 3.3, 2.9), (2, 0, 4.1, 0.3), (2, 1, 6.7, 0.3), (2, 2, 6.7, 5.9);
     INSERT INTO device (id) VALUES (1), (2);
-    INSERT INTO device_notification_rule (device_id, notifies_on_arrival) VALUES (1, 1);
-    INSERT INTO device_notification_rule_room (device_id, room_id) VALUES (1, 1), (1, 2);
+    INSERT INTO notification_rule (device_id, notifies_on_arrival) VALUES (1, 1);
+    INSERT INTO notification_rule_room (device_id, room_id) VALUES (1, 1), (1, 2);
     INSERT INTO scanner (id, feed_type, feed_source_id) VALUES (1, 'espresense', 'r1');
     INSERT INTO house_object (id, scanner_id, floor_id, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 1, 0.1, 0.2, 2.4);
     INSERT INTO calibration_sender (id) VALUES (1);
@@ -49,10 +49,10 @@ ACTS = {
     "room_rename": lambda db: db.execute("UPDATE room SET name = 'Cooking' WHERE id = 1"),
     "calibration_point_delete": lambda db: db.execute("DELETE FROM calibration_point"),
     "room_corner_add": add_corner,
-    "device_notification_rule_delete": lambda db: db.execute("DELETE FROM device_notification_rule"),
+    "notification_rule_delete": lambda db: db.execute("DELETE FROM notification_rule"),
     "floorplan_delete": lambda db: db.execute("DELETE FROM floorplan"),
     "room_delete": lambda db: db.execute("DELETE FROM room WHERE id = 1"),
-    "setting_change": lambda db: db.execute("INSERT INTO setting (setting_key, value) VALUES ('made_up_setting', 0.1), ('other_made_up_setting', 3)"),
+    "configuration_key_change": lambda db: db.execute("INSERT INTO configuration_general (configuration_key, value) VALUES ('made_up_key', 0.1), ('other_made_up_key', 3)"),
 }
 
 
@@ -94,12 +94,12 @@ def test_the_history_holds_no_large_file_and_no_identity_resolving_key(db) -> No
 NO_UNDO_GIVES_BACK = {
     "the engine measures, computes or asks it again": {
         "identifier_address_payload.identifier_address_id", "identifier_address_question.identifier_address_id", "identifier_address_question.device_id",
-        "light_wled_state.light_wled_id",
+        "light_wled_saved_state.light_wled_id",
         "accuracy_test_point.calibration_point_id", "vacuum_map_read.vacuum_map_id", "vacuum_wifi_signal_strength.vacuum_id", "calibration_room_offset.room_id"},
     "what the AI answered is already in its suggestions": {"floorplan_ai_read.floorplan_id", "floorplan_ai_read.floorplan_ai_session_id"},
     "the score tells about the time of the walk": {"accuracy_calibration_score.calibration_walk_id"},
     "the engine never deletes the parent in an act": {
-        "vacuum_outing_track.vacuum_outing_id", "accuracy_calibration_score.vacuum_outing_id", "accuracy_calibration_score.outing_type",
+        "vacuum_outing_track_point.vacuum_outing_id", "accuracy_calibration_score.vacuum_outing_id", "accuracy_calibration_score.outing_type",
         "calibration_room_offset.calibration_room_offset_batch_id"},
     "the alarm or the error is over": {"vacuum_tag_alarm.vacuum_id", "vacuum_error_stop.vacuum_id"},
     "the comment of the history names the lost reference": {
@@ -130,19 +130,19 @@ def test_an_update_that_changes_nothing_records_no_change(db) -> None:
 
 
 def test_a_row_that_a_foreign_key_deletes_is_in_the_history(db) -> None:
-    with act(db, "device_notification_rule_delete") as number:
-        db.execute("DELETE FROM device_notification_rule")
+    with act(db, "notification_rule_delete") as number:
+        db.execute("DELETE FROM notification_rule")
     deleted = db.execute("SELECT table_name, row_key FROM configuration_change WHERE configuration_act_id = ? AND change_type = 'delete' ORDER BY 1, 2", (number,)).fetchall()
-    assert deleted == [("device_notification_rule", "[1]"), ("device_notification_rule_room", "[1,1]"), ("device_notification_rule_room", "[1,2]")]
+    assert deleted == [("notification_rule", "[1]"), ("notification_rule_room", "[1,1]"), ("notification_rule_room", "[1,2]")]
 
 
 def test_a_change_with_no_act_is_refused_and_the_engines_own_write_is_not(db) -> None:
     acts = db.execute("SELECT count(*) FROM configuration_change").fetchone()
-    for statement in ("INSERT INTO room (name) VALUES ('Hall 2')", "UPDATE room SET name = 'x'", "DELETE FROM device_notification_rule"):
+    for statement in ("INSERT INTO room (name) VALUES ('Hall 2')", "UPDATE room SET name = 'x'", "DELETE FROM notification_rule"):
         with pytest.raises(sqlite3.IntegrityError, match="a change of the configuration needs an act"):
             db.execute(statement)
     db.execute("INSERT INTO device (device_type) VALUES ('phone')")
-    db.execute("INSERT INTO setting (setting_key, value) VALUES ('made_up_setting', 1)")
+    db.execute("INSERT INTO configuration_general (configuration_key, value) VALUES ('made_up_key', 1)")
     assert db.execute("SELECT count(*) FROM configuration_change").fetchone() == acts
 
 
@@ -201,7 +201,7 @@ def test_the_undo_creates_no_row_whose_place_another_row_has(db) -> None:
 def test_a_new_room_with_a_measured_history_is_retired(db) -> None:
     with act(db, "room_add") as added:
         db.execute("INSERT INTO room (id, floor_id, name) VALUES (3, 1, 'Pantry')")
-    db.execute("INSERT INTO history_room_span (device_id, room_id, start_ms, end_ms, start_reason) VALUES (1, 3, 5, 6, 'arrival')")
+    db.execute("INSERT INTO positioning_room_span (device_id, room_id, start_ms, end_ms, start_reason) VALUES (1, 3, 5, 6, 'arrival')")
     assert undo(db, [added]) == [("room", "[3]", "retired")]
     assert db.execute("SELECT retired_ms IS NOT NULL FROM room WHERE id = 3").fetchone() == (1,)
 
@@ -314,9 +314,9 @@ def test_the_undo_of_a_merge_of_two_devices_separates_them_again(db) -> None:
         INSERT INTO device (id, name, tracking_choice) VALUES (3, 'Keys', 'followed');
         INSERT INTO identifier_address (id, address, device_id, device_proof, device_proven_ms, first_heard_ms, last_heard_ms)
             VALUES (1, '5A:5A:5A:00:00:01', 1, 'first_address', 1, 1, 1), (2, '5A:5A:5A:00:00:02', 3, 'first_address', 1, 1, 1);
-        INSERT INTO history_room_span (device_id, start_ms, end_ms, room_id, start_reason) VALUES (1, 1, 5, 1, 'arrival'), (3, 3, 9, 2, 'arrival');
-        INSERT INTO history_device_location (device_id, solved_ms, room_id) VALUES (1, 4, 1), (3, 4, 2);""")
-    before, history = state(db), [db.execute(f"SELECT * FROM {table}").fetchall() for table in ("history_room_span", "history_device_location")]
+        INSERT INTO positioning_room_span (device_id, start_ms, end_ms, room_id, start_reason) VALUES (1, 1, 5, 1, 'arrival'), (3, 3, 9, 2, 'arrival');
+        INSERT INTO positioning_device_location (device_id, solved_ms, room_id) VALUES (1, 4, 1), (3, 4, 2);""")
+    before, history = state(db), [db.execute(f"SELECT * FROM {table}").fetchall() for table in ("positioning_room_span", "positioning_device_location")]
     with act(db, "device_merge") as merge:
         db.execute("UPDATE identifier_address SET device_id = 1 WHERE device_id = 3")
         db.execute("UPDATE device SET name = 'Keys', tracking_choice = 'followed' WHERE id = 1")
@@ -324,7 +324,7 @@ def test_the_undo_of_a_merge_of_two_devices_separates_them_again(db) -> None:
     assert state(db) != before
     assert undo(db, [merge]) == []
     assert state(db) == before
-    assert [db.execute(f"SELECT * FROM {table}").fetchall() for table in ("history_room_span", "history_device_location")] == history
+    assert [db.execute(f"SELECT * FROM {table}").fetchall() for table in ("positioning_room_span", "positioning_device_location")] == history
 
 
 @pytest.mark.parametrize("heard_again", [False, True])
@@ -366,8 +366,8 @@ def test_a_row_says_who_created_it_and_who_updated_it_last(actors) -> None:
 
 def test_an_update_by_a_foreign_key_says_who_and_when_too(actors) -> None:
     with act(actors, "device_merge", author=3, now=70):
-        actors.execute("UPDATE device_notification_rule SET device_id = 2")
-    assert actors.execute(WHO_AND_WHEN + "device_notification_rule_room").fetchall() == [(1, 1, 70, 3), (1, 1, 70, 3)]
+        actors.execute("UPDATE notification_rule SET device_id = 2")
+    assert actors.execute(WHO_AND_WHEN + "notification_rule_room").fetchall() == [(1, 1, 70, 3), (1, 1, 70, 3)]
 
 
 def test_an_update_with_no_author_is_refused(actors) -> None:

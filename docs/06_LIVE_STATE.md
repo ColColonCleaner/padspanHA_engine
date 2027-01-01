@@ -44,14 +44,14 @@ A thing that ends at a time has an entry in a queue: a report that gets too old,
 The engine creates the input at the solve's start in one step with no `await`. An event that arrives in the middle of the solve changes the live state, and the next solve sees it.
 
 - **The reports and the device records** are copied into the input, because they change all the time.
-- **The house, the calibration, what the solver learned, the settings and the facts from Home Assistant** change seldom. Each of these is an object that never changes after its creation. A change creates a new object, which replaces the old one. So the input only needs a reference to each object, and no copy.
+- **The house, the calibration, what the solver learned, the general configuration and the facts from Home Assistant** change seldom. Each of these is an object that never changes after its creation. A change creates a new object, which replaces the old one. So the input only needs a reference to each object, and no copy.
 - **The solve changes nothing outside itself.** It returns its result: the places, the new state of its filters, and what it learned. The loop then puts each of them into the live state.
 
 So a solve gives the same result on the loop, on a thread and in a test.
 
 ### 6.2.7 The engine can compute each part again
 
-Each part has one function that computes it from its inputs. The start calls it, and so does a change of a setting that the part reads.
+Each part has one function that computes it from its inputs. The start calls it, and so does a change of a configuration key that the part reads.
 
 **After a delete, the engine recomputes each part that read a deleted row.** SQLite does not tell the engine about a row that a foreign key deletes, such as what the solver learned about a room. So a table in the repository says which part reads which database table. A test reads from the schema which rows each delete also deletes. The test fails when the function for that delete forgets a part that reads one of those rows ([4.5.4 What a delete also deletes](./04_DATABASE.md#4.5.4%20What%20a%20delete%20also%20deletes)).
 
@@ -85,14 +85,14 @@ A table in the repository names each frame, input, command, timer and task, with
 |---|---|---|
 | Home Assistant's facts | The areas, floors, devices, entities and states that the bridge sends, each kind as one object | Nothing. The bridge sends them again |
 | Scanners | For each scanner its place, its room, its marks, its offset and its health | `scanner`. The room follows from the place, or else from the area of its device in Home Assistant |
-| Reports | For each address and scanner the newest signal strength with its time, the samples for the filter and the rate. An index by address and one by device, and an order by the time last heard | `history_rssi_report` has the reports of known and followed devices. The first solve after a start does not use them, and it waits for new reports |
+| Reports | For each address and scanner the newest signal strength with its time, the samples for the filter and the rate. An index by address and one by device, and an order by the time last heard | `positioning_signal_strength` has the reports of known and followed devices. The first solve after a start does not use them, and it waits for new reports |
 | Identity | For each address its device, and the proof or the guess behind it | The `identifier_` tables. A guess that has no table starts empty |
 | Devices | One record for each device, and one for each address with no device: the names, the type, the marks, and the times first and last heard | `device` and `identifier_address` |
 | Vacuums | Where each one is, its state, and the part of a floor that it can reach | `vacuum` and its tables. The engine computes the part of the floor again at its start. The bridge keeps the rooms of the clean that runs, and the vacuum itself reports its progress |
-| Solver | The state of its filters and votes, and each device's location with its reason | The newest row of the device in `history_device_location`, with the rows before it as its past. The filters start empty |
-| Presence | Who is home or away, which device gives each person's place and since when, which room a device holds through a gap, the running stays, and where a lost thing was last | The stays of the guests with their times in the rooms, and the newest row of each device in `history_device_location`. The rest follows from the reports |
+| Solver | The state of its filters and votes, and each device's location with its reason | The newest row of the device in `positioning_device_location`, with the rows before it as its past. The filters start empty |
+| Presence | Who is home or away, which device gives each person's place and since when, which room a device holds through a gap, the running stays, and where a lost thing was last | The stays of the guests with their times in the rooms, and the newest row of each device in `positioning_device_location`. The rest follows from the reports |
 | The house and the calibration | The floors, rooms, floor components, places and calibration points, as objects that a change replaces | Their tables |
-| Settings | Each setting with its value | `setting` |
+| General configuration | Each configuration key with its value | `configuration_general` |
 | Counters | What the diagnostics show | Nothing |
 
 A device record stays from the first report to the end of its lifetime. `Heard now` is a comparison of two times, and no second list of old devices exists.
@@ -147,7 +147,7 @@ A normal stop writes each open batch. [4.7 How much the engine writes](./04_DATA
 ## 6.7 The start
 
 1. The engine opens and checks the database ([8.5 The check at the start](./08_BACKUP_AND_RECOVERY.md#8.5%20The%20check%20at%20the%20start)).
-2. It loads the house, the devices, the proofs, the settings, and the last place and the last room of each device, and it creates each index.
+2. It loads the house, the devices, the proofs, the general configuration, and the last place and the last room of each device, and it creates each index.
 3. It puts each lifetime into the timer queue.
 4. It waits for the bridge's facts and for the first batch with a report. The first solve comes after them.
 

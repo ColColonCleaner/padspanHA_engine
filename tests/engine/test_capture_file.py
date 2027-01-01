@@ -24,8 +24,8 @@ CASES = [
     ("capture_device_device_name_limit", "UPDATE capture_device SET device_name = ''"),
     ("capture_device_address_address_or_espresense_id_limit", "UPDATE capture_device_address SET address_or_espresense_id = ''"),
     ("capture_device_address_ends_after_its_start", "UPDATE capture_device_address SET end_ms = 4"),
-    *[("capture_rssi_report_rssi_dbm_limit", f"UPDATE capture_rssi_report SET rssi_dbm = {value}") for value in (-127, 0, 21)],
-    ("capture_rssi_report_espresense_distance_m_limit", "UPDATE capture_rssi_report SET espresense_distance_m = -1"),
+    *[("capture_signal_strength_rssi_dbm_limit", f"UPDATE capture_signal_strength SET rssi_dbm = {value}") for value in (-127, 0, 21)],
+    ("capture_signal_strength_espresense_distance_m_limit", "UPDATE capture_signal_strength SET espresense_distance_m = -1"),
     ("capture_device_location_place_complete", "UPDATE capture_device_location SET z_m = NULL"),
     ("capture_device_location_room_confidence_fraction_limit", "UPDATE capture_device_location SET room_confidence_fraction = 1.1"),
     ("capture_device_location_confidence_radius_m_limit", "UPDATE capture_device_location SET confidence_radius_m = -1"),
@@ -44,7 +44,7 @@ def capture():
     db.executescript(CAPTURE_ROW + """(1, 5, 'picked', '0', 1, '{}');
         INSERT INTO capture_device (device_id, device_name) VALUES (7, 'Keys');
         INSERT INTO capture_device_address (id, device_id, address_or_espresense_id, start_ms) VALUES (1, 7, '5A:5A:5A:00:00:01', 5);
-        INSERT INTO capture_rssi_report (capture_device_address_id, reported_ms, scanner_id, rssi_dbm) VALUES (1, 6, 9, -60);
+        INSERT INTO capture_signal_strength (capture_device_address_id, reported_ms, scanner_id, rssi_dbm) VALUES (1, 6, 9, -60);
         INSERT INTO capture_device_location (device_id, solved_ms, floor_id, room_id, x_m, y_m, z_m) VALUES (7, 6, 2, 3, 1, 1, 1);
         INSERT INTO capture_input_change (changed_ms, changed_solver_input) VALUES (6, '{}');
         INSERT INTO capture_statement (device_id, start_ms, room_id) VALUES (7, 5, 3);""")
@@ -96,7 +96,7 @@ def test_a_replay_reads_the_signals_of_a_device_in_the_order_of_time(capture) ->
     # A phone changes its address in the capture, and the replay reads the signals of both.
     capture.executescript("""
         INSERT INTO capture_device_address (id, device_id, address_or_espresense_id, start_ms) VALUES (2, 7, '5A:5A:5A:00:00:02', 7);
-        INSERT INTO capture_rssi_report (capture_device_address_id, reported_ms, scanner_id, rssi_dbm) VALUES (2, 8, 9, -58), (1, 7, 4, -71);""")
-    reports = capture.execute("SELECT r.reported_ms, r.scanner_id, r.rssi_dbm FROM capture_device_address a JOIN capture_rssi_report r ON r.capture_device_address_id = a.id"
+        INSERT INTO capture_signal_strength (capture_device_address_id, reported_ms, scanner_id, rssi_dbm) VALUES (2, 8, 9, -58), (1, 7, 4, -71);""")
+    reports = capture.execute("SELECT r.reported_ms, r.scanner_id, r.rssi_dbm FROM capture_device_address a JOIN capture_signal_strength r ON r.capture_device_address_id = a.id"
                               " WHERE a.device_id = 7 ORDER BY r.reported_ms").fetchall()
     assert reports == [(6, 9, -60.0), (7, 4, -71.0), (8, 9, -58.0)]

@@ -143,7 +143,7 @@ A layer is a group of things that a person can show or hide, such as the floorpl
 - **Each layer of the house is in one list,** also the shades, the music and the thermostats of a room. The style of the house says which layers show at first, and a person turns each one on or off on their screen.
 - **A screen is a choice of layers, a view and a set of tools.** The Overview, the Atlas and the 3D house all use the same viewer with different choices.
 - **A person can save a view under a name,** from above, at an angle or in the 3D house, and go back to it on any screen. Each screen has its own home view, and it returns to that view when nobody uses it for some time.
-- **The viewer has one style for the house, and a person can save others under a name.** A style holds the theme, the light of the sun, which things show, and the glow of the lights. Each screen shows the style of the house. A person can give one screen another saved style, and one for the time after sunset ([4.4.13 The viewer](./04_DATABASE.md#4.4.13%20The%20viewer)).
+- **The viewer has one style for the house, and a person can save others under a name.** A style holds the theme, the light of the sun, which things show, and the glow of the lights. Each screen shows the style of the house. A person can give one screen another saved style, and one for the time after sunset ([4.4.12 Viewer and other screens](./04_DATABASE.md#4.4.12%20Viewer%20and%20other%20screens)).
 - **All floors use the same scale of color.** If each floor had its own scale, a floor with bad coverage would look good.
 - **A quantity has the same scale of color on every screen.** So 23°C never looks hot on one screen and mild on another one.
 - **A colored layer does not blend through a wall.** The color of a room comes only from the sensors in that room.
@@ -172,7 +172,7 @@ A layer is a group of things that a person can show or hide, such as the floorpl
 - **The viewer draws a frame only when something changed.** A wall screen runs all day, so a still house must use almost no power.
 - **A change updates only the objects that it affects.** The viewer never builds the whole scene again because one light changed.
 - **When the graphics chip is too slow, the viewer lowers the quality step by step.** It first draws fewer pixels while the camera moves, then fewer pixels at all times, and then it removes shadows and effects. The layers and the markers stay.
-- **Less motion removes the movement and keeps the information.** On a device with that setting, the viewer still shows that it rains.
+- **Less motion removes the movement and keeps the information.** On a device that asks for it, the viewer still shows that it rains.
 - **A measurement on the weakest wall screen comes before the build of the viewer.** It gives the time for a frame in the view from above and in the 3D house, and the number of texts that the screen can move without a delay. It decides whether the texts are elements of the page or a part of the picture.
 
 ### 10.5.6 The list of the rooms
@@ -216,7 +216,7 @@ No library was found that changes the projection smoothly, so the client has its
 
 The screen asks a question before an action that a tap by accident could start and that is hard to undo: to unlock a door, to arm or disarm an alarm, to start `Full house` for a vacuum, to end an alarm, and to end the vacation mode. When a person can undo an action, the screen asks nothing and offers `Undo`.
 
-**One screen shows the history of all changes.** For each act, it shows the time, who or what did it, and each value before and after. A person can undo one act, or every act after a chosen point. Before an undo of several acts, the screen shows what will change ([4.5.2 The history of the configuration](./04_DATABASE.md#4.5.2%20The%20history%20of%20the%20configuration)).
+**One screen shows all configuration changes.** For each act, it shows the time, who or what did it, and each value before and after. A person can undo one act, or every act after a chosen point. Before an undo of several acts, the screen shows what will change ([4.5.2 The configuration changes](./04_DATABASE.md#4.5.2%20The%20configuration%20changes)).
 
 **In a question, the safe answer is in the place where the first button was.** So a second tap by accident changes nothing.
 

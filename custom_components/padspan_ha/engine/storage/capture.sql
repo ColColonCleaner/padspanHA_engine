@@ -1,15 +1,15 @@
 -- The file of one capture, form version 1. This script creates the tables of a new file.
 --
 -- A capture is a recording of the signals and of the solver's answers that a person started, for a later replay with another
--- solver or with other settings. Each capture is one SQLite file beside the database `padspan.db`. The engine creates the
--- file at the start, adds rows while the capture runs, and never changes it after the end. A person can save the file, and
--- a replay reads it alone. So nothing that happens to the house later changes a capture: no delete, no merge, no retention
--- of the history and no restore. The file holds the version of its form. A replay of an older form works on a migrated
--- copy.
+-- solver or with another configuration. Each capture is one SQLite file beside the database `padspan.db`. The engine creates
+-- the file at the start, adds rows while the capture runs, and never changes it after the end. A person can save the file,
+-- and a replay reads it alone. So nothing that happens to the house later changes a capture: no delete, no merge, no
+-- retention of the history and no restore. The file holds the version of its form. A replay of an older form works on a
+-- migrated copy.
 --
 -- No row of the database names a capture. The engine reads the row of `capture` from each file at its start, and a screen
 -- lists them. It deletes a file when a person deletes the capture, or some days after its end, because a capture shows where
--- people were. The setting 'capture_retention_days' holds the number of days.
+-- people were. The configuration key 'capture_retention_days' holds the number of days.
 --
 -- The rules for names, units, times and comments are the ones at the top of `schema.sql`, with three differences:
 --   - A room, a floor, a scanner and a device have here the `id` that they had in the house, and no foreign key, because the
@@ -41,12 +41,12 @@ CREATE TABLE capture (
     engine_version       TEXT NOT NULL CONSTRAINT capture_engine_version_limit CHECK (length(engine_version) >= 1),
     -- The version of the form of `solver_input`, by the solver's own count.
     solver_input_version INTEGER NOT NULL,
-    -- Each input of the solver at the start, except the signals: each setting that it reads, the time between two solves,
-    -- the count of solves that a change of room needs, the calibration points, and the house as the solver sees it. The
-    -- house has each scanner with its name, its place, its room and its signal offsets, each room and each floor with its
-    -- name, its bottom and its top, the floor components, and the lines of the scanners. The calibration points are whole
-    -- where the person asked for them at the start. Where not, the value has a hash of them, so that a replay says when the
-    -- points of the house are others now. The form belongs to the version of the solver.
+    -- Each input of the solver at the start, except the signals: each configuration key that it reads, the time between two
+    -- solves, the count of solves that a change of room needs, the calibration points, and the house as the solver sees it.
+    -- The house has each scanner with its name, its place, its room and its signal offsets, each room and each floor with
+    -- its name, its bottom and its top, the floor components, and the lines of the scanners. The calibration points are
+    -- whole where the person asked for them at the start. Where not, the value has a hash of them, so that a replay says
+    -- when the points of the house are others now. The form belongs to the version of the solver.
     solver_input         TEXT NOT NULL CHECK (json_valid(solver_input)),
     -- A capture that ended says why, and a running one has no reason.
     CONSTRAINT capture_end_has_reason CHECK ((end_ms IS NULL) = (end_reason IS NULL)),
@@ -87,7 +87,7 @@ CREATE TABLE capture_device_address (
 
 -- One signal strength that one scanner measured for an address of a device. The engine creates a row for each report, and
 -- not one for each 10s as in the history, because a replay runs each step of the solver again.
-CREATE TABLE capture_rssi_report (
+CREATE TABLE capture_signal_strength (
     -- The address that the scanner heard.
     capture_device_address_id INTEGER NOT NULL REFERENCES capture_device_address (id) ON DELETE RESTRICT,
     -- The time of the report.
@@ -96,9 +96,9 @@ CREATE TABLE capture_rssi_report (
     scanner_id                INTEGER NOT NULL,
     -- The signal strength as the scanner measured it, with no offset. A signal strength of 0 or of -127dBm means no signal,
     -- and the engine creates no row for it.
-    rssi_dbm                  REAL NOT NULL CONSTRAINT capture_rssi_report_rssi_dbm_limit CHECK (rssi_dbm > -127 AND rssi_dbm <= 20 AND rssi_dbm <> 0),
+    rssi_dbm                  REAL NOT NULL CONSTRAINT capture_signal_strength_rssi_dbm_limit CHECK (rssi_dbm > -127 AND rssi_dbm <= 20 AND rssi_dbm <> 0),
     -- Only from ESPresense: the distance that the node computed. NULL: the scanner gave no distance.
-    espresense_distance_m     REAL CONSTRAINT capture_rssi_report_espresense_distance_m_limit CHECK (espresense_distance_m >= 0),
+    espresense_distance_m     REAL CONSTRAINT capture_signal_strength_espresense_distance_m_limit CHECK (espresense_distance_m >= 0),
     -- The signal strengths of an address, in the order of time.
     PRIMARY KEY (capture_device_address_id, reported_ms, scanner_id)
 ) STRICT, WITHOUT ROWID;
@@ -132,8 +132,8 @@ CREATE TABLE capture_device_location (
     CONSTRAINT capture_device_location_place_complete CHECK ((x_m IS NULL) = (y_m IS NULL) AND (x_m IS NULL) = (z_m IS NULL))
 ) STRICT, WITHOUT ROWID;
 
--- A change of the solver's inputs during the capture, such as a setting or the place of a scanner. A replay applies it at
--- its time. One row holds each part that changed at that time.
+-- A change of the solver's inputs during the capture, such as a configuration key or the place of a scanner. A replay
+-- applies it at its time. One row holds each part that changed at that time.
 CREATE TABLE capture_input_change (
     -- The time of the change.
     changed_ms           INTEGER PRIMARY KEY,

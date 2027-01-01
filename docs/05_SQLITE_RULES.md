@@ -32,7 +32,7 @@ The source is SQLite's [release history](https://www.sqlite.org/changes.html), a
 
 ### 5.2.1 Keys
 
-- **Each table is `STRICT`.** SQLite then refuses a value of a wrong type. Three columns have the type `ANY`: the value of a setting, and the value before and after a change in the history of the configuration.
+- **Each table is `STRICT`.** SQLite then refuses a value of a wrong type. Three columns have the type `ANY`: the value of a configuration key, and the value before and after a configuration change.
 - **A thing that other rows reference, and a point that a person edits, has `id INTEGER PRIMARY KEY AUTOINCREMENT`.** All foreign keys then have the same form, and SQLite never gives the same id twice ([4.5.1 SQLite never reuses an id](./04_DATABASE.md#4.5.1%20SQLite%20never%20reuses%20an%20id)).
 - **A small table with a key of several columns is `WITHOUT ROWID`.** The option changes only how SQLite stores the rows. So the data's meaning decides the key, and the option never does.
 - **The key of a history table has the thing first and the time second.** A key with the time first writes fewer pages, but a delete of one address then reads the whole table. So the batch size limits the writes, and the key order does not.
@@ -58,7 +58,7 @@ Speed is not enough of a reason for a list in one column, a stored total, a shor
 ### 5.2.4 Foreign keys
 
 - **Each foreign key says what it does at a delete.** **`CASCADE`** is for a part of a thing that only a person deletes, and for a result that the engine computes again. **`SET NULL`** is for a row that is still true without the reference. **`RESTRICT`** is for every other row, so the engine's code decides what it deletes ([4.5.4 What a delete also deletes](./04_DATABASE.md#4.5.4%20What%20a%20delete%20also%20deletes)).
-- **`SET NULL` can change what a history row says,** such as from `in a deleted room` to `in no room`. So each foreign key from the history to a room, a floor or a scanner is `RESTRICT`, and the engine retires such a row ([4.4.2 The house](./04_DATABASE.md#4.4.2%20The%20house)).
+- **`SET NULL` can change what a history row says,** such as from `in a deleted room` to `in no room`. So each foreign key from the history to a room, a floor or a scanner is `RESTRICT`, and the engine retires such a row ([4.4.2 House](./04_DATABASE.md#4.4.2%20House)).
 - **A foreign key with several columns needs a rule that either all its columns are NULL or no column is NULL.** SQLite skips the test when one of them is NULL ([the page on foreign keys](https://www.sqlite.org/foreignkeys.html)).
 - **The columns of a foreign key have an index when a delete would search a large table.** A small table has none. When most rows hold NULL, the index is a partial one.
 
@@ -82,11 +82,11 @@ One thread holds the one connection that writes. The same connection runs each c
 
 At the stop, the readers close first and the writer last, because the last close runs a checkpoint.
 
-### 5.3.2 The settings of each connection
+### 5.3.2 The pragmas of each connection
 
-One function opens each connection, sets each value and reads it again. SQLite ignores an unknown pragma with no error, so only that second read proves the setting.
+One function opens each connection, sets each value and reads it again. SQLite ignores an unknown pragma with no error, so only that second read proves the value.
 
-| Setting | Value | Why |
+| Pragma | Value | Why |
 |---|---|---|
 | `foreign_keys` | `ON` | It is off by default, and it does nothing inside a transaction |
 | `journal_mode` | `WAL` | A reader never blocks the writer. When the change fails, the pragma returns the old mode |
@@ -94,7 +94,7 @@ One function opens each connection, sets each value and reads it again. SQLite i
 | `busy_timeout` | A few seconds | Only one writer can run at a time |
 | `trusted_schema` | `OFF` | A file from elsewhere can hold a trigger that calls a function |
 | `mmap_size` | `0` | A disk error on a mapped file ends the process |
-| `secure_delete` | `FAST` | The container's library has it on, and that setting wrote almost twice as many pages in a large delete (measured) |
+| `secure_delete` | `FAST` | The container's library has it on, and that value wrote almost twice as many pages in a large delete (measured) |
 | `cache_size`, `page_size`, `wal_autocheckpoint` | The defaults | No measurement asks for another value |
 
 ### 5.3.3 Where the file is stored

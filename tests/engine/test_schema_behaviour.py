@@ -86,7 +86,7 @@ def test_no_row_holds_a_floorplan_beside_its_place(db) -> None:
 
 def test_the_places_that_can_follow_a_floorplan_are_a_whole_list(db) -> None:
     # The engine's move of a floorplan updates the places in each of these tables. A new table with a place belongs in one of the lists.
-    of_a_time = {"history_device_location", "accuracy_finding_answer", "floor"}
+    of_a_time = {"positioning_device_location", "accuracy_finding_answer", "floor"}
     found = set()
     for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
         columns = {column[1] for column in db.execute(f"PRAGMA table_info({table})")}
@@ -330,25 +330,25 @@ def identified(db):
         INSERT INTO identifier_advertised_identity (id, identity_type, uuid, major, minor) VALUES (1, 'ibeacon', '00000000-0000-0000-0000-000000000000', 1, 1);
         INSERT INTO identifier_advertised_identity_device (identifier_advertised_identity_id, device_id, takes_changing_addresses) VALUES (1, 1, 0);
         INSERT INTO identifier_entity (entity_id, device_id) VALUES (3, 1);
-        INSERT INTO device_notification_rule (device_id, notifies_on_arrival) VALUES (1, 1);
-        INSERT INTO device_notification_rule_room (device_id, room_id) VALUES (1, 1);
+        INSERT INTO notification_rule (device_id, notifies_on_arrival) VALUES (1, 1);
+        INSERT INTO notification_rule_room (device_id, room_id) VALUES (1, 1);
         INSERT INTO calibration_point (id, x_m, y_m, measured_ms, creation_method, calibration_sender_id) VALUES (1, 1, 1, 1, 'stationary_beacon', 1), (2, 1, 1, 1, 'spot', 1);
         INSERT INTO presence_automation (id, trigger_event, device_id, entity_action, entity_id, entity_domain) VALUES (1, 'arrival', 1, 'turn_on', 2, 'light'), (2, 'arrival', 2, 'turn_on', 2, 'light');
-        INSERT INTO history_room_span (device_id, start_ms, end_ms, room_id, start_reason) VALUES (1, 1, 2, 1, 'arrival');""")
+        INSERT INTO positioning_room_span (device_id, start_ms, end_ms, room_id, start_reason) VALUES (1, 1, 2, 1, 'arrival');""")
     return db
 
 
 # Each kind of row that the engine deletes or clears by its name before it deletes device 1.
 STEPS_OF_A_DEVICE = [
     "UPDATE identifier_address SET device_id = NULL, device_proof = NULL, device_proven_ms = NULL WHERE device_id = 1",
-    "DELETE FROM device_notification_rule WHERE device_id = 1",
+    "DELETE FROM notification_rule WHERE device_id = 1",
     "DELETE FROM identifier_identity_resolving_key WHERE device_id = 1",
     "DELETE FROM presence_automation WHERE device_id = 1",
     "DELETE FROM house_object WHERE device_id = 1",
     "DELETE FROM viewer_director_subject WHERE device_id = 1",
-    "DELETE FROM client_locate_device WHERE device_id = 1",
-    "DELETE FROM history_room_span WHERE device_id = 1",
-    "DELETE FROM history_device_location WHERE device_id = 1",
+    "DELETE FROM client_locate_carried_device WHERE device_id = 1",
+    "DELETE FROM positioning_room_span WHERE device_id = 1",
+    "DELETE FROM positioning_device_location WHERE device_id = 1",
 ]
 
 
@@ -359,8 +359,8 @@ def test_a_persons_work_and_the_history_refuse_the_delete_of_a_device(identified
         INSERT INTO person (id, entity_id) VALUES (1, 6);
         UPDATE device SET person_id = 1 WHERE id = 1;
         INSERT INTO viewer_director_subject (list_position, device_id, trigger_event) VALUES (0, 1, 'arrival');
-        INSERT INTO client_locate_device (used_by, device_id) VALUES (1, 1);
-        INSERT INTO history_device_location (device_id, solved_ms, room_id) VALUES (1, 1, 1);""")
+        INSERT INTO client_locate_carried_device (used_by, device_id) VALUES (1, 1);
+        INSERT INTO positioning_device_location (device_id, solved_ms, room_id) VALUES (1, 1, 1);""")
     for step in STEPS_OF_A_DEVICE:
         assert refused(db, "DELETE FROM device WHERE id = 1") == "FOREIGN KEY constraint failed", step
         assert db.execute(step).rowcount == 1, step
@@ -390,61 +390,61 @@ def test_the_delete_of_a_device_deletes_its_parts_and_keeps_the_rest(identified)
     assert db.execute("SELECT device_id FROM identifier_address_guess").fetchall() == [(2,)]
     # The identity stays with no device until the retention deletes it, so that an undo can give it back.
     assert row(db, "SELECT (SELECT count(*) FROM identifier_advertised_identity), (SELECT count(*) FROM identifier_advertised_identity_device)") == (1, 0)
-    assert row(db, "SELECT (SELECT count(*) FROM device_notification_rule_room), (SELECT count(*) FROM identifier_entity)") == (0, 0)
+    assert row(db, "SELECT (SELECT count(*) FROM notification_rule_room), (SELECT count(*) FROM identifier_entity)") == (0, 0)
     # An automatic point is the device's own. A point that a person created keeps its sender, which has no device now.
     assert db.execute("SELECT id, calibration_sender_id FROM calibration_point").fetchall() == [(2, 1)]
     assert db.execute("SELECT id, device_id FROM calibration_sender").fetchall() == [(1, None)]
     assert db.execute("SELECT id, device_id FROM presence_automation").fetchall() == [(2, 2)]
-    assert row(db, "SELECT count(*) FROM history_room_span") == (0,)
+    assert row(db, "SELECT count(*) FROM positioning_room_span") == (0,)
 
 
 # The spans of device 1 and of the one that was merged into it. Of the merged one, a reader takes the times with no span of
 # device 1.
 SPANS_OF_A_MERGE = """
-    WITH kept AS (SELECT start_ms, end_ms, room_id FROM history_room_span WHERE device_id = 1),
-         edges AS (SELECT start_ms AS at FROM history_room_span WHERE device_id IN (1, 2) UNION SELECT end_ms FROM history_room_span WHERE device_id IN (1, 2)),
+    WITH kept AS (SELECT start_ms, end_ms, room_id FROM positioning_room_span WHERE device_id = 1),
+         edges AS (SELECT start_ms AS at FROM positioning_room_span WHERE device_id IN (1, 2) UNION SELECT end_ms FROM positioning_room_span WHERE device_id IN (1, 2)),
          pieces AS (SELECT at AS start_ms, lead(at) OVER (ORDER BY at) AS end_ms FROM edges)
     SELECT p.start_ms, p.end_ms, ifnull((SELECT k.room_id FROM kept AS k WHERE k.start_ms <= p.start_ms AND k.end_ms >= p.end_ms), m.room_id)
-    FROM pieces AS p LEFT JOIN history_room_span AS m ON m.device_id = 2 AND m.start_ms <= p.start_ms AND m.end_ms >= p.end_ms
+    FROM pieces AS p LEFT JOIN positioning_room_span AS m ON m.device_id = 2 AND m.start_ms <= p.start_ms AND m.end_ms >= p.end_ms
     WHERE p.end_ms IS NOT NULL ORDER BY 1"""
 
 
 def test_a_reader_takes_the_spans_of_a_merged_device_where_the_kept_one_has_none(db) -> None:
     db.executescript("""
         UPDATE device SET merged_into = 1 WHERE id = 2;
-        INSERT INTO history_room_span (device_id, start_ms, end_ms, room_id, start_reason) VALUES (1, 10, 20, 1, 'arrival'), (2, 5, 30, 2, 'arrival');""")
+        INSERT INTO positioning_room_span (device_id, start_ms, end_ms, room_id, start_reason) VALUES (1, 10, 20, 1, 'arrival'), (2, 5, 30, 2, 'arrival');""")
     assert db.execute(SPANS_OF_A_MERGE).fetchall() == [(5, 10, 2), (10, 20, 1), (20, 30, 2)]
 
 
 def test_the_newest_span_with_a_room_gives_the_last_room(db) -> None:
     db.executescript("""
-        INSERT INTO history_room_span (device_id, start_ms, end_ms, room_id, start_reason)
+        INSERT INTO positioning_room_span (device_id, start_ms, end_ms, room_id, start_reason)
             VALUES (1, 1, 4, 2, 'arrival'), (1, 4, 6, 1, 'room_change'), (1, 6, 8, NULL, 'room_change'), (2, 1, 3, 1, 'arrival');""")
-    last = ("SELECT room_id, end_ms FROM history_room_span AS s JOIN device AS d ON d.id = s.device_id WHERE s.device_id = 1 AND room_id IS NOT NULL"
+    last = ("SELECT room_id, end_ms FROM positioning_room_span AS s JOIN device AS d ON d.id = s.device_id WHERE s.device_id = 1 AND room_id IS NOT NULL"
             " AND end_ms > ifnull(d.last_room_cleared_ms, 0) ORDER BY start_ms DESC LIMIT 1")
     assert row(db, last) == (1, 6)
     # The retention keeps that span of each device, however old it is.
-    db.execute("DELETE FROM history_room_span AS h WHERE end_ms < 100 AND start_ms IS NOT"
-               " (SELECT max(start_ms) FROM history_room_span WHERE device_id = h.device_id AND room_id IS NOT NULL)")
-    assert db.execute("SELECT device_id, start_ms FROM history_room_span ORDER BY 1").fetchall() == [(1, 4), (2, 1)]
+    db.execute("DELETE FROM positioning_room_span AS h WHERE end_ms < 100 AND start_ms IS NOT"
+               " (SELECT max(start_ms) FROM positioning_room_span WHERE device_id = h.device_id AND room_id IS NOT NULL)")
+    assert db.execute("SELECT device_id, start_ms FROM positioning_room_span ORDER BY 1").fetchall() == [(1, 4), (2, 1)]
     # A person clears the last room, and the history keeps the span.
     db.execute("UPDATE device SET last_room_cleared_ms = 9 WHERE id = 1")
     assert db.execute(last).fetchall() == []
-    assert row(db, "SELECT count(*) FROM history_room_span WHERE device_id = 1") == (1,)
+    assert row(db, "SELECT count(*) FROM positioning_room_span WHERE device_id = 1") == (1,)
 
 
 def test_the_newest_row_of_the_history_says_where_a_device_was_last(identified) -> None:
     identified.executescript("""
-        INSERT INTO history_device_location (device_id, solved_ms, room_id, room_confidence_fraction) VALUES (1, 1, 1, 0.5), (1, 5, 2, 0.8725), (1, 3, 1, 0.5), (2, 1, 1, 0.5);""")
-    last = "SELECT solved_ms, room_id, room_confidence_fraction FROM history_device_location WHERE device_id = 1 ORDER BY solved_ms DESC LIMIT 1"
+        INSERT INTO positioning_device_location (device_id, solved_ms, room_id, room_confidence_fraction) VALUES (1, 1, 1, 0.5), (1, 5, 2, 0.8725), (1, 3, 1, 0.5), (2, 1, 1, 0.5);""")
+    last = "SELECT solved_ms, room_id, room_confidence_fraction FROM positioning_device_location WHERE device_id = 1 ORDER BY solved_ms DESC LIMIT 1"
     # The engine rounds nothing, so the confidence keeps its fraction.
     assert row(identified, last) == (5, 2, 0.8725)
     # The key gives the row with no search.
     assert "SEARCH" in row(identified, "EXPLAIN QUERY PLAN " + last)[3]
     # The retention deletes each older row and keeps the newest one of each device, however old it is.
-    identified.execute("DELETE FROM history_device_location AS h WHERE solved_ms < 100"
-                       " AND solved_ms < (SELECT max(solved_ms) FROM history_device_location WHERE device_id = h.device_id)")
-    assert identified.execute("SELECT device_id, solved_ms FROM history_device_location ORDER BY 1").fetchall() == [(1, 5), (2, 1)]
+    identified.execute("DELETE FROM positioning_device_location AS h WHERE solved_ms < 100"
+                       " AND solved_ms < (SELECT max(solved_ms) FROM positioning_device_location WHERE device_id = h.device_id)")
+    assert identified.execute("SELECT device_id, solved_ms FROM positioning_device_location ORDER BY 1").fetchall() == [(1, 5), (2, 1)]
 
 
 # What makes a device known, in the row of the device itself.
@@ -462,7 +462,7 @@ def test_a_fact_of_a_person_makes_a_device_known(db, fact) -> None:
 def test_the_known_devices_are_the_ones_that_a_row_of_a_person_references(db) -> None:
     (view,) = row(db, "SELECT sql FROM sqlite_master WHERE name = 'device_known'")
     # The engine itself clears or deletes these before it deletes a device by itself.
-    own = {"identifier_address", "history_device_location", "history_room_span"}
+    own = {"identifier_address", "positioning_device_location", "positioning_room_span"}
     holders = {table for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
                for key in db.execute(f"PRAGMA foreign_key_list({table})") if key[2] == "device" and key[6] == "RESTRICT"}
     # A sender keeps its points when its device goes, so its foreign key clears itself. Its device is known all the same.
@@ -474,9 +474,9 @@ def test_the_known_devices_are_the_ones_that_a_row_of_a_person_references(db) ->
 
 
 @pytest.mark.parametrize(("table", "key", "child", "setup"), [
-    ("device_notification_rule", "device_id", "device_notification_rule_room", "INSERT INTO device_notification_rule (device_id, notifies_on_arrival) VALUES (2, 1); INSERT INTO device_notification_rule_room (device_id, room_id) VALUES (2, 1), (2, 2);"),
-    ("device_notification_rule", "device_id", "device_notification_rule_recipient", "INSERT INTO notification_recipient (id, home_assistant_notify_action) VALUES (1, 'notify.one'), (2, 'notify.two');"
-     " INSERT INTO device_notification_rule (device_id) VALUES (2); INSERT INTO device_notification_rule_recipient (device_id, notification_recipient_id) VALUES (2, 1), (2, 2);"),
+    ("notification_rule", "device_id", "notification_rule_room", "INSERT INTO notification_rule (device_id, notifies_on_arrival) VALUES (2, 1); INSERT INTO notification_rule_room (device_id, room_id) VALUES (2, 1), (2, 2);"),
+    ("notification_rule", "device_id", "notification_rule_recipient", "INSERT INTO notification_recipient (id, home_assistant_notify_action) VALUES (1, 'notify.one'), (2, 'notify.two');"
+     " INSERT INTO notification_rule (device_id) VALUES (2); INSERT INTO notification_rule_recipient (device_id, notification_recipient_id) VALUES (2, 1), (2, 2);"),
     ("light_room_rule", "room_id", "light_room_rule_entity", "INSERT INTO light_room_rule (room_id) VALUES (2); INSERT INTO light_room_rule_entity (room_id, entity_id, entity_domain) VALUES (2, 1, 'light'), (2, 2, 'light');"),
 ])
 def test_a_merge_gives_a_row_with_its_own_rows_to_the_kept_thing(db, table, key, child, setup) -> None:
@@ -525,36 +525,36 @@ def test_the_report_of_an_ended_stay_outlives_its_tag_and_the_history(db) -> Non
         INSERT INTO room (id, name, retired_ms) VALUES (3, 'Made-up old room', 1);
         INSERT INTO guest_stay (id, device_id, name, start_ms, end_ms, end_reason) VALUES (1, 1, 'Made-up guest', 1, 90, 'user');
         INSERT INTO guest_stay_off_limits_room (guest_stay_id, room_id) VALUES (1, 3);
-        INSERT INTO guest_stay_room (id, guest_stay_id, room_id, start_ms, end_ms, start_reason)
+        INSERT INTO guest_stay_room_span (id, guest_stay_id, room_id, start_ms, end_ms, start_reason)
             VALUES (1, 1, 1, 10, 20, 'arrival'), (2, 1, 3, 20, 24, 'room_change'), (3, 1, 1, 60, 75, 'arrival');
-        INSERT INTO guest_stay_notification (guest_stay_room_id, notification_type, created_ms) VALUES (1, 'arrival', 10), (2, 'off_limits_room', 23), (2, 'departure', 29);
+        INSERT INTO guest_stay_notification (guest_stay_room_span_id, notification_type, created_ms) VALUES (1, 'arrival', 10), (2, 'off_limits_room', 23), (2, 'departure', 29);
         DELETE FROM house_object WHERE device_id = 1;
         DELETE FROM device WHERE id = 1;""")
     # The rows give the whole report: the first arrival, the last departure, each time out and back, and the time in each room.
-    assert row(db, "SELECT device_id, (SELECT min(start_ms) FROM guest_stay_room), (SELECT max(end_ms) FROM guest_stay_room) FROM guest_stay") == (None, 10, 75)
-    away = ("SELECT departure, return FROM (SELECT lag(end_ms) OVER (ORDER BY start_ms) departure, start_ms return, start_reason FROM guest_stay_room)"
+    assert row(db, "SELECT device_id, (SELECT min(start_ms) FROM guest_stay_room_span), (SELECT max(end_ms) FROM guest_stay_room_span) FROM guest_stay") == (None, 10, 75)
+    away = ("SELECT departure, return FROM (SELECT lag(end_ms) OVER (ORDER BY start_ms) departure, start_ms return, start_reason FROM guest_stay_room_span)"
             " WHERE start_reason = 'arrival' AND departure IS NOT NULL")
     assert db.execute(away).fetchall() == [(24, 60)]
-    times = "SELECT r.name, sum(t.end_ms - t.start_ms) FROM guest_stay_room t JOIN room r ON r.id = t.room_id GROUP BY r.id ORDER BY 2 DESC"
+    times = "SELECT r.name, sum(t.end_ms - t.start_ms) FROM guest_stay_room_span t JOIN room r ON r.id = t.room_id GROUP BY r.id ORDER BY 2 DESC"
     assert db.execute(times).fetchall() == [("Kitchen", 25), ("Made-up old room", 4)]
     # The alert references the exact time in the room. The delete of the room from the list keeps it.
     db.execute("DELETE FROM guest_stay_off_limits_room")
-    alert = "SELECT t.start_ms, t.end_ms, r.name FROM guest_stay_notification a JOIN guest_stay_room t ON t.id = a.guest_stay_room_id JOIN room r ON r.id = t.room_id WHERE a.notification_type = 'off_limits_room'"
+    alert = "SELECT t.start_ms, t.end_ms, r.name FROM guest_stay_notification a JOIN guest_stay_room_span t ON t.id = a.guest_stay_room_span_id JOIN room r ON r.id = t.room_id WHERE a.notification_type = 'off_limits_room'"
     assert db.execute(alert).fetchall() == [(20, 24, "Made-up old room")]
     # A person deletes the stay.
     db.execute("DELETE FROM guest_stay")
-    assert row(db, "SELECT (SELECT count(*) FROM guest_stay_room), (SELECT count(*) FROM guest_stay_notification)") == (0, 0)
+    assert row(db, "SELECT (SELECT count(*) FROM guest_stay_room_span), (SELECT count(*) FROM guest_stay_notification)") == (0, 0)
 
 
 def test_an_old_stay_keeps_what_the_pre_engine_version_counted(db) -> None:
     db.executescript("""
         UPDATE device SET guest_tag = 1 WHERE id = 1;
         INSERT INTO guest_stay (id, device_id, name, start_ms, end_ms, end_reason) VALUES (1, 1, 'Made-up guest', 1, 90, 'user');
-        INSERT INTO guest_stay_earlier_total (guest_stay_id, first_arrival_ms, last_departure_ms, return_count, departure_count, notification_count) VALUES (1, 5, 80, 2, 3, 4);
-        INSERT INTO guest_stay_earlier_total_room (guest_stay_id, room_id, duration_ms) VALUES (1, 1, 40), (1, 2, 20);""")
-    assert row(db, "SELECT first_arrival_ms, last_departure_ms, return_count, departure_count, notification_count FROM guest_stay_earlier_total") == (5, 80, 2, 3, 4)
+        INSERT INTO guest_stay_pre_engine_total (guest_stay_id, first_arrival_ms, last_departure_ms, return_count, departure_count, notification_count) VALUES (1, 5, 80, 2, 3, 4);
+        INSERT INTO guest_stay_pre_engine_total_room (guest_stay_id, room_id, duration_ms) VALUES (1, 1, 40), (1, 2, 20);""")
+    assert row(db, "SELECT first_arrival_ms, last_departure_ms, return_count, departure_count, notification_count FROM guest_stay_pre_engine_total") == (5, 80, 2, 3, 4)
     db.execute("DELETE FROM guest_stay")
-    assert row(db, "SELECT (SELECT count(*) FROM guest_stay_earlier_total), (SELECT count(*) FROM guest_stay_earlier_total_room)") == (0, 0)
+    assert row(db, "SELECT (SELECT count(*) FROM guest_stay_pre_engine_total), (SELECT count(*) FROM guest_stay_pre_engine_total_room)") == (0, 0)
 
 
 def test_two_vacuums_in_use_have_two_tags(db) -> None:
@@ -573,10 +573,10 @@ def test_a_room_can_have_no_floor_until_a_person_draws_it(db) -> None:
     db.execute("UPDATE room SET floor_id = 1, outline_creation_method = 'drawn', outline_shape = 'polygon' WHERE id = 3")
 
 
-def test_a_wled_light_stays_until_it_has_its_own_sync_settings_again(db) -> None:
+def test_a_wled_light_stays_until_it_has_its_own_sync_configuration_again(db) -> None:
     db.executescript("""
         INSERT INTO light_wled (id, mac_address, wled_sync_controls) VALUES (1, '5A:5A:5A:00:00:21', 0);
-        INSERT INTO light_wled_original_sync (light_wled_id, sync_settings) VALUES (1, '{}');""")
+        INSERT INTO light_wled_original_sync (light_wled_id, sync_configuration) VALUES (1, '{}');""")
     assert refused(db, "DELETE FROM light_wled") == "FOREIGN KEY constraint failed"
     db.executescript("DELETE FROM light_wled_original_sync; DELETE FROM light_wled;")
 
@@ -595,12 +595,12 @@ def test_a_recipient_is_one_place_and_each_place_is_one_recipient(db) -> None:
 def test_a_recipient_stays_while_a_rule_or_a_stay_sends_to_it(db) -> None:
     db.executescript("""
         INSERT INTO notification_recipient (id, home_assistant_notify_action) VALUES (1, 'notify.one'), (2, 'notify.two');
-        INSERT INTO device_notification_rule (device_id, notifies_on_arrival) VALUES (1, 1);
-        INSERT INTO device_notification_rule_recipient (device_id, notification_recipient_id) VALUES (1, 1), (1, 2);
+        INSERT INTO notification_rule (device_id, notifies_on_arrival) VALUES (1, 1);
+        INSERT INTO notification_rule_recipient (device_id, notification_recipient_id) VALUES (1, 1), (1, 2);
         INSERT INTO guest_stay (id, name, start_ms, end_ms, end_reason) VALUES (1, 'Made-up guest', 1, 90, 'user');
         INSERT INTO guest_stay_recipient (guest_stay_id, notification_recipient_id) VALUES (1, 2);""")
     assert refused(db, "DELETE FROM notification_recipient WHERE id = 1") == "FOREIGN KEY constraint failed"
-    db.execute("DELETE FROM device_notification_rule")
+    db.execute("DELETE FROM notification_rule")
     db.execute("DELETE FROM notification_recipient WHERE id = 1")
     assert refused(db, "DELETE FROM notification_recipient WHERE id = 2") == "FOREIGN KEY constraint failed"
     db.execute("DELETE FROM guest_stay")
@@ -652,9 +652,9 @@ def test_an_event_of_a_device_starts_one_action_on_an_entity(db) -> None:
 
 def test_each_user_has_one_device_that_they_carry_on_the_locate_screen(db) -> None:
     db.execute("INSERT INTO author (id, author_type, home_assistant_user_id, name) VALUES (2, 'user', 'made-up-user-2', 'Second made-up person')")
-    choice = "INSERT INTO client_locate_device (used_by, device_id) VALUES "
+    choice = "INSERT INTO client_locate_carried_device (used_by, device_id) VALUES "
     db.execute(choice + "(1, 1), (2, 2)")
-    assert refused(db, choice + "(2, 1)") == "UNIQUE constraint failed: client_locate_device.used_by"
+    assert refused(db, choice + "(2, 1)") == "UNIQUE constraint failed: client_locate_carried_device.used_by"
     # An AI that acts for a user is another author, and it carries no device.
     db.execute("INSERT INTO author (id, author_type, home_assistant_user_id) VALUES (3, 'ai', 'made-up-user-2')")
     assert refused(db, choice + "(3, 1)") == "FOREIGN KEY constraint failed"
@@ -741,7 +741,7 @@ def test_a_group_that_goes_takes_its_own_rows_and_no_light(db) -> None:
         INSERT INTO light_day_curve_sun_event (light_day_curve_id, sun_event, fixed_minute_of_day) VALUES (1, 'sunset', 1200);
         INSERT INTO light_wled (id, mac_address, wled_sync_controls) VALUES (1, '5A:5A:5A:00:00:21', 1), (2, '5A:5A:5A:00:00:22', 0);
         INSERT INTO light_group_member (light_group_id, light_wled_id, member_role, leads_wled_sync) VALUES (1, 1, 'keeps_color', 1), (1, 2, 'keeps_color', 0);
-        INSERT INTO light_wled_state (light_wled_id, saved_ms, saved_state, led_setup) VALUES (2, 1, '{}', '{}');
+        INSERT INTO light_wled_saved_state (light_wled_id, saved_ms, saved_state, led_setup) VALUES (2, 1, '{}', '{}');
         """)
     # The curve stays while a group uses it, and it outlives the group.
     assert refused(db, "DELETE FROM light_day_curve") == "FOREIGN KEY constraint failed"
@@ -751,9 +751,9 @@ def test_a_group_that_goes_takes_its_own_rows_and_no_light(db) -> None:
         assert row(db, f"SELECT count(*) FROM light_group_{part}") == (0,), part
     # Each WLED light stays, with the choice that it had before the group.
     assert db.execute("SELECT id, wled_sync_controls FROM light_wled ORDER BY id").fetchall() == [(1, 1), (2, 0)]
-    assert row(db, "SELECT count(*) FROM light_wled_state") == (1,)
+    assert row(db, "SELECT count(*) FROM light_wled_saved_state") == (1,)
     db.execute("DELETE FROM light_wled")
-    assert row(db, "SELECT count(*) FROM light_wled_state") == (0,)
+    assert row(db, "SELECT count(*) FROM light_wled_saved_state") == (0,)
 
 
 def test_a_light_group_can_have_bulbs_and_wled_lights_together(db) -> None:
@@ -1039,6 +1039,6 @@ def test_a_room_with_no_outline_has_no_corner(db) -> None:
 
 
 def test_two_texts_that_differ_by_the_letter_case_alone_are_one_ingest_rule(db) -> None:
-    insert = "INSERT INTO identifier_ingest_rule (list_position, matched_property, matched_value, rule_action) VALUES "
+    insert = "INSERT INTO identifier_filter_rule (list_position, matched_property, matched_value, rule_action) VALUES "
     db.execute(insert + "(0, 'name', 'Keys', 'discard')")
-    assert refused(db, insert + "(1, 'name', 'KEYS', 'accept')") == "UNIQUE constraint failed: identifier_ingest_rule.matched_property, identifier_ingest_rule.matched_value"
+    assert refused(db, insert + "(1, 'name', 'KEYS', 'accept')") == "UNIQUE constraint failed: identifier_filter_rule.matched_property, identifier_filter_rule.matched_value"

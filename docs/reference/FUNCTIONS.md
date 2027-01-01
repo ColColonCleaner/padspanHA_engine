@@ -442,7 +442,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN120 Get a ready ESPHome configuration for a scanner
 
-- **Does:** **ESPHome Configs** shows ready settings for a person who builds a scanner from an ESP32.
+- **Does:** **ESPHome Configs** shows ready configurations for a person who builds a scanner from an ESP32.
 - **Remembers:** nothing
 - **Outside:** ESPHome.
 
@@ -802,7 +802,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 - **Does:** **New Objects** lists the devices that were heard for the first time in a time range.
 - **Remembers:**
-  - for each device, when a scanner heard it first. A device with a name keeps it. For a device with no name it goes when no scanner hears the device for 1, 2, 7 or 14 days, by a setting of the house. It is 1 day by default.
+  - for each device, when a scanner heard it first. A device with a name keeps it. For a device with no name it goes when no scanner hears the device for 1, 2, 7 or 14 days, by a choice for the whole house. It is 1 day by default.
 - **Limits:** Up to 7 days back, and only devices that PadSpan still knows. It knows 10,000 devices with no name at most, and 2,000 on a computer with little memory.
 
 ### FN135 See the time that each device spent in each room
@@ -995,7 +995,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN371 Place the devices without anything learned
 
-- **Does:** To find out whether learned data puts devices in wrong rooms, a person makes PadSpan ignore everything that it learned or smoothed. It then places devices by the live signals and the places of the scanners alone. The calibration points and the settings stay. **Resume Normal** ends it, and the status dot is amber until then.
+- **Does:** To find out whether learned data puts devices in wrong rooms, a person makes PadSpan ignore everything that it learned or smoothed. It then places devices by the live signals and the places of the scanners alone. The calibration points and the configuration stay. **Resume Normal** ends it, and the status dot is amber until then.
 - **Remembers:**
   - that it is on. It stays over a restart of Home Assistant, and it goes on until a person ends it.
 
@@ -1067,7 +1067,7 @@ An administrator is a person whose Home Assistant account has administrator righ
   - The phone needs a browser that can show things over its camera and follow its own place, such as Chrome on an Android phone, and a depth sensor or a depth estimate that the browser may read. The view inside an app may not have it. The page must come over https.
   - The phone needs its connection to Home Assistant for the whole recording. One message that fails ends the recording, and the walk cannot be saved.
   - The house needs at least one room with a drawn outline. The 3D house is ready after some seconds, and PadSpan gives up after 40 seconds.
-  - One walk at a time for the house. A new one closes an open one without a save. With the setting for more security on, only an administrator records.
+  - One walk at a time for the house. A new one closes an open one without a save. With **Enhanced security** on, only an administrator records.
   - The scan: 10 minutes at most. The square covers 10 degrees of the view. Distances from 0.5m to 3.5m count. Nothing counts while the phone turns faster than 45 degrees in a second. PadSpan works out the place about every 3 seconds. The place is sure when 3 answers in a row lie within 0.25m and 4 degrees on one floor, and fit clearly better than each other place.
   - The correction: steps of 10cm and 2 degrees, or 50cm and 15 degrees. The house shows at 85% strength at the start, and from 10% to 90%.
   - The recording: no fixed time. It is made for about 30 minutes. It stops taking in more after 400,000 signals or 120,000 places of the phone, and does not say so.
@@ -1203,7 +1203,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN076 Have more than one vacuum
 
-- **Does:** An administrator adds another vacuum on the card. Each one has its own card, map, link to a floor, presets, settings, beacon, runs and program switch, and tabs with their names. **Remove this vacuum** deletes its link, its presets, its runs and its settings in PadSpan. The calibration points that it added stay.
+- **Does:** An administrator adds another vacuum on the card. Each one has its own card, map, link to a floor, presets, configuration, beacon, runs and program switch, and tabs with their names. **Remove this vacuum** deletes its link, its presets, its runs and its configuration in PadSpan. The calibration points that it added stay.
 - **Remembers:**
   - each vacuum with its name and everything that is its own. The readings of the program and the corrections from them belong to the house.
   - for each screen, which vacuum was used last.
@@ -1657,7 +1657,7 @@ An administrator is a person whose Home Assistant account has administrator righ
   - the address. An administrator sets it.
   - the room of each scanner that Home Assistant has no device for: the room whose outline holds it, or the room with its name.
 - **Outside:** ESPresense Companion, over HTTP.
-- **Limits:** No pictures, no calibration points and no settings of devices come along.
+- **Limits:** No pictures, no calibration points and no configuration of devices come along.
 
 ### FN336 Leave the other integrations as they are
 
@@ -1883,7 +1883,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN219 Make a team of lights follow the day
 
-- **Does:** A power team is cool and bright at midday, warm at sunrise and sunset, and dim at night. It stops when a person chooses a colour or a brightness, until the team turns on again. **Sleep** is one dim and warm setting. An administrator changes the curve, and for each team when its day starts and ends.
+- **Does:** A power team is cool and bright at midday, warm at sunrise and sunset, and dim at night. It stops when a person chooses a colour or a brightness, until the team turns on again. **Sleep** is one dim and warm light. An administrator changes the curve, and for each team when its day starts and ends.
 - **Remembers:**
   - for each team: whether it follows the day, the numbers of its curve, its start and end of the day as an offset or as a fixed time, the earliest and the latest time for each of the two, and whether a colour that was set by hand stays for the day.
   - for each team, after how long the day leads again when a person changed something by hand, or only at the next turn-on. An administrator sets it.
@@ -2037,7 +2037,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Does:** Each phone, wall and computer has its own list of what the Atlas shows on it: people, music, shades, thermostats, buttons, the row of scenes, the other floors in a faint form, and whether a tap switches a light. In the 3D house, a screen can also draw each light as a round button, or take a tap on a room's floor as the switch for all its lights.
 - **Remembers:**
   - for each screen, each choice of the list, which has 46 lines. Among them are the lights, their glow, the strips, the fans, the motion sensors, the readings, the doors, the windows, the locks, the railings, the scanners, the tags, the trails, the device codes, the stairs, the furniture, the room names, the outlines, the energy, the emergency button, the weather and the theme. A person sets each on that screen.
-- **Limits:** The list is on the new layout, which a Pro key and each wall screen have. On the classic layout, the settings of the house decide.
+- **Limits:** The list is on the new layout, which a Pro key and each wall screen have. On the classic layout, the configuration of the house decides.
 
 ### FN341 Show the furniture of a room scan on the map
 
@@ -2064,7 +2064,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN374 Send a team of lights to sleep
 
-- **Does:** On the chosen days, a power team that is on fades to its dim and warm setting from its bedtime, and then goes off or stays at that setting. A person can also start this by hand with **Sleep in 30 min**. A team can also have a night light: between two times, it comes on dim and warm when somebody turns it on.
+- **Does:** On the chosen days, a power team that is on fades to its dim and warm light from its bedtime, and then goes off or stays at that light. A person can also start this by hand with **Sleep in 30 min**. A team can also have a night light: between two times, it comes on dim and warm when somebody turns it on.
 - **Remembers:**
   - for each team: whether the bedtime is on, its time and its days, how long it fades, whether the team goes off at the end, and the two times of the night light. An administrator sets them.
 - **Limits:** A fade of 1 to 120 minutes. It needs a Pro key, a Bright Pro key or the add-on for smart lighting.
@@ -2235,7 +2235,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 - **Does:** A person adds a piece from a list of kinds, such as a sofa, a bed, a table, a cabinet, a bath, stairs or a plain box, also one with a corner shape. Each kind has its own sizes. Some pieces come ready made, and they need no network. The person drags it, turns it, gives it colours and a label, stands it on another piece, or hangs it on a wall. PadSpan warns when a piece does not fit. A person copies a piece and deletes it.
 - **Remembers:**
-  - for each piece: its kind with the settings of that kind, its size, its colours, its label, its place, its floor, its angle, its height in the room, and whether it came from the editor, a photo, the shared library or a file. A person sets them. It stays until a person removes it.
+  - for each piece: its kind with the choices of that kind, its size, its colours, its label, its place, its floor, its angle, its height in the room, and whether it came from the editor, a photo, the shared library or a file. A person sets them. It stays until a person removes it.
 - **Limits:** It needs a Pro key. A sofa is up to 5m wide and 3m deep. A base cabinet is up to 7m long and 1.6m deep. A step is 1cm or 10cm, and a turn is 15° or 1°.
 
 ### FN249 Furnish a room with a whole set
@@ -2487,7 +2487,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN267 Size a wall screen for its room
 
-- **Does:** The text and the controls take their size from the screen, or from the size of the screen and how far away people stand. A person moves either one up or down. One screen can have its own size and its own rotation by its address, which PadSpan makes for a person to copy, and the house setting does not count for it.
+- **Does:** The text and the controls take their size from the screen, or from the size of the screen and how far away people stand. A person moves either one up or down. One screen can have its own size and its own rotation by its address, which PadSpan makes for a person to copy, and the choice for the whole house does not count for it.
 - **Remembers:**
   - for the house: which of the two ways, the size of the screen, the distance, and the text size. A person sets them.
 - **Limits:** A change reaches the walls within half a minute. The text size is small, comfortable, large or very large. A screen has 10 to 120 inches, and a person stands 0.3m to 10m away.
@@ -2711,7 +2711,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN312 Let only administrators change the shared setup
 
-- **Does:** With **Enhanced security** on, only an administrator changes what counts for the whole house: names of devices, calibration points, rooms, scanners, walls, alerts, the history, the 3D house, and the settings that every screen shows. A person still sees and uses everything, and can give a scanner its room.
+- **Does:** With **Enhanced security** on, only an administrator changes what counts for the whole house: names of devices, calibration points, rooms, scanners, walls, alerts, the history, the 3D house, and the configuration that every screen shows. A person still sees and uses everything, and can give a scanner its room.
 - **Remembers:**
   - whether it is on. An administrator sets it. One for the house. It is on for a new install.
 
@@ -2724,7 +2724,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN314 Back up PadSpan's data
 
-- **Does:** An administrator makes a backup of the settings, the floorplans with their pictures, the layout, the calibration, the names, the alerts, the history, the look of the WLED lights and the 3D house. PadSpan makes one by itself before a large change, which holds only what that change touches. An administrator deletes a backup.
+- **Does:** An administrator makes a backup of the configuration, the floorplans with their pictures, the layout, the calibration, the names, the alerts, the history, the look of the WLED lights and the 3D house. PadSpan makes one by itself before a large change, which holds only what that change touches. An administrator deletes a backup.
 - **Remembers:**
   - each backup: its time, its name, whether a person made it, and its content.
   - for each backup, the version of PadSpan that made it.
@@ -2744,13 +2744,13 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN317 Travel with Home Assistant's own backup
 
-- **Does:** Each backup of Home Assistant holds all of PadSpan. A house that moves to another machine that way comes back with its floorplans, its calibration, its names and its settings.
+- **Does:** Each backup of Home Assistant holds all of PadSpan. A house that moves to another machine that way comes back with its floorplans, its calibration, its names and its configuration.
 - **Remembers:** nothing of its own.
 - **Outside:** Home Assistant's backup.
 
 ### FN318 Take over a house from PadSpan Bright
 
-- **Does:** When PadSpan Bright is on the same Home Assistant, PadSpan offers to copy its floors, rooms, walls, lights, floorplans, settings and furniture. A backup comes first. It changes nothing in Bright.
+- **Does:** When PadSpan Bright is on the same Home Assistant, PadSpan offers to copy its floors, rooms, walls, lights, floorplans, configuration and furniture. A backup comes first. It changes nothing in Bright.
 - **Remembers:** nothing of its own.
 - **Limits:** It runs only into an empty house. The key of Bright comes along unless a person entered one already.
 - **Outside:** PadSpan Bright, by its files.
@@ -2888,12 +2888,12 @@ An administrator is a person whose Home Assistant account has administrator righ
 
 ### FN197 Record the signals of all scanners for a replay
 
-- **Does:** An administrator starts a recording, and PadSpan writes down what each scanner hears from each tracked device at each update, with the room and the place that it chose. A mark says where a device really is. PadSpan replays a recording with other settings and scores the rooms that they give. A person can put the calibration points into the recording, and saves a recording to a file.
+- **Does:** An administrator starts a recording, and PadSpan writes down what each scanner hears from each tracked device at each update, with the room and the place that it chose. A mark says where a device really is. PadSpan replays a recording with another configuration and scores the rooms that they give. A person can put the calibration points into the recording, and saves a recording to a file.
 - **Remembers:**
   - whether the function is on. A person sets it.
   - for each recording: its name, its start and end, its readings, its marks, and the calibration points if a person asked for them. A recording stays 14 days by default.
   - for each recording, which devices it holds, and why it ended: by a person, by its time, by its size or by a restart.
-  - the house as it was at the recording: the settings, the scanners with their places and rooms, the rooms, the walls and the floors.
+  - the house as it was at the recording: the configuration, the scanners with their places and rooms, the rooms, the walls and the floors.
 - **Limits:** 1 to 60 minutes, and 25MB for one recording. 10 recordings and 200MB in all.
 - **Public names:** `padspan_ha.capture_start` with `minutes`, `label` and `include_calibration`. `padspan_ha.capture_mark` with `room`, `x_m`, `y_m` and `keys`. `padspan_ha.capture_stop`.
 

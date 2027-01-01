@@ -80,7 +80,7 @@ These facts prove that an address belongs to a device:
 - the device sends an iBeacon identity or an Eddystone id that no other device sends
 - a person said so
 
-The engine writes a proof into the database ([4.4.4 The scanners, the devices and their identifiers](./04_DATABASE.md#4.4.4%20The%20scanners,%20the%20devices%20and%20their%20identifiers)). The reports of the address stay as they are, because a report names the address and not the device.
+The engine writes a proof into the database ([4.4.4 Scanners, devices and identifiers](./04_DATABASE.md#4.4.4%20Scanners,%20devices%20and%20identifiers)). The reports of the address stay as they are, because a report names the address and not the device.
 
 ### 3.3.2 A guess
 
@@ -169,7 +169,7 @@ A scanner without an area cannot give a room. The engine still lists the devices
 
 - **The engine changes the room only when the new room leads for some time.** The default is 40s, and a clear move needs half of that. The signals of two rooms can differ by only a few dB, and without this rule the answer would then change at random.
 - **A device that nobody hears keeps its last room** until the away time is over. The engine never solves it again from old reports, because it would drift to another room or floor.
-- **A separate setting says how long a screen keeps showing a room after the reports stop.** That setting never changes the solver's vote.
+- **A configuration key of its own says how long a screen keeps showing a room after the reports stop.** That key never changes the solver's vote.
 - **A thing that nobody carries** can keep its room for up to 48 hours. Keys on a table can be silent and still be there.
 - **Beside an open stairwell,** a scanner upstairs can hear a device in the room below better than the scanner in that room. So the floor changes only when the strongest signal on the other floor leads by 8dB for some seconds. It changes back when that lead is below 4dB.
 - **A steel door** weakens the signal only while it is shut. Its sensor must report the same state for some seconds before the engine uses it. Otherwise a loose contact would move people between rooms.
@@ -207,7 +207,7 @@ A person can have several devices, such as a phone, a watch and a tag on the key
 6. **Each answer names its device and its reason,** such as `the watch, moved 2 minutes ago`. When none of the person's devices moved for a long time, the screen says for how long, and it lists the place of every other device.
 
 - **What the engine cannot know:** when a person walks away without a device, the engine still shows them at their last device. When a child takes the phone, the engine shows its owner where the child is. The screen names the device, so a person can see the reason.
-- **The same rule holds for the past.** The start of a row in `history_room_span` is a move. So a query of that table over the person's devices gives the rooms of the last week.
+- **The same rule holds for the past.** The start of a row in `positioning_room_span` is a move. So a query of that table over the person's devices gives the rooms of the last week.
 - **After a restart,** the engine reads the last move of each device from the history. Otherwise a phone on a table could win because a scanner heard it first.
 - **A device belongs to one person.** When two people share a device, such as a car key, it cannot say where either of them is.
 - **The limits that define a move come from measurements.** They come from recorded walks, with one device that lies still and one device in a pocket.
@@ -289,7 +289,7 @@ A person can calibrate the house in three ways: at single spots, with a walk thr
 
 A capture records the input and the output of the solver. So a change to the solver can be scored later with the data of a real walk.
 
-- **Each capture is one SQLite file beside the database.** It holds the signals, the answers, a person's statements, and the house as it was at the start. A replay needs no other file. So a later change in the house, a merge or a restore changes no capture ([4.4.12 The history](./04_DATABASE.md#4.4.12%20The%20history)).
+- **Each capture is one SQLite file beside the database.** It holds the signals, the answers, a person's statements, and the house as it was at the start. A replay needs no other file. So a later change in the house, a merge or a restore changes no capture ([4.4.5 Positioning](./04_DATABASE.md#4.4.5%20Positioning)).
 - **The input is the signal strengths before the smoothing.** The smoothed signal strength is an output, and a replay must compute it again.
 - **The state of the filters at the start** is part of the recording. Without it, the first solves of a replay are noise.
 - **For a device with a fixed place, the engine shows that place.** A score uses the answer that the solver computed, and not the fixed place.
@@ -305,7 +305,7 @@ A model fit, a test of the calibration and the geometry of an import take second
 
 - The engine runs at a lower priority than Home Assistant.
 - It checks its own memory use every 10s. Above a limit, it removes the unidentified devices that it has not heard for the longest time.
-- The setting `CPU Mode` with the value `Dedicated core` binds the engine to one core, where the platform allows it. With the two other values, the engine can use every core.
+- The choice `CPU Mode` with the value `Dedicated core` binds the engine to one core, where the platform allows it. With the two other values, the engine can use every core.
 - Writes wear out an SD card. If the engine wrote a whole history of 5MB every 15s, that would be up to 30GB each day. So the engine adds rows in batches, and it never rewrites the whole history ([4.7 How much the engine writes](./04_DATABASE.md#4.7%20How%20much%20the%20engine%20writes)).
 
 ## 3.9 The house
@@ -379,7 +379,7 @@ A line-up and an outline from an AI are proposals. A person checks them, sometim
 - **The house can change in the meantime.** So a proposal records the data from which it was computed, and the engine refuses to save it when that data changed.
 - **When a proposed door already exists, the screen offers to change that door,** and never creates a second one.
 - **When an outline leaves half of a room's calibration points outside, the screen does not select it in advance.** The person sees the count for each room.
-- **The undo of a whole session does not change later work** ([4.5.2 The history of the configuration](./04_DATABASE.md#4.5.2%20The%20history%20of%20the%20configuration)).
+- **The undo of a whole session does not change later work** ([4.5.2 The configuration changes](./04_DATABASE.md#4.5.2%20The%20configuration%20changes)).
 
 ### 3.9.8 The sessions of an AI
 
@@ -417,5 +417,5 @@ A home can record which devices its scanners heard, so that a person can search 
 
 - It is off until an administrator turns it on and confirms it.
 - **The time limit of the record still holds after the recording is turned off,** and one button deletes the whole record.
-- A search that goes back before the start of the recording says so. The setting that enables the recording says since when it is on.
+- A search that goes back before the start of the recording says so. The configuration key that enables the recording says since when it is on.
 - Most phones change their address, and an address can be faked. So a result is a lead and not a proof.

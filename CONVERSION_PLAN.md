@@ -34,10 +34,10 @@ This file says how PadSpan HA becomes an engine in its own process, a thin integ
 5. **The developer can accept the result.** Each feature that his service needs stays, such as the license. The code keeps the rules of his repository, with these departures: the client is Svelte 5 with a build, the work happens on `main` of this repository, and a test of a change on a running Home Assistant comes in the last two phases.
 6. **No inefficient way of the pre-engine version goes forward.** A part can work in a fundamentally different way inside, where a person gets the same result. The engine holds the live state in memory, and each event updates its own part of it.
 7. **A place is as fresh as its data.** The solver runs each second on the newest reports that it has. No slow scanner slows it down, and a marker moves smoothly on the screen.
-8. **A person can undo each change of the configuration,** back to any point, and also what an AI changed. One history holds each change, with the value from before and the value after it ([4.5.2 The history of the configuration](./docs/04_DATABASE.md#4.5.2%20The%20history%20of%20the%20configuration)).
+8. **A person can undo each change of the configuration,** back to any point, and also what an AI changed. The database holds each change, with the value from before and the value after it ([4.5.2 The configuration changes](./docs/04_DATABASE.md#4.5.2%20The%20configuration%20changes)).
 9. **A reader understands the database from its script.** A clear and cohesive schema comes first. A speed that nobody notices and the size of the file come after it ([4.1 The aims](./docs/04_DATABASE.md#4.1%20The%20aims)).
 10. **The house is three-dimensional everywhere behind the screens.** Each thing has one place, with an x, a y and a z, and each part of the application reads that one. A view in two dimensions is a picture of it, for a person who wants that view or works more easily in it ([4.3 Places](./docs/04_DATABASE.md#4.3%20Places)).
-11. **A fact is stored only once.** When other rows, the settings or the live state already give a value, the engine computes it when a reader needs it, and no column holds a copy.
+11. **A fact is stored only once.** When other rows or the live state already give a value, the engine computes it when a reader needs it, and no column holds a copy.
 
 ## 4. What is taken along, and what is not
 
@@ -82,13 +82,13 @@ Before somebody writes a feature, they read two things: its functions on the lis
 | D8 | One-time repairs at the start | None. The upgrade takes the files of the last pre-engine version |
 | D9 | The names of commands | A command that acts keeps its name. A read that a screen repeated becomes a stream, and a read of a dropped view goes |
 | D10 | Which addresses are followed | Each one that the home hears, as before |
-| D11 | The settings store | Choices, states and learned data are apart |
+| D11 | The store of the configuration | Choices, states and learned data are apart |
 | D12 | `CPU Mode` | It stays. `Dedicated core` binds the engine to one core, and the two other values do not |
 | D13 | The interval of the solve | 1s by default. It was 5s. The upgrade changes a stored 5 to 1 once, and it keeps every other value. A marker moves smoothly between two places |
 | D14 | The age limit of a reading | 10s, as a time that no interval changes. It was three intervals. A scanner that sends its list more seldom has a longer limit, one that fits its own interval |
 | D15 | What a power loss may take | Nothing that PadSpan answered with `saved`. SQLite's `synchronous` is `FULL` |
 
-A decision that changes or removes a setting, a command or a stored value names each function that it touches.
+A decision that changes or removes a configuration key, a command or a stored value names each function that it touches.
 
 ## 5. The target
 
@@ -110,7 +110,7 @@ Home Assistant
 
 A feature that computes from readings belongs to the engine, with its data. A feature that acts on Home Assistant or calls the network belongs to the bridge. A feature that does both splits there: the engine decides, and the bridge acts. Each fact has one owner and one stored form. [1.3 Which part owns a feature](./docs/01_ARCHITECTURE.md#1.3%20Which%20part%20owns%20a%20feature) gives the cases.
 
-- **The engine** owns the feed's content, the identity of devices, the solver, the calibration, the house with its floorplans and its furniture, the presence and the guests, the history, the captures, the maps and the outings of vacuums with what they teach, the rules for reading floorplans with an AI, and the settings of these.
+- **The engine** owns the feed's content, the identity of devices, the solver, the calibration, the house with its floorplans and its furniture, the presence and the guests, the history, the captures, the maps and the outings of vacuums with what they teach, the rules for reading floorplans with an AI, and the configuration of these.
 - **The bridge** owns the care of the engine, the feed from Home Assistant, the entities, the events and the actions, the rights of users, the lights and WLED, the drivers of vacuums, the vacation mode, the energy, the alarms, the messages to people, the door openers, the license, and each call to the outside.
 - **The client** owns the screens, and it computes no place.
 
@@ -167,7 +167,7 @@ The cleanup of the pre-engine version, the list of its functions, the decisions 
 1. The contract's fixed part. Done.
 2. The process of the engine. Done.
 3. The script of the database, and the owner's word on it. **Waits for the owner.**
-4. The code around the database: the one writer, the settings of a connection, the batches, the history of the configuration with its undo, the migrations, the care of the file ([5.3 The connections](./docs/05_SQLITE_RULES.md#5.3%20The%20connections), [5.6 Migrations](./docs/05_SQLITE_RULES.md#5.6%20Migrations)).
+4. The code around the database: the one writer, the pragmas of a connection, the batches, the configuration changes with their undo, the migrations, the care of the file ([5.3 The connections](./docs/05_SQLITE_RULES.md#5.3%20The%20connections), [5.6 Migrations](./docs/05_SQLITE_RULES.md#5.6%20Migrations)).
 5. The snapshots, the check at the start and the restore.
 6. The upgrade from the pre-engine version, for each of its stores, with made-up files ([7. The upgrade](./docs/07_UPGRADE.md)).
 7. The record of the finished features: a file that names, for each function and each of its limits, the test that proves it. A check fails when that test does not exist.
@@ -212,7 +212,7 @@ In this order, because each step stands on the one before it:
 5. Setup, Calibration and Mapping.
 6. The Atlas and the wall screens.
 7. The furniture: the edit tools and the libraries.
-8. Settings and Manage. Traceback, Forensics and Guests. Energy, Wi-Fi coverage, the license, and the rest.
+8. Configuration and Manage. Traceback, Forensics and Guests. Energy, Wi-Fi coverage, the license, and the rest.
 
 **The gate:** the type check and the linter pass. Each store, each rule of a stream and each state of a component has a test on a mounted page. Each function of a view is done, and a person used the view. Each address of a pre-engine screen opens its screen.
 
@@ -225,7 +225,7 @@ The three parts run together for the first time, on machines that can be thrown 
 - The workflow tests pass on three versions of Home Assistant.
 - Each control on the screen has a test that sees its effect at both ends.
 - Each view looks like the one of the pre-engine version, apart from a signed list of differences.
-- An upgrade from each made-up home and from a private copy of a real one keeps each entity, each setting and each automation.
+- An upgrade from each made-up home and from a private copy of a real one keeps each entity, each choice and each automation.
 - The whole product runs for 24 hours with a large made-up home, and the engine does not restart for a fault.
 - The targets of [11.6 The load](./docs/11_TESTS.md#11.6%20The%20load) hold, or the owner changed one with a measurement beside it.
 - No function on the list is open.

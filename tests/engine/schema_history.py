@@ -1,7 +1,7 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""The history of the configuration, as part 1 of storage/schema.sql describes it, for the tests of the schema.
+"""The configuration changes, as part 1 of storage/schema.sql describes it, for the tests of the schema.
 
 `record` creates the TEMP triggers. `act` opens one act, and `write` opens a write that is no act. For each row that an act
 creates, updates or deletes, the triggers create one row of `configuration_change`, with one row of `configuration_change_value` for each
