@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 39. This one script creates all tables, indexes and triggers.
+-- The PadSpan engine's database, schema version 40. This one script creates all tables, indexes and triggers.
 --
 -- The parts of the script, in order:
 --    1. The authors, and the history of the configuration for each undo
@@ -81,8 +81,8 @@
 --       wall         one straight side of a room, from one corner to the next one
 --       building element   a built wall, a door, a window, a doorway or an open edge. It is an upright surface with a place
 --                    in the house. The term comes from the built element in IFC, the standard of the building industry
---       built wall   a building element that weakens a signal and has no opening. A person draws it separately from the
---                    walls of the rooms
+--       built wall   a building element that weakens a signal and has no opening. It stands where no side of a room is, or
+--                    it goes through several rooms
 --       entity       a Home Assistant entity
 --       report       one item of a feed: what one scanner heard of one address at one time
 --       signal strength at 1m   how strongly a scanner hears one sender at a distance of 1m. The name of such a column
@@ -109,7 +109,8 @@
 --       strip        an object that is a line of lights: a strip of LEDs or a string of bulbs (`house_object_line`)
 --       object       a thing that stands, hangs or lies in the house: furniture, stairs, a lamp, a sensor, a scanner or a
 --                    beacon (`house_object`). It can represent an entity, a device or a scanner
---       piece        a piece of furniture in the file of a room scan (`floorplan_file_piece`)
+--       suggestion   a thing that a file or an AI proposes for the house. It changes nothing until a person accepts it
+--                    (`floorplan_suggestion`)
 --       form         how an object looks: its type, its size and its colors
 --       director     the part of the viewer that moves its camera by itself
 --       configuration   everything that a person or an AI set up: the rooms, the floorplans, the lights, the rules and the
@@ -445,8 +446,8 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 -- Each table of the database is in one of three lists:
 --
 --   needs an act: a change without an open act is an error, so the history contains every change of the configuration.
---     floor room room_corner floorplan floorplan_known_length floorplan_file floorplan_file_omitted_part floorplan_file_room
---     floorplan_file_room_corner floorplan_file_wall_end floorplan_file_piece building_element building_element_point
+--     floor room room_corner floorplan floorplan_known_length floorplan_file floorplan_file_omitted_part
+--     floorplan_file_wall_end building_element building_element_point
 --     building_element_door building_element_entity notification_recipient device_notification_rule
 --     device_notification_rule_room device_notification_rule_recipient person
 --     person_figure entity entity_media_player entity_media_source
@@ -462,8 +463,8 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --   configuration.
 --     device scanner identifier_address identifier_address_guess identifier_address_refusal
 --     identifier_advertised_identity_device identifier_entity floorplan_ai_session floorplan_ai_question
---     floorplan_ai_question_point floorplan_ai_suggestion floorplan_ai_suggestion_point floorplan_ai_suggestion_placement
---     floorplan_ai_suggestion_stairs calibration_sender calibration_point calibration_point_signal_strength vacuum
+--     floorplan_ai_question_point floorplan_suggestion floorplan_suggestion_point floorplan_suggestion_placement
+--     calibration_sender calibration_point calibration_point_signal_strength vacuum
 --     vacuum_beacon_program vacuum_map vacuum_segment setting upgrade_device_key
 --
 --   never recorded: a measurement, a result, a recording, a large file, a secret, what a screen remembers for a user, and
@@ -653,6 +654,10 @@ CREATE TABLE room (
     floor_color             TEXT CONSTRAINT room_floor_color_form CHECK (floor_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
     -- The color of each wall of the room that has no color of its own in `room_corner`. NULL: the default color.
     wall_color              TEXT CONSTRAINT room_wall_color_form CHECK (wall_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
+    -- ---- how the walls of the room weaken a signal
+    -- How much weaker a signal is after it went through a wall of the room that has no value of its own in `room_corner`.
+    -- NULL: the solver does not count these walls.
+    wall_attenuation_db     REAL CONSTRAINT room_wall_attenuation_db_limit CHECK (wall_attenuation_db BETWEEN 0 AND 30),
     -- ---- the life of the row
     -- The time at which the engine retired the room: Home Assistant deleted its area, a person retired the room, or a merge
     -- retired it. The row keeps its outline, and a person can reactivate it or delete it. NULL: the room is in use.
@@ -685,27 +690,33 @@ CREATE UNIQUE INDEX room_espresense_room ON room (espresense_room_id) WHERE reti
 -- connects to the first one. An outline has three corners or more. A round room has exactly two: the center of the circle,
 -- and a point on it. The floor of a room is flat, so all corners share the bottom and the top in `room`.
 --
--- A wall of the room goes from one corner to the next one. So a corner holds the color of the wall that starts there, and a
--- client names a wall by the `id` of that corner. When a person adds a corner to a wall, the engine creates one row, and all
--- other walls keep their id and their color.
+-- A wall of the room goes from one corner to the next one. So a corner holds the color and the loss of the wall that starts
+-- there, and a client names a wall by the `id` of that corner. When a person adds a corner to a wall, the engine creates one
+-- row, and all other walls keep their id, their color and their loss. So a wall follows each change of the outline.
+--
+-- Where two rooms share a wall, each of them has its side, with its own color. The solver counts the wall only once, with
+-- the higher loss of the two sides. Where a building element stands on the wall, the solver uses the loss of that element.
 CREATE TABLE room_corner (
     -- The key of the row.
-    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The room.
-    room_id          INTEGER NOT NULL REFERENCES room (id) ON DELETE CASCADE,
+    room_id             INTEGER NOT NULL REFERENCES room (id) ON DELETE CASCADE,
     -- The position of the corner in the order around the outline, from 0.
-    outline_position INTEGER NOT NULL CONSTRAINT room_corner_outline_position_limit CHECK (outline_position >= 0),
+    outline_position    INTEGER NOT NULL CONSTRAINT room_corner_outline_position_limit CHECK (outline_position >= 0),
     -- The x of the corner's place in the house.
-    x_m              REAL NOT NULL,
+    x_m                 REAL NOT NULL,
     -- The y of the corner's place in the house.
-    y_m              REAL NOT NULL,
+    y_m                 REAL NOT NULL,
     -- The color, inside the room, of the wall that starts at this corner. In a round room, the point on the circle holds the
     -- color of the whole wall, and the center has none. NULL: `room.wall_color`.
-    wall_color       TEXT CONSTRAINT room_corner_wall_color_form CHECK (wall_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
-    created_ms       INTEGER NOT NULL,
-    created_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms       INTEGER NOT NULL,
-    updated_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    wall_color          TEXT CONSTRAINT room_corner_wall_color_form CHECK (wall_color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
+    -- How much weaker a signal is after it went through the wall that starts at this corner. NULL:
+    -- `room.wall_attenuation_db`.
+    wall_attenuation_db REAL CONSTRAINT room_corner_wall_attenuation_db_limit CHECK (wall_attenuation_db BETWEEN 0 AND 30),
+    created_ms          INTEGER NOT NULL,
+    created_by          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms          INTEGER NOT NULL,
+    updated_by          INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 -- Finds the corners of a room in their order. Two corners cannot have the same position.
 CREATE UNIQUE INDEX room_corner_by_room ON room_corner (room_id, outline_position);
@@ -870,7 +881,8 @@ CREATE TABLE floorplan_known_length (
 -- ------------------------------------------------ what a file gave
 
 -- The facts about a floorplan that PadSpan drew from a file: a room scan, or a drawing from another program. The places from
--- the file are places on the image, because they belong to the image and move with it.
+-- the file are places on the image, because they belong to the image and move with it. The rooms and the furniture of the
+-- file are suggestions (`floorplan_suggestion`).
 CREATE TABLE floorplan_file (
     -- The floorplan.
     floorplan_id           INTEGER PRIMARY KEY,
@@ -886,9 +898,7 @@ CREATE TABLE floorplan_file (
     -- It includes the type, so only a floorplan from a file has such a row.
     FOREIGN KEY (floorplan_id, floorplan_type) REFERENCES floorplan (id, floorplan_type) ON DELETE CASCADE,
     -- Only a room scan can need such a rotation.
-    CONSTRAINT floorplan_file_quarter_turn_needs_scan CHECK (quarter_turn_uncertain = 0 OR floorplan_type = 'scan'),
-    -- The parent key of the pieces.
-    UNIQUE (floorplan_id, floorplan_type)
+    CONSTRAINT floorplan_file_quarter_turn_needs_scan CHECK (quarter_turn_uncertain = 0 OR floorplan_type = 'scan')
 ) STRICT;
 
 -- How many parts of one type the import omitted from the file. The screen of the floorplan shows it.
@@ -907,51 +917,6 @@ CREATE TABLE floorplan_file_omitted_part (
     updated_by   INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- One count for each type of part.
     PRIMARY KEY (floorplan_id, part_type)
-) STRICT, WITHOUT ROWID;
-
--- A room in the file. The import reads 60 at most. This is only what the file says. `room` holds the rooms of the house.
--- When a person corrects the floorplan, the engine compares the room here with the outline of the room that it represents.
-CREATE TABLE floorplan_file_room (
-    -- The floorplan from the file.
-    floorplan_id     INTEGER NOT NULL REFERENCES floorplan_file (floorplan_id) ON DELETE CASCADE,
-    -- The number of the room in the file's order, from 1.
-    file_room_number INTEGER NOT NULL CONSTRAINT floorplan_file_room_file_room_number_limit CHECK (file_room_number BETWEEN 1 AND 60),
-    -- The name that the file gives the room. NULL: the file gives none.
-    file_room_name   TEXT CONSTRAINT floorplan_file_room_file_room_name_limit CHECK (length(file_room_name) >= 1),
-    -- The height of the walls, which a room scan gives. When a person assigns the room and the room of the house has no top
-    -- of its own, the engine sets `room.top_z_m` from this height. NULL: the file gives none.
-    wall_height_m    REAL CONSTRAINT floorplan_file_room_wall_height_m_limit CHECK (wall_height_m > 0),
-    -- The room of the house that it represents, as a person assigned it. NULL: nobody did. The engine then computes at each
-    -- read which room the shape fits.
-    room_id          INTEGER REFERENCES room (id) ON DELETE RESTRICT,
-    created_ms       INTEGER NOT NULL,
-    created_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms       INTEGER NOT NULL,
-    updated_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- The rooms of a file have the numbers of their order in it.
-    PRIMARY KEY (floorplan_id, file_room_number)
-) STRICT, WITHOUT ROWID;
-
--- One corner of a room's outline in the file, as a place on the floorplan's image.
-CREATE TABLE floorplan_file_room_corner (
-    -- The floorplan from the file.
-    floorplan_id     INTEGER NOT NULL,
-    -- The number of the room in the file.
-    file_room_number INTEGER NOT NULL,
-    -- The position of the corner in the order around the outline, from 0.
-    outline_position INTEGER NOT NULL CONSTRAINT floorplan_file_room_corner_outline_position_limit CHECK (outline_position >= 0),
-    -- The x of the corner's place on the image.
-    x_fraction       REAL NOT NULL,
-    -- The y of the corner's place on the image.
-    y_fraction       REAL NOT NULL,
-    created_ms       INTEGER NOT NULL,
-    created_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms       INTEGER NOT NULL,
-    updated_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A room of a file has one corner at each position.
-    PRIMARY KEY (floorplan_id, file_room_number, outline_position),
-    -- The corner is a part of its room in the file.
-    FOREIGN KEY (floorplan_id, file_room_number) REFERENCES floorplan_file_room (floorplan_id, file_room_number) ON DELETE CASCADE
 ) STRICT, WITHOUT ROWID;
 
 -- An end of a wall in the file. When a person draws a corner on the image, the corner snaps to the nearest wall end. The
@@ -973,43 +938,7 @@ CREATE TABLE floorplan_file_wall_end (
     PRIMARY KEY (floorplan_id, wall_end_number)
 ) STRICT, WITHOUT ROWID;
 
--- A piece of furniture from a room scan that a person did not keep yet. The viewer shows it as a plain box. When a person
--- keeps the piece, the engine creates a `house_object` and deletes this row in the same act, so the piece is there only
--- once.
-CREATE TABLE floorplan_file_piece (
-    -- The floorplan from the file.
-    floorplan_id      INTEGER NOT NULL,
-    -- The type of that floorplan. Only a room scan can have pieces. The import omits the furniture of a drawing file.
-    floorplan_type    TEXT NOT NULL DEFAULT 'scan' CONSTRAINT floorplan_file_piece_floorplan_type_words CHECK (floorplan_type IN ('scan')),
-    -- The number of the piece in the file's order, from 1.
-    file_piece_number INTEGER NOT NULL CONSTRAINT floorplan_file_piece_file_piece_number_limit CHECK (file_piece_number >= 1),
-    -- The name that the file gives the piece. NULL: the file gives none.
-    file_piece_name   TEXT CONSTRAINT floorplan_file_piece_file_piece_name_limit CHECK (length(file_piece_name) >= 1),
-    -- The x of the piece's place on the image.
-    x_fraction        REAL NOT NULL,
-    -- The y of the piece's place on the image.
-    y_fraction        REAL NOT NULL,
-    -- The rotation of the piece.
-    rotation_degrees  REAL NOT NULL DEFAULT 0,
-    -- The type of the piece, as in `house_object`.
-    form_type         TEXT NOT NULL CONSTRAINT floorplan_file_piece_form_type_form CHECK (form_type GLOB '[a-z]*' AND form_type NOT GLOB '*[^a-z0-9_]*'),
-    -- The width of the piece.
-    width_m           REAL NOT NULL CONSTRAINT floorplan_file_piece_width_m_limit CHECK (width_m > 0),
-    -- The depth of the piece.
-    depth_m           REAL NOT NULL CONSTRAINT floorplan_file_piece_depth_m_limit CHECK (depth_m > 0),
-    -- The height of the piece. NULL: the file gives none, and the viewer uses the usual one of the type.
-    height_m          REAL CONSTRAINT floorplan_file_piece_height_m_limit CHECK (height_m > 0),
-    created_ms        INTEGER NOT NULL,
-    created_by        INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms        INTEGER NOT NULL,
-    updated_by        INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- The pieces of a file have the numbers of their order in it.
-    PRIMARY KEY (floorplan_id, file_piece_number),
-    -- It includes the type, so only a room scan has pieces.
-    FOREIGN KEY (floorplan_id, floorplan_type) REFERENCES floorplan_file (floorplan_id, floorplan_type) ON DELETE CASCADE
-) STRICT, WITHOUT ROWID;
-
--- ------------------------------------------------ what an AI read and proposed
+-- ------------------------------------------------ what an AI read and asked
 
 -- One session in which an AI reads floorplans and proposes something. The bridge asks the AI in Home Assistant, and the
 -- engine creates the rows from the answers. The engine keeps the newest 10 sessions. When it deletes an older one, it keeps
@@ -1159,73 +1088,103 @@ CREATE TABLE floorplan_ai_read (
 -- Finds the reads of a floorplan when the engine deletes it, and the last session about it.
 CREATE INDEX floorplan_ai_read_by_floorplan ON floorplan_ai_read (floorplan_id);
 
--- One thing that the AI proposed, with a person's answer. The screen shows it as a numbered marker, an outline or a line on
--- the image. It changes nothing in the house until a person accepts it. When a person called a suggestion wrong, the engine
--- keeps it even after it deletes the session. A later session then does not propose the same type at that place again. When
--- a person replaces the image of a floorplan, the engine deletes its suggestions, because their places are on the old image.
--- After a cut or a turn of the image, the engine updates these places.
-CREATE TABLE floorplan_ai_suggestion (
+-- ------------------------------------------------ what a file or an AI proposes for the house
+
+-- A suggestion: one thing that a file or an AI proposes for the house, with a person's answer. The screen shows it as a
+-- numbered marker, an outline, a line or a plain box on the image. It changes nothing in the house until a person accepts
+-- it. The engine then creates or updates the thing in the house, and the suggestion references it.
+--
+-- The suggestions of a file stay as long as the floorplan. When a person corrects the floorplan, the engine compares the
+-- outline of a room in the file with the room of the house. The suggestions of an AI go with their session, except the ones
+-- that a person called wrong. A later session then does not propose the same type at that place again. When a person
+-- replaces the image of a floorplan, the engine deletes its suggestions, because their places are on the old image. After a
+-- cut or a turn of the image, the engine updates these places.
+--
+-- The ends of a length, of a door and of a window, and the corners of a room, are in `floorplan_suggestion_point`. A
+-- proposed placement is in `floorplan_suggestion_placement`.
+CREATE TABLE floorplan_suggestion (
     -- The key of the row.
     id                      INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- The session. NULL: the engine deleted the session, and a person called the suggestion wrong.
-    floorplan_ai_session_id INTEGER REFERENCES floorplan_ai_session (id) ON DELETE SET NULL,
     -- The floorplan that the suggestion is about.
     floorplan_id            INTEGER NOT NULL REFERENCES floorplan (id) ON DELETE CASCADE,
-    -- The number of the suggestion in its session, from 1, as its marker shows it.
-    suggestion_number       INTEGER NOT NULL CONSTRAINT floorplan_ai_suggestion_suggestion_number_limit CHECK (suggestion_number >= 1),
-    -- What the AI proposes. 'known_length': a known length. 'placement': a new placement for the floorplan. 'floor': another
-    -- floor for it. 'room': an outline. 'door', 'window' and 'stairs': one of these. 'railing': the railing beside stairs.
-    -- 'light': the type of a light.
-    suggestion_type         TEXT NOT NULL CONSTRAINT floorplan_ai_suggestion_suggestion_type_words CHECK (suggestion_type IN ('known_length', 'placement', 'floor', 'room', 'door',
-                                     'window', 'stairs', 'railing', 'light')),
+    -- What proposes it: the file of the floorplan (`floorplan_file`), or an AI.
+    source_type             TEXT NOT NULL CONSTRAINT floorplan_suggestion_source_type_words CHECK (source_type IN ('file', 'ai')),
+    -- The session of the AI. NULL: a file proposes it, or the engine deleted the session and a person called the suggestion
+    -- wrong.
+    floorplan_ai_session_id INTEGER REFERENCES floorplan_ai_session (id) ON DELETE SET NULL,
+    -- The number of the suggestion in its session or in its file, from 1, as its marker shows it.
+    suggestion_number       INTEGER NOT NULL CONSTRAINT floorplan_suggestion_suggestion_number_limit CHECK (suggestion_number >= 1),
+    -- What the source proposes. 'known_length': a known length. 'placement': a new placement for the floorplan. 'floor':
+    -- another floor for it. 'room': an outline. 'door', 'window' and 'stairs': one of these. 'railing': the railing beside
+    -- stairs. 'light': the type of a light. 'furniture': a piece of furniture from a room scan. A file proposes only rooms,
+    -- 60 at most, and furniture.
+    suggestion_type         TEXT NOT NULL CONSTRAINT floorplan_suggestion_suggestion_type_words CHECK (suggestion_type IN ('known_length', 'placement', 'floor', 'room', 'door',
+                                     'window', 'stairs', 'railing', 'light', 'furniture')),
     -- How many reads of the session found it. For the rooms, the AI reads a floorplan two times or more, and the screen
-    -- selects in advance only what two reads found.
-    found_in_read_count     INTEGER NOT NULL CONSTRAINT floorplan_ai_suggestion_found_in_read_count_limit CHECK (found_in_read_count >= 1),
+    -- selects in advance only what two reads found. NULL: a file proposes it.
+    found_in_read_count     INTEGER CONSTRAINT floorplan_suggestion_found_in_read_count_limit CHECK (found_in_read_count >= 1),
     -- ---- the place of the marker on the image
     -- The x of the place. NULL: the suggestion is about the whole floorplan.
     x_fraction              REAL,
     -- The y of the place.
     y_fraction              REAL,
-    -- ---- what the AI proposes
-    -- The ends of a length, of a door and of a window, and the corners of a room, are in `floorplan_ai_suggestion_point`.
-    -- A placement is in `floorplan_ai_suggestion_placement`, and the size of stairs in `floorplan_ai_suggestion_stairs`.
+    -- The rotation on the image, for stairs and for furniture. NULL: another type.
+    rotation_degrees        REAL,
+    -- ---- what the source proposes
+    -- The name of a room or of a piece of furniture, as the image prints it or as the file gives it. NULL: there is none, or
+    -- another type.
+    source_name             TEXT CONSTRAINT floorplan_suggestion_source_name_limit CHECK (length(source_name) >= 1),
+    -- The width, for stairs and for furniture. NULL: another type.
+    width_m                 REAL CONSTRAINT floorplan_suggestion_width_m_limit CHECK (width_m > 0),
+    -- The depth, for stairs and for furniture. NULL: another type.
+    depth_m                 REAL CONSTRAINT floorplan_suggestion_depth_m_limit CHECK (depth_m > 0),
+    -- The height of a piece of furniture, or of the walls of a room, which a room scan gives. When a person accepts the room
+    -- and the room of the house has no top of its own, the engine sets `room.top_z_m` from this height. NULL: the source
+    -- gives none, or another type.
+    height_m                REAL CONSTRAINT floorplan_suggestion_height_m_limit CHECK (height_m > 0),
+    -- The type of the object, for a light and for furniture, as in `house_object.form_type`. NULL: another type of
+    -- suggestion.
+    form_type               TEXT CONSTRAINT floorplan_suggestion_form_type_form CHECK (form_type GLOB '[a-z]*' AND form_type NOT GLOB '*[^a-z0-9_]*'),
     -- The length that the image prints, for a known length. NULL: another type.
-    length_m                REAL CONSTRAINT floorplan_ai_suggestion_length_m_limit CHECK (length_m > 0),
-    -- The name that the image prints in the room. NULL: it prints none, or another type.
-    printed_room_name       TEXT CONSTRAINT floorplan_ai_suggestion_printed_room_name_limit CHECK (length(printed_room_name) >= 1),
+    length_m                REAL CONSTRAINT floorplan_suggestion_length_m_limit CHECK (length_m > 0),
     -- The type of the door, as in `building_element_door`. NULL: the image does not show it, or another type of suggestion.
-    door_type               TEXT CONSTRAINT floorplan_ai_suggestion_door_type_words CHECK (door_type IN ('hinged', 'double', 'sliding', 'barn', 'pocket', 'bifold', 'overhead', 'rollup', 'tiltup', 'gate')),
+    door_type               TEXT CONSTRAINT floorplan_suggestion_door_type_words CHECK (door_type IN ('hinged', 'double', 'sliding', 'barn', 'pocket', 'bifold', 'overhead', 'rollup', 'tiltup', 'gate')),
     -- The sides of the stairs that have a railing. NULL: the AI did not say which, or another type.
-    railing_sides           TEXT CONSTRAINT floorplan_ai_suggestion_railing_sides_words CHECK (railing_sides IN ('left', 'right', 'both')),
-    -- The type of the light, for the object of the light (`house_object.form_type`). NULL: the suggestion is of another
-    -- type.
-    light_form_type         TEXT CONSTRAINT floorplan_ai_suggestion_light_form_type_form CHECK (light_form_type GLOB '[a-z]*' AND light_form_type NOT GLOB '*[^a-z0-9_]*'),
+    railing_sides           TEXT CONSTRAINT floorplan_suggestion_railing_sides_words CHECK (railing_sides IN ('left', 'right', 'both')),
+    -- The shape of the stairs, by the client's word, such as `straight`. A later version adds words, so the list is open.
+    -- NULL: another type.
+    stairs_shape            TEXT CONSTRAINT floorplan_suggestion_stairs_shape_form CHECK (stairs_shape GLOB '[a-z]*' AND stairs_shape NOT GLOB '*[^a-z0-9_]*'),
+    -- Whether the stairs go up or down from this floor. NULL: the image does not show it, or another type.
+    stairs_direction        TEXT CONSTRAINT floorplan_suggestion_stairs_direction_words CHECK (stairs_direction IN ('up', 'down')),
     -- The hash of what the AI saw: the image, its placement and the thing in the house, such as the outline of a room. When
-    -- a person accepts the suggestion and the hash is different now, the engine saves nothing, and the screen says so.
-    seen_sha256             TEXT NOT NULL CONSTRAINT floorplan_ai_suggestion_seen_sha256_form CHECK (length(seen_sha256) = 64 AND seen_sha256 NOT GLOB '*[^0-9a-f]*'),
+    -- a person accepts the suggestion and the hash is different now, the engine saves nothing, and the screen says so. NULL:
+    -- a file proposes it.
+    seen_sha256             TEXT CONSTRAINT floorplan_suggestion_seen_sha256_form CHECK (length(seen_sha256) = 64 AND seen_sha256 NOT GLOB '*[^0-9a-f]*'),
     -- ---- the thing in the house that the suggestion is about, or that the engine created when a person accepted it
     -- The floor, for a suggestion of the type 'floor'. NULL: another type.
     floor_id                INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
-    -- The room, for the outline of a room. NULL: the house does not have this room yet, or another type.
+    -- The room, for the outline of a room. NULL: the house does not have this room yet, or another type. For a room of a
+    -- file, nobody assigned one yet, and the engine computes at each read which room the shape fits.
     room_id                 INTEGER REFERENCES room (id) ON DELETE RESTRICT,
     -- The door or the window. NULL: the house does not have it yet, or another type.
     building_element_id     INTEGER REFERENCES building_element (id) ON DELETE SET NULL,
     -- For a railing, the suggestion of the stairs beside it. When a person called the stairs wrong, the railing needs no
     -- answer. NULL: the stairs were already in the house, or the engine deleted that suggestion, or another type.
-    stairs_suggestion_id    INTEGER REFERENCES floorplan_ai_suggestion (id) ON DELETE SET NULL,
-    -- The object in the house: the stairs, for stairs and for a railing, or the light whose type the suggestion corrects.
-    -- NULL: none is there yet, or another type.
+    stairs_suggestion_id    INTEGER REFERENCES floorplan_suggestion (id) ON DELETE SET NULL,
+    -- The object in the house: the stairs, for stairs and for a railing, the light whose type the suggestion corrects, or
+    -- the piece of furniture that the person kept. NULL: none is there yet, or another type.
     house_object_id         INTEGER REFERENCES house_object (id) ON DELETE SET NULL,
     -- ---- the person's answer
-    -- 'new': the person accepted it as a new thing. 'change': the person accepted it for a thing that exists. 'right': the
-    -- thing in the house is already right. 'wrong': the AI is wrong. 'later': the person decides later. 'no_room': the
-    -- printed space is not a room. NULL: no answer yet.
-    answer                  TEXT CONSTRAINT floorplan_ai_suggestion_answer_words CHECK (answer IN ('new', 'change', 'right', 'wrong', 'later', 'no_room')),
-    -- Why the AI is wrong, as the person said it. The list of the wrong suggestions shows it. For a thing: it is somewhere
-    -- else ('wrong_place'), nothing is there, it is already in the house, or it has another type. For the placement of a
+    -- 'new': the person accepted it as a new thing. The viewer then shows that thing, and no longer the suggestion.
+    -- 'change': the person accepted it for a thing that exists. 'right': the thing in the house is already right. 'wrong':
+    -- the suggestion is wrong. 'later': the person decides later. 'no_room': the printed space is not a room. NULL: no
+    -- answer yet.
+    answer                  TEXT CONSTRAINT floorplan_suggestion_answer_words CHECK (answer IN ('new', 'change', 'right', 'wrong', 'later', 'no_room')),
+    -- Why it is wrong, as the person said it. The list of the wrong suggestions shows it. For a thing: it is somewhere else
+    -- ('wrong_place'), nothing is there, it is already in the house, or it has another type. For the placement of a
     -- floorplan: the AI matched corners that are not the same ('wrong_match'), or the scale or the floor is wrong.
     -- 'cannot_tell': the person does not know. NULL: another answer, or the person gave no reason.
-    wrong_reason            TEXT CONSTRAINT floorplan_ai_suggestion_wrong_reason_words CHECK (wrong_reason IN ('wrong_place', 'nothing_there', 'already_there', 'wrong_type',
+    wrong_reason            TEXT CONSTRAINT floorplan_suggestion_wrong_reason_words CHECK (wrong_reason IN ('wrong_place', 'nothing_there', 'already_there', 'wrong_type',
                                      'wrong_match', 'wrong_scale', 'wrong_floor', 'cannot_tell')),
     created_ms              INTEGER NOT NULL,
     created_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
@@ -1234,104 +1193,96 @@ CREATE TABLE floorplan_ai_suggestion (
     -- A screen names a suggestion by its number in the session.
     UNIQUE (floorplan_ai_session_id, suggestion_number),
     -- A suggestion has both the x and the y of its marker, or neither.
-    CONSTRAINT floorplan_ai_suggestion_place_complete CHECK ((x_fraction IS NULL) = (y_fraction IS NULL)),
+    CONSTRAINT floorplan_suggestion_place_complete CHECK ((x_fraction IS NULL) = (y_fraction IS NULL)),
     -- Only a suggestion about the whole floorplan has no marker on the image.
-    CONSTRAINT floorplan_ai_suggestion_marker_fits_type CHECK ((x_fraction IS NULL) = (suggestion_type IN ('placement', 'floor'))),
-    -- The engine keeps a suggestion longer than its session only when a person called it wrong, so that no later session
-    -- proposes it again.
-    CONSTRAINT floorplan_ai_suggestion_without_session_is_wrong CHECK (floorplan_ai_session_id IS NOT NULL OR ifnull(answer, '') = 'wrong'),
+    CONSTRAINT floorplan_suggestion_marker_fits_type CHECK ((x_fraction IS NULL) = (suggestion_type IN ('placement', 'floor'))),
+    -- The engine keeps a suggestion of an AI longer than its session only when a person called it wrong, so that no later
+    -- session proposes it again.
+    CONSTRAINT floorplan_suggestion_without_session_is_wrong
+        CHECK (source_type = 'file' OR floorplan_ai_session_id IS NOT NULL OR ifnull(answer, '') = 'wrong'),
+    -- Only an AI has sessions and reads, and only its suggestions have a hash of what it saw.
+    CONSTRAINT floorplan_suggestion_facts_fit_source
+        CHECK ((source_type = 'ai') = (found_in_read_count IS NOT NULL) AND (source_type = 'ai') = (seen_sha256 IS NOT NULL)
+               AND (source_type = 'ai' OR floorplan_ai_session_id IS NULL)),
+    -- A file proposes only rooms and furniture, and only a file proposes furniture.
+    CONSTRAINT floorplan_suggestion_type_fits_source
+        CHECK ((source_type <> 'file' OR suggestion_type IN ('room', 'furniture')) AND (suggestion_type <> 'furniture' OR source_type = 'file')),
     -- Each reference belongs to its own type of suggestion, such as a room to a proposed room.
-    CONSTRAINT floorplan_ai_suggestion_reference_fits_type
+    CONSTRAINT floorplan_suggestion_reference_fits_type
         CHECK ((floor_id IS NOT NULL) = (suggestion_type = 'floor') AND (room_id IS NULL OR suggestion_type = 'room')
-               AND (house_object_id IS NULL OR suggestion_type IN ('stairs', 'railing', 'light'))
+               AND (house_object_id IS NULL OR suggestion_type IN ('stairs', 'railing', 'light', 'furniture'))
                AND (stairs_suggestion_id IS NULL OR suggestion_type = 'railing')
                AND (building_element_id IS NULL OR suggestion_type IN ('door', 'window'))),
     -- Each proposed fact belongs to its own type of suggestion, such as a length to a known length.
-    CONSTRAINT floorplan_ai_suggestion_proposal_fits_type
-        CHECK ((length_m IS NOT NULL) = (suggestion_type = 'known_length') AND (printed_room_name IS NULL OR suggestion_type = 'room')
+    CONSTRAINT floorplan_suggestion_proposal_fits_type
+        CHECK ((length_m IS NOT NULL) = (suggestion_type = 'known_length') AND (source_name IS NULL OR suggestion_type IN ('room', 'furniture'))
                AND (door_type IS NULL OR suggestion_type = 'door') AND (railing_sides IS NULL OR suggestion_type = 'railing')
-               AND (light_form_type IS NOT NULL) = (suggestion_type = 'light')),
+               AND (form_type IS NOT NULL) = (suggestion_type IN ('light', 'furniture'))
+               AND (stairs_shape IS NOT NULL) = (suggestion_type = 'stairs') AND (stairs_direction IS NULL OR suggestion_type = 'stairs')
+               AND (height_m IS NULL OR suggestion_type IN ('room', 'furniture'))),
+    -- Stairs and furniture have a size and a rotation, and no other suggestion has them.
+    CONSTRAINT floorplan_suggestion_size_fits_type
+        CHECK ((width_m IS NOT NULL) = (suggestion_type IN ('stairs', 'furniture')) AND (width_m IS NULL) = (depth_m IS NULL)
+               AND (width_m IS NULL) = (rotation_degrees IS NULL)),
     -- Only a proposed room can be a space that is not a room.
-    CONSTRAINT floorplan_ai_suggestion_no_room_needs_room CHECK (answer IS NOT 'no_room' OR suggestion_type = 'room'),
+    CONSTRAINT floorplan_suggestion_no_room_needs_room CHECK (answer IS NOT 'no_room' OR suggestion_type = 'room'),
     -- Only a wrong suggestion has a reason.
-    CONSTRAINT floorplan_ai_suggestion_reason_needs_wrong CHECK (wrong_reason IS NULL OR ifnull(answer, '') = 'wrong'),
-    -- The parent key of the two tables for one type.
+    CONSTRAINT floorplan_suggestion_reason_needs_wrong CHECK (wrong_reason IS NULL OR ifnull(answer, '') = 'wrong'),
+    -- The parent key of the points and of a proposed placement.
     UNIQUE (id, suggestion_type)
 ) STRICT;
+-- The suggestions of a file have the numbers of their order in it.
+CREATE UNIQUE INDEX floorplan_suggestion_of_file ON floorplan_suggestion (floorplan_id, suggestion_number) WHERE source_type = 'file';
 -- Finds the suggestions of a floorplan when the engine deletes it, and the ones that a person called wrong.
-CREATE INDEX floorplan_ai_suggestion_by_floorplan ON floorplan_ai_suggestion (floorplan_id);
+CREATE INDEX floorplan_suggestion_by_floorplan ON floorplan_suggestion (floorplan_id);
 
 -- A point of a suggestion on the image: an end of a known length, of a door or of a window, or a corner of a room.
-CREATE TABLE floorplan_ai_suggestion_point (
+CREATE TABLE floorplan_suggestion_point (
     -- The suggestion.
-    floorplan_ai_suggestion_id INTEGER NOT NULL,
+    floorplan_suggestion_id INTEGER NOT NULL,
     -- The type of that suggestion. Only a suggestion of these types can have points.
-    suggestion_type            TEXT NOT NULL CONSTRAINT floorplan_ai_suggestion_point_suggestion_type_words CHECK (suggestion_type IN ('known_length', 'room', 'door', 'window')),
+    suggestion_type         TEXT NOT NULL CONSTRAINT floorplan_suggestion_point_suggestion_type_words CHECK (suggestion_type IN ('known_length', 'room', 'door', 'window')),
     -- The position of the point in the line or in the outline, from 0.
-    line_position              INTEGER NOT NULL CONSTRAINT floorplan_ai_suggestion_point_line_position_limit CHECK (line_position >= 0),
+    line_position           INTEGER NOT NULL CONSTRAINT floorplan_suggestion_point_line_position_limit CHECK (line_position >= 0),
     -- The x of the point.
-    x_fraction                 REAL NOT NULL,
+    x_fraction              REAL NOT NULL,
     -- The y of the point.
-    y_fraction                 REAL NOT NULL,
-    created_ms                 INTEGER NOT NULL,
-    created_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms                 INTEGER NOT NULL,
-    updated_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    y_fraction              REAL NOT NULL,
+    created_ms              INTEGER NOT NULL,
+    created_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms              INTEGER NOT NULL,
+    updated_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- A suggestion has one point at each position.
-    PRIMARY KEY (floorplan_ai_suggestion_id, line_position),
+    PRIMARY KEY (floorplan_suggestion_id, line_position),
     -- It includes the type, so a suggestion with one place has no points.
-    FOREIGN KEY (floorplan_ai_suggestion_id, suggestion_type) REFERENCES floorplan_ai_suggestion (id, suggestion_type) ON DELETE CASCADE
+    FOREIGN KEY (floorplan_suggestion_id, suggestion_type) REFERENCES floorplan_suggestion (id, suggestion_type) ON DELETE CASCADE
 ) STRICT, WITHOUT ROWID;
 
 -- The placement that a suggestion of the type 'placement' proposes for its floorplan. The columns are the ones of
 -- `floorplan`.
-CREATE TABLE floorplan_ai_suggestion_placement (
+CREATE TABLE floorplan_suggestion_placement (
     -- The suggestion.
-    floorplan_ai_suggestion_id INTEGER PRIMARY KEY,
+    floorplan_suggestion_id INTEGER PRIMARY KEY,
     -- The type of that suggestion. Only a suggestion of this type can have a row here.
-    suggestion_type            TEXT NOT NULL DEFAULT 'placement' CONSTRAINT floorplan_ai_suggestion_placement_suggestion_type_words CHECK (suggestion_type IN ('placement')),
+    suggestion_type         TEXT NOT NULL DEFAULT 'placement' CONSTRAINT floorplan_suggestion_placement_suggestion_type_words CHECK (suggestion_type IN ('placement')),
     -- The x of the place in the house of the image's top left corner.
-    placed_origin_x_m          REAL NOT NULL,
+    placed_origin_x_m       REAL NOT NULL,
     -- The y of that place.
-    placed_origin_y_m          REAL NOT NULL,
+    placed_origin_y_m       REAL NOT NULL,
     -- The width.
-    placed_width_m             REAL NOT NULL CONSTRAINT floorplan_ai_suggestion_placement_placed_width_m_limit CHECK (placed_width_m > 0),
+    placed_width_m          REAL NOT NULL CONSTRAINT floorplan_suggestion_placement_placed_width_m_limit CHECK (placed_width_m > 0),
     -- The depth.
-    placed_depth_m             REAL NOT NULL CONSTRAINT floorplan_ai_suggestion_placement_placed_depth_m_limit CHECK (placed_depth_m > 0),
+    placed_depth_m          REAL NOT NULL CONSTRAINT floorplan_suggestion_placement_placed_depth_m_limit CHECK (placed_depth_m > 0),
     -- The rotation.
-    placed_rotation_degrees    REAL NOT NULL,
+    placed_rotation_degrees REAL NOT NULL,
     -- The shear.
-    placed_shear_degrees       REAL NOT NULL,
-    created_ms                 INTEGER NOT NULL,
-    created_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms                 INTEGER NOT NULL,
-    updated_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    placed_shear_degrees    REAL NOT NULL,
+    created_ms              INTEGER NOT NULL,
+    created_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms              INTEGER NOT NULL,
+    updated_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- It includes the type, so only a proposed placement has such a row.
-    FOREIGN KEY (floorplan_ai_suggestion_id, suggestion_type) REFERENCES floorplan_ai_suggestion (id, suggestion_type) ON DELETE CASCADE
-) STRICT;
-
--- The stairs that a suggestion of the type 'stairs' proposes. Their middle is the place of the suggestion's marker.
-CREATE TABLE floorplan_ai_suggestion_stairs (
-    -- The suggestion.
-    floorplan_ai_suggestion_id INTEGER PRIMARY KEY,
-    -- The type of that suggestion. Only a suggestion of this type can have a row here.
-    suggestion_type            TEXT NOT NULL DEFAULT 'stairs' CONSTRAINT floorplan_ai_suggestion_stairs_suggestion_type_words CHECK (suggestion_type IN ('stairs')),
-    -- The width of the stairs.
-    width_m                    REAL NOT NULL CONSTRAINT floorplan_ai_suggestion_stairs_width_m_limit CHECK (width_m > 0),
-    -- The depth of the stairs.
-    depth_m                    REAL NOT NULL CONSTRAINT floorplan_ai_suggestion_stairs_depth_m_limit CHECK (depth_m > 0),
-    -- The rotation of the stairs in the house.
-    rotation_degrees           REAL NOT NULL,
-    -- The shape of the stairs, by the client's word, such as `straight`. A later version adds words, so the list is open.
-    stairs_shape               TEXT NOT NULL CONSTRAINT floorplan_ai_suggestion_stairs_stairs_shape_form CHECK (stairs_shape GLOB '[a-z]*' AND stairs_shape NOT GLOB '*[^a-z0-9_]*'),
-    -- Whether the stairs go up or down from this floor. NULL: the image does not show it.
-    direction                  TEXT CONSTRAINT floorplan_ai_suggestion_stairs_direction_words CHECK (direction IN ('up', 'down')),
-    created_ms                 INTEGER NOT NULL,
-    created_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms                 INTEGER NOT NULL,
-    updated_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- It includes the type, so only proposed stairs have such a row.
-    FOREIGN KEY (floorplan_ai_suggestion_id, suggestion_type) REFERENCES floorplan_ai_suggestion (id, suggestion_type) ON DELETE CASCADE
+    FOREIGN KEY (floorplan_suggestion_id, suggestion_type) REFERENCES floorplan_suggestion (id, suggestion_type) ON DELETE CASCADE
 ) STRICT;
 
 -- ====================================================================== 4. The building elements
@@ -1341,11 +1292,12 @@ CREATE TABLE floorplan_ai_suggestion_stairs (
 -- table holds the facts that all types have, and the one fact that only an open edge has: its railing. The entities of a
 -- door or a window are in `building_element_entity`. The facts that only a door has are in `building_element_door`. The
 -- solver computes a weaker signal when the straight line from the device to the scanner goes through a building element, and
--- not when that line passes above or below it. A building element is not a wall of a room. A person draws it separately from
--- the rooms, and it can cross a room or be outside of all rooms. An open edge says that a side of a room has no wall.
+-- not when that line passes above or below it. A wall of a room is not a building element: it is a side of the room's
+-- outline, and its loss is in `room_corner`. A built wall stands somewhere else, such as in the middle of a room or outside
+-- of all rooms. An open edge says that a part of a room's side has no wall.
 --
--- No column references the built wall that contains a door, because the two ends of the door already say it. A door, a
--- window or a doorway on the line of a built wall is a gap in that wall. The solver uses the loss of the opening there, and
+-- No column references the wall that contains a door, because the two ends of the door already say it. A door, a window, a
+-- doorway or an open edge on the line of a wall is a gap in that wall. The solver uses the loss of the opening there, and
 -- the loss of the wall when nobody gave the opening one. When two elements of one type are at the same place, it uses only
 -- the one with the lower `id`.
 --
@@ -4506,11 +4458,14 @@ CREATE TABLE viewer_appearance_layer (
     --   'weather': rain and snow around the house while it rains or snows. 'open_warnings': a ring round a room where a
     --     window or a door is open too long, or while it rains. 'air_colors': the color of the temperature, the humidity or
     --     the carbon dioxide in each room. 'signal_strength': the signal strength from the calibration.
-    --   'signal_difference': where the signal strengths do not fit the calibration.
+    --   'signal_difference': where the signal strengths do not fit the calibration. 'wifi_signal_strength': how strongly the
+    --     devices hear the Wi-Fi.
+    -- What waits for an answer:
+    --   'suggestions': what a file or an AI proposes for the house, such as the furniture of a room scan.
     layer                TEXT NOT NULL CONSTRAINT viewer_appearance_layer_layer_words CHECK (layer IN ('floorplans', 'furniture', 'built_walls', 'outdoor_rooms',
                              'people', 'devices', 'away_devices', 'trails', 'scanners', 'unplaced_lights',
                              'marker_codes', 'shades', 'music', 'thermostats', 'power', 'glow', 'brightness_lines', 'weather', 'open_warnings', 'air_colors',
-                             'signal_strength', 'signal_difference')),
+                             'signal_strength', 'signal_difference', 'wifi_signal_strength', 'suggestions')),
     created_ms           INTEGER NOT NULL,
     created_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms           INTEGER NOT NULL,

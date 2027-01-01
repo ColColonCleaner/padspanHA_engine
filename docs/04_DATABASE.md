@@ -181,8 +181,9 @@ These rules hold for the places in the house:
 | The history of each change by a person or an AI, for each undo ([4.5.2](#4.5.2%20The%20history%20of%20the%20configuration)) | `configuration_act`, `configuration_change`, `configuration_change_value` |
 | Floors, rooms and the corners of their outlines | `floor`, `room`, `room_corner` |
 | Floorplans | `floorplan`, `floorplan_image`, `floorplan_known_length` |
-| The content of a room scan or a drawing file | `floorplan_file`, `floorplan_file_omitted_part`, `floorplan_file_room`, `floorplan_file_room_corner`, `floorplan_file_wall_end`, `floorplan_file_piece` |
-| What an AI read, asked and proposed | `floorplan_ai_session`, `floorplan_ai_read`, `floorplan_ai_question` with `floorplan_ai_question_point`, and `floorplan_ai_suggestion` with `floorplan_ai_suggestion_point`. Two more tables hold what only a proposed placement or proposed stairs have: `floorplan_ai_suggestion_placement`, `floorplan_ai_suggestion_stairs` |
+| The file of a room scan or of a drawing: the ends of its walls, and what the import omitted | `floorplan_file`, `floorplan_file_wall_end`, `floorplan_file_omitted_part` |
+| What an AI read and asked | `floorplan_ai_session`, `floorplan_ai_read`, and `floorplan_ai_question` with `floorplan_ai_question_point` |
+| What a file or an AI proposes for the house | `floorplan_suggestion` with `floorplan_suggestion_point`. `floorplan_suggestion_placement` holds what only a proposed placement has |
 | Built walls, doors, windows, doorways and open edges | `building_element`, `building_element_point`. `building_element_entity` holds the contact sensor, the opener and the lock of a door or a window. `building_element_door` holds what only a door has |
 | Subzones | `subzone`, `subzone_corner` |
 | Scanners | `scanner` |
@@ -196,12 +197,13 @@ These rules hold for the places in the house:
 - **An object can represent an entity, a device or a scanner.** It then shows the state of that thing, and the thing is where its object is. So no other table has a place for them. An entity can have several objects, such as three lamps on one switch.
 - **An object can be attached to another one,** such as a strip under a shelf. When a person moves the shelf, the strip moves with it.
 - **The entities of doors and windows are rows,** one for each job: the state, the opener and the lock. When a door becomes a window, its entities stay.
-- **A room in a file is only an outline.** `floorplan_file_room` holds the outline's name in the file and the room of the house that it represents. When a person corrects a floorplan, the engine compares the two.
+- **A room in a file is only a suggestion.** Its row holds its name in the file and the room of the house that it represents. When a person corrects a floorplan, the engine compares the two outlines.
 - **`floorplan_image` holds the width and the height of the image in pixels,** even when the image file is missing. The floorplan holds the size of the area that the image shows, in meters.
 - **When a person can edit the points of an outline or a line, each point is a row with its own `id`.** So an update of one point changes no other row, and the history says which point changed. The points from a file or from an AI have no `id`, because nobody edits them.
 - **No column holds the room of a lamp, a beacon, a scanner, a calibration point or a subzone.** The engine computes the room from the place, so it is still right when somebody changes an outline. When a scanner has no place, the engine uses the area of its device in Home Assistant.
 - **A room that a person stated has its own column.** Examples are the room in which a person walks for the calibration, the room that a vacuum's segment represents, and the room where the keys belong. NULL means that nobody stated it.
-- **A suggestion from an AI has no effect until a person accepts it.** Its row holds the person's answer. When a person called a suggestion wrong, the engine keeps that row after the session ends, so that no later session proposes the same thing again.
+- **A suggestion has no effect until a person accepts it.** It is a room, a piece of furniture, stairs or another thing that a file or an AI proposes, and its row holds the person's answer. So a screen has one list and one form for all of them. When a person called a suggestion of an AI wrong, the engine keeps that row after the session ends, so that no later session proposes the same thing again.
+- **A wall of a room is a side of its outline, with its color and its loss.** So a wall follows each change of the outline, and the viewer and the solver read the same wall. A built wall is a separate thing, for a wall that is not a side of a room.
 - **A view says from where the viewer shows the house, and an appearance says what it draws and how.** So they are two tables of the same form. In each table, the one row with no name belongs to the house, and every other row is one that a person saved under a name.
 - **Each screen starts with the view and the appearance of the house.** A browser can remember a saved view as its home view, a saved appearance for its screen, and another one for the time after sunset.
 - **Each layer that an appearance shows is a row of `viewer_appearance_layer`,** such as the furniture, the people, the shades or the signal strength. No layer belongs to only one position of the camera. A new layer needs a new word and no new column.
@@ -398,7 +400,7 @@ What a merge of two rooms does to each table that references a room:
 
 | What happens | The tables |
 |---|---|
-| The row gets the kept room | `floorplan_file_room`, `floorplan_ai_suggestion`, `device`, `device_notification_rule_room`, `entity_media_player`, `light_room_rule`, `calibration_point`, `guest_stay_off_limits_room`, `viewer_director_subject_room`, `vacuum_segment`, `vacuum_preset_room` |
+| The row gets the kept room | `floorplan_suggestion`, `device`, `device_notification_rule_room`, `entity_media_player`, `light_room_rule`, `calibration_point`, `guest_stay_off_limits_room`, `viewer_director_subject_room`, `vacuum_segment`, `vacuum_preset_room` |
 | The row keeps the retired room | `room_corner`, `accuracy_test_point`, `accuracy_calibration_score`, `history_device_location`, `history_room_span`, `capture_device_location`, `capture_statement`, `accuracy_finding_answer`, `guest_stay_room`, `guest_stay_earlier_total_room`, `vacuum_tag_alarm`, `vacuum_error_stop` |
 | The engine deletes the row and computes it again | `vacuum_room_offset` |
 

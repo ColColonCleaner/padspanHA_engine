@@ -236,7 +236,7 @@ A new learned model replaces the old one only when its score is better at the pl
 
 ### 3.5.3 Building elements
 
-A building element, such as a built wall or a door, has a loss in dB. The usual published values for walls are too high here, because the signal also goes around the wall through doors. So the defaults are lower. Metal lath under old plaster is the opposite case, because it blocks the signal like a metal sheet.
+A wall of a room and a building element, such as a built wall or a door, can have a loss in dB. A wall with no loss counts for nothing in the solver. Where two rooms share a wall, the solver counts it once, with the higher loss of the two sides. The usual published values for walls are too high here, because the signal also goes around the wall through doors. So the defaults are lower. Metal lath under old plaster is the opposite case, because it blocks the signal like a metal sheet.
 
 A door, a window or a doorway is a gap in its wall. Where a signal goes through the gap, the engine uses the loss of the opening and not the one of the wall. When nobody gave the opening a loss, such as for a door that a person drew only for the picture, the loss of the wall counts.
 

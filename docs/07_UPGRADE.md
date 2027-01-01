@@ -98,6 +98,8 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - The upgrade stores a mirrored floorplan as a rotation and a shear that give the same result. The reason is that each length in the schema is above 0.
 - **The upgrade omits the link between two floorplans.** It also omits the empty margins that the pre-engine version added to an image so that things from another floorplan had space on it. Each floorplan now has its own placement in the house, so a thing can be outside of an image.
 - A correction of a floorplan becomes an act in the history, so a person can undo it. The scan itself holds which room of the house a scanned room represents.
+- **Built walls that run along all sides of a room** become the loss of the walls of that room, as **Enclose** made them in the pre-engine version. They then follow the room when a person changes its outline. Every other built wall stays as it is.
+- **The rooms and the furniture from a room scan or a drawing file** become suggestions. A piece that a person kept is an object already, and its suggestion says so.
 - **The upgrade keeps the sessions of an AI** with their reads, even an open session, because a read costs a person money. A person can still undo the newest one of each kind. The upgrade also keeps a suggestion that a person called wrong, so that no session proposes it again.
 - The upgrade omits the text that a person could give a floorplan or a calibration point, because no screen shows it.
 

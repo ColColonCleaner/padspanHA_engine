@@ -96,8 +96,8 @@ CURVE = "UPDATE light_day_curve SET "
 GROUP_MEMBER = "INSERT INTO light_group_member (light_group_id, entity_id, member_role"
 SESSION = "INSERT INTO floorplan_ai_session (session_type, start_ms"
 READ = "INSERT INTO floorplan_ai_read (floorplan_ai_session_id, read_number, floorplan_id, start_ms"
-PROPOSAL = "INSERT INTO floorplan_ai_suggestion (seen_sha256, floorplan_id, suggestion_number, found_in_read_count, x_fraction, y_fraction, suggestion_type"
-SEEN = f") VALUES ('{DIGEST}', 1, 1, 1, 0.5, 0.5, "
+PROPOSAL = "INSERT INTO floorplan_suggestion (source_type, seen_sha256, floorplan_id, suggestion_number, found_in_read_count, x_fraction, y_fraction, suggestion_type"
+SEEN = f") VALUES ('ai', '{DIGEST}', 1, 1, 1, 0.5, 0.5, "
 WHOLE = PROPOSAL.replace(", x_fraction, y_fraction", "")       # a suggestion with no marker
 QUESTION = "INSERT INTO floorplan_ai_question (floorplan_ai_session_id, question_number, floorplan_id, question_type"
 KEY = "INSERT INTO identifier_identity_resolving_key (identity_resolving_key, device_id, phone_name, "
@@ -158,19 +158,15 @@ CASES = [
     *[(f"floorplan_image_{side}_pixels_limit", f"UPDATE floorplan_image SET {side}_pixels = 0 WHERE id = 1") for side in ("width", "height")],
     ("floorplan_file_floorplan_type_words", "INSERT INTO floorplan_file (floorplan_id, floorplan_type) VALUES (1, 'scale_drawing')"),
     ("floorplan_file_quarter_turn_needs_scan", "UPDATE floorplan_file SET floorplan_type = 'drawing_file', quarter_turn_uncertain = 1"),
-    ("floorplan_file_piece_floorplan_type_words", "INSERT INTO floorplan_file_piece (floorplan_id, floorplan_type, file_piece_number, x_fraction, y_fraction, form_type, width_m, depth_m) VALUES (2, 'drawing_file', 1, 0.5, 0.5, 'sofa', 2, 1)"),
-    ("floorplan_ai_suggestion_point_suggestion_type_words", "INSERT INTO floorplan_ai_suggestion_point (floorplan_ai_suggestion_id, suggestion_type, line_position, x_fraction, y_fraction) VALUES (1, 'light', 0, 0, 0)"),
+    ("floorplan_suggestion_point_suggestion_type_words", "INSERT INTO floorplan_suggestion_point (floorplan_suggestion_id, suggestion_type, line_position, x_fraction, y_fraction) VALUES (1, 'light', 0, 0, 0)"),
     ("floorplan_known_length_has_two_points", REAL, MEASURE + "(1, 1, 0.5, 0.5, 0.5, 0.5, 1)"),
     ("floorplan_known_length_length_m_limit", REAL, MEASURE + "(1, 1, 0.5, 0.5, 0.6, 0.5, 0)"),
     ("floorplan_known_length_needs_measured_place", REAL, MEASURE + "(1, 1, 0.5, 0.5, 0.6, 0.5, 1)", "UPDATE floorplan_known_length SET placement_is_provisional = 1"),
     *[("building_element_material_form", f"UPDATE building_element SET material = '{v}' WHERE id = 1") for v in ("", "Metal", "my brick wall", "_x")],
-    ("floorplan_file_room_wall_height_m_limit", "INSERT INTO floorplan_file_room (floorplan_id, file_room_number, wall_height_m) VALUES (2, 1, 0)"),
     ("upgrade_device_key_key_type_words", "INSERT INTO upgrade_device_key (key_type, pre_engine_key, device_id) VALUES ('unique_id', 'x', 1)"),
     ("upgrade_device_key_pre_engine_key_limit", "INSERT INTO upgrade_device_key (key_type, pre_engine_key, device_id) VALUES ('event', '', 1)"),
     ("upgrade_unique_id_pre_engine_unique_id_limit", "INSERT INTO upgrade_unique_id (pre_engine_unique_id, table_name, table_row_id) VALUES ('', 'device', 1)"),
     ("upgrade_unique_id_table_name_form", "INSERT INTO upgrade_unique_id (pre_engine_unique_id, table_name, table_row_id) VALUES ('x', 'Device', 1)"),
-    ("floorplan_file_room_file_room_name_limit", "INSERT INTO floorplan_file_room (floorplan_id, file_room_number, file_room_name) VALUES (2, 1, '')"),
-    *[("floorplan_file_room_file_room_number_limit", f"INSERT INTO floorplan_file_room (floorplan_id, file_room_number) VALUES (2, {v})") for v in (0, 61)],
     # The sessions of the AI.
     ("floorplan_ai_session_session_type_words", SESSION + ") VALUES ('furniture', 5)"),
     ("floorplan_ai_session_end_has_reason", SESSION + ", end_ms) VALUES ('scale', 5, 6)"),
@@ -181,31 +177,38 @@ CASES = [
     ("floorplan_ai_read_end_has_answer_or_failure", READ + ", end_ms) VALUES (1, 1, 1, 5, 6)"),
     ("floorplan_ai_read_end_has_answer_or_failure", READ + ", ai_answer) VALUES (1, 1, 1, 5, '{}')"),
     ("floorplan_ai_read_end_has_answer_or_failure", READ + ", failure_code) VALUES (1, 1, 1, 5, 'timeout')"),
-    ("floorplan_ai_suggestion_marker_fits_type", WHOLE + f", floorplan_ai_session_id) VALUES ('{DIGEST}', 1, 1, 1, 'door', 1)"),
-    ("floorplan_ai_suggestion_marker_fits_type", PROPOSAL + ", floorplan_ai_session_id" + SEEN + "'placement', 1)"),
-    ("floorplan_ai_suggestion_found_in_read_count_limit", WHOLE + f", floorplan_ai_session_id) VALUES ('{DIGEST}', 1, 1, 0, 'placement', 1)"),
-    ("floorplan_ai_suggestion_no_room_needs_room", PROPOSAL + ", floorplan_ai_session_id, answer" + SEEN + "'door', 1, 'no_room')"),
-    ("floorplan_ai_suggestion_reference_fits_type", PROPOSAL + ", floorplan_ai_session_id, building_element_id" + SEEN + "'room', 1, 1)"),
-    ("floorplan_ai_suggestion_wrong_reason_words", PROPOSAL + ", floorplan_ai_session_id, answer, wrong_reason" + SEEN + "'door', 1, 'wrong', 'ugly')"),
-    ("floorplan_ai_suggestion_reason_needs_wrong", PROPOSAL + ", floorplan_ai_session_id, answer, wrong_reason" + SEEN + "'door', 1, 'right', 'wrong_place')"),
-    ("floorplan_ai_suggestion_reference_fits_type", PROPOSAL + ", floorplan_ai_session_id, stairs_suggestion_id" + SEEN + "'door', 1, 1)"),
-    ("floorplan_ai_suggestion_suggestion_type_words", PROPOSAL + ", floorplan_ai_session_id" + SEEN + "'sofa', 1)"),
-    ("floorplan_ai_suggestion_answer_words", PROPOSAL + ", floorplan_ai_session_id, answer" + SEEN + "'door', 1, 'maybe')"),
-    ("floorplan_ai_suggestion_place_complete", WHOLE + f", floorplan_ai_session_id, x_fraction) VALUES ('{DIGEST}', 1, 1, 1, 'door', 1, 0.5)"),
-    ("floorplan_ai_suggestion_without_session_is_wrong", PROPOSAL + "" + SEEN + "'door')"),
-    ("floorplan_ai_suggestion_without_session_is_wrong", PROPOSAL + ", answer" + SEEN + "'door', 'right')"),
-    ("floorplan_ai_suggestion_reference_fits_type", WHOLE + f", floorplan_ai_session_id) VALUES ('{DIGEST}', 1, 1, 1, 'floor', 1)"),
-    *[("floorplan_ai_suggestion_reference_fits_type", PROPOSAL + f", floorplan_ai_session_id, {link}" + SEEN + "'door', 1, 1)") for link in (
+    ("floorplan_suggestion_marker_fits_type", WHOLE + f", floorplan_ai_session_id) VALUES ('ai', '{DIGEST}', 1, 1, 1, 'door', 1)"),
+    ("floorplan_suggestion_marker_fits_type", PROPOSAL + ", floorplan_ai_session_id" + SEEN + "'placement', 1)"),
+    ("floorplan_suggestion_found_in_read_count_limit", WHOLE + f", floorplan_ai_session_id) VALUES ('ai', '{DIGEST}', 1, 1, 0, 'placement', 1)"),
+    ("floorplan_suggestion_no_room_needs_room", PROPOSAL + ", floorplan_ai_session_id, answer" + SEEN + "'door', 1, 'no_room')"),
+    ("floorplan_suggestion_reference_fits_type", PROPOSAL + ", floorplan_ai_session_id, building_element_id" + SEEN + "'room', 1, 1)"),
+    ("floorplan_suggestion_wrong_reason_words", PROPOSAL + ", floorplan_ai_session_id, answer, wrong_reason" + SEEN + "'door', 1, 'wrong', 'ugly')"),
+    ("floorplan_suggestion_reason_needs_wrong", PROPOSAL + ", floorplan_ai_session_id, answer, wrong_reason" + SEEN + "'door', 1, 'right', 'wrong_place')"),
+    ("floorplan_suggestion_reference_fits_type", PROPOSAL + ", floorplan_ai_session_id, stairs_suggestion_id" + SEEN + "'door', 1, 1)"),
+    ("floorplan_suggestion_suggestion_type_words", PROPOSAL + ", floorplan_ai_session_id" + SEEN + "'sofa', 1)"),
+    ("floorplan_suggestion_answer_words", PROPOSAL + ", floorplan_ai_session_id, answer" + SEEN + "'door', 1, 'maybe')"),
+    ("floorplan_suggestion_place_complete", WHOLE + f", floorplan_ai_session_id, x_fraction) VALUES ('ai', '{DIGEST}', 1, 1, 1, 'door', 1, 0.5)"),
+    ("floorplan_suggestion_without_session_is_wrong", PROPOSAL + "" + SEEN + "'door')"),
+    ("floorplan_suggestion_without_session_is_wrong", PROPOSAL + ", answer" + SEEN + "'door', 'right')"),
+    ("floorplan_suggestion_reference_fits_type", WHOLE + f", floorplan_ai_session_id) VALUES ('ai', '{DIGEST}', 1, 1, 1, 'floor', 1)"),
+    *[("floorplan_suggestion_reference_fits_type", PROPOSAL + f", floorplan_ai_session_id, {link}" + SEEN + "'door', 1, 1)") for link in (
         "floor_id", "room_id", "house_object_id")],
-    *[("floorplan_ai_suggestion_proposal_fits_type", PROPOSAL + f", floorplan_ai_session_id{column}" + SEEN + f"'{kind}', 1{value})") for kind, column, value in (
-        ("known_length", "", ""), ("light", "", ""), ("door", ", length_m", ", 2"), ("window", ", door_type", ", 'hinged'"), ("door", ", printed_room_name", ", 'Hall'"),
-        ("door", ", railing_sides", ", 'both'"), ("door", ", light_form_type", ", 'pendant'"))],
-    ("floorplan_ai_suggestion_placement_suggestion_type_words", "INSERT INTO floorplan_ai_suggestion_placement (floorplan_ai_suggestion_id, suggestion_type, placed_origin_x_m,"
+    *[("floorplan_suggestion_proposal_fits_type", PROPOSAL + f", floorplan_ai_session_id{column}" + SEEN + f"'{kind}', 1{value})") for kind, column, value in (
+        ("known_length", "", ""), ("light", "", ""), ("door", ", length_m", ", 2"), ("window", ", door_type", ", 'hinged'"), ("door", ", source_name", ", 'Hall'"),
+        ("door", ", railing_sides", ", 'both'"), ("door", ", form_type", ", 'pendant'"))],
+    ("floorplan_suggestion_placement_suggestion_type_words", "INSERT INTO floorplan_suggestion_placement (floorplan_suggestion_id, suggestion_type, placed_origin_x_m,"
      " placed_origin_y_m, placed_width_m, placed_depth_m, placed_rotation_degrees, placed_shear_degrees) VALUES (1, 'stairs', 0, 0, 1, 1, 0, 0)"),
-    *[(f"floorplan_ai_suggestion_stairs_{name}", "INSERT INTO floorplan_ai_suggestion_stairs (floorplan_ai_suggestion_id, suggestion_type, width_m, depth_m, rotation_degrees,"
-       f" stairs_shape, direction) VALUES (1, {values})") for name, values in (
-        ("suggestion_type_words", "'light', 1, 3, 0, 'straight', 'up'"), ("width_m_limit", "'stairs', 0, 3, 0, 'straight', 'up'"),
-        ("direction_words", "'stairs', 1, 3, 0, 'straight', 'left'"))],
+    *[(f"floorplan_suggestion_{name}", PROPOSAL + ", floorplan_ai_session_id, width_m, depth_m, rotation_degrees, stairs_shape, stairs_direction" + SEEN + f"'stairs', 1, {values})")
+      for name, values in (("width_m_limit", "0, 3, 0, 'straight', 'up'"), ("depth_m_limit", "1, 0, 0, 'straight', 'up'"), ("stairs_direction_words", "1, 3, 0, 'straight', 'left'"),
+                           ("size_fits_type", "1, 3, NULL, 'straight', 'up'"), ("proposal_fits_type", "1, 3, 0, NULL, 'up'"))],
+    *[(f"floorplan_suggestion_{name}", "INSERT INTO floorplan_suggestion (source_type, floorplan_id, suggestion_number, x_fraction, y_fraction, suggestion_type" + facts) for name, facts in (
+        ("type_fits_source", ") VALUES ('file', 2, 1, 0.5, 0.5, 'door')"), ("facts_fit_source", ", floorplan_ai_session_id) VALUES ('file', 2, 1, 0.5, 0.5, 'room', 1)"),
+        ("facts_fit_source", ", found_in_read_count) VALUES ('file', 2, 1, 0.5, 0.5, 'room', 1)"), ("size_fits_type", ", form_type) VALUES ('file', 2, 1, 0.5, 0.5, 'furniture', 'sofa')"),
+        ("height_m_limit", ", height_m) VALUES ('file', 2, 1, 0.5, 0.5, 'room', 0)"), ("source_name_limit", ", source_name) VALUES ('file', 2, 1, 0.5, 0.5, 'room', '')"),
+        ("source_type_words", ") VALUES ('vacuum', 2, 1, 0.5, 0.5, 'room')"))],
+    ("floorplan_suggestion_type_fits_source", PROPOSAL + ", floorplan_ai_session_id, form_type, width_m, depth_m, rotation_degrees" + SEEN + "'furniture', 1, 'sofa', 2, 1, 0)"),
+    *[("room_wall_attenuation_db_limit", f"UPDATE room SET wall_attenuation_db = {v}") for v in (-1, 31)],
+    ("room_corner_wall_attenuation_db_limit", "INSERT INTO room_corner (room_id, outline_position, x_m, y_m, wall_attenuation_db) VALUES (1, 0, 0, 0, 31)"),
     ("floorplan_ai_question_session_type_words", QUESTION + ", other_floorplan_id, session_type) VALUES (1, 1, 1, 'same_corners', 2, 'rooms')"),
     ("floorplan_ai_question_facts_fit_type", QUESTION + ") VALUES (1, 1, 1, 'printed_length')"),
     ("floorplan_ai_question_facts_fit_type", QUESTION + ") VALUES (1, 1, 1, 'same_corners')"),

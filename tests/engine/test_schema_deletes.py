@@ -23,17 +23,13 @@ DELETED = {
     "floor": "accuracy_finding_answer.floor_id",
     "floorplan": (
         "floorplan_ai_question.floorplan_id floorplan_ai_question.other_floorplan_id floorplan_ai_read.floorplan_id "
-        "floorplan_ai_suggestion.floorplan_id floorplan_file.floorplan_id+floorplan_type "
-        "floorplan_known_length.floorplan_id+placement_is_provisional"
+        "floorplan_file.floorplan_id+floorplan_type floorplan_known_length.floorplan_id+placement_is_provisional "
+        "floorplan_suggestion.floorplan_id"
     ),
-    "floorplan_file": "floorplan_file_omitted_part.floorplan_id floorplan_file_piece.floorplan_id+floorplan_type floorplan_file_room.floorplan_id floorplan_file_wall_end.floorplan_id",
-    "floorplan_file_room": "floorplan_file_room_corner.floorplan_id+file_room_number",
+    "floorplan_file": "floorplan_file_omitted_part.floorplan_id floorplan_file_wall_end.floorplan_id",
     "floorplan_ai_session": "floorplan_ai_question.floorplan_ai_session_id+session_type floorplan_ai_read.floorplan_ai_session_id",
     "floorplan_ai_question": "floorplan_ai_question_point.floorplan_ai_session_id+question_number",
-    "floorplan_ai_suggestion": (
-        "floorplan_ai_suggestion_placement.floorplan_ai_suggestion_id+suggestion_type floorplan_ai_suggestion_point.floorplan_ai_suggestion_id+suggestion_type "
-        "floorplan_ai_suggestion_stairs.floorplan_ai_suggestion_id+suggestion_type"
-    ),
+    "floorplan_suggestion": "floorplan_suggestion_placement.floorplan_suggestion_id+suggestion_type floorplan_suggestion_point.floorplan_suggestion_id+suggestion_type",
     "building_element": (
         "accuracy_finding_answer.building_element_id building_element_door.building_element_id+building_element_type building_element_entity.building_element_id+building_element_type "
         "building_element_point.building_element_id+building_element_type"
@@ -87,12 +83,12 @@ CLEARED = {
     "configuration_act": "configuration_act.first_act_id configuration_act.undoes_act_id floorplan_ai_session.first_act_id",
     "room": "vacuum_error_stop.room_id vacuum_tag_alarm.room_id",
     "floorplan": "vacuum_map.floorplan_id+floorplan_type",
-    "floorplan_ai_session": "floorplan_ai_suggestion.floorplan_ai_session_id",
-    "floorplan_ai_suggestion": "floorplan_ai_suggestion.stairs_suggestion_id",
+    "floorplan_ai_session": "floorplan_suggestion.floorplan_ai_session_id",
+    "floorplan_suggestion": "floorplan_suggestion.stairs_suggestion_id",
     "device": "calibration_sender.device_id capture_device.device_id guest_stay.device_id scanner.device_id",
-    "building_element": "floorplan_ai_suggestion.building_element_id",
+    "building_element": "floorplan_suggestion.building_element_id",
     "person": "device.person_id",
-    "house_object": "floorplan_ai_suggestion.house_object_id house_object.attached_to subzone.house_object_id",
+    "house_object": "floorplan_suggestion.house_object_id house_object.attached_to subzone.house_object_id",
     "vacuum_preset": "vacuum_outing.vacuum_preset_id",
     "viewer_view": "viewer_appearance.viewer_view_id",
 }

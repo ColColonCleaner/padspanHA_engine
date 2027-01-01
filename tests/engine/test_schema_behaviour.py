@@ -79,7 +79,7 @@ def test_no_row_holds_a_floorplan_beside_its_place(db) -> None:
     # A place says which floorplans it is on. So a person can drag each thing to another floorplan and to another floor.
     keepers = {table for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
                for key in db.execute(f"PRAGMA foreign_key_list({table})") if key[2] == "floorplan"}
-    assert keepers == {"floorplan_ai_question", "floorplan_ai_read", "floorplan_ai_suggestion", "floorplan_file", "floorplan_known_length", "vacuum_map"}
+    assert keepers == {"floorplan_ai_question", "floorplan_ai_read", "floorplan_suggestion", "floorplan_file", "floorplan_known_length", "vacuum_map"}
     db.execute("UPDATE house_object SET placed_floor_id = 2, placed_x_m = 7, placed_y_m = 7, placed_z_m = 3.3 WHERE device_id = 1")
     assert row(db, "SELECT placed_floor_id, placed_x_m FROM house_object WHERE device_id = 1") == (2, 7.0)
 
@@ -131,7 +131,7 @@ def test_a_floorplan_with_a_provisional_place_takes_no_measured_fact(db) -> None
 
 # An outline and a line are flat, and the thing that they belong to has a bottom and a top. A floorplan lies on its floor. A
 # vacuum measures at one height, so a room offset has no z. An AI proposes a new placement of a floorplan.
-FLAT = {"room_corner", "subzone_corner", "building_element_point", "floorplan", "floorplan_ai_suggestion_placement", "vacuum_room_offset"}
+FLAT = {"room_corner", "subzone_corner", "building_element_point", "floorplan", "floorplan_suggestion_placement", "vacuum_room_offset"}
 
 
 def test_each_place_in_the_house_has_three_numbers(db) -> None:
@@ -197,20 +197,19 @@ def proposed(measured):
         INSERT INTO configuration_act (id, act_type, author_id, acted_ms) VALUES (1, 'floorplan_ai_accept', 1, 8);
         INSERT INTO floorplan_ai_session (id, session_type, first_act_id, start_ms) VALUES (1, 'stairs_and_lights', 1, 1);
         INSERT INTO floorplan_ai_read (floorplan_ai_session_id, read_number, floorplan_id, start_ms) VALUES (1, 1, 1, 1), (1, 2, 2, 1);
-        INSERT INTO floorplan_ai_suggestion (id, floorplan_ai_session_id, floorplan_id, suggestion_number, suggestion_type, found_in_read_count, x_fraction, y_fraction, seen_sha256, house_object_id, answer,
-                light_form_type)
-            VALUES (1, 1, 1, 1, 'stairs', 1, 0.5, 0.5, printf('%064d', 0), 1, 'new', NULL),
-                (2, 1, 2, 2, 'light', 1, 0.2, 0.2, printf('%064d', 0), NULL, 'wrong', 'pendant');
-        INSERT INTO floorplan_ai_suggestion_stairs (floorplan_ai_suggestion_id, width_m, depth_m, rotation_degrees, stairs_shape) VALUES (1, 1, 3, 0, 'straight');""")
+        INSERT INTO floorplan_suggestion (id, source_type, floorplan_ai_session_id, floorplan_id, suggestion_number, suggestion_type, found_in_read_count, x_fraction, y_fraction, seen_sha256,
+                house_object_id, answer, form_type, width_m, depth_m, rotation_degrees, stairs_shape)
+            VALUES (1, 'ai', 1, 1, 1, 'stairs', 1, 0.5, 0.5, printf('%064d', 0), 1, 'new', NULL, 1, 3, 0, 'straight'),
+                (2, 'ai', 1, 2, 2, 'light', 1, 0.2, 0.2, printf('%064d', 0), NULL, 'wrong', 'pendant', NULL, NULL, NULL, NULL);""")
     return measured
 
 
 def test_the_delete_of_a_session_keeps_what_a_person_called_wrong(proposed) -> None:
     # A suggestion with another answer refuses the delete of its session.
-    assert refused(proposed, "DELETE FROM floorplan_ai_session") == "CHECK constraint failed: floorplan_ai_suggestion_without_session_is_wrong"
-    proposed.execute("DELETE FROM floorplan_ai_suggestion WHERE answer IS NOT 'wrong'")
+    assert refused(proposed, "DELETE FROM floorplan_ai_session") == "CHECK constraint failed: floorplan_suggestion_without_session_is_wrong"
+    proposed.execute("DELETE FROM floorplan_suggestion WHERE answer IS NOT 'wrong'")
     proposed.execute("DELETE FROM floorplan_ai_session")
-    assert proposed.execute("SELECT id, floorplan_ai_session_id FROM floorplan_ai_suggestion").fetchall() == [(2, None)]
+    assert proposed.execute("SELECT id, floorplan_ai_session_id FROM floorplan_suggestion").fetchall() == [(2, None)]
     assert row(proposed, "SELECT (SELECT count(*) FROM floorplan_ai_read), (SELECT count(*) FROM configuration_act)") == (0, 1)
 
 
@@ -222,27 +221,26 @@ def test_the_delete_of_an_old_act_keeps_its_session(proposed) -> None:
 def test_the_delete_of_a_floorplan_deletes_what_the_ai_read_and_proposed_on_it(proposed) -> None:
     proposed.execute(DELETE_FLOORPLAN)
     assert proposed.execute("SELECT read_number FROM floorplan_ai_read").fetchall() == [(2,)]
-    assert proposed.execute("SELECT id FROM floorplan_ai_suggestion").fetchall() == [(2,)]
-    assert row(proposed, "SELECT count(*) FROM floorplan_ai_suggestion_stairs") == (0,)
+    assert proposed.execute("SELECT id FROM floorplan_suggestion").fetchall() == [(2,)]
 
 
 def test_a_suggestion_has_the_facts_of_its_own_type_alone(proposed) -> None:
-    placement = ("INSERT INTO floorplan_ai_suggestion_placement (floorplan_ai_suggestion_id, placed_origin_x_m, placed_origin_y_m, placed_width_m, placed_depth_m,"
+    placement = ("INSERT INTO floorplan_suggestion_placement (floorplan_suggestion_id, placed_origin_x_m, placed_origin_y_m, placed_width_m, placed_depth_m,"
                  " placed_rotation_degrees, placed_shear_degrees) VALUES (1, 0, 0, 10, 8, 90, 0)")
     assert refused(proposed, placement) == "FOREIGN KEY constraint failed"
-    point = "INSERT INTO floorplan_ai_suggestion_point (floorplan_ai_suggestion_id, suggestion_type, line_position, x_fraction, y_fraction) VALUES (1, 'door', 0, 0.5, 0.5)"
+    point = "INSERT INTO floorplan_suggestion_point (floorplan_suggestion_id, suggestion_type, line_position, x_fraction, y_fraction) VALUES (1, 'door', 0, 0.5, 0.5)"
     assert refused(proposed, point) == "FOREIGN KEY constraint failed"
-    assert refused(proposed, "UPDATE floorplan_ai_suggestion SET suggestion_type = 'railing' WHERE id = 1") == "FOREIGN KEY constraint failed"
+    assert refused(proposed, "UPDATE floorplan_suggestion SET suggestion_type = 'railing' WHERE id = 1").startswith("CHECK constraint failed: floorplan_suggestion_")
 
 
 def test_a_wrong_railing_outlives_the_suggested_stairs_that_it_stands_beside(proposed) -> None:
     proposed.executescript("""
-        INSERT INTO floorplan_ai_suggestion (id, floorplan_ai_session_id, floorplan_id, suggestion_number, suggestion_type, found_in_read_count, x_fraction, y_fraction, seen_sha256,
+        INSERT INTO floorplan_suggestion (id, source_type, floorplan_ai_session_id, floorplan_id, suggestion_number, suggestion_type, found_in_read_count, x_fraction, y_fraction, seen_sha256,
                 stairs_suggestion_id, answer, wrong_reason)
-            VALUES (3, 1, 1, 3, 'railing', 1, 0.5, 0.5, printf('%064d', 0), 1, 'wrong', 'nothing_there');
-        DELETE FROM floorplan_ai_suggestion WHERE answer IS NOT 'wrong';
+            VALUES (3, 'ai', 1, 1, 3, 'railing', 1, 0.5, 0.5, printf('%064d', 0), 1, 'wrong', 'nothing_there');
+        DELETE FROM floorplan_suggestion WHERE answer IS NOT 'wrong';
         DELETE FROM floorplan_ai_session;""")
-    assert row(proposed, "SELECT floorplan_ai_session_id, stairs_suggestion_id, wrong_reason FROM floorplan_ai_suggestion WHERE id = 3") == (None, None, "nothing_there")
+    assert row(proposed, "SELECT floorplan_ai_session_id, stairs_suggestion_id, wrong_reason FROM floorplan_suggestion WHERE id = 3") == (None, None, "nothing_there")
 
 
 def test_a_read_that_failed_keeps_the_part_that_the_ai_gave(proposed) -> None:
@@ -260,16 +258,31 @@ def test_only_a_session_that_lines_up_floorplans_asks_a_question(proposed) -> No
 def test_a_suggestion_outlives_the_door_that_it_became(proposed) -> None:
     proposed.executescript("""
         INSERT INTO building_element (id, floor_id, building_element_type, top_z_m) VALUES (91, 1, 'door', 2.1);
-        INSERT INTO floorplan_ai_suggestion (id, floorplan_ai_session_id, floorplan_id, suggestion_number, suggestion_type, found_in_read_count, x_fraction, y_fraction, seen_sha256,
+        INSERT INTO floorplan_suggestion (id, source_type, floorplan_ai_session_id, floorplan_id, suggestion_number, suggestion_type, found_in_read_count, x_fraction, y_fraction, seen_sha256,
                 building_element_id, answer)
-            VALUES (4, 1, 1, 4, 'door', 2, 0.5, 0.5, printf('%064d', 0), 91, 'new');
+            VALUES (4, 'ai', 1, 1, 4, 'door', 2, 0.5, 0.5, printf('%064d', 0), 91, 'new');
         DELETE FROM building_element WHERE id = 91;""")
-    assert row(proposed, "SELECT building_element_id, answer FROM floorplan_ai_suggestion WHERE id = 4") == (None, "new")
+    assert row(proposed, "SELECT building_element_id, answer FROM floorplan_suggestion WHERE id = 4") == (None, "new")
+
+
+def test_the_rooms_and_the_furniture_of_a_file_are_suggestions_with_no_session(db) -> None:
+    db.executescript("""
+        INSERT INTO floorplan_suggestion (id, source_type, floorplan_id, suggestion_number, suggestion_type, x_fraction, y_fraction, source_name, height_m, form_type, width_m, depth_m, rotation_degrees)
+            VALUES (1, 'file', 2, 1, 'room', 0.5, 0.5, 'Made-up room', 2.5, NULL, NULL, NULL, NULL), (2, 'file', 2, 2, 'furniture', 0.2, 0.2, NULL, NULL, 'sofa', 2, 1, 90);
+        INSERT INTO floorplan_suggestion_point (floorplan_suggestion_id, suggestion_type, line_position, x_fraction, y_fraction) VALUES (1, 'room', 0, 0, 0), (1, 'room', 1, 1, 0), (1, 'room', 2, 1, 1);
+        UPDATE floorplan_suggestion SET room_id = 1, answer = 'change' WHERE id = 1;
+        UPDATE floorplan_suggestion SET house_object_id = 2, answer = 'new' WHERE id = 2;""")
+    again = ("INSERT INTO floorplan_suggestion (source_type, floorplan_id, suggestion_number, suggestion_type, x_fraction, y_fraction)"
+             " VALUES ('file', 2, 1, 'room', 0.1, 0.1)")
+    assert refused(db, again) == "UNIQUE constraint failed: floorplan_suggestion.floorplan_id, floorplan_suggestion.suggestion_number"
+    # A person deletes the sofa later. The suggestion keeps its answer, so the viewer does not show it again.
+    db.execute("DELETE FROM house_object WHERE id = 2")
+    assert row(db, "SELECT house_object_id, answer FROM floorplan_suggestion WHERE id = 2") == (None, "new")
 
 
 def test_a_suggestion_outlives_the_stairs_that_it_became(proposed) -> None:
     proposed.execute("DELETE FROM house_object WHERE id = 1")
-    assert row(proposed, "SELECT house_object_id, answer FROM floorplan_ai_suggestion WHERE id = 1") == (None, "new")
+    assert row(proposed, "SELECT house_object_id, answer FROM floorplan_suggestion WHERE id = 1") == (None, "new")
 
 
 # -- a device ----------------------------------------------------------------------------------------------------------
