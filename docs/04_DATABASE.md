@@ -173,7 +173,7 @@ These rules hold for the places in the house:
 
 ![1000](./images/database.png)
 
-The picture shows version 44 of the script. [The same picture as an SVG](./images/database.svg) is sharp at any size. Each box is a table, and each line of text in it is a column. An arrow goes from a foreign key to the key that it references. For a column with a fixed list of values, the box shows the values. Below its columns, a box shows the indexes and the checks of the whole table. The four columns that say who created and updated a row, and when, share one line of text, and the picture draws no arrows for them.
+The picture shows version 52 of the script. The tables in the file of a capture are not in it. [The same picture as an SVG](./images/database.svg) is sharp at any size. Each box is a table, and each line of text in it is a column. An arrow goes from a foreign key to the key that it references. For a column with a fixed list of values, the box shows the values. Below its columns, a box shows the indexes and the checks of the whole table. The four columns that say who created and updated a row, and when, share one line of text, and the picture draws no arrows for them.
 
 ### 4.4.1 The house
 
