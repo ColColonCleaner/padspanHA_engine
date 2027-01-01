@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 29. This one script creates all tables, indexes and triggers.
+-- The PadSpan engine's database, schema version 30. This one script creates all tables, indexes and triggers.
 --
 -- The parts of the script, in order:
 --    1. The authors, and the history of the configuration for each undo
@@ -382,6 +382,8 @@ CREATE TABLE author (
     name                   TEXT CONSTRAINT author_name_limit CHECK (length(name) BETWEEN 1 AND 255),
     -- Only a Home Assistant user has a name here.
     CONSTRAINT author_name_needs_user CHECK (name IS NULL OR home_assistant_user_id IS NOT NULL),
+    -- The parent key of a user's own choice.
+    UNIQUE (id, author_type),
     -- The engine and the upgrade are not users.
     CONSTRAINT author_engine_has_no_user CHECK (home_assistant_user_id IS NULL OR author_type NOT IN ('engine', 'upgrade'))
 ) STRICT;
@@ -415,25 +417,26 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --   - Before the undo of a device's delete, the engine deletes each device that nobody identified and that got an
 --     identifier of the deleted device since then. So the device gets its identifiers back.
 -- After an undo, the engine computes the results of the updated rows again, such as the calibration points of a robovac's
--- map.
+-- map. It also compares the floors, the rooms and the entities with Home Assistant again. So a name or an id that Home
+-- Assistant changed since then is right at once.
 --
 -- Each table of the database is in one of three lists:
 --
 --   needs an act: a change without an open act is an error, so the history contains every change of the configuration.
 --     floor room room_corner floorplan floorplan_known_length floorplan_file floorplan_file_omitted_part floorplan_file_room
 --     floorplan_file_room_corner floorplan_file_wall_end floorplan_file_piece building_element building_element_point
---     building_element_door building_element_entity device_notification_rule device_notification_rule_room receiver person
+--     building_element_door building_element_entity device_notification_rule device_notification_rule_room person
 --     person_figure entity entity_media_player entity_media_source entity_light_strip entity_light_strip_point
 --     entity_house_job house_scene house_scene_light house_scene_fan light_room_rule light_room_rule_entity light_day_curve
 --     light_day_curve_sun_event light_group light_group_member light_group_wake_up light_group_wake_up_weekday
 --     light_group_bedtime light_group_bedtime_weekday light_wled_group light_wled relay_build relay_build_part subzone
 --     subzone_corner presence_automation identifier_ingest_rule furniture_piece thing_form thing_form_color
---     viewer_director_subject viewer_director_subject_room viewer_director_alarm viewer_view viewer_look
+--     viewer_director_subject viewer_director_subject_room viewer_director_entity viewer_view viewer_look
 --     robovac_map_placement robovac_preset robovac_preset_room accuracy_finding_answer
 --
 --   recorded with an act: the engine also creates and updates these rows by itself, and that is not a change of the
 --   configuration. A setting that only says how far a person went in a guide also needs no act.
---     device identifier_address identifier_address_guess identifier_address_refusal identifier_ibeacon_device
+--     device receiver identifier_address identifier_address_guess identifier_address_refusal identifier_ibeacon_device
 --     identifier_eddystone identifier_entity floorplan_ai_session floorplan_ai_question floorplan_ai_question_point
 --     floorplan_ai_suggestion floorplan_ai_suggestion_point floorplan_ai_suggestion_placement floorplan_ai_suggestion_stairs
 --     calibration_sender calibration_point calibration_point_level robovac robovac_beacon_program robovac_map
@@ -445,14 +448,14 @@ CREATE UNIQUE INDEX author_identity ON author (author_type, ifnull(home_assistan
 --   deletes a phone key, no undo creates it again.
 --     author configuration_act configuration_change configuration_change_value floorplan_image floorplan_ai_read
 --     identifier_address_payload identifier_address_question identifier_ibeacon identifier_phone_key light_wled_state
---     client_locate_device calibration_radio_sender_level calibration_radio_receiver_line calibration_accuracy_before_walk
+--     client_locate_device calibration_radio_sender_level calibration_radio_receiver_line calibration_accuracy_score
 --     calibration_accuracy_test_point calibration_radio_model history_rssi_report history_device_location history_room_span
 --     history_heard_span history_heard_span_receiver capture capture_device capture_device_address capture_rssi_report
 --     capture_device_location capture_input_change capture_statement accuracy_daily_statistic accuracy_occupancy_check
 --     guest_stay guest_stay_room guest_stay_earlier_total guest_stay_earlier_total_room guest_stay_off_limits_room
 --     guest_stay_notification furniture_model_library furniture_model furniture_model_rotation furniture_model_file
---     client_tip robovac_tag_alarm robovac_error_stop robovac_map_read robovac_outing robovac_outing_track
---     robovac_outing_accuracy robovac_standstill robovac_wifi_level robovac_survey_spot robovac_room_offset_batch
+--     client_notice robovac_tag_alarm robovac_error_stop robovac_map_read robovac_outing robovac_outing_track
+--     robovac_standstill robovac_wifi_level robovac_survey_spot robovac_room_offset_batch
 --     robovac_room_offset upgrade_store_file upgrade_note upgrade_key
 
 -- One act: everything that one command from a person, an AI, Home Assistant or the engine changed. An act that changed
@@ -584,8 +587,9 @@ CREATE UNIQUE INDEX floor_home_assistant_floor ON floor (home_assistant_floor_id
 -- Three things happen to the rows that reference a retired room:
 --   - Rows that apply from now on get the kept room: the devices that belong in it, the media players, the segments of a
 --     robovac, the rooms in a preset, and the rooms that people stated at calibration points. A list of rooms, such as the
---     rooms of a notification rule, then has the kept room only once. The kept room gets the rule for the lights only when
---     it has none.
+--     rooms of a notification rule, then has the kept room only once. The kept room also gets the lights, the
+--     switches and the motion sensors of each rule for the lights. When it has such a rule, it keeps its own delay, hours
+--     and conditions. Otherwise it gets those of the retired room.
 --   - Rows about the past keep the retired room, and a screen shows the name that it had: the history, the captures, the
 --     scores, and the answers to a finding.
 --   - The engine deletes the rows that it computes again, which are the offsets that a robovac measured for the room.
@@ -1288,9 +1292,13 @@ CREATE TABLE floorplan_ai_suggestion_stairs (
 -- and not when that line passes above or below it. A building element is not a wall of a room. A person draws it separately
 -- from the rooms, and it can cross a room or be outside of all rooms. An open edge says that a side of a room has no wall.
 --
--- No column references the built wall that contains a door, because the two ends of the door already say it. When a person
--- moves a room, the engine also moves each door, window, doorway and open edge on a side of the room, even when the next
--- room shares that side.
+-- No column references the built wall that contains a door, because the two ends of the door already say it. A door, a
+-- window or a doorway on the line of a built wall is a gap in that wall. The solver uses the loss of the opening there, and
+-- the loss of the wall when nobody gave the opening one. When two elements of one type are at the same place, it uses only
+-- the one with the lower `id`.
+--
+-- When a person moves a room, the engine also moves each door, window, doorway and open edge on a side of the room, even
+-- when the next room shares that side.
 CREATE TABLE building_element (
     -- The key of the row.
     id                      INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1298,9 +1306,6 @@ CREATE TABLE building_element (
     floor_id                INTEGER NOT NULL REFERENCES floor (id) ON DELETE RESTRICT,
     -- The name that a person gave the building element. NULL: a person gave none.
     name                    TEXT CONSTRAINT building_element_name_limit CHECK (length(name) BETWEEN 1 AND 200),
-    -- The position in the list of building elements. When two building elements are on the same line, the solver uses only
-    -- the first one in the list.
-    list_position           INTEGER NOT NULL CONSTRAINT building_element_list_position_limit CHECK (list_position >= 0),
     -- How the building element was created. 'drawn': a person drew it, or accepted it from a file or a proposal. 'import':
     -- it came with an imported house, and the next import of a house replaces it.
     creation_method         TEXT NOT NULL DEFAULT 'drawn' CONSTRAINT building_element_creation_method_words CHECK (creation_method IN ('drawn', 'import')),
@@ -1312,9 +1317,10 @@ CREATE TABLE building_element (
     -- not weaken a signal while its sensor says that it is open. When a person types a text of their own, it goes into the
     -- name. NULL: the material is not known, or there is nothing, as at an open edge.
     material                TEXT CONSTRAINT building_element_material_form CHECK (length(material) BETWEEN 1 AND 24 AND material GLOB '[a-z]*' AND material NOT GLOB '*[^a-z_]*'),
-    -- How much weaker a signal is after it went through the building element. It is 0 for an open edge. A doorway has 0
-    -- until a person gives a value, and so has a door or a window that a person drew only for the picture.
-    attenuation_db          REAL NOT NULL DEFAULT 0 CONSTRAINT building_element_attenuation_db_limit CHECK (attenuation_db BETWEEN 0 AND 30),
+    -- How much weaker a signal is after it went through the building element. An open edge has 0. NULL: nobody gave this
+    -- door, window or doorway a value, such as when a person drew it only for the picture. The built wall around it then
+    -- counts, as if the opening was not there.
+    attenuation_db          REAL CONSTRAINT building_element_attenuation_db_limit CHECK (attenuation_db BETWEEN 0 AND 30),
     -- The railing on an open edge. NULL: nobody said whether it has one, or the element has another type.
     railing_type            TEXT CONSTRAINT building_element_railing_type_words CHECK (railing_type IN ('glass', 'none')),
     -- ---- the bottom and the top
@@ -1333,7 +1339,9 @@ CREATE TABLE building_element (
     updated_ms              INTEGER NOT NULL,
     updated_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     -- There is nothing at an open edge, so it has no material and does not weaken a signal.
-    CONSTRAINT building_element_open_edge_is_empty CHECK (building_element_type <> 'open_edge' OR (material IS NULL AND attenuation_db = 0)),
+    CONSTRAINT building_element_open_edge_is_empty CHECK (building_element_type <> 'open_edge' OR (material IS NULL AND attenuation_db IS 0)),
+    -- A built wall always has a loss.
+    CONSTRAINT building_element_built_wall_has_attenuation CHECK (building_element_type <> 'built_wall' OR attenuation_db IS NOT NULL),
     -- Only an open edge has a railing.
     CONSTRAINT building_element_railing_needs_open_edge CHECK (railing_type IS NULL OR building_element_type = 'open_edge'),
     -- A window has a sill. Where nobody gave its height, the engine took the usual one.
@@ -1544,9 +1552,9 @@ CREATE TABLE device (
     -- ---- where the device belongs
     -- The room in which the device belongs, from the action `padspan_ha.set_room_tag_map`, such as the hall for the keys. It
     -- is not the place of the device. The engine compares it with the room in which it hears the device, and a screen lists
-    -- each device that is not in its room. When a person gave the device a place, this column is NULL, because the place
-    -- already gives the room. When the action's data names an entity that represents no device yet, the engine creates a
-    -- device with that entity in `identifier_entity`. NULL: nobody said where the device belongs, or it has a place.
+    -- each device that is not in its room. A stationary device with a place belongs at that place, so this column is NULL
+    -- there. When the action's data names an entity that represents no device yet, the engine creates a device with that
+    -- entity in `identifier_entity`. NULL: nobody said where the device belongs, or its place says it.
     expected_room_id                           INTEGER REFERENCES room (id) ON DELETE RESTRICT,
     -- The time at which a person cleared the last room of the device. A screen then shows no last room and no last place
     -- from before that time, and the history keeps both. NULL: nobody cleared it.
@@ -1581,8 +1589,8 @@ CREATE TABLE device (
     CONSTRAINT device_provisional_needs_place CHECK (placed_z_is_provisional = 0 OR placed_floor_id IS NOT NULL),
     -- A device that belongs to a person can move, and it cannot be a guest tag.
     CONSTRAINT device_of_a_person_can_move CHECK (person_id IS NULL OR (stationary = 0 AND guest_tag = 0)),
-    -- A device with a place is in the room that holds the place.
-    CONSTRAINT device_with_a_place_has_no_expected_room CHECK (placed_floor_id IS NULL OR expected_room_id IS NULL)
+    -- A stationary device with a place belongs there, and in no other room.
+    CONSTRAINT device_at_its_place_has_no_expected_room CHECK (stationary = 0 OR placed_floor_id IS NULL OR expected_room_id IS NULL)
 ) STRICT;
 -- The devices of a person, for the person's place and for the delete of the person.
 CREATE INDEX device_by_person ON device (person_id) WHERE person_id IS NOT NULL;
@@ -1622,7 +1630,8 @@ CREATE TABLE device_notification_rule (
     notifies_on_departure        INTEGER NOT NULL DEFAULT 0 CHECK (notifies_on_departure IN (0, 1)),
     -- ---- where the engine sends the notification
     -- The e-mail address. The engine gives it to the bridge with each request to send. No support report and no log holds
-    -- it. NULL: the engine sends no e-mail.
+    -- it. NULL: the engine sends no e-mail. When this column and the next one are both NULL, the notification goes where the
+    -- setting 'notify_action' says.
     email_address                TEXT CONSTRAINT device_notification_rule_email_address_limit CHECK (length(email_address) BETWEEN 3 AND 254),
     -- The action of Home Assistant that sends it, by its name, such as `notify.mobile_app_phone`. NULL: none.
     home_assistant_notify_action TEXT CONSTRAINT device_notification_rule_home_assistant_notify_action_limit CHECK (length(home_assistant_notify_action) >= 1),
@@ -1948,9 +1957,11 @@ CREATE TABLE identifier_entity (
 CREATE INDEX identifier_entity_by_device ON identifier_entity (device_id);
 
 -- A rule that discards or accepts the advertisements with one value, before the engine stores them. The first rule that
--- matches decides, in the order of `list_position`. The engine also discards each advertisement of a device with the
--- `tracking_choice` 'ignored', before each rule. For a beacon's identity that a person pastes from another install, and that
--- belongs to no device of this house, the engine creates a rule that discards, with the property 'beacon_identity'.
+-- matches decides, in the order of `list_position`. What a person said about one device counts before each rule: the engine
+-- discards each advertisement of a device with the `tracking_choice` 'ignored', and it accepts each one of any other device
+-- in `device_known`. So no rule can make a person's own device silent. For a beacon's identity that a person pastes from
+-- another install, and that belongs to no device of this house, the engine creates a rule that discards, with the property
+-- 'beacon_identity'.
 CREATE TABLE identifier_ingest_rule (
     -- The key of the row.
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -2010,20 +2021,13 @@ CREATE TABLE receiver (
     -- 1: nobody gave the height, and the engine took the usual 2.4m above the floor. The screen asks for the real one.
     placed_z_is_provisional   INTEGER NOT NULL DEFAULT 0 CHECK (placed_z_is_provisional IN (0, 1)),
     -- ---- the signal
-    -- ---- The solver's level is the measured one with the two offsets added. They are inputs of the solver, and no results.
-    -- The offset that a person set for the receiver.
+    -- The offset that a person set for the receiver. The solver adds it to each level of the receiver, also to the levels in
+    -- `calibration_point_level`. It is an input of the solver, and no result.
     rssi_offset_db            REAL NOT NULL DEFAULT 0 CONSTRAINT receiver_rssi_offset_db_limit CHECK (rssi_offset_db BETWEEN -20 AND 20),
-    -- The offset that makes the levels of a new board equal to those of the board that it replaced, so that the calibration
-    -- of the old board stays right.
-    new_board_rssi_offset_db  REAL NOT NULL DEFAULT 0 CONSTRAINT receiver_new_board_rssi_offset_db_limit CHECK (new_board_rssi_offset_db BETWEEN -30 AND 30),
     -- The weakest level of the receiver that the engine uses. A person sets it. NULL: no limit.
     weakest_accepted_rssi_dbm REAL CONSTRAINT receiver_weakest_accepted_rssi_dbm_limit CHECK (weakest_accepted_rssi_dbm BETWEEN -110 AND -30),
-    -- ---- a receiver that a person disabled. It is still in the house, and the engine uses no level of it. NULL in the
-    -- ---- reason and in the time: the receiver is enabled.
-    -- Why it is disabled, for the mark on the screens. 'lost': a person marked it as lost. 'switched_off': a person switched
-    -- it off in PadSpan, such as after a move.
-    disabled_reason           TEXT CONSTRAINT receiver_disabled_reason_words CHECK (disabled_reason IN ('lost', 'switched_off')),
-    -- The time from which it is disabled.
+    -- ---- a receiver that a person disabled, such as after a move. It is in the house, and the engine uses no level of it
+    -- The time from which the receiver is disabled. NULL: it is enabled.
     disabled_since_ms         INTEGER,
     -- 1: a person dismissed the notice that the receiver is disabled and still works.
     disabled_notice_dismissed INTEGER NOT NULL DEFAULT 0 CHECK (disabled_notice_dismissed IN (0, 1)),
@@ -2032,8 +2036,9 @@ CREATE TABLE receiver (
     -- the receiver's calibration, and when the Cleanup card deletes its older levels. NULL: each level counts.
     calibration_start_ms      INTEGER,
     -- ---- the life of the row
-    -- The time at which the engine or a person retired the receiver. NULL: the receiver is in the house, enabled or
-    -- disabled.
+    -- The time at which the engine or a person retired the receiver, because the house no longer has it. Its levels count no
+    -- more, and no screen warns that it is silent. When it reports again, the engine creates no second row, and a screen
+    -- offers to reactivate it. NULL: the receiver is in the house, enabled or disabled.
     retired_ms                INTEGER,
     created_ms                INTEGER NOT NULL,
     created_by                INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
@@ -2046,10 +2051,10 @@ CREATE TABLE receiver (
     -- A mark for a guessed place needs the place.
     CONSTRAINT receiver_provisional_needs_place
         CHECK (placed_floor_id IS NOT NULL OR (placed_x_y_is_provisional = 0 AND placed_z_is_provisional = 0)),
-    -- A disabled receiver says why and since when.
-    CONSTRAINT receiver_disabled_complete CHECK ((disabled_reason IS NULL) = (disabled_since_ms IS NULL)),
     -- Only a disabled receiver has a notice that a person can dismiss.
-    CONSTRAINT receiver_enabled_has_no_notice CHECK (disabled_reason IS NOT NULL OR disabled_notice_dismissed = 0)
+    CONSTRAINT receiver_enabled_has_no_notice CHECK (disabled_since_ms IS NOT NULL OR disabled_notice_dismissed = 0),
+    -- A receiver that the house no longer has is retired, and not disabled too.
+    CONSTRAINT receiver_retired_is_not_disabled CHECK (retired_ms IS NULL OR disabled_since_ms IS NULL)
 ) STRICT;
 
 -- ====================================================================== 8. The persons
@@ -2137,7 +2142,8 @@ CREATE TABLE entity (
     -- The label of the entity's marker, as a person set it. NULL: a person set none.
     name                     TEXT CONSTRAINT entity_name_limit CHECK (length(name) BETWEEN 1 AND 120),
     -- ---- the place in the house. When a piece of furniture shows the entity, only the piece has a place. When the light is
-    -- ---- a strip, only its points have places (`entity_light_strip`). In both cases, the engine clears the place here.
+    -- ---- a strip, only its points have places (`entity_light_strip`). In both cases, the engine clears the place here, and
+    -- ---- it gives the entity a place again when the piece or the strip is deleted.
     -- The floor of the entity. NULL in the floor, the x, the y and the z: the entity has no place, or no place of its own.
     placed_floor_id          INTEGER REFERENCES floor (id) ON DELETE RESTRICT,
     -- The x of the place in the house.
@@ -2171,8 +2177,9 @@ CREATE TABLE entity (
     -- How a light is controlled, as a person set it, where what the entity shows is wrong: as a WLED light, as a partition
     -- of a larger light, as a plain light, or as the light of a fan. NULL: none set.
     light_control_type       TEXT CONSTRAINT entity_light_control_type_words CHECK (light_control_type IN ('wled', 'partition', 'plain', 'fan')),
-    -- 1: a person marked the entity as the opener of a door or a window, because nothing in Home Assistant says so. The
-    -- editor of a door then offers it, and the controls of the room show it as an opener even when nobody drew the door.
+    -- 1: a person marked the entity as the opener of a door or a window that nobody drew. The controls of the room then show
+    -- it as an opener. An opener of a drawn door needs no mark, because its row of `building_element_entity` says it. The
+    -- editor of a door offers each entity of the four domains, with a mark or without one.
     opens_a_door             INTEGER NOT NULL DEFAULT 0 CHECK (opens_a_door IN (0, 1)),
     -- 'excluded': a person said that this moisture sensor is not a leak sensor, such as a rain sensor. 'included': a person
     -- said that it is one. NULL: nobody decided. The bridge then excludes only the rain sensors that it knows.
@@ -2180,7 +2187,8 @@ CREATE TABLE entity (
     -- 1: a person said that the metered device of this power sensor always runs, such as a fridge. Its power does not count
     -- for an empty room.
     always_on_power          INTEGER NOT NULL DEFAULT 0 CHECK (always_on_power IN (0, 1)),
-    -- 1: a person chose that the vacation mode leaves this light on through the evening. Ten lights at most.
+    -- 1: a person chose that the vacation mode leaves this light on through the evening. Ten lights at most. It is an option
+    -- of that mode, so a restore does not change it, as it does not change the `vacation_` settings.
     vacation_evening_light   INTEGER NOT NULL DEFAULT 0 CHECK (vacation_evening_light IN (0, 1)),
     created_ms               INTEGER NOT NULL,
     created_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
@@ -2941,8 +2949,11 @@ CREATE INDEX calibration_point_by_outing ON calibration_point (robovac_outing_id
 CREATE UNIQUE INDEX calibration_point_by_standstill ON calibration_point (robovac_standstill_id, robovac_outing_id)
     WHERE robovac_standstill_id IS NOT NULL;
 
--- What one receiver measured at one calibration point. The engine retires a receiver with rows here and does not delete it.
--- When a person deletes a receiver's calibration, the engine deletes its rows and each point that then has none.
+-- What one receiver measured at one calibration point, with no offset. The engine retires a receiver with rows here and
+-- does not delete it. When a person deletes a receiver's calibration, the engine deletes its rows and each point that then
+-- has none. When a receiver gets another board or another antenna, a person types how much stronger or weaker it hears
+-- now. The engine adds that number to the median and the mean of each row of the receiver, in one act. So the old points
+-- stay right, and the receiver needs no second offset.
 CREATE TABLE calibration_point_level (
     -- The point.
     calibration_point_id       INTEGER NOT NULL REFERENCES calibration_point (id) ON DELETE CASCADE,
@@ -3007,23 +3018,40 @@ CREATE TABLE calibration_radio_receiver_line (
     updated_by                 INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT;
 
--- What the test on the Calibration page found before the last walk of a person, so that the screen shows the score before
--- and after the walk. A table with no row: nobody walked a room yet, or a person deleted that walk. The queries of
--- `calibration_accuracy_test_point` give the score after the walk.
-CREATE TABLE calibration_accuracy_before_walk (
+-- The score of the calibration before and after new points, so that a person sees what the new points changed: the last walk
+-- of a person through a room, and each room location run of a robovac. A score is the summary of the test on the Calibration
+-- page at that time. The points change later, so no query can compute an old score again. When a person deletes the points
+-- of the walk, the engine deletes the scores of the walk.
+CREATE TABLE calibration_accuracy_score (
+    -- The key of the row.
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- The room location run that created the points. NULL: the last walk of a person created them.
+    robovac_outing_id  INTEGER,
+    -- The type of that outing. Only a room location run can have a score. NULL: no outing created the points.
+    outing_type        TEXT CONSTRAINT calibration_accuracy_score_outing_type_words CHECK (outing_type IN ('target')),
+    -- When the engine tested: before the new points, or after it created them.
+    test_moment        TEXT NOT NULL CONSTRAINT calibration_accuracy_score_test_moment_words CHECK (test_moment IN ('before', 'after')),
     -- The method to compute a place that the test judged, as in `calibration_accuracy_test_point`.
-    test_method        TEXT PRIMARY KEY CONSTRAINT calibration_accuracy_before_walk_test_method_words CHECK (test_method IN ('nearest_points', 'trained_model')),
+    test_method        TEXT NOT NULL CONSTRAINT calibration_accuracy_score_test_method_words CHECK (test_method IN ('nearest_points', 'trained_model')),
     -- The count of test spots in a room with an outline.
-    test_spot_count    INTEGER NOT NULL CONSTRAINT calibration_accuracy_before_walk_test_spot_count_limit CHECK (test_spot_count >= 1),
+    test_spot_count    INTEGER NOT NULL CONSTRAINT calibration_accuracy_score_test_spot_count_limit CHECK (test_spot_count >= 1),
     -- The count of those spots whose room was right.
-    correct_room_count INTEGER NOT NULL CONSTRAINT calibration_accuracy_before_walk_correct_room_count_limit CHECK (correct_room_count BETWEEN 0 AND test_spot_count),
+    correct_room_count INTEGER NOT NULL CONSTRAINT calibration_accuracy_score_correct_room_count_limit CHECK (correct_room_count BETWEEN 0 AND test_spot_count),
     -- The median distance in three dimensions between the place that the method gave and the spot. NULL: it gave none.
-    median_error_m     REAL CONSTRAINT calibration_accuracy_before_walk_median_error_m_limit CHECK (median_error_m >= 0),
+    median_error_m     REAL CONSTRAINT calibration_accuracy_score_median_error_m_limit CHECK (median_error_m >= 0),
     created_ms         INTEGER NOT NULL,
     created_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms         INTEGER NOT NULL,
-    updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
-) STRICT, WITHOUT ROWID;
+    updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- It includes the type, so no other outing has a score.
+    FOREIGN KEY (robovac_outing_id, outing_type) REFERENCES robovac_outing (id, outing_type) ON DELETE CASCADE,
+    -- A score of an outing names the outing with its type.
+    CONSTRAINT calibration_accuracy_score_outing_has_type CHECK ((robovac_outing_id IS NULL) = (outing_type IS NULL))
+) STRICT;
+-- A room location run has one score for each moment and each method.
+CREATE UNIQUE INDEX calibration_accuracy_score_of_outing ON calibration_accuracy_score (robovac_outing_id, test_moment, test_method) WHERE robovac_outing_id IS NOT NULL;
+-- The last walk has one score for each moment and each method.
+CREATE UNIQUE INDEX calibration_accuracy_score_of_walk ON calibration_accuracy_score (test_moment, test_method) WHERE robovac_outing_id IS NULL;
 
 -- What the test on the Calibration page found for one calibration point by one method. The test leaves out one point after
 -- the other, and computes the place of that point from the remaining points. A person starts the test, because it takes too
@@ -3827,7 +3855,7 @@ CREATE TABLE guest_stay (
     -- 1: the bridge also shows each notification in Home Assistant itself, as a persistent notification.
     sends_persistent_notification   INTEGER NOT NULL DEFAULT 1 CHECK (sends_persistent_notification IN (0, 1)),
     -- The action of Home Assistant that sends each notification, by its name, such as `notify.mobile_app_phone`. The engine
-    -- gives the name to the bridge with each one. NULL: none.
+    -- gives the name to the bridge with each one. NULL: the one in the setting 'notify_action'.
     home_assistant_notify_action    TEXT CONSTRAINT guest_stay_home_assistant_notify_action_limit CHECK (length(home_assistant_notify_action) >= 1),
     -- The start of the hours with no notification, as minutes after midnight in local time. The span can pass
     -- midnight. NULL in both columns: no quiet hours.
@@ -4127,8 +4155,9 @@ CREATE TABLE furniture_piece (
     -- ---- the real thing that the piece shows
     -- The entity whose state the piece shows, such as a lamp that glows. The entity is then where the piece is, on each
     -- screen and for each rule: the engine clears the place of the entity itself and deletes its form. Where several
-    -- pieces show one entity, such as three lamps on one switch, the entity is at each of them. NULL: the piece shows no
-    -- entity.
+    -- pieces show one entity, such as three lamps on one switch, the entity is at each of them. When the last such piece is
+    -- deleted or shows the entity no more, the engine gives the entity the place and the rotation of that piece in the same
+    -- act. NULL: the piece shows no entity.
     entity_id               INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
     created_ms              INTEGER NOT NULL,
     created_by              INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
@@ -4266,13 +4295,14 @@ CREATE TABLE viewer_director_subject_room (
     FOREIGN KEY (viewer_director_subject_id, trigger_event) REFERENCES viewer_director_subject (id, trigger_event) ON DELETE CASCADE
 ) STRICT, WITHOUT ROWID;
 
--- An entity to whose alarm the director moves the camera, such as a doorbell or a flood sensor. The house has 12 at most.
-CREATE TABLE viewer_director_alarm (
-    -- The entity whose alarm the director shows, of the domain 'event', 'binary_sensor' or 'alarm_control_panel'.
+-- An entity to which the director moves the camera when something happens there, such as a ring of a doorbell, an open door
+-- or a flood alarm. The house has 12 at most.
+CREATE TABLE viewer_director_entity (
+    -- The entity, of the domain 'event', 'binary_sensor' or 'alarm_control_panel'.
     entity_id        INTEGER PRIMARY KEY REFERENCES entity (id) ON DELETE RESTRICT,
-    -- The position of the alarm in the list that a person ordered.
-    list_position    INTEGER NOT NULL CONSTRAINT viewer_director_alarm_list_position_limit CHECK (list_position >= 0),
-    -- The camera of the house whose image the screen shows at the alarm, of the domain `camera`. NULL: none.
+    -- The position of the entity in the list that a person ordered.
+    list_position    INTEGER NOT NULL CONSTRAINT viewer_director_entity_list_position_limit CHECK (list_position >= 0),
+    -- The camera of the house whose image the screen shows then, of the domain `camera`. NULL: none.
     camera_entity_id INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
     created_ms       INTEGER NOT NULL,
     created_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
@@ -4427,12 +4457,13 @@ CREATE UNIQUE INDEX viewer_look_of_house ON viewer_look ((name IS NULL)) WHERE n
 -- job of the whole house is a row of `entity_house_job`, and never a value here. The keys of a group start with the same
 -- words:
 --   accuracy_tips_dismissed: a person dismissed all accuracy tips, also those of later versions.
---   floorplan_helper_: whether a screen offered the floorplan helper, whether a person dismissed it, the time before
---     which no screen offers it again and how often a person put it off, the page load that first showed each of the
---     setup's two steps for a floorplan, whether a person left one of them before its end, the time at which a person
---     finished the helper, and whether that person undid its rooms.
---   guest_: whether guest tags are on, how long the engine keeps an ended stay, and where the last stay sent its
---     notifications, because the retention can delete that stay before the next one starts.
+--   floorplan_helper_: the page load that first showed each of the setup's two steps for a floorplan, whether a person left
+--     one of them before its end, the time at which a person finished the helper, and whether that person undid its rooms.
+--     The offer of the helper is a row of `client_notice`.
+--   guest_: whether guest tags are on, and how long the engine keeps an ended stay.
+--   notify_action: the action of Home Assistant that sends each notification with no target of its own, such as the one of a
+--     device's rule, of a guest's stay and of the morning message. A person chooses it once for the house. When it has no
+--     row, the bridge picks an action, and the screen says which one.
 --   learning_start_ms: the time from which the learning counts. A person's delete of the learning sets it.
 --   room_offset_start_ms: the time from which a standstill counts for the room offsets of the robovacs. It is set when a
 --     person discards the offsets.
@@ -4440,9 +4471,8 @@ CREATE UNIQUE INDEX viewer_look_of_house ON viewer_look ((name IS NULL)) WHERE n
 --   main_list_: a switch for each expert screen that a person moved into the main list.
 --   purpose_: the answer to the first question, one key for each purpose. The value is its number in the order in
 --     which a person chose them, from 1.
---   setup_: the step of the setup that was open last, a switch for each step that a person skipped, whether a usage report
---     counted the end of the setup, when the house was set up, how it got its own data, and how long its first room and its
---     first calibration point took, with a switch for each of the two that a report already contained.
+--   setup_: the step of the setup that was open last, and a switch for each step that a person skipped. What the usage
+--     report counts about the setup is in the bridge, with the other counters of that report.
 --   vacation_: each option of the vacation mode. A restore does not change them. The bridge keeps whether the mode runs, the
 --     routine that it learned, and what it switched.
 CREATE TABLE setting (
@@ -4457,31 +4487,38 @@ CREATE TABLE setting (
     updated_by  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
 ) STRICT, WITHOUT ROWID;
 
--- What happened with a tip: a notice of the client about a feature of PadSpan, or about the accuracy of the places in this
--- house. The client's code holds the list of the tips, and the catalog of each language holds their words. A tip that no
--- screen showed has no row. It is a table and no group of settings, because a tip has four facts. No update clears a fact:
--- a tip keeps its first time, and a mark is never set to 0 again.
-CREATE TABLE client_tip (
-    -- The id of the tip in the client's list, such as 'guest_tags'. The keys of its title and of its text start with it. A
-    -- later version of the client adds tips, so the list is open.
-    tip_id         TEXT PRIMARY KEY CONSTRAINT client_tip_tip_id_form CHECK (tip_id GLOB '[a-z]*' AND tip_id NOT GLOB '*[^a-z0-9_]*'),
-    -- The time at which a screen first showed the tip. NULL: no screen showed it yet, or it is an accuracy tip.
-    first_shown_ms INTEGER,
-    -- The time at which a screen last showed it. The newest time of all tips sets the pause before the next one. NULL: no
-    -- screen showed it yet, or it is an accuracy tip.
-    last_shown_ms  INTEGER,
-    -- 1: a person dismissed the tip.
-    dismissed      INTEGER NOT NULL DEFAULT 0 CHECK (dismissed IN (0, 1)),
-    -- 1: a person used the feature that the tip is about.
-    feature_used   INTEGER NOT NULL DEFAULT 0 CHECK (feature_used IN (0, 1)),
-    created_ms     INTEGER NOT NULL,
-    created_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms     INTEGER NOT NULL,
-    updated_by     INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A tip that a screen showed has a first and a last time, in that order.
-    CONSTRAINT client_tip_shown_complete CHECK ((first_shown_ms IS NULL) = (last_shown_ms IS NULL) AND last_shown_ms >= first_shown_ms IS NOT 0),
-    -- A tip about which nothing happened needs no row.
-    CONSTRAINT client_tip_states_something CHECK (first_shown_ms IS NOT NULL OR dismissed = 1 OR feature_used = 1)
+-- What happened with a notice of the client that is about the whole house: a tip about a feature of PadSpan, a tip about the
+-- accuracy of the places, a card of the Overview, or the offer of a helper. The client's code holds the list of these
+-- notices, and the catalog of each language holds their words. A notice that no screen showed has no row. A notice about one
+-- thing, such as a receiver, is a mark at that thing. No update clears a fact: a notice keeps its first time, and a mark is
+-- never set to 0 again.
+CREATE TABLE client_notice (
+    -- The id of the notice in the client's list, such as 'guest_tags'. The keys of its title and of its text start with it.
+    -- A later version of the client adds notices, so the list is open.
+    notice_id        TEXT PRIMARY KEY CONSTRAINT client_notice_notice_id_form CHECK (notice_id GLOB '[a-z]*' AND notice_id NOT GLOB '*[^a-z0-9_]*'),
+    -- The time at which a screen first showed the notice. NULL: no screen showed it yet, or it is a tip about the accuracy.
+    first_shown_ms   INTEGER,
+    -- The time at which a screen last showed it. The newest time of all tips sets the pause before the next one. NULL: as
+    -- for the first time.
+    last_shown_ms    INTEGER,
+    -- 1: a person dismissed the notice.
+    dismissed        INTEGER NOT NULL DEFAULT 0 CHECK (dismissed IN (0, 1)),
+    -- How often a person put the notice off. Each time makes the pause before the next offer longer.
+    put_off_count    INTEGER NOT NULL DEFAULT 0 CONSTRAINT client_notice_put_off_count_limit CHECK (put_off_count >= 0),
+    -- The time before which no screen shows the notice again. NULL: nobody put it off.
+    put_off_until_ms INTEGER,
+    -- 1: a person used the feature that the notice is about.
+    feature_used     INTEGER NOT NULL DEFAULT 0 CHECK (feature_used IN (0, 1)),
+    created_ms       INTEGER NOT NULL,
+    created_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms       INTEGER NOT NULL,
+    updated_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- A notice that a screen showed has a first and a last time, in that order.
+    CONSTRAINT client_notice_shown_complete CHECK ((first_shown_ms IS NULL) = (last_shown_ms IS NULL) AND last_shown_ms >= first_shown_ms IS NOT 0),
+    -- A notice that a person put off says until when.
+    CONSTRAINT client_notice_put_off_complete CHECK ((put_off_count = 0) = (put_off_until_ms IS NULL)),
+    -- A notice about which nothing happened needs no row.
+    CONSTRAINT client_notice_states_something CHECK (first_shown_ms IS NOT NULL OR dismissed = 1 OR put_off_count > 0 OR feature_used = 1)
 ) STRICT, WITHOUT ROWID;
 
 -- The device that a person carries while they use the Locate screen, which guides them to another device: which way to walk,
@@ -4490,13 +4527,17 @@ CREATE TABLE client_tip (
 -- device, the screen asks.
 CREATE TABLE client_locate_device (
     -- The user, as an author of the type 'person'.
-    author_id  INTEGER PRIMARY KEY REFERENCES author (id) ON DELETE RESTRICT,
+    author_id   INTEGER PRIMARY KEY,
+    -- The type of that author. The one value refuses a row for an AI or for the engine.
+    author_type TEXT NOT NULL DEFAULT 'person' CONSTRAINT client_locate_device_author_type_words CHECK (author_type IN ('person')),
     -- The device that the user carries.
-    device_id  INTEGER NOT NULL REFERENCES device (id) ON DELETE RESTRICT,
-    created_ms INTEGER NOT NULL,
-    created_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms INTEGER NOT NULL,
-    updated_by INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT
+    device_id   INTEGER NOT NULL REFERENCES device (id) ON DELETE RESTRICT,
+    created_ms  INTEGER NOT NULL,
+    created_by  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    updated_ms  INTEGER NOT NULL,
+    updated_by  INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
+    -- It includes the type, so only a user has such a choice.
+    FOREIGN KEY (author_id, author_type) REFERENCES author (id, author_type) ON DELETE RESTRICT
 ) STRICT;
 
 -- ====================================================================== 19. The robovacs
@@ -4990,7 +5031,7 @@ CREATE TABLE robovac_outing (
     CONSTRAINT robovac_outing_pause_needs_running_outing CHECK (pause_ordered_ms IS NULL OR end_ms IS NULL),
     -- It includes the robovac, so an outing can only be on a map of its own robovac.
     FOREIGN KEY (robovac_map_id, robovac_id) REFERENCES robovac_map (id, robovac_id) ON DELETE RESTRICT,
-    -- The parent key of the accuracy of a room location run.
+    -- The parent key of the scores of a room location run.
     UNIQUE (id, outing_type)
 ) STRICT;
 -- The outings of a robovac, in the order of time.
@@ -5020,32 +5061,6 @@ CREATE TABLE robovac_outing_track (
     PRIMARY KEY (robovac_outing_id, reported_ms)
 ) STRICT, WITHOUT ROWID;
 
--- The accuracy at a person's own test spots before a room location run and after it, so that a person sees what the run
--- changed. The points change later, so no query can compute the two values again.
-CREATE TABLE robovac_outing_accuracy (
-    -- The run.
-    robovac_outing_id  INTEGER NOT NULL,
-    -- The type of that outing. Only a room location run can have such a test.
-    outing_type        TEXT NOT NULL DEFAULT 'target' CONSTRAINT robovac_outing_accuracy_outing_type_words CHECK (outing_type IN ('target')),
-    -- When the engine tested: before the run, or after it created the run's points.
-    test_moment        TEXT NOT NULL CONSTRAINT robovac_outing_accuracy_test_moment_words CHECK (test_moment IN ('before', 'after')),
-    -- The method to compute a place that the test judged, as in `calibration_accuracy_test_point`.
-    test_method        TEXT NOT NULL CONSTRAINT robovac_outing_accuracy_test_method_words CHECK (test_method IN ('nearest_points', 'trained_model')),
-    -- The count of test spots.
-    test_spot_count    INTEGER NOT NULL CONSTRAINT robovac_outing_accuracy_test_spot_count_limit CHECK (test_spot_count >= 1),
-    -- The count of those spots whose room was right.
-    correct_room_count INTEGER NOT NULL CONSTRAINT robovac_outing_accuracy_correct_room_count_limit CHECK (correct_room_count BETWEEN 0 AND test_spot_count),
-    -- The median distance in three dimensions between the place that the method gave and the spot. NULL: it gave none.
-    median_error_m     REAL CONSTRAINT robovac_outing_accuracy_median_error_m_limit CHECK (median_error_m >= 0),
-    created_ms         INTEGER NOT NULL,
-    created_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    updated_ms         INTEGER NOT NULL,
-    updated_by         INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- One result for each method, before the run and after it.
-    PRIMARY KEY (robovac_outing_id, test_moment, test_method),
-    -- It includes the type, so only a room location run has such a row.
-    FOREIGN KEY (robovac_outing_id, outing_type) REFERENCES robovac_outing (id, outing_type) ON DELETE CASCADE
-) STRICT, WITHOUT ROWID;
 
 -- One standstill of a robovac: a period in which it did not move, and the engine measured its tag. A standstill on the dock
 -- at night has no outing. The engine creates the row at the end of the standstill, so `created_ms` gives the order of the

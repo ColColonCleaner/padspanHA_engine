@@ -182,7 +182,7 @@ The reason for most wrong rooms is a receiver that is silent or has the wrong ar
 - **A receiver is silent** when it sent nothing for 10 minutes.
 - **A receiver can be online and hear far less than usual.** The rooms near it are then wrong, and the check for silence does not find it. So the engine compares the number of its messages with the usual number for this receiver, while the other receivers are normal. A restart of the receiver often helps.
 - **A figure on the reliability of a receiver** says how often it agrees with the others. The solver does not use it.
-- When a person marked a receiver as lost or as switched off, the engine gives no warning for it. If a receiver with the mark `switched off` still sends after 3 days, an administrator sees one line about it, because people forget to remove the mark. PadSpan HA never removes the mark by itself.
+- **A person can disable a receiver that is in the house, and retire one that is no longer there.** The engine uses no level of either one and gives no warning that it is silent. When a disabled receiver still sends after 3 days, an administrator sees one line about it, because people forget to enable it again. When a retired receiver sends again, a screen offers to reactivate it. PadSpan HA does neither by itself.
 
 ### 3.4.11 The count of people
 
@@ -237,6 +237,8 @@ A new learned model replaces the old one only when its score is better at the pl
 ### 3.5.3 Building elements
 
 A building element, such as a built wall or a door, has a loss in dB. The usual published values for walls are too high here, because the signal also goes around the wall through doors. So the defaults are lower. Metal lath under old plaster is the opposite case, because it blocks the signal like a metal sheet.
+
+A door, a window or a doorway is a gap in its wall. Where a signal goes through the gap, the engine uses the loss of the opening and not the one of the wall. When nobody gave the opening a loss, such as for a door that a person drew only for the picture, the loss of the wall counts.
 
 A floor has a loss too. It starts at 10dB, and the engine learns the value for each pair of floors. It does not learn the loss of a wall.
 

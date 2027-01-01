@@ -173,7 +173,7 @@ These rules hold for the places in the house:
 | Receivers | `receiver` |
 | The furniture, and the form of each piece, light, device and receiver that has one | `furniture_piece`, `thing_form` with `thing_form_color` |
 | Imported furniture libraries | `furniture_model_library`, `furniture_model`, `furniture_model_rotation`, `furniture_model_file` |
-| What the camera of the viewer follows by itself | `viewer_director_subject`, `viewer_director_subject_room`, `viewer_director_alarm` |
+| What the camera of the viewer follows by itself | `viewer_director_subject`, `viewer_director_subject_room`, `viewer_director_entity` |
 | The view and the look of the house, and the ones that a person saved | `viewer_view`, `viewer_look` |
 
 - **Each thing has at most one form.** `thing_form` holds the type, the size and the colors of a piece of furniture, a light, a tag or a receiver, so the viewer reads one table. For a light, the type is a word such as `pendant`.
@@ -214,7 +214,8 @@ The files of a furniture library are stored beside the database, because one lib
 - **Proofs and guesses are in different tables.** `identifier_address.device_id` holds only a proof. `identifier_address_guess` holds a guess with its rule. The database refuses a guess for an address that has a proof.
 - **An address without a device is normal.** A neighbor's phone uses a new address several times each hour. Such an address has a row and its reports, and the engine deletes it when it is old.
 - **The row of the device holds the place that a person gave it.** The device is then a beacon. No solve updates that place, and an undo restores it. `device.stationary` says that the device never moves, and no other column says it. Each screen and each rule uses the place of a stationary beacon, and the solver's answer for it only shows the solver's error. A beacon that lies at a place for only one measurement is not stationary.
-- **The room where a device belongs is not its place.** `device.expected_room_id` holds the room in which an automation expects the device, such as the hall for the keys. A screen lists the devices that are not in their room. When a person gave a device a place, this column is empty, because the place already gives the room.
+- **The room where a device belongs is not its place.** `device.expected_room_id` holds the room in which an automation expects the device, such as the hall for the keys. A screen lists the devices that are not in their room. A stationary device with a place belongs at that place, so this column is empty there.
+- **A person chooses once where notifications go.** One setting holds the action of Home Assistant for the whole house. The rule of a device and the stay of a guest can name a target of their own, and without one they use the setting.
 - **A device belongs to one person at most,** in `device.person_id`. No row says where the person is, because the engine computes it from the person's devices ([3.4.12 Where a person is](./03_ENGINE.md#3.4.12%20Where%20a%20person%20is)). When the column is empty, the engine uses the person in Home Assistant whose list of trackers contains an entity of the device.
 - **The type of a device says what sends the signal,** and nothing else. Another column marks a guest tag, and a robovac references its tag.
 - **When a device that nobody identified is old, the engine deletes it.** When a person created something for the device, such as a notification rule, the foreign key refuses that delete ([4.5.4 What a delete also deletes](#4.5.4%20What%20a%20delete%20also%20deletes)).
@@ -252,7 +253,7 @@ Each entity that PadSpan uses is a row of `entity`, and every other table refere
 |---|---|
 | A known place, what each receiver heard there, and which device sent the signal | `calibration_point`, `calibration_point_level`, `calibration_sender` |
 | The radio model in use, with the strength of each sender and the line of each receiver | `calibration_radio_model`, `calibration_radio_sender_level`, `calibration_radio_receiver_line` |
-| The result of the test on the Calibration page for each point, and what the same test found before the last walk | `calibration_accuracy_test_point`, `calibration_accuracy_before_walk` |
+| The result of the test on the Calibration page for each point, and the scores before and after new points | `calibration_accuracy_test_point`, `calibration_accuracy_score` |
 
 The results of the calibration have their own tables, because a test of the points takes minutes, and because a new model depends on the one before it. The engine can compute each result again, so a delete of a receiver also deletes its results.
 
@@ -297,7 +298,7 @@ A tag on a robovac is a device like any other. The robovac knows its place on it
 | The Beacon program, which pauses a robovac in a clean to measure its tag | `robovac_beacon_program` |
 | Its maps, their placements in the house, the maps as the robovac gave them, and their segments | `robovac_map`, `robovac_map_placement`, `robovac_map_read`, `robovac_segment` |
 | The cleaning presets | `robovac_preset`, `robovac_preset_room` |
-| Its outings: the track, and the accuracy before and after | `robovac_outing`, `robovac_outing_track`, `robovac_outing_accuracy` |
+| Its outings with their track | `robovac_outing`, `robovac_outing_track` |
 | Its standstills, and its own Wi-Fi level | `robovac_standstill`, `robovac_wifi_level` |
 | What the engine keeps for a floor from the robovac's data: the spots for the scores, and the offsets of the rooms | `robovac_survey_spot`, `robovac_room_offset_batch`, `robovac_room_offset` |
 
@@ -317,7 +318,7 @@ The engine's code has the list of all settings, with the type, the range and the
 
 - A list whose items have several facts has its own table, such as `presence_automation`. A choice for a thing is a column of that thing, such as `device.tracking_choice`.
 - A list whose items have only one fact is a group of settings, such as the skipped steps of the setup.
-- A tip has four facts, such as when a screen last showed it. So the tips have the table `client_tip`.
+- A notice about the whole house has several facts, such as when a screen last showed it and until when a person put it off. So these notices, and the tips among them, have the table `client_notice`.
 - No setting holds the id of an entity, because a new entity id would break the setting, and nothing would report it. A row of `entity_house_job` references the entity instead.
 
 An older engine never opens a database with a newer schema, so the database never holds a value that its engine does not know.
@@ -335,6 +336,7 @@ One history records every change to what a person or an AI set up. Its three tab
 - **No code can forget to record a change.** When the engine opens the database, it creates the triggers of the history from the columns of each table. The triggers also record a row that a foreign key deletes or updates.
 - **An undo computes nothing.** It goes through the changes from the last one to the first one, and gives each value back as it was. So each place gets exactly the same number again.
 - **An undo is an act too,** so a person can undo it.
+- **After an undo, the engine compares the floors, the rooms and the entities with Home Assistant again.** So an area that got a new name in Home Assistant keeps the new name.
 - **The undo of an older act does not destroy later work.** When a later act updated the same columns of a row, the engine does not change that row, and the screen lists it.
 - **An undo can remove a thing that a measured history references,** such as a room in which a device was. The engine then retires the thing and does not delete it.
 - **An undo cannot create some rows again,** such as a phone key that a person deleted. It also does not give back a reference that the delete cleared in a measured history, such as the device of an ended stay. A test holds the list of these references. When a restored row references such a row, the rule of that foreign key decides. The engine clears the reference, or does not create the row, or refuses the undo.
@@ -346,8 +348,8 @@ Each table is in one of three lists in part 1 of the script, and a test checks t
 
 | The list | Its tables | Why |
 |---|---|---|
-| Needs an act | The house, the floorplans, the receivers, the notification rules, the lights, the presence automations, the scenes, the views, the looks and the cleaning presets | A change without an open act is an error |
-| Recorded with an act | The devices, their identifiers, the calibration points, the robovacs and the settings | The engine also creates and updates these by itself, and that is not a change of the configuration |
+| Needs an act | The house, the floorplans, the notification rules, the lights, the presence automations, the scenes, the views, the looks and the cleaning presets | A change without an open act is an error |
+| Recorded with an act | The devices, the receivers, the identifiers, the calibration points, the robovacs and the settings | The engine also creates and updates these by itself, and that is not a change of the configuration |
 | Never recorded | What the engine measured or learned, the recordings, the stays of guests, the files of images and models, and the phone keys | It is a measurement or a large file, or a person must be able to delete it permanently |
 
 The history can contain the e-mail address of a notification rule. So a support report contains the acts, the tables and the columns, and never a value.
@@ -362,7 +364,7 @@ A merge is one transaction, and a person chooses which of the two things stays. 
   - **A phone key** goes to the kept device. The history does not record keys, so an undo leaves the key there. The screen says so before the merge.
   - **The engine deletes a merged device** when the act of the merge is deleted because of its age and no row references the device.
 - **Two rooms:** the kept room gets an outline around both, and the engine retires the other room. Three things happen to the rows that reference the retired room.
-  - **Rows that apply from now on** get the kept room: the devices that belong in it, the media players, the lists of rooms, and the rooms that people stated at calibration points.
+  - **Rows that apply from now on** get the kept room: the devices that belong in it, the media players, the lists of rooms, and the rooms that people stated at calibration points. When both rooms have lights that follow people, the kept room gets all of these lights, and it keeps its own delay and hours.
   - **Rows about the past** keep the retired room, and a screen shows the name that it had: the history, the captures, the stays of guests and the scores.
   - **The engine deletes what it learned** about the two rooms, because it learns it again.
 - **Two entities:** when Home Assistant gives one entity the id of another, the engine updates every reference to one row and deletes the other row.
@@ -422,7 +424,7 @@ A column holds a JSON text only when three things are true: another program defi
 
 ### 4.6.1 A text for a person
 
-**No row holds a text that PadSpan itself writes.** The row holds the id of the text and the values in it, and the catalog of each language holds the words ([10.3.2 The words](./10_CLIENT.md#10.3.2%20The%20words)). So a person reads an old row in the language that they use now, and a corrected sentence is also correct for old rows. A tip has `client_tip.tip_id`, an act of the configuration has `configuration_act.act_type`, and a note of the upgrade has `upgrade_note.note_type` with the name and the two values that its sentence shows.
+**No row holds a text that PadSpan itself writes.** The row holds the id of the text and the values in it, and the catalog of each language holds the words ([10.3.2 The words](./10_CLIENT.md#10.3.2%20The%20words)). So a person reads an old row in the language that they use now, and a corrected sentence is also correct for old rows. A notice has `client_notice.notice_id`, an act of the configuration has `configuration_act.act_type`, and a note of the upgrade has `upgrade_note.note_type` with the name and the two values that its sentence shows.
 
 **An id, a path or a word from another system has no maximum length.** Nothing says how long it can be, and a shortened id would be a different id. So the engine never shortens one. A name that only a person reads has a maximum length, and so has a text that a person types.
 

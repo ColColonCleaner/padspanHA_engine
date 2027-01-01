@@ -28,7 +28,7 @@ HOUSE = """
     INSERT INTO entity_light_strip (entity_id, floor_id, shine_direction) VALUES (1, 1, 'down');
     INSERT INTO entity_light_strip (entity_id, floor_id, shine_direction, furniture_piece_id) VALUES (2, 1, 'down', 1);
     INSERT INTO entity_light_strip_point (entity_id, line_position, x_m, y_m, z_m) VALUES (1, 0, 0, 0, 1), (1, 1, 1, 0, 1), (2, 0, 0, 0, 1), (2, 1, 1, 0, 1);
-    INSERT INTO building_element (id, floor_id, list_position, building_element_type, top_z_m) VALUES (1, 1, 0, 'door', 2.1), (2, 1, 1, 'built_wall', NULL);
+    INSERT INTO building_element (id, floor_id, building_element_type, attenuation_db, top_z_m) VALUES (1, 1, 'door', NULL, 2.1), (2, 1, 'built_wall', 6, NULL);
     INSERT INTO building_element_point (building_element_id, building_element_type, line_position, x_m, y_m) VALUES (1, 'door', 0, 0, 0), (1, 'door', 1, 1, 0), (2, 'built_wall', 0, 0, 0), (2, 'built_wall', 1, 1, 0);
     INSERT INTO building_element_door (building_element_id, door_type) VALUES (1, 'sliding');
     INSERT INTO building_element_entity (building_element_id, building_element_type, element_job, entity_id) VALUES (1, 'door', 'state', 3);
@@ -509,6 +509,22 @@ def test_each_user_has_one_device_that_they_carry_on_the_locate_screen(db) -> No
     choice = "INSERT INTO client_locate_device (author_id, device_id) VALUES "
     db.execute(choice + "(1, 1), (2, 2)")
     assert refused(db, choice + "(2, 1)") == "UNIQUE constraint failed: client_locate_device.author_id"
+    # An AI that acts for a user is another author, and it carries no device.
+    db.execute("INSERT INTO author (id, author_type, home_assistant_user_id) VALUES (3, 'ai', 'made-up-user-2')")
+    assert refused(db, choice + "(3, 1)") == "FOREIGN KEY constraint failed"
+
+
+def test_a_tag_that_lies_somewhere_for_a_measurement_still_has_a_room_where_it_belongs(db) -> None:
+    db.execute("UPDATE device SET expected_room_id = 1 WHERE id = 1")
+    assert refused(db, "UPDATE device SET stationary = 1 WHERE id = 1") == "CHECK constraint failed: device_at_its_place_has_no_expected_room"
+
+
+def test_the_last_walk_and_each_run_have_one_score_for_each_moment_and_method(db) -> None:
+    score = "INSERT INTO calibration_accuracy_score (test_moment, test_method, test_spot_count, correct_room_count) VALUES ('{}', '{}', 5, 4)"
+    for moment in ("before", "after"):
+        for method in ("nearest_points", "trained_model"):
+            db.execute(score.format(moment, method))
+    assert refused(db, score.format("after", "trained_model")).startswith("UNIQUE constraint failed")
 
 
 def test_a_retired_floor_or_room_frees_the_ids_that_other_systems_gave_it(db) -> None:
@@ -612,7 +628,7 @@ def test_a_door_that_becomes_a_window_keeps_its_entities(db) -> None:
     db.execute("DELETE FROM building_element_door")
     db.execute(to_window)
     assert row(db, "SELECT building_element_type, element_job, entity_id FROM building_element_entity") == ("window", "state", 3)
-    to_wall = "UPDATE building_element SET building_element_type = 'built_wall' WHERE id = 1"
+    to_wall = "UPDATE building_element SET building_element_type = 'built_wall', attenuation_db = 6 WHERE id = 1"
     assert refused(db, to_wall) == "CHECK constraint failed: building_element_entity_building_element_type_words"
     db.execute("DELETE FROM building_element_entity")
     db.execute(to_wall)

@@ -77,7 +77,7 @@ DELETED = {
     "robovac": "robovac_beacon_program.robovac_id robovac_error_stop.robovac_id robovac_preset.robovac_id robovac_tag_alarm.robovac_id robovac_wifi_level.robovac_id",
     "robovac_map": "robovac_map_read.robovac_map_id",
     "robovac_preset": "robovac_preset_room.robovac_preset_id+robovac_id",
-    "robovac_outing": "robovac_outing_accuracy.robovac_outing_id+outing_type robovac_outing_track.robovac_outing_id",
+    "robovac_outing": "calibration_accuracy_score.robovac_outing_id+outing_type robovac_outing_track.robovac_outing_id",
     "robovac_room_offset_batch": "robovac_room_offset.robovac_room_offset_batch_id",
     "upgrade_store_file": "upgrade_note.store_file_name",
 }
