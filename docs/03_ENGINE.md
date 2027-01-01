@@ -333,6 +333,8 @@ When a home has no floorplan, a person can ask for a starter house. It has one b
 - **The house in meters is what counts.** An image only helps to draw it. When a person deletes a floorplan that was measured, its rooms and its calibration points stay ([4.3 Places](./04_DATABASE.md#4.3%20Places)).
 - **The place of a thing decides which floorplans show it.** The database stores no link from a thing to a floorplan. So a person can drag a thing to another floorplan or to another floor.
 - **When a person changes the place, the size, the rotation or the shear of a floorplan, they choose what moves:** only the image, or the image with the things on it. Before the save, the screen lists the things, and it lists the calibration points separately ([4.3 Places](./04_DATABASE.md#4.3%20Places)).
+- **A cut of the image only says which part of it shows.** The image, its placement and each place on it stay as they are. So a person can take a cut back at any time.
+- **A turn of the image is a turn of the floorplan in the house.** The person chooses what moves, as for every other change of the placement.
 - **A person can replace the image.** The known lengths, the content of the old file and the suggestions belong to the old image, so the engine deletes them. The placement stays only when the new image has the same proportions and the person says that it shows the same area. Otherwise it is provisional again, and the screen asks for a new measurement. The rooms and the things keep their places in the house.
 - **When an AI lines up an image, only the image moves.** Each thing on the image keeps its place.
 - The engine refuses a line-up that puts more than half of the floorplan's calibration points outside the image.
@@ -391,7 +393,7 @@ A session has one of four types. The type says what the AI reads, what the sessi
 
 - **A question is about the next step of the session, and a suggestion is about the house.** The answer to a question only helps the engine to compute a better suggestion. So a printed length in a question never becomes a known length of the floorplan.
 - **For the rooms, the screen selects in advance only what two reads found.** Each suggestion holds the count of the reads that found it.
-- **The same image is never paid for twice.** When a later session needs the same read of the same image by the same AI, the engine uses the earlier answer.
+- **The same read is never paid for twice.** The AI gets the part of the image that shows, in the quarter turn that is the nearest to its rotation in the house. The engine stores the hash of both with the answer. When a later session needs the same read by the same AI, the engine uses that answer. A small correction of the placement changes no hash.
 - **An accepted suggestion is one act,** and all acts of a session are one group. So a person can undo one suggestion or the whole session.
 - **A read that failed can have an answer too.** The engine uses the part that the AI gave before the failure.
 

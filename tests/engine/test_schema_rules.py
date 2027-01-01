@@ -174,6 +174,7 @@ CASES = [
     ("floorplan_ai_session_end_has_reason", SESSION + ", end_reason) VALUES ('scale', 5, 'person')"),
     ("floorplan_ai_session_ends_after_its_start", SESSION + ", end_ms, end_reason) VALUES ('scale', 5, 4, 'person')"),
     ("floorplan_ai_session_wait_needs_open_session", SESSION + ", end_ms, end_reason, waits_for_new_scale) VALUES ('rooms', 5, 6, 'person', 1)"),
+    ("floorplan_ai_read_seen_sha256_form", READ + ", seen_sha256) VALUES (1, 1, 1, 5, 'x')"),
     ("floorplan_ai_read_ends_after_its_start", "INSERT INTO floorplan_ai_read (floorplan_ai_session_id, read_number, floorplan_id, start_ms, end_ms) VALUES (1, 1, 1, 5, 4)"),
     ("floorplan_ai_read_end_has_answer_or_failure", READ + ", end_ms) VALUES (1, 1, 1, 5, 6)"),
     ("floorplan_ai_read_estimated_cost_usd_limit", READ + ", estimated_cost_usd) VALUES (1, 1, 1, 5, -1)"),
@@ -461,6 +462,11 @@ CASES = [
     *[("floorplan_vacuum_map_is_measured", f"INSERT INTO floorplan (name, floorplan_type, floorplan_image_id, {column}) VALUES ('x', 'vacuum_map', 1, {value})")
       for column, value in (("floor_id, placement_is_provisional", "1, 0"), ("placement_is_provisional", "1"))],
     ("floorplan_image_fits_type", "UPDATE floorplan SET floorplan_image_id = NULL WHERE id = 1"),
+    *[("floorplan_shown_part_has_area", f"UPDATE floorplan SET {part} WHERE id = 1") for part in (
+        "shown_left_fraction = 0.6, shown_right_fraction = 0.6", "shown_top_fraction = 0.9, shown_bottom_fraction = 0.1")],
+    *[(f"floorplan_shown_{edge}_fraction_limit", f"UPDATE floorplan SET shown_{edge}_fraction = {value} WHERE id = 1")
+      for edge, value in (("left", -0.1), ("right", 1.1), ("top", -0.1), ("bottom", 1.1))],
+    ("floorplan_shown_part_needs_image", "UPDATE floorplan SET floorplan_type = 'blank', floorplan_image_id = NULL, shown_left_fraction = 0.1 WHERE id = 1"),
     *[("floorplan_image_fits_type", f"UPDATE floorplan SET floorplan_type = '{name}' WHERE id = 1") for name in ("blank", "starter_house")],
     ("floorplan_vacuum_map_floorplan_type_words", MAP_IMAGE + ", floorplan_type) VALUES (1, 1, 0, 0, 5, 5, 'scan')"),
     ("floorplan_vacuum_map_map_width_m_limit", MAP_IMAGE + ") VALUES (1, 1, 0, 0, 0, 5)"),

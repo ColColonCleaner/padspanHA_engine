@@ -216,8 +216,25 @@ def test_a_foreign_key_to_a_row_that_no_undo_creates_follows_its_own_delete_rule
     assert db.execute("SELECT device_id, (SELECT count(*) FROM identifier_address_refusal) FROM scanner").fetchone() == (None, 0)
 
 
-def test_the_undo_of_a_cut_finds_the_old_image(db) -> None:
+def test_a_cut_of_an_image_and_its_undo_change_one_row(db) -> None:
+    with act(db, "floorplan_measure"):
+        db.execute("UPDATE floorplan SET placement_is_provisional = 0")
+        db.execute("INSERT INTO floorplan_known_length (floorplan_id, known_length_number, first_point_x_fraction, first_point_y_fraction, second_point_x_fraction,"
+                   " second_point_y_fraction, length_m) VALUES (1, 1, 0.2, 0.5, 0.7, 0.5, 5)")
+    place = ("SELECT f.placed_origin_x_m, f.placed_width_m, f.floorplan_image_id, k.first_point_x_fraction, f.shown_left_fraction"
+             " FROM floorplan f JOIN floorplan_known_length k ON k.floorplan_id = f.id")
+    before = db.execute(place).fetchone()
     with act(db, "floorplan_image_cut") as cut:
+        db.execute("UPDATE floorplan SET shown_left_fraction = 0.1, shown_bottom_fraction = 0.8")
+    assert db.execute(place).fetchone() == (*before[:4], 0.1)
+    changed = db.execute("SELECT table_name, count(*) FROM configuration_change WHERE configuration_act_id = ? GROUP BY table_name", (cut,)).fetchall()
+    assert changed == [("floorplan", 1)]
+    assert undo(db, [cut]) == []
+    assert db.execute(place).fetchone() == before
+
+
+def test_the_undo_of_a_replaced_image_finds_the_old_image(db) -> None:
+    with act(db, "floorplan_image_replace") as cut:
         db.execute("UPDATE floorplan SET floorplan_image_id = 2")
     # The retention deletes an image that neither a floorplan nor the history references.
     db.execute("DELETE FROM floorplan_image WHERE id NOT IN (SELECT floorplan_image_id FROM floorplan)"

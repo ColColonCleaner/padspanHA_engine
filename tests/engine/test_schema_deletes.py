@@ -77,7 +77,6 @@ DELETED = {
 CLEARED = {
     "configuration_act": "configuration_act.first_act_id configuration_act.undoes_act_id floorplan_ai_session.first_act_id",
     "room": "floorplan_suggestion.room_id vacuum_error_stop.room_id vacuum_tag_alarm.room_id",
-    "floorplan_image": "floorplan_ai_read.floorplan_image_id",
     "floorplan_ai_session": "floorplan_suggestion.floorplan_ai_session_id",
     "floorplan_suggestion": "floorplan_suggestion.stairs_suggestion_id",
     "device": "calibration_sender.device_id guest_stay.device_id scanner.device_id",

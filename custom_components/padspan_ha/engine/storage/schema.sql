@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 48. This one script creates all tables, indexes and triggers.
+-- The PadSpan engine's database, schema version 49. This one script creates all tables, indexes and triggers.
 --
 -- The parts of the script, in order:
 --    1. The authors, and the history of the configuration for each undo
@@ -239,9 +239,9 @@
 --         `object_z_m`). So a move or a rotation of the object moves all of its points.
 --     So a calibration point from a standstill of a vacuum has no place of its own. One engine function gives the place of
 --     each point to every reader, from the point or from its standstill.
---     No column says on which floorplan a thing is. A floorplan shows each thing on its floor whose place is inside the area
---     of the image. For an outline or the line of a building element, the place is its middle. So a person can drag a thing
---     to another floorplan or to another floor, and the engine updates only its place and its floor.
+--     No column says on which floorplan a thing is. A floorplan shows each thing on its floor whose place is inside the part
+--     of the image that shows. For an outline or the line of a building element, the place is its middle. So a person can
+--     drag a thing to another floorplan or to another floor, and the engine updates only its place and its floor.
 --     When a person changes the place, the size, the rotation or the shear of a floorplan, they choose what moves: only the
 --     image, or the image with the things on it. The screen lists the things. The engine then updates these places in the
 --     same transaction, so that each thing stays at the same point of the image. The rotation of the things changes too, and
@@ -731,10 +731,10 @@ CREATE UNIQUE INDEX room_corner_by_room ON room_corner (room_id, outline_positio
 -- ====================================================================== 3. The floorplans
 
 -- A floorplan: one image of one floor, or a blank area of it, on which a person draws the rooms and places the scanners. A
--- floor can have several floorplans. The row holds the placement of the image in the house, and `floorplan_image` holds the
--- image and its size. The image lies on the surface of its floor, so its placement needs no z. When a person draws or places
--- a thing on the image, the engine uses the placement to compute the place in meters, and it stores only that. The z of the
--- thing comes from its height above the surface at that place.
+-- floor can have several floorplans. The row holds the placement of the image in the house and the part of it that shows,
+-- and `floorplan_image` holds the image and its size. The image lies on the surface of its floor, so its placement needs no
+-- z. When a person draws or places a thing on the image, the engine uses the placement to compute the place in meters, and
+-- it stores only that. The z of the thing comes from its height above the surface at that place.
 --
 -- A new floorplan has a provisional placement, because an image does not say how large the floor is. The engine uses a usual
 -- size and lines up the image with the rooms of the floor. When nothing on the floor is measured, a person can draw at once.
@@ -779,11 +779,11 @@ CREATE TABLE floorplan (
     floorplan_type           TEXT NOT NULL DEFAULT 'scale_drawing' CONSTRAINT floorplan_floorplan_type_words CHECK (floorplan_type IN ('sketch', 'scale_drawing', 'blank', 'starter_house', 'scan', 'drawing_file', 'vacuum_map')),
     -- 1: a person hid the floorplan in the lists of all floorplans. They can show it again.
     hidden                   INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1)),
-    -- ---- the placement of the image in the house. At a rotation of 0, the house's x goes to the right of the image, and
-    -- ---- its y goes down it. A positive rotation goes from the x axis to the y axis. A mirrored image has a shear of 180.
-    -- ---- When a client saves a line-up, it also sends the old numbers that it saw. When one of them differs from the row,
-    -- ---- somebody else moved the floorplan in the meantime, and the engine refuses the save. NULL in the six columns: the
-    -- ---- image is the one of a vacuum's map. The engine computes its placement from the one of the map
+    -- ---- the placement of the whole image in the house. At a rotation of 0, the house's x goes to the right of the image,
+    -- ---- and its y goes down it. A positive rotation goes from the x axis to the y axis. A mirrored image has a shear of
+    -- ---- 180. When a client saves a line-up, it also sends the old numbers that it saw. When one of them differs from the
+    -- ---- row, somebody else moved the floorplan in the meantime, and the engine refuses the save. NULL in the six columns:
+    -- ---- the image is the one of a vacuum's map. The engine computes its placement from the one of the map
     -- ---- (`floorplan_vacuum_map`).
     -- The x of the place in the house of the image's top left corner.
     placed_origin_x_m        REAL,
@@ -809,16 +809,26 @@ CREATE TABLE floorplan (
     -- placement is provisional.
     scale_notice_dismissed   INTEGER NOT NULL DEFAULT 0 CHECK (scale_notice_dismissed IN (0, 1)),
     -- ---- the image
-    -- The present image, which no other floorplan has. When a person cuts, turns or replaces the image, the engine creates a
-    -- new row and updates this reference. So a browser can compare this number with the image that it shows, and a drawing
-    -- on an older image is out of date. After a cut or a turn, the engine updates the places on the image: the known
-    -- lengths, the places from a file, and the questions and suggestions of an AI. The things in the house do not move.
-    --
-    -- At a replace, the places on the old image say nothing about the new one. So the engine deletes the known lengths, the
-    -- row of `floorplan_file`, the questions and the suggestions, and the type becomes the one of the new image. The
-    -- placement stays only when the new image has the same proportions and the person says that it shows the same area.
-    -- Otherwise the placement is provisional again, and the screen asks for a new measurement. NULL: a blank floorplan.
+    -- The present image, which no other floorplan has. Only a person who puts another image in its place changes this
+    -- reference. So a browser can compare this number with the image that it shows, and a drawing on an older image is out
+    -- of date. The places on the old image say nothing about the new one. So the engine deletes the known lengths, the row
+    -- of `floorplan_file`, the questions and the suggestions, and the type becomes the one of the new image. The placement
+    -- stays only when the new image has the same proportions and the person says that it shows the same area. Otherwise the
+    -- placement is provisional again, and the screen asks for a new measurement. NULL: a blank floorplan.
     floorplan_image_id       INTEGER UNIQUE REFERENCES floorplan_image (id) ON DELETE RESTRICT,
+    -- ---- the part of the image that shows, as fractions of the whole image. A person cuts the image with them, and can
+    -- ---- take the cut back at any time. A cut changes neither the image nor its placement. So each place on the image
+    -- ---- stays right, such as the end of a known length. To turn the image, a person changes its rotation in the house. An
+    -- ---- AI gets only this part, in the quarter turn nearest to its rotation in the house. The engine converts the AI's
+    -- ---- places to the whole image
+    -- The left edge of the part.
+    shown_left_fraction      REAL NOT NULL DEFAULT 0 CONSTRAINT floorplan_shown_left_fraction_limit CHECK (shown_left_fraction BETWEEN 0 AND 1),
+    -- The right edge of the part.
+    shown_right_fraction     REAL NOT NULL DEFAULT 1 CONSTRAINT floorplan_shown_right_fraction_limit CHECK (shown_right_fraction BETWEEN 0 AND 1),
+    -- The top edge of the part.
+    shown_top_fraction       REAL NOT NULL DEFAULT 0 CONSTRAINT floorplan_shown_top_fraction_limit CHECK (shown_top_fraction BETWEEN 0 AND 1),
+    -- The bottom edge of the part.
+    shown_bottom_fraction    REAL NOT NULL DEFAULT 1 CONSTRAINT floorplan_shown_bottom_fraction_limit CHECK (shown_bottom_fraction BETWEEN 0 AND 1),
     created_ms               INTEGER NOT NULL,
     created_by               INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms               INTEGER NOT NULL,
@@ -837,13 +847,18 @@ CREATE TABLE floorplan (
     CONSTRAINT floorplan_vacuum_map_is_measured CHECK (floorplan_type <> 'vacuum_map' OR (floor_id IS NULL AND placement_is_provisional = 0)),
     -- Only a blank floorplan has no image.
     CONSTRAINT floorplan_image_fits_type CHECK ((floorplan_image_id IS NULL) = (floorplan_type IN ('blank', 'starter_house'))),
+    -- The part that shows has a width and a height.
+    CONSTRAINT floorplan_shown_part_has_area CHECK (shown_left_fraction < shown_right_fraction AND shown_top_fraction < shown_bottom_fraction),
+    -- A person gives a blank floorplan another size, and there is no image to cut.
+    CONSTRAINT floorplan_shown_part_needs_image
+        CHECK (floorplan_image_id IS NOT NULL OR (shown_left_fraction = 0 AND shown_right_fraction = 1 AND shown_top_fraction = 0 AND shown_bottom_fraction = 1)),
     -- The parent key of a known length, which needs a measured placement.
     UNIQUE (id, placement_is_provisional)
 ) STRICT;
 
--- An image of a floorplan, with its size. The engine never updates a row. When a person cuts, turns or replaces an image,
--- the engine creates a new row. It keeps the old row as long as a floorplan or a value in the history of the configuration
--- references it, so that an undo can use the image.
+-- An image of a floorplan, with its size. The engine never updates a row. When a person replaces an image, the engine
+-- creates a new row. It keeps the old row as long as a value in the history of the configuration references it, so that an
+-- undo can use the image.
 CREATE TABLE floorplan_image (
     -- The key of the row.
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -965,8 +980,8 @@ CREATE TABLE floorplan_file_wall_end (
 
 -- The facts about a floorplan whose image PadSpan drew from the map of a vacuum: which map it is, and which part of the map
 -- the image shows. The floorplan has no placement of its own. The engine computes it from the placement of the map and from
--- this part, so the two can never disagree. When a person cuts or turns the image, only this part changes. A floorplan of a
--- map that nobody lined up has no placement yet, and no screen shows it in the house.
+-- this part, so the two can never disagree. When a person turns the image, the placement of the map changes. A floorplan of
+-- a map that nobody lined up has no placement yet, and no screen shows it in the house.
 CREATE TABLE floorplan_vacuum_map (
     -- The floorplan.
     floorplan_id         INTEGER PRIMARY KEY,
@@ -984,7 +999,8 @@ CREATE TABLE floorplan_vacuum_map (
     map_width_m          REAL NOT NULL CONSTRAINT floorplan_vacuum_map_map_width_m_limit CHECK (map_width_m > 0),
     -- The depth of the part.
     map_depth_m          REAL NOT NULL CONSTRAINT floorplan_vacuum_map_map_depth_m_limit CHECK (map_depth_m > 0),
-    -- The rotation of the image on the map.
+    -- The rotation of the image on the map. The engine draws the image along the axes of the map, so only an old image from
+    -- the upgrade can have a rotation.
     map_rotation_degrees REAL NOT NULL DEFAULT 0,
     created_ms           INTEGER NOT NULL,
     created_by           INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
@@ -1123,9 +1139,9 @@ CREATE TABLE floorplan_ai_read (
     read_number             INTEGER NOT NULL CONSTRAINT floorplan_ai_read_read_number_limit CHECK (read_number >= 1),
     -- The floorplan that the AI read.
     floorplan_id            INTEGER NOT NULL REFERENCES floorplan (id) ON DELETE CASCADE,
-    -- The image that the AI saw. NULL: the engine deleted it, because a person cut, turned or replaced the image of the
-    -- floorplan.
-    floorplan_image_id      INTEGER REFERENCES floorplan_image (id) ON DELETE SET NULL,
+    -- The hash of what the AI saw: the image, the part of it that showed, and its quarter turn. A later read with the same
+    -- hash by the same AI uses this answer. NULL: the upgrade created the row, and nothing says what the AI saw.
+    seen_sha256             TEXT CONSTRAINT floorplan_ai_read_seen_sha256_form CHECK (length(seen_sha256) = 64 AND seen_sha256 NOT GLOB '*[^0-9a-f]*'),
     -- The AI Task entity of Home Assistant that read it: the one of the job 'ai_task', or the second one when the first gave
     -- no answer. NULL: the upgrade created the row, and the old file does not say which one it was.
     ai_task_entity_id       INTEGER REFERENCES entity (id) ON DELETE RESTRICT,
@@ -1155,8 +1171,8 @@ CREATE TABLE floorplan_ai_read (
 ) STRICT, WITHOUT ROWID;
 -- Finds the reads of a floorplan when the engine deletes it, and the last session about it.
 CREATE INDEX floorplan_ai_read_by_floorplan ON floorplan_ai_read (floorplan_id);
--- Finds an earlier read of the same image.
-CREATE INDEX floorplan_ai_read_by_image ON floorplan_ai_read (floorplan_image_id) WHERE floorplan_image_id IS NOT NULL;
+-- Finds an earlier read of the same content.
+CREATE INDEX floorplan_ai_read_by_seen_sha256 ON floorplan_ai_read (seen_sha256) WHERE seen_sha256 IS NOT NULL;
 
 -- ------------------------------------------------ what a file or an AI proposes for the house
 
@@ -1167,8 +1183,7 @@ CREATE INDEX floorplan_ai_read_by_image ON floorplan_ai_read (floorplan_image_id
 -- The suggestions of a file stay as long as the floorplan. When a person corrects the floorplan, the engine compares the
 -- outline of a room in the file with the room of the house. The suggestions of an AI go with their session, except the ones
 -- that a person called wrong. A later session then does not propose the same type at that place again. When a person
--- replaces the image of a floorplan, the engine deletes its suggestions, because their places are on the old image. After a
--- cut or a turn of the image, the engine updates these places.
+-- replaces the image of a floorplan, the engine deletes its suggestions, because their places are on the old image.
 --
 -- The ends of a length, of a door and of a window, and the corners of a room, are in `floorplan_suggestion_point`. A
 -- proposed placement is in `floorplan_suggestion_placement`.
@@ -1226,9 +1241,9 @@ CREATE TABLE floorplan_suggestion (
     stairs_shape            TEXT CONSTRAINT floorplan_suggestion_stairs_shape_form CHECK (stairs_shape GLOB '[a-z]*' AND stairs_shape NOT GLOB '*[^a-z0-9_]*'),
     -- Whether the stairs go up or down from this floor. NULL: the image does not show it, or another type.
     stairs_direction        TEXT CONSTRAINT floorplan_suggestion_stairs_direction_words CHECK (stairs_direction IN ('up', 'down')),
-    -- The hash of what the AI saw: the image, its placement and the thing in the house, such as the outline of a room. When
-    -- a person accepts the suggestion and the hash is different now, the engine saves nothing, and the screen says so. NULL:
-    -- a file proposes it.
+    -- The hash of what the suggestion is about: what the AI saw (`floorplan_ai_read.seen_sha256`), the placement of the
+    -- floorplan and the thing in the house, such as the outline of a room. When a person accepts the suggestion and the hash
+    -- is different now, the engine saves nothing, and the screen says so. NULL: a file proposes it.
     seen_sha256             TEXT CONSTRAINT floorplan_suggestion_seen_sha256_form CHECK (length(seen_sha256) = 64 AND seen_sha256 NOT GLOB '*[^0-9a-f]*'),
     -- ---- the thing in the house that the suggestion is about, or that the engine created when a person accepted it
     -- The floor, for a suggestion of the type 'floor'. NULL: another type.

@@ -94,6 +94,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 ### 7.5.2 Floorplans
 
 - The database holds the bytes of the image. A floorplan with a missing file keeps its size: it references a row of `floorplan_image` that has the width and the height and no bytes.
+- An image that a person cut or turned in the pre-engine version comes as it is, because the old file holds only the result. So all of it shows.
 - A floorplan with no scale gets a provisional placement over the rooms of its floor.
 - The upgrade stores a mirrored floorplan as a rotation and a shear that give the same result. The reason is that each length in the schema is above 0.
 - **The upgrade omits the link between two floorplans.** It also omits the empty margins that the pre-engine version added to an image so that things from another floorplan had space on it. Each floorplan now has its own placement in the house, so a thing can be outside of an image.
