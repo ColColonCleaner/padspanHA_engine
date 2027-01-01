@@ -15,7 +15,7 @@ HOUSE = """
     INSERT INTO floor (id, name, storey_number, bottom_z_m, top_z_m) VALUES (1, 'Ground', 0, 0, 2.8), (2, 'Upstairs', 1, 2.8, 5.6);
     INSERT INTO floorplan (id, name, floor_id, placement_is_provisional, placed_origin_x_m, placed_origin_y_m, placed_width_m, placed_depth_m,
             floorplan_image_id) VALUES (1, 'One', 1, 0, 0, 0, 10.1, 8.7, 1);
-    INSERT INTO room (id, floor_id, name, outline_source) VALUES (1, 1, 'Kitchen', 'drawn'), (2, 1, 'Hall', 'drawn');
+    INSERT INTO room (id, floor_id, name, outline_creation_method) VALUES (1, 1, 'Kitchen', 'drawn'), (2, 1, 'Hall', 'drawn');
     INSERT INTO room_corner (room_id, outline_position, x_m, y_m) VALUES (1, 0, 0.1, 0.7), (1, 1, 3.3, 0.7), (1, 2, 3.3, 2.9), (2, 0, 4.1, 0.3), (2, 1, 6.7, 0.3), (2, 2, 6.7, 5.9);
     INSERT INTO device (id) VALUES (1), (2);
     INSERT INTO device_notification_rule (device_id, notifies_on_arrival) VALUES (1, 1);
@@ -91,33 +91,33 @@ def test_the_history_holds_no_large_file_and_no_phone_key(db) -> None:
 def test_a_change_holds_the_value_before_it_and_after_it(db) -> None:
     with act(db, "receiver_change") as number:
         db.execute("UPDATE receiver SET placed_x_m = 0.123456789012345, name = 'Shelf' WHERE id = 1")
-    change = db.execute("SELECT id, table_name, row_key, change_type FROM config_change WHERE config_act_id = ?", (number,)).fetchall()
+    change = db.execute("SELECT id, table_name, row_key, change_type FROM configuration_change WHERE configuration_act_id = ?", (number,)).fetchall()
     assert [tuple(c)[1:] for c in change] == [("receiver", "[1]", "update")]
-    values = db.execute("SELECT column_name, before_value, after_value FROM config_change_value WHERE config_change_id = ? ORDER BY 1", (change[0][0],)).fetchall()
+    values = db.execute("SELECT column_name, before_value, after_value FROM configuration_change_value WHERE configuration_change_id = ? ORDER BY 1", (change[0][0],)).fetchall()
     assert values == [("name", None, "Shelf"), ("placed_x_m", 0.1, 0.123456789012345)]
 
 
 def test_an_update_that_changes_nothing_records_no_change(db) -> None:
     with act(db, "receiver_change") as number:
         db.execute("UPDATE receiver SET placed_x_m = placed_x_m")
-    assert db.execute("SELECT count(*) FROM config_change WHERE config_act_id = ?", (number,)).fetchone() == (0,)
+    assert db.execute("SELECT count(*) FROM configuration_change WHERE configuration_act_id = ?", (number,)).fetchone() == (0,)
 
 
 def test_a_row_that_a_foreign_key_deletes_is_in_the_history(db) -> None:
     with act(db, "device_notification_rule_delete") as number:
         db.execute("DELETE FROM device_notification_rule")
-    deleted = db.execute("SELECT table_name, row_key FROM config_change WHERE config_act_id = ? AND change_type = 'delete' ORDER BY 1, 2", (number,)).fetchall()
+    deleted = db.execute("SELECT table_name, row_key FROM configuration_change WHERE configuration_act_id = ? AND change_type = 'delete' ORDER BY 1, 2", (number,)).fetchall()
     assert deleted == [("device_notification_rule", "[1]"), ("device_notification_rule_room", "[1,1]"), ("device_notification_rule_room", "[1,2]")]
 
 
 def test_a_change_with_no_act_is_refused_and_the_engines_own_write_is_not(db) -> None:
-    acts = db.execute("SELECT count(*) FROM config_change").fetchone()
+    acts = db.execute("SELECT count(*) FROM configuration_change").fetchone()
     for statement in ("INSERT INTO room (name) VALUES ('Hall 2')", "UPDATE room SET name = 'x'", "DELETE FROM device_notification_rule"):
         with pytest.raises(sqlite3.IntegrityError, match="a change of the configuration needs an act"):
             db.execute(statement)
     db.execute("INSERT INTO device (device_type) VALUES ('phone')")
     db.execute("INSERT INTO setting (setting_key, value) VALUES ('made_up_setting', 1)")
-    assert db.execute("SELECT count(*) FROM config_change").fetchone() == acts
+    assert db.execute("SELECT count(*) FROM configuration_change").fetchone() == acts
 
 
 def test_the_undo_reaches_each_point_and_an_undo_can_be_undone(db) -> None:
@@ -130,7 +130,7 @@ def test_the_undo_reaches_each_point_and_an_undo_can_be_undone(db) -> None:
         assert undo_to(db, point) == []
         assert state(db) == points[point - 1], point
     # An undo is an act too, so its own undo repeats the change.
-    newest = db.execute("SELECT max(id) FROM config_act").fetchone()[0]
+    newest = db.execute("SELECT max(id) FROM configuration_act").fetchone()[0]
     assert undo(db, [newest]) == []
     assert state(db) == points[1]
 
@@ -150,7 +150,7 @@ def test_one_undo_undoes_a_group_of_acts(db) -> None:
         db.execute("INSERT INTO room (id, floor_id, name) VALUES (3, 1, 'Pantry')")
     with act(db, "ai_stairs", first=first):
         db.execute("INSERT INTO furniture_piece (id, placed_floor_id, creation_method, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 'build', 1, 1, 0)")
-    group = [i for (i,) in db.execute("SELECT id FROM config_act WHERE id = ?1 OR first_act_id = ?1", (first,))]
+    group = [i for (i,) in db.execute("SELECT id FROM configuration_act WHERE id = ?1 OR first_act_id = ?1", (first,))]
     assert undo(db, group) == []
     assert state(db) == before
 
@@ -198,7 +198,7 @@ def test_the_undo_of_a_cut_finds_the_old_image(db) -> None:
         db.execute("UPDATE floorplan SET floorplan_image_id = 2")
     # The retention deletes an image that neither a floorplan nor the history references.
     db.execute("DELETE FROM floorplan_image WHERE id NOT IN (SELECT floorplan_image_id FROM floorplan)"
-               " AND id NOT IN (SELECT coalesce(v.before_value, v.after_value) FROM config_change_value v WHERE v.column_name = 'floorplan_image_id')")
+               " AND id NOT IN (SELECT coalesce(v.before_value, v.after_value) FROM configuration_change_value v WHERE v.column_name = 'floorplan_image_id')")
     assert undo(db, [cut]) == []
     assert db.execute("SELECT i.id, i.width_pixels FROM floorplan f JOIN floorplan_image i ON i.id = f.floorplan_image_id").fetchone() == (1, 100)
     assert db.execute("SELECT id FROM floorplan_image").fetchall() == [(1,), (2,)]
@@ -212,17 +212,17 @@ def test_the_undo_of_the_first_measurement_makes_the_placement_provisional_again
     with act(db, "floorplan_measure") as measured:
         db.execute("UPDATE floorplan SET placement_is_provisional = 0 WHERE id = 2")
         db.execute("INSERT INTO floorplan_known_length (floorplan_id, measurement_number, first_point_x_fraction, first_point_y_fraction, second_point_x_fraction,"
-                   " second_point_y_fraction, distance_m) VALUES (2, 0, 0, 0, 1, 0, 9)")
+                   " second_point_y_fraction, length_m) VALUES (2, 1, 0, 0, 1, 0, 9)")
     assert undo(db, [measured]) == []
     assert state(db) == before
 
 
 def test_a_fault_undoes_the_whole_act(db) -> None:
-    before = state(db), db.execute("SELECT count(*) FROM config_act").fetchone()
+    before = state(db), db.execute("SELECT count(*) FROM configuration_act").fetchone()
     with pytest.raises(sqlite3.IntegrityError), act(db, "fault"):
         db.execute("UPDATE room SET name = 'x' WHERE id = 1")
         db.execute("UPDATE room SET floor_id = 99 WHERE id = 1")
-    assert (state(db), db.execute("SELECT count(*) FROM config_act").fetchone()) == before
+    assert (state(db), db.execute("SELECT count(*) FROM configuration_act").fetchone()) == before
 
 
 def test_the_history_records_each_column_of_each_followed_table(db) -> None:
@@ -241,7 +241,7 @@ WHO_AND_WHEN = "SELECT created_ms, created_by, updated_ms, updated_by FROM "
 
 def test_the_undo_of_a_merge_of_two_devices_separates_them_again(db) -> None:
     db.executescript("""
-        INSERT INTO device (id, name, followed) VALUES (3, 'Keys', 1);
+        INSERT INTO device (id, name, tracking_choice) VALUES (3, 'Keys', 'followed');
         INSERT INTO identifier_address (id, address, device_id, device_proof, device_proven_ms, first_heard_ms, last_heard_ms)
             VALUES (1, '5A:5A:5A:00:00:01', 1, 'first', 1, 1, 1), (2, '5A:5A:5A:00:00:02', 3, 'first', 1, 1, 1);
         INSERT INTO history_room_span (device_id, start_ms, end_ms, room_id, start_reason) VALUES (1, 1, 5, 1, 'arrival'), (3, 3, 9, 2, 'arrival');
@@ -249,8 +249,8 @@ def test_the_undo_of_a_merge_of_two_devices_separates_them_again(db) -> None:
     before, history = state(db), [db.execute(f"SELECT * FROM {table}").fetchall() for table in ("history_room_span", "history_device_location")]
     with act(db, "device_merge") as merge:
         db.execute("UPDATE identifier_address SET device_id = 1 WHERE device_id = 3")
-        db.execute("UPDATE device SET name = 'Keys', followed = 1 WHERE id = 1")
-        db.execute("UPDATE device SET name = NULL, followed = 0, merged_into = 1 WHERE id = 3")
+        db.execute("UPDATE device SET name = 'Keys', tracking_choice = 'followed' WHERE id = 1")
+        db.execute("UPDATE device SET name = NULL, tracking_choice = NULL, merged_into = 1 WHERE id = 3")
     assert state(db) != before
     assert undo(db, [merge]) == []
     assert state(db) == before
@@ -298,6 +298,6 @@ def test_the_delete_of_an_old_act_deletes_its_changes_and_keeps_the_later_acts(d
     with act(db, "room_rename") as first:
         db.execute("UPDATE room SET name = 'Cooking' WHERE id = 1")
     undo(db, [first])
-    db.execute("DELETE FROM config_act WHERE id <= ?", (first,))
-    assert db.execute("SELECT undoes_act_id, (SELECT count(*) FROM config_change), (SELECT count(*) FROM config_change_value) FROM config_act").fetchall() == [(None, 1, 1)]
+    db.execute("DELETE FROM configuration_act WHERE id <= ?", (first,))
+    assert db.execute("SELECT undoes_act_id, (SELECT count(*) FROM configuration_change), (SELECT count(*) FROM configuration_change_value) FROM configuration_act").fetchall() == [(None, 1, 1)]
     assert db.execute("SELECT name FROM room WHERE id = 1").fetchone() == ("Kitchen",)

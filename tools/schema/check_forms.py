@@ -23,6 +23,8 @@ forms are:
     AUTOINCREMENT for each `id`, and WITHOUT ROWID for each table with another key, or a comment that says why the
     table keeps its rowid
     a comment names only a table, a column or a word that exists, and it fits in 125 characters
+    one meaning for an ending: `_by` is a foreign key to `author`, `_number` counts from 1, and a hash ends in `_sha256`
+    a column that SQLite computes only where a key, an index or a check needs it
     one verb for one operation on a row, from the list in the script's head. Neither a comment nor a name has one of the
     words that the list replaces
     the four columns of who and when in each table, except in the tables that the script's head names. The head holds the
@@ -39,6 +41,7 @@ SCHEMA = Path(__file__).resolve().parents[2] / "custom_components" / "padspan_ha
 COMMENT_WIDTH = 125
 # The words that the verbs in the script's head replace: create, delete, reference and drop.
 OLD_WORDS = "made|gone|links?|linked|removes|removed|(?<!to )remove"      # "to remove" is in the list, where it explains two verbs
+SHORT_WORDS = "config|digest|hash"       # a shortened word, and two other words for a hash
 # What the rule of a column with one of these endings holds.
 RULED_ENDINGS = {"_count": "CHECK", "_fraction": "BETWEEN 0", "_color": "GLOB '#"}
 # Who created a row and when, and who updated it last.
@@ -74,7 +77,9 @@ def _column_findings(db: sqlite3.Connection, table: str, above: str, body: str, 
     found: list[str] = []
     # name, type, NOT NULL, default, place in the key, hidden: a generated column has a value above 0 in the last one
     info = {row[1]: row for row in db.execute(f"PRAGMA table_xinfo({table})")}
-    references = {row[3] for row in db.execute(f"PRAGMA foreign_key_list({table})")}
+    references = {row[3]: row[2] for row in db.execute(f"PRAGMA foreign_key_list({table})")}
+    code = " ".join(line for line in body.split("\n") if not line.strip().startswith("--"))
+    code += " ".join(row[0] for row in db.execute("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL", (table,)))
     lines = body.split("\n")
     comment: list[str] = []
     group = ""                                  # the heading of a group of columns, which can say what NULL means for each one
@@ -115,6 +120,12 @@ def _column_findings(db: sqlite3.Connection, table: str, above: str, body: str, 
                     found.append(f"no rule for {ending}: {table}.{name}")
         if name.endswith("_ms") and kind != "INTEGER":
             found.append(f"a time that is no INTEGER: {table}.{name}")
+        if name.endswith("_by") and references.get(name) != "author":
+            found.append(f"a name that ends in _by and references no author: {table}.{name}")
+        if name.endswith("_number") and name not in references and name != "storey_number" and not re.search(rf"{name} (>= 1\b|BETWEEN 1 AND)", rest):
+            found.append(f"a number that does not count from 1: {table}.{name}")
+        if generated and len(re.findall(rf"\b{name}\b", code)) < 2:
+            found.append(f"a computed column that no key, index or check needs: {table}.{name}")
         if "percent" in name:
             found.append(f"a percentage in place of a fraction: {table}.{name}")
         if name.endswith(("_m", "_db", "_dbm", "_fraction")) and kind != "REAL" and name != "transmit_power_dbm":
@@ -153,6 +164,7 @@ def findings(text: str) -> list[str]:
         if not (len(key) == 1 and key[0][2] == "INTEGER") and "WITHOUT ROWID" not in sql.rsplit(")", 1)[1] and "rowid" not in comments.get(name, ""):
             found.append(f"a key of another kind and no WITHOUT ROWID: {name}")
     found += [f"an old word in a name: {name}" for name in known if re.search(rf"(^|_)({OLD_WORDS})(_|$)", name)]
+    found += [f"a word that the names do not use: {name}" for name in known if re.search(rf"(^|_)({SHORT_WORDS})(_|$)", name)]
     for number, line in enumerate(text.split("\n"), 1):
         if not line.strip().startswith("--"):
             continue

@@ -68,9 +68,18 @@ def test_a_name_that_the_database_does_not_have_is_a_finding(found, tmp_path) ->
                       "CREATE TABLE room_corner (room_id INTEGER, corner_type TEXT CONSTRAINT room_corner_words CHECK (corner_type IN ('room_edge')));\n",
                       encoding="utf-8")
     right = "`room`, `room_corner`, `room_corner.room_id`, `room_id`, `room_edge`, `room_corner_words`, `room_`, `house_job`, `room.name`, `padspan.db`"
-    assert found(**{"01_HOUSE": ONE + f"\n{right}\n\n`room_wall` and `room.title`, `room_wall.id`\n\n```text\n`room_wall`\n```\n"}) == [
+    assert found(**{"01_HOUSE": ONE + f"\n{right}\n\n`room_wall` and `room.title`, `old_wall.room_id`\n\n```text\n`room_wall`\n```\n"}) == [
         "docs/01_HOUSE.md:17: the database has no room_wall", "docs/01_HOUSE.md:17: the database has no room.title",
-        "docs/01_HOUSE.md:17: the database has no room_wall.id"]
+        "docs/01_HOUSE.md:17: the database has no old_wall.room_id"]
+
+
+def test_a_list_of_tables_names_each_table_and_no_other_one(found, tmp_path) -> None:
+    script = tmp_path / check.SCHEMA
+    script.parent.mkdir(parents=True)
+    script.write_text("CREATE TABLE room (id INTEGER PRIMARY KEY);\nCREATE TABLE floor (id INTEGER PRIMARY KEY);\n", encoding="utf-8")
+    table = "\n| Part, by `its_word` | Tables |\n|---|---|\n| The rooms | `room`, `old_room` |\n\n| Part | Fact |\n|---|---|\n| The roof | `high_roof` |\n"
+    assert found(**{"01_HOUSE": ONE + table}) == [
+        "docs/01_HOUSE.md:17: a list of tables names old_room, and the database does not have it", "no document names the table floor"]
 
 
 @pytest.mark.parametrize(("text", "plain"), [

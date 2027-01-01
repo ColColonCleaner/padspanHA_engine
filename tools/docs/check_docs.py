@@ -18,6 +18,8 @@ for each finding, and it exits with 1 when it has one. The rules are:
     the label of a link to a numbered header holds the number, because a reader on GitHub finds the header by it
     inline code that starts with the first word of a table's name and an underscore, such as `room_corner`, is a name or a
     value of the database's script, and `room.name` names a column of that table
+    in a list whose last heading is `Tables`, each name in inline code is a name of the database's script. When the
+    documents have such a list, they name every table of the script
     no document, and no comment in the database's script, uses a phrase that makes a reader stop, such as `each other row`
     for `every other row`. HARD_PHRASES holds each one with its plain form
 
@@ -150,12 +152,34 @@ def _name_findings(name: str, text: str, tables: dict[str, set[str]], others: se
                 continue
             table, _, column = code.partition(".")
             if column:
-                wrong = column not in tables[table] if table in tables else "_" in table and table.split("_")[0] in first
+                wrong = column not in tables[table] if table in tables else "_" in table and (table.split("_")[0] in first or any(column in columns for columns in tables.values()))
             else:
                 wrong = "_" in code and code.split("_")[0] in first and code not in others
             if wrong:
                 found.append(f"{name}:{line}: the database has no {code}")
     return found
+
+
+def listed_tables(text: str) -> list[tuple[int, str]]:
+    """Each name in the last column of a list whose last heading is `Tables`, with its line."""
+    found: list[tuple[int, str]] = []
+    inside = False
+    for number, line in enumerate(text.split("\n"), 1):
+        cells = [cell.strip() for cell in line.strip().strip("|").split(" | ")] if line.startswith("|") else []
+        inside = bool(cells) and (inside or cells[-1] == "Tables")
+        if inside and len(cells) > 1:
+            found += [(number, code) for code in re.findall(r"`([^`]+)`", cells[-1])]
+    return found
+
+
+def _list_findings(texts: dict[str, str], tables: dict[str, set[str]], others: set[str]) -> list[str]:
+    """The names in the lists of tables that the database does not have, and the tables that no document names."""
+    listed = [(name, line, code) for name, text in texts.items() for line, code in listed_tables(text)]
+    if not listed:
+        return []
+    found = [f"{name}:{line}: a list of tables names {code}, and the database does not have it" for name, line, code in listed if code not in others]
+    named = {code for text in texts.values() for code in re.findall(r"`([^`]+)`", text)}
+    return found + [f"no document names the table {table}" for table in sorted(set(tables) - named)]
 
 
 def _wording_findings(name: str, lines: list[tuple[int, str]]) -> list[str]:
@@ -185,6 +209,8 @@ def findings(root: Path) -> list[str]:
         numbers[own] = path.name
         found += _number_findings(f"docs/{path.name}", own, texts[path])
         found += _name_findings(f"docs/{path.name}", texts[path], tables, others)
+    if tables:
+        found += _list_findings({f"docs/{path.name}": texts[path] for path in documents}, tables, others)
     for path in list(texts):
         found += _link_findings(root, path, texts)
         if path in documents or path.parent == root:

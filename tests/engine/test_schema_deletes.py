@@ -17,8 +17,8 @@ from schema_db import new_database
 # old act, so a person's work and a measured history below one of these is not in the list, and neither is anything below a
 # person.
 DELETED = {
-    "config_act": "config_change.config_act_id",
-    "config_change": "config_change_value.config_change_id",
+    "configuration_act": "configuration_change.configuration_act_id",
+    "configuration_change": "configuration_change_value.configuration_change_id",
     "room": "robovac_room_offset.room_id room_corner.room_id",
     "floorplan": (
         "floorplan_ai_question.floorplan_id floorplan_ai_question.other_floorplan_id floorplan_ai_read.floorplan_id "
@@ -27,7 +27,7 @@ DELETED = {
     ),
     "floorplan_file": "floorplan_file_omitted_part.floorplan_id floorplan_file_piece.floorplan_id floorplan_file_room.floorplan_id floorplan_file_wall_end.floorplan_id",
     "floorplan_file_room": "floorplan_file_room_corner.floorplan_id+file_room_number",
-    "floorplan_file_piece": "viewer_recipe.file_floorplan_id+file_piece_number",
+    "floorplan_file_piece": "thing_form.file_floorplan_id+file_piece_number",
     "floorplan_ai_session": "floorplan_ai_question.floorplan_ai_session_id floorplan_ai_read.floorplan_ai_session_id",
     "floorplan_ai_question": "floorplan_ai_question_point.floorplan_ai_session_id+question_number",
     "floorplan_ai_suggestion": (
@@ -35,8 +35,8 @@ DELETED = {
         "floorplan_ai_suggestion_stairs.floorplan_ai_suggestion_id+suggestion_type"
     ),
     "building_element": (
-        "accuracy_finding_answer.building_element_id building_element_door.building_element_id+building_element_type building_element_open_edge.building_element_id+building_element_type "
-        "building_element_point.building_element_id+building_element_type building_element_window.building_element_id+building_element_type"
+        "accuracy_finding_answer.building_element_id building_element_door.building_element_id+building_element_type building_element_entity.building_element_id+building_element_type building_element_open_edge.building_element_id+building_element_type "
+        "building_element_point.building_element_id+building_element_type"
     ),
     "device": (
         "identifier_address_guess.device_id identifier_address_question.device_id identifier_address_refusal.device_id "
@@ -72,10 +72,10 @@ DELETED = {
     "guest_stay_room": "guest_stay_notification.guest_stay_room_id",
     "guest_stay_earlier_total": "guest_stay_earlier_total_room.guest_stay_id",
     "furniture_model": "furniture_model_file.furniture_model_id furniture_model_rotation.furniture_model_id",
-    "furniture_piece": "viewer_recipe.furniture_piece_id",
-    "viewer_recipe": "viewer_recipe_color.viewer_recipe_id",
+    "furniture_piece": "thing_form.furniture_piece_id",
+    "thing_form": "thing_form_color.thing_form_id",
     "viewer_director_subject": "viewer_director_subject_room.viewer_director_subject_id",
-    "robovac": "robovac_error_stop.robovac_id robovac_preset.robovac_id robovac_tag_alarm.robovac_id robovac_wifi_level.robovac_id",
+    "robovac": "robovac_beacon_program.robovac_id robovac_error_stop.robovac_id robovac_preset.robovac_id robovac_tag_alarm.robovac_id robovac_wifi_level.robovac_id",
     "robovac_map": "robovac_map_read.robovac_map_id",
     "robovac_preset": "robovac_preset_room.robovac_preset_id+robovac_id",
     "robovac_outing": "robovac_outing_accuracy.robovac_outing_id robovac_outing_track.robovac_outing_id",
@@ -85,7 +85,7 @@ DELETED = {
 
 # For each table: the foreign keys that a delete of its row clears. Each such row is true without the reference.
 CLEARED = {
-    "config_act": "config_act.first_act_id config_act.undoes_act_id floorplan_ai_session.first_act_id",
+    "configuration_act": "configuration_act.first_act_id configuration_act.undoes_act_id floorplan_ai_session.first_act_id",
     "room": "robovac_error_stop.room_id robovac_tag_alarm.room_id",
     "floorplan": "robovac_map.floorplan_id+floorplan_type",
     "floorplan_ai_session": "floorplan_ai_suggestion.floorplan_ai_session_id",

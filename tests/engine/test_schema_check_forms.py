@@ -51,6 +51,9 @@ WHO = ("-- Four columns say it in each table: `created_ms`. These tables do not 
     pytest.param(_with("-- The room.\n    room TEXT,").replace("says when.", "says when. NULL in a column: not known."), id="the table's comment says it"),
     pytest.param(_with("-- Whose. It is not a foreign key: another system owns it.\n    person_id INTEGER NOT NULL,"), id="a number with a reason for no foreign key"),
     pytest.param(_with("-- The maker. NULL: not known.\n    make TEXT,"), id="the make of a device is no old word"),
+    pytest.param(_with("-- The part.\n    part_number INTEGER NOT NULL CHECK (part_number BETWEEN 1 AND 9),"), id="a number that counts from 1"),
+    pytest.param(_with("-- The type in capitals.\n    capitals TEXT GENERATED ALWAYS AS (upper(tag_type)) VIRTUAL,")
+                 + "-- By the capitals.\nCREATE INDEX tag_by_capitals ON tag (capitals);\n", id="a computed column with an index"),
     pytest.param(SOUND + "\n-- The words. A row is long, so the table keeps its rowid.\nCREATE TABLE word (\n    -- The word.\n    word TEXT PRIMARY KEY\n) STRICT;\n",
                  id="a table with a reason for its rowid"),
 ])
@@ -72,6 +75,11 @@ def test_a_script_that_keeps_each_form_has_no_finding(script) -> None:
     (_with("-- When.\n    lost_ms TEXT NOT NULL,"), "a time that is no INTEGER: tag.lost_ms"),
     (_with("-- How far.\n    distance_m INTEGER NOT NULL,"), "a unit that is no REAL: tag.distance_m"),
     (_with("-- Whose.\n    person_id INTEGER NOT NULL,"), "a number that references a row with no foreign key: tag.person_id"),
+    (_with("-- How.\n    found_by TEXT NOT NULL,"), "a name that ends in _by and references no author: tag.found_by"),
+    (_with("-- The part, from 0.\n    part_number INTEGER NOT NULL CHECK (part_number >= 0),"), "a number that does not count from 1: tag.part_number"),
+    (_with("-- The hash.\n    photo_digest TEXT NOT NULL,"), "a word that the names do not use: photo_digest"),
+    (_with("-- The type in capitals.\n    capitals TEXT GENERATED ALWAYS AS (upper(tag_type)) VIRTUAL,"),
+     "a computed column that no key, index or check needs: tag.capitals"),
     (SOUND.replace(" CHECK (tag_type IN ('key', 'bag'))", ""), "a type with no rule: tag.tag_type"),
     (SOUND.replace("    id INTEGER PRIMARY KEY AUTOINCREMENT,", "    id INTEGER PRIMARY KEY,"), "an id with no AUTOINCREMENT: tag"),
     (SOUND + "CREATE TABLE word (\n    -- The word.\n    word TEXT PRIMARY KEY\n) STRICT;\n", "a key of another kind and no WITHOUT ROWID: word"),
