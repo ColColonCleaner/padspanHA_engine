@@ -35,7 +35,7 @@ The complete live state of a busy home is about 2.2MB, which is too much to requ
 
 ### 10.2.3 A page that is not visible
 
-When a page is hidden, the client ends its streams and keeps its stores. When the page becomes visible again, it shows the last known state at once and then updates it from a new snapshot.
+When a page is hidden, the client ends its streams and keeps its stores. When the page becomes visible again, it shows the last known state at once and then updates it from the new snapshot of each stream.
 
 ### 10.2.4 Age and time
 
@@ -198,7 +198,7 @@ No library was found that changes the projection smoothly, so the client has its
 
 ## 10.7 Wall screens
 
-- **A wall screen reloads its page after an update,** because nobody stands there to press a button. It does this once for each new version, when nobody touched the screen for two minutes and no dialog is open.
+- **A wall screen reloads its page after an install,** because nobody stands there to press a button. It does this once for each new version, when nobody touched the screen for two minutes and no dialog is open.
 - **The browser can keep the screen on only when the page uses https** or runs on `localhost`. When it cannot, the page says so.
 - **The text size depends on the size of the screen and on how far away the people are.** Without that, a text on a 4K screen is half as large as on a 1080p screen of the same size.
 - Most TVs cannot rotate their picture, so the page can rotate itself in both directions.

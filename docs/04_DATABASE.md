@@ -25,7 +25,8 @@ Each word names one thing. Where Home Assistant has a word for a thing, the sche
 | **room** | area | A room is a volume with an outline, a bottom and a top. An area is a group of devices and has no shape. A room can represent an area |
 | **receiver** | scanner, adapter or proxy | An ESPresense or a Tasmota node is also a receiver, and it is none of these three |
 | **robovac** | vacuum | The maintainers chose this word |
-| **tag** | none | Home Assistant's `tag` is an NFC tag. These documents always write `NFC tag` for that one |
+| **tag** | none | A device that moves with a person, a guest or a robovac. Home Assistant's `tag` is an NFC tag. These documents always write `NFC tag` for that one |
+| **storey number** | `level` of a floor | The number of a storey: 0 is the ground floor. A `level` here is the strength of a signal |
 
 The other words:
 
@@ -36,7 +37,6 @@ The other words:
 | **placement** | The place, the size and the rotation of a floorplan or of a robovac's map in the house |
 | **position** | The number of a thing in an order, such as in a list. It never says where a thing is |
 | **viewer** | The one picture of the house on a screen. A person moves its camera: straight above the house, at an angle, or into a room ([10.5 The viewer](./10_CLIENT.md#10.5%20The%20viewer)) |
-| **view** | Where the camera of the viewer is, and which floors it shows |
 | **layer** | A group of things that the viewer can show or hide, such as the furniture or the floorplans |
 | **marker** | A flat sign that the viewer or a floorplan's image shows at the place of a thing |
 | **width, depth and height** | The size of a thing: its two sides seen from above, and how high it is |
@@ -49,11 +49,11 @@ The other words:
 | **level** | The strength of a signal. The name of a column with a level contains `rssi`, the word of the radio standard |
 | **visit** | All calibration points of one sender at one spot, which the radio model counts as one |
 | **line-up** | The act that gives a floorplan or a robovac's map its placement, by a person or by the engine |
+| **spot** | A small area around one place, such as a cell of 0.5m. All measurements in it count as one |
 | **offset** | A value that the engine adds to a level, to an answer or to a time |
 | **confidence** | How sure the solver is of an answer |
 | **location** | What the solver gave for a device at one time: its floor, its room and its place |
 | **correction** | The fit of a floorplan to a room scan, and nothing else |
-| **tag** | A device that moves with a person, a guest or a robovac |
 | **beacon** | A device at a place that a person gave it. `Beacon program` is the name of a feature: it measures a robovac's tag |
 | **stationary** | Describes a device that never moves |
 | **known** | Describes a device that the engine keeps, because a person or a rule did something with it |
@@ -205,8 +205,8 @@ The files of a furniture library are stored beside the database, because one lib
 | The rule that says when a person gets a message about a device, and the rooms that the rule watches | `device_notification_rule`, `device_notification_rule_room` |
 | An address, and what it sent last | `identifier_address`, `identifier_address_payload` |
 | A guess that an address belongs to a device, a question to a person about it, and the addresses that somebody refused | `identifier_address_guess`, `identifier_address_question`, `identifier_address_refusal` |
-| An iBeacon identity, and each device that sends it | `identifier_ibeacon`, `identifier_ibeacon_device` |
-| An Eddystone UID, a phone key, and an entity that represents a device | `identifier_eddystone`, `identifier_phone_key`, `identifier_entity` |
+| An identity that a sender advertises, which is an iBeacon identity or an Eddystone UID, and each device that sends it | `identifier_advertised_identity`, `identifier_advertised_identity_device` |
+| A phone key, and an entity that represents a device | `identifier_phone_key`, `identifier_entity` |
 | A rule that discards or accepts advertisements before the engine stores them | `identifier_ingest_rule` |
 | A person, the person's figure in the viewer, and the device that a user carries while they use the Locate screen | `person`, `person_figure`, `client_locate_device` |
 | What happens when a device arrives or leaves | `presence_automation` |
@@ -221,40 +221,43 @@ The files of a furniture library are stored beside the database, because one lib
 - **The type of a device says what sends the signal,** and nothing else. Another column marks a guest tag, and a robovac references its tag.
 - **When a device that nobody identified is old, the engine deletes it.** When a person created something for the device, such as a notification rule, the foreign key refuses that delete ([4.5.4 What a delete also deletes](#4.5.4%20What%20a%20delete%20also%20deletes)).
 - **The addresses of a device hold the time at which it was last heard.** The engine never deletes the newest address of a device because of its age.
-- **Several devices can send the same iBeacon identity.** `identifier_ibeacon` then holds the time of the proof and the fact that proved it.
-- **An iBeacon identity stays after the delete of its device.** The undo of the delete then gives the identity back to the device. The retention deletes an identity with no device later, but never a shared one.
+- **Several devices can send the same identity,** such as the beacons of one pack. `identifier_advertised_identity` then holds the time of the proof and the fact that proved it.
+- **An advertised identity stays after the delete of its device.** The undo of the delete then gives the identity back to the device. The retention deletes an identity with no device later, but never a shared one.
 
 ### 4.4.3 Home Assistant's entities
 
 Each entity that PadSpan uses is a row of `entity`, and every other table references that row. When Home Assistant gives an entity a new id, the engine updates one row. The domain, which is the part before the dot, never changes. So a foreign key that needs a light still references a light.
 
-**The database holds everything that a person set up, even when the bridge carries it out.** So one backup holds everything, a restore keeps the references to rooms and devices right, and a new entity id is one updated row. [9.11 What the bridge stores](./09_BRIDGE.md#9.11%20What%20the%20bridge%20stores) lists what the bridge keeps.
+**The database holds what a person set up, even when the bridge carries it out.** There are two exceptions. The bridge holds who may do what, because it checks each command, even while the engine starts. It also holds whether the vacation mode runs. So one backup holds everything else, a restore keeps the references to rooms and devices right, and a new entity id is one updated row. [9.11 What the bridge stores](./09_BRIDGE.md#9.11%20What%20the%20bridge%20stores) lists what the bridge keeps.
 
 | What a person set up | Tables |
 |---|---|
-| The lights of a room that follow people | `light_room_rule`, `light_room_rule_entity`, and a switch for each device |
+| The lights of a room that follow people | `light_room_rule`, `light_room_rule_entity`, and a mark of each device |
 | A light group: smart bulbs that work as one light, with their wall control, their wake-up, their bedtime and their night light | `light_group`, `light_group_member`, `light_group_wake_up` with `light_group_wake_up_weekday`, and `light_group_bedtime` with `light_group_bedtime_weekday` |
 | A day curve, which several light groups can use: how bright and how warm the light is, and when the day starts and ends | `light_day_curve`, `light_day_curve_sun_event` |
 | The room, the volume limit and the sources of a media player | `entity_media_player`, `entity_media_source` |
 | A light that is a line of lights, such as a strip, and its points | `entity_light_strip`, `entity_light_strip_point` |
-| WLED lights, their saved states and their groups | `light_wled`, `light_wled_state`, `light_wled_group` |
+| WLED lights, their saved states and their groups, and the sync settings that a light had before | `light_wled`, `light_wled_state`, `light_wled_group`, `light_wled_original_sync` |
 | The scenes of the house and the relay builds | `house_scene`, `house_scene_light`, `house_scene_fan`, `relay_build` and `relay_build_part` |
 | The one entity that a person selected for a job of the whole house: the rain sensor, the weather, the weather warnings, the voice of a message, and the AI that reads pictures | `entity_house_job` |
 | A single fact about an entity, such as that a sensor is not a leak sensor | A column of `entity` |
 
 **Some rows let PadSpan switch something while no person is present:** the presence automations, the lights of a room and the light groups. Each of these rows also holds the domain of its entity. The foreign key checks the domain, and a check lists the allowed ones. So even with a fault in the code, such a row can never reference a lock or a garage door.
 
-**A relay build lists only what the wizard created,** so that a person can delete exactly those things. The relays and the times are in Home Assistant's scripts, where a person can change them. A copy in the database would then be wrong.
+**A relay build lists only what the wizard created,** so that a person can delete exactly those things. The relays and the times are in Home Assistant's scripts, where a person can change them. A copy in the database would then be wrong. The engine creates the row of the build before the first part, so a stop in the middle leaves no part that no row names.
 
-**The key of a WLED light is its hardware address.** Home Assistant gives such a controller one light entity for each segment, and these entities change with the segments. So the row references no entity, and the bridge finds the entities by the address.
+**The key of a WLED light is its hardware address.** Home Assistant gives such a controller one light entity for each part of its LEDs, and these entities change with the parts. So the row references no entity, and the bridge finds the entities by the address. The sync settings that the light had before are a fact about the light and no choice of a person. So they have a table of their own, and no undo changes them.
+
+**The standard curve of the light is a row too.** It is the row of `light_day_curve` with no name. Each light group references a curve, so a person can change the light of all groups with the standard curve in one place.
 
 ### 4.4.4 Calibration and learning
 
 | What it holds | Tables |
 |---|---|
 | A known place, what each receiver heard there, and which device sent the signal | `calibration_point`, `calibration_point_level`, `calibration_sender` |
-| The radio model in use, with the strength of each sender and the line of each receiver | `calibration_radio_model`, `calibration_radio_sender_level`, `calibration_radio_receiver_line` |
-| The result of the test on the Calibration page for each point, and the scores before and after new points | `calibration_accuracy_test_point`, `calibration_accuracy_score` |
+| The radio model in use, with the strength of each sender and the line of each receiver | `calibration_radio_model`, `calibration_radio_sender_strength`, `calibration_radio_receiver_line` |
+
+Each point has a sender. The upgrade creates two senders for old points that name no device: one for the points of robovacs, and one for all others.
 
 The results of the calibration have their own tables, because a test of the points takes minutes, and because a new model depends on the one before it. The engine can compute each result again, so a delete of a receiver also deletes its results.
 
@@ -279,13 +282,14 @@ The robovacs and the statistics read these tables and keep no copy.
 |---|---|
 | A guest's stay, the rooms of the stay, the rooms that are off limits, and the notifications | `guest_stay`, `guest_stay_room`, `guest_stay_off_limits_room`, `guest_stay_notification` |
 | The totals of a stay from the pre-engine version | `guest_stay_earlier_total`, `guest_stay_earlier_total_room` |
+| The newest test of the calibration for each point, and the scores before and after new points | `accuracy_test_point`, `accuracy_calibration_score` |
 | The accuracy of each day, a person's count of the people in the house, and a person's answer to a finding | `accuracy_daily_statistic`, `accuracy_occupancy_check`, `accuracy_finding_answer` |
 | A capture, with its devices and their addresses | `capture`, `capture_device`, `capture_device_address` |
 | What happened during a capture: the reports, the answers of the solver, the changes of its inputs, and a person's statements | `capture_rssi_report`, `capture_device_location`, `capture_input_change`, `capture_statement` |
 
 **A guest's stay has its own rows,** because the engine keeps a stay longer than the history and the device. `guest_stay_room` has one row for each time that the guest was in a room. The whole summary of the stay is a query of these rows: the arrivals, the departures, each absence, and the time in each room. A notification of the stay references the row that caused it.
 
-**The accuracy has a long-term statistic.** For the days that the history still has, a query says how often the solver was right, for the house and for each room. `accuracy_daily_statistic` holds one row for each day and each kind of known place, and the engine never deletes them. Home Assistant does the same: [it deletes its states after some days, and it keeps its long-term statistics](https://data.home-assistant.io/docs/statistics/).
+**The accuracy has a long-term statistic.** For the days that the history still has, and for the newest test of the calibration, a query says how often the solver was right, for the house and for each room. `accuracy_daily_statistic` holds one row for each day and each kind of known place, and the engine never deletes them. Home Assistant does the same: [it deletes its states after some days, and it keeps its long-term statistics](https://data.home-assistant.io/docs/statistics/).
 
 **A capture is a recording,** so its devices, addresses, reports and answers are in the `capture_` tables. A delete or a merge of a device changes nothing in a capture. A person can only delete a whole capture.
 
@@ -315,7 +319,7 @@ A tag on a robovac is a device like any other. The robovac knows its place on it
 
 `setting` holds each choice that has one value for the whole house, such as how long the engine keeps the history, and how far a person went in a guide. The settings are a part of the configuration. The other parts, such as the rooms, the lights and the rules, have their own tables. A value that the engine computes and must keep is in a table of its part, such as `calibration_radio_model`.
 
-The engine's code has the list of all settings, with the type, the range and the default of each one. It checks each value when it creates, updates or reads it. A setting is a row and not a column for two reasons. First, versions often add and remove settings. Second, a wrong setting has a safe value, which is its default. No other fact in the database has that.
+The engine's code has the list of all settings, with the type, the range and the default of each one. [SETTINGS.md](./reference/SETTINGS.md) shows that list, with the function of each setting and its key in the pre-engine version. It checks each value when it creates, updates or reads it. A setting is a row and not a column for two reasons. First, versions often add and remove settings. Second, a wrong setting has a safe value, which is its default. No other fact in the database has that.
 
 - A list whose items have several facts has its own table, such as `presence_automation`. A choice for a thing is a column of that thing, such as `device.tracking_choice`.
 - A list whose items have only one fact is a group of settings, such as the skipped steps of the setup.
@@ -375,7 +379,7 @@ What a merge of two rooms does to each table that references a room:
 | What happens | The tables |
 |---|---|
 | The row gets the kept room | `floorplan_file_room`, `floorplan_ai_suggestion`, `device`, `device_notification_rule_room`, `entity_media_player`, `light_room_rule`, `calibration_point`, `guest_stay_off_limits_room`, `viewer_director_subject_room`, `robovac_segment`, `robovac_preset_room` |
-| The row keeps the retired room | `room_corner`, `calibration_accuracy_test_point`, `history_device_location`, `history_room_span`, `capture_device_location`, `capture_statement`, `accuracy_finding_answer`, `guest_stay_room`, `guest_stay_earlier_total_room`, `robovac_tag_alarm`, `robovac_error_stop` |
+| The row keeps the retired room | `room_corner`, `accuracy_test_point`, `accuracy_calibration_score`, `history_device_location`, `history_room_span`, `capture_device_location`, `capture_statement`, `accuracy_finding_answer`, `guest_stay_room`, `guest_stay_earlier_total_room`, `robovac_tag_alarm`, `robovac_error_stop` |
 | The engine deletes the row and computes it again | `robovac_room_offset` |
 
 ### 4.5.4 What a delete also deletes
@@ -404,7 +408,7 @@ The database enforces the rules. It refuses a delete that would lose something, 
 | A floorplan that nobody measured | It deletes each outline and each place that is only on this floorplan, because nobody measured them | The same |
 | An act that is older than the limit of the history | Nothing | Its changes with their values |
 | An address | It deletes the reports | What the address sent last, a guess and a question |
-| A room that no row references | It deletes all rows of the calibration's last test when one of them references the room | The corners, and the offsets from a robovac |
+| A room that no row references | It deletes all rows of the calibration's last test when one of them references the room | The corners, the offsets from a robovac, and the answers to a finding about the room |
 | A person | It deletes the person from the list that the camera follows | The person's figure. The devices stay, without a person |
 
 - **The engine deletes the history first, in small steps,** because a device can have several hundred thousand rows, and all other writes would wait for one large step. The rest is one transaction. If the engine stops in the middle, the thing still exists.
@@ -437,7 +441,7 @@ A column holds a JSON text only when three things are true: another program defi
 
 **A word of PadSpan's own code has one form.** An act, a theme or a reason of a failure is lower case English with underscores. When a later version adds words to such a list, the `CHECK` holds only the form, and no number of characters.
 
-**An id, a path or a word from another system has no maximum length.** Nothing says how long it can be, and a shortened id would be a different id. So the engine never shortens one. A name that another program sent and that only a person reads has a maximum length, because a sender could send too much. A text that a person types has the maximum length of its field.
+**An id, a path or a word from another system has no maximum length.** Nothing says how long it can be, and a shortened id would be a different id. So the engine never shortens one. The name of a floor and of a room comes from Home Assistant, and an automation compares it, so it has no maximum length either. A name that another program sent and that only a person reads has a maximum length, because a sender could send too much. A text that a person types has the maximum length of its field.
 
 ## 4.7 How much the engine writes
 

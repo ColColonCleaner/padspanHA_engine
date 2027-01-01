@@ -19,7 +19,8 @@ from schema_db import new_database
 DELETED = {
     "configuration_act": "configuration_change.configuration_act_id",
     "configuration_change": "configuration_change_value.configuration_change_id",
-    "room": "robovac_room_offset.room_id room_corner.room_id",
+    "room": "accuracy_finding_answer.other_room_id accuracy_finding_answer.room_id robovac_room_offset.room_id room_corner.room_id",
+    "floor": "accuracy_finding_answer.floor_id",
     "floorplan": (
         "floorplan_ai_question.floorplan_id floorplan_ai_question.other_floorplan_id floorplan_ai_read.floorplan_id "
         "floorplan_ai_suggestion.floorplan_id floorplan_file.floorplan_id+floorplan_type "
@@ -40,11 +41,11 @@ DELETED = {
     ),
     "device": (
         "identifier_address_guess.device_id identifier_address_question.device_id identifier_address_refusal.device_id "
-        "identifier_eddystone.device_id identifier_entity.device_id identifier_ibeacon_device.device_id"
+        "identifier_advertised_identity_device.device_id identifier_entity.device_id"
     ),
     "device_notification_rule": "device_notification_rule_room.device_id",
     "identifier_address": "identifier_address_guess.identifier_address_id identifier_address_payload.identifier_address_id identifier_address_question.identifier_address_id",
-    "identifier_ibeacon": "identifier_ibeacon_device.identifier_ibeacon_id",
+    "identifier_advertised_identity": "identifier_advertised_identity_device.identifier_advertised_identity_id",
     "receiver": "accuracy_finding_answer.receiver_id calibration_radio_receiver_line.receiver_id",
     "person": "person_figure.person_id",
     "entity_light_strip": "entity_light_strip_point.entity_id",
@@ -57,11 +58,11 @@ DELETED = {
     ),
     "light_group_wake_up": "light_group_wake_up_weekday.light_group_id",
     "light_group_bedtime": "light_group_bedtime_weekday.light_group_id",
-    "light_wled": "light_wled_state.light_wled_id",
+    "light_wled": "light_wled_original_sync.light_wled_id light_wled_state.light_wled_id",
     "relay_build": "relay_build_part.relay_build_id",
-    "calibration_sender": "calibration_radio_sender_level.calibration_sender_id",
-    "calibration_point": "accuracy_finding_answer.calibration_point_id calibration_accuracy_test_point.calibration_point_id calibration_point_level.calibration_point_id",
-    "calibration_radio_model": "calibration_radio_receiver_line.calibration_radio_model_id calibration_radio_sender_level.calibration_radio_model_id",
+    "calibration_sender": "calibration_radio_sender_strength.calibration_sender_id",
+    "calibration_point": "accuracy_finding_answer.calibration_point_id accuracy_test_point.calibration_point_id calibration_point_level.calibration_point_id",
+    "calibration_radio_model": "calibration_radio_receiver_line.calibration_radio_model_id calibration_radio_sender_strength.calibration_radio_model_id",
     "history_heard_span": "history_heard_span_receiver.identifier_address_id+start_ms",
     "capture": "capture_device.capture_id capture_input_change.capture_id capture_statement.capture_id",
     "capture_device": "capture_device_address.capture_device_id capture_device_location.capture_device_id capture_statement.capture_device_id+capture_id",
@@ -77,7 +78,7 @@ DELETED = {
     "robovac": "robovac_beacon_program.robovac_id robovac_error_stop.robovac_id robovac_preset.robovac_id robovac_tag_alarm.robovac_id robovac_wifi_level.robovac_id",
     "robovac_map": "robovac_map_read.robovac_map_id",
     "robovac_preset": "robovac_preset_room.robovac_preset_id+robovac_id",
-    "robovac_outing": "calibration_accuracy_score.robovac_outing_id+outing_type robovac_outing_track.robovac_outing_id",
+    "robovac_outing": "accuracy_calibration_score.robovac_outing_id+outing_type robovac_outing_track.robovac_outing_id",
     "robovac_room_offset_batch": "robovac_room_offset.robovac_room_offset_batch_id",
     "upgrade_store_file": "upgrade_note.store_file_name",
 }

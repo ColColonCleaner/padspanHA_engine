@@ -23,7 +23,7 @@ HOUSE = """
     INSERT INTO room_corner (room_id, outline_position, x_m, y_m) VALUES (1, 0, 0, 0), (1, 1, 1, 0), (1, 2, 1, 1), (2, 0, 5, 5), (2, 1, 6, 5), (2, 2, 6, 6);
     INSERT INTO entity (id, home_assistant_entity_id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m)
         VALUES (1, 'light.strip', NULL, NULL, NULL, NULL), (2, 'light.desk', NULL, NULL, NULL, NULL), (3, 'binary_sensor.door', NULL, NULL, NULL, NULL),
-            (4, 'sensor.shelf', 1, 1, 1, 2.0), (5, 'sensor.desk', 1, 2, 2, 0.8);
+            (4, 'sensor.shelf', 1, 1, 1, 2.0), (5, 'sensor.desk', 1, 2, 2, 0.8), (6, 'person.made_up', NULL, NULL, NULL, NULL);
     INSERT INTO furniture_piece (id, placed_floor_id, creation_method, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 'editor', 1, 1, 0), (2, 1, 'editor', 5, 5, 0);
     INSERT INTO entity_light_strip (entity_id, floor_id, shine_direction) VALUES (1, 1, 'down');
     INSERT INTO entity_light_strip (entity_id, floor_id, shine_direction, furniture_piece_id) VALUES (2, 1, 'down', 1);
@@ -34,14 +34,14 @@ HOUSE = """
     INSERT INTO building_element_entity (building_element_id, building_element_type, element_job, entity_id) VALUES (1, 'door', 'state', 3);
     INSERT INTO subzone (id, floor_id, name) VALUES (1, 1, 'Desk'), (2, 1, 'Sofa');
     INSERT INTO subzone_corner (subzone_id, outline_position, x_m, y_m) VALUES (1, 0, 0, 0), (1, 1, 1, 0), (1, 2, 1, 1);
-    INSERT INTO receiver (id, feed_source_id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m)
-        VALUES (1, 'r1', 1, 1, 1, 2.4), (2, 'r2', 1, 5, 5, 2.4);
+    INSERT INTO receiver (id, feed_type, feed_source_id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m)
+        VALUES (1, 'espresense', 'r1', 1, 1, 1, 2.4), (2, 'espresense', 'r2', 1, 5, 5, 2.4);
     INSERT INTO device (id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 1, 1, 1, 0.5), (2, 1, 5, 5, 0.5);
     INSERT INTO calibration_sender (id, device_id) VALUES (1, 1);
 """
 # Each table with a place that can follow a floorplan.
 PLACES = ["room_corner", "building_element_point", "subzone_corner", "receiver", "device", "entity", "entity_light_strip_point", "furniture_piece", "calibration_point"]
-POINT = "INSERT INTO calibration_point (id, floor_id, x_m, y_m, z_m, measured_ms) VALUES (1, 1, 1, 1, 1, 1)"
+POINT = "INSERT INTO calibration_point (id, floor_id, x_m, y_m, z_m, measured_ms, calibration_sender_id) VALUES (1, 1, 1, 1, 1, 1, 1)"
 DELETE_FLOORPLAN = "DELETE FROM floorplan WHERE id = 1"
 
 
@@ -281,8 +281,8 @@ def identified(db):
         INSERT INTO identifier_address (id, address, device_id, device_proof, device_proven_ms, first_heard_ms, last_heard_ms) VALUES (1, '5A:5A:5A:00:00:01', 1, 'first_address', 1, 1, 1);
         INSERT INTO identifier_address (id, address, first_heard_ms, last_heard_ms) VALUES (2, '5A:5A:5A:00:00:02', 1, 1), (3, '5A:5A:5A:00:00:03', 1, 1);
         INSERT INTO identifier_address_guess (identifier_address_id, device_id, guess_rule, confirmed_by_person, tag_near_owner) VALUES (2, 1, 'findmy', 0, 1), (3, 2, 'address_rotation', 1, NULL);
-        INSERT INTO identifier_ibeacon (id, uuid, major, minor) VALUES (1, '00000000-0000-0000-0000-000000000000', 1, 1);
-        INSERT INTO identifier_ibeacon_device (identifier_ibeacon_id, device_id, takes_changing_addresses) VALUES (1, 1, 0);
+        INSERT INTO identifier_advertised_identity (id, identity_type, uuid, major, minor) VALUES (1, 'ibeacon', '00000000-0000-0000-0000-000000000000', 1, 1);
+        INSERT INTO identifier_advertised_identity_device (identifier_advertised_identity_id, device_id, takes_changing_addresses) VALUES (1, 1, 0);
         INSERT INTO identifier_entity (entity_id, device_id) VALUES (3, 1);
         INSERT INTO device_notification_rule (device_id, notifies_on_arrival) VALUES (1, 1);
         INSERT INTO device_notification_rule_room (device_id, room_id) VALUES (1, 1);
@@ -312,11 +312,11 @@ def test_a_persons_work_and_the_history_refuse_the_delete_of_a_device(identified
     db = identified
     db.executescript("""
         INSERT INTO identifier_phone_key (device_id, identity_resolving_key, phone_name) VALUES (1, '00000000000000000000000000000001', 'Made-up phone');
-        INSERT INTO person (id, entity_id) VALUES (1, 2);
+        INSERT INTO person (id, entity_id) VALUES (1, 6);
         UPDATE device SET person_id = 1 WHERE id = 1;
         INSERT INTO thing_form (form_type, width_m, depth_m, height_m, device_id) VALUES ('tag', 1, 1, 1, 1);
         INSERT INTO viewer_director_subject (list_position, device_id) VALUES (0, 1);
-        INSERT INTO client_locate_device (author_id, device_id) VALUES (1, 1);
+        INSERT INTO client_locate_device (user_id, device_id) VALUES (1, 1);
         INSERT INTO history_device_location (device_id, solved_ms, room_id) VALUES (1, 1, 1);""")
     for step in STEPS_OF_A_DEVICE:
         assert refused(db, "DELETE FROM device WHERE id = 1") == "FOREIGN KEY constraint failed", step
@@ -327,7 +327,7 @@ def test_a_persons_work_and_the_history_refuse_the_delete_of_a_device(identified
 def test_the_delete_of_a_person_keeps_the_devices_with_no_person(identified) -> None:
     db = identified
     db.executescript("""
-        INSERT INTO person (id, entity_id) VALUES (1, 2);
+        INSERT INTO person (id, entity_id) VALUES (1, 6);
         UPDATE device SET person_id = 1;
         INSERT INTO person_figure VALUES (1, 'editor', 'simple', 1.75, 'medium', 'short', 0, 0, 0, 'hoodie', 'shorts',
             '#3a2a1a', '#c8956d', '#5b3a26', '#224466', '#333333', '#2b2b2f', 1, 1, 1, 1);
@@ -346,7 +346,7 @@ def test_the_delete_of_a_device_deletes_its_parts_and_keeps_the_rest(identified)
     assert row(db, "SELECT device_id, device_proof, device_proven_ms FROM identifier_address WHERE id = 1") == (None, None, None)
     assert db.execute("SELECT device_id FROM identifier_address_guess").fetchall() == [(2,)]
     # The identity stays with no device until the retention deletes it, so that an undo can give it back.
-    assert row(db, "SELECT (SELECT count(*) FROM identifier_ibeacon), (SELECT count(*) FROM identifier_ibeacon_device)") == (1, 0)
+    assert row(db, "SELECT (SELECT count(*) FROM identifier_advertised_identity), (SELECT count(*) FROM identifier_advertised_identity_device)") == (1, 0)
     assert row(db, "SELECT (SELECT count(*) FROM device_notification_rule_room), (SELECT count(*) FROM identifier_entity)") == (0, 0)
     # An automatic point is the device's own. A point that a person created keeps its sender, which has no device now.
     assert db.execute("SELECT id, calibration_sender_id FROM calibration_point").fetchall() == [(2, 1)]
@@ -410,7 +410,7 @@ def test_the_newest_row_of_the_history_says_where_a_device_was_last(identified) 
                                   "rssi_at_1m_dbm = -59", "expected_room_id = 1", "phone_key_notice_dismissed = 1", "person_id = 1",
                                   "placed_floor_id = 1, placed_x_m = 1, placed_y_m = 1, placed_z_m = 1"])
 def test_a_fact_of_a_person_makes_a_device_known(db, fact) -> None:
-    db.executescript("INSERT INTO device (id) VALUES (9); INSERT INTO person (id, entity_id) VALUES (1, 2);")
+    db.executescript("INSERT INTO device (id) VALUES (9); INSERT INTO person (id, entity_id) VALUES (1, 6);")
     known = "SELECT count(*) FROM device_known WHERE id = 9"
     assert row(db, known) == (0,)
     db.execute(f"UPDATE device SET {fact} WHERE id = 9")
@@ -423,7 +423,8 @@ def test_the_known_devices_are_the_ones_that_a_row_of_a_person_references(db) ->
     own = {"identifier_address", "history_device_location", "history_room_span"}
     holders = {table for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
                for key in db.execute(f"PRAGMA foreign_key_list({table})") if key[2] == "device" and key[6] == "RESTRICT"}
-    assert set(re.findall(r"FROM (\w+)", view)) - {"device"} == holders - own - {"device"}
+    # A sender keeps its points when its device goes, so its foreign key clears itself. Its device is known all the same.
+    assert set(re.findall(r"FROM (\w+)", view)) - {"device"} == holders - own - {"device"} | {"calibration_sender"}
     # Another row of `device` holds one too: a device into which another one was merged is known, and the merged one is not.
     db.executescript("INSERT INTO device (id) VALUES (8); INSERT INTO device (id, merged_into) VALUES (9, 8);")
     assert db.execute("SELECT id FROM device_known WHERE id > 7").fetchall() == [(8,)]
@@ -431,7 +432,7 @@ def test_the_known_devices_are_the_ones_that_a_row_of_a_person_references(db) ->
 
 
 @pytest.mark.parametrize(("table", "key", "child", "setup"), [
-    ("device_notification_rule", "device_id", "device_notification_rule_room", "INSERT INTO device_notification_rule (device_id) VALUES (2); INSERT INTO device_notification_rule_room (device_id, room_id) VALUES (2, 1), (2, 2);"),
+    ("device_notification_rule", "device_id", "device_notification_rule_room", "INSERT INTO device_notification_rule (device_id, notifies_on_arrival) VALUES (2, 1); INSERT INTO device_notification_rule_room (device_id, room_id) VALUES (2, 1), (2, 2);"),
     ("light_room_rule", "room_id", "light_room_rule_entity", "INSERT INTO light_room_rule (room_id) VALUES (2); INSERT INTO light_room_rule_entity (room_id, entity_id, entity_domain) VALUES (2, 1, 'light'), (2, 2, 'light');"),
     ("entity_light_strip", "entity_id", "entity_light_strip_point", "DELETE FROM entity_light_strip WHERE entity_id = 1;"),
 ])
@@ -451,7 +452,7 @@ def test_a_proof_deletes_a_guess(identified) -> None:
 
 def test_a_row_that_switches_an_entity_cannot_have_another_domain_than_the_entity(db) -> None:
     # Entity 3 is a binary sensor, and each row says that it is a light. So no such row can hide a lock behind another word.
-    db.executescript("INSERT INTO light_room_rule (room_id) VALUES (1); INSERT INTO light_group (id, name) VALUES (1, 'Team');")
+    db.executescript("INSERT INTO light_room_rule (room_id) VALUES (1); INSERT INTO light_day_curve (id) VALUES (1); INSERT INTO light_group (id, name, light_day_curve_id) VALUES (1, 'Team', 1);")
     for statement in ("INSERT INTO presence_automation (device_id, trigger_event, entity_action, entity_id, entity_domain) VALUES (1, 'arrival', 'turn_on', 3, 'light')",
                       "INSERT INTO light_room_rule_entity (room_id, entity_id, entity_domain) VALUES (1, 3, 'light')",
                       "UPDATE light_group SET wall_control_id = 3, wall_control_domain = 'switch'",
@@ -526,11 +527,47 @@ def test_a_room_can_have_no_floor_until_a_person_draws_it(db) -> None:
     db.execute("UPDATE room SET floor_id = 1, outline_creation_method = 'drawn' WHERE id = 3")
 
 
+def test_the_house_has_one_standard_curve_and_a_group_needs_a_curve(db) -> None:
+    db.execute("INSERT INTO light_day_curve (id) VALUES (1)")
+    assert "light_day_curve_standard" in refused(db, "INSERT INTO light_day_curve (id) VALUES (2)")
+    db.execute("INSERT INTO light_group (name, light_day_curve_id) VALUES ('Team', 1)")
+    assert refused(db, "INSERT INTO light_group (name) VALUES ('Team 2')") == "NOT NULL constraint failed: light_group.light_day_curve_id"
+
+
+def test_two_devices_can_send_one_eddystone_uid_only_after_a_proof(db) -> None:
+    db.execute(f"INSERT INTO identifier_advertised_identity (id, identity_type, namespace, instance) VALUES (1, 'eddystone', '{'0' * 20}', '{'0' * 12}')")
+    device = "INSERT INTO identifier_advertised_identity_device (identifier_advertised_identity_id, device_id) VALUES (1, {})"
+    db.execute(device.format(1))
+    assert refused(db, device.format(2)) == "an identity with no proof has one device"
+    db.execute("UPDATE identifier_advertised_identity SET shared_since_ms = 1, shared_reason = 'in_use_at_one_time'")
+    db.execute(device.format(2))
+
+
+def test_two_topics_that_differ_by_the_letter_case_alone_are_two_receivers(db) -> None:
+    receiver = "INSERT INTO receiver (feed_type, feed_source_id) VALUES ('tasmota', '{}')"
+    db.execute(receiver.format("Kitchen"))
+    db.execute(receiver.format("kitchen"))
+    assert refused(db, receiver.format("kitchen")) == "UNIQUE constraint failed: receiver.feed_type, receiver.feed_source_id"
+
+
+def test_an_answer_about_a_room_goes_with_the_room(db) -> None:
+    db.execute("INSERT INTO room (id, name) VALUES (8, 'Cellar'), (9, 'Attic')")
+    db.execute("INSERT INTO accuracy_finding_answer (answer, finding_type, room_id, other_room_id) VALUES ('ignore', 'open_edge', 8, 9)")
+    db.execute("DELETE FROM room WHERE id = 9")
+    assert row(db, "SELECT count(*) FROM accuracy_finding_answer") == (0,)
+
+
+def test_an_event_of_a_device_starts_one_action_on_an_entity(db) -> None:
+    automation = "INSERT INTO presence_automation (device_id, trigger_event, entity_action, entity_id, entity_domain) VALUES (1, 'arrival', '{}', 2, 'light')"
+    db.execute(automation.format("turn_on"))
+    assert refused(db, automation.format("turn_off")).startswith("UNIQUE constraint failed: presence_automation.device_id")
+
+
 def test_each_user_has_one_device_that_they_carry_on_the_locate_screen(db) -> None:
     db.execute("INSERT INTO author (id, author_type, home_assistant_user_id, name) VALUES (2, 'person', 'made-up-user-2', 'Second made-up person')")
-    choice = "INSERT INTO client_locate_device (author_id, device_id) VALUES "
+    choice = "INSERT INTO client_locate_device (user_id, device_id) VALUES "
     db.execute(choice + "(1, 1), (2, 2)")
-    assert refused(db, choice + "(2, 1)") == "UNIQUE constraint failed: client_locate_device.author_id"
+    assert refused(db, choice + "(2, 1)") == "UNIQUE constraint failed: client_locate_device.user_id"
     # An AI that acts for a user is another author, and it carries no device.
     db.execute("INSERT INTO author (id, author_type, home_assistant_user_id) VALUES (3, 'ai', 'made-up-user-2')")
     assert refused(db, choice + "(3, 1)") == "FOREIGN KEY constraint failed"
@@ -541,12 +578,14 @@ def test_a_tag_that_lies_somewhere_for_a_measurement_still_has_a_room_where_it_b
     assert refused(db, "UPDATE device SET stationary = 1 WHERE id = 1") == "CHECK constraint failed: device_at_its_place_has_no_expected_room"
 
 
-def test_the_last_walk_and_each_run_have_one_score_for_each_moment_and_method(db) -> None:
-    score = "INSERT INTO calibration_accuracy_score (test_moment, test_method, test_spot_count, correct_room_count) VALUES ('{}', '{}', 5, 4)"
+def test_the_walk_through_each_room_has_one_score_for_each_moment_and_method(db) -> None:
+    score = "INSERT INTO accuracy_calibration_score (room_id, test_moment, test_method, test_spot_count, correct_room_count) VALUES (1, '{}', '{}', 5, 4)"
     for moment in ("before", "after"):
         for method in ("nearest_points", "trained_model"):
             db.execute(score.format(moment, method))
     assert refused(db, score.format("after", "trained_model")).startswith("UNIQUE constraint failed")
+    # The walk through another room keeps its own score.
+    db.execute(score.format("after", "trained_model").replace("(1, ", "(2, "))
 
 
 def test_a_retired_floor_or_room_frees_the_ids_that_other_systems_gave_it(db) -> None:
@@ -565,8 +604,10 @@ def test_a_retired_floor_or_room_frees_the_ids_that_other_systems_gave_it(db) ->
 
 
 def test_a_relay_build_that_goes_takes_the_list_of_its_parts(db) -> None:
-    db.execute("INSERT INTO relay_build (id, entity_id, name, build_type) VALUES (1, 3, 'Blind', 'two_direction_opener')")
+    db.execute("INSERT INTO relay_build (id, build_type) VALUES (1, 'two_direction_opener')")
     db.execute("INSERT INTO relay_build_part (relay_build_id, part_type, home_assistant_id) VALUES (1, 'script', 'blind_open'), (1, 'script', 'blind_close'), (1, 'template_entry', 'made-up-entry')")
+    # The entity comes last. After a stop before it, the row still names each part that exists.
+    db.execute("UPDATE relay_build SET entity_id = 3")
     db.execute("DELETE FROM relay_build")
     assert row(db, "SELECT count(*) FROM relay_build_part") == (0,)
 
@@ -604,7 +645,7 @@ def test_a_group_that_goes_takes_its_own_rows_and_waits_for_its_wled_lights(db) 
         INSERT INTO light_day_curve_sun_event (light_day_curve_id, sun_event, fixed_minute_of_day) VALUES (1, 'sunset', 1200);
         INSERT INTO light_wled_group (id, name) VALUES (1, 'Strips');
         INSERT INTO light_wled (id, mac_address, light_wled_group_id, leads_group) VALUES (1, '5A:5A:5A:00:00:21', 1, 1), (2, '5A:5A:5A:00:00:22', 1, 0);
-        INSERT INTO light_wled_state (light_wled_id, set_ms, saved_state, led_setup) VALUES (2, 1, '{}', '{}');
+        INSERT INTO light_wled_state (light_wled_id, saved_ms, saved_state, led_setup) VALUES (2, 1, '{}', '{}');
         """)
     # The curve stays while a group uses it, and it outlives the group.
     assert refused(db, "DELETE FROM light_day_curve") == "FOREIGN KEY constraint failed"
@@ -624,11 +665,11 @@ def test_a_group_that_goes_takes_its_own_rows_and_waits_for_its_wled_lights(db) 
 
 def test_the_two_methods_of_the_accuracy_test_stand_side_by_side(identified) -> None:
     identified.executescript("""
-        INSERT INTO calibration_accuracy_test_point (calibration_point_id, test_method, answered_room_id, error_m)
+        INSERT INTO accuracy_test_point (calibration_point_id, test_method, answered_room_id, error_m)
             VALUES (1, 'nearest_points', 1, 0.5), (1, 'trained_model', 2, 2.5);""")
-    assert row(identified, "SELECT count(*) FROM calibration_accuracy_test_point WHERE calibration_point_id = 1") == (2,)
+    assert row(identified, "SELECT count(*) FROM accuracy_test_point WHERE calibration_point_id = 1") == (2,)
     identified.execute("DELETE FROM calibration_point WHERE id = 1")
-    assert row(identified, "SELECT count(*) FROM calibration_accuracy_test_point") == (0,)
+    assert row(identified, "SELECT count(*) FROM accuracy_test_point") == (0,)
 
 
 def test_a_new_id_of_an_entity_is_one_row_and_each_link_stays(db) -> None:
@@ -703,7 +744,7 @@ def test_a_tag_of_a_robovac_goes_after_the_engine_took_it_off(db) -> None:
 
 
 def test_a_model_that_a_piece_shows_stays_and_its_files_go_with_it(db) -> None:
-    db.executescript("INSERT INTO furniture_model_library (id, name) VALUES (1, 'Made-up library');"
+    db.executescript("INSERT INTO furniture_model_library (id, library_name) VALUES (1, 'Made-up library');"
                      "INSERT INTO furniture_model (id, furniture_model_library_id, library_model_id, name, width_m, depth_m, height_m) VALUES (1, 1, 'sofa', 'Sofa', 2, 1, 1);"
                      "INSERT INTO thing_form (furniture_piece_id, form_type, width_m, depth_m, height_m, furniture_model_id) VALUES (1, 'model', 2, 1, 1, 1);")
     file = "INSERT INTO furniture_model_file (furniture_model_id, file_path, file_type, file_sha256) VALUES (1, '{}', '{}', '" + "0" * 64 + "')"
@@ -823,11 +864,11 @@ def test_the_cell_of_a_standstill_is_the_square_that_holds_its_place(mapped) -> 
 def test_a_new_radio_model_leaves_no_result_of_the_old_one(identified) -> None:
     model = "INSERT INTO calibration_radio_model (id, radio_model_type, test_outcome, input_sha256) VALUES (1, '{}', 'better', '" + "0" * 64 + "')"
     identified.execute(model.format("lines"))
-    identified.execute("INSERT INTO calibration_radio_sender_level (calibration_sender_id, rssi_at_1m_dbm) VALUES (1, -59)")
+    identified.execute("INSERT INTO calibration_radio_sender_strength (calibration_sender_id, rssi_at_1m_dbm) VALUES (1, -59)")
     identified.execute("INSERT INTO calibration_radio_receiver_line (receiver_id, rssi_at_1m_dbm, slope_db_per_decade, visit_count) VALUES (1, -60, 20, 9)")
     identified.execute("DELETE FROM calibration_radio_model")
     identified.execute(model.format("scale"))
-    results = "SELECT (SELECT count(*) FROM calibration_radio_sender_level), (SELECT count(*) FROM calibration_radio_receiver_line), (SELECT count(*) FROM calibration_sender)"
+    results = "SELECT (SELECT count(*) FROM calibration_radio_sender_strength), (SELECT count(*) FROM calibration_radio_receiver_line), (SELECT count(*) FROM calibration_sender)"
     assert row(identified, results) == (0, 0, 1)
 
 
@@ -847,6 +888,6 @@ def test_a_capture_that_goes_takes_each_of_its_rows(identified) -> None:
 
 
 def test_two_texts_that_differ_by_the_letter_case_alone_are_one_ingest_rule(db) -> None:
-    insert = "INSERT INTO identifier_ingest_rule (list_position, matched_property, matched_value, discard_reason) VALUES "
-    db.execute(insert + "(0, 'name', 'Keys', 'x')")
-    assert refused(db, insert + "(1, 'name', 'KEYS', 'x')") == "UNIQUE constraint failed: identifier_ingest_rule.matched_property, identifier_ingest_rule.matched_value"
+    insert = "INSERT INTO identifier_ingest_rule (list_position, matched_property, matched_value, rule_action) VALUES "
+    db.execute(insert + "(0, 'name', 'Keys', 'discard')")
+    assert refused(db, insert + "(1, 'name', 'KEYS', 'accept')") == "UNIQUE constraint failed: identifier_ingest_rule.matched_property, identifier_ingest_rule.matched_value"

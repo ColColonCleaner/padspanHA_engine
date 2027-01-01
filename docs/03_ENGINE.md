@@ -256,9 +256,9 @@ A robovac knows its own place, so each standstill gives a known place with a mea
 
 ### 3.5.5 The daily check
 
-Once each day, the engine compares its answers with things whose place is known: the tag on a robovac at its dock and at its standstills, and the calibration spots, where each spot is left out of its own test. An administrator sees how often the floor and the room were right, and one thing to do at most. The check changes no place.
+Once each day, the engine compares its answers with things whose place is known: the tag on a robovac at its dock and at its standstills, and the calibration spots, where each spot is left out of its own test. The check of the spots is the same test that the Calibration page shows, so there is only one. The engine runs it once each day, and when a person asks. An administrator sees how often the floor and the room were right, and one thing to do at most. The check changes no place.
 
-The engine also learns from its own answers when it is sure of the room. Such learning can make an error stronger. So the engine stops it for a room in which the daily check often finds a wrong answer. It starts again when the answers for that room are right again.
+The engine also learns from its own answers when it is sure of the room. Such learning can make an error stronger. So the engine stops it for a room in which the daily check often finds a wrong answer. It starts again when the answers for that room are right again. The newest test of the spots and the history of the robovacs' tags give the result for each room.
 
 ## 3.6 Captures
 

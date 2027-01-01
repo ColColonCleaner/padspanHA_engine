@@ -137,7 +137,7 @@ A phone's key, the license key, the sign-in data of a robovac, and the token of 
 - **The bridge does each action once.** The bridge marks a daily action, such as the morning message, as done before it sends it. A restart then never does it twice.
 - **A missing state is not `off`.** `unavailable` and `unknown` never end an alarm, never mean `dry` and never mean `closed`.
 - When the bridge changes a setting on another device, it stores the old value and restores it at the end. The sync of a WLED light is such a setting.
-- **What the bridge creates in Home Assistant** is always on one list, so the bridge can delete each one. The parts of a relay are rows of `relay_build_part`. An entry of Private BLE Device belongs to its phone key in `identifier_phone_key`. The bridge's own list holds everything else.
+- **What the bridge creates in Home Assistant** is always on one list, so the bridge can delete each one. The parts of a relay are rows of `relay_build_part`, and the bridge's own list holds everything else. An entry of Private BLE Device is on no list. A person asked for it, and it stays when PadSpan goes.
 
 ### 9.5.2 Lights
 
@@ -304,7 +304,7 @@ What a person set up is in the database of the engine ([4.4.3 Home Assistant's e
 | The vacation mode: whether it runs, since when and by whom, the routine that it learned, the earlier vacations, and what it switched | The routine never learns from an empty house | No. A restore leaves it as it is |
 | The reads of an AI in each month, with the estimate of their cost | One notification for each month | No |
 | A notice of the bridge itself that it sent or that a person dismissed, such as the one about copies of a file. The client's notices are in the engine's database | A person gets it only once, also while the engine does not run | No |
-| What the bridge created in Home Assistant for itself, without the parts of a relay and the entries of Private BLE Device | It can delete each part | Yes |
+| What the bridge created in Home Assistant for itself, without the parts of a relay | It can delete each part | Yes |
 
 **The bridge stores no copy of a measurement that Home Assistant has.** For example, the standby power of the house comes from Home Assistant's long-term statistics. They hold the average, the lowest and the highest power for each hour, and Home Assistant never deletes them by itself. The bridge reads the hours in which nobody was home.
 

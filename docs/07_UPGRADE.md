@@ -1,6 +1,6 @@
 # 7. The upgrade
 
-The upgrade takes a home from **the pre-engine version** of PadSpan HA to a version with an engine, with all of its data. The pre-engine version keeps its data in Home Assistant's store files and has no database. The upgrade creates the rows of the database from these files once. When a person later installs a newer version, the schema changes by the steps of [5.6 Migrations](./05_SQLITE_RULES.md#5.6%20Migrations). These documents do not call that an upgrade.
+The upgrade takes a home from **the pre-engine version** of PadSpan HA to a version with an engine, with all of its data. The pre-engine version keeps its data in Home Assistant's store files and has no database. The upgrade creates the rows of the database from these files once. This document is only about that first upgrade. A later upgrade changes the schema by the steps of [5.6 Migrations](./05_SQLITE_RULES.md#5.6%20Migrations).
 
 > [!NOTE]
 > No code for this upgrade exists yet, and no store file from a real home has been converted to the schema. The rules here follow the schema, so they change with it.
@@ -84,7 +84,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 ### 7.5.1 Floors and rooms
 
 - **A floor** is known by the id of Home Assistant's floor, or by a word of PadSpan's own. The bridge sends the list of Home Assistant's floors before the upgrade starts. An area with no floor is normal in a home with one floor. In every other home, its room has no floor until a person draws it.
-- **A floor with no storey number** gets its position in the order from its name, and the screen asks for a level in Home Assistant. The number decides how much a floor weakens the signal.
+- **A floor with no storey number** gets its position in the order from its name, and the screen asks the person to set the level of the floor in Home Assistant, which gives the storey number. The number decides how much a floor weakens the signal.
 - **The height of a floor that a person set** is kept. Home Assistant has no such value.
 - **A room** has its name as its key in the store files. The upgrade creates one row for each room, with the area of Home Assistant that has that name. Every other row then references the room by its `id`.
 - **A name that no area has** is from a rename while PadSpan was not running, or from a record of the past. The upgrade creates a retired room for it, with the floor where the record gives one. So no record of the past loses its room.
@@ -115,10 +115,11 @@ A test checks the rule for each store: each record of the file is a row, or it i
 ## 7.6 Devices and receivers
 
 - A receiver gets no room, because its place gives the room. Without a place, the area of its device in Home Assistant gives it.
-- The devices that belong in each room, from the action `set_room_tag_map`, become the expected rooms of those devices. A device with a place gets none, because its place gives its room.
+- The devices that belong in each room, from the action `set_room_tag_map`, become the expected rooms of those devices. A stationary device with a place gets none, because its place gives its room.
 - A device with a name or a mark from a person becomes a known device. Every other device becomes an address with no device, or a device that nobody identified.
 - A proof with no time gets the time at which the address was first heard.
-- When several devices send the same iBeacon identity, the identity gets one row, and each of the devices gets a row that links it to the identity.
+- When several devices send the same iBeacon identity, the identity gets one row, and each of the devices gets a row that references it.
+- The id of a receiver in the old store has the feed as its first part, such as `tasmota_`. It becomes `receiver.feed_type` and the id without that part.
 - A receiver with the mark `lost` becomes a retired one. A receiver that another mark disables becomes a disabled one.
 - **A device that a person pinned, or marked as one that never moves,** becomes a stationary device. The pre-engine version had two lists for that one fact.
 - **The devices that a person carries** become `device.person_id`. When a device was in two lists, the pre-engine version gave it to the first person, and so does the upgrade. For a person with no list, the pre-engine version used a device that had the person's own name. The upgrade gives such a device to that person, because a name alone no longer decides anything.
@@ -137,14 +138,14 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - An entity that a setting names becomes a row of `entity_house_job`. It must still fit the rule for its job, such as a sensor for weather warnings that is not a leak sensor. The report lists one that does not fit.
 - **A device of Home Assistant can hold entities of PadSpan and of another integration.** Before Home Assistant 2026.8, two integrations that registered the same Bluetooth address shared one device. They still share that device after the upgrade. So the bridge finds its entities by their unique id, and it never treats such a device as its own.
 - The upgrade omits and lists an automation that can never run: one with an unknown trigger or action, or one that fits no device.
-- **An automation that names its device by a text** becomes one rule for each known device with that name. A name decides nothing after the upgrade, so a device that gets the name later gets no rule.
+- **An automation that names its device by a text** becomes one rule for each known device with that name. A name decides nothing after the upgrade, so a device that gets the name later gets no rule. Two rules with the same device, event and entity become one.
 - A rule with several values becomes one rule for each value, in the same order.
 - The upgrade creates no row for a strip with no direction or no points, because no screen draws it.
 - **The type and the size of a light** become its form, a row of `thing_form`. A light whose type and size nobody set gets no form. Its rotation and its marker stay with the entity.
 - **A size that nobody gave** stays empty, such as the height of a piece from a room scan. The upgrade does not store the usual size that the pre-engine version used there.
 - **An imported furniture library** gets its rows from its `catalog.json`. The files get their hashes as names. A piece that names a model by its number in the list finds the model there. A piece whose model is missing shows as a box, and the report names it.
 - **A shared piece of furniture** keeps the id of its share. The bridge's own store gets the owner token and a share that waits.
-- **What a person set up for lights** moves from the stores of the integration into the database: the lights of each room, the light groups, the WLED lights with their saved states and groups, and the marks of the sensors. The bridge keeps only the state of what is running. The upgrade omits and lists a group that names an entity that is not a light or a switch. A WLED light keeps its hardware address as its key. In the pre-engine version, each group has its own brightness and color values for the day. The upgrade creates one curve for each different set of values, and the groups with equal values share that curve. A group that kept every default gets no curve and uses the standard one.
+- **What a person set up for lights** moves from the stores of the integration into the database: the lights of each room, the light groups, the WLED lights with their saved states and groups, and the marks of the sensors. The bridge keeps only the state of what is running. The upgrade omits and lists a group that names an entity that is not a light or a switch. A WLED light keeps its hardware address as its key. In the pre-engine version, each group has its own brightness and color values for the day. The upgrade creates one curve for each different set of values, and the groups with equal values share that curve. A group that kept every default uses the standard curve, which is the row with no name.
 
 ### 7.7.1 The viewer
 
@@ -155,9 +156,9 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 ## 7.8 Calibration
 
-- Each point gets one sender. A point of a deleted device gets a sender with no device, one for each key, because the engine computes the strength of a sender from its points.
+- Each point gets one sender. A point of a deleted device gets a sender with no device, one for each key, because the engine computes the strength of a sender from its points. Two more senders are for the points that name no device: one for the points of robovacs, and one for all others.
 - **A point that the pre-engine version created by itself from a stationary beacon gets the creation method `stationary_beacon`.** Nothing can prove today that the beacon was at its place then. So a person can find these points and delete them together.
-- The upgrade omits the last result of the calibration test. A person runs the test again.
+- The upgrade omits the last result of the calibration test. The engine runs the test again on the first day. It also omits the score of the last walk through a room, because the old store has it only as a percentage, with no count of spots.
 - A point of a robovac references its outing, so a person can still delete the points of that outing.
 
 ### 7.8.1 Robovacs

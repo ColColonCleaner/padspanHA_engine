@@ -20,8 +20,9 @@ HOUSE = """
     INSERT INTO device (id) VALUES (1), (2);
     INSERT INTO device_notification_rule (device_id, notifies_on_arrival) VALUES (1, 1);
     INSERT INTO device_notification_rule_room (device_id, room_id) VALUES (1, 1), (1, 2);
-    INSERT INTO receiver (id, feed_source_id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 'r1', 1, 0.1, 0.2, 2.4);
-    INSERT INTO calibration_point (id, floor_id, x_m, y_m, z_m, measured_ms) VALUES (1, 1, 1.1, 1.3, 1, 1);
+    INSERT INTO receiver (id, feed_type, feed_source_id, placed_floor_id, placed_x_m, placed_y_m, placed_z_m) VALUES (1, 'espresense', 'r1', 1, 0.1, 0.2, 2.4);
+    INSERT INTO calibration_sender (id) VALUES (1);
+    INSERT INTO calibration_point (id, floor_id, x_m, y_m, z_m, measured_ms, calibration_sender_id) VALUES (1, 1, 1.1, 1.3, 1, 1, 1);
     INSERT INTO calibration_point_level (calibration_point_id, receiver_id, median_rssi_dbm, mean_rssi_dbm, rssi_standard_deviation_db, sample_count)
         VALUES (1, 1, -60.1, -60.3, 1.7, 9)
 """
@@ -92,8 +93,8 @@ def test_the_history_holds_no_large_file_and_no_phone_key(db) -> None:
 NO_UNDO_GIVES_BACK = {
     "the engine measures, computes or asks it again": {
         "identifier_address_payload.identifier_address_id", "identifier_address_question.identifier_address_id", "identifier_address_question.device_id",
-        "light_wled_state.light_wled_id", "calibration_radio_sender_level.calibration_sender_id", "calibration_radio_receiver_line.receiver_id",
-        "calibration_accuracy_test_point.calibration_point_id", "robovac_map_read.robovac_map_id", "robovac_wifi_level.robovac_id", "robovac_room_offset.room_id"},
+        "light_wled_state.light_wled_id", "light_wled_original_sync.light_wled_id", "calibration_radio_sender_strength.calibration_sender_id", "calibration_radio_receiver_line.receiver_id",
+        "accuracy_test_point.calibration_point_id", "robovac_map_read.robovac_map_id", "robovac_wifi_level.robovac_id", "robovac_room_offset.room_id"},
     "what the AI answered is already in its suggestions": {"floorplan_ai_read.floorplan_id", "floorplan_ai_read.floorplan_ai_session_id"},
     "the alarm or the error is over": {"robovac_tag_alarm.robovac_id", "robovac_error_stop.robovac_id"},
     "the comment of the history names the lost reference": {
@@ -278,11 +279,11 @@ def test_the_undo_of_a_merge_of_two_devices_separates_them_again(db) -> None:
 
 
 @pytest.mark.parametrize("heard_again", [False, True])
-def test_the_undo_of_the_delete_of_a_device_gives_its_ibeacon_identity_back(db, heard_again) -> None:
+def test_the_undo_of_the_delete_of_a_device_gives_its_advertised_identity_back(db, heard_again) -> None:
     with act(db, "device_add"):
-        db.execute("INSERT INTO identifier_ibeacon (id, uuid, major, minor) VALUES (1, '00000000-0000-0000-0000-000000000001', 1, 1)")
+        db.execute("INSERT INTO identifier_advertised_identity (id, identity_type, uuid, major, minor) VALUES (1, 'ibeacon', '00000000-0000-0000-0000-000000000001', 1, 1)")
         db.execute("INSERT INTO device (id, name) VALUES (3, 'Keys')")
-        db.execute("INSERT INTO identifier_ibeacon_device (identifier_ibeacon_id, device_id) VALUES (1, 3)")
+        db.execute("INSERT INTO identifier_advertised_identity_device (identifier_advertised_identity_id, device_id) VALUES (1, 3)")
     before = state(db)
     with act(db, "device_delete") as deleted:
         db.execute("DELETE FROM device WHERE id = 3")
@@ -290,7 +291,7 @@ def test_the_undo_of_the_delete_of_a_device_gives_its_ibeacon_identity_back(db, 
         # The beacon sends on, so the identity gets a device that nobody identified. The engine deletes it before the undo.
         with write(db, author=1, now=5):
             db.execute("INSERT INTO device (id) VALUES (4)")
-            db.execute("INSERT INTO identifier_ibeacon_device (identifier_ibeacon_id, device_id) VALUES (1, 4)")
+            db.execute("INSERT INTO identifier_advertised_identity_device (identifier_advertised_identity_id, device_id) VALUES (1, 4)")
         with write(db, author=1, now=6):
             db.execute("DELETE FROM device WHERE id = 4 AND id NOT IN (SELECT id FROM device_known)")
     assert undo(db, [deleted]) == []
