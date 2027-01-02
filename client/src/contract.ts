@@ -134,3 +134,23 @@ export interface Result {
   result?: unknown;
   error?: string;
 }
+
+/** What the upgrade from the pre-engine version needs to know about Home Assistant. The bridge gives it after Home Assistant started, as the result of the request `give_upgrade_facts`. */
+export interface UpgradeFacts {
+  floors?: Record<string, unknown>[];
+  areas?: Record<string, unknown>[];
+  entity_classes?: Record<string, string>;
+  scanners?: Record<string, unknown>[];
+  persons?: Record<string, string>;
+  users?: Record<string, string>;
+  notify_entities?: string[];
+  automatic_notify_target?: string;
+  wled_addresses?: Record<string, string>;
+  continue_without?: string[];
+}
+
+/** Why the upgrade created no database. The bridge creates a repair issue from it. `store_file_name` is empty when no single file is the reason. */
+export interface UpgradeFailure {
+  reason: string;
+  store_file_name?: string;
+}
