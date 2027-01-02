@@ -499,12 +499,12 @@ def test_a_name_from_the_past_gets_one_retired_room(home) -> None:
 
     home.floor("ground", 0)
     home.area("Kitchen", "ground")
-    parts = upgrade.PARTS
-    upgrade.PARTS = (*parts, _later_part)
+    parts = upgrade.LATER_PARTS
+    upgrade.LATER_PARTS = (*parts, _later_part)
     try:
         home.upgrade()
     finally:
-        upgrade.PARTS = parts
+        upgrade.LATER_PARTS = parts
     assert asked[0] == asked[1]
     assert home.rows("SELECT id, name, retired_ms, floor_id FROM room ORDER BY id") == [
         (asked[2], "Kitchen", None, 1),

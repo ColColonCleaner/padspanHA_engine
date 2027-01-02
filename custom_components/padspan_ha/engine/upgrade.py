@@ -19,6 +19,7 @@ from . import (
     upgrade_captures,
     upgrade_client,
     upgrade_configuration,
+    upgrade_corrections,
     upgrade_devices,
     upgrade_entities,
     upgrade_files,
@@ -53,8 +54,9 @@ def _configuration(run: Run) -> None:
         run.add("configuration_general", configuration_key=key, value=value)
 
 
-# The parts, in the order in which the rows need each other.
-PARTS: tuple[Callable[[Run], None], ...] = (
+# The parts, in the order in which the rows need each other. The first ones create everything that a correction of a
+# floorplan can move.
+HOUSE_PARTS: tuple[Callable[[Run], None], ...] = (
     _configuration,
     upgrade_house.create,
     # It creates the floorplan of each vacuum's map, so the floorplans come after it.
@@ -68,6 +70,8 @@ PARTS: tuple[Callable[[Run], None], ...] = (
     upgrade_furniture.create,
     upgrade_objects.create,
     upgrade_subzones.create,
+)
+LATER_PARTS: tuple[Callable[[Run], None], ...] = (
     upgrade_viewer.create,
     upgrade_client.create,
     upgrade_outings.create,
@@ -111,8 +115,9 @@ def run_upgrade(
     with closing(connect(part)) as db:
         with transaction(db):
             run = Run(db, config_dir, stores, author_id(db, UPGRADE), now_ms, facts, data_dir)
-            for fill in PARTS:
+            for fill in (*HOUSE_PARTS, *LATER_PARTS):
                 fill(run)
+            upgrade_corrections.create(run, (*HOUSE_PARTS, upgrade_calibration.create))
             _write_report(run)
         database_file.full_check(db)
     database_file.finish_part(part, target)
