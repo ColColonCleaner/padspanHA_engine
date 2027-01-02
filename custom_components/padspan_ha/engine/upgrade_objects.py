@@ -18,7 +18,7 @@ from typing import Any
 from .upgrade_devices import is_scanner_beacon
 from .upgrade_furniture import Piece, add_color, add_object
 from .upgrade_house import FABRIC, HOUSE3D
-from .upgrade_readers import as_dict, as_list, as_number, dict_of
+from .upgrade_readers import as_dict, as_list, as_number, as_z, dict_of
 from .upgrade_run import Outline, Run
 
 SETTINGS = "padspan_ha.settings"
@@ -90,7 +90,7 @@ def create(run: Run) -> None:
         _add_entity(run, entity, as_dict(markers, entity), as_dict(lights, entity), shapes.get(entity))
     for key, scanner_id in run.scanners.items():
         record = as_dict(as_dict(fabric, "scanner_positions_m"), key)
-        place = _place(run, FABRIC, "scanner", key, record, as_number(record.get("z_m")), SCANNER_M)
+        place = _place(run, FABRIC, "scanner", key, record, as_z(record.get("z_m")), SCANNER_M)
         _add_tracked(run, as_dict(looks, key), place, scanner_id=scanner_id)
     _add_beacons(run, looks)
 
@@ -113,7 +113,7 @@ def _place(
         "floor_id": run.house.floors[floor],
         "placed_x_m": x,
         "placed_y_m": y,
-        "placed_z_m": usual if height is None else height,
+        "placed_z_m": as_z(usual if height is None else height),
         "placed_z_is_provisional": int(height is None),
     }
 
@@ -145,10 +145,10 @@ def _stored_height(run: Run, entity: str, *, is_placed: bool) -> float | None:
     fabric, house3d = run.stores.data("fabric"), run.stores.data("house3d")
     heights = as_dict(fabric, "light_heights_m")
     if entity in heights:
-        return as_number(heights[entity])
+        return as_z(heights[entity])
     if is_placed and entity in as_list(fabric, "light_heights_gone"):
         return None
-    found = [as_number(as_dict(as_dict(house3d, part), entity).get("z_m")) for part in ("lights", "devices")]
+    found = [as_z(as_dict(as_dict(house3d, part), entity).get("z_m")) for part in ("lights", "devices")]
     return next((height for height in found if height is not None), None)
 
 
@@ -383,7 +383,7 @@ def _add_beacons(run: Run, looks: Mapping[str, Any]) -> None:
         if device_id in places:
             run.notes.add(FABRIC, "beacon", "device_has_another_place", key, name=run.name_of(device_id))
             continue
-        height = as_number(heights.get(key))
+        height = as_z(heights.get(key))
         places[device_id] = _place(run, FABRIC, "beacon", key, as_dict(pinned, key), height, BEACON_M)
     forms = {run.device(key): dict_of(look) for key, look in looks.items() if key not in run.scanners}
     for device_id in dict.fromkeys((*places, *forms)):

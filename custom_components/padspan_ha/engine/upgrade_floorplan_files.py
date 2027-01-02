@@ -9,12 +9,11 @@ the rooms and the furniture as places on the image. The rooms and the furniture 
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping
 from typing import Any
 
 from .upgrade_floorplans import MAPS, Point, plans_of
-from .upgrade_readers import as_dict, as_list, as_number, as_points, dict_of
+from .upgrade_readers import FREE_WORD, as_dict, as_list, as_number, as_points, as_size, as_word, dict_of
 from .upgrade_run import Run
 
 PART_TYPES = {
@@ -127,10 +126,10 @@ def _add_furniture(
     for number, piece in enumerate(map(dict_of, as_list(scan, "furniture")), room_count + 1):
         recipe = as_dict(piece, "recipe")
         place: list[Point] = as_points({"at": [piece.get("at")]}, "at")
-        width, depth = as_number(recipe.get("width_m")), as_number(recipe.get("depth_m"))
-        height, form_type = as_number(recipe.get("height_m")), str(recipe.get("kind") or "")
+        width, depth, height = (as_size(recipe.get(part)) for part in ("width_m", "depth_m", "height_m"))
+        form_type = as_word(recipe.get("kind"))
         name = str(piece.get("label") or "").strip() or None
-        if not place or not width or not depth or not re.fullmatch(r"[a-z][a-z0-9_]*", form_type):
+        if not place or not width or not depth or not FREE_WORD.fullmatch(form_type):
             run.notes.add(MAPS, "suggestion", "furniture_of_a_file_not_readable", str(plan["id"]), name=name)
             continue
         run.add(
@@ -146,6 +145,6 @@ def _add_furniture(
             width_m=width,
             depth_m=depth,
             # A drawing file gives no height, and the old version guessed one.
-            height_m=None if piece.get("height_guessed") else height or None,
+            height_m=None if piece.get("height_guessed") else height,
             form_type=form_type,
         )

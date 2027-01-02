@@ -222,8 +222,8 @@ def _add_bulb_group(run: Run, curves: dict[Any, int], group: Mapping[str, Any]) 
             member_role=role,
             wall_control_id=run.entity(power) if power else None,
         )
-    _add_wake_up(run, group_id, as_dict(group, "wake"))
-    _add_bedtime(run, group_id, as_dict(group, "bedtime"))
+    _add_wake_up(run, group_id, name, as_dict(group, "wake"))
+    _add_bedtime(run, group_id, name, as_dict(group, "bedtime"))
 
 
 def _id(group: Mapping[str, Any]) -> str | None:
@@ -234,12 +234,20 @@ def _is_entity(text: str, *domains: str) -> bool:
     return text.partition(".")[0] in domains and ENTITY_ID.fullmatch(text) is not None
 
 
-def _add_wake_up(run: Run, group_id: int, wake: Mapping[str, Any]) -> None:
+def _minute(run: Run, name: str, stored: Any, usual: int) -> int:
+    """A time of a light group, in minutes after midnight. Without one that is readable, it is the usual time."""
+    found = minute_of_day(stored)
+    if found is None and stored not in (None, ""):
+        run.notes.add(SETTINGS, "power_teams", "time_not_readable", name=name, old_value=stored)
+    return usual if found is None else found
+
+
+def _add_wake_up(run: Run, group_id: int, name: str, wake: Mapping[str, Any]) -> None:
     """The wake-up of a group. One that is off and has each default is none."""
-    time, weekend = minute_of_day(wake.get("time") or "06:30"), wake.get("weekend_time")
+    time, weekend = _minute(run, name, wake.get("time"), 6 * 60 + 30), wake.get("weekend_time")
     times = as_list(wake, "day_times")
     own = times if len(times) == 7 else [""] * 5 + [weekend, weekend]
-    days = {day: _first(minute_of_day(own[day]), time) for day in _days(wake, range(5))}
+    days = {day: _minute(run, name, own[day], time) for day in _days(wake, range(5))}
     values: dict[str, Any] = {
         "fade_s": _whole(wake.get("minutes"), 30, 1, 90) * 60,
         "brightness_fraction": _whole(wake.get("brightness"), 100, 1, 100) / 100,
@@ -260,9 +268,9 @@ def _add_wake_up(run: Run, group_id: int, wake: Mapping[str, Any]) -> None:
         run.add("light_group_wake_up_weekday", light_group_id=group_id, weekday=day, minute_of_day=minute)
 
 
-def _add_bedtime(run: Run, group_id: int, bedtime: Mapping[str, Any]) -> None:
+def _add_bedtime(run: Run, group_id: int, name: str, bedtime: Mapping[str, Any]) -> None:
     """The bedtime of a group. One that is off and has each default is none."""
-    time = _first(minute_of_day(bedtime.get("time")), 22 * 60 + 30)
+    time = _minute(run, name, bedtime.get("time"), 22 * 60 + 30)
     days, fade_s = _days(bedtime, range(7)), _whole(bedtime.get("minutes"), 30, 1, 120) * 60
     turns_off, is_on = int(bedtime.get("end") != "sleep"), bedtime.get("on") is True
     if not is_on and (time, days, fade_s, turns_off) == (1350, list(range(7)), 1800, 1):
@@ -270,10 +278,6 @@ def _add_bedtime(run: Run, group_id: int, bedtime: Mapping[str, Any]) -> None:
     run.add("light_group_bedtime", light_group_id=group_id, enabled=int(is_on), fade_s=fade_s, turns_off=turns_off)
     for day in days:
         run.add("light_group_bedtime_weekday", light_group_id=group_id, weekday=day, minute_of_day=time)
-
-
-def _first(value: int | None, other: int | None) -> int | None:
-    return other if value is None else value
 
 
 def _days(stored: Mapping[str, Any], default: range) -> list[int]:
@@ -315,8 +319,10 @@ def _add_wled_group(run: Run, curve_id: int, lights: Mapping[str, int], group: M
     if not known:
         return
     number = group.get("group") if group.get("mode") != "padspan" else None
-    taken = run.db.execute("SELECT 1 FROM light_group WHERE wled_sync_group = ?", (number,)).fetchone()
-    if taken or number not in (None, *range(1, 9)):
+    is_group = as_number(number) in range(1, 9)
+    if number is not None and (
+        not is_group or run.db.execute("SELECT 1 FROM light_group WHERE wled_sync_group = ?", (number,)).fetchone()
+    ):
         run.notes.add(SETTINGS, "wled_teams", "sync_group_not_free", _id(group), name=name, old_value=number)
         number = None
     if as_list(group, "incomplete"):

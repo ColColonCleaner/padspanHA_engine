@@ -14,7 +14,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from .upgrade_floorplans import stored_placement
-from .upgrade_readers import as_dict, as_list, as_number, as_points, dict_of, seconds_ms
+from .upgrade_readers import as_dict, as_list, as_number, as_points, as_word, dict_of, seconds_ms
 from .upgrade_run import Placement, Run
 
 PLAN_AI = "padspan_ha.plan_ai"
@@ -79,7 +79,9 @@ class Plan:
 
     def seen(self, facts: Mapping[str, Any], placement: Placement | None) -> Plan:
         """The floorplan for a session or for a suggestion that recorded these signatures."""
-        is_same = facts.get("image_sig") in self.image_signatures and facts.get("place_sig") == self.place_signature
+        is_same = (
+            as_word(facts.get("image_sig")) in self.image_signatures and facts.get("place_sig") == self.place_signature
+        )
         return replace(self, is_same=is_same, placement=placement or self.placement)
 
 

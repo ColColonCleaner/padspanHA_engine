@@ -17,7 +17,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from .upgrade_readers import as_dict, as_list, as_number, as_points, time_ms
+from .upgrade_readers import as_dict, as_list, as_number, as_points, as_size, as_word, time_ms
 from .upgrade_run import Placement, Run
 
 MAPS = "padspan_ha.maps"
@@ -144,8 +144,8 @@ def plans_of(run: Run) -> list[dict[str, Any]]:
 
 def _name(plan: Mapping[str, Any]) -> str | None:
     """The name that a person gave. The old version filled in one where a person gave none."""
-    name = str(plan.get("name") or "").strip()
-    return name if name != UNNAMED else None
+    name = as_word(plan.get("name")).strip()
+    return name if name and name != UNNAMED else None
 
 
 def _floorplan_type(plan: Mapping[str, Any], content: bytes | None) -> str:
@@ -181,7 +181,7 @@ def _guessed_placement(plan: Mapping[str, Any], floor: str | None, drawn: Drawin
     """A placement for a floorplan that nobody placed: its rooms over the same rooms in the house, or the whole image over
     all rooms on its floor."""
     image = as_dict(plan, "image")
-    width, height = as_number(image.get("width")) or 1000, as_number(image.get("height")) or 1000
+    width, height = as_size(image.get("width")) or 1000, as_size(image.get("height")) or 1000
     pixels = Placement(floor, 0, 0, width, height, 0, 0, True)
     traces = as_dict(plan, "room_bounds")
     traced = _boxes({room: _in_meters(trace, pixels) for room, trace in traces.items() if isinstance(trace, dict)})
@@ -289,7 +289,7 @@ def _is_blank_sheet(content: bytes) -> bool:
 def _add_image(run: Run, plan: Mapping[str, Any], placement: Placement, content: bytes | None) -> int:
     """The row of an image. Without its file, the row has only the size, which gives the proportions."""
     image, key = as_dict(plan, "image"), str(plan["id"])
-    width, height = as_number(image.get("width")), as_number(image.get("height"))
+    width, height = as_size(image.get("width")), as_size(image.get("height"))
     reason = "image_file_missing" if content is None else None
     if content is not None and not content.startswith(PNG):
         content, reason = None, "image_is_no_png"
@@ -301,7 +301,7 @@ def _add_image(run: Run, plan: Mapping[str, Any], placement: Placement, content:
         width, height = 1000, max(1, round(1000 * placement.depth_m / placement.width_m))
     if reason:
         run.notes.add(MAPS, "floorplan", reason, key, name=_name(plan), old_value=image.get("filename"))
-    return run.add("floorplan_image", width_pixels=int(width), height_pixels=int(height), image=content)
+    return run.add("floorplan_image", width_pixels=max(int(width), 1), height_pixels=max(int(height), 1), image=content)
 
 
 def _image_content(run: Run, plan: Mapping[str, Any]) -> bytes | None:

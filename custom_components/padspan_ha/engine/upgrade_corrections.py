@@ -71,7 +71,8 @@ def _stores_before(stores: StoreFiles, key: str, correction: Mapping[str, Any]) 
 def _find(data: Any, path: list[Any]) -> tuple[Any, Any]:
     """The object or the list that holds a record, and the record's key in it. A step such as `{"id": "a"}` is the entry with
     that id in a list. None twice: the record does not exist."""
-    holder, step = None, None
+    holder: Any = None
+    step: Any = None
     for part in path:
         if holder is not None:
             data = holder[step]
@@ -79,7 +80,7 @@ def _find(data: Any, path: list[Any]) -> tuple[Any, Any]:
             entries = data if isinstance(data, list) else []
             step = next((at for at, entry in enumerate(entries) if dict_of(entry).get("id") == part.get("id")), None)
         else:
-            step = part if isinstance(data, dict) and part in data else None
+            step = part if isinstance(data, dict) and isinstance(part, str) and part in data else None
         if step is None:
             return None, None
         holder = data

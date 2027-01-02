@@ -5,17 +5,15 @@
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping
 from typing import Any
 
 from .upgrade_house import read_outline
-from .upgrade_readers import as_dict, as_number, dict_of
+from .upgrade_readers import as_color, as_dict, as_number, as_word, dict_of
 from .upgrade_run import Run
 
 SUBZONES, FIGURES = "padspan_ha.subzones", "padspan_ha.house3d"
 MOST_CORNERS = 64
-COLOR = re.compile(r"#[0-9a-f]{6}")
 # Each choice for a figure, by its old key: the column, and the new word for each old one. The first word is the default.
 CHOICES = {
     "style": ("figure_style", {"simple": "simple", "lifelike": "lifelike"}),
@@ -86,13 +84,13 @@ def _add_figure(run: Run, entity_id: str, stored: Mapping[str, Any]) -> None:
     height = as_number(settings.get("height_m"))
     values: dict[str, Any] = {}
     for key, (column, words) in CHOICES.items():
-        word = settings.get(key, next(iter(words)))
+        stored_word = settings.get(key, next(iter(words)))
+        word = as_word(stored_word)
         if word not in words:
-            run.notes.add(FIGURES, "person_figure", "figure_choice_not_known", entity_id, old_value=word)
+            run.notes.add(FIGURES, "person_figure", "figure_choice_not_known", entity_id, old_value=stored_word)
         values[column] = words.get(word, next(iter(words.values())))
     for key, (column, usual) in COLORS.items():
-        color = str(as_dict(settings, "colors").get(key)).lower()
-        values[column] = color if COLOR.fullmatch(color) else usual
+        values[column] = as_color(as_dict(settings, "colors").get(key)) or usual
     run.add(
         "person_figure",
         person_id=person_id,

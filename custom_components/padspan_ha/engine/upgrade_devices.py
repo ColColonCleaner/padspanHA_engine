@@ -17,7 +17,7 @@ from typing import Any
 
 from . import upgrade_identifiers, upgrade_rules, upgrade_viewer
 from .upgrade_device_keys import ADDRESS, DeviceKey, identity_of, names_scanner, parse, shown
-from .upgrade_readers import as_dict, as_list, dict_of, time_ms
+from .upgrade_readers import as_dict, as_list, as_word, dict_of, time_ms
 from .upgrade_run import Run
 
 SETTINGS = "padspan_ha.settings"
@@ -166,8 +166,8 @@ def _add_registered(run: Run, book: DeviceBook, registry_id: str, record: Mappin
         book.add_identity(device, text)
     if device.keys:
         book.devices.append(device)
-        for old_id in (registry_id, *as_list(record, "merged_from")):
-            book.add_key(device, DeviceKey("registry", str(old_id)))
+        for old_id in filter(None, (registry_id, *map(as_word, as_list(record, "merged_from")))):
+            book.add_key(device, DeviceKey("registry", old_id))
     elif device.name:
         run.notes.add(DEVICES, "device", "device_with_no_key", registry_id, name=device.name)
 

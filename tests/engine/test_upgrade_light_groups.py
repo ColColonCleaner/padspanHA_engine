@@ -363,3 +363,11 @@ def test_a_bedtime_keeps_its_days_and_what_it_does(home) -> None:
 def test_a_bedtime_that_is_off_stays_when_a_person_changed_it(home, more) -> None:
     home.upgrade({"power_teams": [group(bedtime=more)]})
     assert home.rows("SELECT enabled FROM light_group_bedtime") == [(int("on" in more),)]
+
+
+def test_a_time_that_nothing_can_read_becomes_the_usual_one(home) -> None:
+    wake = {"on": True, "time": "6 am", "days": [0]}
+    notes = home.upgrade({"power_teams": [group(wake=wake, bedtime={"on": True, "time": 22, "days": [0]})]})
+    assert notes == [("time_not_readable", None, "Lamps", "6 am"), ("time_not_readable", None, "Lamps", "22")]
+    assert home.rows("SELECT minute_of_day FROM light_group_wake_up_weekday") == [(390,)]
+    assert home.rows("SELECT minute_of_day FROM light_group_bedtime_weekday") == [(1350,)]

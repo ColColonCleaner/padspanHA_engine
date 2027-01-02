@@ -5,11 +5,16 @@
 
 from __future__ import annotations
 
-import math
 import re
 from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
+
+# A number of seconds below it also fits a column as milliseconds.
+LARGEST_NUMBER = 1e15
+COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
+# A word such as `wood_floor`, which a person or a later version can add.
+FREE_WORD = re.compile(r"[a-z][a-z0-9_]*")
 
 
 def dict_of(value: Any) -> dict[str, Any]:
@@ -26,8 +31,31 @@ def as_list(data: Mapping[str, Any], key: str) -> list[Any]:
 
 
 def as_number(value: Any) -> float | None:
-    """A finite number, or None."""
-    return value if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) else None
+    """A number, or None. Nothing that the pre-engine version stored is as large as `LARGEST_NUMBER`."""
+    is_number = isinstance(value, (int, float)) and not isinstance(value, bool)
+    return value if is_number and abs(value) < LARGEST_NUMBER else None
+
+
+def as_size(value: Any) -> float | None:
+    """A width, a depth or a height, which is above 0."""
+    found = as_number(value)
+    return found if found is not None and found > 0 else None
+
+
+def as_z(value: Any) -> float | None:
+    """A height above the floor. The database holds none below -50m or above 100m."""
+    found = as_number(value)
+    return None if found is None else min(max(found, -50.0), 100.0)
+
+
+def as_word(value: Any) -> str:
+    """A text, or an empty one."""
+    return value if isinstance(value, str) else ""
+
+
+def as_color(value: Any) -> str | None:
+    """A color such as `#a0b1c2`, in lower case."""
+    return value.lower() if COLOR.fullmatch(as_word(value)) else None
 
 
 def as_points(data: Mapping[str, Any], key: str) -> list[tuple[float, float]]:

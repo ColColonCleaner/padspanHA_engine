@@ -511,3 +511,35 @@ def test_a_name_from_the_past_gets_one_retired_room(home) -> None:
         (asked[2], "Kitchen", None, 1),
         (asked[0], "Former office", NOW, 1),
     ]
+
+
+def test_a_finish_that_nothing_can_read_is_in_the_report(home) -> None:
+    home.floor("ground", 0)
+    home.area("Kitchen", "ground")
+    finish = {
+        "floor": "#102030",
+        "floor_colour": "red",
+        "wall": 5,
+        "walls": {"0": "#ABCDEF", "1": "blue", "x": "#aaaaaa"},
+    }
+    notes = home.upgrade(
+        finishes={"rooms": {"Kitchen": finish}, "floors": {"ground": {"outside": "green"}}},
+        ground={"Kitchen": drawing()},
+    )
+    assert notes == [
+        ("color_not_readable", "ground", "green", None),
+        ("color_not_readable", "Kitchen", "blue", None),
+        ("material_not_known", "Kitchen", "#102030", None),
+        ("color_not_readable", "Kitchen", "red", None),
+        ("color_not_readable", "Kitchen", "5", None),
+    ]
+    assert home.rows("SELECT floor_material, floor_color, wall_color FROM room") == [(None, None, None)]
+    assert walls(home) == ["#abcdef", None, None, None]
+
+
+@pytest.mark.parametrize(("height", "top"), [(0, None), (-2, None), (2.5, 2.5), (900, 100)])
+def test_a_room_with_no_height_has_no_top(home, height, top) -> None:
+    home.floor("ground", 0)
+    home.area("Kitchen", "ground")
+    assert home.upgrade(model={"room_meta": {"Kitchen": {"floor_id": "ground", "height_m": height}}}) == []
+    assert home.rows("SELECT top_z_m FROM room") == [(top,)]

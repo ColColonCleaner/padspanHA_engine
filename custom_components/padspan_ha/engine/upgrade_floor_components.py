@@ -18,7 +18,7 @@ from itertools import pairwise
 from typing import Any
 
 from .upgrade_house import FABRIC, HOUSE3D
-from .upgrade_readers import as_dict, as_list, as_number, as_points
+from .upgrade_readers import as_color, as_dict, as_list, as_number, as_points, as_z
 from .upgrade_run import Outline, Run
 
 Point = tuple[float, float]
@@ -40,6 +40,14 @@ ONE_DIRECTION = math.cos(math.radians(8))
 ONE_LINE_M = 0.46
 # How far from a door the two places are that say which rooms it connects.
 BESIDE_M = 0.45
+# What a person chose for a door in the 3D house, by its old key: the column with a list of words.
+DOOR_WORDS = {
+    "type": "door_type",
+    "hinge": "hinge_side",
+    "swing": "swing_direction",
+    "slide": "slide_direction",
+    "face": "facing_direction",
+}
 OPENING_ID = re.compile(r"(win|door|doorway)_[0-9a-f]{8}")
 
 
@@ -282,7 +290,7 @@ def _add_rows(run: Run, opening: Opening) -> None:
     is_opening = opening.component_type in ("door", "window", "doorway")
     beside = _rooms_beside(run, opening) if is_opening else ([], [])
     bottom = top = None
-    sill, head = as_number(opening.facts.get("sill_m")), as_number(opening.facts.get("head_m"))
+    sill, head = as_z(opening.facts.get("sill_m")), as_z(opening.facts.get("head_m"))
     if is_opening:
         # The old heights count from the surface where the opening is, which can be a raised room.
         surface = _surface_m(beside)
@@ -300,9 +308,9 @@ def _add_rows(run: Run, opening: Opening) -> None:
         material=opening.material,
         attenuation_db=opening.loss_db,
         railing_type=opening.railing,
-        bottom_z_m=bottom,
+        bottom_z_m=as_z(bottom),
         bottom_z_is_provisional=int(bottom is not None and sill is None),
-        top_z_m=top,
+        top_z_m=as_z(top),
         top_z_is_provisional=int(top is not None and head is None),
     )
     for key in filter(None, (opening.key, opening.other_key)):
@@ -320,7 +328,7 @@ def _add_rows(run: Run, opening: Opening) -> None:
             y_m=y,
         )
     if opening.component_type == "door":
-        _add_door(run, component_id, opening.facts)
+        _add_door(run, component_id, opening)
     _add_entities(run, component_id, opening)
 
 
@@ -352,18 +360,19 @@ def _in_was_on_the_left(beside: tuple[list[Outline], list[Outline]]) -> bool:
     return bool(left and right) and left[0].map_position < right[0].map_position
 
 
-def _add_door(run: Run, component_id: int, facts: Mapping[str, Any]) -> None:
-    glass, shown = facts.get("glass"), facts.get("shown")
+def _add_door(run: Run, component_id: int, opening: Opening) -> None:
+    facts, key = opening.facts, opening.other_key or opening.key
+    shown, panels = facts.get("shown"), as_number(facts.get("panels"))
+    words = {column: facts.get(old) for old, column in DOOR_WORDS.items()} | {
+        "shown_state": "closed" if shown == "shut" else shown
+    }
     door: dict[str, Any] = {
-        "door_type": facts.get("type"),
-        "hinge_side": facts.get("hinge"),
-        "swing_direction": facts.get("swing"),
-        "slide_direction": facts.get("slide"),
-        "facing_direction": facts.get("face"),
-        "panel_count": facts.get("panels"),
-        "glazed": None if glass is None else int(glass),
-        "color": facts.get("color"),
-        "shown_state": "closed" if shown == "shut" else shown,
+        column: run.word(f"floor_component_door_{column}", word, HOUSE3D, "opening", key, name=opening.name)
+        for column, word in words.items()
+    } | {
+        "panel_count": None if panels is None else min(max(int(panels), 1), 4),
+        "glazed": {True: 1, False: 0}.get(facts["glass"]) if isinstance(facts.get("glass"), bool) else None,
+        "color": as_color(facts.get("color")),
     }
     if any(value is not None for value in door.values()):
         run.add("floor_component_door", floor_component_id=component_id, **door)

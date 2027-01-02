@@ -60,7 +60,7 @@ class LineUp:
 
 def line_up_hash(numbers: Any) -> str:
     """The text with which an old record names the line-up that gave its places."""
-    return hashlib.sha1(json.dumps(numbers, sort_keys=True).encode()).hexdigest()[:8]
+    return hashlib.sha1(json.dumps(numbers, sort_keys=True).encode(), usedforsecurity=False).hexdigest()[:8]
 
 
 def present_map(line_ups: Mapping[str, LineUp]) -> int | None:
@@ -163,13 +163,14 @@ def _add_map(run: Run, vacuum_id: int, link: Mapping[str, Any], line_up: LineUp,
 def _backup(run: Run, link: Mapping[str, Any]) -> tuple[str | None, int | None]:
     """The backup that the vacuum keeps, with its time in the home's time zone. Without a number, nothing can order it."""
     backup = as_dict(link, "backup")
-    if backup.get("index") is None or str(backup.get("map_id")) != str(link.get("robot_map_id")):
+    index = "" if backup.get("index") is None else str(backup["index"])
+    if not index or str(backup.get("map_id")) != str(link.get("robot_map_id")):
         return None, None
     try:
         time = datetime.strptime(str(backup.get("at")), "%Y-%m-%d %H:%M").replace(tzinfo=ZoneInfo(run.facts.time_zone))
     except ValueError:
         return None, None
-    return str(backup["index"]), round(time.timestamp() * 1000)
+    return index, round(time.timestamp() * 1000)
 
 
 def _surface_m(run: Run, floor: str, dock: Mapping[str, Any]) -> float:

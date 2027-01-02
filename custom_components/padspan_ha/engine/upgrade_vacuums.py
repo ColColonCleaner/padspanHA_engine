@@ -14,7 +14,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from . import upgrade_vacuum_maps
-from .upgrade_readers import as_dict, as_list, as_number, dict_of, time_ms
+from .upgrade_readers import as_dict, as_list, as_number, as_word, dict_of, time_ms
 from .upgrade_run import Run
 
 FIRST = "padspan_ha.vacuum"
@@ -49,7 +49,12 @@ class Vacuum:
 
 
 def create(run: Run) -> None:
-    listed = {str(entry.get("id")): entry for entry in map(dict_of, as_list(run.stores.data("vacuum"), "fleet"))}
+    listed = {}
+    for entry in map(dict_of, as_list(run.stores.data("vacuum"), "fleet")):
+        if as_word(entry.get("id")):
+            listed[entry["id"]] = entry
+        else:
+            run.notes.add(FIRST, "vacuum", "vacuum_not_readable", name=as_word(entry.get("name")))
     with_store = {name.removeprefix(FIRST).lstrip(".") or "1" for name in run.stores.files if _is_of_a_vacuum(name)}
     for old_id in sorted(with_store | set(listed)):
         vacuum = _add_vacuum(run, old_id, listed.get(old_id))

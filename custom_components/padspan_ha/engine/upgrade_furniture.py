@@ -17,11 +17,10 @@ from dataclasses import dataclass
 from typing import Any
 
 from .upgrade_house import HOUSE3D
-from .upgrade_readers import as_dict, as_list, as_number, dict_of, time_ms
+from .upgrade_readers import as_color, as_dict, as_list, as_number, as_size, as_word, as_z, dict_of, time_ms
 from .upgrade_run import Run
 
 CREATION_METHODS = {"photo": "photo", "library": "shared_library", "import": "import"}
-COLOR = re.compile(r"#[0-9a-f]{6}")
 MOST_COLORS = 6
 RAILING_STYLES = {"balustrade": "balustrade", "topless": "no_top_rail", "single_bar": "single_bar"}
 STAIRS_SETTINGS = ("shape", "turn", "style", "rail", "rail_style", "to_floor")
@@ -92,8 +91,8 @@ def _add_libraries(run: Run) -> dict[str, Model]:
         rows: dict[str, Model] = {}
         for item in map(dict_of, catalog["items"]):
             model_id = str(item.get("id") or item.get("key"))
-            size = [as_number(item.get(part)) or 0 for part in ("width_m", "depth_m", "height_m")]
-            if min(size) <= 0:
+            width, depth, height = (as_size(item.get(part)) for part in ("width_m", "depth_m", "height_m"))
+            if width is None or depth is None or height is None:
                 run.notes.add(HOUSE3D, "furniture_model", "model_not_readable", str(item.get("key")), name=model_id)
                 continue
             if model_id not in rows:
@@ -102,14 +101,14 @@ def _add_libraries(run: Run) -> dict[str, Model]:
                     furniture_model_library_id=library_id,
                     library_model_id=model_id,
                     name=str(item.get("name") or model_id),
-                    category=item.get("category") or None,
-                    manufacturer=item.get("creator") or None,
-                    license=item.get("license") or None,
-                    width_m=size[0],
-                    depth_m=size[1],
-                    height_m=size[2],
+                    category=as_word(item.get("category")) or None,
+                    manufacturer=as_word(item.get("creator")) or None,
+                    license=as_word(item.get("license")) or None,
+                    width_m=width,
+                    depth_m=depth,
+                    height_m=height,
                 )
-                rows[model_id] = Model(row_id, (size[0], size[1], size[2]))
+                rows[model_id] = Model(row_id, (width, depth, height))
             models[str(item.get("key"))] = rows[model_id]
     return models
 
@@ -134,7 +133,7 @@ def add_object(
 ) -> int:
     """Creates an object with the form that a recipe gives. `record` has its ids in the shared library."""
     settings, form_type = dict(as_dict(recipe, "params")), form_type_of(recipe)
-    size = {part: as_number(recipe.get(part)) or None for part in ("width_m", "depth_m", "height_m")}
+    size = {part: as_size(recipe.get(part)) for part in ("width_m", "depth_m", "height_m")}
     model = (models or {}).get(str(settings.get("model")))
     if model is not None:
         del settings["model"]
@@ -166,9 +165,9 @@ def add_object(
 
 
 def add_color(run: Run, object_id: int, position: int, color: Any) -> None:
-    text = str(color).lower()
-    if COLOR.fullmatch(text):
-        run.add("house_object_color", house_object_id=object_id, color_position=position, color=text)
+    found = as_color(color)
+    if found is not None:
+        run.add("house_object_color", house_object_id=object_id, color_position=position, color=found)
 
 
 # -- a piece of furniture --------------------------------------------------------------------------------------------------
@@ -177,7 +176,7 @@ def add_color(run: Run, object_id: int, position: int, color: Any) -> None:
 def _add_piece(run: Run, models: Mapping[str, Model], key: str, stored: Mapping[str, Any]) -> Piece | None:
     recipe, name = as_dict(stored, "recipe"), str(stored.get("label") or "").strip() or None
     floor = run.house.floor_key(stored.get("floor_id"))
-    x, y, z = (as_number(stored.get(part)) for part in ("x_m", "y_m", "z_m"))
+    x, y, z = as_number(stored.get("x_m")), as_number(stored.get("y_m")), as_z(stored.get("z_m"))
     width, depth = (as_number(recipe.get(part)) or 0 for part in ("width_m", "depth_m"))
     if floor is None or x is None or y is None or width <= 0 or depth <= 0:
         reason = "piece_on_no_floor" if floor is None else "piece_not_readable"

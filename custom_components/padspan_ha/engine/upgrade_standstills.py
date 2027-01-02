@@ -12,7 +12,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from .upgrade_beacon_records import MANIFEST, STANDSTILLS, Outing, folder, records, span_of
-from .upgrade_readers import as_dict, as_list, as_number, dict_of, seconds_ms, time_ms
+from .upgrade_readers import as_dict, as_list, as_number, as_word, dict_of, seconds_ms, time_ms
 from .upgrade_run import Run
 from .upgrade_scanners import scanner_of_the_past
 from .upgrade_vacuum_maps import LineUp
@@ -68,6 +68,7 @@ def _add_standstill(
     address_id = outing.address_id if outing else present_tag
     start_ms, end_ms = span_of(record)
     alarm = record.get("tag_off")
+    start_status, end_status = as_word(robot.get("status0")), as_word(robot.get("status1"))
     _add_row(
         run,
         vacuum,
@@ -88,8 +89,8 @@ def _add_standstill(
         placement_check=None if outing else CHECKS.get(str(truth.get("frame"))),
         place_choice_reason=CHOICES.get(str(record.get("stream"))) if kind == "pause" else None,
         early_end_reason=EARLY_ENDS.get(str(robot.get("cut"))),
-        vacuum_status_at_start=robot.get("status0") if robot.get("status0") in STATUSES else None,
-        vacuum_status_at_end=robot.get("status1") if robot.get("status1") in STATUSES else None,
+        vacuum_status_at_start=start_status if start_status in STATUSES else None,
+        vacuum_status_at_end=end_status if end_status in STATUSES else None,
         tag_fell_off_alarm=int(alarm) if kind == "dock" and isinstance(alarm, bool) else None,
         tag_judgment=outing.judgments.get(key) if outing else None,
     )

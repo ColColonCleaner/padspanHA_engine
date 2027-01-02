@@ -34,15 +34,15 @@ class Notes:
         store: str,
         record_type: str,
         note_type: str,
-        key: str | None = None,
+        key: Any = None,
         *,
-        name: str | None = None,
+        name: Any = None,
         old_value: Any = None,
         new_value: Any = None,
     ) -> None:
         """Adds one note about a record of a store file."""
         self.found.append(
-            Note(store, record_type, note_type, key or None, name or None, _text(old_value), _text(new_value))
+            Note(store, record_type, note_type, _text(key), _text(name), _text(old_value), _text(new_value))
         )
 
 

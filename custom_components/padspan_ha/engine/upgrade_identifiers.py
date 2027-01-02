@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from .upgrade_device_keys import DeviceKey, identity_of, parse, resolving_key, shown
-from .upgrade_readers import as_dict, as_list, as_number, dict_of, seconds_ms
+from .upgrade_readers import as_dict, as_list, as_number, as_word, dict_of, seconds_ms
 from .upgrade_run import Run
 
 if TYPE_CHECKING:
@@ -108,7 +108,7 @@ def _add_content(address: OldAddress, row: Mapping[str, Any], *, has_one_address
             if content is not None:
                 payload[payload_type, str(number).lower()] = content
     for uuid in as_list(row, "service_uuids"):
-        if isinstance(uuid, str):
+        if as_word(uuid):
             payload["service_uuid", uuid.lower()] = None
     address.payload = payload or address.payload
 
@@ -223,7 +223,7 @@ def _add_answers(run: Run, book: DeviceBook, addresses: dict[DeviceKey, OldAddre
                 question_reason=reason,
             )
     refused = [
-        *as_dict(links, "refused").items(),
+        *((key, as_list(as_dict(links, "refused"), key)) for key in as_dict(links, "refused")),
         *((key, as_list(dict_of(tag), "refused")) for key, tag in tags.items()),
     ]
     for text, found in refused:

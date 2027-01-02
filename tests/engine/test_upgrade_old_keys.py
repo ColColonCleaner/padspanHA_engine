@@ -85,3 +85,12 @@ def test_a_home_with_no_things_has_no_old_keys(home) -> None:
     assert home.rows(
         "SELECT (SELECT count(*) FROM upgrade_bridge_key) + (SELECT count(*) FROM upgrade_automation_key)"
     ) == [(0,)]
+
+
+def test_a_thing_with_an_empty_key_has_no_key_for_the_bridge(home) -> None:
+    zone = {"name": "Desk", "floor_id": "ground", "type": "poly", "points_m": [[0, 0], [1, 0], [1, 1]]}
+    notes = home.upgrade({"scanner_offsets": {"": 3, TWO: 3}}, subzones={"zones": {"": zone}})
+    assert notes == [("scanner_without_key", None, None, None)]
+    assert bridge_keys(home, "scanner") == {TWO: 1}
+    assert bridge_keys(home, "subzone") == {}
+    assert home.rows("SELECT name FROM subzone") == [("Desk",)]

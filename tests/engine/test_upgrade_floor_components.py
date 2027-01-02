@@ -13,7 +13,7 @@ import pytest
 
 from padspan_engine import upgrade
 from padspan_engine.storage.connection import connect
-from padspan_engine.upgrade_run import Facts
+from padspan_engine.upgrade_run import Facts, word_lists
 from test_upgrade import store
 
 NOW = 1_800_000_000_000
@@ -461,3 +461,21 @@ def test_a_door_to_an_outdoor_room_keeps_its_line(home, outdoors) -> None:
     home.values = {outdoors: {"floor_id": "ground", "space": "open"}}
     home.upgrade(openings={"door_00000001": DOOR})
     assert home.line() == [(4, 1), (4, 2)]
+
+
+def test_a_fact_of_a_door_that_no_list_knows_is_in_the_report(home) -> None:
+    wrong = {"type": "magic", "swing": 5, "glass": "yes", "color": "red", "panels": 9, "sill_m": "low", "head_m": 900}
+    notes = home.upgrade(openings={"door_00000001": DOOR | wrong})
+    assert notes == [
+        ("word_not_known", "door_00000001", "magic", None),
+        ("word_not_known", "door_00000001", "5", None),
+    ]
+    columns = "door_type, hinge_side, swing_direction, glazed, color, panel_count"
+    assert home.rows(f"SELECT {columns} FROM floor_component_door") == [(None, "left", None, None, None, 4)]
+    assert home.parts("top_z_m") == [(100,)]
+
+
+def test_the_word_lists_are_the_ones_of_the_schema() -> None:
+    lists = word_lists()
+    assert lists["floor_component_door_hinge_side"] == {"left", "right"}
+    assert "hinged" in lists["floor_component_door_door_type"]

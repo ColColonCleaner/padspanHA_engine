@@ -10,14 +10,17 @@ import re
 import sqlite3
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .contract import messages
 from .storage.configuration_changes import Author
+from .storage.database_file import SCRIPT
 from .upgrade_device_keys import DeviceKey, parse
 from .upgrade_files import StoreFiles
 from .upgrade_notes import Notes
+from .upgrade_readers import as_word
 
 if TYPE_CHECKING:
     from .upgrade_furniture import Piece
@@ -25,6 +28,15 @@ if TYPE_CHECKING:
 
 UPGRADE = Author("upgrade")
 ENTITY_ID = re.compile(r"(?=.{1,255}$)[a-z0-9_]+\.[a-z0-9_]+")
+# A column with a list of words, in the form that the tables' script has.
+WORD_LIST = re.compile(r"CONSTRAINT (\w+)_words CHECK \(\w+ IN \(([^)]*)\)")
+
+
+@cache
+def word_lists() -> dict[str, frozenset[str]]:
+    """The words that each column with such a list accepts, by the table and the column."""
+    script = SCRIPT.read_text(encoding="utf-8")
+    return {column: frozenset(re.findall(r"'([^']*)'", words)) for column, words in WORD_LIST.findall(script)}
 
 
 @dataclass(frozen=True, slots=True)
@@ -201,6 +213,18 @@ class Run:
 
     # Each AI session's `id` by its part in the old store and its key there.
     ai_sessions: dict[tuple[str, str], int] = field(default_factory=dict)
+
+    def word(
+        self, column: str, stored: Any, store: str, record_type: str, key: str, *, name: str | None = None
+    ) -> str | None:
+        """The word for a column that has a list of words, such as `floor_component_door_hinge_side`. None: the store has
+        no word, or one that the list does not have, and then a note names it."""
+        if stored in (None, ""):
+            return None
+        if as_word(stored) in word_lists()[column]:
+            return as_word(stored)
+        self.notes.add(store, record_type, "word_not_known", key, name=name, old_value=stored)
+        return None
 
     def device(self, old_key: object) -> int | None:
         """The `id` of a device by any of its old keys. None: no device has the key."""

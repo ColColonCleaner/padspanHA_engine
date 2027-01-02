@@ -13,7 +13,7 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-from .upgrade_readers import as_list, dict_of
+from .upgrade_readers import as_list, as_word, dict_of
 from .upgrade_run import Run
 
 SETTINGS = "padspan_ha.settings"
@@ -140,7 +140,7 @@ def can_run(rule: Any) -> bool:
     rule = dict_of(rule)
     domain = str(rule.get("entity_id")).partition(".")[0]
     return (
-        rule.get("trigger") in EVENTS
+        as_word(rule.get("trigger")) in EVENTS
         and rule.get("action") in ("turn_on", "turn_off")
         and domain in ("light", "switch", "scene", "script")
         and (domain, rule.get("action")) != ("scene", "turn_off")

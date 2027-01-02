@@ -451,3 +451,9 @@ def test_a_segment_with_no_id_is_in_the_report(home) -> None:
     presets = [{"id": "a", "name": "Night", "segments": [{"name": "Den"}]}]
     notes = home.upgrade(vacuum=robot(presets=presets) | {"link": link()})
     assert notes == [("preset_room_not_found", "a", "Night", "Den")]
+
+
+def test_a_vacuum_with_no_id_is_in_the_list(home) -> None:
+    notes = home.upgrade(vacuum=robot() | {"fleet": [{"name": "Lost", "entity_id": "vacuum.lost"}]})
+    assert notes == [("vacuum_not_readable", None, "Lost", None)]
+    assert home.rows("SELECT count(*) FROM vacuum") == [(1,)]

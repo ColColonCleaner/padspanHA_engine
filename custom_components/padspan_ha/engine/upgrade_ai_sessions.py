@@ -19,7 +19,7 @@ from typing import Any
 from . import upgrade_ai_suggestions
 from .upgrade_ai_suggestions import PLAN_AI, Plan, Session
 from .upgrade_floorplans import plans_of, stored_placement
-from .upgrade_readers import as_dict, as_list, as_number, as_points, dict_of, seconds_ms
+from .upgrade_readers import as_dict, as_list, as_number, as_points, as_size, dict_of, seconds_ms
 from .upgrade_run import Run
 
 # The store's parts with sessions, and their type.
@@ -209,7 +209,7 @@ def _question(session: Session, question: Mapping[str, Any]) -> dict[str, Any] |
     length = as_number(read.get("metres"))
     if question_type is None or length is None or length <= 0:
         return None
-    typed = as_number(dict_of(answer).get("metres"))
+    typed = as_size(dict_of(answer).get("metres"))
     return {
         "question_type": question_type,
         "printed_text": str(read.get("text") or f"{length:g} m"),
@@ -217,7 +217,7 @@ def _question(session: Session, question: Mapping[str, Any]) -> dict[str, Any] |
         "answer": (
             "skipped" if state == "skipped" else "other_length" if typed else "right" if answer == "yes" else None
         ),
-        "typed_length_m": typed,
+        "typed_length_m": None if typed is None else min(max(typed, 0.1), 200),
     }
 
 

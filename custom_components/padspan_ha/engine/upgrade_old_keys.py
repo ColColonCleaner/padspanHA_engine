@@ -42,7 +42,10 @@ def create(run: Run) -> None:
 
 
 def _add_bridge_keys(run: Run, thing_type: str, keys: Mapping[str, int]) -> None:
+    """One row for each key. An empty key names nothing in Home Assistant, so it gets none."""
     for text, thing_id in keys.items():
+        if not text:
+            continue
         thing: dict[str, Any] = {f"{thing_type}_id": thing_id}
         run.add("upgrade_bridge_key", thing_type=thing_type, pre_engine_key=text, **thing)
 

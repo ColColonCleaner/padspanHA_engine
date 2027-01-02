@@ -19,7 +19,18 @@ from typing import Any
 
 from . import upgrade_floorplans
 from .upgrade_notes import Notes
-from .upgrade_readers import as_dict, as_list, as_number, as_points, time_ms
+from .upgrade_readers import (
+    FREE_WORD,
+    as_color,
+    as_dict,
+    as_list,
+    as_number,
+    as_points,
+    as_size,
+    as_word,
+    as_z,
+    time_ms,
+)
 from .upgrade_run import Outline, Run
 
 MODEL = "padspan_ha.model"
@@ -121,7 +132,7 @@ def _floors(run: Run, model: Mapping[str, Any], used: set[str]) -> list[OldFloor
                 name,
                 level,
                 as_number(old.get("base_elevation_m")),
-                as_number(old.get("floor_to_floor_m")),
+                as_size(old.get("floor_to_floor_m")),
                 key in registry,
             )
         )
@@ -172,14 +183,16 @@ def _create_floors(run: Run, floors: list[OldFloor]) -> None:
             name=floor.name,
             home_assistant_floor_id=floor.key if floor.is_home_assistants else None,
             level=level,
-            placed_z_m=surface,
+            placed_z_m=min(max(surface, -50), 500),
             placed_z_is_provisional=int(not is_measured),
             height_m=height,
             height_is_provisional=int(floor.height_m is None),
             # The other floors are lined up with the first one. The part for the floorplans clears the mark of a floor with
             # a measured floorplan.
             line_up_is_provisional=int(bool(run.house.floors)),
-            outside_wall_color=as_dict(finishes, floor.key).get("outside"),
+            outside_wall_color=_color(
+                run.notes, HOUSE3D, "floor", floor.key, as_dict(finishes, floor.key).get("outside"), floor.name
+            ),
         )
         if level != before:
             next_surface = surface + height
@@ -236,10 +249,10 @@ def _create_rooms(run: Run, model: Mapping[str, Any], drawn: dict[str, dict[str,
             bottom_z_m=bottom,
             top_z_m=top,
             enclosure_type=value.get("space") if value.get("space") in ("indoor", "open", "covered") else None,
-            color=_room_color(run.notes, name, value.get("color")),
+            color=_color(run.notes, MODEL, "room", name, value.get("color")),
             floor_material=_floor_material(run.notes, name, value.get("surface"), finish.get("floor"), is_indoor),
-            floor_color=finish.get("floor_colour"),
-            wall_color=finish.get("wall"),
+            floor_color=_color(run.notes, HOUSE3D, "room", name, finish.get("floor_colour")),
+            wall_color=_color(run.notes, HOUSE3D, "room", name, finish.get("wall")),
             retired_ms=run.now_ms if retired else None,
         )
         run.house.rooms[name] = room_id
@@ -333,18 +346,19 @@ def _creation_method(drawing: Mapping[str, Any], starter_box: list[tuple[float, 
 
 def _bottom_and_top(value: Mapping[str, Any]) -> tuple[float | None, float | None]:
     """The z of a room's surface and of its ceiling. The old height counted from the room's own surface."""
-    bottom, height = as_number(value.get("floor_raise_m")), as_number(value.get("height_m"))
-    return bottom or None, None if height is None else (bottom or 0) + height
+    bottom, height = as_z(value.get("floor_raise_m")), as_size(value.get("height_m"))
+    return bottom or None, None if height is None else as_z((bottom or 0) + height)
 
 
-def _room_color(notes: Notes, name: str, color: Any) -> str | None:
-    """The color that a person gave the room. The old version stored the color that it computed from the name too."""
-    if color in (None, "", _computed_color(name)):
+def _color(notes: Notes, store: str, record_type: str, key: str, color: Any, name: str | None = None) -> str | None:
+    """The color that a person gave a room or a floor. The old version stored the color that it computed from a room's
+    name too."""
+    if color in (None, "", _computed_color(key)):
         return None
-    if isinstance(color, str) and re.fullmatch(r"#[0-9a-f]{6}", color.lower()):
-        return color.lower()
-    notes.add(MODEL, "room", "color_not_readable", name, name=name, old_value=color)
-    return None
+    found = as_color(color)
+    if found is None:
+        notes.add(store, record_type, "color_not_readable", key, name=name or key, old_value=color)
+    return found
 
 
 def _computed_color(name: str) -> str:
@@ -367,6 +381,7 @@ def _is_indoor(name: str, floor: str | None, value: Mapping[str, Any]) -> bool:
 
 def _floor_material(notes: Notes, name: str, surface: Any, finish: Any, is_indoor: bool) -> str | None:
     """The material that the old 3D house showed. It showed the pavers only outdoors, and there they came first."""
+    surface, finish = (_material(notes, name, word) for word in (surface, finish))
     shown = finish if finish and (is_indoor or not surface) else surface
     if finish and surface:
         notes.add(
@@ -375,11 +390,22 @@ def _floor_material(notes: Notes, name: str, surface: Any, finish: Any, is_indoo
     return shown or None
 
 
+def _material(notes: Notes, name: str, word: Any) -> str:
+    if not word or FREE_WORD.fullmatch(as_word(word)):
+        return as_word(word)
+    notes.add(HOUSE3D, "room", "material_not_known", name, name=name, old_value=word)
+    return ""
+
+
 def _wall_colors(
     notes: Notes, name: str, finish: Mapping[str, Any], outline: tuple[str, list[tuple[float, float]]] | None
 ) -> dict[int, str]:
     """The color of each wall that has its own, by the position at which its first corner is."""
-    colors = {int(number): color for number, color in as_dict(finish, "walls").items()}
+    colors: dict[int, str] = {}
+    for wall, stored in as_dict(finish, "walls").items():
+        color = _color(notes, HOUSE3D, "room", name, stored)
+        if color is not None and wall.isdecimal():
+            colors[int(wall)] = color
     if not colors:
         return {}
     if outline is not None and outline[0] == "circle":

@@ -96,8 +96,9 @@ When a person continues without a file, the bridge starts the engine again. The 
 
 ## 7.4 General rules for a value
 
+- **No value in a store file stops the upgrade.** A file that is not readable at all does, as 7.3.5 says. A test gives about one field in ten a wrong value, in 40 different ways, and runs the upgrade each time.
 - When a value has the wrong form, such as an address without colons, the upgrade converts it. If that is not possible, it creates no row and lists the value.
-- A number outside its range becomes the nearest end of the range. A word that no list knows becomes `not known` or the default, and the upgrade's list names it.
+- A number outside its range becomes the nearest end of the range. A size that is not above 0 counts as none, and a time that nothing can read becomes the usual one. A word that no list knows becomes `not known` or the default, and the upgrade's list names it. The list names an unreadable time, color or material too.
 - **A choice that equals the new default gets no row,** because the old file holds every default and cannot say whether a person chose one.
 - The upgrade omits a key that no code reads. [CONFIGURATION.md](./reference/CONFIGURATION.md) gives each old key and where its value goes. A duration becomes seconds, a length becomes meters, and a percentage becomes a fraction.
 - Some keys in that file only record that a step of an earlier upgrade ran. Such a key is not a part of the configuration. The engine reads it when a rule here needs it, and the database stores no such key.

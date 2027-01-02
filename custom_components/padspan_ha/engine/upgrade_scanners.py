@@ -37,7 +37,9 @@ def create(run: Run) -> None:
     named = {key for places in (*known, lost, disabled, excluded) for key in places}
     cleared = as_dict(run.stores.data("calibration"), "cleared")
     aside = as_dict(as_dict(run.stores.data("vacuum"), "cleanup"), "aside")
-    for key in sorted(named):
+    if "" in named:
+        run.notes.add(SETTINGS, "scanner", "scanner_without_key")
+    for key in sorted(named - {""}):
         device = devices.get(key, {})
         retired_ms = time_ms(as_dict(lost, key).get("marked_at")) or run.now_ms if key in lost else None
         since = [

@@ -13,7 +13,7 @@ import hashlib
 from itertools import permutations
 from typing import Any
 
-from .upgrade_readers import as_dict, as_number, dict_of, seconds_ms
+from .upgrade_readers import as_dict, as_number, as_word, dict_of, seconds_ms
 from .upgrade_run import Run
 
 FIRST = "padspan_ha.vacuum"
@@ -51,7 +51,8 @@ def create(run: Run) -> None:
         else:
             found[finding] = (at_ms, answer, None)
     cleanup = as_dict(run.stores.data("vacuum"), "cleanup")
-    for source, doubt in as_dict(cleanup, "radios_ok").items():
+    for source, stored in as_dict(cleanup, "radios_ok").items():
+        doubt = as_word(stored)
         if source in run.scanners and doubt in DOUBTS:
             found[(DOUBTS[doubt], (("scanner_id", run.scanners[source]),))] = (run.now_ms, "right", None)
         else:
@@ -113,4 +114,4 @@ def _possible_findings(run: Run) -> dict[str, Finding]:
 
 
 def _key(*parts: Any) -> str:
-    return "f_" + hashlib.sha1("|".join(map(str, parts)).encode()).hexdigest()[:10]
+    return "f_" + hashlib.sha1("|".join(map(str, parts)).encode(), usedforsecurity=False).hexdigest()[:10]

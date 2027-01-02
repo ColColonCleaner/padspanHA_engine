@@ -126,7 +126,7 @@ class _Capture:
     def _read_sources(self, line: Mapping[str, Any]) -> None:
         """The list of scanners. A frame names a scanner by its position there, and the list only grows."""
         if "src" in line:
-            self.source_keys = [str(key) for key in as_list(line, "src")]
+            self.source_keys = [str(key) or "unknown" for key in as_list(line, "src")]
             self.scanners = [scanner_of_the_past(self.run, key) for key in self.source_keys]
 
     def _scanner_ids(self) -> dict[str, int]:

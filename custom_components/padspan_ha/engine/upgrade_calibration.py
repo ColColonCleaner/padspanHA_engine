@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from .upgrade_device_keys import parse
-from .upgrade_readers import as_dict, as_list, as_number, dict_of, seconds_ms, time_ms
+from .upgrade_readers import as_dict, as_list, as_number, as_word, dict_of, seconds_ms, time_ms
 from .upgrade_run import Run
 from .upgrade_scanners import scanner_of_the_past
 
@@ -46,11 +46,12 @@ OF_STANDSTILL = {"floor_id": None, "x_m": None, "y_m": None, "z_m": None, "z_is_
 
 def create(run: Run) -> None:
     radio = as_dict(run.stores.data("calibration"), "radio")
-    if radio.get("kind") in MODELS:
+    kind = as_word(radio.get("kind"))
+    if kind in MODELS:
         run.add(
             "calibration_radio_model",
             at_ms=seconds_ms(radio.get("made")),
-            radio_model_type=MODELS[radio["kind"]],
+            radio_model_type=MODELS[kind],
             test_outcome="too_few_spots",
             input_sha256=NO_INPUT,
             # The new solver answers differently, so an earlier answer teaches no room offset.
