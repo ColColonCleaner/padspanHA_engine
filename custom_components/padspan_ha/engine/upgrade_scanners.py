@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 
-from .upgrade_readers import as_dict, as_list, as_number, time_ms
+from .upgrade_readers import as_dict, as_list, as_number, seconds_ms, time_ms
 from .upgrade_run import Run
 
 SETTINGS = "padspan_ha.settings"
@@ -34,7 +34,7 @@ def create(run: Run) -> None:
         device = devices.get(key, {})
         retired_ms = time_ms(as_dict(lost, key).get("marked_at")) or run.now_ms if key in lost else None
         since = [
-            _seconds_ms(excluded.get(key, {}).get("since")),
+            seconds_ms(excluded.get(key, {}).get("since")),
             time_ms(as_dict(disabled, key).get("marked_at")),
         ]
         is_disabled = (key in excluded or key in disabled) and retired_ms is None
@@ -54,11 +54,6 @@ def create(run: Run) -> None:
 
 def _excluded(settings: Mapping[str, Any]) -> list[Any]:
     return [key for key in as_list(settings, "excluded_scanners") if key]
-
-
-def _seconds_ms(seconds: Any) -> int | None:
-    found = as_number(seconds)
-    return None if found is None else round(found * 1000)
 
 
 def _feed(key: str) -> dict[str, Any]:

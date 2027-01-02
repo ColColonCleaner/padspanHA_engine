@@ -139,12 +139,21 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - **A room's id in ESPresense Companion** goes into the row of that room. A room keeps the first id, and the upgrade's list names every other one.
 - The devices that belong in each room, from the action `set_room_tag_map`, become the expected rooms of those devices. A stationary device with a place gets none, because its place gives its room.
 - A device with a name or a mark from a person becomes a known device. Every other device becomes an address with no device, or a device that nobody identified.
-- A proof with no time gets the time at which the address was first heard.
+- **An old key has one form after the upgrade.** The old stores wrote one key in lower or upper case, and a phone's key in two byte orders. The upgrade's list names each key that it cannot read. It shows `irk` in place of a phone's key, because that key is a secret.
+- A device that two stores name by different keys becomes one device when the old device store joined those keys. A key that two devices had stays with the first one.
+- A proof with no time gets the time at which the address was first heard. A phone's key and an iBeacon identity prove more than a list does, so they replace that proof. An address in the old list of public addresses gets a row only when another store names it too.
+- **The addresses that the old version guessed for a tag or a phone** become rows of `identifier_address_guess`. An address that a person confirmed keeps that fact. The open questions and the refused addresses stay, and so does a pause for the questions. A device keeps its newest 64 refused addresses.
+- A phone's key that only Home Assistant knew gets a row too, because the old key of that device holds it.
+- **An excluded device that a person knows gets the choice `ignored`.** So does an excluded phone or entity, because no filter rule can name one. Every other excluded address or identity becomes a filter rule. The engine accepts each known device, so a rule that accepts one gets no row.
+- A scanner that sends a beacon of its own gets a reference to the device with that beacon. Its old place as a pinned beacon makes no device stationary, because the scanner has that place.
 - When several devices send the same iBeacon identity, the identity gets one row, and each of the devices gets a row that references it.
 - The id of a scanner in the old store has the feed as its first part, such as `tasmota_`. It becomes `scanner.feed_type` and the id without that part.
 - A scanner with the mark `lost` becomes a retired one. A scanner that another mark disables becomes a disabled one.
-- **A device that a person pinned, or marked as one that never moves,** becomes a stationary device. The pre-engine version had two lists for that one fact.
-- **The devices that a person carries** become `device.person_id`. When a device was in two lists, the pre-engine version gave it to the first person, and so does the upgrade. For a person with no list, the pre-engine version used a device that had the person's own name. The upgrade gives such a device to that person, because a name alone no longer decides anything.
+- **A device that a person pinned, or marked as one that never moves,** becomes a stationary device. The pre-engine version had two lists for that one fact. A device that a person carries, or that is a guest tag, can move, so it is not stationary, and the upgrade's list names it.
+- Nobody carries a guest tag. The upgrade's list names a guest tag that was in a person's list.
+- A beacon that a person took out of its group in the beacon report gets the mark `alone_in_beacon_report`.
+- **The room lights followed a name, and not a device.** The upgrade gives the choice to each device with that name. The lights never follow a guest tag after the upgrade, and the list names a tag that they followed before.
+- **The devices that a person carries** become `device.person_id`. When a device was in two lists, the pre-engine version gave it to the first person. So does the upgrade, and its list names the other person. For a person with no list, the pre-engine version used a device that had the person's own name. The upgrade gives such a device to that person, because a name alone no longer decides anything.
 - **The new database does not store the order of a person's devices.** The device that moved last gives the person's place, and not the first device in a list.
 - **The one device that Locate took as the walker's own** goes to the user whose person carries it. If nobody carries it, the upgrade omits it, and the screen asks each user.
 - A device that is both followed and ignored is ignored after the upgrade, because the pre-engine version already discards what it hears of an ignored device.

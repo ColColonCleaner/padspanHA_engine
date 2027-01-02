@@ -23,12 +23,14 @@ UPGRADE = Author("upgrade")
 class Facts:
     """What the bridge says about Home Assistant before the upgrade starts: each floor with its `floor_id`, `name` and
     `level`, each area with its `area_id`, `name` and `floor_id`, the device class of each entity that has one, and the
-    device of each scanner that has one, with its `source`, `device_id` and `area_id`."""
+    device of each scanner that has one, with its `source`, `device_id` and `area_id`. `persons` has the name
+    of each person by the id of the person's entity."""
 
     floors: tuple[Mapping[str, Any], ...] = ()
     areas: tuple[Mapping[str, Any], ...] = ()
     entity_classes: Mapping[str, str] = field(default_factory=dict)
     scanners: tuple[Mapping[str, Any], ...] = ()
+    persons: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,6 +132,17 @@ class Run:
     entities: dict[str, int] = field(default_factory=dict)
     # The `id` of each scanner by its old key.
     scanners: dict[str, int] = field(default_factory=dict)
+    # The `id` of each person by the person's entity.
+    persons: dict[str, int] = field(default_factory=dict)
+
+    def person(self, entity_id: str) -> int | None:
+        """The `id` of a person's row, which the first call for the person creates. None: the text names no person."""
+        if entity_id not in self.persons:
+            entity = self.entity(entity_id) if entity_id.startswith("person.") else None
+            if entity is None:
+                return None
+            self.persons[entity_id] = self.add("person", entity_id=entity)
+        return self.persons[entity_id]
 
     def entity(self, entity_id: str) -> int | None:
         """The `id` of an entity's row, which the first call for the entity creates. None: the text is no entity id."""

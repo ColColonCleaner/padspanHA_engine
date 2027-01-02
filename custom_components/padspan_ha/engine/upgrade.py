@@ -16,6 +16,7 @@ from typing import Callable
 
 from . import (
     upgrade_configuration,
+    upgrade_devices,
     upgrade_files,
     upgrade_floor_components,
     upgrade_floorplan_files,
@@ -44,6 +45,7 @@ PARTS: tuple[Callable[[Run], None], ...] = (
     upgrade_floorplan_files.create,
     upgrade_floor_components.create,
     upgrade_scanners.create,
+    upgrade_devices.create,
 )
 
 

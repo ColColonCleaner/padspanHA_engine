@@ -10,9 +10,12 @@ from datetime import datetime
 from typing import Any, Mapping
 
 
+def dict_of(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
 def as_dict(data: Mapping[str, Any], key: str) -> dict[str, Any]:
-    found = data.get(key)
-    return found if isinstance(found, dict) else {}
+    return dict_of(data.get(key))
 
 
 def as_list(data: Mapping[str, Any], key: str) -> list[Any]:
@@ -34,6 +37,12 @@ def as_points(data: Mapping[str, Any], key: str) -> list[tuple[float, float]]:
             return []
         found.append((x, y))
     return found
+
+
+def seconds_ms(seconds: Any) -> int | None:
+    """A time in seconds, in Unix milliseconds. 0 is no time."""
+    found = as_number(seconds)
+    return None if found is None or found <= 0 else round(found * 1000)
 
 
 def time_ms(text: Any) -> int | None:
