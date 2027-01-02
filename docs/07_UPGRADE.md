@@ -134,7 +134,9 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 ## 7.6 Devices and scanners
 
-- A scanner gets no room, because its place gives the room. Without a place, the area of its device in Home Assistant gives it.
+- **The pre-engine version had no list of its scanners.** The upgrade creates a row for each key that a place, a room, an offset, a limit or a mark has.
+- **The room of a scanner** goes into its row only when Home Assistant has no device for it. Otherwise the area of that device gives the room, and the upgrade's list names the room that a person chose in PadSpan when it is another one.
+- **A room's id in ESPresense Companion** goes into the row of that room. A room keeps the first id, and the upgrade's list names every other one.
 - The devices that belong in each room, from the action `set_room_tag_map`, become the expected rooms of those devices. A stationary device with a place gets none, because its place gives its room.
 - A device with a name or a mark from a person becomes a known device. Every other device becomes an address with no device, or a device that nobody identified.
 - A proof with no time gets the time at which the address was first heard.
@@ -154,7 +156,6 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 - For each entity id, the upgrade creates one row of `entity`, or finds it.
 - **A light in a saved state of the house** gets the color only in the form that its color mode uses. The old file holds the same color in up to three forms. When a light has no color for its mode, the row keeps only its brightness.
-- **The room of a scanner** goes into its row only when Home Assistant has no device for the scanner. Otherwise the area of that device gives it.
 - **Each different target of a notification becomes one recipient** (`notification_recipient`). It is a notify entity where the old file names one. The name of an action stays a name. A rule with a target and an e-mail address gets two recipients.
 - **The notifications in Home Assistant itself** become one recipient with the action `notify.persistent_notification`. A running stay that showed them there gets this recipient in addition to its others.
 - **The first five targets of the notification rules receive the alarms and the other notifications about the house,** as in the pre-engine version. When the messages about alarms were off, no recipient gets the mark `receives_alarms`, and the configuration key 'alarm_substitute_phone_enabled' is 0. The target of the morning message gets its mark only when that message was on.

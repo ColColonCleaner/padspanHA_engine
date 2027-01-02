@@ -21,6 +21,7 @@ from . import (
     upgrade_floorplan_files,
     upgrade_floorplans,
     upgrade_house,
+    upgrade_scanners,
 )
 from .storage import database_file
 from .storage.configuration_changes import author_id
@@ -42,6 +43,7 @@ PARTS: tuple[Callable[[Run], None], ...] = (
     upgrade_floorplans.create,
     upgrade_floorplan_files.create,
     upgrade_floor_components.create,
+    upgrade_scanners.create,
 )
 
 

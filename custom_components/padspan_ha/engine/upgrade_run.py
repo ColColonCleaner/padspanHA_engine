@@ -22,11 +22,13 @@ UPGRADE = Author("upgrade")
 @dataclass(frozen=True, slots=True)
 class Facts:
     """What the bridge says about Home Assistant before the upgrade starts: each floor with its `floor_id`, `name` and
-    `level`, each area with its `area_id`, `name` and `floor_id`, and the device class of each entity that has one."""
+    `level`, each area with its `area_id`, `name` and `floor_id`, the device class of each entity that has one, and the
+    device of each scanner that has one, with its `source`, `device_id` and `area_id`."""
 
     floors: tuple[Mapping[str, Any], ...] = ()
     areas: tuple[Mapping[str, Any], ...] = ()
     entity_classes: Mapping[str, str] = field(default_factory=dict)
+    scanners: tuple[Mapping[str, Any], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,6 +128,8 @@ class Run:
     # What the part for the house created. The later parts find a room and a floor here.
     house: House = field(default_factory=House)
     entities: dict[str, int] = field(default_factory=dict)
+    # The `id` of each scanner by its old key.
+    scanners: dict[str, int] = field(default_factory=dict)
 
     def entity(self, entity_id: str) -> int | None:
         """The `id` of an entity's row, which the first call for the entity creates. None: the text is no entity id."""
