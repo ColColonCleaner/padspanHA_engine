@@ -2,8 +2,8 @@
 
 The engine keeps its data in one SQLite file, `padspan.db`. One script creates all tables, indexes and triggers: `custom_components/padspan_ha/engine/storage/schema.sql`. Only a capture has a file of its own, and the script `custom_components/padspan_ha/engine/storage/capture.sql` creates it ([4.4.5 Positioning](#4.4.5%20Positioning)). The first script defines the schema, and this document explains it. The comment at the top of the script states the rules for all tables. Each table, column, check, key and index also has its own comment.
 
-> [!IMPORTANT]
-> The schema is a proposal. No engine code uses it yet, no data from a real home was loaded into it, and it can change. [4.10 Design choices](#4.10%20Design%20choices) lists the choices that a reader could make differently.
+> [!NOTE]
+> The owner accepted this schema at version 59. No engine code uses it yet, and no data from a real home was loaded into it. [4.10 Design choices](#4.10%20Design%20choices) gives the reason for each choice, and the alternative.
 
 ## 4.1 The aims
 
@@ -189,7 +189,7 @@ These rules hold for all places:
 
 ![1000](./04_DATABASE.png)
 
-The title of the picture says which version of the script it shows. [The same picture as an SVG](./04_DATABASE.svg) is sharp at any size, and [the draw.io file](./04_DATABASE.drawio) is the one to edit. The tables in the file of a capture are not in it. Each box is a table, and each line of text in it is a column. An arrow goes from a foreign key to the key that it references. For a column with a fixed list of values, the box shows the values. Below its columns, a box shows the indexes and the checks of the whole table. The four columns that say who created and updated a row, and when, share one line of text, and the picture draws no arrows for them.
+The title of the picture says which version of the script it shows. [The same picture as an SVG](./04_DATABASE.svg) is sharp at any size, and [the draw.io file](./04_DATABASE.drawio) is the one to click through. A tool draws all three from the script, so nobody edits them by hand. In draw.io, a click on a table, a key or an arrow shows what it joins, and the view stays where it is. The tables in the file of a capture are not in it. Each box is a table, and each line of text in it is a column. An arrow goes from a foreign key to the key that it references. For a column with a fixed list of values, the box shows the values. Below its columns, a box shows the indexes and the checks of the whole table. The four columns that say who created and updated a row, and when, share one line of text, and the picture draws no arrows for them.
 
 The tables have 13 parts. The script has the same parts in the same order, and a check compares the two.
 

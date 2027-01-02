@@ -1,6 +1,6 @@
 # 8. Backup and recovery
 
-The engine's data is one file. This document says which copies of it exist, how a person restores one, and what the engine does when the file is damaged. [5.5 File maintenance](./05_SQLITE_RULES.md#5.5%20File%20maintenance) gives the SQLite rules for it.
+The engine's data is one file, the database. Only the captures and the furniture libraries' 3D models are files beside it. This document says which copies of it exist, how a person restores one, and what the engine does when the file is damaged. [5.5 File maintenance](./05_SQLITE_RULES.md#5.5%20File%20maintenance) gives the SQLite rules for it.
 
 ## 8.1 Three kinds of copy
 

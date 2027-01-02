@@ -3,7 +3,7 @@
 The upgrade takes a home from **the pre-engine version** of PadSpan HA to a version with an engine, with all of its data. The pre-engine version keeps its data in Home Assistant's store files and has no database. The upgrade creates the rows of the database from these files once. This document is only about that first upgrade. A later upgrade changes the schema by the steps of [5.6 Migrations](./05_SQLITE_RULES.md#5.6%20Migrations).
 
 > [!NOTE]
-> No code for this upgrade exists yet, and no store file from a real home has been converted to the schema. The rules here follow the schema, so they change with it.
+> No code for this upgrade exists yet, and no store file from a real home has been converted to the schema. The rules here follow the accepted schema, version 59. A change to the schema changes them in the same commit.
 
 ## 7.1 What a person sees
 

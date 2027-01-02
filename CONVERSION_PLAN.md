@@ -9,10 +9,10 @@ This file says how PadSpan HA becomes an engine in its own process, a thin integ
 | The design documents | Written. They describe the target, and they list each open decision |
 | The contract: the frame, the envelope, the streams, the commands | Built, with tests |
 | The process of the engine: start, heartbeat, stop, lock, streams | Built, with tests |
-| The script of the database | A proposal with tests. **The owner has not accepted it** |
+| The script of the database | Built, with tests. The owner accepted it at version 59 |
 | Everything else | Not built |
 
-**What waits:** no code that stores data and no feature starts before the owner accepts the script of the database. Nearly every feature builds on it, so a change after that costs much more than a change before.
+**What comes next:** the code around the database, which is step 4 in [7.2 Phase 1, the core: in progress](#7.2%20Phase%201,%20the%20core:%20in%20progress). Nearly every feature builds on the database script, so a change to it now needs a reason that the work itself shows.
 
 **Nobody can install this repository.** A notice in [README.md](./README.md) says so until phase 6.
 
@@ -124,7 +124,7 @@ The bridge starts it with Home Assistant's own Python and a short environment. I
 
 ### 5.4 The data
 
-One SQLite file holds everything, including the images of the floorplans. Each place is stored in meters in one frame of the house. A report names an address, and the address names its device, so the engine can learn later whose it was. The history is in rows, and the guests, the vacuums and the statistics read them ([4.4 The tables](./docs/04_DATABASE.md#4.4%20The%20tables)). One thread writes, in batches, because an SD card wears out ([4.7 How much the engine writes](./docs/04_DATABASE.md#4.7%20How%20much%20the%20engine%20writes)). [5. The rules for SQLite](./docs/05_SQLITE_RULES.md) hold for each statement.
+One SQLite file holds the data, including the images of the floorplans. Only a capture is a SQLite file of its own, and the 3D models of a furniture library are files beside the database. Each place is stored once, in meters, in the coordinates of its floor. The floor has its place in the house, so everything on a floor moves with it ([4.3 Places](./docs/04_DATABASE.md#4.3%20Places)). A report names an address, and the address names its device, so the engine can learn later whose it was. The history is in rows, and the guests, the vacuums and the statistics read them ([4.4 The tables](./docs/04_DATABASE.md#4.4%20The%20tables)). One thread writes, in batches, because an SD card wears out ([4.7 How much the engine writes](./docs/04_DATABASE.md#4.7%20How%20much%20the%20engine%20writes)). [5. The rules for SQLite](./docs/05_SQLITE_RULES.md) hold for each statement.
 
 The engine creates a snapshot once a day and before a risky action. It checks the file at each start, and it restores the newest good snapshot by itself ([8.5 The check at the start](./docs/08_BACKUP_AND_RECOVERY.md#8.5%20The%20check%20at%20the%20start)). A Home Assistant backup contains a whole copy, and the engine continues to work during the backup ([8.3 The backup of Home Assistant](./docs/08_BACKUP_AND_RECOVERY.md#8.3%20The%20backup%20of%20Home%20Assistant)).
 
@@ -166,13 +166,13 @@ The cleanup of the pre-engine version, the list of its functions, the decisions 
 
 1. The contract's fixed part. Done.
 2. The process of the engine. Done.
-3. The script of the database, and the owner's word on it. **Waits for the owner.**
+3. The script of the database, and the owner's word on it. Done, at version 59.
 4. The code around the database: the one writer, the pragmas of a connection, the batches, the configuration changes with their undo, the migrations, the care of the file ([5.3 The connections](./docs/05_SQLITE_RULES.md#5.3%20The%20connections), [5.6 Migrations](./docs/05_SQLITE_RULES.md#5.6%20Migrations)).
 5. The snapshots, the check at the start and the restore.
 6. The upgrade from the pre-engine version, for each of its stores, with made-up files ([7. The upgrade](./docs/07_UPGRADE.md)).
 7. The record of the finished features: a file that names, for each function and each of its limits, the test that proves it. A check fails when that test does not exist.
 
-**The gate:** the owner accepted the schema. Each record of a made-up home and of a private copy of a real one is a row or is on the list of what the upgrade omitted. A stop in the middle of an upgrade or of a write leaves a whole file. Ten restarts change nothing. The engine imports no `homeassistant`.
+**The gate:** each record of a made-up home and of a private copy of a real one is a row or is on the list of what the upgrade omitted. A stop in the middle of an upgrade or of a write leaves a whole file. Ten restarts change nothing. The engine imports no `homeassistant`.
 
 ### 7.3 Phase 2, the engine
 
@@ -242,11 +242,10 @@ With one feature at a time, the bridge and the client would have to work from th
 
 ## 8. Open decisions
 
-The owner decides each of these. Other work waits for the first two.
+The owner decides each of these. Phase 2 waits for the first one.
 
-1. The script of the database, with the choices in [4.10 Design choices](./docs/04_DATABASE.md#4.10%20Design%20choices).
-2. The form of the live state, with the points in [6.9 Open decisions](./docs/06_LIVE_STATE.md#6.9%20Open%20decisions).
-3. The method behind the radius of a place's confidence. The percentage stays the default, and a person can switch to the radius.
+1. The form of the live state, with the points in [6.9 Open decisions](./docs/06_LIVE_STATE.md#6.9%20Open%20decisions).
+2. The method behind the radius of a place's confidence. The percentage stays the default, and a person can switch to the radius.
 
 ## 9. What is not proven yet
 

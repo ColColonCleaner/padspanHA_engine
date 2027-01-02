@@ -129,7 +129,8 @@ Each solve looks at every device, even a silent one, because the answer for a si
 | Each thing that a person creates, updates or deletes | At its command, before the answer | Nothing |
 | The end of a stay, a change of room, a notification that the engine sent | When it happens | Nothing |
 | The start and the end of a vacuum's outing, a standstill that ended, the alarm of a fallen tag, a stop because of an error | When it happens | Nothing. The standstill that runs is lost |
-| The start and the end of a capture, of a session of an AI and of each of its reads | When it happens | Nothing |
+| The start and the end of a session of an AI, and of each of its reads | When it happens | Nothing |
+| The start and the end of a capture, in the file of that capture | When it happens | Nothing |
 | A new address or device | With the next batch, or at once when a command names it | It is heard again |
 | The history of locations and reports, which also says where each device was last | Every 300s (proposed) | 300s of history. A device in the house gets a new location at the first solves |
 | What the solver learned | Never. The engine learns it again from the history at its start | Nothing |
