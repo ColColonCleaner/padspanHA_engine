@@ -10,46 +10,17 @@ for the configuration changes, because the upgrade is no act that a person can u
 
 from __future__ import annotations
 
-import sqlite3
 from contextlib import closing
-from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable
+from typing import Callable
 
-from . import upgrade_configuration, upgrade_files
+from . import upgrade_configuration, upgrade_files, upgrade_house
 from .storage import database_file
-from .storage.configuration_changes import Author, author_id
+from .storage.configuration_changes import author_id
 from .storage.connection import connect, transaction
-from .upgrade_files import StoreFiles, UpgradeRefused
+from .upgrade_files import UpgradeRefused
 from .upgrade_notes import Notes
-
-UPGRADE = Author("upgrade")
-
-
-@dataclass(slots=True)
-class Run:
-    """One upgrade while it runs. Each part reads its stores from `stores`, creates rows with `add`, and says in `notes`
-    what it omitted or changed."""
-
-    db: sqlite3.Connection
-    stores: StoreFiles
-    author_id: int
-    now_ms: int
-    notes: Notes = field(default_factory=Notes)
-
-    def add(self, table: str, *, at_ms: int | None = None, **values: Any) -> int:
-        """Creates one row and gives its `id`. `at_ms` is the time in the old file, where it has one."""
-        time = self.now_ms if at_ms is None else at_ms
-        row = values | {
-            "created_ms": time,
-            "created_by": self.author_id,
-            "updated_ms": time,
-            "updated_by": self.author_id,
-        }
-        done = self.db.execute(
-            f"INSERT INTO {table} ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", list(row.values())
-        )
-        return done.lastrowid or 0
+from .upgrade_run import UPGRADE, Facts, Run
 
 
 def _configuration(run: Run) -> None:
@@ -58,7 +29,7 @@ def _configuration(run: Run) -> None:
 
 
 # The parts, in the order in which the rows need each other.
-PARTS: tuple[Callable[[Run], None], ...] = (_configuration,)
+PARTS: tuple[Callable[[Run], None], ...] = (_configuration, upgrade_house.create)
 
 
 def is_needed(config_dir: Path, data_dir: Path) -> bool:
@@ -67,12 +38,17 @@ def is_needed(config_dir: Path, data_dir: Path) -> bool:
 
 
 def run_upgrade(
-    config_dir: Path, data_dir: Path, now_ms: int, *, continue_without: frozenset[str] = frozenset()
+    config_dir: Path,
+    data_dir: Path,
+    now_ms: int,
+    *,
+    facts: Facts = Facts(),
+    continue_without: frozenset[str] = frozenset(),
 ) -> Notes:
     """Creates the database of a home from its store files, and gives the list for a person.
 
-    `continue_without` names each file that nothing can read and that a person gave up. An error creates no database
-    and changes no store file.
+    `facts` holds Home Assistant's floors and areas. `continue_without` names each file that nothing can read and that a
+    person gave up. An error creates no database and changes no store file.
     """
     target = data_dir / database_file.DATABASE_NAME
     if target.exists():
@@ -83,7 +59,7 @@ def run_upgrade(
     database_file.create_tables(part)
     with closing(connect(part)) as db:
         with transaction(db):
-            run = Run(db, stores, author_id(db, UPGRADE), now_ms)
+            run = Run(db, stores, author_id(db, UPGRADE), now_ms, facts)
             for fill in PARTS:
                 fill(run)
             _write_report(run)

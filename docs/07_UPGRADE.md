@@ -85,10 +85,12 @@ A test checks the rule for each store: each record of the file is a row, or it i
 ### 7.5.1 Floors and rooms
 
 - **A floor** is known by the id of Home Assistant's floor, or by a word of PadSpan's own. The bridge sends the list of Home Assistant's floors before the upgrade starts. An area with no floor is normal in a home with one floor. In every other home, its room has no floor until a person draws it.
-- **A floor with no level** gets one from the order of the floors by their names, and the screen asks the person to set the level in Home Assistant. The level decides how much a floor weakens the signal.
-- **The height of a floor that a person set** is kept. Home Assistant has no such value.
+- **The level of a floor** is the one in Home Assistant when every floor there has one. Otherwise the stored level counts first. A floor with no level at all gets the usual one for a word such as `cellar` or `attic`. Any other floor comes above all others, in the order of the names, and the screen asks the person to set the level in Home Assistant. The level decides how much a floor weakens the signal.
+- **The height of a floor that a person set** is kept, and so is the height of its surface. Home Assistant has no such values. Without them, a surface is as high as all the heights below it together. The upgrade does not use a stored surface that is not above every floor of a lower level, and its list names that floor.
+- **A stored floor that Home Assistant does not have** becomes a floor only when a room is on it. The upgrade's list names every other one, except the floor `Main Floor` that the pre-engine version created by itself.
 - **A room** has its name as its key in the store files. The upgrade creates one row for each room, with the area of Home Assistant that has that name. Every other row then references the room by its `id`.
 - **A name that no area has** is from a rename while PadSpan was not running, or from a record of the past. The upgrade creates a retired room for it, with the floor where the record gives one. So no record of the past loses its room.
+- **The floor of a room** is the one on which a person drew it. When Home Assistant has the area on another floor, the upgrade's list names both. A room with no drawing is on the floor of its area.
 - **The upgrade never merges two rooms with the same name.**
 - **A home that uses no areas** has the layout source `Standalone`. Its rooms have no area, and the bridge asks for them later.
 
@@ -110,6 +112,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 - **A room with a drawing on several floorplans** has one outline on its floor. The upgrade's list names each drawing that differs from it.
 - **A round room or subzone** becomes two corners: its center, and a point on the circle. Its wall has one color. When a person gave different colors to parts of a round wall, the wall gets the color of the room, and the upgrade's list names it.
+- **The color of a room** that the pre-engine version computed from the room's name becomes NULL, because nobody chose it.
 - **A color** in a form other than `#rrggbb` becomes NULL, and the upgrade's list names it.
 - **A wall whose loss is the usual one for its material** keeps only the material, because the person chose that and typed no number. A wall with another loss keeps the number.
 - **A floor component with no type** gets one from its material, its name and the class of its entity.

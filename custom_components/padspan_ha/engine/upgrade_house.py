@@ -1,0 +1,320 @@
+# PadSpan HA — BLE Room-Presence Tracking for Home Assistant
+# Copyright (C) 2026 Garry Broeckling
+# Licensed under the GNU General Public License v3.0
+"""How the floors, the rooms and their outlines are upgraded (docs/07_UPGRADE.md, 7.5.1 and 7.5.3).
+
+The pre-engine version kept the floors and the rooms' values in the store `model`, and each outline in the store
+`fabric`. A room's name was its key everywhere. So this part also gives every later part the `id` of a room by its name,
+and the `id` of a floor by its old key.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import math
+import re
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any, Mapping
+
+from .upgrade_notes import Notes
+from .upgrade_run import Run
+
+MODEL = "padspan_ha.model"
+FABRIC = "padspan_ha.fabric"
+MAIN_FLOOR = "main"
+OUTDOOR_FLOOR = "__outside__"
+# The floor list of a home in which nobody changed it.
+DEFAULT_FLOOR = {"id": MAIN_FLOOR, "name": "Main Floor"}
+USUAL_FLOOR_HEIGHT_M = 2.8
+# The level that a floor's old key suggests, where nothing else gives one.
+USUAL_LEVELS = {
+    **dict.fromkeys(("subbasement", "sub_basement"), -2),
+    **dict.fromkeys(("cellar", "basement", "lower", "downstairs", "lower_floor"), -1),
+    **dict.fromkeys(("ground", "main", "first", "mainfloor", "main_floor", "ground_floor", "first_floor"), 0),
+    **dict.fromkeys((OUTDOOR_FLOOR, "outside", "outdoor", "outdoors", "exterior", "garden", "yard"), 0),
+    **dict.fromkeys(("upper", "upstairs", "second", "middle", "upper_floor", "second_floor"), 1),
+    **dict.fromkeys(("third", "third_floor", "loft"), 2),
+    "attic": 3,
+    "roof": 4,
+}
+
+
+@dataclass(frozen=True, slots=True)
+class OldFloor:
+    """One floor before it has a row."""
+
+    key: str
+    name: str
+    level: int | None
+    surface_m: float | None
+    height_m: float | None
+    is_home_assistants: bool
+
+
+def create(run: Run) -> None:
+    """Creates the floors, the rooms and their corners."""
+    model, fabric = run.stores.data("model"), run.stores.data("fabric")
+    drawn = _drawings(fabric)
+    used = {room_floor for outlines in drawn.values() for room_floor in outlines}
+    floors = _floors(run, model, used)
+    _create_floors(run, floors)
+    _create_rooms(run, model, drawn)
+
+
+# -- the floors -----------------------------------------------------------------------------------------------------------
+
+
+def _floors(run: Run, model: Mapping[str, Any], used: set[str]) -> list[OldFloor]:
+    """The house's floors from the lowest one up: Home Assistant's, the stored ones, and each one that a room names."""
+    stored = {
+        str(floor["id"]): floor for floor in _list(model, "floors") if isinstance(floor, dict) and floor.get("id")
+    }
+    registry = {str(floor["floor_id"]): floor for floor in run.facts.floors}
+    named = {
+        str(room.get("floor_id") or MAIN_FLOOR) for room in _dict(model, "room_meta").values() if isinstance(room, dict)
+    }
+    # The old version wrote its first floor for each room of which it knew no floor. With Home Assistant's floors, that
+    # word alone is no floor.
+    used = used | (named - {MAIN_FLOOR} if registry else named)
+    # A home with Home Assistant's floors can still have the old version's first floor in its list, with nothing on it.
+    keys = [*registry, *(key for key in stored if key not in registry and (key in used or not registry))]
+    keys += sorted(used - set(keys))
+    for key in stored:
+        if key not in keys and stored[key] != DEFAULT_FLOOR:
+            name = str(stored[key].get("name") or key)
+            run.notes.add(MODEL, "floor", "floor_with_nothing_on_it", key, name=name)
+    every_level_is_known = bool(registry) and all(floor.get("level") is not None for floor in registry.values())
+    found = []
+    for key in keys:
+        old, new = stored.get(key, {}), registry.get(key, {})
+        levels = (new.get("level"), old.get("level")) if every_level_is_known else (old.get("level"), new.get("level"))
+        known = [level for level in map(_number, levels) if level is not None]
+        level = int(known[0]) if known else USUAL_LEVELS.get(key.strip().lower().replace(" ", "_"))
+        name = str(new.get("name") or old.get("name") or ("Outside" if key == OUTDOOR_FLOOR else key))
+        found.append(
+            OldFloor(
+                key,
+                name,
+                level,
+                _number(old.get("base_elevation_m")),
+                _number(old.get("floor_to_floor_m")),
+                key in registry,
+            )
+        )
+    return sorted(
+        found, key=lambda floor: (floor.level is None, floor.level or 0, floor.name if floor.level is None else "")
+    )
+
+
+def _create_floors(run: Run, floors: list[OldFloor]) -> None:
+    """One row for each floor. The z of a surface is the sum of all heights below it, as the old version computed it."""
+    next_surface = surface = 0.0
+    highest = max((floor.level for floor in floors if floor.level is not None), default=-1)
+    before: int | None = None
+    # The highest surface of all lower levels, and of all floors so far.
+    below = so_far = -math.inf
+    for floor in floors:
+        level = floor.level
+        if level is None:
+            level = highest = highest + 1
+            run.notes.add(MODEL, "floor", "floor_level_guessed", floor.key, name=floor.name, new_value=level)
+        if level != before:
+            below = so_far
+        is_measured = floor.surface_m is not None and floor.surface_m > below
+        if floor.surface_m is not None and is_measured:
+            surface = floor.surface_m
+        elif level != before:
+            surface = next_surface
+        if floor.surface_m is not None and not is_measured:
+            run.notes.add(
+                MODEL,
+                "floor",
+                "surface_below_a_lower_floor",
+                floor.key,
+                name=floor.name,
+                old_value=floor.surface_m,
+                new_value=surface,
+            )
+        so_far = max(so_far, surface)
+        height = USUAL_FLOOR_HEIGHT_M if floor.height_m is None else floor.height_m
+        run.house.surfaces_m[floor.key] = surface
+        run.house.floors[floor.key] = run.add(
+            "floor",
+            name=floor.name,
+            home_assistant_floor_id=floor.key if floor.is_home_assistants else None,
+            level=level,
+            placed_z_m=surface,
+            placed_z_is_provisional=int(not is_measured),
+            height_m=height,
+            height_is_provisional=int(floor.height_m is None),
+            # The other floors are lined up with the first one. The part for the floorplans clears the mark of a floor with
+            # a measured floorplan.
+            line_up_is_provisional=int(bool(run.house.floors)),
+        )
+        if level != before:
+            next_surface = surface + height
+        before = level
+
+
+# -- the rooms ------------------------------------------------------------------------------------------------------------
+
+
+def _drawings(fabric: Mapping[str, Any]) -> dict[str, dict[str, dict[str, Any]]]:
+    """Each room's drawing on each floor, by the room's name and the floor's key."""
+    found: dict[str, dict[str, dict[str, Any]]] = {}
+    for floor, content in _dict(fabric, "floors").items():
+        if isinstance(content, dict):
+            for room, drawing in _dict(content, "rooms").items():
+                found.setdefault(str(room), {})[str(floor)] = drawing
+    return found
+
+
+def _create_rooms(run: Run, model: Mapping[str, Any], drawn: dict[str, dict[str, dict[str, Any]]]) -> None:
+    areas = {str(area["name"]): area for area in run.facts.areas}
+    values = {str(name): value for name, value in _dict(model, "room_meta").items() if isinstance(value, dict)}
+    # A home that uses no areas gave its rooms their names in PadSpan.
+    uses_areas = model.get("fabric_sync_mode") != "manual"
+    only_floor = next(iter(run.house.floors)) if len(run.house.floors) == 1 else None
+    for name in [*areas, *sorted((set(values) | set(drawn)) - set(areas))]:
+        if not name:
+            run.notes.add(MODEL, "room", "room_without_name")
+            continue
+        area, value = areas.get(name), values.get(name, {})
+        floor = _floor_of_the_room(run, name, area, value, drawn.get(name, {})) or only_floor
+        outline = _outline(drawn.get(name, {}).get(floor or ""), run.notes, name)
+        retired = area is None and uses_areas
+        if retired:
+            run.notes.add(MODEL if name in values else FABRIC, "room", "room_has_no_area", name, name=name)
+        bottom, top = _bottom_and_top(value) if floor is not None else (None, None)
+        created = drawn.get(name, {}).get(floor or "", {})
+        room_id = run.add(
+            "room",
+            at_ms=_time_ms(created.get("committed_at")) if outline else None,
+            floor_id=run.house.floors.get(floor or ""),
+            name=name,
+            home_assistant_area_id=area["area_id"] if area else None,
+            outline_creation_method=_creation_method(created) if outline else None,
+            outline_shape=outline[0] if outline else None,
+            bottom_z_m=bottom,
+            top_z_m=top,
+            enclosure_type=value.get("space") if value.get("space") in ("indoor", "open", "covered") else None,
+            color=_room_color(run.notes, name, value.get("color")),
+            floor_material="pavers_2ft" if value.get("surface") == "pavers_2ft" else None,
+            retired_ms=run.now_ms if retired else None,
+        )
+        run.house.rooms[name] = room_id
+        for position, (x, y) in enumerate(outline[1] if outline else ()):
+            run.add(
+                "room_corner",
+                room_id=room_id,
+                outline_shape=outline[0] if outline else None,
+                outline_position=position,
+                x_m=x,
+                y_m=y,
+            )
+
+
+def _floor_of_the_room(
+    run: Run, name: str, area: Mapping[str, Any] | None, value: Mapping[str, Any], drawings: Mapping[str, Any]
+) -> str | None:
+    """The old key for the room's floor. A drawing says where the room is, and Home Assistant's floor decides between two
+    drawings. Without a drawing, the area's floor counts, and then the stored one."""
+    of_the_area = str(area["floor_id"]) if area and area.get("floor_id") else None
+    if drawings:
+        floor = (
+            of_the_area if of_the_area in drawings else max(drawings, key=lambda key: (_revision(drawings[key]), key))
+        )
+        for other in sorted(set(drawings) - {floor}):
+            run.notes.add(
+                FABRIC, "room_outline", "outline_on_another_floor", name, name=name, old_value=other, new_value=floor
+            )
+        if of_the_area and of_the_area != floor:
+            run.notes.add(
+                FABRIC, "room_outline", "area_on_another_floor", name, name=name, old_value=floor, new_value=of_the_area
+            )
+        return floor
+    if of_the_area:
+        return of_the_area
+    # In a home with Home Assistant's floors, the old version's first floor says only that it knew no floor.
+    stored = str(value.get("floor_id") or "")
+    is_known = stored in run.house.floors and (stored != MAIN_FLOOR or not run.facts.floors)
+    return stored if is_known else None
+
+
+def _revision(drawing: Any) -> float:
+    return _number(drawing.get("revision")) or 0 if isinstance(drawing, dict) else 0
+
+
+def _outline(drawing: Any, notes: Notes, name: str) -> tuple[str, list[tuple[float, float]]] | None:
+    """The shape and the corners of a drawing. A circle has its center and the point to the right of it."""
+    if drawing is None:
+        return None
+    if isinstance(drawing, dict) and drawing.get("type") == "circle":
+        x, y, radius = (_number(drawing.get(key)) for key in ("cx_m", "cy_m", "r_m"))
+        if x is not None and y is not None and radius is not None and radius > 0:
+            return "circle", [(x, y), (x + radius, y)]
+    elif isinstance(drawing, dict):
+        points = [point for point in _list(drawing, "points_m") if isinstance(point, (list, tuple)) and len(point) == 2]
+        corners = [
+            (x, y)
+            for x, y in ((_number(point[0]), _number(point[1])) for point in points)
+            if x is not None and y is not None
+        ]
+        if len(corners) >= 3 and len(corners) == len(_list(drawing, "points_m")):
+            return "polygon", corners
+    notes.add(FABRIC, "room_outline", "outline_not_readable", name, name=name)
+    return None
+
+
+def _creation_method(drawing: Mapping[str, Any]) -> str:
+    return "import" if drawing.get("committed_by") in ("external_import", "legacy_import") else "drawn"
+
+
+def _bottom_and_top(value: Mapping[str, Any]) -> tuple[float | None, float | None]:
+    """The z of a room's surface and of its ceiling. The old height counted from the room's own surface."""
+    bottom, height = _number(value.get("floor_raise_m")), _number(value.get("height_m"))
+    return bottom or None, None if height is None else (bottom or 0) + height
+
+
+def _room_color(notes: Notes, name: str, color: Any) -> str | None:
+    """The color that a person gave the room. The old version stored the color that it computed from the name too."""
+    if color in (None, "", _computed_color(name)):
+        return None
+    if isinstance(color, str) and re.fullmatch(r"#[0-9a-f]{6}", color.lower()):
+        return color.lower()
+    notes.add(MODEL, "room", "color_not_readable", name, name=name, old_value=color)
+    return None
+
+
+def _computed_color(name: str) -> str:
+    """The color that the pre-engine version computed from a room's name."""
+    digest = hashlib.sha256(name.encode("utf-8")).digest()
+    return "#" + "".join(f"{64 + byte % 160:02x}" for byte in digest[:3])
+
+
+# -- small readers of a store ------------------------------------------------------------------------------------------------
+
+
+def _dict(data: Mapping[str, Any], key: str) -> dict[str, Any]:
+    found = data.get(key)
+    return found if isinstance(found, dict) else {}
+
+
+def _list(data: Mapping[str, Any], key: str) -> list[Any]:
+    found = data.get(key)
+    return found if isinstance(found, list) else []
+
+
+def _number(value: Any) -> float | None:
+    """A finite number, or None."""
+    return value if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) else None
+
+
+def _time_ms(text: Any) -> int | None:
+    """A time such as `2026-12-31T08:00:00+00:00`, in Unix milliseconds."""
+    try:
+        time = datetime.fromisoformat(text)
+    except (TypeError, ValueError):
+        return None
+    return round(time.timestamp() * 1000) if time.tzinfo else None
