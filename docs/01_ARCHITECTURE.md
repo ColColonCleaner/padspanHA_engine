@@ -118,7 +118,7 @@ Each thing has one name. The screens, the log lines, the commands, the database 
 | **topic** | One kind of live data that a screen can subscribe to |
 | **stream** | One topic for one class of clients and one role |
 
-The comment at the top of the database script lists the words that the schema uses ([4.2 The words of the schema](./04_DATABASE.md#4.2%20The%20words%20of%20the%20schema)).
+The comment at the top of the database script lists the words that the schema uses ([4.2 Schema words](./04_DATABASE.md#4.2%20Schema%20words)).
 
 ## 1.5 The layout of the repository
 

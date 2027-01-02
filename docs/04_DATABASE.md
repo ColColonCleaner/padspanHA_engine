@@ -3,7 +3,7 @@
 The engine keeps its data in one SQLite file, `padspan.db`. One script creates all tables, indexes and triggers: `custom_components/padspan_ha/engine/storage/schema.sql`. Only a capture has a file of its own, and the script `custom_components/padspan_ha/engine/storage/capture.sql` creates it ([4.4.5 Positioning](#4.4.5%20Positioning)). The first script defines the schema, and this document explains it. The comment at the top of the script states the rules for all tables. Each table, column, check, key and index also has its own comment.
 
 > [!IMPORTANT]
-> The schema is a proposal. No engine code uses it yet, no data from a real home was loaded into it, and it can change. [4.10 Choices of the design](#4.10%20Choices%20of%20the%20design) lists the choices that a reader could make differently.
+> The schema is a proposal. No engine code uses it yet, no data from a real home was loaded into it, and it can change. [4.10 Design choices](#4.10%20Design%20choices) lists the choices that a reader could make differently.
 
 ## 4.1 The aims
 
@@ -16,7 +16,7 @@ These aims decide the form of each table, in this order:
 
 A clearer form wins over a faster one, as long as the third aim is met.
 
-## 4.2 The words of the schema
+## 4.2 Schema words
 
 Each word names one thing. **When Home Assistant's documentation names a thing, the schema uses that name for the same thing.** The sources are [Home Assistant's glossary](https://www.home-assistant.io/docs/glossary/), its user documentation and its developer documentation:
 
@@ -592,7 +592,7 @@ The engine deletes old rows in small steps, so no long transaction blocks the ot
 
 `user_version` holds the version number of the schema. Before a step from one version to the next, the engine copies the file. The step itself is one transaction. The engine refuses a file with a higher version number than its own. [5.6 Migrations](./05_SQLITE_RULES.md#5.6%20Migrations) gives the rules for a step.
 
-## 4.10 Choices of the design
+## 4.10 Design choices
 
 Each row gives the choice in the script with its reason, and the alternative.
 

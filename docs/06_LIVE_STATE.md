@@ -172,4 +172,4 @@ Three things must not happen at a start:
 | The bridge sends nothing at all, not even an empty batch | The ages of the reports stand still, and the screen says that the bridge is silent | The ages increase by the engine's clock, and each device then counts as away |
 | Two commands that change stored data at the same time | One lock, so the second one waits for the first | The live state changes first, and a failed write is repaired afterwards |
 | A restore of a database | The engine starts again, so one path creates the live state | The running engine computes each part again |
-| The times between two writes, and what a power loss may take | The values in 6.6 | [4.10 Choices of the design](./04_DATABASE.md#4.10%20Choices%20of%20the%20design) |
+| The times between two writes, and what a power loss may take | The values in 6.6 | [4.10 Design choices](./04_DATABASE.md#4.10%20Design%20choices) |

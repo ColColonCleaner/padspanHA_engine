@@ -15,7 +15,7 @@ Home Assistant's container supplies the SQLite library, and the engine uses the 
 | 2024.8, the oldest release that PadSpan HA supports | 3.45.3 |
 | From 2026.7 | 3.53 or later |
 
-The lowest version that the engine accepts is 3.45.3 ([4.10 Choices of the design](./04_DATABASE.md#4.10%20Choices%20of%20the%20design)). The rules here hold for it. The engine reads the version at its start, logs it, and shows it in the diagnostics.
+The lowest version that the engine accepts is 3.45.3 ([4.10 Design choices](./04_DATABASE.md#4.10%20Design%20choices)). The rules here hold for it. The engine reads the version at its start, logs it, and shows it in the diagnostics.
 
 ### 5.1.2 What a version changes
 

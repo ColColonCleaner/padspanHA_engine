@@ -23,7 +23,7 @@ This file says how PadSpan HA becomes an engine in its own process, a thin integ
 - **The owner** is the person who owns this repository and decides each open point.
 - **The list of the functions** is [docs/reference/FUNCTIONS.md](./docs/reference/FUNCTIONS.md). It names the 379 functions of the pre-engine version. Each one has an ID such as `FN229`, what a person can do or see, each fact that it remembers, its limits, all other systems that it uses, and each name that an automation can hold. It comes from the documentation of the pre-engine version, and each function was checked once against its code. An older list in the history of this repository, with 735 rows, only served as a check for gaps.
 - [1.4 The words](./docs/01_ARCHITECTURE.md#1.4%20The%20words) holds the words of the product.
-- **Home Assistant's own word comes first.** Where Home Assistant has a word for a thing, the code, the database and the screens use it, such as `group`, `scene`, `notification` or `automation` ([the glossary of Home Assistant](https://www.home-assistant.io/docs/glossary/)). The spelling is American, as in [the style guide of its documentation](https://developers.home-assistant.io/docs/documenting/general-style-guide). [4.2 The words of the schema](./docs/04_DATABASE.md#4.2%20The%20words%20of%20the%20schema) lists the exceptions with their reasons. A public name of the pre-engine version stays, such as the attribute `padspan_power_team`, because an automation can hold it.
+- **Home Assistant's own word comes first.** Where Home Assistant has a word for a thing, the code, the database and the screens use it, such as `group`, `scene`, `notification` or `automation` ([the glossary of Home Assistant](https://www.home-assistant.io/docs/glossary/)). The spelling is American, as in [the style guide of its documentation](https://developers.home-assistant.io/docs/documenting/general-style-guide). [4.2 Schema words](./docs/04_DATABASE.md#4.2%20Schema%20words) lists the exceptions with their reasons. A public name of the pre-engine version stays, such as the attribute `padspan_power_team`, because an automation can hold it.
 
 ## 3. Goals
 
@@ -244,7 +244,7 @@ With one feature at a time, the bridge and the client would have to work from th
 
 The owner decides each of these. Other work waits for the first two.
 
-1. The script of the database, with the choices in [4.10 Choices of the design](./docs/04_DATABASE.md#4.10%20Choices%20of%20the%20design).
+1. The script of the database, with the choices in [4.10 Design choices](./docs/04_DATABASE.md#4.10%20Design%20choices).
 2. The form of the live state, with the points in [6.9 Open decisions](./docs/06_LIVE_STATE.md#6.9%20Open%20decisions).
 3. The method behind the radius of a place's confidence. The percentage stays the default, and a person can switch to the radius.
 
