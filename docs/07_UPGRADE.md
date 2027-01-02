@@ -3,7 +3,7 @@
 The upgrade takes a home from **the pre-engine version** of PadSpan HA to a version with an engine, with all of its data. The pre-engine version keeps its data in Home Assistant's store files and has no database. The upgrade creates the rows of the database from these files once. This document is only about that first upgrade. A later upgrade changes the schema by the steps of [5.6 Migrations](./05_SQLITE_RULES.md#5.6%20Migrations).
 
 > [!NOTE]
-> No code for this upgrade exists yet, and no store file from a real home has been converted to the schema. The rules here follow the accepted schema, version 59. A change to the schema changes them in the same commit.
+> The code exists for the run itself and for the configuration keys (`upgrade.py` and the files beside it). The code for the other stores does not exist yet, and no store file from a real home has been converted to the schema. The rules here follow the accepted schema, version 59. A change to the schema changes them in the same commit.
 
 ## 7.1 What a person sees
 
@@ -45,7 +45,7 @@ Some files are not for the engine:
 
 ### 7.3.1 The upgrade runs once, as a whole, into an empty database
 
-The upgrade runs in one transaction into a database with no rows. A stop in the middle leaves an empty database, and the next start begins again. It never creates a row in a home that already has rows.
+The upgrade creates the rows in one transaction, in a new file with the ending `.part`. The file gets the name of the database only when it is complete and checked. So a stop in the middle leaves no database, and the next start begins again. It never runs in a home that already has a database.
 
 ### 7.3.2 The store files stay as they are
 
@@ -61,7 +61,7 @@ The upgrade accepts only the file format that the last pre-engine version writes
 
 ### 7.3.5 A failure changes nothing
 
-The engine reads each file before it creates the first row. When it cannot read one, or when the upgrade has a fault, the database is empty, the files are whole, and a repair issue names the file and the reason. A home that starts without its rooms would look like a lost home.
+The engine reads each file before it creates the first row. When it cannot read one, or when the upgrade has a fault, no database exists, the files are whole, and a repair issue names the file and the reason. A home that starts without its rooms would look like a lost home.
 
 A person then has two options. They repair the file, for example from a backup, and the upgrade starts again. Or they tell the upgrade to continue without the file, and the row for that file then has the result `unreadable`.
 
@@ -75,6 +75,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 - When a value has the wrong form, such as an address without colons, the upgrade converts it. If that is not possible, it creates no row and lists the value.
 - A number outside its range becomes the nearest end of the range. A word that no list knows becomes `not known` or the default, and the upgrade's list names it.
+- **A choice that equals the new default gets no row,** because the old file holds every default and cannot say whether a person chose one.
 - The upgrade omits a key that no code reads. [CONFIGURATION.md](./reference/CONFIGURATION.md) gives each old key and where its value goes. A duration becomes seconds, a length becomes meters, and a percentage becomes a fraction.
 - Some keys in that file only record that a step of an earlier upgrade ran. Such a key is not a part of the configuration. The engine reads it when a rule here needs it, and the database stores no such key.
 - **When a person measured a place and a program guessed a different one, the upgrade uses the person's.**
@@ -268,7 +269,7 @@ PadSpan Bright is another product, the edition with only lights. So its data nee
 ## 7.13 The tests
 
 - Each store has a made-up file with each case of its rules. A script writes these files, and no file holds data of a real home.
-- A test stops the engine in the middle of the upgrade and finds an empty database.
+- A test stops the engine in the middle of the upgrade and finds no database.
 - A second start changes nothing.
 - A test stops the bridge in the middle of 7.10.2. After the next start, each entity has its new unique id and its old entity id. The made-up home has two devices, two scanners, a subzone and a light group.
 - A run on a private copy of a real home happens only on the owner's machine. Its output names the store, the kind of difference and the count, and never a value.

@@ -1,6 +1,6 @@
 # The configuration keys
 
-This is the list of the keys in the table `configuration_general` ([4.4.1 General configuration and configuration changes](../04_DATABASE.md#4.4.1%20General%20configuration%20and%20configuration%20changes)). A key has a row only when somebody set a value. Without a row, the default counts.
+This is the list of the keys in the table `configuration_general` ([4.4.1 General configuration and configuration changes](../04_DATABASE.md#4.4.1%20General%20configuration%20and%20configuration%20changes)). A key has a row only when somebody set a value. Without a row, the default counts. The engine has the same list in `configuration_keys.py`, and a test compares the two.
 
 - **Value:** `mark` is 0 or 1. The units follow the head of the script: seconds for a duration, days for how long the engine keeps rows, meters for a length. A range gives the smallest and the largest number with the unit, and both ends are possible. Words in quotation marks are the only possible texts.
 - **Default:** `none` means that the function has no value until a person gives one.

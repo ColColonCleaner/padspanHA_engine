@@ -35,16 +35,21 @@ def create_database(path: Path) -> None:
     """Creates an empty database with the script's tables. An existing file is an error."""
     if path.exists():
         raise DatabaseRefused(f"the file {path} exists, so PadSpan creates no new database there")
-    path.parent.mkdir(parents=True, exist_ok=True)
     part = new_part(path)
-    db = connect(part, create=True)
+    create_tables(part)
+    finish_part(part, path)
+
+
+def create_tables(path: Path) -> None:
+    """Creates a file with the script's tables and no row. The caller owns the file until it has its final name."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    db = connect(path, create=True)
     try:
         with transaction(db):
             db.executescript(SCRIPT.read_text(encoding="utf-8"))
             set_identity(db, SCHEMA_VERSION)
     finally:
         db.close()
-    finish_part(part, path)
 
 
 def set_identity(db: sqlite3.Connection, version: int) -> None:
