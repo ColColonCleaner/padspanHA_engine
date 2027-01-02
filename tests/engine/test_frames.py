@@ -88,6 +88,8 @@ def test_the_kinds_of_the_two_directions_do_not_overlap() -> None:
     to_engine = {k for k in Kind if k < 16}
     to_bridge = {k for k in Kind if k > 16}
     assert to_engine | to_bridge == set(Kind)
+    # Two names with one number would leave only the first one in the class.
+    assert len(set(Kind)) == len(Kind.__members__)
     assert {
         Kind.INIT,
         Kind.BATCH,
@@ -107,14 +109,4 @@ def test_the_kinds_of_the_two_directions_do_not_overlap() -> None:
         Kind.REPLY,
         Kind.EVENT,
         Kind.REQUEST,
-        Kind.POLL,
     } == to_bridge
-
-
-def test_the_poll_frame_has_its_own_number_and_no_stream() -> None:
-    """A newer kind takes the next free number, so an older reader counts it as a kind that it does not know."""
-    # A number that two names share makes the second name an alias, which a walk of the class leaves out. The table
-    # of the names holds each one.
-    assert int(Kind.POLL) == 25 and len({int(k) for k in Kind.__members__.values()}) == len(Kind.__members__)
-    (frame,) = Decoder().feed(encode(Frame(Kind.POLL, payload=b"{}")))
-    assert (frame.kind, frame.stream, frame.seq, frame.payload) == (25, 0, 0, b"{}")

@@ -27,7 +27,6 @@ export const Kind = {
   REPLY: 22,
   EVENT: 23,
   REQUEST: 24,
-  POLL: 25,
 } as const;
 
 /** What the engine needs before it does anything: where its data lives, and Home Assistant's own settings. */
@@ -123,7 +122,7 @@ export interface Shutdown {
   reason?: string;
 }
 
-/** The engine asks the bridge for one act on Home Assistant, and it reads the answer. `type` is one of BRIDGE_REQUESTS. The frame's stream field carries the request's number. */
+/** The engine asks the bridge for one action in Home Assistant, and it reads the answer. `type` is one of BRIDGE_REQUESTS. The frame's stream field carries the request's number. */
 export interface Request {
   type: string;
   data?: Record<string, unknown>;

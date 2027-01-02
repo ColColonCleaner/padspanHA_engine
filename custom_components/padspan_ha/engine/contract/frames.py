@@ -54,7 +54,6 @@ class Kind(enum.IntEnum):
     REPLY = 22
     EVENT = 23
     REQUEST = 24
-    POLL = 25
 
 
 class FrameError(ValueError):

@@ -1,10 +1,10 @@
 # PadSpan HA — BLE Room-Presence Tracking for Home Assistant
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
-"""The engine asks the bridge for an act on Home Assistant, and it waits for the answer (CONVERSION_PLAN.md, section 7).
+"""The engine asks the bridge for an action in Home Assistant, and it waits for the answer (CONVERSION_PLAN.md, section 7).
 
 The engine decides, and the bridge acts, because only the bridge holds Home
-Assistant's objects. A rule of the engine that needs the result of an act
+Assistant's objects. A rule of the engine that needs an action's result
 asks for it:
 
     result = await bridge.ask("<type>", {...})
@@ -44,7 +44,7 @@ class BridgeCalls:
     async def ask(
         self, request_type: str, data: dict[str, Any] | None = None, timeout_s: float | None = None
     ) -> messages.Result:
-        """One act of the bridge, and its result. Never raises: a type that the contract does not name, a wait that
+        """One action by the bridge, and its result. Never raises: a type that the contract does not name, a wait that
         ran out and a handler that failed each give a result that is not ok, with the reason in `error`."""
         if request_type not in messages.BRIDGE_REQUESTS:
             self.counts["refused"] += 1
@@ -55,7 +55,7 @@ class BridgeCalls:
             self.asked.append(request)
             try:
                 return self.handler(request.type, request.data)
-            except Exception as err:  # noqa: BLE001 - a stand-in's fault counts as an act that failed
+            except Exception as err:  # noqa: BLE001 - a stand-in's fault counts as an action that failed
                 return messages.Result(ok=False, error=f"{type(err).__name__}: {err}")
         self._number += 1
         number = self._number

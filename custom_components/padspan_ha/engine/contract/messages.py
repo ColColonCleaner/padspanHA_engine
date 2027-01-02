@@ -23,7 +23,7 @@ must be present.
     DELTA         Delta         engine to bridge, on the stream of the frame; the bridge passes it to each client
     RESYNC        Resync        engine to bridge, on the stream of the frame; the bridge passes it to each client
 
-An UNSUBSCRIBE frame has no payload. The kinds BATCH, INPUT, EVENT and POLL in
+An UNSUBSCRIBE frame has no payload. The kinds BATCH, INPUT and EVENT in
 frames.py have no message yet. Each one gets its message with the part of the
 engine that reads or sends it.
 
@@ -230,7 +230,7 @@ class Shutdown:
 
 @dataclass(frozen=True, slots=True)
 class Request:
-    """The engine asks the bridge for one act on Home Assistant, and it reads the answer. `type` is one of
+    """The engine asks the bridge for one action in Home Assistant, and it reads the answer. `type` is one of
     BRIDGE_REQUESTS. The frame's stream field carries the request's number."""
 
     type: str
@@ -246,11 +246,11 @@ class Result:
     error: str = ""
 
 
-# The acts that the engine asks of the bridge. An act gets its name here, with its data and what its result holds,
-# when the part of the engine that needs it is written. The engine asks for no other act, and the bridge refuses every
-# other one.
+# The actions that the engine can ask of the bridge. An action gets its name here, with its data and what its result
+# holds, when the engine part that needs it is written. The engine asks for no other one, and the bridge refuses every
+# other one. An `act` is something else: a saved change to the configuration (storage/configuration_changes.py).
 BRIDGE_REQUESTS: tuple[str, ...] = ()
-# How long the engine waits for a Result. After that time, the act counts as not done.
+# How long the engine waits for a Result. After that time, the action counts as not done.
 REQUEST_TIMEOUT_S = 10.0
 
 

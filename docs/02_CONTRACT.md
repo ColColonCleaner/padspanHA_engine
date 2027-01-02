@@ -51,11 +51,10 @@ Each number is unsigned and in network byte order. Because the header has a fixe
 | `UNSUBSCRIBE` | 6 | `REPLY` | 22 |
 | `SHUTDOWN` | 9 | `EVENT` | 23 |
 | `RESULT` | 10 | `REQUEST` | 24 |
-| | | `POLL` | 25 |
 
 The bridge sends the kinds 1 to 15 to the engine, and the engine sends the kinds 17 to 31 to the bridge. A new kind gets the next free number. When a reader gets a kind that it does not know, it reads the frame to its end, counts it and continues with the next frame.
 
-`BATCH`, `INPUT`, `EVENT` and `POLL` have a number but no message class yet. Each class is added when the engine part that reads or sends it is built.
+`BATCH`, `INPUT` and `EVENT` have a number but no message class yet. Each class is added when the engine part that reads or sends it is built.
 
 ### 2.2.2 A frame that breaks the format
 
@@ -130,6 +129,8 @@ The engine keeps the newest deltas of each stream in a ring buffer: those of the
 ### 2.5.6 Who does what
 
 The bridge checks the access rule and gives each stream a number, starting at 1. The engine creates the stream at the first `SUBSCRIBE` with that number. Every later client with the same topic, class, role and parameters shares it. For a topic that only an administrator may read, the engine checks the role again, so a fault in the bridge alone cannot show that data to a member.
+
+**The bridge is a reader too.** Its entities and its lights need the room and the place of each device. It gets them from the same topics, with a stream of its own, and no frame sends the whole result of a solve.
 
 An `UNSUBSCRIBE` ends the stream, and the engine then does no more work for it. A page that is not visible unsubscribes, and it subscribes again when it becomes visible.
 
