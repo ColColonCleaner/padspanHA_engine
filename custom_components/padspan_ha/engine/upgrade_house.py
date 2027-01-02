@@ -13,8 +13,9 @@ from __future__ import annotations
 import hashlib
 import math
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Mapping
+from typing import Any
 
 from . import upgrade_floorplans
 from .upgrade_notes import Notes
@@ -321,9 +322,12 @@ def read_outline(drawing: Any) -> tuple[str, list[tuple[float, float]]] | None:
 def _creation_method(drawing: Mapping[str, Any], starter_box: list[tuple[float, float]] | None) -> str:
     """How the outline was created. A box of the starter house is one until a person changes it."""
     corners = as_points(drawing, "points_m")
-    if starter_box and len(corners) == len(starter_box):
-        if all(math.dist(corner, place) <= SAME_BOX_M for corner, place in zip(corners, starter_box)):
-            return "starter_house"
+    if (
+        starter_box
+        and len(corners) == len(starter_box)
+        and all(math.dist(corner, place) <= SAME_BOX_M for corner, place in zip(corners, starter_box, strict=True))
+    ):
+        return "starter_house"
     return "import" if drawing.get("committed_by") in ("external_import", "legacy_import") else "drawn"
 
 
@@ -405,9 +409,9 @@ def _walls_of_the_old_view(corners: list[tuple[float, float]]) -> list[int]:
             break
         kept.pop()
     used = [corners[position] for position in kept]
-    area = sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(used, [*used[1:], used[0]]))
+    area = sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(used, [*used[1:], used[0]], strict=True))
     if area < 0:
-        kept = kept[::-1]
+        kept.reverse()
         return [*kept[1:], kept[0]]
     return kept
 

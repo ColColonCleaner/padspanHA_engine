@@ -11,8 +11,9 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Any, Iterable
+from typing import Any
 
 from .configuration_changes import LAST_UPDATE, RECORDED, Author, Columns, Write, act, columns_of, tables_of
 
@@ -119,7 +120,8 @@ class _Undo:
         changes = self._changes()
         self._undo_all(changes)
         tables = sorted({change.table for change in changes})
-        while any([self._repair(table) for table in tables]):
+        # The list makes each pass repair every table, where `any` alone stops at the first one.
+        while any([self._repair(table) for table in tables]):  # noqa: C419
             pass
         return self.not_undone
 

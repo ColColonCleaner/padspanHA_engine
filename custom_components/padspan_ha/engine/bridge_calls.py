@@ -23,7 +23,8 @@ request in its order as the record of what the rules asked. With no `handler`,
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from .contract import messages
 
@@ -66,7 +67,7 @@ class BridgeCalls:
             self.on_waiting()
         try:
             return await asyncio.wait_for(waiting, messages.REQUEST_TIMEOUT_S if timeout_s is None else timeout_s)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             self.counts["timeouts"] += 1
             return messages.Result(ok=False, error="the bridge gave no result in time")
         finally:

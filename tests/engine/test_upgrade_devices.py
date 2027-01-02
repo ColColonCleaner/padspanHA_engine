@@ -197,7 +197,7 @@ def test_an_identity_that_another_device_has_stays_there(home) -> None:
 def test_an_address_that_the_home_only_heard_has_no_device(home) -> None:
     heard = {"_first_seen": 1_700_000_000, "_last_seen_ts": 1_700_000_100}
     keys = (f"ble:{ONE}", "ble:name:made-up", IBEACON, "entity:device_tracker.keys")
-    home.upgrade(object_history={key: heard for key in keys})
+    home.upgrade(object_history=dict.fromkeys(keys, heard))
     assert home.rows("SELECT count(*) FROM device") == [(2,)]
     assert home.rows("SELECT address, espresense_id, device_id FROM identifier_address ORDER BY id") == [
         (ONE, None, None),

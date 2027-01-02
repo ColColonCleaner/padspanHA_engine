@@ -13,9 +13,9 @@ updates or deletes, the triggers create one row of `configuration_change`, with 
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Iterator
 
 from .connection import transaction
 

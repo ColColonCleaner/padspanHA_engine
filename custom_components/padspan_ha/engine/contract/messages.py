@@ -38,9 +38,7 @@ from __future__ import annotations
 
 import dataclasses
 from dataclasses import dataclass, field
-from typing import Any, TypeVar
-
-T = TypeVar("T")
+from typing import Any
 
 
 class ContractError(ValueError):
@@ -54,7 +52,7 @@ def to_dict(message: Any) -> dict[str, Any]:
     return dataclasses.asdict(message)
 
 
-def from_dict(cls: type[T], data: Any) -> T:
+def from_dict[T](cls: type[T], data: Any) -> T:
     """The message of a JSON object. An unknown key is skipped, and a missing field takes its default."""
     if not isinstance(data, dict):
         raise ContractError(f"a {cls.__name__} is an object, and the payload is a {type(data).__name__}")

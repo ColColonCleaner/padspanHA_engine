@@ -42,8 +42,7 @@ def rows(data: Path, query: str) -> list[tuple]:
 
 def convert(**old: Any) -> dict[str, Any]:
     """The rows for these old keys alone. The key for the scanners' lists has its old default here."""
-    found = upgrade_configuration.convert({"ble_reseed_interval_s": 0} | old, Notes())
-    return found
+    return upgrade_configuration.convert({"ble_reseed_interval_s": 0} | old, Notes())
 
 
 # -- the run ------------------------------------------------------------------------------------------------------------

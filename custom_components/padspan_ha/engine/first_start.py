@@ -11,8 +11,8 @@ begins again.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import Awaitable, Callable
 
 from .bridge_calls import BridgeCalls
 from .contract import messages
@@ -54,7 +54,7 @@ async def upgrade_when_needed(
             facts=upgrade_run.Facts.from_bridge(facts, start.time_zone),
             continue_without=frozenset(facts.continue_without),
         )
-    except Exception as error:  # noqa: BLE001 - each fault stops the upgrade, and the bridge must name it
+    except Exception as error:  # each fault stops the upgrade, and the bridge must name it
         known = isinstance(error, UpgradeRefused)
         failure = messages.UpgradeFailure(
             store_file_name=error.store if isinstance(error, UpgradeRefused) else "",

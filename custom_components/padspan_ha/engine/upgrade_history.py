@@ -12,9 +12,10 @@ come from its frames, and from the log only where it has no frame.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Iterator
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from .upgrade_device_keys import ADDRESS, shown

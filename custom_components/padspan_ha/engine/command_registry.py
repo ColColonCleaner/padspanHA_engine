@@ -19,7 +19,8 @@ and never a wrong write.
 from __future__ import annotations
 
 import logging
-from typing import Any, Awaitable, Callable
+from collections.abc import Awaitable, Callable
+from typing import Any
 
 from .contract import messages
 
@@ -86,7 +87,7 @@ class CommandRegistry:
                 translation_key=err.translation_key,
                 translation_placeholders=err.translation_placeholders,
             )
-        except Exception as err:  # noqa: BLE001 - one command that fails must not stop the engine
+        except Exception as err:  # one command that fails must not stop the engine
             _LOGGER.exception("The command %s failed", name)
             return messages.Reply(ok=False, error=f"{type(err).__name__}: {err}", code=FAILED)
         return messages.Reply(ok=True, result=result)
@@ -96,6 +97,6 @@ def field_of(data: dict[str, Any], name: str, kind: type | tuple[type, ...] = st
     """A field that the command needs, of the kind that it needs. A bool is not a number here, although Python treats it
     as an int. The reply for a missing field or a field of another kind says which field it is."""
     value = data.get(name)
-    if isinstance(value, bool) and kind is not bool or not isinstance(value, kind):
+    if (isinstance(value, bool) and kind is not bool) or not isinstance(value, kind):
         raise CommandError(INVALID, f"the command needs the field {name}")
     return value

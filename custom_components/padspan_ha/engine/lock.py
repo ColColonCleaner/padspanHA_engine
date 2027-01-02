@@ -22,7 +22,7 @@ class EngineLock:
     def acquire(self) -> bool:
         """True when this process holds the lock now. False when another process holds it."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        handle = open(self.path, "a+b")
+        handle = self.path.open("a+b")
         try:
             handle.seek(0)
             if sys.platform == "win32":

@@ -9,7 +9,8 @@ gets a row here only when it differs from the new default, because the old file 
 
 from __future__ import annotations
 
-from typing import Any, Callable, Mapping
+from collections.abc import Callable, Mapping
+from typing import Any
 
 from .configuration_keys import KEYS, Value
 from .upgrade_notes import Notes

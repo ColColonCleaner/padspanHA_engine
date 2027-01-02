@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import gzip
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -34,7 +34,7 @@ def home(tmp_path) -> Home:
 
 def at(seconds: float) -> str:
     """A time in seconds after the clean's start."""
-    return datetime.fromtimestamp(START + seconds, timezone.utc).isoformat()
+    return datetime.fromtimestamp(START + seconds, UTC).isoformat()
 
 
 def vacuum(**more: Any) -> dict[str, Any]:

@@ -10,7 +10,8 @@ target that nobody chose was one that the pre-engine version picked by itself, a
 from __future__ import annotations
 
 import re
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 from .upgrade_readers import as_list, dict_of
 from .upgrade_run import Run

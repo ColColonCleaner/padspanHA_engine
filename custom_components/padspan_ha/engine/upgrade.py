@@ -10,9 +10,9 @@ for the configuration changes, because the upgrade is no act that a person can u
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
-from typing import Callable
 
 from . import (
     upgrade_acts,
@@ -50,7 +50,7 @@ from .storage.configuration_changes import author_id
 from .storage.connection import connect, transaction
 from .upgrade_files import UpgradeRefused
 from .upgrade_notes import Notes
-from .upgrade_run import UPGRADE, Facts, Run
+from .upgrade_run import NO_FACTS, UPGRADE, Facts, Run
 
 
 def _configuration(run: Run) -> None:
@@ -103,7 +103,7 @@ def run_upgrade(
     data_dir: Path,
     now_ms: int,
     *,
-    facts: Facts = Facts(),
+    facts: Facts = NO_FACTS,
     continue_without: frozenset[str] = frozenset(),
 ) -> Notes:
     """Creates the database of a home from its store files, and gives the list for a person.

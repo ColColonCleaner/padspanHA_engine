@@ -11,9 +11,10 @@ many for the memory of a small computer: first for the outings, and then for the
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterator, Mapping
+from typing import Any
 
 from .upgrade_files import STORAGE
 from .upgrade_readers import as_dict, as_list, as_number, dict_of, seconds_ms, time_ms

@@ -14,8 +14,8 @@ from __future__ import annotations
 
 import re
 import sqlite3
+from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Callable, Mapping
 
 from . import database_file
 from .connection import DatabaseRefused, pragma, set_pragma, transaction

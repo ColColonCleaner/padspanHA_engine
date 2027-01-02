@@ -6,7 +6,8 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 from .upgrade_house import read_outline
 from .upgrade_readers import as_dict, as_number, dict_of

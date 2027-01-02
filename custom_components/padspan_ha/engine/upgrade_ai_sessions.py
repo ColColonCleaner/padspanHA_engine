@@ -13,7 +13,8 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 from . import upgrade_ai_suggestions
 from .upgrade_ai_suggestions import PLAN_AI, Plan, Session

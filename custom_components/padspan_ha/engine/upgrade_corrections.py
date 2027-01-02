@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import Any, Iterator, Mapping
+from collections.abc import Iterator, Mapping
+from typing import Any
 
 from .upgrade_acts import PastAct, copy_of, with_data
 from .upgrade_files import StoreFiles

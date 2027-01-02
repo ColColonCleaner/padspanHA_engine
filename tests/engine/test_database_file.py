@@ -64,9 +64,9 @@ def test_each_connection_has_the_pragmas_and_python_holds_no_transaction(tmp_pat
 
 def test_a_pragma_that_sqlite_ignores_is_an_error(tmp_path) -> None:
     with closing(connect(tmp_path / "x.db", create=True)) as db, transaction(db):
-        with pytest.raises(DatabaseRefused, match="foreign_keys = OFF. Its value is 1"):
+        with pytest.raises(DatabaseRefused, match=r"foreign_keys = OFF\. Its value is 1"):
             connection.set_pragma(db, "foreign_keys", "OFF", 0)
-        with pytest.raises(DatabaseRefused, match="no_such_pragma = 1. Its value is None"):
+        with pytest.raises(DatabaseRefused, match=r"no_such_pragma = 1\. Its value is None"):
             connection.set_pragma(db, "no_such_pragma", "1", 1)
 
 
@@ -83,7 +83,7 @@ def test_a_missing_file_is_an_error_and_no_empty_database(tmp_path) -> None:
 
 def test_an_older_sqlite_library_is_refused() -> None:
     connection.check_library((3, 45, 3))
-    with pytest.raises(DatabaseRefused, match="version 3.45.2, and PadSpan needs 3.45.3"):
+    with pytest.raises(DatabaseRefused, match=r"version 3\.45\.2, and PadSpan needs 3\.45\.3"):
         connection.check_library((3, 45, 2))
 
 
@@ -180,7 +180,7 @@ def test_the_checks_find_a_lost_reference_and_a_damaged_page(old_file) -> None:
             DatabaseRefused, match="1 rows reference a row that does not exist, the first one in the table room"
         ):
             database_file.full_check(db)
-    with open(old_file, "r+b") as file:
+    with old_file.open("r+b") as file:
         file.seek((root - 1) * size)
         file.write(b"\xff" * size)
     with closing(connect(old_file)) as db, pytest.raises((DatabaseRefused, sqlite3.DatabaseError)):

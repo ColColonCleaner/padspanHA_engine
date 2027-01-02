@@ -10,7 +10,8 @@ in every form that the old version wrote. This part runs last, because every oth
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 from .upgrade_device_keys import DeviceKey
 from .upgrade_readers import as_dict, dict_of

@@ -129,9 +129,9 @@ def new_part(target: Path) -> Path:
 
 def finish_part(part: Path, target: Path) -> None:
     """Gives the finished file its name. The caller closed each connection to it."""
-    with open(part, "r+b") as file:
+    with part.open("r+b") as file:
         os.fsync(file.fileno())
-    os.replace(part, target)
+    part.replace(target)
     if os.name != "nt":  # Windows cannot open a folder to sync it
         folder = os.open(target.parent, os.O_RDONLY)
         try:

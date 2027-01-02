@@ -10,9 +10,10 @@ upgrade again. When no row and no note changes, the upgrade drops that record wi
 from __future__ import annotations
 
 import copy
+from collections.abc import Iterator
 from contextlib import closing
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 import pytest
 

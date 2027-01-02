@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any, Mapping
+from typing import Any
 
 from . import upgrade_standstills, upgrade_vacuum_wifi
 from .upgrade_beacon_records import MANIFEST, STANDSTILLS, OldPoint, Outing, points_by_outing, records, span_of

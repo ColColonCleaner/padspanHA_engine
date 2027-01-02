@@ -5,7 +5,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 from .upgrade_readers import as_dict, as_list, as_number, dict_of, minutes_between, seconds_ms
 from .upgrade_run import Run
@@ -121,7 +122,7 @@ def _color(mode: str, state: Mapping[str, Any]) -> dict[str, Any]:
         return {"chromaticity_x": _fraction(numbers[0], 1), "chromaticity_y": _fraction(numbers[1], 1)}
     color: dict[str, Any] = {"rgb_color": "#" + bytes(min(max(round(part), 0), 255) for part in numbers[:3]).hex()}
     whites = {"rgbw": ("white_fraction",), "rgbww": ("cold_white_fraction", "warm_white_fraction")}.get(mode, ())
-    return color | {column: _fraction(part, 255) for column, part in zip(whites, numbers[3:])}
+    return color | {column: _fraction(part, 255) for column, part in zip(whites, numbers[3:], strict=False)}
 
 
 def _fan(state: Mapping[str, Any]) -> dict[str, Any]:

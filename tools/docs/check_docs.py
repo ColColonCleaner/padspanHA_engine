@@ -264,10 +264,10 @@ def _part_findings(name: str, text: str, script: str) -> list[str]:
     every = set().union(*parts.values())
     for (line, title), (stop, _next) in zip(titles, [*titles[1:], (end, "")], strict=True):
         listed = {code for number, code in listed_tables(text) if line < number < stop} & every
-        for table in sorted(listed ^ parts.get(title, set())):
-            found.append(
-                f"{name}:{line}: {table} is {'not ' if table in listed else ''}in the part `{title}` of the script"
-            )
+        found += [
+            f"{name}:{line}: {table} is {'not ' if table in listed else ''}in the part `{title}` of the script"
+            for table in sorted(listed ^ parts.get(title, set()))
+        ]
     return found
 
 

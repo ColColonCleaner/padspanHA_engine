@@ -11,8 +11,9 @@ identifiers have a module of their own (`upgrade_identifiers.py`).
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from typing import Any, Iterable, Mapping
+from typing import Any
 
 from . import upgrade_identifiers, upgrade_rules, upgrade_viewer
 from .upgrade_device_keys import ADDRESS, DeviceKey, identity_of, names_scanner, parse, shown

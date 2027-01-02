@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any, Mapping
+from itertools import pairwise
+from typing import Any
 
 from .upgrade_house import FABRIC, HOUSE3D
 from .upgrade_readers import as_dict, as_list, as_number, as_points
@@ -98,7 +100,7 @@ def _without_enclosed_rooms(run: Run, walls: list[dict[str, Any]]) -> list[dict[
         # Two rooms can have a wall each at one place. Each room takes the one with its own name first.
         free.sort(key=lambda wall: not str(wall.get("name") or "").startswith(f"{name} wall "))
         taken: list[dict[str, Any]] = []
-        for start, end in zip(outline.corners, [*outline.corners[1:], outline.corners[0]]):
+        for start, end in zip(outline.corners, [*outline.corners[1:], outline.corners[0]], strict=True):
             side = next((wall for wall in free if _has_ends(_points(wall), start, end)), None)
             if side is None:
                 break
@@ -146,7 +148,7 @@ def _from_a_wall(run: Run, wall: dict[str, Any], stored: Mapping[str, Any]) -> l
     if component_type == "built_wall":
         lines = [points]
     else:
-        lines = [[start, end] for start, end in zip(points, points[1:])]
+        lines = [[start, end] for start, end in pairwise(points)]
         if len(lines) > 1:
             run.notes.add(FABRIC, "wall", "opening_in_parts", key, name=name, new_value=len(lines))
     made = [
@@ -264,8 +266,8 @@ def _overlap(one: list[Point], other: list[Point]) -> bool:
     if abs(along[0] * direction[0] + along[1] * direction[1]) < ONE_DIRECTION:
         return False
     places = []
-    for x, y in other:
-        x, y = x - one[0][0], y - one[0][1]
+    for end in other:
+        x, y = end[0] - one[0][0], end[1] - one[0][1]
         if abs(y * along[0] - x * along[1]) > ONE_LINE_M:
             return False
         places.append(x * along[0] + y * along[1])

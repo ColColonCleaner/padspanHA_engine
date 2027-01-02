@@ -46,7 +46,7 @@ class Home:
         return [
             (note.note_type, note.key, note.old_value, note.new_value)
             for note in notes.found
-            if "padspan_ha.settings" != note.store
+            if note.store != "padspan_ha.settings"
         ]
 
     def rows(self, query: str) -> list[tuple]:

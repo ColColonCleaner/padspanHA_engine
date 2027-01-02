@@ -8,9 +8,10 @@ from __future__ import annotations
 import math
 import re
 import sqlite3
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Mapping
+from typing import TYPE_CHECKING, Any
 
 from .contract import messages
 from .storage.configuration_changes import Author
@@ -52,6 +53,9 @@ class Facts:
         facts = messages.to_dict(answer)
         del facts["continue_without"]
         return cls(**facts, time_zone=time_zone)
+
+
+NO_FACTS = Facts()
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,7 +119,7 @@ class Outline:
         if self.shape == "circle":
             return math.dist(self.corners[0], (x, y)) < math.dist(*self.corners)
         inside = False
-        for (x0, y0), (x1, y1) in zip(self.corners, [*self.corners[1:], self.corners[0]]):
+        for (x0, y0), (x1, y1) in zip(self.corners, [*self.corners[1:], self.corners[0]], strict=True):
             if (y0 > y) != (y1 > y) and x < (x1 - x0) * (y - y0) / (y1 - y0) + x0:
                 inside = not inside
         return inside

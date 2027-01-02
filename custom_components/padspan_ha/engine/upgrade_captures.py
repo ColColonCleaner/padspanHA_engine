@@ -13,9 +13,10 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+from collections.abc import Iterator, Mapping
 from functools import partial
 from pathlib import Path
-from typing import Any, Iterator, Mapping
+from typing import Any
 
 from .storage import capture_file
 from .upgrade_device_keys import shown
@@ -129,7 +130,7 @@ class _Capture:
             self.scanners = [scanner_of_the_past(self.run, key) for key in self.source_keys]
 
     def _scanner_ids(self) -> dict[str, int]:
-        return dict(zip(self.source_keys, self.scanners)) if self.scanners else {}
+        return dict(zip(self.source_keys, self.scanners, strict=True)) if self.scanners else {}
 
     def _device(self, key: str) -> int:
         """The device of an old key. One that the home does not know gets a negative id, so it is never another device."""

@@ -10,8 +10,9 @@ version guessed the next address of a tag or a phone in two stores. Such a guess
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Iterable, Mapping
+from typing import TYPE_CHECKING, Any
 
 from .upgrade_device_keys import DeviceKey, identity_of, parse, resolving_key, shown
 from .upgrade_readers import as_dict, as_list, as_number, dict_of, seconds_ms

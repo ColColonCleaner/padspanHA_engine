@@ -18,6 +18,7 @@ import subprocess
 import sys
 import threading
 import time
+from contextlib import suppress
 from pathlib import Path
 
 import pytest
@@ -88,10 +89,8 @@ class Child:
 
     def stop(self) -> None:
         if self.proc.poll() is None:
-            try:
+            with suppress(OSError):
                 self.proc.stdin.close()
-            except OSError:
-                pass
             try:
                 self.proc.wait(timeout=WAIT_S)
             except subprocess.TimeoutExpired:

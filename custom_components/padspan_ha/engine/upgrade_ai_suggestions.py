@@ -9,8 +9,9 @@ its floorplan is as the AI saw it. Otherwise the pre-engine version refused to s
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import Any, Mapping, Sequence
+from typing import Any
 
 from .upgrade_floorplans import stored_placement
 from .upgrade_readers import as_dict, as_list, as_number, as_points, dict_of, seconds_ms

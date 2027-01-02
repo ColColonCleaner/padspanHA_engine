@@ -22,10 +22,11 @@ import logging
 import sqlite3
 import threading
 import time
+from collections.abc import Awaitable, Callable, Iterable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from itertools import groupby
 from pathlib import Path
-from typing import Any, Awaitable, Callable, Iterable, Iterator, Sequence, TypeVar
+from typing import Any, TypeVar
 
 from . import configuration_changes, database_file, migrations, restore, snapshots
 from .configuration_changes import ENGINE, Author, Write

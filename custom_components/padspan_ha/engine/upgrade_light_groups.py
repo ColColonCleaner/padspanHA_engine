@@ -11,8 +11,9 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Mapping
 from datetime import datetime
-from typing import Any, Mapping
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from .upgrade_readers import as_dict, as_list, as_number, dict_of, minute_of_day, seconds_ms
@@ -155,10 +156,10 @@ def _curve_id(run: Run, curves: dict[Any, int], stored: Mapping[str, Any], name:
     if curve not in curves:
         values = {
             column: number if divisor == 1 else number / divisor
-            for (column, _, _, _, divisor), number in zip(CURVE.values(), curve[0])
+            for (column, _, _, _, divisor), number in zip(CURVE.values(), curve[0], strict=True)
         }
         curves[curve] = run.add("light_day_curve", name=name, **values)
-        for event, (fixed, offset_s, earliest, latest) in zip(("sunrise", "sunset"), curve[1:]):
+        for event, (fixed, offset_s, earliest, latest) in zip(("sunrise", "sunset"), curve[1:], strict=True):
             if (fixed, offset_s, earliest, latest) != (None, 0, None, None):
                 run.add(
                     "light_day_curve_sun_event",

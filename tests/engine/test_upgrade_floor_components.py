@@ -49,7 +49,7 @@ class Home:
         return [
             (note.note_type, note.key, note.old_value, note.new_value)
             for note in notes.found
-            if "padspan_ha.settings" != note.store
+            if note.store != "padspan_ha.settings"
         ]
 
     def rows(self, query: str) -> list[tuple]:
@@ -146,7 +146,7 @@ def test_in_a_home_with_one_floor_each_wall_is_on_it(home) -> None:
 
 def enclosed(name: str, corners: list[list[float]], **more: Any) -> list[dict[str, Any]]:
     """One wall for each side, as Enclose made them. Its numbers differ a little from the outline's."""
-    ends = zip(corners, [*corners[1:], corners[0]])
+    ends = zip(corners, [*corners[1:], corners[0]], strict=True)
     return [
         wall(
             ((x0 + 0.01, y0), (x1, y1 - 0.01)),

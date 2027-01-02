@@ -13,11 +13,11 @@ from __future__ import annotations
 import re
 import shutil
 import sqlite3
+from collections.abc import Callable
 from contextlib import closing
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Callable
 
 from . import database_file
 from .configuration_changes import RECORDED, columns_of, tables_of
@@ -74,7 +74,7 @@ class Snapshot:
 
 def snapshot_path(folder: Path, reason: str, now_ms: int) -> Path:
     """The file for a new snapshot. Its name holds the time in UTC and the reason."""
-    time = datetime.fromtimestamp(now_ms // 1000, timezone.utc).strftime(_TIME)
+    time = datetime.fromtimestamp(now_ms // 1000, UTC).strftime(_TIME)
     path = folder / f"padspan-{time}-{now_ms % 1000:03d}-{reason}.db"
     if not _NAME.fullmatch(path.name):
         raise ValueError(f"a snapshot's reason is a word in lower case: {reason}")
@@ -86,7 +86,7 @@ def snapshots_in(folder: Path) -> list[Snapshot]:
     found = []
     for path in folder.glob("padspan-*.db"):
         if match := _NAME.fullmatch(path.name):
-            second = datetime.strptime(match[1][:-4], _TIME).replace(tzinfo=timezone.utc)
+            second = datetime.strptime(match[1][:-4], _TIME).replace(tzinfo=UTC)
             found.append(Snapshot(path, int(second.timestamp()) * 1000 + int(match[1][-3:]), match[2]))
     return sorted(found, key=lambda snapshot: (snapshot.created_ms, snapshot.path.name), reverse=True)
 

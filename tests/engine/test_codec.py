@@ -71,7 +71,7 @@ def test_a_dataclass_goes_out_as_an_object_and_utf8_text_stays(library) -> None:
         "room": "Küche",
         "list": [{"source": "rx", "rssi": -1.0}],
     }
-    assert "Küche".encode("utf-8") in codec.dumps({"room": "Küche"})
+    assert "Küche".encode() in codec.dumps({"room": "Küche"})
 
 
 def test_a_value_that_json_cannot_hold_is_refused(library) -> None:

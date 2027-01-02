@@ -13,8 +13,9 @@ from __future__ import annotations
 import math
 import re
 import zlib
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 from .upgrade_readers import as_dict, as_list, as_number, as_points, time_ms
 from .upgrade_run import Placement, Run

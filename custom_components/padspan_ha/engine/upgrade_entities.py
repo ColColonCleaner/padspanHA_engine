@@ -8,7 +8,8 @@ The pre-engine version had a list of entity ids for each choice. Here each entit
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 from .upgrade_readers import as_dict, as_list, as_number, dict_of
 from .upgrade_run import Run

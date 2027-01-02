@@ -10,9 +10,10 @@ import re
 import sqlite3
 import subprocess
 import sys
+from collections.abc import Awaitable, Callable
 from contextlib import closing
 from pathlib import Path
-from typing import Any, Awaitable, Callable
+from typing import Any
 
 import pytest
 
@@ -139,7 +140,7 @@ def damage(folder: Path, table: str) -> None:
     root, size = rows(
         path, f"SELECT rootpage, (SELECT page_size FROM pragma_page_size) FROM sqlite_master WHERE name = '{table}'"
     )[0]
-    with open(path, "r+b") as file:
+    with path.open("r+b") as file:
         file.seek((root - 1) * size)
         file.write(b"\xff" * size)
 
@@ -149,7 +150,7 @@ def files(folder: Path) -> list[str]:
     return sorted(
         re.sub(r"bad-\d+", "bad-<time>", file.name)
         for file in folder.iterdir()
-        if not (file.name.endswith("-shm") or file.name.endswith("-wal") and not file.stat().st_size)
+        if not (file.name.endswith("-shm") or (file.name.endswith("-wal") and not file.stat().st_size))
     )
 
 

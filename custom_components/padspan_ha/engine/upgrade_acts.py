@@ -16,9 +16,10 @@ from __future__ import annotations
 import copy
 import json
 import sqlite3
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import closing
 from dataclasses import dataclass, field, replace
-from typing import Any, Callable, Iterable, Iterator, Mapping
+from typing import Any
 
 from .storage import database_file
 from .storage.configuration_changes import author_id, columns_of

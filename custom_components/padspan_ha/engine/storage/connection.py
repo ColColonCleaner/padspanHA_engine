@@ -9,9 +9,10 @@ SQLite ignores an unknown pragma with no error. So `connect` sets each pragma an
 from __future__ import annotations
 
 import sqlite3
-from contextlib import contextmanager
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 LOWEST_SQLITE_VERSION = (3, 45, 3)
 BUSY_TIMEOUT_MS = 5000
@@ -85,10 +86,9 @@ def connect(
 def use_write_ahead_log(db: sqlite3.Connection) -> bool:
     """Turns the write-ahead log on. False when the disk does not support it, such as a network share. The file then
     keeps the rollback journal, and `synchronous` is FULL with both."""
-    try:
+    # After an error, the last line reads which mode the file has now.
+    with suppress(sqlite3.OperationalError):
         db.execute(f"PRAGMA journal_mode = {WAL}").fetchall()
-    except sqlite3.OperationalError:
-        pass  # the next line reads which mode the file has now
     return bool(pragma(db, "journal_mode") == WAL)
 
 
@@ -100,8 +100,7 @@ def transaction(db: sqlite3.Connection) -> Iterator[None]:
         yield
         db.execute("COMMIT")
     except BaseException:
-        try:
+        # SQLite can have rolled back by itself, such as after a full disk.
+        with suppress(sqlite3.Error):
             db.execute("ROLLBACK")
-        except sqlite3.Error:
-            pass  # SQLite already rolled back by itself, such as after a full disk
         raise

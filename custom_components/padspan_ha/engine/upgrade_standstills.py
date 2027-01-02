@@ -8,7 +8,8 @@ from __future__ import annotations
 import gzip
 import json
 import statistics
-from typing import Any, Iterable, Mapping
+from collections.abc import Iterable, Mapping
+from typing import Any
 
 from .upgrade_beacon_records import MANIFEST, STANDSTILLS, Outing, folder, records, span_of
 from .upgrade_readers import as_dict, as_list, as_number, dict_of, seconds_ms, time_ms

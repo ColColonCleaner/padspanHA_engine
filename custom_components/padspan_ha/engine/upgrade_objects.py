@@ -11,8 +11,9 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any, Mapping
+from typing import Any
 
 from .upgrade_devices import is_scanner_beacon
 from .upgrade_furniture import Piece, add_color, add_object
@@ -338,9 +339,9 @@ def _inset(corners: list[tuple[float, float]], margin: float) -> list[tuple[floa
     """An outline moved inwards, with each side parallel to the old one. A room too narrow for the margin gets less."""
     if len(corners) < 3:
         return []
-    xs, ys = zip(*corners)
+    xs, ys = zip(*corners, strict=True)
     margin = min(margin, min(max(xs) - min(xs), max(ys) - min(ys)) / 2 * 0.85)
-    ends = list(zip(corners, [*corners[1:], corners[0]]))
+    ends = list(zip(corners, [*corners[1:], corners[0]], strict=True))
     side = 1 if sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in ends) > 0 else -1
     normals = []
     for (x0, y0), (x1, y1) in ends:

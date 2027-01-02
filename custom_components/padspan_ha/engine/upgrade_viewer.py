@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import math
 import re
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 from .upgrade_device_keys import shown
 from .upgrade_readers import as_dict, as_list, as_number, dict_of

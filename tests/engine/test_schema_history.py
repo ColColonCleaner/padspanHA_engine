@@ -401,9 +401,7 @@ def test_a_fault_undoes_the_whole_act(db) -> None:
 
 
 def test_the_history_records_each_column_of_each_followed_table(db) -> None:
-    triggers = {
-        name: sql for name, sql in db.execute("SELECT name, sql FROM sqlite_temp_master WHERE type = 'trigger'")
-    }
+    triggers = dict(db.execute("SELECT name, sql FROM sqlite_temp_master WHERE type = 'trigger'").fetchall())
     for table in RECORDED:
         for event in ("create", "update", "delete"):
             missing = [

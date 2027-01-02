@@ -6,10 +6,10 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Callable
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Callable
 
 from . import database_file
 from .connection import connect, transaction
@@ -24,7 +24,7 @@ APPLICATION_ID = 0x50644370
 
 def capture_path(data_dir: Path, start_ms: int) -> Path:
     """The file of a capture, by the time of its start. Two captures never start in one second, because only one runs."""
-    time = datetime.fromtimestamp(start_ms // 1000, timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    time = datetime.fromtimestamp(start_ms // 1000, UTC).strftime("%Y%m%dT%H%M%SZ")
     return data_dir / FOLDER / f"capture-{time}.db"
 
 

@@ -10,14 +10,13 @@ has. Only then does the new file take the database's name. So a stop in the midd
 from __future__ import annotations
 
 import logging
-import os
 import re
 import sqlite3
+from collections.abc import Callable
 from contextlib import closing
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
-from typing import Callable
 
 from . import database_file, migrations
 from .configuration_changes import ENGINE, author_id, columns_of, tables_of
@@ -98,7 +97,7 @@ def move_away(path: Path, now_ms: int) -> Path:
     for ending in ("-wal", ""):
         file = path.with_name(path.name + ending)
         if file.exists() and file.stat().st_size:  # an empty log holds nothing to repair
-            os.replace(file, target.with_name(target.name + ending))
+            file.replace(target.with_name(target.name + ending))
         file.unlink(missing_ok=True)
     path.with_name(path.name + "-shm").unlink(missing_ok=True)
     return target

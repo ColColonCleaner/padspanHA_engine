@@ -8,8 +8,9 @@ The pre-engine version kept one store for each vacuum. The first store also list
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any, Mapping
+from typing import Any
 from urllib.parse import urlsplit
 
 from . import upgrade_vacuum_maps

@@ -12,8 +12,9 @@ from __future__ import annotations
 import json
 import math
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Mapping
+from typing import Any
 
 from .upgrade_house import HOUSE3D
 from .upgrade_readers import as_dict, as_list, as_number, dict_of, time_ms
@@ -137,7 +138,7 @@ def add_object(
     model = (models or {}).get(str(settings.get("model")))
     if model is not None:
         del settings["model"]
-        if all(abs((mine or 0) - its) < 0.001 for mine, its in zip(size.values(), model.size_m)):
+        if all(abs((mine or 0) - its) < 0.001 for mine, its in zip(size.values(), model.size_m, strict=True)):
             size = dict.fromkeys(size)
     if form_type == "stairs":
         settings = {key: value for key, value in settings.items() if key not in STAIRS_SETTINGS}

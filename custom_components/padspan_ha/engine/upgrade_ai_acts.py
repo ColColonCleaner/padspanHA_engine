@@ -10,7 +10,8 @@ each record before and after it. This module puts the copies back, and `upgrade_
 from __future__ import annotations
 
 import math
-from typing import Any, Iterator, Mapping
+from collections.abc import Iterator, Mapping
+from typing import Any
 
 from .upgrade_acts import Created, PastAct, copy_of, with_data
 from .upgrade_ai_suggestions import PLAN_AI

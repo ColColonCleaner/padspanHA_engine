@@ -24,6 +24,10 @@ strict = true
 module = "padspan_engine.*"
 ignore_missing_imports = true
 
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
 [tool.ruff.lint]
 # Each rule holds one form of the code. `python -m ruff check` runs the linter with this table.
 select = [
@@ -32,8 +36,27 @@ select = [
     "TID252",    # a relative import with two dots or more in the engine folder
     "S110",      # a handler that catches everything and holds `pass` alone, so its error leaves no trace
     "S112",      # a handler that catches everything and holds `continue` alone, so its error leaves no trace
-    "ASYNC230",  # an open of a file in an async function, which blocks the event loop
-    "ASYNC240",  # a method of `pathlib.Path` that uses the disk in an async function, which blocks the event loop
+    "ASYNC",     # the usual faults of async code, such as an open of a file, which blocks the event loop
+    "B",         # code that is probably a fault, such as a `zip` of two lists that can have different lengths
+    "BLE",       # a handler that catches everything and does not say why
+    "C4",        # a list, a set or a dict that a shorter form creates
+    "DTZ",       # a time with no time zone
+    "FURB",      # an old form that a newer one replaces
+    "LOG",       # a log line that loses its error or its logger
+    "PERF",      # a loop that a faster form replaces
+    "PIE",       # code with no effect
+    "PLE",       # the errors of Pylint
+    "PLW",       # the warnings of Pylint
+    "PTH",       # a function of `os` where `pathlib` has one
+    "RET",       # a return with no effect
+    "RSE",       # a raise with parentheses that hold nothing
+    "RUF",       # the linter's own rules, such as a `noqa` that nothing needs
+    "SIM",       # a form that a simpler one replaces
+    "UP",        # a form that Python 3.12 does not need
+]
+ignore = [
+    "FURB167",  # the short name of a flag in a regular expression, such as `re.I`
+    "SIM905",   # a list of names as one text with spaces, which is shorter to read
 ]
 
 [tool.ruff.lint.flake8-tidy-imports]
@@ -47,3 +70,5 @@ ban-relative-imports = "parents"
 [tool.ruff.lint.per-file-ignores]
 # The pattern with `!` limits its rules to the files that it names.
 "!custom_components/padspan_ha/engine/**" = ["TID251", "TID252"]
+# A test waits for a state that no event announces, and it writes an expected row with many values in two tuples.
+"tests/**" = ["ASYNC110", "RUF005"]

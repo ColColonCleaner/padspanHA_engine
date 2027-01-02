@@ -37,8 +37,9 @@ import os
 import sys
 import threading
 import time
+from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any, BinaryIO, Callable, Mapping
+from typing import Any, BinaryIO
 
 from . import codec, first_start, streams
 from .bridge_calls import BridgeCalls
@@ -449,7 +450,7 @@ class EngineProcess:
         while True:
             try:
                 data = await asyncio.wait_for(inbox.get(), timeout=max(0.0, next_beat - time.monotonic()))
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 if not self._send(Kind.HEARTBEAT, messages.Heartbeat(uptime_s=time.monotonic() - self._started)):
                     return EXIT_OK
                 next_beat += self._heartbeat_s

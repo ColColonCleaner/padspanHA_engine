@@ -10,10 +10,11 @@ the rooms and the furniture as places on the image. The rooms and the furniture 
 from __future__ import annotations
 
 import re
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 from .upgrade_floorplans import MAPS, Point, plans_of
-from .upgrade_readers import as_dict, as_list, as_number, as_points
+from .upgrade_readers import as_dict, as_list, as_number, as_points, dict_of
 from .upgrade_run import Run
 
 PART_TYPES = {
@@ -123,8 +124,7 @@ def _add_furniture(
     run: Run, plan: Mapping[str, Any], floorplan_id: int, scan: Mapping[str, Any], room_count: int
 ) -> None:
     """A suggestion for each piece of furniture in the file. It is numbered after the rooms."""
-    for number, piece in enumerate(as_list(scan, "furniture"), room_count + 1):
-        piece = piece if isinstance(piece, dict) else {}
+    for number, piece in enumerate(map(dict_of, as_list(scan, "furniture")), room_count + 1):
         recipe = as_dict(piece, "recipe")
         place: list[Point] = as_points({"at": [piece.get("at")]}, "at")
         width, depth = as_number(recipe.get("width_m")), as_number(recipe.get("depth_m"))
