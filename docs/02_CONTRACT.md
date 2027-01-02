@@ -18,11 +18,13 @@ So an older reader can still read a message that has a new field with a default.
 
 ### 2.1.3 The payload is JSON
 
-`codec.py` turns a value into bytes and back. Home Assistant ships `orjson` on each install, and the codec uses it where it is present. Without `orjson`, the codec uses Python's own `json`. Both give the same result for each value:
+`codec.py` turns a value into bytes and back with Python's own `json`. The bridge uses the same file, so both ends of a pipe follow the same rules:
 
 - A key that is not a string is written as a string.
 - `NaN` and the infinities are written as `null`.
 - Bytes that hold `NaN` are refused.
+
+Home Assistant ships `orjson`, which is faster, and the codec does not use it. Its newest version, 3.13.0, has four known faults with no correction ([CVE-2026-111182](https://osv.dev/vulnerability/PYSEC-2026-4403), [CVE-2026-111186](https://osv.dev/vulnerability/PYSEC-2026-4404), [CVE-2026-111189](https://osv.dev/vulnerability/PYSEC-2026-4405), [CVE-2026-120506](https://osv.dev/vulnerability/PYSEC-2026-4406)). Two of them write past the end of a buffer, for a list with texts before numbers and for lists in lists. A message of the engine has both, and a text in it can come from any Bluetooth device near the house. For a message of 48KB, `json` needs 1.6ms to write it, and `orjson` 0.3ms.
 
 ## 2.2 The frame
 

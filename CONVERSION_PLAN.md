@@ -11,9 +11,10 @@ This file says how PadSpan HA becomes an engine in its own process, a thin integ
 | The process of the engine: start, heartbeat, stop, lock, streams | Built, with tests |
 | The script of the database | Built, with tests. The owner accepted it at version 59 |
 | The code around the database: the writer, the readers, the batch, the changes with their undo, the migrations, the snapshots and the restore | Built, with tests |
+| The upgrade from the pre-engine version, for each of its stores | Built, with tests on made-up files. No file of a real home has gone through it yet |
 | Everything else | Not built |
 
-**What comes next:** the upgrade from the pre-engine version, which is step 6 in [7.2 Phase 1, the core: in progress](#7.2%20Phase%201,%20the%20core:%20in%20progress). Nearly every feature builds on the database script, so a change to it now needs a reason that the work itself shows.
+**What comes next:** steps 6 and 7 in [7.2 Phase 1, the core: in progress](#7.2%20Phase%201,%20the%20core:%20in%20progress). Nearly every feature builds on the database script, so a change to it now needs a reason that the work itself shows.
 
 **Nobody can install this repository.** A notice in [README.md](./README.md) says so until phase 6.
 
@@ -154,6 +155,22 @@ One custom element, with its logic in plain TypeScript and its drawing in Svelte
 - **A change to the design changes its document in the same commit.** A change to a message changes the generated files, and a change to the schema changes its tests.
 - **Each source file has the header of the GPL v3.** The code runs on Python 3.12 to 3.14.
 - **Nothing comes from another repository.** A feature that upstream releases after v0.38.364 is not part of this work.
+
+### 6.1 Good practices that are not in place yet
+
+The criteria of two lists were compared with this repository: the [OpenSSF Best Practices badge](https://www.bestpractices.dev/en/criteria) and Home Assistant's [Integration Quality Scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/checklist). These are missing. The others are in place, or they have no meaning here.
+
+| The practice | What is missing | When it comes |
+|---|---|---|
+| The tests' coverage is measured | Nothing measures it. The badge's silver level asks for tests that run 80% of all statements, and its gold level asks the same for 80% of all branches | Phase 1, when the tool for it is installed |
+| The dependencies are checked for known weaknesses | `tools/dependencies/check_weaknesses.py` checks the tools of the tests. Nothing checks the packages that Home Assistant provides to the engine, or the packages of the client | Phase 3 and phase 4 |
+| A person can see how to contribute, how to report a weakness, and how to behave | The repository has no `CONTRIBUTING.md`, no `SECURITY.md` and no `CODE_OF_CONDUCT.md`. The pre-engine version has all three | Before phase 6, when other people can install it |
+| Each release has a version, a tag and notes that a person can read | There is no release | Phase 6 |
+| The checks run on GitHub too | They run on the developer's machine | After the first run on a live Home Assistant |
+| The Integration Quality Scale | The bridge does not exist. Each of its rules gets an answer there | Phase 3 |
+| A build gives the same files each time | The client has no build yet | Phase 4 |
+| The type check covers the tests | It covers the engine and the tools. In the tests, it has 54 findings, and they are all about the types of made-up data | Not planned |
+| A second person reviews each change | One person works on this repository. An independent review looks at each design before it is built | Not planned |
 
 ## 7. The phases
 

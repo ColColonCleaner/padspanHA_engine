@@ -34,8 +34,7 @@ select = [
     "F",         # names that are not defined, imports that nothing uses, and the other faults of Pyflakes
     "TID251",    # an import of a package that `banned-api` names, at any depth of a file of the engine folder
     "TID252",    # a relative import with two dots or more in the engine folder
-    "S110",      # a handler that catches everything and holds `pass` alone, so its error leaves no trace
-    "S112",      # a handler that catches everything and holds `continue` alone, so its error leaves no trace
+    "S",         # code with a known type of weakness, such as a person's text in an SQL statement
     "ASYNC",     # the usual faults of async code, such as an open of a file, which blocks the event loop
     "B",         # code that is probably a fault, such as a `zip` of two lists that can have different lengths
     "BLE",       # a handler that catches everything and does not say why
@@ -55,6 +54,7 @@ select = [
     "UP",        # a form that Python 3.12 does not need
 ]
 ignore = [
+    "S101",     # an assertion, which here only tells the type checker a fact
     "FURB167",  # the short name of a flag in a regular expression, such as `re.I`
     "SIM905",   # a list of names as one text with spaces, which is shorter to read
 ]
@@ -70,5 +70,8 @@ ban-relative-imports = "parents"
 [tool.ruff.lint.per-file-ignores]
 # The pattern with `!` limits its rules to the files that it names.
 "!custom_components/padspan_ha/engine/**" = ["TID251", "TID252"]
+# These files put only names of tables and columns into an SQL text, and each name comes from the schema or the code.
+"custom_components/padspan_ha/engine/storage/**" = ["S608"]
+"custom_components/padspan_ha/engine/upgrade*.py" = ["S608"]
 # A test waits for a state that no event announces, and it writes an expected row with many values in two tuples.
-"tests/**" = ["ASYNC110", "RUF005"]
+"tests/**" = ["ASYNC110", "RUF005", "S"]

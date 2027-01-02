@@ -1,8 +1,5 @@
 # The packages that the tests and the checks need. The tests need no Home Assistant.
 pytest==9.2.0
-# Home Assistant ships orjson, and the engine's payload codec uses it where it is present. With it here,
-# tests/engine/test_codec.py runs each case with both libraries.
-orjson==3.13.0
 # The linter. The table [tool.ruff.lint] of pyproject.toml names each rule.
 ruff==0.17.5
 # The type checker and the two formatters. pyproject.toml has the configuration of each one.

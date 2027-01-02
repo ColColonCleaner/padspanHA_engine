@@ -24,6 +24,7 @@ PadSpan HA shows a home on its floor plan in Home Assistant, and it says which r
 | `tools/contract/` | The tool that writes the message schema and the client's types |
 | `tools/schema/` | The check of the forms that the database script promises |
 | `tools/docs/` | The check of the numbers and the links in the design documents |
+| `tools/dependencies/` | The question to PyPI whether a pinned package has a known weakness |
 | `docs/` | The design documents |
 | `tests/engine/` | The tests of the engine |
 
@@ -41,6 +42,7 @@ python -m isort --check-only .
 python tools/contract/generate.py --check
 python tools/schema/check_forms.py
 python tools/docs/check_docs.py
+python tools/dependencies/check_weaknesses.py   # asks pypi.org
 ```
 
 ## License
