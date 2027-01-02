@@ -18,7 +18,7 @@ from itertools import pairwise
 from typing import Any
 
 from .upgrade_house import FABRIC, HOUSE3D
-from .upgrade_readers import as_color, as_dict, as_list, as_number, as_points, as_z
+from .upgrade_readers import as_color, as_dict, as_list, as_number, as_points, as_size, as_z, in_range
 from .upgrade_run import Outline, Run
 
 Point = tuple[float, float]
@@ -290,7 +290,7 @@ def _add_rows(run: Run, opening: Opening) -> None:
     is_opening = opening.component_type in ("door", "window", "doorway")
     beside = _rooms_beside(run, opening) if is_opening else ([], [])
     bottom = top = None
-    sill, head = as_z(opening.facts.get("sill_m")), as_z(opening.facts.get("head_m"))
+    sill, head = as_z(opening.facts.get("sill_m")), as_size(opening.facts.get("head_m"))
     if is_opening:
         # The old heights count from the surface where the opening is, which can be a raised room.
         surface = _surface_m(beside)
@@ -299,7 +299,11 @@ def _add_rows(run: Run, opening: Opening) -> None:
             usual_sill = SILL_M if head is None else min(SILL_M, head / 2)
             bottom = surface + (usual_sill if sill is None else sill)
             usual_top = max(usual_top, bottom - surface + 0.1)
-        top = surface + (usual_top if head is None else head)
+            if head is not None and surface + head <= bottom:
+                head = None  # a top below the bottom says nothing
+        top = in_range(surface + (usual_top if head is None else head))
+        if bottom is not None:
+            bottom = min(in_range(bottom), top - 0.1)
     component_id = run.add(
         "floor_component",
         floor_id=run.house.floors[opening.floor],
@@ -308,9 +312,9 @@ def _add_rows(run: Run, opening: Opening) -> None:
         material=opening.material,
         attenuation_db=opening.loss_db,
         railing_type=opening.railing,
-        bottom_z_m=as_z(bottom),
+        bottom_z_m=bottom,
         bottom_z_is_provisional=int(bottom is not None and sill is None),
-        top_z_m=as_z(top),
+        top_z_m=top,
         top_z_is_provisional=int(top is not None and head is None),
     )
     for key in filter(None, (opening.key, opening.other_key)):

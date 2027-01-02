@@ -347,7 +347,8 @@ def _creation_method(drawing: Mapping[str, Any], starter_box: list[tuple[float, 
 def _bottom_and_top(value: Mapping[str, Any]) -> tuple[float | None, float | None]:
     """The z of a room's surface and of its ceiling. The old height counted from the room's own surface."""
     bottom, height = as_z(value.get("floor_raise_m")), as_size(value.get("height_m"))
-    return bottom or None, None if height is None else as_z((bottom or 0) + height)
+    top = None if height is None else as_z((bottom or 0) + height)
+    return bottom or None, top if top is None or top > (bottom or 0) else None
 
 
 def _color(notes: Notes, store: str, record_type: str, key: str, color: Any, name: str | None = None) -> str | None:

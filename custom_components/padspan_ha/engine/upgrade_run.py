@@ -165,7 +165,8 @@ class House:
 
     def room_of_the_past(self, run: Run, name: str, floor: str | None = None) -> int:
         """The `id` of a room by its old name. A name that the house does not have gets a retired room, so no record
-        from the past loses its room."""
+        from the past loses its room. An empty name counts as the room `?`."""
+        name = name or "?"
         if name not in self.rooms:
             floor_id = self.floors.get(floor or "")
             self.rooms[name] = run.add("room", name=name, floor_id=floor_id, retired_ms=run.now_ms)

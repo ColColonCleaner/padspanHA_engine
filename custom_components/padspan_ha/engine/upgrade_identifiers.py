@@ -105,7 +105,7 @@ def _add_content(address: OldAddress, row: Mapping[str, Any], *, has_one_address
     for payload_type, part in (("manufacturer", "manufacturer_data"), ("service_data", "service_data")):
         for number, text in as_dict(row, part).items():
             content = _bytes(text)
-            if content is not None:
+            if content is not None and number:
                 payload[payload_type, str(number).lower()] = content
     for uuid in as_list(row, "service_uuids"):
         if as_word(uuid):

@@ -379,3 +379,9 @@ def test_a_scanner_gets_the_device_that_is_its_own_beacon(home) -> None:
     assert home.rows(
         "SELECT feed_source_id, d.name, stationary FROM scanner s JOIN device d ON d.id = s.device_id"
     ) == [(ONE, "First", 0)]
+
+
+def test_a_room_with_no_name_is_a_retired_one(home) -> None:
+    home.upgrade({"room_tag_map": {"": [ONE]}}, devices=registry(Keys=[ONE]))
+    query = "SELECT r.name, r.retired_ms IS NULL FROM device d JOIN room r ON r.id = d.expected_room_id"
+    assert home.rows(query) == [("?", 0)]

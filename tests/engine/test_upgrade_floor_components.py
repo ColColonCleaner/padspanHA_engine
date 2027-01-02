@@ -479,3 +479,18 @@ def test_the_word_lists_are_the_ones_of_the_schema() -> None:
     lists = word_lists()
     assert lists["floor_component_door_hinge_side"] == {"left", "right"}
     assert "hinged" in lists["floor_component_door_door_type"]
+
+
+@pytest.mark.parametrize(
+    ("heights", "bottom", "top"),
+    [
+        ({"sill_m": 1, "head_m": 2}, 1, 2),
+        ({"sill_m": 1, "head_m": 0.5}, 1, 2.1),
+        ({"sill_m": 1, "head_m": -2}, 1, 2.1),
+        ({"sill_m": 3}, 3, 3.1),
+        ({"sill_m": 1e6, "head_m": 1e6}, 99.9, 100),
+    ],
+)
+def test_the_top_of_a_window_is_above_its_bottom(home, heights, bottom, top) -> None:
+    home.upgrade(openings={"win_00000001": DOOR | {"kind": "window"} | {"head_m": None, "sill_m": None} | heights})
+    assert home.parts("bottom_z_m, top_z_m") == [(pytest.approx(bottom), pytest.approx(top))]

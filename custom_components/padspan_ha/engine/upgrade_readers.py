@@ -43,9 +43,14 @@ def as_size(value: Any) -> float | None:
 
 
 def as_z(value: Any) -> float | None:
-    """A height above the floor. The database holds none below -50m or above 100m."""
+    """A height above the floor, in its range."""
     found = as_number(value)
-    return None if found is None else min(max(found, -50.0), 100.0)
+    return None if found is None else in_range(found)
+
+
+def in_range(z_m: float) -> float:
+    """The database holds no height below -50m or above 100m."""
+    return min(max(z_m, -50.0), 100.0)
 
 
 def as_word(value: Any) -> str:

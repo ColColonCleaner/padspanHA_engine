@@ -543,3 +543,11 @@ def test_a_room_with_no_height_has_no_top(home, height, top) -> None:
     home.area("Kitchen", "ground")
     assert home.upgrade(model={"room_meta": {"Kitchen": {"floor_id": "ground", "height_m": height}}}) == []
     assert home.rows("SELECT top_z_m FROM room") == [(top,)]
+
+
+def test_a_room_above_every_height_has_no_top(home) -> None:
+    home.floor("ground", 0)
+    home.area("Kitchen", "ground")
+    value = {"floor_id": "ground", "height_m": 2.5, "floor_raise_m": 1e6}
+    assert home.upgrade(model={"room_meta": {"Kitchen": value}}) == []
+    assert home.rows("SELECT bottom_z_m, top_z_m FROM room") == [(100, None)]
