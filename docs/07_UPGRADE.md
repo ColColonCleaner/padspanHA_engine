@@ -205,6 +205,14 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - **The saved views of the 3D house** are in the storage of each browser, where the engine cannot read them. When a browser opens the new version for the first time, the client sends its views once, and each one becomes a row of `viewer_view`. The browser keeps the choice of its home view.
 - **The style of the house** comes from the choices for the flat map, the Overview and the 3D house, which the old version kept separately. Where two of them differ, the choice for the flat map counts, and the upgrade's list names the other one.
 - **The view of the house** comes from the floor, the gap and the shift that a person saved for the Overview. It fits the house into the picture.
+- **A home in which nobody changed one of these choices** gets no view or no style for the house, and the viewer uses the client's own.
+- **The gap in the old picture** went from one floor to the next one, so it contained the height of a floor. The upgrade subtracts the mean height of the house's floors, and a smaller gap becomes 0.
+- **The Overview could show two floors together.** No view here does that, so such a choice becomes a view of all floors, and the upgrade's list names it.
+- **Each old switch for a layer** turns on the layer that replaces it. The layers that the old screens always drew are on in each style: `room_outlines`, `room_names`, `doors`, `windows`, `railings`, `stairs`, `people`, `lights`, `strips`, `fans`, `locks`, `motion_sensors` and `readings`. The style of the house also shows `devices`, and it shows `floorplans` when the Overview did not use the flat map.
+- **The choice to hide each light that nobody changed** turns off the layer `unplaced_lights`, because most of these lights had no place.
+- **The director** follows the entities first, then the persons and the devices, in their old order. A person or a device with no list of rooms moves the camera at every room change. A device that the director follows gets its row in `device`, also when nothing else uses it.
+- **Each card and each tip that a person answered or saw** becomes one row of `client_notice`, so it does not come back. The tips about accuracy and the offer to let an AI read a floorplan are in the same table.
+- **The device that the Locate screen took as the walker's own** was one choice for the whole home. It goes to the user whose person carries that device. When nobody carries it, or that person has no user, the upgrade's list names the device.
 
 ## 7.8 Calibration
 

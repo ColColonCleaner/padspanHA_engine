@@ -31,7 +31,8 @@ class Facts:
     device of each scanner that has one, with its `source`, `device_id` and `area_id`. `persons` has each
     person's name by the id of the person's entity. `notify_entities` has the id of each notify entity. The target
     that the pre-engine version picks for a notification with no target is `automatic_notify_target`.
-    `wled_addresses` has the hardware address of each WLED controller by its device in Home Assistant."""
+    `wled_addresses` has the hardware address of each WLED controller by its device in Home Assistant, and `users` has the
+    id of each person's user by the id of the person's entity."""
 
     floors: tuple[Mapping[str, Any], ...] = ()
     areas: tuple[Mapping[str, Any], ...] = ()
@@ -42,6 +43,7 @@ class Facts:
     automatic_notify_target: str = ""
     wled_addresses: Mapping[str, str] = field(default_factory=dict)
     time_zone: str = "UTC"
+    users: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)

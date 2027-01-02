@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping
 
-from . import upgrade_identifiers, upgrade_rules
+from . import upgrade_identifiers, upgrade_rules, upgrade_viewer
 from .upgrade_device_keys import ADDRESS, DeviceKey, identity_of, names_scanner, parse, shown
 from .upgrade_readers import as_dict, as_list, dict_of, time_ms
 from .upgrade_run import Run
@@ -298,7 +298,7 @@ def _key_of(device: OldDevice) -> str:
 
 
 def _collect_rules(run: Run, book: DeviceBook) -> None:
-    """The devices that a notification rule, a presence automation or a look in the 3D house names. A rule can have an address that a phone no longer
+    """The devices that a rule, an automation, the director or a design in the 3D house names. A rule can have an address that a phone no longer
     uses, and then the id in the old device store names the phone."""
     for key, rule in run.stores.data("follow_alerts").items():
         if upgrade_rules.is_kept(rule):
@@ -309,6 +309,12 @@ def _collect_rules(run: Run, book: DeviceBook) -> None:
                 device.is_used = True
     for rule in as_list(run.stores.data("settings"), "padspan_automations"):
         found = book.get(rule.get("device_key")) if upgrade_rules.can_run(rule) else None
+        if found is not None:
+            found.is_used = True
+    settings = run.stores.data("settings")
+    followed = [upgrade_viewer.director_device(subject) for subject in as_list(settings, "atlas_3d_director_people")]
+    for text in (settings.get("locate_self_key"), *followed):
+        found = book.get(text)
         if found is not None:
             found.is_used = True
     for key, look in as_dict(run.stores.data("house3d"), "devices").items():

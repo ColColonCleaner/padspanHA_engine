@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import (
+    upgrade_client,
     upgrade_configuration,
     upgrade_devices,
     upgrade_entities,
@@ -29,6 +30,7 @@ from . import (
     upgrade_objects,
     upgrade_rules,
     upgrade_scanners,
+    upgrade_viewer,
 )
 from .storage import database_file
 from .storage.configuration_changes import author_id
@@ -55,6 +57,8 @@ PARTS: tuple[Callable[[Run], None], ...] = (
     upgrade_entities.create,
     upgrade_furniture.create,
     upgrade_objects.create,
+    upgrade_viewer.create,
+    upgrade_client.create,
     upgrade_rules.create,
     upgrade_lights.create,
     upgrade_light_groups.create,
