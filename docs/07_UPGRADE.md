@@ -132,6 +132,8 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - **When a thing has different places on the flat map and in the 3D house,** it gets the place on the map, because the rules use that one. The upgrade's list names each such thing.
 - **A placeholder box** for a room that nobody drew keeps its mark with `starter_house`, so the drawing step is still open for it.
 
+- **A subzone** keeps its outline, its margins, its time and its occupancy sensor. When a person created it from a piece of furniture, it follows that piece. Its room is not stored, because the engine computes the room from the place. The upgrade's list names a subzone on no known floor, and one whose outline nothing can read.
+
 ## 7.6 Devices and scanners
 
 - **The pre-engine version had no list of its scanners.** The upgrade creates a row for each key that a place, a room, an offset, a limit or a mark has.
@@ -168,7 +170,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - **What the relay wizard created** becomes a row of `relay` with its parts, so a person can still delete all of it.
 - **A light in a saved state of the house** gets the color only in the form that its color mode uses. The old file holds the same color in up to three forms. When a light has no color for its mode, the row keeps only its brightness.
 - **Each different target of a notification becomes one recipient** (`notification_recipient`). It is a notify entity where the old file names one. The name of an action stays a name. A rule with a target and an e-mail address gets two recipients.
-- **The notifications in Home Assistant itself** become one recipient with the action `notify.persistent_notification`. A running stay that showed them there gets this recipient in addition to its others.
+- **The notifications in Home Assistant itself** become one recipient with the action `notify.persistent_notification`. A stay that showed them there gets this recipient, also when it ended, because the screen proposes the newest stay's recipients for a new stay.
 - **When a rule had no target, the pre-engine version picked one by itself.** The bridge says which one that is, and it becomes the recipient with the mark `receives_by_default`. It also gets the alarms when no rule had a target and the home has another recipient, such as the one for the morning message. In a home with no recipient at all, the bridge still picks a phone for the alarms.
 - **A device has one notification rule.** Where two old rules are about one device, the first one stays, and the upgrade's list names the other one. The targets of both stay recipients.
 - **The first five recipients that a notification rule names receive the alarms and the other notifications about the house,** as in the pre-engine version. When the messages about alarms were off, no recipient gets the mark `receives_alarms`, and the configuration key 'alarm_substitute_phone_enabled' is 0. The target of the morning message gets its mark only when that message was on.
@@ -190,6 +192,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - **A size that nobody gave** stays empty, such as the height of a piece from a room scan. The upgrade does not store the usual size that the pre-engine version used there.
 - **An imported furniture library** gets its rows from its `catalog.json`. The engine converts the models into glTF files after the upgrade, in the background, and the ones that the house shows come first. Until then, a piece shows as a box of its size. A piece that names a model by its number in the list finds the model there. A piece whose model is missing shows as a box, and the upgrade's list names it.
 - **A piece with the size of its model** gets no size of its own.
+- **The figure of a person** becomes a row of `person_figure`. A choice that the old file does not hold gets the old default.
 - **A shared piece of furniture** keeps the id of its share. The bridge's own store gets the owner token and a share that waits.
 - **What a person set up for lights** moves from the stores of the integration into the database: the lights of each room, the light groups, the WLED lights with their saved states, and the marks of the sensors. A group of WLED lights from the pre-engine version becomes a light group like any other. Its lights keep their own colors, and it does not follow the day until a person chooses that. The bridge keeps only the state of what is running. The upgrade omits and lists a group with a member that is not a light, or with a wall control that is not a light or a switch. A WLED light keeps its hardware address as its key. In the pre-engine version, each group has its own brightness and color values for the day. The upgrade creates one curve for each different set of values, and the groups with equal values share that curve. A group that kept every default uses the standard curve, which is the row with no name. Every other curve gets the name of the first group that uses it.
 - **A wake-up or a bedtime that is off** gets a row only when a person changed one of its values. The hours of a night light that is off get no row, because the new group has no place for them.
@@ -261,6 +264,7 @@ The pre-engine version keeps one store for each vacuum, and its records of clean
 - **Each capture** becomes a file of its own. The transaction of the upgrade does not cover these files, so an upgrade that starts again replaces each one.
 - A record of the past can name a room that no longer exists. 7.5.1 says what the upgrade creates for it.
 - **The upgrade keeps the whole summary of a guest's stay.** The pre-engine version kept totals and counts, and not each period in a room. So `guest_stay_pre_engine_total` and `guest_stay_pre_engine_total_room` hold the first arrival, the last departure, the two counts and the time in each room. The summary of the stay adds them to the new rows, even for a stay that runs during the upgrade. When the guest was in a room that is off limits, that becomes a row of half a minute. The summary does not add its time, because the total of that room already has it. When the home no longer has that room, the upgrade creates a retired room, so the summary still has its name.
+- **A stay runs only with a guest tag, and only one stay with each tag.** When a running stay has no such tag, the upgrade ends it with the reason `not_heard`, at the time when the house last heard the guest. The upgrade's list gives the id of that stay and never the guest's name, because the list can exist longer than the stay.
 
 ## 7.10 The ids in Home Assistant
 

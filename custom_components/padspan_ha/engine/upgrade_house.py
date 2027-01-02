@@ -287,9 +287,15 @@ def _revision(drawing: Any) -> float:
 
 
 def _outline(drawing: Any, notes: Notes, name: str) -> tuple[str, list[tuple[float, float]]] | None:
+    """A room's outline. A drawing that nothing can read goes to the list."""
+    outline = read_outline(drawing)
+    if outline is None and drawing is not None:
+        notes.add(FABRIC, "room_outline", "outline_not_readable", name, name=name)
+    return outline
+
+
+def read_outline(drawing: Any) -> tuple[str, list[tuple[float, float]]] | None:
     """The shape and the corners of a drawing. A circle has its center and the point to the right of it."""
-    if drawing is None:
-        return None
     if isinstance(drawing, dict) and drawing.get("type") == "circle":
         x, y, radius = (as_number(drawing.get(key)) for key in ("cx_m", "cy_m", "r_m"))
         if x is not None and y is not None and radius is not None and radius > 0:
@@ -305,7 +311,6 @@ def _outline(drawing: Any, notes: Notes, name: str) -> tuple[str, list[tuple[flo
         ]
         if len(corners) >= 3 and len(corners) == len(as_list(drawing, "points_m")):
             return "polygon", corners
-    notes.add(FABRIC, "room_outline", "outline_not_readable", name, name=name)
     return None
 
 

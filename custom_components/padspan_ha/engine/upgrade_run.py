@@ -152,8 +152,9 @@ class Run:
     recipients: dict[str, int] = field(default_factory=dict)
     # Each piece of furniture that has its row, by its old key.
     pieces: dict[str, Piece] = field(default_factory=dict)
-    # The `id` of each light group by its old key.
+    # The `id` of each light group and of each subzone by its old key.
     light_groups: dict[str, int] = field(default_factory=dict)
+    subzones: dict[str, int] = field(default_factory=dict)
 
     def device(self, old_key: object) -> int | None:
         """The `id` of a device by any of its old keys. None: no device has the key."""
