@@ -221,13 +221,13 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - **A point gets no room that a person stated.** The pre-engine version computed the room of each point from the outlines. Only where the floor of a point is not known does the row keep that room.
 - **A point with no height of its own** gets the height that the house has for a carried device, with the mark `z_is_provisional`.
 - **A weight above 1** becomes 1, because a point counts at most once. A vacuum's visits to one spot shared one weight, and each of their points gets the whole weight back. The fit divides it.
-- **The signal strengths** are the median, the mean and the spread of the samples in the old file. Where it has no samples, its median is also the mean.
+- **The old file's samples give the median, the mean and the spread** of each signal strength. Where it has no samples, its median is also the mean.
 - **The upgrade omits and lists** a point with no place in meters on a floorplan that has no place, and a point with no signal strength.
 - **A scanner that only an old point names** gets a retired row when Home Assistant does not have it. A node of ESPresense or Tasmota stays in the house, because Home Assistant cannot say whether it is gone.
 - **The time at which a person deleted a scanner's calibration** becomes `scanner.calibration_start_ms`.
 - **A point that the pre-engine version created by itself from a stationary beacon gets the creation method `stationary_beacon`.** Nothing can prove today that the beacon was at its place then. So a person can find these points and delete them together.
 - **Each walk through a room becomes a row of `calibration_walk`,** with the points of that room's walk. Each walk with the phone's camera becomes a row too. After an import of exported points, only the label of a point says which walk gave it. So a person can now delete such a walk at any time.
-- **The type of the radio model in use** stays. The upgrade omits the numbers of the model, because the engine computes them from the points. The row has a hash that no input has, so the engine runs the test at its first start. Its `locations_changed_since_ms` is the time of the upgrade, because the new solver gives other answers.
+- **The type of the radio model in use** stays. The upgrade omits the numbers of the model, because the engine computes them from the points. The row has a hash that no input has, so the engine runs the test at its first start. The upgrade's own time goes into `locations_changed_since_ms`, because the new solver gives other answers.
 - The upgrade omits the last result of the calibration test. The engine runs the test again on the first day. It also omits the score of the last walk through a room, because the old store has it only as a percentage, with no count of spots.
 - **A point of a vacuum references its standstill,** and takes its place from there. Where the store names no standstill, or the standstill has no place on a map, the point keeps the place that it has in the old file.
 - A point of a vacuum references its outing, so a person can still delete the points of that outing. Its weight goes to the outing as the influence of the vacuum. Only a point with no known outing keeps the weight itself.
@@ -250,8 +250,14 @@ The pre-engine version keeps one store for each vacuum, and its records of clean
 
 ## 7.9 History
 
-- Two successive changes of room become one span.
-- **The last room of a device,** which the old store holds in addition to the log, becomes the end of its newest span. When the log has no span in that room, the upgrade creates one with the same start and end, and it does not count as an arrival. The last place goes into `positioning_device_location`.
+- **The recorded paths of a device give its places and its spans.** The pre-engine version wrote a frame about every 10s, with the room of each device that was in the house. Each frame becomes a row of `positioning_device_location`, and the frames with the same room become one span.
+- **After 300s with no frame, a device was away or the pre-engine version did not run.** When the frames of other devices went on, the next span is an arrival. Otherwise its reason is `engine_start`, because nothing says which one it was.
+- **The log of the room changes counts only for a device with no frame.** Two successive changes become one span there. The log holds no absence, so a day at work would count as time in the hall.
+- **A place gets the height that the house has for a carried device,** because the old solver computed each place at that height. A place on no known floor is left out, and its room stays.
+- **The upgrade's list names each device of the history that the home no longer knows,** and it gives the count of those with no name. The upgrade omits their history.
+- **The last room of a device,** which the old store holds in addition to the paths, becomes the end of its newest span. When the newest span is in another room, the upgrade creates one with the same start and end, and it does not count as an arrival. An older last room changes nothing.
+- **Each period during which the house heard an address** becomes a row of `identifier_heard_span` with its scanners. An address that no other store names gets its row here, with no device.
+- **Each count of persons that somebody confirmed** becomes a row of `occupancy_person_count_check`, with the old estimate beside it.
 - **Each capture** becomes a file of its own. The transaction of the upgrade does not cover these files, so an upgrade that starts again replaces each one.
 - A record of the past can name a room that no longer exists. 7.5.1 says what the upgrade creates for it.
 - **The upgrade keeps the whole summary of a guest's stay.** The pre-engine version kept totals and counts, and not each period in a room. So `guest_stay_pre_engine_total` and `guest_stay_pre_engine_total_room` hold the first arrival, the last departure, the two counts and the time in each room. The summary of the stay adds them to the new rows, even for a stay that runs during the upgrade. When the guest was in a room that is off limits, that becomes a row of half a minute. The summary does not add its time, because the total of that room already has it. When the home no longer has that room, the upgrade creates a retired room, so the summary still has its name.

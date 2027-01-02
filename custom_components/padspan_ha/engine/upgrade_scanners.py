@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 
-from . import upgrade_calibration
+from . import upgrade_calibration, upgrade_history
 from .upgrade_device_keys import names_scanner
 from .upgrade_readers import as_dict, as_list, as_number, dict_of, seconds_ms, time_ms
 from .upgrade_run import Run
@@ -35,11 +35,12 @@ def create(run: Run) -> None:
     with_look = [key for key, look in looks if as_dict(dict_of(look), "recipe") and names_scanner(key)]
     known = [as_dict(run.stores.data("fabric"), "scanner_positions_m"), rooms, offsets, weakest, with_look]
     named = {key for places in (*known, lost, disabled, excluded) for key in places}
-    for key in sorted(named | upgrade_calibration.scanner_keys(run.stores)):
+    of_the_past = upgrade_calibration.scanner_keys(run.stores) | upgrade_history.scanner_keys(run.stores)
+    for key in sorted(named | of_the_past):
         device = devices.get(key, {})
         retired_ms = time_ms(as_dict(lost, key).get("marked_at")) or run.now_ms if key in lost else None
         if key not in named and key not in devices and _feed(key)["feed_type"] == "home_assistant":
-            # Only old calibration points name it, and Home Assistant does not have it.
+            # Only old calibration points or the history name it, and Home Assistant does not have it.
             retired_ms = run.now_ms
         since = [
             seconds_ms(excluded.get(key, {}).get("since")),
