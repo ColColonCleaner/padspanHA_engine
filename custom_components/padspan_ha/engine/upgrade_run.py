@@ -18,6 +18,7 @@ from .upgrade_files import StoreFiles
 from .upgrade_notes import Notes
 
 UPGRADE = Author("upgrade")
+ENTITY_ID = re.compile(r"(?=.{1,255}$)[a-z0-9_]+\.[a-z0-9_]+")
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,7 +27,8 @@ class Facts:
     `level`, each area with its `area_id`, `name` and `floor_id`, the device class of each entity that has one, and the
     device of each scanner that has one, with its `source`, `device_id` and `area_id`. `persons` has each
     person's name by the id of the person's entity. `notify_entities` has the id of each notify entity. The target
-    that the pre-engine version picks for a notification with no target is `automatic_notify_target`."""
+    that the pre-engine version picks for a notification with no target is `automatic_notify_target`.
+    `wled_addresses` has the hardware address of each WLED controller by its device in Home Assistant."""
 
     floors: tuple[Mapping[str, Any], ...] = ()
     areas: tuple[Mapping[str, Any], ...] = ()
@@ -35,6 +37,8 @@ class Facts:
     persons: Mapping[str, str] = field(default_factory=dict)
     notify_entities: frozenset[str] = frozenset()
     automatic_notify_target: str = ""
+    wled_addresses: Mapping[str, str] = field(default_factory=dict)
+    time_zone: str = "UTC"
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,6 +145,8 @@ class Run:
     devices: dict[DeviceKey, int] = field(default_factory=dict)
     persons: dict[str, int] = field(default_factory=dict)
     recipients: dict[str, int] = field(default_factory=dict)
+    # The `id` of each light group by its old key.
+    light_groups: dict[str, int] = field(default_factory=dict)
 
     def device(self, old_key: object) -> int | None:
         """The `id` of a device by any of its old keys. None: no device has the key."""
@@ -163,7 +169,7 @@ class Run:
     def entity(self, entity_id: str) -> int | None:
         """The `id` of an entity's row, which the first call for the entity creates. None: the text is no entity id."""
         if entity_id not in self.entities:
-            if len(entity_id) > 255 or not re.fullmatch(r"[a-z0-9_]+\.[a-z0-9_]+", entity_id):
+            if not ENTITY_ID.fullmatch(entity_id):
                 return None
             self.entities[entity_id] = self.add("entity", home_assistant_entity_id=entity_id)
         return self.entities[entity_id]

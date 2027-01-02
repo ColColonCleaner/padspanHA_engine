@@ -23,6 +23,8 @@ from . import (
     upgrade_floorplan_files,
     upgrade_floorplans,
     upgrade_house,
+    upgrade_light_groups,
+    upgrade_lights,
     upgrade_rules,
     upgrade_scanners,
 )
@@ -50,6 +52,8 @@ PARTS: tuple[Callable[[Run], None], ...] = (
     upgrade_devices.create,
     upgrade_entities.create,
     upgrade_rules.create,
+    upgrade_lights.create,
+    upgrade_light_groups.create,
     upgrade_rules.add_automatic_recipient,
 )
 
