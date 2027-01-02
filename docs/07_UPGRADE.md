@@ -206,9 +206,9 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - **The style of the house** comes from the choices for the flat map, the Overview and the 3D house, which the old version kept separately. Where two of them differ, the choice for the flat map counts, and the upgrade's list names the other one.
 - **The view of the house** comes from the floor, the gap and the shift that a person saved for the Overview. It fits the house into the picture.
 - **A home in which nobody changed one of these choices** gets no view or no style for the house, and the viewer uses the client's own.
-- **The gap in the old picture** went from one floor to the next one, so it contained the height of a floor. The upgrade subtracts the mean height of the house's floors, and a smaller gap becomes 0.
+- **The gap in the old picture** went from one floor to the next one, so it contained the height of a floor. The upgrade subtracts the floors' mean height, and a smaller gap becomes 0.
 - **The Overview could show two floors together.** No view here does that, so such a choice becomes a view of all floors, and the upgrade's list names it.
-- **Each old switch for a layer** turns on the layer that replaces it. The layers that the old screens always drew are on in each style: `room_outlines`, `room_names`, `doors`, `windows`, `railings`, `stairs`, `people`, `lights`, `strips`, `fans`, `locks`, `motion_sensors` and `readings`. The style of the house also shows `devices`, and it shows `floorplans` when the Overview did not use the flat map.
+- **Each old switch for a layer** turns on the layer that replaces it. The layers that the old screens always drew are on in each style: `room_outlines`, `room_names`, `doors`, `windows`, `railings`, `stairs`, `people`, `lights`, `strips`, `fans`, `locks`, `motion_sensors` and `readings`. The house's own style also shows `devices`, and it shows `floorplans` when the Overview did not use the flat map.
 - **The choice to hide each light that nobody changed** turns off the layer `unplaced_lights`, because most of these lights had no place.
 - **The director** follows the entities first, then the persons and the devices, in their old order. A person or a device with no list of rooms moves the camera at every room change. A device that the director follows gets its row in `device`, also when nothing else uses it.
 - **Each card and each tip that a person answered or saw** becomes one row of `client_notice`, so it does not come back. The tips about accuracy and the offer to let an AI read a floorplan are in the same table.
@@ -217,9 +217,17 @@ A test checks the rule for each store: each record of the file is a row, or it i
 ## 7.8 Calibration
 
 - Each point gets one sender. A point of a deleted device gets a sender with no device, one for each key, because the engine computes the signal strength at 1m of a sender from its points. Two more senders are for the points that name no device: one for the points of vacuums, and one for all others.
+- **The label of a point says what made it,** or its mark does, such as `[auto]` for a stationary beacon. Every other point is a spot.
+- **A point gets no room that a person stated.** The pre-engine version computed the room of each point from the outlines. Only where the floor of a point is not known does the row keep that room.
+- **A point with no height of its own** gets the height that the house has for a carried device, with the mark `z_is_provisional`.
+- **A weight above 1** becomes 1, because a point counts at most once. A vacuum's visits to one spot shared one weight, and each of their points gets the whole weight back. The fit divides it.
+- **The signal strengths** are the median, the mean and the spread of the samples in the old file. Where it has no samples, its median is also the mean.
+- **The upgrade omits and lists** a point with no place in meters on a floorplan that has no place, and a point with no signal strength.
+- **A scanner that only an old point names** gets a retired row when Home Assistant does not have it. A node of ESPresense or Tasmota stays in the house, because Home Assistant cannot say whether it is gone.
+- **The time at which a person deleted a scanner's calibration** becomes `scanner.calibration_start_ms`.
 - **A point that the pre-engine version created by itself from a stationary beacon gets the creation method `stationary_beacon`.** Nothing can prove today that the beacon was at its place then. So a person can find these points and delete them together.
-- **Each walk through a room becomes a row of `calibration_walk`,** with the points of that room's walk. Each number of a walk with the phone's camera becomes a row too. So a person can now delete such a walk at any time.
-- **The type of the radio model in use** stays. The upgrade omits the numbers of the model, because the engine computes them from the points.
+- **Each walk through a room becomes a row of `calibration_walk`,** with the points of that room's walk. Each walk with the phone's camera becomes a row too. After an import of exported points, only the label of a point says which walk gave it. So a person can now delete such a walk at any time.
+- **The type of the radio model in use** stays. The upgrade omits the numbers of the model, because the engine computes them from the points. The row has a hash that no input has, so the engine runs the test at its first start. Its `locations_changed_since_ms` is the time of the upgrade, because the new solver gives other answers.
 - The upgrade omits the last result of the calibration test. The engine runs the test again on the first day. It also omits the score of the last walk through a room, because the old store has it only as a percentage, with no count of spots.
 - **A point of a vacuum references its standstill,** and takes its place from there. Where the store names no standstill, or the standstill has no place on a map, the point keeps the place that it has in the old file.
 - A point of a vacuum references its outing, so a person can still delete the points of that outing. Its weight goes to the outing as the influence of the vacuum. Only a point with no known outing keeps the weight itself.

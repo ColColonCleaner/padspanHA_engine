@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import (
+    upgrade_calibration,
     upgrade_client,
     upgrade_configuration,
     upgrade_devices,
@@ -59,6 +60,7 @@ PARTS: tuple[Callable[[Run], None], ...] = (
     upgrade_objects.create,
     upgrade_viewer.create,
     upgrade_client.create,
+    upgrade_calibration.create,
     upgrade_rules.create,
     upgrade_lights.create,
     upgrade_light_groups.create,
