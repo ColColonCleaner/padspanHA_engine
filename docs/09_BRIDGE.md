@@ -183,7 +183,7 @@ A phone's key, the license key, the sign-in data of a vacuum, and the token of a
 
 ### 9.5.6 Vacuums
 
-The bridge has one driver for each manufacturer. All drivers have the same interface, which follows Valetudo, the open software for robot vacuums. A driver translates the manufacturer's data into Valetudo's words:
+The bridge has one driver for each manufacturer. All drivers have the same interface, which follows Valetudo, the open software for robot vacuums. A driver translates the manufacturer's data into Valetudo's terms:
 
 - the status, with one of the values `error`, `docked`, `idle`, `returning`, `cleaning`, `paused`, `manual_control` and `moving`, and a flag such as `segment`, `zone`, `target` or `mapping`
 - the map in cm, with its origin at the top left corner and y down, with its layers, its segments and the things on it

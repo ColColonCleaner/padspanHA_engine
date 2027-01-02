@@ -355,7 +355,7 @@ When a home has no floorplan, a person can ask for a starter house. It has one b
 
 ### 3.9.5 The map of a vacuum
 
-The engine has one model for all vacuums, with the words and the units of Valetudo, the open software for robot vacuums. For each manufacturer, a driver in the bridge translates the manufacturer's data into this model ([9.5.6 Vacuums](./09_BRIDGE.md#9.5.6%20Vacuums)). A map is in cm, with its origin at the top left corner and y down. It has layers of the types `floor`, `wall` and `segment`, and points, lines and areas such as the dock or a carpet.
+The engine has one model for all vacuums, with the terms and the units of Valetudo, the open software for robot vacuums. For each manufacturer, a driver in the bridge translates the manufacturer's data into this model ([9.5.6 Vacuums](./09_BRIDGE.md#9.5.6%20Vacuums)). A map is in cm, with its origin at the top left corner and y down. It has layers of the types `floor`, `wall` and `segment`, and points, lines and areas such as the dock or a carpet.
 
 - **A line-up gives a map its placement on a floor.** The map then moves with that floor. The placement has four numbers: the x, the y and the z of the map's origin, and the rotation. The vacuum's laser measures real lengths, so a map needs no scale.
 - **What the vacuum recorded stays on its map.** This is its path, its standstills with their calibration points, its Wi-Fi signal strengths and the score spots. The engine computes their places on the floor from the placement. So a new line-up updates only one row, and it also corrects the earlier outings and the calibration.

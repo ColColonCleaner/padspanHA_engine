@@ -6,7 +6,7 @@ A heading number such as 1.3.2 is unique in the whole set, because its first par
 
 | Document | What it describes |
 |---|---|
-| `01_ARCHITECTURE.md` | The parts, their owners, the words and the ground rules |
+| `01_ARCHITECTURE.md` | The parts, what each one stores, the terms and the ground rules |
 | `02_CONTRACT.md` | The frames, the messages, the streams and the commands between the parts |
 | `03_ENGINE.md` | The process that computes and keeps the data |
 | `04_DATABASE.md` | The one SQLite database |
@@ -33,7 +33,7 @@ PadSpan HA is a custom integration for Home Assistant. It shows a home on its fl
 
 ### 1.1.2 What the rebuild does not promise
 
-The rebuild leaves out a feature that the pre-engine version claims but that does not work. The owner of this repository can decide to build such a feature. The commands between the screens and the integration are internal. They change with the product, and no automation should call them. The entities, the events and the actions are the stable surface ([9.3 What Home Assistant sees](./09_BRIDGE.md#9.3%20What%20Home%20Assistant%20sees)).
+The rebuild leaves out a feature that the pre-engine version claims but that does not work. Such a feature can still be built later. The commands between the screens and the integration are internal. They change with the product, and no automation should call them. The entities, the events and the actions are the stable surface ([9.3 What Home Assistant sees](./09_BRIDGE.md#9.3%20What%20Home%20Assistant%20sees)).
 
 ## 1.2 The three parts
 
@@ -90,11 +90,11 @@ These data never reach the engine:
 
 The engine gets the answer that it needs, such as the list of features that the license unlocks. It never gets the secret behind that answer.
 
-## 1.4 The words
+## 1.4 The terms
 
-Each thing has one name. The screens, the log lines, the commands, the database and the code all use that name.
+One term names one thing. The screens, the log lines, the commands, the database and the code all use that term.
 
-| Word | What it names |
+| Term | What it names |
 |---|---|
 | **scanner** | A thing that hears Bluetooth for the home: a proxy, an adapter, or a node that reports over MQTT |
 | **device** | One physical thing that sends Bluetooth, or that Home Assistant tracks |
@@ -118,7 +118,7 @@ Each thing has one name. The screens, the log lines, the commands, the database 
 | **topic** | One kind of live data that a screen can subscribe to |
 | **stream** | One topic for one class of clients and one role |
 
-The comment at the top of the database script lists the words that the schema uses ([4.2 Schema words](./04_DATABASE.md#4.2%20Schema%20words)).
+The comment at the top of the database script lists the terms that the schema uses ([4.2 Schema terms](./04_DATABASE.md#4.2%20Schema%20terms)).
 
 ## 1.5 The layout of the repository
 

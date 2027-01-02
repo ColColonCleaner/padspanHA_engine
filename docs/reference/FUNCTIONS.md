@@ -1164,7 +1164,7 @@ An administrator is a person whose Home Assistant account has administrator righ
 - **Remembers:**
   - the reminder switch. A person sets it. One for the house. It is off by default.
   - when a person last ran the check.
-- **Limits:** The rebuild does not build the reminder switch, by the owner's decision. **Check Now** stays.
+- **Limits:** The rebuild does not build the reminder switch. **Check Now** stays.
 
 ### FN301 Use scanners as beacons at a known place
 

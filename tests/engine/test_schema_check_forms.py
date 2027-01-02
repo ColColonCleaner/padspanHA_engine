@@ -72,7 +72,7 @@ WHO = (
             id="a number with a reason for no foreign key",
         ),
         pytest.param(
-            _with("-- The manufacturer. NULL: not known.\n    make TEXT,"), id="the make of a device is not an old word"
+            _with("-- The manufacturer. NULL: not known.\n    make TEXT,"), id="the make of a device is not an old term"
         ),
         pytest.param(
             _with("-- The part.\n    part_number INTEGER NOT NULL CHECK (part_number BETWEEN 1 AND 9),"),
@@ -155,8 +155,8 @@ def test_a_script_that_keeps_each_form_has_no_finding(script) -> None:
             _with("-- The place in the list.\n    list_position INTEGER NOT NULL,"),
             "a position that does not count from 0: tag.list_position",
         ),
-        (_with("-- The hash.\n    photo_digest TEXT NOT NULL,"), "a word that the names do not use: photo_digest"),
-        (_with("-- The theme.\n    saved_look TEXT NOT NULL,"), "a word that the names do not use: saved_look"),
+        (_with("-- The hash.\n    photo_digest TEXT NOT NULL,"), "a term that the names do not use: photo_digest"),
+        (_with("-- The theme.\n    saved_look TEXT NOT NULL,"), "a term that the names do not use: saved_look"),
         (
             _with("-- The type in capitals.\n    capitals TEXT GENERATED ALWAYS AS (upper(tag_type)) VIRTUAL,"),
             "a computed column that no key, index or check needs: tag.capitals",
@@ -181,13 +181,13 @@ def test_a_script_that_keeps_each_form_has_no_finding(script) -> None:
         (SOUND.replace("says when.", "says when." + " x" * 60), "a long comment line: line 1"),
         (
             _with("-- When the engine made the row.\n    created_ms INTEGER NOT NULL,"),
-            "an old word in a comment: line 7: made",
+            "an old term in a comment: line 7: made",
         ),
         (
             SOUND.replace("says when.", "says when. A person can remove a tag."),
-            "an old word in a comment: line 1: remove",
+            "an old term in a comment: line 1: remove",
         ),
-        (_with("-- When the engine created the row.\n    made_ms INTEGER NOT NULL,"), "an old word in a name: made_ms"),
+        (_with("-- When the engine created the row.\n    made_ms INTEGER NOT NULL,"), "an old term in a name: made_ms"),
         (WHO.replace("    updated_ms INTEGER NOT NULL,\n", ""), "no who and when: tag"),
         (
             WHO.replace("They are `heard`.", "They are `heard` and `tag`."),

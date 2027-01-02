@@ -54,13 +54,13 @@ A record holds the time at which a device was last heard. The client computes th
 
 Several screens need the same parts, so the client has one component for each part: the table that sorts by its headers, the age, the question, the card, the tabs, the viewer and the form fields. No code calls the browser's `alert`, `confirm` or `prompt`.
 
-### 10.3.2 The words
+### 10.3.2 The texts
 
-Every screen uses the words of [1.4 The words](./01_ARCHITECTURE.md#1.4%20The%20words). So a scanner is called a scanner on every screen, and never a radio.
+Every screen uses the terms of [1.4 The terms](./01_ARCHITECTURE.md#1.4%20The%20terms). So a scanner is called a scanner on every screen, and never a radio.
 
 Each text has a stable key, and each language has a catalog, English too. When the English text itself is the key, a corrected spelling error breaks every translation of that text. The bridge uses the same catalogs for its messages.
 
-- **Each text that PadSpan writes has an id.** This includes a tip, a notice, an act in the configuration changes, a refusal and a line in a report. The engine, the bridge and the database hold only the id and the values that the text contains. They never hold the words.
+- **Each text that PadSpan writes has an id.** This includes a tip, a notice, an act in the configuration changes, a refusal and a line in a report. The engine, the bridge and the database hold only the id and the values that the text contains. They never hold the sentences.
 - **The id is the first part of the key.** The tip `guest_tags` has the keys `tip.guest_tags.title` and `tip.guest_tags.text`.
 - **A test compares the catalogs with the ids.** The test fails when an id has no text in the English catalog, and when nothing uses the id of a text.
 

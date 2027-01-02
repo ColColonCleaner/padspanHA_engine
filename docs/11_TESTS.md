@@ -93,12 +93,12 @@ The solver is new, and the design does not prescribe its method. It must place a
 - **How it counts:** each solve with a known place counts once. A solve with no answer counts as a wrong room. The test's output gives the numbers for each walk, so a good walk cannot hide a bad one.
 - **A configuration value that belongs to only one version** keeps the value of that version, such as the time between two solves. A person sees the result of the whole version, and not of one rule.
 
-The same comparison runs on the owner's machine with the recordings of a real home.
+The same comparison runs on a private machine with the recordings of a real home.
 
 ## 11.5 Data
 
 - **No data of a real home is in the repository:** no name, no address, no room, no capture. A made-up address has a prefix that no manufacturer has. A git hook scans each commit.
-- **A private copy of a real home stays on the owner's machine.** An environment variable names its folder, and the test is skipped when the variable is absent. It prints the kind of a difference and its count, and never a value.
+- **A private copy of a real home stays on a private machine.** An environment variable names its folder, and the test is skipped when the variable is absent. It prints the kind of a difference and its count, and never a value.
 - When a test fails on private data, a developer writes an invented file with the same shape. That file stays in the repository as a test.
 
 ## 11.6 The load

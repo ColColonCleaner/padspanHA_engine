@@ -42,7 +42,7 @@
 --       _position  the number of a thing in an order, from 0
 --       _sha256    a hash, which says whether a file or an input changed
 --     A `mark` is a fact that is 0 or 1. A thing that one person took out of a list or a picture has the mark `hidden`.
---     Each word names one thing, and the spelling is American. When Home Assistant's documentation names a thing, the schema
+--     One term names one thing, and the spelling is American. When Home Assistant's documentation names a thing, the schema
 --     uses that name for the same thing, such as:
 --       scanner      a radio that receives Bluetooth signals: an adapter, a proxy, or a node of ESPresense or Tasmota
 --       vacuum       a robot that cleans the floors
@@ -50,7 +50,7 @@
 --       signal strength   how strongly a scanner hears a signal. The name of such a column contains `rssi`
 --       manufacturer   the company that makes a thing: a device, a model of furniture or a vacuum
 --       announcement   a message that a media player speaks to a person
---     Four words look like Home Assistant's words and name other things:
+--     Four terms look like Home Assistant's terms, but have a different definition in PadSpan:
 --       room         a part of the house with an outline, a bottom and a top. It can represent a Home Assistant area,
 --                    which has no outline
 --       device       a thing that sends Bluetooth signals or that Home Assistant tracks. Home Assistant's own device is an
@@ -58,7 +58,7 @@
 --       entity id    `entity_id` is the `id` of a row of `entity`. Home Assistant's own entity id is a text such as
 --                    `light.desk`, and only `entity.home_assistant_entity_id` holds it
 --       tag          a device that moves with a person, a guest or a vacuum. Home Assistant's `tag` is an NFC tag
---     The other words:
+--     The other terms:
 --       floorplan    an image of one floor, or a blank area of it
 --       place        where a thing is on its floor, in three dimensions: its x, its y and its z
 --       viewer       the one picture of the house on a screen. One renderer draws one scene, and a person moves its camera:
@@ -101,7 +101,7 @@
 --       view         from where the viewer shows the house: the place of its camera, and the floors (`viewer_view`)
 --       preset       things that a person saved under one name: rooms for a vacuum to clean (`vacuum_preset`).
 --                    Valetudo also uses `preset` for a choice such as the fan speed, and this schema never does. The
---                    `preset_mode` of a fan is Home Assistant's own word
+--                    `preset_mode` of a fan is Home Assistant's own term
 --       style        what the viewer draws and how: the theme, the light, and which things it shows (`viewer_style`). A
 --                    column such as `stairs_style` names the style of that one thing
 --       automation   an action that an event starts. A `presence_automation` is PadSpan's own, and it is not in Home
@@ -124,7 +124,7 @@
 --                    `positioning_device_location`, `positioning_room_span` and `identifier_heard_span`
 --       job          what an entity does for the house (`entity_house_job`), or at a door or a window
 --                    (`floor_component_entity`)
---       power        an electrical power in watts, or the transmit power of a sender in dBm. For a light, the words are
+--       power        an electrical power in watts, or the transmit power of a sender in dBm. For a light, the terms are
 --                    `turned on` and `turned off`
 --       location     what the solver gave for a device at one time: its floor, its room and its place
 --       beacon       a device at a place that a person gave it. `Beacon program` is the name of a feature: it measures a
@@ -3238,7 +3238,7 @@ CREATE TABLE vacuum (
     -- ---- what a person chose for the vacuum
     -- 1: the screens show the vacuum's live place in the house.
     shows_live_place                 INTEGER NOT NULL DEFAULT 1 CHECK (shows_live_place IN (0, 1)),
-    -- The mode in which a clean begins when PadSpan starts it, in Valetudo's words. NULL: the one that the vacuum used last.
+    -- The mode in which a clean begins when PadSpan starts it, in Valetudo's terms. NULL: the one that the vacuum used last.
     -- The mode of the vacuum itself, which a card shows and changes, is only in the vacuum.
     new_clean_operation_mode         TEXT CONSTRAINT vacuum_new_clean_operation_mode_words CHECK (new_clean_operation_mode IN ('vacuum', 'mop', 'vacuum_and_mop')),
     -- 1: when the vacuum has an error, the bridge sends it home during every clean. 0: only during a clean that PadSpan
@@ -3361,7 +3361,7 @@ CREATE TABLE vacuum_map (
     id                     INTEGER PRIMARY KEY AUTOINCREMENT,
     -- The vacuum.
     vacuum_id              INTEGER NOT NULL REFERENCES vacuum (id) ON DELETE RESTRICT,
-    -- The manufacturer's id of the map, as text. Valetudo's word for it is `vendorMapId`. NULL: the vacuum gives none, or it
+    -- The manufacturer's id of the map, as text. Valetudo's term for it is `vendorMapId`. NULL: the vacuum gives none, or it
     -- did not save the map yet.
     manufacturer_map_id    TEXT CONSTRAINT vacuum_map_manufacturer_map_id_limit CHECK (length(manufacturer_map_id) >= 1),
     -- 1: the vacuum saved the map. 0: it draws the map again during its next outing, so nobody lines it up.
@@ -3580,13 +3580,13 @@ CREATE TABLE vacuum_outing (
     vacuum_preset_id             INTEGER REFERENCES vacuum_preset (id) ON DELETE SET NULL,
     -- ---- what the outing was for
     -- The type. 'full': a clean of each place that the vacuum reaches, which Valetudo calls `none`. The others are
-    -- Valetudo's words. 'segment', 'zone' and 'spot': a clean of segments, of rectangles, or of a small area around one
+    -- Valetudo's terms. 'segment', 'zone' and 'spot': a clean of segments, of rectangles, or of a small area around one
     -- place. 'target': a room location run, which goes to one target after another. 'mapping': the vacuum drew a new map.
     -- NULL: not known.
     outing_type                  TEXT CONSTRAINT vacuum_outing_outing_type_words CHECK (outing_type IN ('full', 'segment', 'zone', 'spot', 'target', 'mapping')),
     -- 1: the vacuum's own app or timer started the outing. 0: a command from PadSpan started it.
     started_outside              INTEGER NOT NULL CHECK (started_outside IN (0, 1)),
-    -- What the vacuum did during a clean, in Valetudo's words. NULL: not known, or the outing was not a clean.
+    -- What the vacuum did during a clean, in Valetudo's terms. NULL: not known, or the outing was not a clean.
     operation_mode               TEXT CONSTRAINT vacuum_outing_operation_mode_words CHECK (operation_mode IN ('vacuum', 'mop', 'vacuum_and_mop', 'vacuum_then_mop')),
     -- ---- the span
     -- The time of the start.
@@ -3804,11 +3804,11 @@ CREATE TABLE vacuum_standstill (
     early_end_reason           TEXT CONSTRAINT vacuum_standstill_early_end_reason_words CHECK (early_end_reason IN ('pause_skipped', 'clean_skipped', 'program_disabled', 'taken_over', 'landed_on_return', 'late_pause', 'low_battery',
                                                                                                                      'error', 'not_licensed', 'moved', 'not_paused', 'engine_restart', 'engine_stop', 'line_up_undone',
                                                                                                                      'not_resumed')),
-    -- The vacuum's status at the start, by Valetudo's word. A standstill with an error at its start or its end counts for no
+    -- The vacuum's status at the start, by Valetudo's term. A standstill with an error at its start or its end counts for no
     -- score. NULL: not known.
     vacuum_status_at_start     TEXT CONSTRAINT vacuum_standstill_vacuum_status_at_start_words CHECK (vacuum_status_at_start IN ('error', 'docked', 'idle', 'returning', 'cleaning',
                                                                                                                                    'paused', 'manual_control', 'moving')),
-    -- The vacuum's status at the end, by Valetudo's word. A standstill on the dock counts only when the vacuum is still
+    -- The vacuum's status at the end, by Valetudo's term. A standstill on the dock counts only when the vacuum is still
     -- docked at its end. NULL: not known.
     vacuum_status_at_end       TEXT CONSTRAINT vacuum_standstill_vacuum_status_at_end_words CHECK (vacuum_status_at_end IN ('error', 'docked', 'idle', 'returning', 'cleaning',
                                                                                                                                'paused', 'manual_control', 'moving')),
@@ -3886,7 +3886,7 @@ CREATE TABLE vacuum_wifi_signal_strength (
     -- The y of the place on the map.
     map_y_m              REAL,
     -- ---- what the vacuum said
-    -- Whether the vacuum had a connection, in Valetudo's words. A place with no connection is a gap in the picture of the
+    -- Whether the vacuum had a connection, in Valetudo's terms. A place with no connection is a gap in the picture of the
     -- coverage. NULL: the vacuum did not say so.
     connection_state     TEXT CONSTRAINT vacuum_wifi_signal_strength_connection_state_words CHECK (connection_state IN ('connected', 'not_connected')),
     -- The signal strength at which the vacuum heard the access point. For a standstill, the median of several. NULL: it gave
@@ -5008,7 +5008,7 @@ CREATE TABLE scene_light (
     -- The effect, by the light's own word. NULL: none.
     effect                   TEXT CONSTRAINT scene_light_effect_limit CHECK (length(effect) >= 1),
     -- ---- the color, in the one form that the light's color mode names
-    -- What sets the color, by Home Assistant's word. NULL: the light is off, or it gave no mode.
+    -- What sets the color, by Home Assistant's term. NULL: the light is off, or it gave no mode.
     color_mode               TEXT CONSTRAINT scene_light_color_mode_words CHECK (color_mode IN ('onoff', 'brightness', 'color_temp', 'hs', 'xy', 'rgb', 'rgbw', 'rgbww', 'white')),
     -- The color temperature. NULL: the mode is not 'color_temp'.
     color_temperature_kelvin INTEGER CONSTRAINT scene_light_color_temperature_kelvin_limit CHECK (color_temperature_kelvin BETWEEN 1000 AND 12000),

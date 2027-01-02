@@ -9,7 +9,7 @@ This file says how PadSpan HA becomes an engine in its own process, a thin integ
 | The design documents | Written. They describe the target, and they list each open decision |
 | The contract: the frame, the envelope, the streams, the commands | Built, with tests |
 | The process of the engine: start, heartbeat, stop, lock, streams | Built, with tests |
-| The script of the database | Built, with tests. The owner accepted it at version 59 |
+| The script of the database | Built, with tests. It is at version 59 |
 | The code around the database: the writer, the readers, the batch, the changes with their undo, the migrations, the snapshots and the restore | Built, with tests |
 | The upgrade from the pre-engine version, for each of its stores | Built, with tests on made-up files. No file of a real home has gone through it yet |
 | Everything else | Not built |
@@ -18,14 +18,13 @@ This file says how PadSpan HA becomes an engine in its own process, a thin integ
 
 **Nobody can install this repository.** A notice in [README.md](./README.md) says so until phase 6.
 
-## 2. Words
+## 2. Terms
 
 - **The pre-engine version** is PadSpan HA as this repository held it at the commit `9c6fc55a6`. It is release v0.38.364 of `gbroeckling/padspanHA` with a cleanup of its names and its shared parts. Each phase compares its result with that version.
 - **Upstream** is the project `gbroeckling/padspanHA`, and **the developer** is its author.
-- **The owner** is the person who owns this repository and decides each open point.
 - **The list of the functions** is [docs/reference/FUNCTIONS.md](./docs/reference/FUNCTIONS.md). It names the 380 functions of the pre-engine version. Each one has an ID such as `FN229`, what a person can do or see, each fact that it remembers, its limits, all other systems that it uses, and each name that an automation can hold. It comes from the documentation of the pre-engine version, and each function was checked once against its code. An older list in the history of this repository, with 735 rows, only served as a check for gaps.
-- [1.4 The words](./docs/01_ARCHITECTURE.md#1.4%20The%20words) holds the words of the product.
-- **Home Assistant's own word comes first.** Where Home Assistant has a word for a thing, the code, the database and the screens use it, such as `group`, `scene`, `notification` or `automation` ([the glossary of Home Assistant](https://www.home-assistant.io/docs/glossary/)). The spelling is American, as in [the style guide of its documentation](https://developers.home-assistant.io/docs/documenting/general-style-guide). [4.2 Schema words](./docs/04_DATABASE.md#4.2%20Schema%20words) lists the exceptions with their reasons. A public name of the pre-engine version stays, such as the attribute `padspan_power_team`, because an automation can hold it.
+- [1.4 The terms](./docs/01_ARCHITECTURE.md#1.4%20The%20terms) holds the product's own terms.
+- **Home Assistant's own term comes first.** Where Home Assistant has a term for a thing, the code, the database and the screens use it, such as `group`, `scene`, `notification` or `automation` ([the glossary of Home Assistant](https://www.home-assistant.io/docs/glossary/)). The spelling is American, as in [the style guide of its documentation](https://developers.home-assistant.io/docs/documenting/general-style-guide). [4.2 Schema terms](./docs/04_DATABASE.md#4.2%20Schema%20terms) lists the exceptions with their reasons. A public name of the pre-engine version stays, such as the attribute `padspan_power_team`, because an automation can hold it.
 
 ## 3. Goals
 
@@ -56,7 +55,7 @@ Before somebody writes a feature, they read two things: its functions on the lis
 - **Each function on the list is built.** Where a part of one is not built, its **Limits** say so.
 - **A feature that is claimed and does not work is not built,** apart from the ones in the table below.
 - **7 features could not be proven without a real device or a live home.** They are built as the list describes them, with no promise: the wake lock of a wall screen, the night dimming on a Fully Kiosk tablet, three makes of vacuums, the identification by a tap on an NFC tag, the link of a phone by an NFC scan, the blueprints, and the import from ESPresense Companion.
-- **A function leaves the list only by the owner's decision.**
+- **A function leaves the list only by a decision that this plan records with its reason.**
 
 | Feature that does not work in the pre-engine version | Decision |
 |---|---|
@@ -145,7 +144,7 @@ One custom element, with its logic in plain TypeScript and its drawing in Svelte
 - **A test runs the product's code.** None reads source text ([11.1 What a test is](./docs/11_TESTS.md#11.1%20What%20a%20test%20is)). No test of the pre-engine version carries over in its form. Its case does, as a new test.
 - **No test calls the developer's servers.** Each such call goes to a fake.
 - **No data of a real home enters the repository.** This holds for a name, an address, a room and a capture.
-- **One name for one thing, and one verb for one operation,** in the code, in the documents, on the screen and in the log. A row is created, read, updated or deleted. The head of the database script lists the nouns and the verbs, and a check refuses the words that the list replaces.
+- **One term for one thing, and one verb for one operation,** in the code, in the documents, on the screen and in the log. A row is created, read, updated or deleted. The head of the database script lists the nouns and the verbs, and a check refuses the terms that the list replaces.
 - **Each table, each column and each part has a reason that holds today.** That the pre-engine version had it is not a reason. A value that other rows give is a query, and not a column.
 - **When a fault appears in one place, all similar places are searched for it.**
 - **The engine rounds nothing that it stores or computes,** unless the rounding is a part of the method. A screen rounds for its reader.
@@ -174,7 +173,7 @@ The criteria of two lists were compared with this repository: the [OpenSSF Best 
 
 ## 7. The phases
 
-A phase starts when the gate of the phase before it passes. The work continues by itself where it needs nothing from the owner. A point that waits for the owner stays open in the record of the gate, and the other work does not wait for it.
+A phase starts when the gate of the phase before it passes. Work that needs no open decision goes on. A point that waits for a decision stays open in the record of the gate, and the other work does not wait for it.
 
 ### 7.1 Phase 0, the preparation: done
 
@@ -184,7 +183,7 @@ The cleanup of the pre-engine version, the list of its functions, the decisions 
 
 1. The contract's fixed part. Done.
 2. The process of the engine. Done.
-3. The script of the database, and the owner's word on it. Done, at version 59.
+3. The script of the database. Done, at version 59.
 4. The code around the database: the one writer, the pragmas of a connection, the batches, the configuration changes with their undo, the migrations, the care of the file ([5.3 The connections](./docs/05_SQLITE_RULES.md#5.3%20The%20connections), [5.6 Migrations](./docs/05_SQLITE_RULES.md#5.6%20Migrations)). Done.
 5. The snapshots, the check at the start and the restore. Done.
 6. The upgrade from the pre-engine version, for each of its stores, with made-up files ([7. The upgrade](./docs/07_UPGRADE.md)).
@@ -242,17 +241,17 @@ The three parts run together for the first time, on machines that can be thrown 
 
 - The workflow tests pass on three versions of Home Assistant.
 - Each control on the screen has a test that sees its effect at both ends.
-- Each view looks like its pre-engine view, apart from a signed list of differences.
+- Each view looks like its pre-engine view, apart from a list of differences, each with its reason.
 - An upgrade from each made-up home and from a private copy of a real one keeps each entity, each choice and each automation.
 - The whole product runs for 24 hours with a large made-up home, and the engine does not restart because of a fault.
-- The targets of [11.6 The load](./docs/11_TESTS.md#11.6%20The%20load) hold, or the owner changed one with a measurement beside it.
+- The targets of [11.6 The load](./docs/11_TESTS.md#11.6%20The%20load) hold, or this plan names a new target with the measurement behind it.
 - No function on the list is open.
 
 ### 7.7 Phase 6, on real homes
 
-The owner installs it, first on a test instance and then in a house. For 14 days the engine does not restart because of a fault, the entities keep their unique ids, and on a recording of one day with known places, the rooms are right at least as often as in the pre-engine version. The way back is the backup of Home Assistant from before the install ([7.11 The way back](./docs/07_UPGRADE.md#7.11%20The%20way%20back)).
+It is installed first on a test instance and then in a house. For 14 days the engine does not restart because of a fault, the entities keep their unique ids, and on a recording of one day with known places, the rooms are right at least as often as in the pre-engine version. The way back is the backup of Home Assistant from before the install ([7.11 The way back](./docs/07_UPGRADE.md#7.11%20The%20way%20back)).
 
-Whether and how the result goes to the developer is the owner's decision after this phase.
+After this phase, it is decided whether and how the result goes to the developer.
 
 ### 7.8 Why this order
 
@@ -260,7 +259,7 @@ With one feature at a time, the bridge and the client would have to work from th
 
 ## 8. Open decisions
 
-The owner decides each of these. Phase 2 waits for the first one.
+Phase 2 waits for the first of these.
 
 1. The form of the live state, with the points in [6.9 Open decisions](./docs/06_LIVE_STATE.md#6.9%20Open%20decisions).
 2. The method behind the radius of a place's confidence. The percentage stays the default, and a person can switch to the radius.

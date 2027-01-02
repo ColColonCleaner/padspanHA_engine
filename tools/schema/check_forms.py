@@ -29,7 +29,7 @@ forms are:
     `id` as the first column, and `retired_ms` right before the four columns of who and when
     American spelling in each name, each word of a list and each comment
     one verb for one operation on a row, from the list in the script's head. Neither a comment nor a name has one of the
-    words that the list replaces
+    terms that the list replaces
     the four columns of who and when in each table, except in the tables that the script's head names. The head holds the
     comment of the four
 """
@@ -44,11 +44,11 @@ from pathlib import Path
 SCHEMA = Path(__file__).resolve().parents[2] / "custom_components" / "padspan_ha" / "engine" / "storage" / "schema.sql"
 CAPTURE = SCHEMA.with_name("capture.sql")
 COMMENT_WIDTH = 125
-# The words that the verbs in the script's head replace: create, delete, reference and drop.
+# The terms that the verbs in the script's head replace: create, delete, reference and drop.
 OLD_WORDS = (
     "made|gone|links?|linked|removes|removed|(?<!to )remove"  # "to remove" is in the list, where it explains two verbs
 )
-# A shortened word, two other words for a hash, another word for a style, and words for which Home Assistant has a name.
+# A shortened word, two other terms for a hash, another term for a style, and terms for which Home Assistant has its own.
 SHORT_WORDS = "config|digest|hash|look|receiver|robovac|maker|storey"
 BRITISH = re.compile(
     r"(?<![a-z])(?:[a-z]*(?:colour|favour|behaviour|neighbour|honour)[a-z]*|(?:centi|milli|kilo)?metres?|centres?|centred|grey|licences?|judgement|"
@@ -235,9 +235,9 @@ def findings(text: str) -> list[str]:
             and "rowid" not in comments.get(name, "")
         ):
             found.append(f"a key of another kind and no WITHOUT ROWID: {name}")
-    found += [f"an old word in a name: {name}" for name in known if re.search(rf"(^|_)({OLD_WORDS})(_|$)", name)]
+    found += [f"an old term in a name: {name}" for name in known if re.search(rf"(^|_)({OLD_WORDS})(_|$)", name)]
     found += [
-        f"a word that the names do not use: {name}" for name in known if re.search(rf"(^|_)({SHORT_WORDS})(_|$)", name)
+        f"a term that the names do not use: {name}" for name in known if re.search(rf"(^|_)({SHORT_WORDS})(_|$)", name)
     ]
     for number, line in enumerate(text.split("\n"), 1):
         found += [f"a British spelling: line {number}: {word}" for word in BRITISH.findall(line)]
@@ -247,7 +247,7 @@ def findings(text: str) -> list[str]:
             if word not in known and f"'{word}'" not in text:
                 found.append(f"a name in a comment that does not exist: line {number}: {word}")
         found += [
-            f"an old word in a comment: line {number}: {word}" for word in re.findall(rf"\b({OLD_WORDS})\b", line, re.I)
+            f"an old term in a comment: line {number}: {word}" for word in re.findall(rf"\b({OLD_WORDS})\b", line, re.I)
         ]
         if len(line) > COMMENT_WIDTH:
             found.append(f"a long comment line: line {number}")

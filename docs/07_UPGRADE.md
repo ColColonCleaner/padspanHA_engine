@@ -3,7 +3,7 @@
 The upgrade takes a home from **the pre-engine version** of PadSpan HA to a version with an engine, with all of its data. The pre-engine version keeps its data in Home Assistant's store files and has no database. The upgrade creates the rows of the database from these files once. This document is only about that first upgrade. A later upgrade changes the schema by the steps of [5.6 Migrations](./05_SQLITE_RULES.md#5.6%20Migrations).
 
 > [!NOTE]
-> The code exists for every store (`upgrade.py` and the files beside it). Its tests use made-up files, and no store file from a real home has been converted to the schema. The rules here follow the accepted schema, version 59. A change to the schema changes them in the same commit.
+> The code exists for every store (`upgrade.py` and the files beside it). Its tests use made-up files, and no store file from a real home has been converted to the schema. The rules here follow the schema at version 59. A change to the schema changes them in the same commit.
 
 ## 7.1 What a person sees
 
@@ -18,7 +18,7 @@ The upgrade takes a home from **the pre-engine version** of PadSpan HA to a vers
 - each key of a device in an event, until a person agrees to the new one ([7.10.3](#7.10.3%20The%20references%20to%20an%20old%20key))
 - each URL of a screen that a bookmark or a wall screen holds
 - the choices that a browser holds
-- the name of each command that changes something, when the word for the changed thing stays the same
+- the name of each command that changes something, when the term for the changed thing stays the same
 
 ### 7.1.2 What changes
 
@@ -389,4 +389,4 @@ PadSpan Bright is another product, the edition with only lights. So its data nee
 - A test stops the engine in the middle of the upgrade and finds no database.
 - A second start changes nothing.
 - A test stops the bridge in the middle of 7.10.2. After the next start, each entity has its new unique id and its old entity id. The made-up home has two devices, two scanners, a subzone and a light group.
-- A run on a private copy of a real home happens only on the owner's machine. Its output names the store, the kind of difference and the count, and never a value.
+- A run on a private copy of a real home happens only on a private machine. Its output names the store, the kind of difference and the count, and never a value.

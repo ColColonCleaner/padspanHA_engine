@@ -71,7 +71,7 @@ HARD_PHRASES = (
         ),
         "around",
     ),
-    # A word of an earlier version, and the name that Home Assistant's documentation gives the same thing.
+    # A term from an earlier version, and the one that Home Assistant's documentation gives the same thing.
     (re.compile(r"\breceivers?\b", re.I), "scanner"),
     (re.compile(r"\brobovacs?\b", re.I), "vacuum"),
     (re.compile(r"\bmakers?\b", re.I), "manufacturer"),

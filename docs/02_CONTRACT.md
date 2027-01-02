@@ -157,7 +157,7 @@ A command reads data once, or it changes something.
 
 ### 2.6.1 The path of a command
 
-1. The client calls a Home Assistant websocket command. Its name is `padspan_ha/<thing>_<verb>`, with the word that the screen shows for the thing.
+1. The client calls a Home Assistant websocket command. Its name is `padspan_ha/<thing>_<verb>`, with the term that the screen shows for the thing.
 2. The bridge checks the access rule with the Home Assistant user, and it validates the fields.
 3. If the command is for the bridge, the bridge answers it. The bridge sends every other command to the engine as a `COMMAND` frame, with a request number in the stream field.
 4. The engine runs the command as a task, so a slow command does not delay any other frame. It answers with a `REPLY` that has the same number.

@@ -3,7 +3,7 @@
 The engine keeps its data in one SQLite file, `padspan.db`. One script creates all tables, indexes and triggers: `custom_components/padspan_ha/engine/storage/schema.sql`. Only a capture has a file of its own, and the script `custom_components/padspan_ha/engine/storage/capture.sql` creates it ([4.4.5 Positioning](#4.4.5%20Positioning)). The first script defines the schema, and this document explains it. The comment at the top of the script states the rules for all tables. Each table, column, check, key and index also has its own comment.
 
 > [!NOTE]
-> The owner accepted this schema at version 59. No engine code uses it yet, and no data from a real home was loaded into it. [4.10 Design choices](#4.10%20Design%20choices) gives the reason for each choice, and the alternative.
+> The database schema is at version 59. The storage code and the upgrade use it, and no data from a real home was loaded into it. [4.10 Design choices](#4.10%20Design%20choices) gives the reason for each choice, and the alternative.
 
 ## 4.1 The aims
 
@@ -16,11 +16,11 @@ These aims decide the form of each table, in this order:
 
 A clearer form wins over a faster one, as long as the third aim is met.
 
-## 4.2 Schema words
+## 4.2 Schema terms
 
-Each word names one thing. **When Home Assistant's documentation names a thing, the schema uses that name for the same thing.** The sources are [Home Assistant's glossary](https://www.home-assistant.io/docs/glossary/), its user documentation and its developer documentation:
+One term names one thing. **When Home Assistant's documentation has a term for a thing, the schema uses that term for the same thing.** The sources are [Home Assistant's glossary](https://www.home-assistant.io/docs/glossary/), its user documentation and its developer documentation:
 
-| Word | What it names | Home Assistant's page |
+| Term | What it names | Home Assistant's page |
 |---|---|---|
 | **scanner** | A radio that receives Bluetooth signals: an adapter, a proxy, or a node of ESPresense or Tasmota | [Bluetooth](https://www.home-assistant.io/connectivity/bluetooth/) |
 | **vacuum** | A robot that cleans the floors | [Vacuum](https://www.home-assistant.io/integrations/vacuum/) |
@@ -32,18 +32,18 @@ Each word names one thing. **When Home Assistant's documentation names a thing, 
 | **AI Task** | The entity that reads an image for PadSpan | [AI Task](https://www.home-assistant.io/integrations/ai_task/) |
 | **light group**, **scene**, **automation**, **notification**, **person**, **area** | As in Home Assistant | [Glossary](https://www.home-assistant.io/docs/glossary/) |
 
-Four words look like Home Assistant's words and name other things:
+Four terms look like Home Assistant's terms, but have a different definition in PadSpan:
 
-| Word | Home Assistant's word | Why it differs |
+| Term | Home Assistant's term | Why it differs |
 |---|---|---|
 | **device** | device | A device here is a thing that sends Bluetooth signals or that Home Assistant tracks. Home Assistant's own device is an entry in its registry, and a column that holds the id of one is `home_assistant_device_id` |
 | **room** | area | A room is a part of the house with an outline, a bottom and a top. An area is a group of devices and has no outline. A room can represent an area, and a room can also have no area |
 | **entity id** | entity ID | `entity_id` is the `id` of a row of `entity`. Home Assistant's own entity ID is a text such as `light.desk`, and only `entity.home_assistant_entity_id` holds it |
 | **tag** | none | A device that moves with a person, a guest or a vacuum. Home Assistant's `tag` is an NFC tag. These documents always write `NFC tag` for that one |
 
-The other words:
+The other terms:
 
-| Word | What it names |
+| Term | What it names |
 |---|---|
 | **floorplan** | An image of one floor |
 | **place** | Where a thing is on its floor, in three dimensions: its x, its y and its z |
@@ -76,7 +76,7 @@ The other words:
 | **author** | Who or what creates or updates a row: a user at a screen, an AI, Home Assistant, the engine or the upgrade |
 | **alarm** | A state that needs a person now, such as smoke, or a tag that fell off a vacuum |
 | **notification rule** | The rule that says when the engine sends a person a notification about the move of a device |
-| **recipient** | A phone, an e-mail address or an action of Home Assistant to which PadSpan sends notifications. Home Assistant's SMTP integration has the same word |
+| **recipient** | A phone, an e-mail address or an action of Home Assistant to which PadSpan sends notifications. Home Assistant's SMTP integration has the same term |
 | **notice** | A text on a screen that a person can dismiss |
 | **tip** | A notice about a feature of PadSpan or about its accuracy. The client has the list of all tips |
 | **span** | A period with a start and an end |
@@ -104,12 +104,12 @@ The other words:
 | **director** | The part of the viewer that moves its camera by itself |
 | **automation** | An action that an event starts. A presence automation is PadSpan's own, and it is not in Home Assistant's list of automations |
 | **wall control** | A dimmer or a switch on the wall that controls smart bulbs |
-| **power** | An electrical power in watts, or the transmit power of a sender in dBm. For a light, the words are `turned on` and `turned off` |
+| **power** | An electrical power in watts, or the transmit power of a sender in dBm. For a light, the terms are `turned on` and `turned off` |
 | **shared library** | The furniture that houses share over a server. A furniture library is a file that a person imported |
 
-**The verbs follow the same rule,** in this document, in the script and in each message. The words `create`, `read`, `update` and `delete` are the industry's own terms (CRUD):
+**The verbs follow the same rule,** in this document, in the script and in each message. The industry's own terms are `create`, `read`, `update` and `delete` (CRUD):
 
-| Word | What it does to a row |
+| Verb | What it does to a row |
 |---|---|
 | **create** | Inserts a new row into a table |
 | **read** | Gets a row and changes nothing |
@@ -125,7 +125,7 @@ The other words:
 | **restore** | Replaces the original with a copy, such as a copy of the database |
 | **drop** | Removes a table or a column from the schema, in a step to a later version |
 
-| Word | What the engine or a person does |
+| Verb | What the engine or a person does |
 |---|---|
 | **measure** | Gets a value from a radio or from a sensor |
 | **compute** | Gets a value from other values |
@@ -189,7 +189,7 @@ These rules hold for all places:
 
 ![1000](./04_DATABASE.png)
 
-The title of the picture says which version of the script it shows. [The same picture as an SVG](./04_DATABASE.svg) is sharp at any size, and [the draw.io file](./04_DATABASE.drawio) is the one to click through. A tool draws all three from the script, so nobody edits them by hand. In draw.io, a click on a table, a key or an arrow shows what it joins, and the view stays where it is. The tables in the file of a capture are not in it. Each box is a table, and each line of text in it is a column. An arrow goes from a foreign key to the key that it references. For a column with a fixed list of values, the box shows the values. Below its columns, a box shows the indexes and the checks of the whole table. The four columns that say who created and updated a row, and when, share one line of text, and the picture draws no arrows for them.
+Open the picture in full size to read the tables. Its title says which version of the script it shows. [The same picture as an SVG](./04_DATABASE.svg) is sharp at any size, and [the draw.io file](./04_DATABASE.drawio) is the one to click through. A tool draws all three from the script, so nobody edits them by hand. In draw.io, a click on a table, a key or an arrow shows what it joins, and the view stays where it is. The tables in the file of a capture are not in it. Each box is a table, and each line of text in it is a column. An arrow goes from a foreign key to the key that it references. For a column with a fixed list of values, the box shows the values. Below its columns, a box shows the indexes and the checks of the whole table. The four columns that say who created and updated a row, and when, share one line of text, and the picture draws no arrows for them.
 
 The tables have 13 parts. The script has the same parts in the same order, and a check compares the two.
 
@@ -336,7 +336,7 @@ A tag on a vacuum is a device like any other. The vacuum knows its place on its 
 | Its standstills, and its own Wi-Fi signal strength | `vacuum_standstill`, `vacuum_wifi_signal_strength` |
 | The spots of a map that the engine keeps for the scores | `vacuum_score_spot` |
 
-- **The model is Valetudo's.** The type of an outing, the status and the layers of a map have Valetudo's words. So the engine does not need the words of each manufacturer.
+- **The model is Valetudo's.** The type of an outing, the status and the layers of a map have Valetudo's terms. So the engine does not need the terms of each manufacturer.
 - **The address of a vacuum is in the database, and its user name and password are not.** A person sets the address up, and it is not a secret. Each vacuum in use has an entity, an address or both, because the bridge needs one of them to reach it.
 - **A map and its placement are separate.** A vacuum can keep several maps, and a person can line up a map again. A segment, an outing and a standstill belong to the map, and the placement gives their floor and their place on it. So a new line-up updates one row, and it changes nothing that the vacuum measured.
 - **A preset can reference only segments of its own vacuum.** The foreign key refuses a segment of another vacuum, because the vacuum would then clean the wrong room.
@@ -551,7 +551,7 @@ A column holds a JSON text only when three things are true: another program defi
 
 ### 4.6.1 A text for a person
 
-**No row holds a text that PadSpan itself writes.** The row holds the id of the text and the values in it, and the catalog of each language holds the words ([10.3.2 The words](./10_CLIENT.md#10.3.2%20The%20words)). So a person reads an old row in the language that they use now, and a corrected sentence is also correct for old rows. A notice has `client_notice.notice_id`, an act of the configuration has `configuration_act.act_type`, and a note of the upgrade has `upgrade_note.note_type` with the name and the two values that its sentence shows.
+**No row holds a text that PadSpan itself writes.** The row holds the id of the text and the values in it, and the catalog of each language holds the sentences ([10.3.2 The texts](./10_CLIENT.md#10.3.2%20The%20texts)). So a person reads an old row in the language that they use now, and a corrected sentence is also correct for old rows. A notice has `client_notice.notice_id`, an act of the configuration has `configuration_act.act_type`, and a note of the upgrade has `upgrade_note.note_type` with the name and the two values that its sentence shows.
 
 **A word of PadSpan's own code has one form.** An act, a theme or a reason for a failure is lower case English with underscores. When a later version can add words to such a list, the `CHECK` tests only the form, and not the number of characters.
 
