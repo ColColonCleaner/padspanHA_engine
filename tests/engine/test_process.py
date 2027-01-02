@@ -223,6 +223,46 @@ def test_bytes_that_break_the_wire_format_stop_the_engine_with_exit_code_2(start
     assert "breaks the wire format" in child.stderr()
 
 
+def wait_for_the_database(child: Child) -> dict:
+    """Asks the engine about itself until its database is open, and gives what it says about it."""
+    for request in range(1, 10_000):
+        child.command(process.INFO_COMMAND, request=request)
+        database = child.reply(request).result["database"]
+        if database["open"]:
+            return database
+        child.next(Kind.HEARTBEAT)
+    raise AssertionError("the database did not open")
+
+
+def test_the_engine_creates_its_database_and_leaves_one_whole_file_at_the_stop(start, tmp_path) -> None:
+    child = start()
+    database = wait_for_the_database(child)
+    assert (database["write_ahead_log"], database["batch_error"]) == (True, "")
+    child.send(Kind.SHUTDOWN)
+    assert child.exit_code() == process.EXIT_OK
+    assert sorted(file.name for file in (tmp_path / "data").iterdir()) == ["padspan.db", process.LOCK_NAME]
+    wait_for_the_database(start())
+
+
+def test_a_killed_engine_leaves_a_database_that_the_next_one_opens(start) -> None:
+    first = start()
+    wait_for_the_database(first)
+    first.proc.kill()
+    first.exit_code()
+    wait_for_the_database(start())
+
+
+def test_a_database_that_does_not_open_stops_the_engine_with_exit_code_4(start, tmp_path) -> None:
+    file = tmp_path / "data" / "padspan.db"
+    file.parent.mkdir()
+    file.write_bytes(b"a file of another program")
+    child = start()
+    child.next(Kind.HELLO)
+    assert child.exit_code() == process.EXIT_DATABASE
+    assert "the engine cannot use its database" in child.stderr()
+    assert file.read_bytes() == b"a file of another program"
+
+
 # A child process runs the launcher as a script with this code. After the engine stops, the code says on stderr where
 # Python finds each module.
 _LAUNCH_AND_TELL = """

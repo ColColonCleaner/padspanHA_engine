@@ -125,6 +125,7 @@ The file must be on a local disk. The write-ahead log does not work on a network
 ### 5.4.3 Reads
 
 - **A reader finishes each cursor before it does other work.** A checkpoint cannot pass a reader that is open, and the log then grows without a limit.
+- **A reader's function gets one read transaction,** so all its queries see the same moment. It gives its rows as a list, and the engine refuses a cursor.
 - **A long result comes in pages,** each one as a short read.
 - **A query for a page of history applies its `LIMIT` first, and joins the names afterwards.** Another project measured 3.9s before that change and 5ms after it ([knx-telegram-store](https://github.com/XKNX/knx-telegram-store/blob/v0.16.0/docs/design_and_implementation.md)).
 - **No code changes a table while the same connection still reads it.** The result is undefined.
@@ -141,7 +142,7 @@ The engine deletes a limited number of old rows in each transaction, and it find
 | Each day | `PRAGMA optimize` |
 | After the daily delete, a migration or a copy | `PRAGMA wal_checkpoint(TRUNCATE)`, and it reads the first column of the answer. 1 means that a reader blocked the checkpoint |
 | On a finished copy | `quick_check`, before the copy gets its final name |
-| After a migration and after a restore | `integrity_check` and `foreign_key_check`. Neither one does the work of the other |
+| At the end of each migration step, before its commit, and after a restore | `integrity_check` and `foreign_key_check`. Neither one does the work of the other |
 
 A copy of the live file comes from SQLite itself, by its backup function in one step or by `VACUUM INTO`. A backup in many small steps starts again at each write from another connection. [8. Backup and recovery](./08_BACKUP_AND_RECOVERY.md) says when the engine makes a copy and what it holds.
 
@@ -150,9 +151,10 @@ A copy of the live file comes from SQLite itself, by its backup function in one 
 ### 5.6.1 The order of each step
 
 1. The engine reads `application_id` and `user_version`. It refuses a file with a different id, or with a higher number than its own.
-2. It tests the free space, creates a copy of the file and checks the copy.
-3. It runs one step for each version. A step is one transaction, and it sets the new `user_version` inside it. A `ROLLBACK` also restores the old number (measured).
-4. It runs the checks of 5.5.
+2. It tests the free space, which must be twice the size of the file. Then it writes a checked copy beside the file, such as `padspan.db.version-59`.
+3. It runs one step for each version, with `foreign_keys` set to `OFF`. A step is one transaction, and it sets the new `user_version` inside it. A `ROLLBACK` also restores the old number (measured).
+4. It runs the two checks of 5.5 before each commit. When a check fails, the step rolls back, and the file keeps the version from before the step.
+5. The next start that needs no step deletes the copy.
 
 A step adds a new column first. A later step fills the column in small parts, and it can continue after a stop. A migration is done when nothing reads the old form. That the new form works is not enough.
 
@@ -168,7 +170,7 @@ Every other change needs a table copy, by the steps of [SQLite's page on ALTER T
 
 ### 5.6.3 A copy of a table
 
-SQLite's own steps are not enough for this schema. A run of these steps on each table showed two more problems (measured). A trigger on another table that names the copied table stops the rename. SQLite also gives a deleted id again after the copy. So the steps are these:
+SQLite's own steps are not enough for this schema. A run of these steps on each table showed two more problems (measured). A trigger on another table that names the copied table stops the rename. SQLite also gives a deleted id again after the copy. So the function `recreate_table` in `storage/migrations.py` does these steps:
 
 1. Set `foreign_keys` to `OFF` before the `BEGIN`, and read the value again. Inside a transaction the pragma does nothing, and the drop of the table then deletes each row that references it. `foreign_key_check` finds no fault afterwards (measured).
 2. Start the transaction. Save the text of the table's indexes, the text of each trigger in the schema, and the table's row in `sqlite_sequence`. Drop each trigger.
@@ -200,6 +202,8 @@ A restore can bring a file that another machine wrote or that somebody changed. 
 | `tests/engine/test_schema_behaviour.py` | What each trigger does, and what refuses a delete |
 | `tests/engine/test_schema_deletes.py` | The whole list of what a delete also deletes or clears. A new foreign key of this kind fails it until somebody reviews it |
 | `tests/engine/test_schema_history.py` | Each table is in one of the three lists of the configuration changes, and an undo restores each earlier value |
+| `tests/engine/test_undo.py` | What an undo does when a later act, the engine or a foreign key changed the same things |
+| `tests/engine/test_database_file.py` | The pragmas, the creation, the copy and the checks of a file, and that `recreate_table` works for each table of the script |
 | `tests/engine/test_capture_file.py` | Each rule in the script for a capture's file, and that the file needs nothing from the database |
 | `tools/schema/check_forms.py` | The form of each table and column: the names, the units, the comments, the verbs and the rules of 5.2 |
 

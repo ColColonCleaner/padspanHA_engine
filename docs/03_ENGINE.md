@@ -14,6 +14,8 @@ The bridge starts `run_padspan_engine.py` with Home Assistant's own Python, with
 
 The engine then takes an exclusive lock on `padspan_engine.lock` in its data folder. A second engine on the same folder reports that the lock is taken, and then it stops.
 
+The engine sends `HELLO` and its heartbeat first, and the writer thread opens the database at the same time. So a long migration never looks like an engine that hangs.
+
 ### 3.1.2 The exit codes
 
 | Code | What it means |
@@ -28,7 +30,7 @@ The engine then takes an exclusive lock on `padspan_engine.lock` in its data fol
 The engine runs one asyncio loop. The loop reads the frames, updates the live state and starts each solve. Three kinds of work run outside the loop:
 
 - **A thread reads stdin** and gives each piece to the loop.
-- **One writer thread owns the database connection.** The loop never waits for the disk ([6.2 The rules](./06_LIVE_STATE.md#6.2%20The%20rules)).
+- **One writer thread owns the connection that writes to the database, and two reader threads have a connection each.** The loop never waits for the disk ([6.2 The rules](./06_LIVE_STATE.md#6.2%20The%20rules)).
 - **A heavy job runs in its own process** ([3.7 Jobs](#3.7%20Jobs)).
 
 ### 3.1.4 The stop
@@ -37,7 +39,7 @@ At `SHUTDOWN` or at the end of stdin, the engine ends its streams, its commands 
 
 ### 3.1.5 What the engine reports about itself
 
-The command `padspan_engine/info` returns the contract version, the epoch, the uptime, the open streams, the count of each kind of fault, and the names of the loaded modules. A test uses that list to prove that a running engine loaded no Home Assistant module.
+The command `padspan_engine/info` returns the contract version, the epoch, the uptime, the open streams, the count of each kind of fault, the state of the database, and the names of the loaded modules. A test uses that list to prove that a running engine loaded no Home Assistant module.
 
 ## 3.2 What the engine takes in
 

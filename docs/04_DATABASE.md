@@ -454,6 +454,7 @@ Three tables record every change to what a person or an AI set up. They hold onl
 - **An undo is an act too,** so a person can undo it.
 - **After an undo, the engine compares the floors, the rooms and the entities with Home Assistant again.** So an area that got a new name in Home Assistant keeps the new name.
 - **The undo of an older act does not destroy later work.** When a later act updated the same columns of a row, the engine does not change that row, and the screen lists it.
+- **An undo never deletes a new thing on which a later act built.** For example, a person adds a floor, and a later act puts a room on it. The undo of the first act alone keeps the floor, and the screen lists it.
 - **An undo can remove a thing that a measured history references,** such as a room in which a device was. The engine then retires the thing and does not delete it.
 - **An undo cannot create some rows again,** such as an Identity Resolving Key that a person deleted. It also does not give back a reference that the delete cleared in a measured history, such as the device of an ended stay. A test holds the list of these references. When a restored row references such a row, the rule of that foreign key decides. The engine clears the reference, or does not create the row, or refuses the undo.
 - **The undo of a device's delete gives the device its identifiers back.** The thing can continue to send after the delete, and the engine then creates a new device that nobody identified. Before the undo, the engine deletes that new device, so its identifiers are free.
@@ -590,7 +591,7 @@ The engine deletes old rows in small steps, so no long transaction blocks the ot
 
 ## 4.9 Versions
 
-`user_version` holds the version number of the schema. Before a step from one version to the next, the engine copies the file. The step itself is one transaction. The engine refuses a file with a higher version number than its own. [5.6 Migrations](./05_SQLITE_RULES.md#5.6%20Migrations) gives the rules for a step.
+`user_version` holds the version number of the schema, and `application_id` holds the number 1348752240, which are the four letters `PdSp`. It says that the file is a database of PadSpan. Before a step from one version to the next, the engine copies the file. The step itself is one transaction. The engine refuses a file with a higher version number than its own. [5.6 Migrations](./05_SQLITE_RULES.md#5.6%20Migrations) gives the rules for a step.
 
 ## 4.10 Design choices
 

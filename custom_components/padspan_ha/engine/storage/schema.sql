@@ -534,9 +534,10 @@ CREATE TABLE configuration_general (
 -- How an undo works. It reads the changes of the act from the last to the first. It deletes each row that the act created,
 -- creates each row that the act deleted, and gives every other row its earlier values. It computes nothing. An undo is an
 -- act too, so a person can undo it. An undo to a point in time undoes every act after it, and the configuration is then as
--- it was at that time. There are five exceptions, and the screen lists each row that they affect:
+-- it was at that time. There are six exceptions, and the screen lists each row that they affect:
 --   - When a person undoes only an older act, the engine does not change a row that a later act updated in the same columns.
 --     It also does not create a row whose key or name another row has now.
+--   - When a later act built on a row that the undone act created, such as a room on a new floor, the engine keeps the row.
 --   - When the act created a row that a measured history now references, such as a room, the engine retires the row and does
 --     not delete it.
 --   - A deleted row can reference a row that an undo cannot create again, such as a device that the engine deleted. The

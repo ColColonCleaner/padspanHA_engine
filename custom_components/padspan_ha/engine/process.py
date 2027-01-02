@@ -7,13 +7,15 @@ The bridge writes frames to this process's stdin and reads frames from its
 stdout. The process:
 
 - takes the exclusive lock on its data folder, or says that another engine holds it and exits with code 3;
+- opens the database while the heartbeat runs, or says why it does not open and exits with code 4 (storage/database.py);
 - sends HELLO with the contract version and its epoch, a number that changes at each start;
 - sends HEARTBEAT at a fixed interval;
 - keeps the INIT message, which names the folders and Home Assistant's own settings;
 - runs each COMMAND as a task and answers it with a REPLY on the same request number (command_registry.py);
 - sends each request from the engine to the bridge and hands the RESULT to the rule that waits (bridge_calls.py);
 - serves each stream of a topic: a snapshot on a SUBSCRIBE, and one delta for each window with a change (streams.py);
-- stops on SHUTDOWN, and when stdin ends, so no engine outlives its parent.
+- stops on SHUTDOWN, and when stdin ends, so no engine outlives its parent. It then writes the open batch and closes
+  the database.
 
 Its stdout carries frames only. `sys.stdout` points at stderr from the start,
 so a stray `print` cannot corrupt a frame.
@@ -41,10 +43,13 @@ from .command_registry import UNKNOWN, CommandRegistry
 from .contract import CONTRACT_VERSION, frames, messages
 from .contract.frames import Frame, Kind
 from .lock import EngineLock
+from .storage.connection import DatabaseRefused
+from .storage.database import Database
 
 EXIT_OK = 0
 EXIT_PROTOCOL = 2
 EXIT_LOCKED = 3
+EXIT_DATABASE = 4
 LOCK_NAME = "padspan_engine.lock"
 INFO_COMMAND = "padspan_engine/info"
 READ_SIZE = 65536
@@ -87,13 +92,17 @@ class EngineProcess:
 
     def __init__(self, read: Callable[[], bytes], sink: BinaryIO, heartbeat_s: float = 1.0, *,
                  commands: CommandRegistry | None = None, topics: Mapping[str, Topic] | None = None,
-                 bridge: BridgeCalls | None = None, window_scale: float = 1.0) -> None:
+                 bridge: BridgeCalls | None = None, database: Database | None = None, window_scale: float = 1.0) -> None:
         self._read_piece = read
         self._sink = sink
         self._heartbeat_s = heartbeat_s
         self.commands = commands if commands is not None else CommandRegistry()
         self.topics: Mapping[str, Topic] = topics if topics is not None else {}
         self.bridge = bridge if bridge is not None else BridgeCalls()
+        self.database = database
+        # The task that opens the database and then cares for it, and the exit code when the database does not open.
+        self._database_task: asyncio.Task | None = None
+        self._exit_code: int | None = None
         # Each open stream by its number, and the task that ends each window of a client class (streams.py). A test
         # makes the windows shorter with `window_scale`.
         self.streams: dict[int, streams.Stream] = {}
@@ -141,6 +150,7 @@ class EngineProcess:
         return {"contract_version": CONTRACT_VERSION, "epoch": self.epoch, "pid": os.getpid(),
                 "uptime_s": time.monotonic() - self._started, "init": self.init is not None,
                 "counts": dict(self.counts), "bridge": dict(self.bridge.counts),
+                "database": self.database.info() if self.database is not None else None,
                 "streams": {str(number): {"topic": stream.topic, "client_class": stream.client_class, "role": stream.role,
                                           "seq": stream.seq} for number, stream in sorted(self.streams.items())},
                 "modules": sorted({name.split(".")[0] for name in sys.modules})}
@@ -313,6 +323,20 @@ class EngineProcess:
                 if event is not None and not self._send_event(number, event):
                     return
 
+    # -- the database -------------------------------------------------------------------------------------------------
+
+    async def _run_database(self, database: Database, wake: Callable[[], None]) -> None:
+        """Opens the database and then cares for it. When it does not open, the frame loop stops with its exit code."""
+        try:
+            await database.open()
+        except Exception as err:  # noqa: BLE001 - an engine with no database can serve nothing, whatever the reason is
+            reason = str(err) if isinstance(err, DatabaseRefused) else f"{type(err).__name__}: {err}"
+            log(f"the engine cannot use its database, so it stops: {reason}")
+            self._exit_code = EXIT_DATABASE
+            wake()
+            return
+        await database.run_care()
+
     # -- the run ----------------------------------------------------------------------------------------------------
 
     async def run(self) -> int:
@@ -320,13 +344,15 @@ class EngineProcess:
         try:
             return await self._run_frames()
         finally:
-            tasks = [*self._window_tasks.values(), *self._command_tasks]
+            tasks = [*self._window_tasks.values(), *self._command_tasks, *([self._database_task] if self._database_task else [])]
             self._window_tasks = {}
             for task in tasks:
                 task.cancel()
             for ended in await asyncio.gather(*tasks, return_exceptions=True):
                 if isinstance(ended, Exception):            # a canceled task gives a CancelledError, which is not an Exception
                     log(f"a task ended with a fault at the stop: {type(ended).__name__}: {ended}")
+            if self.database is not None:
+                await self.database.close()
 
     async def _run_frames(self) -> int:
         inbox: asyncio.Queue[bytes | None] = asyncio.Queue()
@@ -338,7 +364,12 @@ class EngineProcess:
         # A task of the engine can ask the bridge between two frames. An empty piece in the inbox wakes this loop,
         # which then sends what waits. The reader's thread never hands over an empty piece: for it, no bytes mean the
         # end of stdin.
-        self.bridge.on_waiting = lambda: inbox.put_nowait(b"")
+        def _wake() -> None:
+            inbox.put_nowait(b"")
+
+        self.bridge.on_waiting = _wake
+        if self.database is not None:
+            self._database_task = asyncio.get_running_loop().create_task(self._run_database(self.database, _wake), name="padspan-engine-database")
         while True:
             try:
                 data = await asyncio.wait_for(inbox.get(), timeout=max(0.0, next_beat - time.monotonic()))
@@ -349,6 +380,8 @@ class EngineProcess:
                 continue
             if data is None:
                 return EXIT_OK
+            if self._exit_code is not None:
+                return self._exit_code
             try:
                 arrived = decoder.feed(data)
             except frames.FrameError as err:
@@ -359,6 +392,10 @@ class EngineProcess:
                     return EXIT_OK
             if not self._send_requests():
                 return EXIT_OK
+
+
+async def _run(sink: BinaryIO, data_dir: Path, heartbeat_s: float) -> int:
+    return await EngineProcess(stdin_reader(), sink, heartbeat_s, database=Database(data_dir)).run()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -373,6 +410,6 @@ def main(argv: list[str] | None = None) -> int:
         log(f"another engine holds the lock {lock.path}. One data folder takes one engine, so this one stops")
         return EXIT_LOCKED
     try:
-        return asyncio.run(EngineProcess(stdin_reader(), sink, args.heartbeat_s).run())
+        return asyncio.run(_run(sink, args.data_dir, args.heartbeat_s))
     finally:
         lock.release()

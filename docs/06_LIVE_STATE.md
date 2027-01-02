@@ -141,8 +141,9 @@ A normal stop writes each open batch. [4.7 How much the engine writes](./04_DATA
 
 ### 6.6.1 Rules for a batch
 
-- **Before a delete of a device or an address, the engine writes the open batches.** A row that references a deleted thing would fail its whole transaction. Before a merge it writes them too, because each row belongs to the device under which it was measured.
-- **When a batch fails, the writer tries the whole batch once more, and then it writes the batch row by row.** It discards each row that fails, counts it and logs it. A batch never stops the engine.
+- **Before each act and each delete of old rows, the engine writes the open batch.** A row that references a deleted thing would fail its whole transaction. And before a merge, each row belongs to the device under which it was measured.
+- **When a batch fails, the writer tries the whole batch once more, and then it writes the batch row by row.** It discards each row that breaks a rule, counts it and logs it. The log holds no value, because a value can be an address. A batch never stops the engine.
+- **When the disk is the reason, no row is discarded.** The disk is full or read-only, or another program holds the file. The rows then wait for the next try. At most 100,000 rows wait, and after that the oldest ones go.
 - **A screen that shows history reads the open batch too,** so the newest minutes are not missing.
 
 ## 6.7 The start

@@ -19,7 +19,7 @@ PadSpan HA shows a home on its floor plan in Home Assistant, and it says which r
 | Folder | Content |
 |---|---|
 | `custom_components/padspan_ha/engine/` | The engine: its launcher, its process, the frames and the messages between the parts |
-| `custom_components/padspan_ha/engine/storage/` | The script for the engine's database, and the one for the file of a capture. The design is accepted, and no code uses them yet |
+| `custom_components/padspan_ha/engine/storage/` | The script for the engine's database, and the one for the file of a capture. Beside them is the code that opens, writes, reads and migrates the database |
 | `client/src/` | The message types of the client, which a tool writes |
 | `tools/contract/` | The tool that writes the message schema and the client's types |
 | `tools/schema/` | The check of the forms that the database script promises |

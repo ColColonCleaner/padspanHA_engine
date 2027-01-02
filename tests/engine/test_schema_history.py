@@ -9,7 +9,10 @@ import sqlite3
 
 import pytest
 from schema_db import new_database
-from schema_history import LAST_UPDATE, act, columns_of, lists, record, recorded_columns_of, undo, undo_to, write
+from schema_history import act, lists, undo, undo_to, write
+
+from padspan_engine.storage.configuration_changes import LAST_UPDATE, NEEDS_ACT, RECORDED, RECORDED_WITH_ACT, columns_of, create_triggers
+from padspan_engine.storage.undo import acts_of_group
 
 HOUSE = """
     INSERT INTO floor (id, name, level, placed_z_m, height_m) VALUES (1, 'Ground', 0, 0, 2.8), (2, 'Upstairs', 1, 2.8, 2.8);
@@ -59,7 +62,7 @@ ACTS = {
 @pytest.fixture
 def db():
     connection = new_database()
-    record(connection)
+    create_triggers(connection)
     connection.execute("INSERT INTO floorplan_image (id, width_pixels, height_pixels, image) VALUES (1, 100, 80, x'00'), (2, 90, 80, x'01'), (3, 10, 10, x'02')")
     with act(connection, "house_setup"):
         for statement in HOUSE.split(";"):
@@ -71,8 +74,7 @@ def db():
 
 def state(db: sqlite3.Connection) -> dict[str, list[str]]:
     """Each row of each table that the history follows, with the exact value and type of each column that it records."""
-    named = lists()
-    return {table: sorted(map(repr, db.execute(f"SELECT {', '.join(recorded_columns_of(db, table))} FROM {table}"))) for table in named["needs an act"] + named["recorded with an act"]}
+    return {table: sorted(map(repr, db.execute(f"SELECT {', '.join(columns_of(db, table).recorded)} FROM {table}"))) for table in RECORDED}
 
 
 def test_each_table_is_in_one_of_the_three_lists() -> None:
@@ -81,13 +83,14 @@ def test_each_table_is_in_one_of_the_three_lists() -> None:
     listed = [table for tables_of_list in lists().values() for table in tables_of_list]
     assert len(lists()) == 3
     assert sorted(listed) == sorted(tables)
+    # The engine's code has the first two lists too.
+    assert (set(lists()["needs an act"]), set(lists()["recorded with an act"])) == (NEEDS_ACT, RECORDED_WITH_ACT)
 
 
 def test_the_history_holds_no_large_file_and_no_identity_resolving_key(db) -> None:
-    named = lists()
-    for table in named["needs an act"] + named["recorded with an act"]:
+    for table in RECORDED:
         assert [c[1] for c in db.execute(f"PRAGMA table_info({table})") if c[2] == "BLOB"] == [], table
-    assert "identifier_identity_resolving_key" in named["never recorded"]
+    assert "identifier_identity_resolving_key" not in RECORDED
 
 
 # Each reference by which a delete of a recorded row changes a row that the history does not record, with what then happens.
@@ -176,8 +179,7 @@ def test_one_undo_undoes_a_group_of_acts(db) -> None:
         db.execute("INSERT INTO room (id, floor_id, name) VALUES (3, 1, 'Pantry')")
     with act(db, "ai_stairs", first=first):
         db.execute("INSERT INTO house_object (id, floor_id, placed_x_m, placed_y_m, placed_z_m, form_type, width_m, depth_m) VALUES (2, 1, 1, 1, 0, 'stairs', 1, 3)")
-    group = [i for (i,) in db.execute("SELECT id FROM configuration_act WHERE id = ?1 OR first_act_id = ?1", (first,))]
-    assert undo(db, group) == []
+    assert undo(db, acts_of_group(db, first)) == []
     assert state(db) == before
 
 
@@ -186,7 +188,7 @@ def test_the_undo_of_an_older_act_keeps_what_a_later_act_updated(db) -> None:
         move_floorplan(db)
     with act(db, "scanner_move"):
         db.execute("UPDATE house_object SET placed_x_m = 7.7")
-    assert undo(db, [moved]) == [("house_object", "[1]", "changed later")]
+    assert undo(db, [moved]) == [("house_object", "[1]", "changed_later")]
     assert db.execute("SELECT placed_x_m, (SELECT x_m FROM room_corner WHERE room_id = 1 AND outline_position = 0) FROM house_object").fetchone() == (7.7, 0.1)
 
 
@@ -195,7 +197,7 @@ def test_the_undo_creates_no_row_whose_place_another_row_has(db) -> None:
         db.execute("DELETE FROM room_corner WHERE room_id = 1 AND outline_position = 2")
     with act(db, "room_corner_add"):
         db.execute("INSERT INTO room_corner (room_id, outline_position, x_m, y_m) VALUES (1, 2, 9.9, 9.9)")
-    assert undo(db, [deleted]) == [("room_corner", "[3]", "place taken")]
+    assert undo(db, [deleted]) == [("room_corner", "[3]", "place_taken")]
 
 
 def test_a_new_room_with_a_measured_history_is_retired(db) -> None:
@@ -215,7 +217,7 @@ def test_a_foreign_key_to_a_row_that_no_undo_creates_follows_its_own_delete_rule
         db.execute("UPDATE scanner SET device_id = NULL")
         db.execute("DELETE FROM identifier_address_refusal")
     db.execute("DELETE FROM device WHERE id = 2")
-    assert sorted(undo(db, [cleared])) == [("identifier_address_refusal", '[2,"5A:5A:5A:00:00:11"]', "parent deleted"), ("scanner", "[1]", "parent deleted")]
+    assert sorted(undo(db, [cleared])) == [("identifier_address_refusal", '[2,"5A:5A:5A:00:00:11"]', "parent_deleted"), ("scanner", "[1]", "parent_deleted")]
     assert db.execute("SELECT device_id, (SELECT count(*) FROM identifier_address_refusal) FROM scanner").fetchone() == (None, 0)
 
 
@@ -297,10 +299,9 @@ def test_a_fault_undoes_the_whole_act(db) -> None:
 
 def test_the_history_records_each_column_of_each_followed_table(db) -> None:
     triggers = {name: sql for name, sql in db.execute("SELECT name, sql FROM sqlite_temp_master WHERE type = 'trigger'")}
-    named = lists()
-    for table in named["needs an act"] + named["recorded with an act"]:
+    for table in RECORDED:
         for event in ("create", "update", "delete"):
-            missing = [c for c in columns_of(db, table)[0] if f"SELECT '{c}'," not in triggers[f"config_{table}_{event}"]]
+            missing = [c for c in columns_of(db, table).names if f"SELECT '{c}'," not in triggers[f"config_{table}_{event}"]]
             assert tuple(missing) == LAST_UPDATE, f"{table} {event}"
 
 

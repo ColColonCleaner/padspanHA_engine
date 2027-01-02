@@ -10,6 +10,7 @@ This file says how PadSpan HA becomes an engine in its own process, a thin integ
 | The contract: the frame, the envelope, the streams, the commands | Built, with tests |
 | The process of the engine: start, heartbeat, stop, lock, streams | Built, with tests |
 | The script of the database | Built, with tests. The owner accepted it at version 59 |
+| The code around the database: the writer, the readers, the batch, the changes with their undo, the migrations | Built, with tests |
 | Everything else | Not built |
 
 **What comes next:** the code around the database, which is step 4 in [7.2 Phase 1, the core: in progress](#7.2%20Phase%201,%20the%20core:%20in%20progress). Nearly every feature builds on the database script, so a change to it now needs a reason that the work itself shows.
