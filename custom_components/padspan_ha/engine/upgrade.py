@@ -15,6 +15,9 @@ from pathlib import Path
 from typing import Callable
 
 from . import (
+    upgrade_acts,
+    upgrade_ai_acts,
+    upgrade_ai_sessions,
     upgrade_calibration,
     upgrade_captures,
     upgrade_client,
@@ -34,6 +37,7 @@ from . import (
     upgrade_light_groups,
     upgrade_lights,
     upgrade_objects,
+    upgrade_old_keys,
     upgrade_outings,
     upgrade_rules,
     upgrade_scanners,
@@ -54,8 +58,8 @@ def _configuration(run: Run) -> None:
         run.add("configuration_general", configuration_key=key, value=value)
 
 
-# The parts, in the order in which the rows need each other. The first ones create everything that a correction of a
-# floorplan can move.
+# The parts, in the order in which the rows need each other. The first ones create everything that a person can
+# undo.
 HOUSE_PARTS: tuple[Callable[[Run], None], ...] = (
     _configuration,
     upgrade_house.create,
@@ -84,6 +88,8 @@ LATER_PARTS: tuple[Callable[[Run], None], ...] = (
     upgrade_lights.create,
     upgrade_light_groups.create,
     upgrade_rules.add_automatic_recipient,
+    upgrade_ai_sessions.create,
+    upgrade_old_keys.create,
 )
 
 
@@ -117,7 +123,8 @@ def run_upgrade(
             run = Run(db, config_dir, stores, author_id(db, UPGRADE), now_ms, facts, data_dir)
             for fill in (*HOUSE_PARTS, *LATER_PARTS):
                 fill(run)
-            upgrade_corrections.create(run, (*HOUSE_PARTS, upgrade_calibration.create))
+            acts = (*upgrade_corrections.past_acts(run), *upgrade_ai_acts.past_acts(run))
+            upgrade_acts.create(run, (*HOUSE_PARTS, upgrade_calibration.create), acts)
             _write_report(run)
         database_file.full_check(db)
     database_file.finish_part(part, target)

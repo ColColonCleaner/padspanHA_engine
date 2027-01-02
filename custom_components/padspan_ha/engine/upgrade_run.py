@@ -69,6 +69,26 @@ class Placement:
             self.origin_y_m + x * math.sin(along) + y * math.cos(down),
         )
 
+    def fractions(self, x_m: float, y_m: float) -> tuple[float, float]:
+        """The place on the image for a place on the floor."""
+        x, y = self._on_image(x_m - self.origin_x_m, y_m - self.origin_y_m)
+        return x / self.width_m, y / self.depth_m
+
+    def rotation_on_image(self, degrees: float) -> float:
+        """The rotation on the image for a thing with this rotation on the floor. Its front gives the direction."""
+        angle = math.radians(degrees)
+        x, y = self._on_image(-math.sin(angle), math.cos(angle))
+        return round(math.degrees(math.atan2(-x, y)), 6) % 360
+
+    def _on_image(self, x: float, y: float) -> tuple[float, float]:
+        """A distance on the floor as the distance to the right and the distance down on the image, both in meters."""
+        along, down = math.radians(self.rotation_degrees), math.radians(self.rotation_degrees + self.shear_degrees)
+        size = math.cos(math.radians(self.shear_degrees))
+        return (
+            (x * math.cos(down) + y * math.sin(down)) / size,
+            (y * math.cos(along) - x * math.sin(along)) / size,
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class Outline:
@@ -155,6 +175,8 @@ class Run:
     recipients: dict[str, int] = field(default_factory=dict)
     # Each piece of furniture that has its row, by its old key.
     pieces: dict[str, Piece] = field(default_factory=dict)
+    # Each floor component's `id` by the old key of its opening or its wall.
+    openings: dict[str, int] = field(default_factory=dict)
     # The `id` of each light group and of each subzone by its old key.
     light_groups: dict[str, int] = field(default_factory=dict)
     subzones: dict[str, int] = field(default_factory=dict)
@@ -165,6 +187,9 @@ class Run:
     # For each calibration point of a vacuum, by its old id: its outing, its standstill where that one has a place, and the
     # weight that the outing's influence gives.
     vacuum_points: dict[str, tuple[int, int | None, float]] = field(default_factory=dict)
+
+    # Each AI session's `id` by its part in the old store and its key there.
+    ai_sessions: dict[tuple[str, str], int] = field(default_factory=dict)
 
     def device(self, old_key: object) -> int | None:
         """The `id` of a device by any of its old keys. None: no device has the key."""

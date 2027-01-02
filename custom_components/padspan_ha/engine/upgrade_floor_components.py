@@ -59,6 +59,8 @@ class Opening:
     state_inverted: bool = False
     facts: dict[str, Any] = field(default_factory=dict)
     is_in_both_stores: bool = False
+    # Its key in the 3D house, where the map has it too.
+    other_key: str | None = None
 
 
 def create(run: Run) -> None:
@@ -247,7 +249,7 @@ def _add_drawn_opening(run: Run, found: list[Opening], key: str, entry: Any) -> 
             and _overlap(other.points, points)
         ):
             other.facts = entry | other.facts
-            other.is_in_both_stores = True
+            other.is_in_both_stores, other.other_key = True, key
             if not _has_ends(points, other.points[0], other.points[-1]):
                 run.notes.add(HOUSE3D, "opening", "place_from_the_map", key, name=other.name)
             return
@@ -301,6 +303,8 @@ def _add_rows(run: Run, opening: Opening) -> None:
         top_z_m=top,
         top_z_is_provisional=int(top is not None and head is None),
     )
+    for key in filter(None, (opening.key, opening.other_key)):
+        run.openings.setdefault(key, component_id)
     points = opening.points
     if opening.component_type == "door" and _in_was_on_the_left(beside):
         points = points[::-1]

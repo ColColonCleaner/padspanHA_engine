@@ -18,7 +18,7 @@ import pytest
 from padspan_engine.storage.configuration_changes import ENGINE, create_triggers
 from padspan_engine.storage.connection import connect
 from padspan_engine.storage.undo import undo
-from padspan_engine.upgrade_corrections import TABLES
+from padspan_engine.upgrade_acts import TABLES
 from test_upgrade_calibration import point
 from test_upgrade_devices import NOW, ONE, Home, registry
 from test_upgrade_floorplans import LENGTH, placed, plan
@@ -134,7 +134,7 @@ def test_an_undo_gives_the_house_before_the_correction(home, tmp_path) -> None:
     for table in ("floorplan", "floorplan_known_length", "room_corner", "floor_component_point", "house_object"):
         assert now[table] != then[table]
     assert now["subzone_corner"] != then["subzone_corner"] and now["calibration_point"] != then["calibration_point"]
-    assert not list(home.data.glob("correction*"))
+    assert not list(home.data.glob("before_act*"))
 
 
 @pytest.mark.parametrize("count", [3, 5])

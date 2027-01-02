@@ -44,7 +44,7 @@ def find_placements(run: Run, drawn: Drawings) -> None:
         key, floor = str(plan["id"]), run.house.floor_key(plan.get("floor_id"))
         if floor is None:
             run.notes.add(MAPS, "floorplan", "floorplan_on_no_floor", key, name=_name(plan), old_value=plan["floor_id"])
-        placement = _stored_placement(as_dict(records, key), floor)
+        placement = stored_placement(as_dict(records, key), floor)
         run.house.placements[key] = placement or _guessed_placement(plan, floor, drawn)
         for room in as_dict(as_dict(plan, "starter"), "rooms"):
             run.house.starter_boxes[room] = as_points(as_dict(as_dict(plan, "starter"), "rooms"), room)
@@ -156,7 +156,7 @@ def _floorplan_type(plan: Mapping[str, Any], content: bytes | None) -> str:
 # -- the placement --------------------------------------------------------------------------------------------------------
 
 
-def _stored_placement(record: Mapping[str, Any], floor: str | None) -> Placement | None:
+def stored_placement(record: Mapping[str, Any], floor: str | None) -> Placement | None:
     """The placement in the store, or None where it gives the image no area."""
     origin_x, origin_y = as_number(record.get("origin_x_m")), as_number(record.get("origin_y_m"))
     width, depth = as_number(record.get("scale_x_m")), as_number(record.get("scale_y_m"))
