@@ -12,7 +12,6 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 
-from . import upgrade_calibration, upgrade_history
 from .upgrade_device_keys import names_scanner
 from .upgrade_readers import as_dict, as_list, as_number, dict_of, seconds_ms, time_ms
 from .upgrade_run import Run
@@ -35,13 +34,10 @@ def create(run: Run) -> None:
     with_look = [key for key, look in looks if as_dict(dict_of(look), "recipe") and names_scanner(key)]
     known = [as_dict(run.stores.data("fabric"), "scanner_positions_m"), rooms, offsets, weakest, with_look]
     named = {key for places in (*known, lost, disabled, excluded) for key in places}
-    of_the_past = upgrade_calibration.scanner_keys(run.stores) | upgrade_history.scanner_keys(run.stores)
-    for key in sorted(named | of_the_past):
+    cleared = as_dict(run.stores.data("calibration"), "cleared")
+    for key in sorted(named):
         device = devices.get(key, {})
         retired_ms = time_ms(as_dict(lost, key).get("marked_at")) or run.now_ms if key in lost else None
-        if key not in named and key not in devices and _feed(key)["feed_type"] == "home_assistant":
-            # Only old calibration points or the history name it, and Home Assistant does not have it.
-            retired_ms = run.now_ms
         since = [
             seconds_ms(excluded.get(key, {}).get("since")),
             time_ms(as_dict(disabled, key).get("marked_at")),
@@ -56,10 +52,28 @@ def create(run: Run) -> None:
             weakest_accepted_rssi_dbm=_weakest(run, key, weakest.get(key)),
             disabled_since_ms=min((time for time in since if time), default=run.now_ms) if is_disabled else None,
             disabled_notice_dismissed=int(is_disabled and excluded.get(key, {}).get("keep_off") is True),
-            calibration_start_ms=upgrade_calibration.start_ms(run.stores, key),
+            # A person deleted the scanner's calibration then.
+            calibration_start_ms=time_ms(cleared.get(key)),
             retired_ms=retired_ms,
         )
     _add_espresense_rooms(run, as_dict(settings, "espresense_room_map"))
+
+
+def scanner_of_the_past(run: Run, key: str) -> int:
+    """The `id` of a scanner that a record from the past names. Where no other store names it, the first call creates its row.
+    One that Home Assistant no longer has is retired. For a node of ESPresense or Tasmota, nothing says that it is gone.
+    """
+    if key not in run.scanners:
+        device = next((scanner for scanner in run.facts.scanners if scanner["source"] == key), None)
+        feed = _feed(key)
+        is_gone = device is None and feed["feed_type"] == "home_assistant"
+        run.scanners[key] = run.add(
+            "scanner",
+            home_assistant_device_id=device["device_id"] if device else None,
+            **feed,
+            retired_ms=run.now_ms if is_gone else None,
+        )
+    return run.scanners[key]
 
 
 def _excluded(settings: Mapping[str, Any]) -> list[Any]:

@@ -229,10 +229,11 @@ def test_a_scanner_that_only_a_point_names_is_retired(home) -> None:
     home.facts["scanners"] = ({"source": OTHER, "device_id": "device_1", "area_id": None},)
     signals = [heard(), heard(OTHER), heard("espresense_hall")]
     home.upgrade(calibration=points(point(scanner_readings=signals)))
-    assert home.rows("SELECT feed_source_id, retired_ms FROM scanner ORDER BY feed_source_id") == [
-        (PROXY, NOW),
-        (OTHER, None),
-        ("hall", None),
+    columns = "feed_source_id, home_assistant_device_id, retired_ms"
+    assert home.rows(f"SELECT {columns} FROM scanner ORDER BY feed_source_id") == [
+        (PROXY, None, NOW),
+        (OTHER, "device_1", None),
+        ("hall", None, None),
     ]
 
 

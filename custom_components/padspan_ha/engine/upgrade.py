@@ -16,6 +16,7 @@ from typing import Callable
 
 from . import (
     upgrade_calibration,
+    upgrade_captures,
     upgrade_client,
     upgrade_configuration,
     upgrade_devices,
@@ -66,6 +67,7 @@ PARTS: tuple[Callable[[Run], None], ...] = (
     upgrade_client.create,
     upgrade_calibration.create,
     upgrade_history.create,
+    upgrade_captures.create,
     upgrade_rules.create,
     upgrade_guests.create,
     upgrade_lights.create,
@@ -101,7 +103,7 @@ def run_upgrade(
     database_file.create_tables(part)
     with closing(connect(part)) as db:
         with transaction(db):
-            run = Run(db, config_dir, stores, author_id(db, UPGRADE), now_ms, facts)
+            run = Run(db, config_dir, stores, author_id(db, UPGRADE), now_ms, facts, data_dir)
             for fill in PARTS:
                 fill(run)
             _write_report(run)

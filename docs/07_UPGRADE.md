@@ -262,6 +262,12 @@ The pre-engine version keeps one store for each vacuum, and its records of clean
 - **Each period during which the house heard an address** becomes a row of `identifier_heard_span` with its scanners. An address that no other store names gets its row here, with no device.
 - **Each count of persons that somebody confirmed** becomes a row of `occupancy_person_count_check`, with the old estimate beside it.
 - **Each capture** becomes a file of its own. The transaction of the upgrade does not cover these files, so an upgrade that starts again replaces each one.
+  - `solver_input` holds the old header as it is, and the ids that its scanners, its rooms and its floors have here. Its version is 0, because the new solver counts its own forms from 1.
+  - A phone's key is a secret, and a person can share a capture. So the file says `irk` in its place.
+  - A device that the home does not know gets a negative id, so nobody can confuse it with another device.
+  - For a stationary beacon, the old capture holds the room that a person gave. So its answers have no room, and they keep the solver's place.
+  - A capture with no end stopped with Home Assistant. It ends at its newest line, with the reason `engine_restart`.
+- **The upgrade copies neither the old captures nor the recorded paths into `pre-upgrade/`,** because nobody changes them and a week of paths can be 100MB. They stay where they are.
 - A record of the past can name a room that no longer exists. 7.5.1 says what the upgrade creates for it.
 - **The upgrade keeps the whole summary of a guest's stay.** The pre-engine version kept totals and counts, and not each period in a room. So `guest_stay_pre_engine_total` and `guest_stay_pre_engine_total_room` hold the first arrival, the last departure, the two counts and the time in each room. The summary of the stay adds them to the new rows, even for a stay that runs during the upgrade. When the guest was in a room that is off limits, that becomes a row of half a minute. The summary does not add its time, because the total of that room already has it. When the home no longer has that room, the upgrade creates a retired room, so the summary still has its name.
 - **A stay runs only with a guest tag, and only one stay with each tag.** When a running stay has no such tag, the upgrade ends it with the reason `not_heard`, at the time when the house last heard the guest. The upgrade's list gives the id of that stay and never the guest's name, because the list can exist longer than the stay.

@@ -139,6 +139,8 @@ class Run:
     author_id: int
     now_ms: int
     facts: Facts = field(default_factory=Facts)
+    # The engine's own folder, for the files beside the database.
+    data_dir: Path = Path()
     notes: Notes = field(default_factory=Notes)
     # What the part for the house created. The later parts find a room and a floor here.
     house: House = field(default_factory=House)

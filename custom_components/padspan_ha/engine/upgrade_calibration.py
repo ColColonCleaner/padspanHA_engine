@@ -9,9 +9,9 @@ import statistics
 from typing import Any, Mapping
 
 from .upgrade_device_keys import parse
-from .upgrade_files import StoreFiles
 from .upgrade_readers import as_dict, as_list, as_number, dict_of, seconds_ms, time_ms
 from .upgrade_run import Run
+from .upgrade_scanners import scanner_of_the_past
 
 STORE = "padspan_ha.calibration"
 # The word at the start of a label says what made the point. It stays when a person exports the points and imports them
@@ -39,20 +39,6 @@ NO_INPUT = "0" * 64
 USUAL_HEIGHT_M = 1.0
 
 
-def points_of(stores: StoreFiles) -> list[dict[str, Any]]:
-    return [dict_of(point) for point in as_list(stores.data("calibration"), "points")]
-
-
-def scanner_keys(stores: StoreFiles) -> set[str]:
-    """The key of each scanner that a point names."""
-    return {key for point in points_of(stores) for key in _signals(point)}
-
-
-def start_ms(stores: StoreFiles, scanner_key: str) -> int | None:
-    """The time at which a person deleted a scanner's calibration."""
-    return time_ms(as_dict(stores.data("calibration"), "cleared").get(scanner_key))
-
-
 def create(run: Run) -> None:
     radio = as_dict(run.stores.data("calibration"), "radio")
     if radio.get("kind") in MODELS:
@@ -66,8 +52,8 @@ def create(run: Run) -> None:
             locations_changed_since_ms=run.now_ms,
         )
     points = _Points(run)
-    for stored in points_of(run.stores):
-        points.add(stored)
+    for stored in as_list(run.stores.data("calibration"), "points"):
+        points.add(dict_of(stored))
 
 
 def _signals(point: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
@@ -140,7 +126,7 @@ class _Points:
                 "calibration_point_signal_strength",
                 at_ms=measured_ms,
                 calibration_point_id=point_id,
-                scanner_id=run.scanners[key],
+                scanner_id=scanner_of_the_past(run, key),
                 **values,
             )
 

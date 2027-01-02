@@ -18,9 +18,10 @@ from typing import Any, Iterator
 from zoneinfo import ZoneInfo
 
 from .upgrade_device_keys import ADDRESS, shown
-from .upgrade_files import STORAGE, StoreFiles
+from .upgrade_files import STORAGE
 from .upgrade_readers import as_dict, as_list, as_number, dict_of, seconds_ms, time_ms
 from .upgrade_run import Run
+from .upgrade_scanners import scanner_of_the_past
 
 FRAMES_FOLDER = "padspan_ha.traceback_segments"
 FRAMES, LOG = "padspan_ha.traceback", "padspan_ha.movement_history"
@@ -213,18 +214,6 @@ def _note_unknown(run: Run, store: str, unknown: dict[str, str]) -> None:
 # -- when the house heard an address ---------------------------------------------------------------------------------------
 
 
-def scanner_keys(stores: StoreFiles) -> set[str]:
-    """The key of each scanner that heard an address."""
-    return {
-        str(key)
-        for record in as_dict(stores.data("forensics"), "addrs").values()
-        for session in as_list(dict_of(record), "sessions")
-        if isinstance(session, list) and len(session) == 4 and isinstance(session[3], list)
-        for key in session[3]
-        if key
-    }
-
-
 def _add_heard_spans(run: Run) -> None:
     addresses = dict(run.db.execute("SELECT address, id FROM identifier_address WHERE address IS NOT NULL"))
     for text, stored in as_dict(run.stores.data("forensics"), "addrs").items():
@@ -251,7 +240,7 @@ def _add_heard_spans(run: Run) -> None:
             span = {"identifier_address_id": addresses[address], "start_ms": start_ms}
             run.add("identifier_heard_span", at_ms=end_ms, **span, end_ms=end_ms, strongest_rssi_dbm=strongest)
             for key in dict.fromkeys(str(key) for key in scanners if key):
-                run.add("identifier_heard_span_scanner", at_ms=end_ms, **span, scanner_id=run.scanners[key])
+                run.add("identifier_heard_span_scanner", at_ms=end_ms, **span, scanner_id=scanner_of_the_past(run, key))
 
 
 # -- how good the answers were ---------------------------------------------------------------------------------------------

@@ -313,7 +313,7 @@ The calibration points of vacuums at the same spot count as one point. The engin
 
 **The accuracy has a long-term statistic.** For the days that the history still has, and for the newest test of the calibration, a query says how often the solver was right, for the house and for each room. `accuracy_daily_statistic` holds one row for each day and each kind of known place, and the engine never deletes them. Home Assistant does the same: [it deletes its states after some days, and it keeps its long-term statistics](https://data.home-assistant.io/docs/statistics/).
 
-**A capture is a SQLite file of its own,** and no row of the database names it. A replay reads one capture as a whole, and nothing that happens to the house later can change a recording. So a delete, a merge, an undo or a restore never touches a capture, and a room that a capture names can still be deleted. A person saves or deletes the whole file. The engine reads the row of `capture` from each file at its start, for the list on the screen. The tables in the file are:
+**A capture is a SQLite file of its own,** and no row of the database names it. A replay reads one capture as a whole, and nothing that happens to the house later can change a recording. So a delete, a merge, an undo or a restore never touches a capture, and a room that a capture names can still be deleted. The files are in the folder `captures` beside the database, and each name has the time of the start, such as `capture-20260921T141320Z.db`. A person saves or deletes the whole file. The engine reads the row of `capture` from each file at its start, for the list on the screen. The tables in the file are:
 
 | What it holds | Tables |
 |---|---|
