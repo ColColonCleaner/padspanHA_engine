@@ -9,6 +9,7 @@ import math
 import re
 import sqlite3
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Mapping
 
 from .storage.configuration_changes import Author
@@ -26,6 +27,29 @@ class Facts:
     floors: tuple[Mapping[str, Any], ...] = ()
     areas: tuple[Mapping[str, Any], ...] = ()
     entity_classes: Mapping[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class Placement:
+    """Where a floorplan is on its floor, as in the columns of `floorplan`. Each thing on its image has its place by it."""
+
+    floor: str | None
+    origin_x_m: float
+    origin_y_m: float
+    width_m: float
+    depth_m: float
+    rotation_degrees: float
+    shear_degrees: float
+    is_provisional: bool
+
+    def place(self, x_fraction: float, y_fraction: float) -> tuple[float, float]:
+        """The place on the floor for a place on the image."""
+        along, down = math.radians(self.rotation_degrees), math.radians(self.rotation_degrees + self.shear_degrees)
+        x, y = x_fraction * self.width_m, y_fraction * self.depth_m
+        return (
+            self.origin_x_m + x * math.cos(along) - y * math.sin(down),
+            self.origin_y_m + x * math.sin(along) + y * math.cos(down),
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +86,11 @@ class House:
     surfaces_m: dict[str, float] = field(default_factory=dict)
     # The outline of each room that has one, by the room's name.
     outlines: dict[str, Outline] = field(default_factory=dict)
+    # Each floorplan's place and its row, by its old key. A floorplan of a vacuum's map has its place here and no row yet.
+    placements: dict[str, Placement] = field(default_factory=dict)
+    floorplans: dict[str, int] = field(default_factory=dict)
+    # The corners of each box that the starter house drew, by the room's name.
+    starter_boxes: dict[str, list[tuple[float, float]]] = field(default_factory=dict)
     # Another key that a store can have for a floor.
     other_floor_keys: dict[str, str] = field(default_factory=dict)
 
@@ -88,6 +117,7 @@ class Run:
     what it omitted or changed."""
 
     db: sqlite3.Connection
+    config_dir: Path
     stores: StoreFiles
     author_id: int
     now_ms: int

@@ -15,10 +15,10 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
-from .upgrade_house import FABRIC, as_dict, as_list, as_number
+from .upgrade_house import FABRIC, HOUSE3D
+from .upgrade_readers import as_dict, as_list, as_number, as_points
 from .upgrade_run import Outline, Run
 
-HOUSE3D = "padspan_ha.house3d"
 Point = tuple[float, float]
 
 MATERIALS = ("brick", "concrete", "drywall", "glass", "metal", "stone", "tile", "wood")
@@ -174,12 +174,9 @@ def _from_a_wall(run: Run, wall: dict[str, Any], stored: Mapping[str, Any]) -> l
 def _points(wall: Mapping[str, Any]) -> list[Point]:
     """The points of a wall's line, without a point that equals the one before it."""
     found: list[Point] = []
-    for point in as_list(wall, "points_m"):
-        x, y = (as_number(value) for value in point) if isinstance(point, list) and len(point) == 2 else (None, None)
-        if x is None or y is None:
-            return []
-        if not found or found[-1] != (x, y):
-            found.append((x, y))
+    for point in as_points(wall, "points_m"):
+        if not found or found[-1] != point:
+            found.append(point)
     return found
 
 

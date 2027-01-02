@@ -14,10 +14,11 @@ import hashlib
 import math
 import re
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Any, Mapping
 
+from . import upgrade_floorplans
 from .upgrade_notes import Notes
+from .upgrade_readers import as_dict, as_list, as_number, as_points, time_ms
 from .upgrade_run import Outline, Run
 
 MODEL = "padspan_ha.model"
@@ -36,6 +37,8 @@ ROUND_WALL_PARTS = 24
 # The floor list of a home in which nobody changed it.
 DEFAULT_FLOOR = {"id": MAIN_FLOOR, "name": "Main Floor"}
 USUAL_FLOOR_HEIGHT_M = 2.8
+# A corner of the starter house is at its place, except for a rounded number.
+SAME_BOX_M = 0.002
 # The level that a floor's old key suggests, where nothing else gives one.
 USUAL_LEVELS = {
     **dict.fromkeys(("subbasement", "sub_basement"), -2),
@@ -73,6 +76,8 @@ def create(run: Run) -> None:
     used = {room_floor for outlines in drawn.values() for room_floor in outlines}
     floors = _floors(run, model, used)
     _create_floors(run, floors)
+    upgrade_floorplans.find_placements(run, drawn)
+    drawn |= upgrade_floorplans.traced_drawings(run, drawn)
     _create_rooms(run, model, drawn)
 
 
@@ -217,11 +222,11 @@ def _create_rooms(run: Run, model: Mapping[str, Any], drawn: dict[str, dict[str,
         wall_colors = _wall_colors(run.notes, name, finish, outline)
         room_id = run.add(
             "room",
-            at_ms=_time_ms(created.get("committed_at")) if outline else None,
+            at_ms=time_ms(created.get("committed_at")) if outline else None,
             floor_id=run.house.floors.get(floor or ""),
             name=name,
             home_assistant_area_id=area["area_id"] if area else None,
-            outline_creation_method=_creation_method(created) if outline else None,
+            outline_creation_method=_creation_method(created, run.house.starter_boxes.get(name)) if outline else None,
             outline_shape=outline[0] if outline else None,
             bottom_z_m=bottom,
             top_z_m=top,
@@ -304,7 +309,12 @@ def _outline(drawing: Any, notes: Notes, name: str) -> tuple[str, list[tuple[flo
     return None
 
 
-def _creation_method(drawing: Mapping[str, Any]) -> str:
+def _creation_method(drawing: Mapping[str, Any], starter_box: list[tuple[float, float]] | None) -> str:
+    """How the outline was created. A box of the starter house is one until a person changes it."""
+    corners = as_points(drawing, "points_m")
+    if starter_box and len(corners) == len(starter_box):
+        if all(math.dist(corner, place) <= SAME_BOX_M for corner, place in zip(corners, starter_box)):
+            return "starter_house"
     return "import" if drawing.get("committed_by") in ("external_import", "legacy_import") else "drawn"
 
 
@@ -398,30 +408,3 @@ def _is_square(before: tuple[float, float], corner: tuple[float, float], after: 
     size = math.dist(before, corner) * math.dist(corner, after)
     along = (corner[0] - before[0]) * (after[0] - corner[0]) + (corner[1] - before[1]) * (after[1] - corner[1])
     return size > 0 and abs(along) / size < 0.0175
-
-
-# -- small readers of a store ------------------------------------------------------------------------------------------------
-
-
-def as_dict(data: Mapping[str, Any], key: str) -> dict[str, Any]:
-    found = data.get(key)
-    return found if isinstance(found, dict) else {}
-
-
-def as_list(data: Mapping[str, Any], key: str) -> list[Any]:
-    found = data.get(key)
-    return found if isinstance(found, list) else []
-
-
-def as_number(value: Any) -> float | None:
-    """A finite number, or None."""
-    return value if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) else None
-
-
-def _time_ms(text: Any) -> int | None:
-    """A time such as `2026-12-31T08:00:00+00:00`, in Unix milliseconds."""
-    try:
-        time = datetime.fromisoformat(text)
-    except (TypeError, ValueError):
-        return None
-    return round(time.timestamp() * 1000) if time.tzinfo else None

@@ -14,7 +14,7 @@ from contextlib import closing
 from pathlib import Path
 from typing import Callable
 
-from . import upgrade_configuration, upgrade_files, upgrade_floor_components, upgrade_house
+from . import upgrade_configuration, upgrade_files, upgrade_floor_components, upgrade_floorplans, upgrade_house
 from .storage import database_file
 from .storage.configuration_changes import author_id
 from .storage.connection import connect, transaction
@@ -32,6 +32,7 @@ def _configuration(run: Run) -> None:
 PARTS: tuple[Callable[[Run], None], ...] = (
     _configuration,
     upgrade_house.create,
+    upgrade_floorplans.create,
     upgrade_floor_components.create,
 )
 
@@ -63,7 +64,7 @@ def run_upgrade(
     database_file.create_tables(part)
     with closing(connect(part)) as db:
         with transaction(db):
-            run = Run(db, stores, author_id(db, UPGRADE), now_ms, facts)
+            run = Run(db, config_dir, stores, author_id(db, UPGRADE), now_ms, facts)
             for fill in PARTS:
                 fill(run)
             _write_report(run)

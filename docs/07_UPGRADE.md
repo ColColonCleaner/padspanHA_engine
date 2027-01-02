@@ -97,9 +97,11 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 ### 7.5.2 Floorplans
 
-- The database holds the bytes of the image. A floorplan with a missing file keeps its size: it references a row of `floorplan_image` that has the width and the height and no bytes.
+- The database holds the bytes of the image. A floorplan with a missing file keeps its size: it references a row of `floorplan_image` that has the width and the height and no bytes. An image that is not a PNG file, or that is larger than 20MB, gives such a row too. The upgrade's list names each of these floorplans.
 - An image that a person cut or turned in the pre-engine version comes as it is, because the old file holds only the result. So all of it shows.
-- A floorplan with no scale gets a provisional placement over the rooms of its floor.
+- **A floorplan that a person measured or lined up** keeps its placement. One with no scale gets a provisional placement. When the house has the same rooms, the image lies with its rooms over them. Otherwise the whole image covers the rooms of its floor. On a floor with no rooms, the image is 12m wide.
+- **A blank floor into which a person put an image** becomes a floorplan with that image. The old file still calls it blank, so the upgrade compares the image with the blank sheet that the pre-engine version painted.
+- **The floorplan with the present map of a vacuum** gets its row together with that map.
 - **Each floor gets the origin of the house and no rotation,** because the pre-engine version has one coordinate system for all floors. So the places on a floor are the old ones. A floor whose floorplans nobody measured gets the mark `line_up_is_provisional`.
 - The upgrade stores a mirrored floorplan as a rotation and a shear that give the same result. The reason is that each length in the schema is above 0.
 - **The upgrade omits the link between two floorplans.** It also omits the empty margins that the pre-engine version added to an image so that things from another floorplan had space on it. Each floorplan now has its own placement on its floor, so a thing can be outside of an image.
@@ -111,7 +113,9 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 ### 7.5.3 Drawings
 
-- **A room with a drawing on several floorplans** has one outline on its floor. The upgrade's list names each drawing that differs from it.
+- **A room with a drawing on several floorplans** has one outline on its floor. The upgrade's list names each drawing that differs from it by more than 0.1m. A drawing on a floorplan with a provisional placement says nothing about a difference.
+- **A room that only a floorplan shows** gets its outline from there, through that floorplan's placement. A measured floorplan counts first, and then the oldest one.
+- **A starter house's box** keeps the creation method 'starter_house' as long as nobody changed it.
 - **A round room or subzone** becomes two corners: its center, and a point on the circle. Its wall has one color. When a person gave different colors to parts of a round wall, the wall gets the color of the room, and the upgrade's list names it.
 - **The color of one wall** goes to the corner at which that wall starts. The pre-engine version counted the walls after it left out each corner that was almost at the place of another one, and the upgrade counts in the same way.
 - **A room with pavers and another floor material** gets the one that the 3D house showed: the pavers outdoors, and the other one indoors. The upgrade's list names the second one.
