@@ -191,8 +191,8 @@ A restore can bring a file that another machine wrote or that somebody changed. 
 1. Open it with `trusted_schema=OFF`, `cell_size_check=ON` and `mmap_size=0`.
 2. Run `integrity_check`, and refuse the file on any error.
 3. Read `application_id` and `user_version`, and refuse an unknown value.
-4. Compare its tables, indexes and triggers with the script of that version, and refuse a difference.
-5. Run `foreign_key_check`.
+4. Run `foreign_key_check`.
+5. Migrate the copy to the present version, compare its tables, indexes, triggers and views with the script, and refuse a difference.
 
 ## 5.8 The checks of the script
 
@@ -204,6 +204,7 @@ A restore can bring a file that another machine wrote or that somebody changed. 
 | `tests/engine/test_schema_history.py` | Each table is in one of the three lists of the configuration changes, and an undo restores each earlier value |
 | `tests/engine/test_undo.py` | What an undo does when a later act, the engine or a foreign key changed the same things |
 | `tests/engine/test_database_file.py` | The pragmas, the creation, the copy and the checks of a file, and that `recreate_table` works for each table of the script |
+| `tests/engine/test_snapshots.py` | What a snapshot holds, which ones the engine keeps, and what a restore takes from a whole and from a damaged file |
 | `tests/engine/test_capture_file.py` | Each rule in the script for a capture's file, and that the file needs nothing from the database |
 | `tools/schema/check_forms.py` | The form of each table and column: the names, the units, the comments, the verbs and the rules of 5.2 |
 

@@ -27,6 +27,10 @@ APPLICATION_ID = 0x50645370
 FILE_SIZES_FOR_A_MIGRATION = 2
 
 
+class DatabaseDamaged(DatabaseRefused):
+    """The file is no whole database of PadSpan, so a snapshot can replace it."""
+
+
 def create_database(path: Path) -> None:
     """Creates an empty database with the script's tables. An existing file is an error."""
     if path.exists():
@@ -52,7 +56,7 @@ def set_identity(db: sqlite3.Connection, version: int) -> None:
 def schema_version(db: sqlite3.Connection, newest: int = SCHEMA_VERSION) -> int:
     """The schema version that a file has. A file of another program and a file of a newer PadSpan are refused."""
     if pragma(db, "application_id") != APPLICATION_ID:
-        raise DatabaseRefused("the file is not a database of PadSpan HA")
+        raise DatabaseDamaged("the file is not a database of PadSpan HA")
     version = int(pragma(db, "user_version"))
     if version > newest:
         raise DatabaseRefused(
@@ -79,7 +83,7 @@ def full_check(db: sqlite3.Connection) -> None:
 def _refuse_faults(db: sqlite3.Connection, check: str) -> None:
     faults = [text for (text,) in db.execute(f"PRAGMA {check}")]
     if faults != ["ok"]:
-        raise DatabaseRefused(f"SQLite's {check} found a fault: {faults[0]}")
+        raise DatabaseDamaged(f"SQLite's {check} found a fault: {faults[0]}")
 
 
 def need_free_space(db: sqlite3.Connection, path: Path) -> None:

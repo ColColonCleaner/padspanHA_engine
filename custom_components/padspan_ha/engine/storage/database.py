@@ -25,9 +25,9 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from itertools import groupby
 from pathlib import Path
-from typing import Any, Callable, Iterable, Iterator, Sequence, TypeVar
+from typing import Any, Awaitable, Callable, Iterable, Iterator, Sequence, TypeVar
 
-from . import configuration_changes, database_file, migrations
+from . import configuration_changes, database_file, migrations, restore, snapshots
 from .configuration_changes import ENGINE, Author, Write
 from .connection import DatabaseRefused, connect, use_write_ahead_log
 from .undo import NotUndone, undo
@@ -70,6 +70,7 @@ class Database:
 
     def __init__(self, folder: Path, *, now_ms: Callable[[], int] = wall_clock_ms) -> None:
         self.path = folder / database_file.DATABASE_NAME
+        self.snapshot_folder = folder / snapshots.FOLDER
         self._now_ms = now_ms
         self._writer = ThreadPoolExecutor(1, thread_name_prefix="padspan-engine-writer")
         self._readers = ThreadPoolExecutor(READERS, thread_name_prefix="padspan-engine-reader")
@@ -80,9 +81,14 @@ class Database:
         self._reader_connections: list[sqlite3.Connection] = []
         self._batch: list[Row] = []
         self._batch_lock = asyncio.Lock()
+        self._snapshot_lock = asyncio.Lock()
+        # Set while a read can run: from the open to the close, and not during a restore.
+        self._readable = asyncio.Event()
         self.is_open = False
         # False: the disk does not support the write-ahead log, and the bridge creates a repair issue.
         self.write_ahead_log = False
+        # What replaced a damaged file at the start. The bridge creates a repair issue from it. None: nothing did.
+        self.restored: restore.Restored | None = None
         # The reason why the newest batch is not on the disk. Empty: it is there.
         self.batch_error = ""
         self.counts = {"acts": 0, "batches": 0, "batch_rows": 0, "rows_discarded": 0}
@@ -96,7 +102,18 @@ class Database:
             "write_ahead_log": self.write_ahead_log,
             "waiting_rows": len(self._batch),
             "batch_error": self.batch_error,
+            "restored": self._restored_info(),
             "counts": dict(self.counts),
+        }
+
+    def _restored_info(self) -> dict[str, Any] | None:
+        done = self.restored
+        if done is None:
+            return None
+        return {
+            "snapshot": done.snapshot.name,
+            "damaged": done.damaged.name if done.damaged else None,
+            "lost": done.lost,
         }
 
     # -- the start and the stop -------------------------------------------------------------------------------------
@@ -105,6 +122,7 @@ class Database:
         """Opens the file, or creates it, and migrates it. It raises `DatabaseRefused` when the engine cannot use it."""
         self.write_ahead_log = await self._on_writer(self._open)
         self.is_open = True
+        self._readable.set()
         if not self.write_ahead_log:
             _LOGGER.warning(
                 "The disk of %s does not support SQLite's write-ahead log. PadSpan uses the slower rollback journal",
@@ -113,13 +131,18 @@ class Database:
 
     def _open(self) -> bool:
         try:
+            self.restored = restore.check_at_start(self.path, self.snapshot_folder, self._now_ms())
             if not self.path.exists():
                 database_file.create_database(self.path)
             self._db = connect(self.path)
             # A file of another program stays as it is, so this test comes before the first change to the file.
-            database_file.schema_version(self._db)
+            old = database_file.schema_version(self._db) < database_file.SCHEMA_VERSION
             write_ahead_log = use_write_ahead_log(self._db)
+            if old:
+                snapshots.create_snapshot(self.path, self.snapshot_folder, snapshots.BEFORE_UPGRADE, self._now_ms())
             migrations.migrate(self._db, self.path)
+            if old:
+                snapshots.create_snapshot(self.path, self.snapshot_folder, snapshots.AFTER_UPGRADE, self._now_ms())
             self._optimize(at_open=True)
             configuration_changes.create_triggers(self._db)
         except (sqlite3.Error, OSError) as error:
@@ -138,15 +161,18 @@ class Database:
         await asyncio.to_thread(self._close_all)
 
     def _close_all(self) -> None:
-        self._readers.shutdown()
-        for connection in self._reader_connections:
-            connection.close()
-        self._reader_connections = []
+        self._close_readers()
         try:
             self._writer.submit(self._close)
         except RuntimeError:  # a second call: the writer's thread has ended
             return
         self._writer.shutdown()
+
+    def _close_readers(self) -> None:
+        self._readers.shutdown()
+        for connection in self._reader_connections:
+            connection.close()
+        self._reader_connections = []
 
     def _close(self) -> None:
         connection, self._db = self._db, None
@@ -247,6 +273,7 @@ class Database:
 
     async def read(self, query: Callable[[sqlite3.Connection], T]) -> T:
         """Runs a function that reads, on a connection that cannot write. All its queries see the same moment."""
+        await self._readable.wait()
         return await asyncio.get_running_loop().run_in_executor(self._readers, self._read, query)
 
     def _read(self, query: Callable[[sqlite3.Connection], T]) -> T:
@@ -264,6 +291,63 @@ class Database:
             raise TypeError("a read gives its rows as a list, and never a cursor")
         return result
 
+    # -- the snapshots ------------------------------------------------------------------------------------------------
+
+    async def snapshot(self, reason: str) -> snapshots.Snapshot:
+        """Writes one snapshot, such as before an act that can lose something, and deletes the ones that are too old."""
+        await self.write_batch()
+        async with self._snapshot_lock:
+            return await asyncio.to_thread(self._snapshot, reason)
+
+    def _snapshot(self, reason: str) -> snapshots.Snapshot:
+        now_ms = self._now_ms()
+        created = snapshots.create_snapshot(self.path, self.snapshot_folder, reason, now_ms)
+        snapshots.delete_old_snapshots(self.snapshot_folder, now_ms)
+        return created
+
+    async def snapshot_once_a_day(self) -> snapshots.Snapshot | None:
+        """Writes the daily snapshot when the newest one is a day old and the setup changed since then."""
+        existing = await asyncio.to_thread(snapshots.snapshots_in, self.snapshot_folder)
+        if existing:
+            newest = existing[0].created_ms
+            if self._now_ms() - newest < snapshots.DAY_MS:
+                return None
+            if not await self.read(lambda db: snapshots.setup_changed_since(db, newest)):
+                return None
+        return await self.snapshot(snapshots.DAILY)
+
+    async def restore(self, snapshot: Path) -> list[str]:
+        """Replaces the database with a snapshot, and keeps what only the present file has, such as the history. It gives
+        each part that was lost. An error before the exchange of the files changes nothing.
+
+        The live state still describes the former database afterwards, so its owner computes it again.
+        """
+        await self.snapshot(snapshots.BEFORE_RESTORE)
+        self._readable.clear()
+        try:
+            # No batch may arrive between the copy of the history and the exchange of the files.
+            async with self._batch_lock:
+                return await self._on_writer(lambda: self._restore(snapshot))
+        finally:
+            if self._db is not None:
+                self._readable.set()
+            else:
+                self.is_open = False
+
+    def _restore(self, snapshot: Path) -> list[str]:
+        part = database_file.new_part(self.path)
+        lost = restore.build(snapshot, self.path, part, self._now_ms())
+        self._close_readers()
+        self._close()
+        # The close emptied the log. A log that is still there belongs to the former file, and the new one must not read it.
+        for ending in ("-wal", "-shm"):
+            self.path.with_name(self.path.name + ending).unlink(missing_ok=True)
+        database_file.finish_part(part, self.path)
+        self._readers = ThreadPoolExecutor(READERS, thread_name_prefix="padspan-engine-reader")
+        self._of_thread = threading.local()
+        self._open()
+        return lost
+
     # -- the care for the file --------------------------------------------------------------------------------------
 
     async def run_care(
@@ -274,12 +358,17 @@ class Database:
         while True:
             await asyncio.sleep(batch_interval_s)
             await self.write_batch()
+            await self._care_once(self.snapshot_once_a_day)
             if time.monotonic() >= next_maintenance:
                 next_maintenance += maintenance_interval_s
-                try:
-                    await self.maintain()
-                except sqlite3.Error as error:
-                    _LOGGER.error("The database's daily maintenance failed, and PadSpan goes on: %s", error)
+                await self._care_once(self.maintain)
+
+    async def _care_once(self, work: Callable[[], Awaitable[Any]]) -> None:
+        """Runs one piece of the care. A fault in it goes into the log and stops nothing, and the next interval tries again."""
+        try:
+            await work()
+        except (sqlite3.Error, DatabaseRefused, OSError) as error:
+            _LOGGER.error("The care for the database failed, and PadSpan goes on: %s: %s", type(error).__name__, error)
 
     async def maintain(self) -> bool:
         """The daily work: new statistics for SQLite's planner, and an empty log. False when a reader blocked the log."""

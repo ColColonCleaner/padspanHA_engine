@@ -10,10 +10,10 @@ This file says how PadSpan HA becomes an engine in its own process, a thin integ
 | The contract: the frame, the envelope, the streams, the commands | Built, with tests |
 | The process of the engine: start, heartbeat, stop, lock, streams | Built, with tests |
 | The script of the database | Built, with tests. The owner accepted it at version 59 |
-| The code around the database: the writer, the readers, the batch, the changes with their undo, the migrations | Built, with tests |
+| The code around the database: the writer, the readers, the batch, the changes with their undo, the migrations, the snapshots and the restore | Built, with tests |
 | Everything else | Not built |
 
-**What comes next:** the snapshots, the check at the start and the restore, which are step 5 in [7.2 Phase 1, the core: in progress](#7.2%20Phase%201,%20the%20core:%20in%20progress). Nearly every feature builds on the database script, so a change to it now needs a reason that the work itself shows.
+**What comes next:** the upgrade from the pre-engine version, which is step 6 in [7.2 Phase 1, the core: in progress](#7.2%20Phase%201,%20the%20core:%20in%20progress). Nearly every feature builds on the database script, so a change to it now needs a reason that the work itself shows.
 
 **Nobody can install this repository.** A notice in [README.md](./README.md) says so until phase 6.
 
@@ -169,7 +169,7 @@ The cleanup of the pre-engine version, the list of its functions, the decisions 
 2. The process of the engine. Done.
 3. The script of the database, and the owner's word on it. Done, at version 59.
 4. The code around the database: the one writer, the pragmas of a connection, the batches, the configuration changes with their undo, the migrations, the care of the file ([5.3 The connections](./docs/05_SQLITE_RULES.md#5.3%20The%20connections), [5.6 Migrations](./docs/05_SQLITE_RULES.md#5.6%20Migrations)). Done.
-5. The snapshots, the check at the start and the restore.
+5. The snapshots, the check at the start and the restore. Done.
 6. The upgrade from the pre-engine version, for each of its stores, with made-up files ([7. The upgrade](./docs/07_UPGRADE.md)).
 7. The record of the finished features: a file that names, for each function and each of its limits, the test that proves it. A check fails when that test does not exist.
 

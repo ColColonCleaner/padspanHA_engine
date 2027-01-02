@@ -20,7 +20,7 @@ Everything is in `padspan_ha/` below Home Assistant's config folder, because eac
 
 ### 8.2.1 When
 
-- Once a day, when something changed that the snapshot holds.
+- Once a day, when the setup or the calibration changed since the newest snapshot. A change to the history, to an address or to an unnamed device does not count, because those change all the time.
 - Before an upgrade that changes the database, and after it.
 - Before an action that can lose something, such as a merge of two rooms or the deletion of a floorplan or a device.
 
@@ -38,11 +38,13 @@ The database script lists these tables. A snapshot contains the images of the fl
 
 ### 8.2.3 How
 
-The engine creates a new file with the script's tables, and copies the rows in one read transaction. Then it creates the indexes, the counters and the triggers. The file has the ending `.part` until a check passes and the engine syncs the file to the disk. So a file with the name of a snapshot is always whole. A start deletes each `.part` that it finds.
+The engine creates a new file with the script's tables, and copies the rows in one read transaction. Then it creates the indexes, the counters and the triggers. The file has the ending `.part` until a check passes and the engine syncs the file to the disk. So a file with the name of a snapshot is always whole. The engine deletes each old `.part` when it creates the next snapshot.
+
+The snapshots are in the folder `snapshots` beside the database. A name holds the time in UTC and the reason, such as `padspan-20270102-031500-000-daily.db`.
 
 ### 8.2.4 How long
 
-The engine keeps one snapshot for each of the last 7 days, and one for each of the last 4 weeks. Together they use less than 1GB and less than 10% of the free space. The engine always keeps the newest one.
+The engine keeps one snapshot for each of the last 7 days, one for each of the last 4 weeks, and the 3 newest ones from before an action or an upgrade. Together they use less than 1GB and less than 10% of the free space. The engine always keeps the newest one.
 
 ## 8.3 The backup of Home Assistant
 
@@ -78,6 +80,11 @@ An administrator chooses it on the screen or with the action `padspan_ha.restore
 4. It copies the history and the stays of the guests from the present file, for each device and address that the copy has. It also copies an ended stay whose device the copy lacks, and the track of each outing that the copy has. It does not change the options of the vacation mode, or the lights that stay on through the evening (`entity.vacation_evening_light`). It keeps the sync configuration that each WLED light had before PadSpan controlled it (`light_wled_original_sync`), because an older copy can lack it. The copy holds the newest location and the newest time in a room of each device, so the later one of the two is the newest row after the restore.
 5. It closes the database, replaces the file, deletes the old log, and starts again. A person does not have to reload anything.
 
+The engine does the steps 2 to 4 on a new file beside the database. So an error there, or a stop of the process, leaves the present database as it is.
+
+- **A scanner, a room or a floor that only the history references** comes back too, and it is retired.
+- **A scanner that somebody deleted and added again** has another `id` in the two files. The engine finds it by its source.
+
 After it, the bridge deletes each entity of PadSpan whose device or subzone the database does not have. A piece of furniture with no model file shows as a box, and the screen asks for the library again.
 
 ### 8.4.2 A restore of some parts
@@ -97,8 +104,12 @@ Home Assistant restores the files while PadSpan does not run. The start then fin
 
 1. The engine opens the file for reading only, and it runs `quick_check`. A connection that can write would delete the log beside a damaged file, and a repair can need the log.
 2. **The check passes:** the engine continues.
-3. **The check fails:** the engine looks for the newest snapshot that passes. It then renames the damaged file and its log to `padspan.db.bad-<time>`, uses the snapshot as the database, and copies the history and the stays of the guests from the damaged file when it can read them. A repair issue names both files.
+3. **The check fails:** the engine looks for the newest snapshot that passes. It then renames the damaged file and its log to `padspan.db.bad-<time>`, uses the snapshot as the database, and copies the history and the stays of the guests from the damaged file when it can read them. A repair issue names both files, and each part of the history that was lost.
 4. **No snapshot passes:** the engine does not move the damaged file, and it stops with exit code 4. It never replaces a damaged database with an empty one. That would look as if all data was lost, and it would hide the file that still has the data.
+
+**The file is missing:** when a snapshot exists, the engine uses the newest good one, as for a damaged file. With no snapshot, the home is new, and the engine creates an empty database.
+
+**How the engine reads a damaged file:** it checks each table on a connection of its own and copies only the whole tables. After one read of a damaged page, SQLite refuses each write on the same connection (measured with SQLite 3.50.4). When nothing can read the counters of the ids, the engine adds 1,000,000 to each one, so no new thing gets the `id` of a lost one.
 
 A file with a higher version than the engine's stops it in the same way. The message says that a newer PadSpan HA wrote it.
 

@@ -28,12 +28,17 @@ COPY_NAME = "{name}.version-{version}"
 
 
 def migrate(
-    db: sqlite3.Connection, path: Path, *, steps: Mapping[int, Step] = STEPS, newest: int = database_file.SCHEMA_VERSION
+    db: sqlite3.Connection,
+    path: Path,
+    *,
+    steps: Mapping[int, Step] = STEPS,
+    newest: int = database_file.SCHEMA_VERSION,
+    keep_copy: bool = True,
 ) -> bool:
     """Brings an open database to the newest version. True when a step ran.
 
     Before the first step it writes a checked copy beside the file, such as `padspan.db.version-59`. The next start
-    that needs no step deletes the copy.
+    that needs no step deletes the copy. A file that is a copy itself needs none, so `keep_copy` is false there.
     """
     version = database_file.schema_version(db, newest)
     if version == newest:
@@ -46,7 +51,8 @@ def migrate(
             f"the database has schema version {version}, and PadSpan HA has no step from version {missing[0]}"
         )
     database_file.need_free_space(db, path)
-    database_file.copy_database(db, path.with_name(COPY_NAME.format(name=path.name, version=version)))
+    if keep_copy:
+        database_file.copy_database(db, path.with_name(COPY_NAME.format(name=path.name, version=version)))
     set_pragma(db, "foreign_keys", "OFF", 0)
     try:
         for number in range(version, newest):
