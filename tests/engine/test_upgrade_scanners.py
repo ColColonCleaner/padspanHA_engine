@@ -174,12 +174,15 @@ def test_the_area_counts_and_the_report_names_a_room_that_a_person_chose(home, a
 
 
 def test_a_room_keeps_its_id_in_espresense_companion(home) -> None:
-    notes = home.upgrade(espresense_room_map={"kitchen_1": "Kitchen", "kitchen_2": "Kitchen", "gone": "Gone"})
+    notes = home.upgrade(
+        espresense_room_map={"": "Hall", "kitchen_1": "Kitchen", "kitchen_2": "Kitchen", "gone": "Gone"}
+    )
     assert home.rows("SELECT name, espresense_room_id FROM room ORDER BY name") == [
         ("Hall", None),
         ("Kitchen", "kitchen_1"),
     ]
     assert notes == [
+        ("espresense_room_of_no_room", None, "Hall", None, None),
         ("second_espresense_room", "kitchen_2", "Kitchen", None, "kitchen_1"),
         ("espresense_room_of_no_room", "gone", "Gone", None, None),
     ]

@@ -1,0 +1,2 @@
+# The functions of docs/reference/FUNCTIONS.md that the new version has in full, each with the tests that prove it.
+# tools/functions/check_finished.py gives the form and checks it. A function that is not here is not finished.

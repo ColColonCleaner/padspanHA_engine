@@ -130,7 +130,7 @@ def _add_espresense_rooms(run: Run, rooms: Mapping[str, Any]) -> None:
     """The id that each room has in ESPresense Companion. A room here can represent one room there."""
     taken: dict[str, str] = {}
     for espresense_id, name in rooms.items():
-        if str(name) not in run.house.rooms:
+        if not espresense_id or str(name) not in run.house.rooms:
             run.notes.add(SETTINGS, "room", "espresense_room_of_no_room", espresense_id, name=str(name))
         elif str(name) in taken:
             run.notes.add(
