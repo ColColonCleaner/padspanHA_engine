@@ -3,7 +3,7 @@
 The upgrade takes a home from **the pre-engine version** of PadSpan HA to a version with an engine, with all of its data. The pre-engine version keeps its data in Home Assistant's store files and has no database. The upgrade creates the rows of the database from these files once. This document is only about that first upgrade. A later upgrade changes the schema by the steps of [5.6 Migrations](./05_SQLITE_RULES.md#5.6%20Migrations).
 
 > [!NOTE]
-> The code exists for the run itself and for the configuration keys (`upgrade.py` and the files beside it). The code for the other stores does not exist yet, and no store file from a real home has been converted to the schema. The rules here follow the accepted schema, version 59. A change to the schema changes them in the same commit.
+> The code exists for every store (`upgrade.py` and the files beside it). Its tests use made-up files, and no store file from a real home has been converted to the schema. The rules here follow the accepted schema, version 59. A change to the schema changes them in the same commit.
 
 ## 7.1 What a person sees
 
@@ -71,6 +71,17 @@ A person then has two options. They repair the file, for example from a backup, 
 `upgrade_note` holds each record that the upgrade omitted or changed, with the id of a sentence for a person and the values in it. The screen shows this list once, and a person can find it later on the configuration screen. A person must learn about a moved floorplan from this list, and not by accident.
 
 A test checks the rule for each store: each record of the file is a row, or it is on that list.
+
+### 7.3.7 The start
+
+The engine starts the upgrade by itself, in a home that has store files and no database. A home with a snapshot is not such a home, because the snapshot replaces the lost database.
+
+1. The engine waits for `INIT`, which names the config folder.
+2. It asks the bridge for the facts about Home Assistant with the request `give_upgrade_facts`: the floors, the areas, the scanners, the persons and a few more. The bridge answers after Home Assistant started. Before that, a scanner can be missing, and the upgrade would retire it.
+3. It runs the upgrade beside its heartbeat, and then it opens the new database as at every other start.
+4. When the upgrade fails, the engine sends the file and the reason with the request `report_failed_upgrade`. Then it stops with exit code 5.
+
+When a person continues without a file, the bridge starts the engine again. The answer to `give_upgrade_facts` then has the name of that file.
 
 ## 7.4 General rules for a value
 

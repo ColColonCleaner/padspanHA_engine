@@ -13,7 +13,7 @@ The integration's setup ends before the engine is ready, so the engine never del
 - The engine sends a heartbeat every second. The engine has 60s to send the first one, because a cold start loads numpy and checks the database.
 - After 5s of silence, the bridge ends the process and starts it again. It waits 1s before the first new start, and it doubles the wait each time after that, up to 60s.
 - After 5 failures within 10 minutes it stops, and a repair issue names the last lines of the engine's log.
-- Two exit codes mean that a new start cannot help: another engine holds the lock, or the engine cannot open the database. The bridge then does not start the engine again. The bridge creates a repair issue at once.
+- Three exit codes mean that a new start cannot help: another engine holds the lock, the engine cannot open the database, or the upgrade from the pre-engine version failed. The bridge then does not start the engine again. The bridge creates a repair issue at once.
 
 ### 9.1.3 The stop
 

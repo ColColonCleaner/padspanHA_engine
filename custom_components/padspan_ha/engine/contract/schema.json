@@ -341,6 +341,90 @@
     "ok"
    ],
    "additionalProperties": true
+  },
+  "UpgradeFacts": {
+   "description": "What the upgrade from the pre-engine version needs to know about Home Assistant. The bridge gives it after Home Assistant started, as the result of the request `give_upgrade_facts`.",
+   "type": "object",
+   "properties": {
+    "floors": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": {}
+     }
+    },
+    "areas": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": {}
+     }
+    },
+    "entity_classes": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    },
+    "scanners": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": {}
+     }
+    },
+    "persons": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    },
+    "users": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    },
+    "notify_entities": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "automatic_notify_target": {
+     "type": "string"
+    },
+    "wled_addresses": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    },
+    "continue_without": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [],
+   "additionalProperties": true
+  },
+  "UpgradeFailure": {
+   "description": "Why the upgrade created no database. The bridge creates a repair issue from it. `store_file_name` is empty when no single file is the reason.",
+   "type": "object",
+   "properties": {
+    "reason": {
+     "type": "string"
+    },
+    "store_file_name": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "reason"
+   ],
+   "additionalProperties": true
   }
  }
 }

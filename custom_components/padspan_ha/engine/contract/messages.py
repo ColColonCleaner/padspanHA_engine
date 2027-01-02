@@ -27,6 +27,8 @@ An UNSUBSCRIBE frame has no payload. The kinds BATCH, INPUT and EVENT in
 frames.py have no message yet. Each one gets its message with the part of the
 engine that reads or sends it.
 
+UpgradeFacts is the result of a request, and UpgradeFailure is the data of one.
+
 Two more messages go between a client and the bridge, and no frame carries
 them: SubscribeRequest and Ack. MESSAGES lists every class, for the tool that
 writes the schema and the client's types.
@@ -246,10 +248,45 @@ class Result:
     error: str = ""
 
 
+@dataclass(frozen=True, slots=True)
+class UpgradeFacts:
+    """What the upgrade from the pre-engine version needs to know about Home Assistant. The bridge gives it after Home
+    Assistant started, as the result of the request `give_upgrade_facts`."""
+
+    # Each floor with its `floor_id`, `name` and `level`, and each area with its `area_id`, `name` and `floor_id`.
+    floors: list[dict[str, Any]] = field(default_factory=list)
+    areas: list[dict[str, Any]] = field(default_factory=list)
+    # The device class of each entity that has one, by the entity's id.
+    entity_classes: dict[str, str] = field(default_factory=dict)
+    # Each scanner with its `source`, and the `device_id` and the `area_id` of its device.
+    scanners: list[dict[str, Any]] = field(default_factory=list)
+    # Each person's name and the id of that person's user, both by the id of the `person` entity.
+    persons: dict[str, str] = field(default_factory=dict)
+    users: dict[str, str] = field(default_factory=dict)
+    # The id of each notify entity, and the target that the pre-engine version picked for a notification with no target.
+    notify_entities: list[str] = field(default_factory=list)
+    automatic_notify_target: str = ""
+    # The hardware address of each WLED controller, by its device in Home Assistant.
+    wled_addresses: dict[str, str] = field(default_factory=dict)
+    # Each store file that nothing can read and that a person gave up.
+    continue_without: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True, slots=True)
+class UpgradeFailure:
+    """Why the upgrade created no database. The bridge creates a repair issue from it. `store_file_name` is empty when no
+    single file is the reason."""
+
+    reason: str
+    store_file_name: str = ""
+
+
 # The actions that the engine can ask of the bridge. An action gets its name here, with its data and what its result
 # holds, when the engine part that needs it is written. The engine asks for no other one, and the bridge refuses every
 # other one. An `act` is something else: a saved change to the configuration (storage/configuration_changes.py).
-BRIDGE_REQUESTS: tuple[str, ...] = ()
+UPGRADE_FACTS = "give_upgrade_facts"  # no data; the result is an UpgradeFacts message
+UPGRADE_FAILED = "report_failed_upgrade"  # the data is an UpgradeFailure message; the result is empty
+BRIDGE_REQUESTS: tuple[str, ...] = (UPGRADE_FACTS, UPGRADE_FAILED)
 # How long the engine waits for a Result. After that time, the action counts as not done.
 REQUEST_TIMEOUT_S = 10.0
 
@@ -269,4 +306,6 @@ MESSAGES = (
     Shutdown,
     Request,
     Result,
+    UpgradeFacts,
+    UpgradeFailure,
 )

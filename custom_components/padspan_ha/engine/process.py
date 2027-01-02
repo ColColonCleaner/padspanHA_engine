@@ -8,6 +8,8 @@ stdout. The process:
 
 - takes the exclusive lock on its data folder, or says that another engine holds it and exits with code 3;
 - opens the database while the heartbeat runs, or says why it does not open and exits with code 4 (storage/database.py);
+- creates the database from the pre-engine version's store files at the first start, or says why it cannot and exits
+  with code 5 (first_start.py);
 - sends HELLO with the contract version and its epoch, a number that changes at each start;
 - sends HEARTBEAT at a fixed interval;
 - keeps the INIT message, which names the folders and Home Assistant's own settings;
@@ -38,19 +40,20 @@ import time
 from pathlib import Path
 from typing import Any, BinaryIO, Callable, Mapping
 
-from . import codec, streams
+from . import codec, first_start, streams
 from .bridge_calls import BridgeCalls
 from .command_registry import UNKNOWN, CommandRegistry
 from .contract import CONTRACT_VERSION, frames, messages
 from .contract.frames import Frame, Kind
 from .lock import EngineLock
 from .storage.connection import DatabaseRefused
-from .storage.database import Database
+from .storage.database import Database, wall_clock_ms
 
 EXIT_OK = 0
 EXIT_PROTOCOL = 2
 EXIT_LOCKED = 3
 EXIT_DATABASE = 4
+EXIT_UPGRADE = 5
 LOCK_NAME = "padspan_engine.lock"
 INFO_COMMAND = "padspan_engine/info"
 READ_SIZE = 65536
@@ -123,6 +126,7 @@ class EngineProcess:
         self._started = time.monotonic()
         self.epoch = time.time_ns() // 1_000_000
         self.init: messages.Init | None = None
+        self._init_arrived = asyncio.Event()
         self.counts = {
             "unknown_kinds": 0,
             "not_handled_yet": 0,
@@ -215,6 +219,7 @@ class EngineProcess:
             self.counts["bad_payloads"] += 1
             log(f"an INIT frame that is not an Init message: {err}")
             return
+        self._init_arrived.set()
         if self.init.contract_version != CONTRACT_VERSION:
             log(
                 f"the bridge speaks contract version {self.init.contract_version}, and the engine speaks {CONTRACT_VERSION}"
@@ -373,10 +378,22 @@ class EngineProcess:
 
     # -- the database -------------------------------------------------------------------------------------------------
 
+    async def _wait_for_init(self) -> messages.Init:
+        while self.init is None:
+            await self._init_arrived.wait()
+        return self.init
+
     async def _run_database(self, database: Database, wake: Callable[[], None]) -> None:
-        """Opens the database and then cares for it. When it does not open, the frame loop stops with its exit code."""
+        """Opens the database and then cares for it. When it does not open, the frame loop stops with its exit code. In a
+        home with store files from the pre-engine version, the upgrade creates the database first."""
         try:
+            await first_start.upgrade_when_needed(database, self.bridge, self._wait_for_init, wall_clock_ms)
             await database.open()
+        except first_start.UpgradeFailed as err:
+            log(f"the upgrade from the pre-engine version created no database, so the engine stops: {err}")
+            self._exit_code = EXIT_UPGRADE
+            wake()
+            return
         except Exception as err:  # noqa: BLE001 - an engine with no database can serve nothing, whatever the reason is
             reason = str(err) if isinstance(err, DatabaseRefused) else f"{type(err).__name__}: {err}"
             log(f"the engine cannot use its database, so it stops: {reason}")

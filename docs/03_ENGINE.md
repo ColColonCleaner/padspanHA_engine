@@ -16,6 +16,8 @@ The engine then takes an exclusive lock on `padspan_engine.lock` in its data fol
 
 The engine sends `HELLO` and its heartbeat first, and the writer thread opens the database at the same time. So a long migration never looks like an engine that hangs.
 
+A home with no database and no snapshot can have the pre-engine version's store files. The engine then waits for `INIT`, which names the config folder, and it looks for these files before it creates a database ([7.3.7 The start](./07_UPGRADE.md#7.3.7%20The%20start)).
+
 ### 3.1.2 The exit codes
 
 | Code | What it means |
@@ -24,6 +26,7 @@ The engine sends `HELLO` and its heartbeat first, and the writer thread opens th
 | 2 | A frame broke the wire format |
 | 3 | Another engine holds the lock |
 | 4 | The database does not open, and no snapshot can replace it |
+| 5 | The upgrade from the pre-engine version created no database |
 
 ### 3.1.3 The loop and the threads
 

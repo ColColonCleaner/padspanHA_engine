@@ -190,7 +190,12 @@ Some events in Home Assistant change data that the engine owns, such as a new na
 
 The engine decides, and the bridge acts. When an engine rule needs an action in Home Assistant, the engine sends a `REQUEST` with a number, and it waits for the `RESULT` with that number. When no result arrives within 10s, the engine treats the action as not done, and the rule continues.
 
-`BRIDGE_REQUESTS` lists every action that the engine may request. The engine cannot send any other request, and the bridge checks the name and the data again. The list is empty until an engine part needs its first action.
+`BRIDGE_REQUESTS` lists every action that the engine may request. The engine cannot send any other request, and the bridge checks the name and the data again. An action gets its name there when the engine part that needs it is built:
+
+| Request | Its data | What the bridge does |
+|---|---|---|
+| `give_upgrade_facts` | Nothing | It gives the facts that the upgrade needs, as an `UpgradeFacts` message. It answers after Home Assistant started, so the engine waits up to 15 minutes |
+| `report_failed_upgrade` | An `UpgradeFailure` message | It creates a repair issue with the file and the reason |
 
 Each request is for one specific action with its data, such as `ask this scanner for its list`. There is no general request that can call any action. So a fault in the engine cannot switch or publish anything that the list does not name.
 

@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Mapping
 
+from .contract import messages
 from .storage.configuration_changes import Author
 from .upgrade_device_keys import DeviceKey, parse
 from .upgrade_files import StoreFiles
@@ -45,6 +46,12 @@ class Facts:
     wled_addresses: Mapping[str, str] = field(default_factory=dict)
     time_zone: str = "UTC"
     users: Mapping[str, str] = field(default_factory=dict)
+
+    @classmethod
+    def from_bridge(cls, answer: messages.UpgradeFacts, time_zone: str) -> Facts:
+        facts = messages.to_dict(answer)
+        del facts["continue_without"]
+        return cls(**facts, time_zone=time_zone)
 
 
 @dataclass(frozen=True, slots=True)

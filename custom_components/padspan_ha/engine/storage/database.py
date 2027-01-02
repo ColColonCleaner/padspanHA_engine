@@ -118,6 +118,10 @@ class Database:
 
     # -- the start and the stop -------------------------------------------------------------------------------------
 
+    def is_new(self) -> bool:
+        """Whether the home has neither a database nor a snapshot that can replace a lost one."""
+        return not self.path.exists() and not snapshots.snapshots_in(self.snapshot_folder)
+
     async def open(self) -> None:
         """Opens the file, or creates it, and migrates it. It raises `DatabaseRefused` when the engine cannot use it."""
         self.write_ahead_log = await self._on_writer(self._open)

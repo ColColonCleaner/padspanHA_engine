@@ -10,12 +10,14 @@ child's exit, and never for a fixed time.
 
 from __future__ import annotations
 
+import itertools
 import json
 import queue
 import shutil
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -63,8 +65,11 @@ class Child:
         self.send(Kind.COMMAND, codec.dumps({"type": name, "data": data}), stream=request)
 
     def next(self, kind: int) -> Frame:
-        """The next frame of this kind. Frames of another kind before it are dropped."""
+        """The next frame of this kind. Frames of another kind before it are dropped. The heartbeats never stop, so the
+        wait has a limit of its own."""
+        end = time.monotonic() + WAIT_S
         while True:
+            assert time.monotonic() < end, f"no frame of kind {kind} came within {WAIT_S}s"
             frame = self.frames.get(timeout=WAIT_S)
             assert frame is not None, f"the engine's stdout ended before a frame of kind {kind}: {self.stderr()}"
             if frame.kind == kind:
@@ -182,10 +187,19 @@ def test_the_info_command_answers_on_its_request_number_and_the_engine_loaded_no
     assert "custom_components" not in info["modules"]
 
 
+def send_init(child: Child, config_dir: Path) -> None:
+    init = messages.Init(
+        config_dir=str(config_dir),
+        data_dir=str(config_dir / "data"),
+        contract_version=CONTRACT_VERSION,
+        time_zone="America/Chicago",
+    )
+    child.send(Kind.INIT, codec.dumps(messages.to_dict(init)))
+
+
 def test_an_init_frame_is_kept(start, tmp_path) -> None:
     child = start()
-    init = messages.Init(config_dir=str(tmp_path), data_dir=str(tmp_path / "data"), contract_version=CONTRACT_VERSION)
-    child.send(Kind.INIT, codec.dumps(messages.to_dict(init)))
+    send_init(child, tmp_path)
     child.command(process.INFO_COMMAND, request=1)
     assert child.reply(1).result["init"] is True
 
@@ -228,9 +242,12 @@ def test_bytes_that_break_the_wire_format_stop_the_engine_with_exit_code_2(start
     assert "breaks the wire format" in child.stderr()
 
 
-def wait_for_the_database(child: Child) -> dict:
-    """Asks the engine about itself until its database is open, and gives what it says about it."""
-    for request in range(1, 10_000):
+def wait_for_the_database(child: Child, config_dir: Path = Path("no such folder")) -> dict:
+    """Asks the engine about itself until its database is open, and gives what it says about it. A new home waits for the
+    INIT frame first."""
+    send_init(child, config_dir)
+    end = time.monotonic() + WAIT_S
+    for request in itertools.takewhile(lambda _: time.monotonic() < end, itertools.count(1)):
         child.command(process.INFO_COMMAND, request=request)
         database = child.reply(request).result["database"]
         if database["open"]:
