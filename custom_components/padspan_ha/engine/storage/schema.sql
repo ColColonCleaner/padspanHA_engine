@@ -1,4 +1,4 @@
--- The PadSpan engine's database, schema version 58. This one script creates all tables, indexes and triggers.
+-- The PadSpan engine's database, schema version 59. This one script creates all tables, indexes and triggers.
 --
 -- The parts of the script, in order. Section 4.4 of `docs/04_DATABASE.md` has the same parts:
 --    1. General configuration and configuration changes: the choices with one value for the whole house, who created and
@@ -174,6 +174,8 @@
 --       move         to give a thing another place
 --       line up      to give a floorplan or a vacuum's map its placement
 --       save         to keep what a person changed on a screen. The engine then creates, updates or deletes the rows
+--       dismiss      to remove a notice from the screens, so that it does not come back
+--       snooze       to remove a notice from the screens for some time
 --       install      to put a version of PadSpan into Home Assistant. No text calls a new version an update
 --       upgrade      to move a home and its data to a later version. The upgrade from the pre-engine version creates the
 --                    rows of this database from the files of that version
@@ -5310,20 +5312,20 @@ CREATE TABLE client_notice (
     shown_ms         INTEGER,
     -- 1: a person dismissed the notice.
     dismissed        INTEGER NOT NULL DEFAULT 0 CHECK (dismissed IN (0, 1)),
-    -- How many times a person put the notice off. Each time makes the pause before the next offer longer.
-    put_off_count    INTEGER NOT NULL DEFAULT 0 CONSTRAINT client_notice_put_off_count_limit CHECK (put_off_count >= 0),
-    -- The time before which no screen shows the notice again. NULL: nobody put it off.
-    put_off_until_ms INTEGER,
+    -- How many times a person snoozed the notice. Each time makes the next snooze longer.
+    snooze_count     INTEGER NOT NULL DEFAULT 0 CONSTRAINT client_notice_snooze_count_limit CHECK (snooze_count >= 0),
+    -- The time before which no screen shows the notice again. NULL: nobody snoozed it.
+    snoozed_until_ms INTEGER,
     -- 1: a person used the feature that the notice is about.
     feature_used     INTEGER NOT NULL DEFAULT 0 CHECK (feature_used IN (0, 1)),
     created_ms       INTEGER NOT NULL,
     created_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
     updated_ms       INTEGER NOT NULL,
     updated_by       INTEGER NOT NULL REFERENCES author (id) ON DELETE RESTRICT,
-    -- A notice that a person put off says until when.
-    CONSTRAINT client_notice_put_off_complete CHECK ((put_off_count = 0) = (put_off_until_ms IS NULL)),
+    -- A notice that a person snoozed says until when.
+    CONSTRAINT client_notice_snooze_complete CHECK ((snooze_count = 0) = (snoozed_until_ms IS NULL)),
     -- A notice about which nothing happened needs no row.
-    CONSTRAINT client_notice_states_something CHECK (shown_ms IS NOT NULL OR dismissed = 1 OR put_off_count > 0 OR feature_used = 1)
+    CONSTRAINT client_notice_states_something CHECK (shown_ms IS NOT NULL OR dismissed = 1 OR snooze_count > 0 OR feature_used = 1)
 ) STRICT, WITHOUT ROWID;
 
 -- The device that a person carries while they use the Locate screen, which guides them to another device: which way to walk,

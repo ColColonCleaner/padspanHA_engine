@@ -137,6 +137,8 @@ The other words:
 | **move** | Gives a thing another place |
 | **line up** | Gives a floorplan or a vacuum's map its placement |
 | **save** | Keeps what a person changed on a screen. The engine then creates, updates or deletes the rows |
+| **dismiss** | Removes a notice from the screens, so that it does not come back |
+| **snooze** | Removes a notice from the screens for some time |
 | **install** | Puts a version of PadSpan into Home Assistant. No text calls a new version an update, because an update changes a row |
 | **upgrade** | Moves a home and its data to a later version. The upgrade from the pre-engine version creates the rows of this database from the files of that version |
 
@@ -423,7 +425,7 @@ Each entity that PadSpan uses is a row of `entity`, and every other table refere
 - **Each screen starts with the view and the style of the house.** A browser can remember a saved view as its home view, a saved style for its screen, and another one for the time after sunset.
 - **Each layer that a style shows is a row of `viewer_style_layer`,** such as the furniture, the people, the shades or the signal strength. No layer belongs to only one view. A new layer needs a new word and no new column.
 - **Each choice of how the viewer draws the house is a column of `viewer_style`,** and not a configuration key. So a saved style brings all of them back together. Two groups of choices stay configuration keys. The quality depends on the speed of the screen's graphics chip, and the options for the picture of the signal strength belong to the tools for the calibration.
-- A notice about the whole house has several facts, such as when a screen showed it and until when a person put it off. So these notices, and the tips among them, have the table `client_notice`.
+- A notice about the whole house has several facts, such as when a screen showed it and until when a person snoozed it. So these notices, and the tips among them, have the table `client_notice`.
 
 ### 4.4.13 Pre-engine upgrade helper tables
 
