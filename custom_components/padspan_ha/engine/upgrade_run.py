@@ -158,8 +158,13 @@ class Run:
     # The `id` of each light group and of each subzone by its old key.
     light_groups: dict[str, int] = field(default_factory=dict)
     subzones: dict[str, int] = field(default_factory=dict)
+    # The `id` of each calibration point by its old id.
+    points: dict[str, int] = field(default_factory=dict)
     # Each vacuum by the id that an old record has for it.
     vacuums: dict[str, Vacuum] = field(default_factory=dict)
+    # For each calibration point of a vacuum, by its old id: its outing, its standstill where that one has a place, and the
+    # weight that the outing's influence gives.
+    vacuum_points: dict[str, tuple[int, int | None, float]] = field(default_factory=dict)
 
     def device(self, old_key: object) -> int | None:
         """The `id` of a device by any of its old keys. None: no device has the key."""

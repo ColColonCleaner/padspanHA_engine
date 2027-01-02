@@ -39,6 +39,10 @@ NO_INPUT = "0" * 64
 USUAL_HEIGHT_M = 1.0
 
 
+# The place of a point whose standstill has it.
+OF_STANDSTILL = {"floor_id": None, "x_m": None, "y_m": None, "z_m": None, "z_is_provisional": 0}
+
+
 def create(run: Run) -> None:
     radio = as_dict(run.stores.data("calibration"), "radio")
     if radio.get("kind") in MODELS:
@@ -95,7 +99,8 @@ class _Points:
         method = METHOD_BY_SOURCE.get(str(stored.get("source")), method)
         if method == "room" and not room:
             method = "spot"  # a label that a person typed
-        place, signals = self._place(stored, room), _signals(stored)
+        outing_id, standstill_id, influence_weight = run.vacuum_points.get(str(stored.get("id")), (None, None, 1.0))
+        place, signals = self._place(stored, room) if standstill_id is None else dict(OF_STANDSTILL), _signals(stored)
         if place is None or not signals:
             reason = "point_without_place" if place is None else "point_without_signal"
             run.notes.add(STORE, "calibration_point", reason, str(stored.get("id")), name=room or None)
@@ -106,7 +111,7 @@ class _Points:
         weight = as_number(
             stored.get("robot_weight") if is_vacuum and stored.get("robot_weight") else stored.get("weight")
         )
-        point_id = run.add(
+        point_id = run.points[str(stored.get("id"))] = run.add(
             "calibration_point",
             at_ms=measured_ms,
             creation_method="walk" if is_walk else method,
@@ -114,12 +119,16 @@ class _Points:
             # The old panel computed the room from the outlines. Only where no floor is known, it is the one fact about the
             # place.
             stated_room_id=(
-                run.house.room_of_the_past(run, room) if room and place["floor_id"] is None and not is_walk else None
+                run.house.room_of_the_past(run, room)
+                if room and place["floor_id"] is None and standstill_id is None and not is_walk
+                else None
             ),
             **place,
             calibration_sender_id=self._sender(str(stored.get("device_id") or ""), is_vacuum),
             measured_ms=measured_ms,
-            weight_fraction=min(max(1.0 if weight is None else weight, 0.01), 1.0),
+            weight_fraction=min(max((1.0 if weight is None else weight) / influence_weight, 0.01), 1.0),
+            vacuum_outing_id=outing_id,
+            vacuum_standstill_id=standstill_id,
         )
         for key, values in signals.items():
             run.add(

@@ -38,6 +38,11 @@ class LineUp:
     rotation_degrees: float
     # -1 where the vacuum's own y axis goes up. The y axis of each map here goes down.
     y_side: int
+    # Valetudo counts a heading from north, and every other source from the vacuum's own x axis.
+    is_valetudos: bool
+    # When the line-up started, and the old key of its floorplan. Without a key, nothing says for how long it counted.
+    placed_ms: int
+    floorplan: str
     map_id: int = 0
     is_present: bool = False
 
@@ -47,6 +52,10 @@ class LineUp:
         x, y = x - self.origin_x_m, y - self.origin_y_m
         return x * math.cos(angle) + y * math.sin(angle), y * math.cos(angle) - x * math.sin(angle)
 
+    def heading_on_map(self, heading: float) -> float:
+        """The heading on the map, from its x axis to its y axis, for a heading in the vacuum's own axes."""
+        return self.y_side * (heading - 90 if self.is_valetudos else heading) % 360
+
 
 def line_up_hash(numbers: Any) -> str:
     """The text with which an old record names the line-up that gave its places."""
@@ -55,6 +64,14 @@ def line_up_hash(numbers: Any) -> str:
 
 def present_map(line_ups: Mapping[str, LineUp]) -> int | None:
     return next((line_up.map_id for line_up in line_ups.values() if line_up.is_present), None)
+
+
+def line_up_at(line_ups: Mapping[str, LineUp], at_ms: int, floorplan: str | None = None) -> LineUp | None:
+    """The line-up that counted at a time, for a record that names none. A record can also name the floorplan."""
+    for line_up in line_ups.values():
+        if at_ms >= line_up.placed_ms:
+            return line_up if line_up.floorplan and floorplan in (None, line_up.floorplan) else None
+    return None
 
 
 def create(run: Run, store: str, vacuum_id: int, link: Mapping[str, Any]) -> dict[str, LineUp]:
@@ -85,7 +102,7 @@ def create(run: Run, store: str, vacuum_id: int, link: Mapping[str, Any]) -> dic
 def _earlier(link: Mapping[str, Any]) -> dict[str, Any]:
     """The link that this one replaced. When the dock gave a new map its place, the store kept only what changed."""
     if before := as_dict(link, "before_anchor"):
-        return dict(link) | {"anchored": None, "before_anchor": None} | before
+        return dict(link) | {"anchored": None, "before_anchor": None, "was_replaced": True} | before
     return as_dict(as_dict(link, "auto_linked"), "before")
 
 
@@ -101,18 +118,22 @@ def _line_up(run: Run, store: str, link: Mapping[str, Any]) -> LineUp | None:
     side = 1 if determinant > 0 else -1
     if max(abs(b * side + d), abs(e * side - a)) > SMALL_DIFFERENCE * math.hypot(a, d):
         run.notes.add(store, "vacuum_map", "line_up_changed_the_shape", key)
-    return LineUp(floor, origin_x, origin_y, math.degrees(math.atan2(d, a)), side)
+    at = (as_dict(link, "anchored") or as_dict(link, "auto_linked")).get("at")
+    placed_ms = time_ms(at) or time_ms(_plan(run, key).get("created")) or run.now_ms
+    # The vacuum can have drawn several new maps with one floorplan, and the store has only the one before the last.
+    floorplan = "" if link.get("was_replaced") else key
+    is_valetudos = link.get("format") == "valetudo"
+    rotation = math.degrees(math.atan2(d, a))
+    return LineUp(floor, origin_x, origin_y, rotation, side, is_valetudos, placed_ms, floorplan)
 
 
 def _add_map(run: Run, vacuum_id: int, link: Mapping[str, Any], line_up: LineUp, *, is_present: bool) -> int:
     """The row of a map, and its placement."""
     by_dock, by_fit = as_dict(link, "anchored"), as_dict(link, "auto_linked")
-    plan = _plan(run, str(link.get("map_id")))
-    placed_ms = time_ms((by_dock or by_fit).get("at")) or time_ms(plan.get("created")) or run.now_ms
     backup_id, backed_up_ms = _backup(run, link)
     map_id = run.add(
         "vacuum_map",
-        at_ms=placed_ms,
+        at_ms=line_up.placed_ms,
         vacuum_id=vacuum_id,
         manufacturer_map_id=str(link.get("robot_map_id") or "") or None,
         manufacturer_backup_id=backup_id,
@@ -123,7 +144,7 @@ def _add_map(run: Run, vacuum_id: int, link: Mapping[str, Any], line_up: LineUp,
     has_fit = score is not None and inside is not None
     run.add(
         "vacuum_map_placement",
-        at_ms=placed_ms,
+        at_ms=line_up.placed_ms,
         vacuum_map_id=map_id,
         floor_id=run.house.floors[line_up.floor],
         placed_origin_x_m=line_up.origin_x_m,
@@ -133,7 +154,7 @@ def _add_map(run: Run, vacuum_id: int, link: Mapping[str, Any], line_up: LineUp,
         line_up_method="dock" if by_dock else "fit" if by_fit else "user",
         fit_fraction=min(max(score or 0.0, 0.0), 1.0) if has_fit else None,
         floor_in_rooms_fraction=min(max(inside or 0.0, 0.0), 1.0) if has_fit else None,
-        placed_ms=placed_ms,
+        placed_ms=line_up.placed_ms,
     )
     return map_id
 

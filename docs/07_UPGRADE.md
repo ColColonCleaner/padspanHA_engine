@@ -33,6 +33,7 @@ The upgrade takes a home from **the pre-engine version** of PadSpan HA to a vers
 | The stores, one JSON file for each | `.storage/padspan_ha.<name>` |
 | The recorded paths of the devices | `.storage/padspan_ha.traceback_segments/` |
 | The captures | `.storage/padspan_ha.capture_sessions/` |
+| The records of each vacuum's cleans and standstills, and the signal strengths during its newest cleans | `.storage/padspan_ha.robot_beacon_records/` and its folder `signal/` |
 | The images of the floorplans | `padspan_ha/maps/`, and `www/padspan_ha/maps/` in a home that never ran the version 0.38.143 or a later one |
 
 Some files are not for the engine:
@@ -227,7 +228,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - **The old file's samples give the median, the mean and the spread** of each signal strength. Where it has no samples, its median is also the mean.
 - **The upgrade omits and lists** a point with no place in meters on a floorplan that has no place, and a point with no signal strength.
 - **A scanner that only an old point names** gets a retired row when Home Assistant does not have it. A node of ESPresense or Tasmota stays in the house, because Home Assistant cannot say whether it is gone.
-- **The time at which a person deleted a scanner's calibration** becomes `scanner.calibration_start_ms`.
+- **The time at which a person deleted a scanner's calibration** becomes `scanner.calibration_start_ms`. So does the time before which a person set a scanner's measurements aside on the Cleanup card, because somebody had moved the scanner. The later one counts.
 - **A point that the pre-engine version created by itself from a stationary beacon gets the creation method `stationary_beacon`.** Nothing can prove today that the beacon was at its place then. So a person can find these points and delete them together.
 - **Each walk through a room becomes a row of `calibration_walk`,** with the points of that room's walk. Each walk with the phone's camera becomes a row too. After an import of exported points, only the label of a point says which walk gave it. So a person can now delete such a walk at any time.
 - **The type of the radio model in use** stays. The upgrade omits the numbers of the model, because the engine computes them from the points. The row has a hash that no input has, so the engine runs the test at its first start. The upgrade's own time goes into `locations_changed_since_ms`, because the new solver gives other answers.
@@ -241,7 +242,22 @@ The pre-engine version keeps one store for each vacuum, and its records of clean
 
 - **The link of a map to a floorplan** becomes a map with a placement. Its six numbers become a place and a rotation. The method of the line-up is `fit` where the store says that the engine did it, and `user` otherwise. When they also contain a different scale or a shear, the upgrade's list says so, and the screen asks for a new line-up.
 - **A place of an outing** is a place in the house in the old store. The upgrade computes its place on the vacuum's map from the line-up that gave it. When the store does not say which line-up that was, the outing keeps its times and has no places, because a guess could be wrong and nothing would show the error.
-- **A direction in a vacuum's own axes** becomes one on its map.
+- **A direction in a vacuum's own axes** becomes one on its map. Valetudo counts a direction from north, and the other sources count from the vacuum's own x axis.
+- **The stop of a room location run** names a floorplan and no line-up. So its place counts only with the line-up of that floorplan. When the vacuum drew its map again, an older stop gets no place, because nothing says how often the map changed before.
+- **The records of a clean** name its line-up at each standstill. A clean whose standstills name two line-ups has no places.
+- **A clean with no record of its own** gets its times from its standstills and the reason `record_cut`. One that was open when Home Assistant stopped has the reason `engine_restart`, and its choices come from the vacuum's store.
+- **The tag of an outing** is the one that its calibration points or its run name. An outing that names none has the vacuum's present tag, but only when no point and no run for this vacuum names another tag. With no known tag, the outing keeps its standstills and loses their signal strengths.
+- **The device with the present tag's address** becomes the vacuum's tag (`device.vacuum_id`). The upgrade's list names a tag that no device has, or whose device a person carries.
+- **A standstill keeps the signal strength of each second.** The old file has the mean of a second, and the row has that mean as its median. A stop of a room location run has one median for the whole stop.
+- **The signal strengths of a whole clean** exist for the newest 40 cleans, as one mean every 2s. They count only outside the standstills that have their own.
+- **The word `left_out` for a tag** means `refuted` only since version 2 of its tag rules. Before that, it meant that nothing proved the tag.
+- **A point that the store calls added and that no longer exists** means that a person deleted it, so the engine never creates it again. When a person took back a whole outing, the outing gets the mark `excluded_by_user`. An outing whose points are in the calibration again has no such mark.
+- **A Wi-Fi signal strength** gets the standstill whose span contains its time. One from a drive gets the line-up of that time. The upgrade's list gives the count of those with no place.
+- **The cells that the Beacon program kept for the scores** were in the house, and a score spot is on a map. Each old cell becomes the map's cell that contains its middle, on the first vacuum with a present map on that floor.
+- **An answer to a finding** stays where it is about a scanner, a calibration point or two rooms. The old list named each finding only by a hash, so the upgrade computes the hash of each possible one. An answer about a place, such as a doorway, has no place in the old store. The upgrade omits it, and its list gives the count. The engine asks again when it still finds such a thing.
+- **The upgrade omits the accuracy scores of a room location run,** because the old store has only rounded percentages, with no count of their spots.
+- **The upgrade omits the old room offsets** and their versions (the store `robot_beacon_tighten`). They correct the old solver, and the new one gives other answers. The engine computes its own from later standstills.
+- **The upgrade omits what the engine computes again:** the floor that a vacuum reached, the visits to each cell, the counts, and what the old solver said about the tag.
 - **A room location run and a clean** each become an outing. The stops of a run become standstills of the type `target`. When the store does not say how many targets the run planned, its two counts of targets stay NULL.
 - **A link also holds the link before it.** When the vacuum drew a new map since then, the older one becomes a retired map, and the records of that time keep their places. When both links name the same map, only the newer placement counts. The image of an older map stays with that map.
 - **The name of a vacuum** stays empty, because the old file only copied it from Home Assistant.

@@ -35,6 +35,7 @@ def create(run: Run) -> None:
     known = [as_dict(run.stores.data("fabric"), "scanner_positions_m"), rooms, offsets, weakest, with_look]
     named = {key for places in (*known, lost, disabled, excluded) for key in places}
     cleared = as_dict(run.stores.data("calibration"), "cleared")
+    aside = as_dict(as_dict(run.stores.data("vacuum"), "cleanup"), "aside")
     for key in sorted(named):
         device = devices.get(key, {})
         retired_ms = time_ms(as_dict(lost, key).get("marked_at")) or run.now_ms if key in lost else None
@@ -52,8 +53,10 @@ def create(run: Run) -> None:
             weakest_accepted_rssi_dbm=_weakest(run, key, weakest.get(key)),
             disabled_since_ms=min((time for time in since if time), default=run.now_ms) if is_disabled else None,
             disabled_notice_dismissed=int(is_disabled and excluded.get(key, {}).get("keep_off") is True),
-            # A person deleted the scanner's calibration then.
-            calibration_start_ms=time_ms(cleared.get(key)),
+            # A person deleted the scanner's calibration then, or said that somebody had moved the scanner.
+            calibration_start_ms=max(
+                filter(None, (time_ms(cleared.get(key)), time_ms(as_dict(aside, key).get("before")))), default=None
+            ),
             retired_ms=retired_ms,
         )
     _add_espresense_rooms(run, as_dict(settings, "espresense_room_map"))

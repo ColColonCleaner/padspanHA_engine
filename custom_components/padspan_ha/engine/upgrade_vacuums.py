@@ -43,6 +43,8 @@ class Vacuum:
     line_ups: dict[str, upgrade_vacuum_maps.LineUp] = field(default_factory=dict)
     # The row of each preset by its old id.
     presets: dict[str, int] = field(default_factory=dict)
+    # The start, the end and the row of each standstill at a target.
+    targets: list[tuple[int, int, int]] = field(default_factory=list)
 
 
 def create(run: Run) -> None:
