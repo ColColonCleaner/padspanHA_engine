@@ -33,13 +33,14 @@ USUAL_WIDTH_M = 12.0
 # Two outlines of one room differ when a corner is farther away than this.
 SAME_OUTLINE_M = 0.1
 Box = tuple[float, float, float, float]
+Point = tuple[float, float]
 Drawings = dict[str, dict[str, dict[str, Any]]]
 
 
 def find_placements(run: Run, drawn: Drawings) -> None:
     """Finds where each floorplan is, before the rooms have rows. One that nobody placed gets a guess over the rooms."""
     records = as_dict(run.stores.data("model"), "map_transforms")
-    for plan in _plans(run):
+    for plan in plans_of(run):
         key, floor = str(plan["id"]), run.house.floor_key(plan.get("floor_id"))
         if floor is None:
             run.notes.add(MAPS, "floorplan", "floorplan_on_no_floor", key, name=_name(plan), old_value=plan["floor_id"])
@@ -54,7 +55,7 @@ def traced_drawings(run: Run, drawn: Drawings) -> Drawings:
     room already, the house's counts, and a note names the other one when it differs."""
     found: Drawings = {}
     plans = sorted(
-        _plans(run),
+        plans_of(run),
         key=lambda plan: (
             run.house.placements[str(plan["id"])].is_provisional,
             str(plan.get("created") or ""),
@@ -86,7 +87,7 @@ def create(run: Run) -> None:
     settings, records = run.stores.data("settings"), as_dict(run.stores.data("model"), "map_transforms")
     hidden = {str(key) for key in as_list(settings, "hidden_map_ids")}
     of_vacuums = _floorplans_of_vacuums(run)
-    for plan in _plans(run):
+    for plan in plans_of(run):
         key = str(plan["id"])
         # The image of a vacuum's map has its place from that map. The part for the vacuums creates its row.
         if key in of_vacuums:
@@ -119,7 +120,7 @@ def create(run: Run) -> None:
                 run.db.execute("UPDATE floor SET line_up_is_provisional = 0 WHERE id = ?", (floor_id,))
 
 
-def _plans(run: Run) -> list[dict[str, Any]]:
+def plans_of(run: Run) -> list[dict[str, Any]]:
     return [plan for plan in as_list(run.stores.data("maps"), "maps") if isinstance(plan, dict) and plan.get("id")]
 
 
@@ -221,7 +222,7 @@ def _area(box: Box) -> float:
     return (box[2] - box[0]) * (box[3] - box[1])
 
 
-def _middle(box: Box) -> tuple[float, float]:
+def _middle(box: Box) -> Point:
     return (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
 
 

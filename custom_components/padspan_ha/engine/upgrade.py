@@ -14,7 +14,14 @@ from contextlib import closing
 from pathlib import Path
 from typing import Callable
 
-from . import upgrade_configuration, upgrade_files, upgrade_floor_components, upgrade_floorplans, upgrade_house
+from . import (
+    upgrade_configuration,
+    upgrade_files,
+    upgrade_floor_components,
+    upgrade_floorplan_files,
+    upgrade_floorplans,
+    upgrade_house,
+)
 from .storage import database_file
 from .storage.configuration_changes import author_id
 from .storage.connection import connect, transaction
@@ -33,6 +40,7 @@ PARTS: tuple[Callable[[Run], None], ...] = (
     _configuration,
     upgrade_house.create,
     upgrade_floorplans.create,
+    upgrade_floorplan_files.create,
     upgrade_floor_components.create,
 )
 

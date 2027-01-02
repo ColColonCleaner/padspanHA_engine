@@ -50,6 +50,7 @@ class Home:
         self.floors = ["ground", "upstairs"]
         self.areas: list[str] = []
         self.hidden: list[str] = []
+        self.corrections: dict[str, Any] = {}
 
     def image(self, name: str, content: bytes, folder: str = "padspan_ha/maps") -> None:
         path = self.folder / folder / name
@@ -66,7 +67,7 @@ class Home:
             for name, shape in (rooms or {}).items()
         }
         store(self.folder, "maps", {"maps": list(plans)})
-        store(self.folder, "model", {"map_transforms": placed or {}})
+        store(self.folder, "model", {"map_transforms": placed or {}, "scan_corrections": self.corrections})
         store(self.folder, "fabric", {"floors": {"ground": {"rooms": drawings}}})
         store(self.folder, "settings", {"hidden_map_ids": self.hidden})
         facts = Facts(
