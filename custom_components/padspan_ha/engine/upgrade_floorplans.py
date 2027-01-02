@@ -86,11 +86,10 @@ def create(run: Run) -> None:
     """Creates the floorplans with their images and their known lengths."""
     settings, records = run.stores.data("settings"), as_dict(run.stores.data("model"), "map_transforms")
     hidden = {str(key) for key in as_list(settings, "hidden_map_ids")}
-    of_vacuums = _floorplans_of_vacuums(run)
     for plan in plans_of(run):
         key = str(plan["id"])
-        # The image of a vacuum's map has its place from that map. The part for the vacuums creates its row.
-        if key in of_vacuums:
+        # The image of a vacuum's map has its place from that map, and the part for the vacuums created its row.
+        if key in run.house.floorplans:
             continue
         placement, content = run.house.placements[key], _image_content(run, plan)
         floorplan_type = _floorplan_type(plan, content)
@@ -120,6 +119,20 @@ def create(run: Run) -> None:
                 run.db.execute("UPDATE floor SET line_up_is_provisional = 0 WHERE id = ?", (floor_id,))
 
 
+def add_vacuum_map(run: Run, plan: Mapping[str, Any], placement: Placement) -> int:
+    """The row of a floorplan that shows a vacuum's map, with its image and no place of its own."""
+    hidden = {str(key) for key in as_list(run.stores.data("settings"), "hidden_map_ids")}
+    return run.add(
+        "floorplan",
+        at_ms=time_ms(plan.get("created")),
+        name=_name(plan),
+        floorplan_type="vacuum_map",
+        hidden=int(str(plan["id"]) in hidden),
+        placement_is_provisional=0,
+        floorplan_image_id=_add_image(run, plan, placement, _image_content(run, plan)),
+    )
+
+
 def plans_of(run: Run) -> list[dict[str, Any]]:
     return [plan for plan in as_list(run.stores.data("maps"), "maps") if isinstance(plan, dict) and plan.get("id")]
 
@@ -138,15 +151,6 @@ def _floorplan_type(plan: Mapping[str, Any], content: bytes | None) -> str:
     if kind == "scan":
         return "drawing_file" if as_dict(plan, "scan").get("source") in DRAWING_FILES else "scan"
     return "sketch" if kind == "sketch" else "scale_drawing"
-
-
-def _floorplans_of_vacuums(run: Run) -> set[str]:
-    """The floorplans that show the present map of a vacuum."""
-    found = set()
-    for name, file in run.stores.files.items():
-        if name.startswith("padspan_ha.vacuum") and isinstance(file.data, dict):
-            found.add(str(as_dict(file.data, "link").get("map_id")))
-    return found
 
 
 # -- the placement --------------------------------------------------------------------------------------------------------

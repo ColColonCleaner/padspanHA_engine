@@ -19,6 +19,7 @@ from .upgrade_notes import Notes
 
 if TYPE_CHECKING:
     from .upgrade_furniture import Piece
+    from .upgrade_vacuums import Vacuum
 
 UPGRADE = Author("upgrade")
 ENTITY_ID = re.compile(r"(?=.{1,255}$)[a-z0-9_]+\.[a-z0-9_]+")
@@ -103,7 +104,7 @@ class House:
     surfaces_m: dict[str, float] = field(default_factory=dict)
     # The outline of each room that has one, by the room's name.
     outlines: dict[str, Outline] = field(default_factory=dict)
-    # Each floorplan's place and its row, by its old key. A floorplan of a vacuum's map has its place here and no row yet.
+    # Each floorplan's place and its row, by its old key.
     placements: dict[str, Placement] = field(default_factory=dict)
     floorplans: dict[str, int] = field(default_factory=dict)
     # The corners of each box that the starter house drew, by the room's name.
@@ -157,6 +158,8 @@ class Run:
     # The `id` of each light group and of each subzone by its old key.
     light_groups: dict[str, int] = field(default_factory=dict)
     subzones: dict[str, int] = field(default_factory=dict)
+    # Each vacuum by the id that an old record has for it.
+    vacuums: dict[str, Vacuum] = field(default_factory=dict)
 
     def device(self, old_key: object) -> int | None:
         """The `id` of a device by any of its old keys. None: no device has the key."""

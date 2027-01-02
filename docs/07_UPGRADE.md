@@ -101,7 +101,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - An image that a person cut or turned in the pre-engine version comes as it is, because the old file holds only the result. So all of it shows.
 - **A floorplan that a person measured or lined up** keeps its placement. One with no scale gets a provisional placement. When the house has the same rooms, the image lies with its rooms over them. Otherwise the whole image covers the rooms of its floor. On a floor with no rooms, the image is 12m wide.
 - **A blank floor into which a person put an image** becomes a floorplan with that image. The old file still calls it blank, so the upgrade compares the image with the blank sheet that the pre-engine version painted.
-- **The floorplan with the present map of a vacuum** gets its row together with that map.
+- **The floorplan with the image of a vacuum's map** gets its row together with that map, and its place comes from the map. When a person gave such a floorplan another shape or moved it to another floor, it stays a usual floorplan with its own placement.
 - **Each floor gets the origin of the house and no rotation,** because the pre-engine version has one coordinate system for all floors. So the places on a floor are the old ones. A floor whose floorplans nobody measured gets the mark `line_up_is_provisional`.
 - The upgrade stores a mirrored floorplan as a rotation and a shear that give the same result. The reason is that each length in the schema is above 0.
 - **The upgrade omits the link between two floorplans.** It also omits the empty margins that the pre-engine version added to an image so that things from another floorplan had space on it. Each floorplan now has its own placement on its floor, so a thing can be outside of an image.
@@ -243,6 +243,9 @@ The pre-engine version keeps one store for each vacuum, and its records of clean
 - **A place of an outing** is a place in the house in the old store. The upgrade computes its place on the vacuum's map from the line-up that gave it. When the store does not say which line-up that was, the outing keeps its times and has no places, because a guess could be wrong and nothing would show the error.
 - **A direction in a vacuum's own axes** becomes one on its map.
 - **A room location run and a clean** each become an outing. The stops of a run become standstills of the type `target`. When the store does not say how many targets the run planned, its two counts of targets stay NULL.
+- **A link also holds the link before it.** When the vacuum drew a new map since then, the older one becomes a retired map, and the records of that time keep their places. When both links name the same map, only the newer placement counts. The image of an older map stays with that map.
+- **The name of a vacuum** stays empty, because the old file only copied it from Home Assistant.
+- **A vacuum that is no longer in the list of vacuums** is retired, and so is one with no entity and no address. The upgrade's list names the first kind.
 - **The room of a segment** gets no row, because the store does not say whether a person confirmed it. The engine computes it from the placement during each read. The screen shows the pairs, and a person can correct each one.
 - **A preset names rooms by their names.** Each name finds its room, and the upgrade's list names one that finds none, with the preset.
 - **A rename or a delete of a room did not reach these stores.** So each name in them can be out of date, and the upgrade treats none as proof.
@@ -261,7 +264,7 @@ The pre-engine version keeps one store for each vacuum, and its records of clean
 - **The last room of a device,** which the old store holds in addition to the paths, becomes the end of its newest span. When the newest span is in another room, the upgrade creates one with the same start and end, and it does not count as an arrival. An older last room changes nothing.
 - **Each period during which the house heard an address** becomes a row of `identifier_heard_span` with its scanners. An address that no other store names gets its row here, with no device.
 - **Each count of persons that somebody confirmed** becomes a row of `occupancy_person_count_check`, with the old estimate beside it.
-- **Each capture** becomes a file of its own. The transaction of the upgrade does not cover these files, so an upgrade that starts again replaces each one.
+- **Each capture** becomes a file of its own. The upgrade's transaction does not cover these files, so an upgrade that starts again replaces each one.
   - `solver_input` holds the old header as it is, and the ids that its scanners, its rooms and its floors have here. Its version is 0, because the new solver counts its own forms from 1.
   - A phone's key is a secret, and a person can share a capture. So the file says `irk` in its place.
   - A device that the home does not know gets a negative id, so nobody can confuse it with another device.

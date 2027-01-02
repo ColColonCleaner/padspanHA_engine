@@ -35,6 +35,7 @@ from . import (
     upgrade_rules,
     upgrade_scanners,
     upgrade_subzones,
+    upgrade_vacuums,
     upgrade_viewer,
 )
 from .storage import database_file
@@ -54,6 +55,8 @@ def _configuration(run: Run) -> None:
 PARTS: tuple[Callable[[Run], None], ...] = (
     _configuration,
     upgrade_house.create,
+    # It creates the floorplan of each vacuum's map, so the floorplans come after it.
+    upgrade_vacuums.create,
     upgrade_floorplans.create,
     upgrade_floorplan_files.create,
     upgrade_floor_components.create,

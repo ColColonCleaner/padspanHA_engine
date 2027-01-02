@@ -234,12 +234,6 @@ def test_a_known_length_that_gives_no_scale_is_in_the_report(home) -> None:
     assert home.rows("SELECT known_length_number, length_m FROM floorplan_known_length") == [(1, 8)]
 
 
-def test_the_floorplan_of_a_vacuum_waits_for_the_vacuums(home) -> None:
-    store(home.folder, "vacuum.2", {"link": {"map_id": "b"}})
-    home.upgrade(plan("a"), plan("b"))
-    assert home.rows("SELECT name FROM floorplan") == [("Plan a",)]
-
-
 # -- the placement --------------------------------------------------------------------------------------------------------
 
 
