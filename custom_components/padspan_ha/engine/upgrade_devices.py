@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping
 
 from . import upgrade_identifiers, upgrade_rules
-from .upgrade_device_keys import ADDRESS, DeviceKey, identity_of, parse, shown
+from .upgrade_device_keys import ADDRESS, DeviceKey, identity_of, names_scanner, parse, shown
 from .upgrade_readers import as_dict, as_list, dict_of, time_ms
 from .upgrade_run import Run
 
@@ -44,7 +44,8 @@ class OldDevice:
     alone_in_beacon_report: bool = False
     person_id: int | None = None
     expected_room_id: int | None = None
-    has_rule: bool = False
+    # Whether a rule, an automation or an object names it.
+    is_used: bool = False
     id: int = 0
 
     @property
@@ -59,7 +60,7 @@ class OldDevice:
             or self.alone_in_beacon_report
             or self.person_id
             or self.expected_room_id
-            or self.has_rule
+            or self.is_used
             or any(key.kind == "irk" for key in self.keys)
         )
 
@@ -199,7 +200,7 @@ def _set_marks(run: Run, book: DeviceBook) -> None:
     settings = run.stores.data("settings")
     for device, _ in _named(run, book, SETTINGS, "followed_addrs", as_list(settings, "followed_addrs")):
         device.tracking_choice = "followed"
-    pinned = [key for key in as_dict(run.stores.data("fabric"), "beacon_positions_m") if not _is_scanner_beacon(key)]
+    pinned = [key for key in as_dict(run.stores.data("fabric"), "beacon_positions_m") if not is_scanner_beacon(key)]
     placed = [device for device, _ in _named(run, book, "padspan_ha.fabric", "beacon_positions_m", pinned)]
     still = _named(run, book, SETTINGS, "distance_stationary_devices", as_list(settings, "distance_stationary_devices"))
     for device in (*placed, *(device for device, _ in still)):
@@ -297,7 +298,7 @@ def _key_of(device: OldDevice) -> str:
 
 
 def _collect_rules(run: Run, book: DeviceBook) -> None:
-    """The devices that a notification rule or a presence automation names. A rule can have an address that a phone no longer
+    """The devices that a notification rule, a presence automation or a look in the 3D house names. A rule can have an address that a phone no longer
     uses, and then the id in the old device store names the phone."""
     for key, rule in run.stores.data("follow_alerts").items():
         if upgrade_rules.is_kept(rule):
@@ -305,17 +306,21 @@ def _collect_rules(run: Run, book: DeviceBook) -> None:
             if address is not None and registered is not None:
                 book.by_key.setdefault(address, registered)
             for device, _ in _named(run, book, "padspan_ha.follow_alerts", "notification_rule", [key]):
-                device.has_rule = True
+                device.is_used = True
     for rule in as_list(run.stores.data("settings"), "padspan_automations"):
         found = book.get(rule.get("device_key")) if upgrade_rules.can_run(rule) else None
         if found is not None:
-            found.has_rule = True
+            found.is_used = True
+    for key, look in as_dict(run.stores.data("house3d"), "devices").items():
+        if as_dict(dict_of(look), "recipe") and not names_scanner(key):
+            for device, _ in _named(run, book, "padspan_ha.house3d", "look", [key]):
+                device.is_used = True
 
 
 # -- the beacon that a scanner sends ---------------------------------------------------------------------------------------
 
 
-def _is_scanner_beacon(key: object) -> bool:
+def is_scanner_beacon(key: object) -> bool:
     return (identity_of(key) or "").startswith(SCANNER_BEACON_UUID)
 
 

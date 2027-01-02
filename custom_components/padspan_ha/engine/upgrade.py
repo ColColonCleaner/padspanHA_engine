@@ -22,9 +22,11 @@ from . import (
     upgrade_floor_components,
     upgrade_floorplan_files,
     upgrade_floorplans,
+    upgrade_furniture,
     upgrade_house,
     upgrade_light_groups,
     upgrade_lights,
+    upgrade_objects,
     upgrade_rules,
     upgrade_scanners,
 )
@@ -51,6 +53,8 @@ PARTS: tuple[Callable[[Run], None], ...] = (
     upgrade_scanners.create,
     upgrade_devices.create,
     upgrade_entities.create,
+    upgrade_furniture.create,
+    upgrade_objects.create,
     upgrade_rules.create,
     upgrade_lights.create,
     upgrade_light_groups.create,
@@ -95,15 +99,17 @@ def run_upgrade(
 
 
 def _write_report(run: Run) -> None:
-    """One row for each store file, and one for each note under its file."""
+    """One row for each store file, and one for each note under its file. A note about a file that the home does not have
+    goes under the first file."""
     for file in run.stores.files.values():
         run.add("upgrade_store_file", store_file_name=file.name, file_sha256=file.sha256, outcome=file.outcome)
     numbers: dict[str, int] = {}
     for note in run.notes.found:
-        number = numbers[note.store] = numbers.get(note.store, 0) + 1
+        store = note.store if note.store in run.stores.files else min(run.stores.files)
+        number = numbers[store] = numbers.get(store, 0) + 1
         run.add(
             "upgrade_note",
-            store_file_name=note.store,
+            store_file_name=store,
             note_number=number,
             record_type=note.record_type,
             pre_engine_key=note.key,

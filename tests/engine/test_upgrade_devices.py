@@ -32,6 +32,7 @@ class Home:
         self.data = folder / "padspan_ha"
         # More facts from the bridge, by their names in `Facts`.
         self.facts: dict[str, Any] = {}
+        self.floors: tuple[str, ...] = ("Ground",)
 
     def upgrade(self, settings: dict[str, Any] | None = None, **stores: dict[str, Any]) -> list[tuple]:
         """Runs the upgrade. Gives the notes: the type, the key, the name and the old value."""
@@ -39,7 +40,8 @@ class Home:
         for name, data in stores.items():
             store(self.folder, name, data)
         areas = tuple({"area_id": name.lower(), "name": name, "floor_id": "ground"} for name in ("Hall", "Kitchen"))
-        facts = Facts(({"floor_id": "ground", "name": "Ground", "level": 0},), areas, **self.facts)
+        floors = [{"floor_id": name.lower(), "name": name, "level": level} for level, name in enumerate(self.floors)]
+        facts = Facts(tuple(floors), areas, **self.facts)
         notes = upgrade.run_upgrade(self.folder, self.data, NOW, facts=facts)
         return [
             (note.note_type, note.key, note.name, note.old_value)

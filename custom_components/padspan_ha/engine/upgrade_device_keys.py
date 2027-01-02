@@ -56,6 +56,11 @@ def shown(text: object) -> str:
     return "irk" if key.strip().lower().startswith("irk:") else key
 
 
+def names_scanner(key: str) -> bool:
+    """Whether the key of a look in the old 3D house is a scanner's. The key of a beacon or a phone says its kind first."""
+    return "." not in key and key.partition(":")[0].lower() not in ("ble", "ibeacon", "irk", "entity")
+
+
 def identity_of(text: object) -> str | None:
     """The iBeacon identity in a key, also where the key names one of several senders."""
     first, _, rest = str(text or "").strip().lower().partition(":")

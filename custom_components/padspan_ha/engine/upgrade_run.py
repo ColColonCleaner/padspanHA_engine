@@ -10,12 +10,15 @@ import re
 import sqlite3
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Mapping
+from typing import TYPE_CHECKING, Any, Mapping
 
 from .storage.configuration_changes import Author
 from .upgrade_device_keys import DeviceKey, parse
 from .upgrade_files import StoreFiles
 from .upgrade_notes import Notes
+
+if TYPE_CHECKING:
+    from .upgrade_furniture import Piece
 
 UPGRADE = Author("upgrade")
 ENTITY_ID = re.compile(r"(?=.{1,255}$)[a-z0-9_]+\.[a-z0-9_]+")
@@ -145,6 +148,8 @@ class Run:
     devices: dict[DeviceKey, int] = field(default_factory=dict)
     persons: dict[str, int] = field(default_factory=dict)
     recipients: dict[str, int] = field(default_factory=dict)
+    # Each piece of furniture that has its row, by its old key.
+    pieces: dict[str, Piece] = field(default_factory=dict)
     # The `id` of each light group by its old key.
     light_groups: dict[str, int] = field(default_factory=dict)
 

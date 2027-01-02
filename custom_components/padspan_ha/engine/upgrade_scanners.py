@@ -12,7 +12,8 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 
-from .upgrade_readers import as_dict, as_list, as_number, seconds_ms, time_ms
+from .upgrade_device_keys import names_scanner
+from .upgrade_readers import as_dict, as_list, as_number, dict_of, seconds_ms, time_ms
 from .upgrade_run import Run
 
 SETTINGS = "padspan_ha.settings"
@@ -29,7 +30,9 @@ def create(run: Run) -> None:
     lost, disabled = as_dict(settings, "lost_radios"), as_dict(settings, "disabled_radios")
     excluded = {str(key): as_dict(as_dict(settings, "excluded_since"), str(key)) for key in _excluded(settings)}
     devices = {str(scanner["source"]): scanner for scanner in run.facts.scanners}
-    known = [as_dict(run.stores.data("fabric"), "scanner_positions_m"), rooms, offsets, weakest]
+    looks = as_dict(run.stores.data("house3d"), "devices").items()
+    with_look = [key for key, look in looks if as_dict(dict_of(look), "recipe") and names_scanner(key)]
+    known = [as_dict(run.stores.data("fabric"), "scanner_positions_m"), rooms, offsets, weakest, with_look]
     for key in sorted({key for places in (*known, lost, disabled, excluded) for key in places}):
         device = devices.get(key, {})
         retired_ms = time_ms(as_dict(lost, key).get("marked_at")) or run.now_ms if key in lost else None
