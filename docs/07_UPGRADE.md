@@ -84,7 +84,8 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 ### 7.5.1 Floors and rooms
 
-- **A floor** is known by the id of Home Assistant's floor, or by a word of PadSpan's own. The bridge sends the list of Home Assistant's floors before the upgrade starts. An area with no floor is normal in a home with one floor. In every other home, its room has no floor until a person draws it.
+- **A floor** is known by the id of Home Assistant's floor, or by a word of PadSpan's own. The bridge sends the list of Home Assistant's floors before the upgrade starts. An area with no floor is normal in a home with one floor. In every other home, its room has no floor until a person draws it. There, the floor `main` in a room's old record says nothing, because the pre-engine version wrote that word when it knew no floor.
+- **The outdoor floor in the store files** is Home Assistant's floor with the id `outside`, where Home Assistant has one.
 - **The level of a floor** is the one in Home Assistant when every floor there has one. Otherwise the stored level counts first. A floor with no level at all gets the usual one for a word such as `cellar` or `attic`. Any other floor comes above all others, in the order of the names, and the screen asks the person to set the level in Home Assistant. The level decides how much a floor weakens the signal.
 - **The height of a floor that a person set** is kept, and so is the height of its surface. Home Assistant has no such values. Without them, a surface is as high as all the heights below it together. The upgrade does not use a stored surface that is not above every floor of a lower level, and its list names that floor.
 - **A stored floor that Home Assistant does not have** becomes a floor only when a room is on it. The upgrade's list names every other one, except the floor `Main Floor` that the pre-engine version created by itself.
@@ -103,7 +104,7 @@ A test checks the rule for each store: each record of the file is a row, or it i
 - The upgrade stores a mirrored floorplan as a rotation and a shear that give the same result. The reason is that each length in the schema is above 0.
 - **The upgrade omits the link between two floorplans.** It also omits the empty margins that the pre-engine version added to an image so that things from another floorplan had space on it. Each floorplan now has its own placement on its floor, so a thing can be outside of an image.
 - A correction of a floorplan becomes an act in the configuration changes, so a person can undo it. The scan itself holds which room of the house a scanned room represents.
-- **The walls that Enclose made around a room** become the loss of that room's walls. They then follow the room when a person changes its outline. The upgrade finds them by their form: they have the loss of 3dB that **Enclose** gives, and they run along all sides of the room. Every other built wall stays a built wall with its material, even where it runs along a room.
+- **The walls that Enclose made around a room** become the loss of that room's walls. They then follow the room when a person changes its outline. The upgrade finds them by their form: they have no material and the loss of 3dB that **Enclose** gives, and each side of the room has one. Every other built wall stays a built wall with its material, even where it runs along a room.
 - **The rooms and the furniture from a room scan or a drawing file** become suggestions. A piece that a person kept is an object already, and its suggestion says so.
 - **The upgrade keeps the sessions of an AI** with their reads, even an open session, because a read costs a person money. A person can still undo the newest one of each kind. The upgrade also keeps a suggestion that a person called wrong, so that no session proposes it again.
 - The upgrade omits the text that a person could give a floorplan or a calibration point, because no screen shows it.
@@ -112,12 +113,16 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 - **A room with a drawing on several floorplans** has one outline on its floor. The upgrade's list names each drawing that differs from it.
 - **A round room or subzone** becomes two corners: its center, and a point on the circle. Its wall has one color. When a person gave different colors to parts of a round wall, the wall gets the color of the room, and the upgrade's list names it.
+- **The color of one wall** goes to the corner at which that wall starts. The pre-engine version counted the walls after it left out each corner that was almost at the place of another one, and the upgrade counts in the same way.
+- **A room with pavers and another floor material** gets the one that the 3D house showed: the pavers outdoors, and the other one indoors. The upgrade's list names the second one.
 - **The color of a room** that the pre-engine version computed from the room's name becomes NULL, because nobody chose it.
 - **A color** in a form other than `#rrggbb` becomes NULL, and the upgrade's list names it.
-- **A wall whose loss is the usual one for its material** keeps only the material, because the person chose that and typed no number. A wall with another loss keeps the number.
-- **A floor component with no type** gets one from its material, its name and the class of its entity.
+- **A wall whose loss is the usual one for its material** keeps only the material, because the person chose that and typed no number. A wall with another loss keeps the number. So does a door or a window with no material, because an opening with no material and no number counts as the wall around it.
+- **A floor component with no type** gets one from the class of its entity, its material and its name, in this order. The bridge sends the classes before the upgrade starts. A door, a window or an open edge has two ends, so a line with a corner becomes one component for each part.
+- **A door from the 3D house with no wall above it** is a doorway with a height of 10m in the old file. It becomes an open edge.
+- **The side of a door that is `in`** was the first room's side on the old map, where both sides have an indoor room. The door's line gives it now, so the upgrade can turn the line around. Each door then looks as before.
 - When PadSpan does not know a material, the upgrade adds that word after the floor component's name. The floor component then has no material.
-- **A door or a window** can be in two store files, one for the flat map and one for the 3D house of the pre-engine version. The upgrade creates one row for it. When the two records lie on the same line and have the same type, they are the same door or window. The row then gets the entity from the map, and its type, its swing and its color from the 3D house.
+- **A door or a window** can be in two store files, one for the flat map and one for the 3D house of the pre-engine version. The upgrade creates one row for it. When the two records lie on the same line and have the same type, they are the same door or window. The row then gets its place, its entity and its loss from the map, and its type, its swing, its heights and its color from the 3D house.
 - **The shape, the style and the railing of stairs** become a row of `house_object_stairs`. Stairs with no shape become straight ones.
 - **Each height above a floor** becomes the z of the thing. When a store has no height for a thing, the row gets the usual height for that type and the mark `_is_provisional`.
 - **When a thing has different places on the flat map and in the 3D house,** it gets the place on the map, because the rules use that one. The upgrade's list names each such thing.

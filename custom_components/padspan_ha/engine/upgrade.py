@@ -14,7 +14,7 @@ from contextlib import closing
 from pathlib import Path
 from typing import Callable
 
-from . import upgrade_configuration, upgrade_files, upgrade_house
+from . import upgrade_configuration, upgrade_files, upgrade_floor_components, upgrade_house
 from .storage import database_file
 from .storage.configuration_changes import author_id
 from .storage.connection import connect, transaction
@@ -29,7 +29,11 @@ def _configuration(run: Run) -> None:
 
 
 # The parts, in the order in which the rows need each other.
-PARTS: tuple[Callable[[Run], None], ...] = (_configuration, upgrade_house.create)
+PARTS: tuple[Callable[[Run], None], ...] = (
+    _configuration,
+    upgrade_house.create,
+    upgrade_floor_components.create,
+)
 
 
 def is_needed(config_dir: Path, data_dir: Path) -> bool:

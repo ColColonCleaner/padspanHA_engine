@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import math
+import re
 import sqlite3
 from dataclasses import dataclass, field
 from typing import Any, Mapping
@@ -19,10 +21,35 @@ UPGRADE = Author("upgrade")
 @dataclass(frozen=True, slots=True)
 class Facts:
     """What the bridge says about Home Assistant before the upgrade starts: each floor with its `floor_id`, `name` and
-    `level`, and each area with its `area_id`, `name` and `floor_id`."""
+    `level`, each area with its `area_id`, `name` and `floor_id`, and the device class of each entity that has one."""
 
     floors: tuple[Mapping[str, Any], ...] = ()
     areas: tuple[Mapping[str, Any], ...] = ()
+    entity_classes: Mapping[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class Outline:
+    """One room's outline, for each later part that must know which room is at a place."""
+
+    room_id: int
+    floor: str
+    shape: str
+    corners: list[tuple[float, float]]
+    bottom_z_m: float | None
+    is_indoor: bool
+    # The room's position in the old map's order.
+    map_position: int
+
+    def contains(self, x: float, y: float) -> bool:
+        """Whether a place on the floor is in the room."""
+        if self.shape == "circle":
+            return math.dist(self.corners[0], (x, y)) < math.dist(*self.corners)
+        inside = False
+        for (x0, y0), (x1, y1) in zip(self.corners, [*self.corners[1:], self.corners[0]]):
+            if (y0 > y) != (y1 > y) and x < (x1 - x0) * (y - y0) / (y1 - y0) + x0:
+                inside = not inside
+        return inside
 
 
 @dataclass(slots=True)
@@ -33,6 +60,18 @@ class House:
     rooms: dict[str, int] = field(default_factory=dict)
     # The z of each floor's surface in the house.
     surfaces_m: dict[str, float] = field(default_factory=dict)
+    # The outline of each room that has one, by the room's name.
+    outlines: dict[str, Outline] = field(default_factory=dict)
+    # Another key that a store can have for a floor.
+    other_floor_keys: dict[str, str] = field(default_factory=dict)
+
+    def floor_key(self, stored: Any) -> str | None:
+        """The key for the floor that a record names. In a house with one floor, each record is on that floor."""
+        key = str(stored or "")
+        key = self.other_floor_keys.get(key, key)
+        if key in self.floors:
+            return key
+        return next(iter(self.floors)) if len(self.floors) == 1 else None
 
     def room_of_the_past(self, run: Run, name: str, floor: str | None = None) -> int:
         """The `id` of a room by its old name. A name that the house does not have gets a retired room, so no record
@@ -56,6 +95,15 @@ class Run:
     notes: Notes = field(default_factory=Notes)
     # What the part for the house created. The later parts find a room and a floor here.
     house: House = field(default_factory=House)
+    entities: dict[str, int] = field(default_factory=dict)
+
+    def entity(self, entity_id: str) -> int | None:
+        """The `id` of an entity's row, which the first call for the entity creates. None: the text is no entity id."""
+        if entity_id not in self.entities:
+            if len(entity_id) > 255 or not re.fullmatch(r"[a-z0-9_]+\.[a-z0-9_]+", entity_id):
+                return None
+            self.entities[entity_id] = self.add("entity", home_assistant_entity_id=entity_id)
+        return self.entities[entity_id]
 
     def add(self, table: str, *, at_ms: int | None = None, **values: Any) -> int:
         """Creates one row and gives its `id`. `at_ms` is the time in the old file, where it has one."""

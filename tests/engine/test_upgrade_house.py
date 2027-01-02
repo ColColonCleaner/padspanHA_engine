@@ -35,10 +35,13 @@ class Home:
     def area(self, name: str, floor: str | None = None) -> None:
         self.areas.append({"area_id": name.lower(), "name": name, "floor_id": floor})
 
-    def upgrade(self, *, model: dict[str, Any] | None = None, **drawings: dict[str, Any]) -> list[tuple]:
+    def upgrade(
+        self, *, model: dict[str, Any] | None = None, finishes: dict[str, Any] | None = None, **drawings: dict[str, Any]
+    ) -> list[tuple]:
         """Runs the upgrade with these drawings by floor. Gives the notes: the type, the key, the old and the new value."""
         store(self.folder, "model", model or {})
         store(self.folder, "fabric", {"floors": {floor: {"rooms": rooms} for floor, rooms in drawings.items()}})
+        store(self.folder, "house3d", {"schema": 1, **(finishes or {})})
         notes = upgrade.run_upgrade(self.folder, self.data, NOW, facts=Facts(tuple(self.floors), tuple(self.areas)))
         return [
             (note.note_type, note.key, note.old_value, note.new_value)
@@ -350,6 +353,135 @@ def test_only_a_color_that_a_person_chose_is_kept(home) -> None:
         ("Two", "#123456"),
     ]
     assert notes == [("color_not_readable", "Three", "rgb(1, 2, 3)", None)]
+
+
+# -- the outdoor floor ----------------------------------------------------------------------------------------------------
+
+
+def test_the_old_outdoor_floor_is_home_assistants_floor_with_that_key(home) -> None:
+    home.floor("ground", 0)
+    home.floor("outside", 0)
+    home.area("Deck")
+    home.area("Shed")
+    home.upgrade(
+        model={"room_meta": {"Shed": {"floor_id": "__outside__"}}},
+        finishes={"floors": {"outside": {"outside": "#102030"}}},
+        __outside__={"Deck": drawing()},
+    )
+    assert home.rows("SELECT home_assistant_floor_id, outside_wall_color FROM floor ORDER BY name") == [
+        ("ground", None),
+        ("outside", "#102030"),
+    ]
+    assert home.rows("SELECT r.name, f.name FROM room r JOIN floor f ON f.id = r.floor_id ORDER BY 1") == [
+        ("Deck", "Outside"),
+        ("Shed", "Outside"),
+    ]
+
+
+# -- the finishes ---------------------------------------------------------------------------------------------------------
+
+
+def walls(home: Home) -> list[str | None]:
+    return [color for (color,) in home.rows("SELECT wall_color FROM room_corner ORDER BY outline_position")]
+
+
+def test_a_room_keeps_its_finishes(home) -> None:
+    home.floor("ground", 0)
+    home.area("Kitchen", "ground")
+    finish = {"floor": "tile", "floor_colour": "#010203", "wall": "#040506", "walls": {"1": "#070809"}}
+    notes = home.upgrade(finishes={"rooms": {"Kitchen": finish}}, ground={"Kitchen": drawing()})
+    assert notes == []
+    assert home.rows("SELECT floor_material, floor_color, wall_color FROM room") == [("tile", "#010203", "#040506")]
+    assert walls(home) == [None, "#070809", None, None]
+
+
+@pytest.mark.parametrize(
+    ("points", "colored"),
+    [
+        # The old view turned an outline that goes the other way around.
+        ([[0, 0], [0, 3], [4, 3], [4, 0]], 1),
+        # It left out a corner that is almost at the place of another one.
+        ([[0, 0], [0.01, 0], [4, 0], [4, 3], [0, 3]], 2),
+        ([[0, 0], [4, 0], [4, 3], [0, 3]], 1),
+    ],
+)
+def test_the_color_of_a_wall_goes_to_the_wall_that_the_old_view_showed(home, points, colored) -> None:
+    home.floor("ground", 0)
+    home.area("Kitchen", "ground")
+    home.upgrade(finishes={"rooms": {"Kitchen": {"walls": {"1": "#aaaaaa"}}}}, ground={"Kitchen": drawing(points)})
+    assert [position for position, color in enumerate(walls(home)) if color] == [colored]
+
+
+@pytest.mark.parametrize(
+    ("points", "count"),
+    [
+        # A last corner close to the first one only closes the outline.
+        ([[0, 0], [4, 0], [4, 3], [0, 3], [0.05, 0.1]], 4),
+        # Where the outline has right angles there, it is a step, and the step has a wall of its own.
+        ([[0, 0], [4, 0], [4, 3], [-0.1, 3], [-0.1, 0]], 5),
+    ],
+)
+def test_a_closing_corner_is_no_wall_and_a_small_step_is_one(home, points, count) -> None:
+    home.floor("ground", 0)
+    home.area("Kitchen", "ground")
+    finish = {"walls": {str(number): "#aaaaaa" for number in range(6)}}
+    notes = home.upgrade(finishes={"rooms": {"Kitchen": finish}}, ground={"Kitchen": drawing(points)})
+    assert notes == [("color_of_no_wall", "Kitchen", "#aaaaaa", None)] * (6 - count)
+    assert [color is not None for color in walls(home)] == [True] * count + [False] * (5 - count)
+
+
+def test_a_round_wall_has_one_color(home) -> None:
+    home.floor("ground", 0)
+    for name in ("One", "Two"):
+        home.area(name, "ground")
+    whole = {str(part): "#aaaaaa" for part in range(24)}
+    circle = {"type": "circle", "cx_m": 2, "cy_m": 3, "r_m": 1.5}
+    notes = home.upgrade(
+        finishes={"rooms": {"One": {"walls": whole}, "Two": {"wall": "#bbbbbb", "walls": {"0": "#cccccc"}}}},
+        ground={"One": circle, "Two": circle},
+    )
+    assert home.rows("SELECT room_id, outline_position, wall_color FROM room_corner ORDER BY 1, 2") == [
+        (1, 0, None),
+        (1, 1, "#aaaaaa"),
+        (2, 0, None),
+        (2, 1, None),
+    ]
+    assert notes == [("colors_of_a_round_wall", "Two", '["#cccccc"]', None)]
+
+
+def test_a_finish_with_no_wall_or_no_room_is_in_the_report(home) -> None:
+    home.floor("ground", 0)
+    for name in ("Hall", "Kitchen"):
+        home.area(name, "ground")
+    color = {"walls": {"7": "#aaaaaa"}}
+    notes = home.upgrade(
+        finishes={"rooms": {"Kitchen": color, "Hall": color, "Gone": {"floor": "wood"}}},
+        ground={"Kitchen": drawing()},
+    )
+    assert notes == [
+        ("finish_of_a_deleted_room", "Gone", None, None),
+        ("color_of_no_wall", "Hall", "#aaaaaa", None),
+        ("color_of_no_wall", "Kitchen", "#aaaaaa", None),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("name", "floor", "space", "shown", "other"),
+    [
+        ("Kitchen", "ground", None, "wood", "pavers_2ft"),
+        ("Back Deck", "ground", None, "pavers_2ft", "wood"),
+        ("Back Deck", "ground", "indoor", "wood", "pavers_2ft"),
+        ("Kitchen", "ground", "covered", "pavers_2ft", "wood"),
+        ("Kitchen", "garden", None, "pavers_2ft", "wood"),
+    ],
+)
+def test_the_pavers_count_only_outdoors(home, name, floor, space, shown, other) -> None:
+    home.floor(floor, 0)
+    home.area(name, floor)
+    value = {"floor_id": floor, "surface": "pavers_2ft"} | ({"space": space} if space else {})
+    notes = home.upgrade(model={"room_meta": {name: value}}, finishes={"rooms": {name: {"floor": "wood"}}})
+    assert home.rows("SELECT floor_material FROM room") == [(shown,)]
+    assert notes == [("second_floor_material", name, other, None)]
 
 
 def test_a_name_from_the_past_gets_one_retired_room(home) -> None:
