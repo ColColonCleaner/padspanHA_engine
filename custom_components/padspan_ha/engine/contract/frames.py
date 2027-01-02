@@ -20,6 +20,7 @@ A reader takes a kind that it does not know as a frame like any other, and
 the code above it decides what to do with it. So a newer side can send a new
 kind to an older side.
 """
+
 from __future__ import annotations
 
 import enum
@@ -104,7 +105,7 @@ class Decoder:
             if len(self._buffer) < end:
                 return frames
             kind, stream, seq = HEADER.unpack_from(self._buffer, LENGTH.size)
-            payload = bytes(self._buffer[LENGTH.size + HEADER.size:end])
+            payload = bytes(self._buffer[LENGTH.size + HEADER.size : end])
             del self._buffer[:end]
             frames.append(Frame(kind, stream, seq, payload))
 

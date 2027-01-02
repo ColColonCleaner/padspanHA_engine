@@ -9,6 +9,7 @@ during a step, because a drop of a table would otherwise delete each row that re
 row also deletes the rows that reference it. The checks run before the commit, so a step that damages something
 leaves the file as it was.
 """
+
 from __future__ import annotations
 
 import re
@@ -17,7 +18,7 @@ from pathlib import Path
 from typing import Callable, Mapping
 
 from . import database_file
-from .connection import pragma, set_pragma, transaction
+from .connection import DatabaseRefused, pragma, set_pragma, transaction
 
 Step = Callable[[sqlite3.Connection], None]
 
@@ -26,7 +27,9 @@ STEPS: dict[int, Step] = {}
 COPY_NAME = "{name}.version-{version}"
 
 
-def migrate(db: sqlite3.Connection, path: Path, *, steps: Mapping[int, Step] = STEPS, newest: int = database_file.SCHEMA_VERSION) -> bool:
+def migrate(
+    db: sqlite3.Connection, path: Path, *, steps: Mapping[int, Step] = STEPS, newest: int = database_file.SCHEMA_VERSION
+) -> bool:
     """Brings an open database to the newest version. True when a step ran.
 
     Before the first step it writes a checked copy beside the file, such as `padspan.db.version-59`. The next start
@@ -39,7 +42,9 @@ def migrate(db: sqlite3.Connection, path: Path, *, steps: Mapping[int, Step] = S
         return False
     missing = [number for number in range(version, newest) if number not in steps]
     if missing:
-        raise database_file.DatabaseRefused(f"the database has schema version {version}, and PadSpan HA has no step from version {missing[0]}")
+        raise DatabaseRefused(
+            f"the database has schema version {version}, and PadSpan HA has no step from version {missing[0]}"
+        )
     database_file.need_free_space(db, path)
     database_file.copy_database(db, path.with_name(COPY_NAME.format(name=path.name, version=version)))
     set_pragma(db, "foreign_keys", "OFF", 0)
@@ -65,12 +70,19 @@ def recreate_table(db: sqlite3.Connection, table: str, new_table: str, columns: 
     if pragma(db, "foreign_keys") != 0 or not db.in_transaction:
         raise RuntimeError("a table is created again only inside a step, with the foreign keys off")
     temporary = f"{table}_new"
-    statement, found = re.subn(rf"^\s*CREATE TABLE {re.escape(table)}\b", f"CREATE TABLE {temporary}", new_table, count=1)
+    statement, found = re.subn(
+        rf"^\s*CREATE TABLE {re.escape(table)}\b", f"CREATE TABLE {temporary}", new_table, count=1
+    )
     if not found:
         raise ValueError(f"the statement does not create the table {table}")
     # A rename fails while a trigger or a view names the table, so each one is dropped first. An index goes with its table.
-    others = db.execute("SELECT type, name, sql FROM sqlite_master WHERE type IN ('trigger', 'view') ORDER BY rowid").fetchall()
-    indexes = db.execute("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL ORDER BY rowid", (table,)).fetchall()
+    others = db.execute(
+        "SELECT type, name, sql FROM sqlite_master WHERE type IN ('trigger', 'view') ORDER BY rowid"
+    ).fetchall()
+    indexes = db.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL ORDER BY rowid",
+        (table,),
+    ).fetchall()
     has_counter = db.execute("SELECT 1 FROM sqlite_master WHERE name = 'sqlite_sequence'").fetchone()
     counter = db.execute("SELECT seq FROM sqlite_sequence WHERE name = ?", (table,)).fetchone() if has_counter else None
     for kind, name, _sql in others:

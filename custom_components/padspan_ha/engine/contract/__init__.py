@@ -11,6 +11,7 @@ CONTRACT_VERSION changes when a message changes in a way that an older reader
 cannot take: a removed field, or a field with a new meaning. A new field with
 a default is not such a change.
 """
+
 from __future__ import annotations
 
 CONTRACT_VERSION = 1

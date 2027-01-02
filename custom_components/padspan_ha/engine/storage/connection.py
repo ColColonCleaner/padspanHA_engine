@@ -5,6 +5,7 @@
 
 SQLite ignores an unknown pragma with no error. So `connect` sets each pragma and reads it again.
 """
+
 from __future__ import annotations
 
 import sqlite3
@@ -34,8 +35,10 @@ class DatabaseRefused(Exception):
 def check_library(version: tuple[int, ...] = sqlite3.sqlite_version_info) -> None:
     """Refuses a SQLite library that is older than the lowest version for the schema."""
     if version < LOWEST_SQLITE_VERSION:
-        raise DatabaseRefused(f"the SQLite library has version {'.'.join(map(str, version))}, and PadSpan needs "
-                              f"{'.'.join(map(str, LOWEST_SQLITE_VERSION))} or later")
+        raise DatabaseRefused(
+            f"the SQLite library has version {'.'.join(map(str, version))}, and PadSpan needs "
+            f"{'.'.join(map(str, LOWEST_SQLITE_VERSION))} or later"
+        )
 
 
 def pragma(db: sqlite3.Connection, name: str) -> Any:
@@ -52,15 +55,22 @@ def set_pragma(db: sqlite3.Connection, name: str, value: str, expected: int) -> 
         raise DatabaseRefused(f"SQLite did not take the pragma {name} = {value}. Its value is {found}")
 
 
-def connect(path: Path, *, create: bool = False, read_only: bool = False, other_thread_closes: bool = False) -> sqlite3.Connection:
+def connect(
+    path: Path, *, create: bool = False, read_only: bool = False, other_thread_closes: bool = False
+) -> sqlite3.Connection:
     """A connection with each pragma of 5.3.2. A file that does not exist is an error, unless `create` is true.
 
     With `read_only`, each statement that writes is an error. With `other_thread_closes`, Python does not check which
     thread uses the connection, so the caller makes sure that only one thread uses it at a time.
     """
     check_library()
-    db = sqlite3.connect(f"{path.resolve().as_uri()}?mode={'rwc' if create else 'rw'}", uri=True, autocommit=True,
-                         timeout=BUSY_TIMEOUT_MS / 1000, check_same_thread=not other_thread_closes)
+    db = sqlite3.connect(
+        f"{path.resolve().as_uri()}?mode={'rwc' if create else 'rw'}",
+        uri=True,
+        autocommit=True,
+        timeout=BUSY_TIMEOUT_MS / 1000,
+        check_same_thread=not other_thread_closes,
+    )
     try:
         for name, (value, expected) in PRAGMAS.items():
             set_pragma(db, name, value, expected)
@@ -78,8 +88,8 @@ def use_write_ahead_log(db: sqlite3.Connection) -> bool:
     try:
         db.execute(f"PRAGMA journal_mode = {WAL}").fetchall()
     except sqlite3.OperationalError:
-        pass                        # the next line reads which mode the file has now
-    return pragma(db, "journal_mode") == WAL
+        pass  # the next line reads which mode the file has now
+    return bool(pragma(db, "journal_mode") == WAL)
 
 
 @contextmanager
@@ -93,5 +103,5 @@ def transaction(db: sqlite3.Connection) -> Iterator[None]:
         try:
             db.execute("ROLLBACK")
         except sqlite3.Error:
-            pass                    # SQLite already rolled back by itself, such as after a full disk
+            pass  # SQLite already rolled back by itself, such as after a full disk
         raise

@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
 """One stream of a topic: its snapshot, its deltas and its ring (streams.py)."""
+
 from __future__ import annotations
 
 import json
@@ -40,7 +41,9 @@ def _apply(state: dict, event: streams.Event) -> dict:
     return state
 
 
-def test_a_delta_holds_a_new_entity_whole_a_changed_one_by_its_changed_fields_and_each_one_that_left_by_its_id() -> None:
+def test_a_delta_holds_a_new_entity_whole_a_changed_one_by_its_changed_fields_and_each_one_that_left_by_its_id() -> (
+    None
+):
     old = {"a": {"room": "Hall", "rssi": -60, "name": "Example keys"}, "b": {"room": "Den"}, "c": {"room": "Loft"}}
     new = {"a": {"room": "Kitchen", "rssi": -60}, "b": {"room": "Den"}, "d": {"room": "Hall", "rssi": -70}}
     upserts, removals = streams.difference(old, new)
@@ -49,11 +52,18 @@ def test_a_delta_holds_a_new_entity_whole_a_changed_one_by_its_changed_fields_an
     assert removals == ["c"]
     assert streams.difference(new, new) == ({}, [])
     # A list or an object as a value counts as changed only when its content differs.
-    assert streams.difference({"a": {"rooms": ["Hall"], "at": {"x": 1}}}, {"a": {"rooms": ["Hall"], "at": {"x": 1}}}) == ({}, [])
-    assert streams.difference({"a": {"rooms": ["Hall"]}}, {"a": {"rooms": ["Hall", "Den"]}}) == ({"a": {"rooms": ["Hall", "Den"]}}, [])
+    assert streams.difference(
+        {"a": {"rooms": ["Hall"], "at": {"x": 1}}}, {"a": {"rooms": ["Hall"], "at": {"x": 1}}}
+    ) == ({}, [])
+    assert streams.difference({"a": {"rooms": ["Hall"]}}, {"a": {"rooms": ["Hall", "Den"]}}) == (
+        {"a": {"rooms": ["Hall", "Den"]}},
+        [],
+    )
 
 
-@pytest.mark.parametrize("before,after", [(0, False), (1, True), (1, 1.0), ([0], [False]), ({"on": 1}, {"on": True}), ("1", 1)])
+@pytest.mark.parametrize(
+    "before,after", [(0, False), (1, True), (1, 1.0), ([0], [False]), ({"on": 1}, {"on": True}), ("1", 1)]
+)
 def test_a_value_of_another_type_is_a_change_also_where_python_takes_the_two_as_equal(before, after) -> None:
     """`0` and `false` are two JSON values, and Python's `==` treats them as one. A client must get the new one."""
     upserts, _removals = streams.difference({"a": {"value": before}}, {"a": {"value": after}})
@@ -65,20 +75,27 @@ def test_the_first_event_is_the_whole_state_and_each_message_is_the_contracts() 
     stream = Stream("devices", "desktop", "member", EPOCH)
     empty = stream.snapshot()
     assert (empty.kind, empty.seq) == ("snapshot", 0)
-    assert messages.from_dict(messages.Snapshot, codec.loads(empty.payload)) == messages.Snapshot(seq=0, epoch=EPOCH, entities={})
+    assert messages.from_dict(messages.Snapshot, codec.loads(empty.payload)) == messages.Snapshot(
+        seq=0, epoch=EPOCH, entities={}
+    )
     stream.offer({"a": {"room": "Hall", "floor": None}, 7: {"room": "Den"}, "no entity": "a text"})
     # An offered state is in no snapshot before its window ends: each client gets it with the same delta.
     assert codec.loads(stream.snapshot().payload)["entities"] == {}
     delta = stream.flush(10.0)
     sent = messages.from_dict(messages.Delta, codec.loads(delta.payload))
     # An id is a text, a null field is not a field, and a value that is not an object is not an entity.
-    assert sent == messages.Delta(seq=1, epoch=EPOCH, upserts={"a": {"room": "Hall"}, "7": {"room": "Den"}}, removals=[])
+    assert sent == messages.Delta(
+        seq=1, epoch=EPOCH, upserts={"a": {"room": "Hall"}, "7": {"room": "Den"}}, removals=[]
+    )
     assert (delta.kind, delta.seq, stream.seq) == ("delta", 1, 1)
     whole = messages.from_dict(messages.Snapshot, codec.loads(stream.snapshot().payload))
     assert whole == messages.Snapshot(seq=1, epoch=EPOCH, entities={"a": {"room": "Hall"}, "7": {"room": "Den"}})
     again = stream.resync("the ring does not hold the delta")
-    assert again.kind == "resync" and codec.loads(again.payload) == {"reason": "the ring does not hold the delta", "epoch": EPOCH,
-                                                                      "event": "resync"}
+    assert again.kind == "resync" and codec.loads(again.payload) == {
+        "reason": "the ring does not hold the delta",
+        "epoch": EPOCH,
+        "event": "resync",
+    }
 
 
 def test_a_window_with_ten_changes_costs_one_delta_and_a_window_with_no_change_costs_none() -> None:
@@ -90,10 +107,10 @@ def test_a_window_with_ten_changes_costs_one_delta_and_a_window_with_no_change_c
     delta = stream.flush(2.0)
     assert codec.loads(delta.payload)["upserts"] == {"a": {"rssi": -69}} and stream.seq == 1
     assert stream.flush(3.0) is None
-    stream.offer({"a": {"rssi": -69}})                  # the same state again
+    stream.offer({"a": {"rssi": -69}})  # the same state again
     assert stream.flush(4.0) is None and stream.seq == 1
     stream.offer({"a": {"rssi": -50}})
-    stream.offer({"a": {"rssi": -69}})                  # a change that went back within one window
+    stream.offer({"a": {"rssi": -69}})  # a change that went back within one window
     assert stream.flush(5.0) is None and stream.seq == 1
 
 
@@ -104,14 +121,15 @@ def test_a_change_that_the_source_makes_in_place_goes_out_in_the_next_delta() ->
     stream = Stream("maps", "desktop", "member", EPOCH)
     stream.offer(source)
     stream.flush(1.0)
-    source["m1"]["receivers"].append({"id": "rx_loft"})         # a list of the entity, changed in place
-    source["m1"]["stack"]["z_level"] = 1                        # an object of the entity, changed in place
+    source["m1"]["receivers"].append({"id": "rx_loft"})  # a list of the entity, changed in place
+    source["m1"]["stack"]["z_level"] = 1  # an object of the entity, changed in place
     source["m1"]["name"] = "Example plan 2"
     stream.offer(source)
     delta = stream.flush(2.0)
     assert delta is not None, "the stream took the source's own objects as the clients' state"
-    assert codec.loads(delta.payload)["upserts"] == {"m1": {
-        "name": "Example plan 2", "receivers": [{"id": "rx_hall"}, {"id": "rx_loft"}], "stack": {"z_level": 1}}}
+    assert codec.loads(delta.payload)["upserts"] == {
+        "m1": {"name": "Example plan 2", "receivers": [{"id": "rx_hall"}, {"id": "rx_loft"}], "stack": {"z_level": 1}}
+    }
     # A change between the offer and the window's end does not reach the clients before the next offer.
     stream.offer(source)
     source["m1"]["name"] = "Example plan 3"
@@ -139,7 +157,9 @@ def test_a_client_that_takes_each_event_holds_the_sources_state_and_a_late_clien
                 if choice < 0.35:
                     entity.pop(name, None)
                 else:
-                    entity[name] = rng.choice(["Hall", "Den", -60, -75, ["a", "b"], {"x": rng.randint(0, 3)}, 0, False, ""])
+                    entity[name] = rng.choice(
+                        ["Hall", "Den", -60, -75, ["a", "b"], {"x": rng.randint(0, 3)}, 0, False, ""]
+                    )
                 source[key] = entity
         stream.offer({key: dict(entity) for key, entity in source.items()})
         delta = stream.flush(float(step))
@@ -179,9 +199,9 @@ def test_the_ring_is_60s_deep_and_holds_at_most_256_deltas_or_5mb(monkeypatch) -
     stream = Stream("devices", "desktop", "member", EPOCH)
     for step in range(1, 4):
         stream.offer({"a": {"n": step}})
-        stream.flush(step * 30.0)                       # at 30s, 60s and 90s
-    assert stream.since(1, EPOCH, 90.0) is not None     # the delta of 60s is 30s old
-    assert stream.since(0, EPOCH, 90.0) is not None     # the delta of 30s is 60s old, which is still in
+        stream.flush(step * 30.0)  # at 30s, 60s and 90s
+    assert stream.since(1, EPOCH, 90.0) is not None  # the delta of 60s is 30s old
+    assert stream.since(0, EPOCH, 90.0) is not None  # the delta of 30s is 60s old, which is still in
     assert stream.since(0, EPOCH, 90.5) is None
     assert [event.seq for event in stream.since(1, EPOCH, 90.5)] == [2, 3]
     # The newest delta stays at any age, for a client that missed that one alone.

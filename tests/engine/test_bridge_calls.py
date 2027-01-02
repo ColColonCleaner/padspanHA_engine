@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
 """An engine rule asks the bridge for an act on Home Assistant and waits for the result (bridge_calls.py, process.py)."""
+
 from __future__ import annotations
 
 import asyncio
@@ -16,7 +17,12 @@ from padspan_engine.contract import frames, messages
 from padspan_engine.contract.frames import Frame, Kind
 from padspan_engine.process import EXIT_OK, EngineProcess
 
-NOTICE = {"session": "stay-1", "target": "", "title": "PadSpan: Example Guest arrived", "message": "Example Guest (the tag) arrived."}
+NOTICE = {
+    "session": "stay-1",
+    "target": "",
+    "title": "PadSpan: Example Guest arrived",
+    "message": "Example Guest (the tag) arrived.",
+}
 WAIT_S = 5.0
 
 
@@ -52,7 +58,9 @@ def test_a_replay_answers_a_request_at_once_and_keeps_the_record_of_what_the_rul
 
     calls, went, refused, failed = asyncio.run(run())
     assert (went.ok, went.result) == (True, True)
-    assert not refused.ok and "switch_any_entity" in refused.error, "a type outside the contract reached the bridge's stand-in"
+    assert (
+        not refused.ok and "switch_any_entity" in refused.error
+    ), "a type outside the contract reached the bridge's stand-in"
     assert not failed.ok and "the stand-in failed" in failed.error
     assert [(r.type, r.data) for r in calls.asked] == [("example_notify", NOTICE), ("example_notify", NOTICE)]
     assert calls.counts == {"asked": 2, "refused": 1, "timeouts": 0, "late": 0} and calls.outbox == []
@@ -71,10 +79,14 @@ def test_the_process_sends_a_request_at_once_and_the_bridges_result_ends_the_rul
         request_1, request_2 = await _frame_of(sink, Kind.REQUEST, 1), await _frame_of(sink, Kind.REQUEST, 2)
         waiting = (first.done(), second.done())
         # The bridge answers the second request first. Each result reaches the rule that asked.
-        pieces.put(frames.encode(Frame(Kind.RESULT, request_2.stream, 0, codec.dumps({"ok": False, "error": "no such notify service"}))))
+        pieces.put(
+            frames.encode(
+                Frame(Kind.RESULT, request_2.stream, 0, codec.dumps({"ok": False, "error": "no such notify service"}))
+            )
+        )
         pieces.put(frames.encode(Frame(Kind.RESULT, request_1.stream, 0, codec.dumps({"ok": True, "result": True}))))
         results = (await asyncio.wait_for(first, WAIT_S), await asyncio.wait_for(second, WAIT_S))
-        pieces.put(b"")                                             # the end of stdin
+        pieces.put(b"")  # the end of stdin
         code = await asyncio.wait_for(running, WAIT_S)
         return process, (request_1, request_2), waiting, results, code
 

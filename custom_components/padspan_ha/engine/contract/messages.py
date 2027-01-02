@@ -31,6 +31,7 @@ Two more messages go between a client and the bridge, and no frame carries
 them: SubscribeRequest and Ack. MESSAGES lists every class, for the tool that
 writes the schema and the client's types.
 """
+
 from __future__ import annotations
 
 import dataclasses
@@ -192,7 +193,14 @@ RESYNC_NOT_READY = "not_ready"
 RESYNC_UNKNOWN_TOPIC = "unknown_topic"
 RESYNC_BAD_REQUEST = "bad_request"
 RESYNC_NOT_ALLOWED = "not_allowed"
-RESYNC_REASONS = (RESYNC_BEHIND, RESYNC_EPOCH, RESYNC_NOT_READY, RESYNC_UNKNOWN_TOPIC, RESYNC_BAD_REQUEST, RESYNC_NOT_ALLOWED)
+RESYNC_REASONS = (
+    RESYNC_BEHIND,
+    RESYNC_EPOCH,
+    RESYNC_NOT_READY,
+    RESYNC_UNKNOWN_TOPIC,
+    RESYNC_BAD_REQUEST,
+    RESYNC_NOT_ALLOWED,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -246,4 +254,19 @@ BRIDGE_REQUESTS: tuple[str, ...] = ()
 REQUEST_TIMEOUT_S = 10.0
 
 
-MESSAGES = (Init, Hello, Heartbeat, Command, Reply, Subscribe, Snapshot, Delta, Resync, SubscribeRequest, Ack, Shutdown, Request, Result)
+MESSAGES = (
+    Init,
+    Hello,
+    Heartbeat,
+    Command,
+    Reply,
+    Subscribe,
+    Snapshot,
+    Delta,
+    Resync,
+    SubscribeRequest,
+    Ack,
+    Shutdown,
+    Request,
+    Result,
+)

@@ -6,9 +6,10 @@
 The operating system holds the lock for the process, so a killed engine
 leaves no stale lock behind. The file itself stays.
 """
+
 from __future__ import annotations
 
-import os
+import sys
 from pathlib import Path
 from typing import BinaryIO
 
@@ -24,7 +25,7 @@ class EngineLock:
         handle = open(self.path, "a+b")
         try:
             handle.seek(0)
-            if os.name == "nt":
+            if sys.platform == "win32":
                 import msvcrt
 
                 msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
@@ -45,7 +46,7 @@ class EngineLock:
             return
         try:
             handle.seek(0)
-            if os.name == "nt":
+            if sys.platform == "win32":
                 import msvcrt
 
                 msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)

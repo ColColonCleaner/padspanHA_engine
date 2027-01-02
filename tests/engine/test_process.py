@@ -7,6 +7,7 @@ Each test starts the real launcher as a child process and talks to it in
 frames over pipes, as the bridge does. A test waits for a frame or for the
 child's exit, and never for a fixed time.
 """
+
 from __future__ import annotations
 
 import json
@@ -31,8 +32,12 @@ class Child:
     """A running engine, with its frames in a queue."""
 
     def __init__(self, data_dir: Path, *extra: str, launcher: Path = LAUNCHER) -> None:
-        self.proc = subprocess.Popen([sys.executable, "-E", str(launcher), "--data-dir", str(data_dir), "--heartbeat-s", "0.05", *extra],
-                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.proc = subprocess.Popen(
+            [sys.executable, "-E", str(launcher), "--data-dir", str(data_dir), "--heartbeat-s", "0.05", *extra],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
         self.frames: queue.Queue[Frame | None] = queue.Queue()
         self.errors: list[str] = []
         threading.Thread(target=self._read, daemon=True).start()
@@ -280,11 +285,23 @@ except SystemExit as stop:
 def test_the_launcher_adds_each_entry_of_the_bridges_sys_path(tmp_path) -> None:
     """The real launcher runs the real engine in a child process, whose stdin is at its end, so the engine stops by
     itself. Then the same process finds a module that only an entry of the bridge's path holds, for each entry."""
-    modules = {"only_in_the_bridges_first_entry": tmp_path / "site-1", "only_in_the_bridges_second_entry": tmp_path / "site-2"}
+    modules = {
+        "only_in_the_bridges_first_entry": tmp_path / "site-1",
+        "only_in_the_bridges_second_entry": tmp_path / "site-2",
+    }
     for name, folder in modules.items():
         folder.mkdir()
         (folder / f"{name}.py").write_text("X = 1\n", encoding="utf-8")
-    launch = [sys.executable, "-E", "-c", _LAUNCH_AND_TELL, json.dumps(list(modules)), str(LAUNCHER), "--data-dir", str(tmp_path / "data")]
+    launch = [
+        sys.executable,
+        "-E",
+        "-c",
+        _LAUNCH_AND_TELL,
+        json.dumps(list(modules)),
+        str(LAUNCHER),
+        "--data-dir",
+        str(tmp_path / "data"),
+    ]
 
     def _found(*extra: str) -> list:
         run = subprocess.run([*launch, *extra], input=b"", capture_output=True, timeout=WAIT_S, check=False)
@@ -293,7 +310,9 @@ def test_the_launcher_adds_each_entry_of_the_bridges_sys_path(tmp_path) -> None:
         return json.loads(text.splitlines()[-1])
 
     assert _found("--sys-path", json.dumps([str(folder) for folder in modules.values()])) == [
-        process.EXIT_OK, [str(folder / f"{name}.py") for name, folder in modules.items()]]
+        process.EXIT_OK,
+        [str(folder / f"{name}.py") for name, folder in modules.items()],
+    ]
     # Without the argument, Python finds neither module.
     assert _found() == [process.EXIT_OK, [None, None]]
 

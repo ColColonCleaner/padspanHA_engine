@@ -30,6 +30,7 @@ client gets a resync and takes a new snapshot.
 This module holds no topic and sends no frame. The engine's process owns the
 windows and the frames.
 """
+
 from __future__ import annotations
 
 from collections import deque
@@ -67,7 +68,7 @@ def same(a: Any, b: Any) -> bool:
         return a.keys() == b.keys() and all(same(a[key], b[key]) for key in a)
     if isinstance(a, (list, tuple)):
         return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
-    return a == b
+    return bool(a == b)
 
 
 def difference(old: Entities, new: Entities) -> tuple[Entities, list[str]]:
@@ -93,7 +94,7 @@ def difference(old: Entities, new: Entities) -> tuple[Entities, list[str]]:
 class Event:
     """One event of a stream, as the engine's process sends it: the frame's kind, its `seq` and its payload."""
 
-    kind: str                   # "snapshot", "delta" or "resync"
+    kind: str  # "snapshot", "delta" or "resync"
     seq: int
     payload: bytes
 
@@ -101,7 +102,9 @@ class Event:
 class Stream:
     """The state, the sequence number and the ring of one stream."""
 
-    def __init__(self, topic: str, client_class: str, role: str, epoch: int, params: dict[str, Any] | None = None) -> None:
+    def __init__(
+        self, topic: str, client_class: str, role: str, epoch: int, params: dict[str, Any] | None = None
+    ) -> None:
         if client_class not in WINDOW_S:
             raise ValueError(f"{client_class} is not a client class")
         if role not in ROLES:
@@ -156,7 +159,7 @@ class Stream:
         upserts, removals = difference(old, new)
         removals = sorted(key for key in removals if key not in offered)
         if not upserts and not removals:
-            self._held = offered                    # the same content, as the source orders its keys now
+            self._held = offered  # the same content, as the source orders its keys now
             return None
         self.seq += 1
         self._held = offered
@@ -169,8 +172,9 @@ class Stream:
 
     def _trim(self, now: float) -> None:
         """The ring's three bounds. The newest delta always stays."""
-        while len(self._ring) > 1 and (len(self._ring) > RING_MAX or self._ring_bytes > RING_BYTES
-                                       or now - self._ring[0][0] > RING_S):
+        while len(self._ring) > 1 and (
+            len(self._ring) > RING_MAX or self._ring_bytes > RING_BYTES or now - self._ring[0][0] > RING_S
+        ):
             _then, _seq, payload = self._ring.popleft()
             self._ring_bytes -= len(payload)
 
@@ -189,4 +193,6 @@ class Stream:
 
     def resync(self, reason: str) -> Event:
         """The event that tells a client to take a new snapshot."""
-        return Event("resync", self.seq, codec.dumps(messages.to_dict(messages.Resync(reason=reason, epoch=self.epoch))))
+        return Event(
+            "resync", self.seq, codec.dumps(messages.to_dict(messages.Resync(reason=reason, epoch=self.epoch)))
+        )

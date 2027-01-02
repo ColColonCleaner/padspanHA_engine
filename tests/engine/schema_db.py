@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
 """A new database in memory with the engine's schema, for the tests of the schema."""
+
 from __future__ import annotations
 
 import re

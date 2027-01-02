@@ -6,6 +6,7 @@
 A new file and a copy have the ending `.part` until they are complete and on the disk. So a file without that ending
 is always whole.
 """
+
 from __future__ import annotations
 
 import os
@@ -52,9 +53,11 @@ def schema_version(db: sqlite3.Connection, newest: int = SCHEMA_VERSION) -> int:
     """The schema version that a file has. A file of another program and a file of a newer PadSpan are refused."""
     if pragma(db, "application_id") != APPLICATION_ID:
         raise DatabaseRefused("the file is not a database of PadSpan HA")
-    version = pragma(db, "user_version")
+    version = int(pragma(db, "user_version"))
     if version > newest:
-        raise DatabaseRefused(f"a newer PadSpan HA wrote the database: its schema has version {version}, and this one knows {newest}")
+        raise DatabaseRefused(
+            f"a newer PadSpan HA wrote the database: its schema has version {version}, and this one knows {newest}"
+        )
     return version
 
 
@@ -68,7 +71,9 @@ def full_check(db: sqlite3.Connection) -> None:
     _refuse_faults(db, "integrity_check")
     lost = db.execute("PRAGMA foreign_key_check").fetchall()
     if lost:
-        raise DatabaseRefused(f"{len(lost)} rows reference a row that does not exist, the first one in the table {lost[0][0]}")
+        raise DatabaseRefused(
+            f"{len(lost)} rows reference a row that does not exist, the first one in the table {lost[0][0]}"
+        )
 
 
 def _refuse_faults(db: sqlite3.Connection, check: str) -> None:
@@ -82,7 +87,9 @@ def need_free_space(db: sqlite3.Connection, path: Path) -> None:
     needed = FILE_SIZES_FOR_A_MIGRATION * pragma(db, "page_count") * pragma(db, "page_size")
     free = shutil.disk_usage(path.parent).free
     if free < needed:
-        raise DatabaseRefused(f"the disk has {free // 1_000_000}MB free, and the database's migration needs {needed // 1_000_000 + 1}MB")
+        raise DatabaseRefused(
+            f"the disk has {free // 1_000_000}MB free, and the database's migration needs {needed // 1_000_000 + 1}MB"
+        )
 
 
 def copy_database(db: sqlite3.Connection, target: Path) -> None:
@@ -99,7 +106,8 @@ def copy_database(db: sqlite3.Connection, target: Path) -> None:
 
 def checkpoint(db: sqlite3.Connection) -> bool:
     """Moves the whole log into the database file and empties the log. False when a reader blocked it."""
-    return db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0] == 0
+    blocked, _pages_in_log, _pages_moved = db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+    return not blocked
 
 
 def new_part(target: Path) -> Path:
@@ -115,7 +123,7 @@ def finish_part(part: Path, target: Path) -> None:
     with open(part, "r+b") as file:
         os.fsync(file.fileno())
     os.replace(part, target)
-    if os.name != "nt":             # Windows cannot open a folder to sync it
+    if os.name != "nt":  # Windows cannot open a folder to sync it
         folder = os.open(target.parent, os.O_RDONLY)
         try:
             os.fsync(folder)

@@ -13,7 +13,7 @@ This file says how PadSpan HA becomes an engine in its own process, a thin integ
 | The code around the database: the writer, the readers, the batch, the changes with their undo, the migrations | Built, with tests |
 | Everything else | Not built |
 
-**What comes next:** the code around the database, which is step 4 in [7.2 Phase 1, the core: in progress](#7.2%20Phase%201,%20the%20core:%20in%20progress). Nearly every feature builds on the database script, so a change to it now needs a reason that the work itself shows.
+**What comes next:** the snapshots, the check at the start and the restore, which are step 5 in [7.2 Phase 1, the core: in progress](#7.2%20Phase%201,%20the%20core:%20in%20progress). Nearly every feature builds on the database script, so a change to it now needs a reason that the work itself shows.
 
 **Nobody can install this repository.** A notice in [README.md](./README.md) says so until phase 6.
 
@@ -149,7 +149,7 @@ One custom element, with its logic in plain TypeScript and its drawing in Svelte
 - **When a fault appears in one place, all similar places are searched for it.**
 - **The engine rounds nothing that it stores or computes,** unless the rounding is a part of the method. A screen rounds for its reader.
 - **Before a delete also deletes other rows, somebody looks at what is lost by it.** The database refuses a delete that can lose a person's work, or the engine's code does the delete step by step ([4.5.4 What a delete also deletes](./docs/04_DATABASE.md#4.5.4%20What%20a%20delete%20also%20deletes)).
-- **The code follows the standard practices of good software.** A linter, a type checker, `black` and `isort` run as checks. The linter runs today, and the three others come with step 4 of phase 1.
+- **The code follows the standard practices of good software.** A linter, a type checker, `black` and `isort` run as checks, and `pyproject.toml` has the configuration of each one.
 - **Each check runs on the developer's machine before a push.** Checks on GitHub come after the first run on a live Home Assistant.
 - **A change to the design changes its document in the same commit.** A change to a message changes the generated files, and a change to the schema changes its tests.
 - **Each source file has the header of the GPL v3.** The code runs on Python 3.12 to 3.14.
@@ -168,7 +168,7 @@ The cleanup of the pre-engine version, the list of its functions, the decisions 
 1. The contract's fixed part. Done.
 2. The process of the engine. Done.
 3. The script of the database, and the owner's word on it. Done, at version 59.
-4. The code around the database: the one writer, the pragmas of a connection, the batches, the configuration changes with their undo, the migrations, the care of the file ([5.3 The connections](./docs/05_SQLITE_RULES.md#5.3%20The%20connections), [5.6 Migrations](./docs/05_SQLITE_RULES.md#5.6%20Migrations)).
+4. The code around the database: the one writer, the pragmas of a connection, the batches, the configuration changes with their undo, the migrations, the care of the file ([5.3 The connections](./docs/05_SQLITE_RULES.md#5.3%20The%20connections), [5.6 Migrations](./docs/05_SQLITE_RULES.md#5.6%20Migrations)). Done.
 5. The snapshots, the check at the start and the restore.
 6. The upgrade from the pre-engine version, for each of its stores, with made-up files ([7. The upgrade](./docs/07_UPGRADE.md)).
 7. The record of the finished features: a file that names, for each function and each of its limits, the test that proves it. A check fails when that test does not exist.

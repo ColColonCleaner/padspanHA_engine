@@ -15,6 +15,7 @@ rule and validates the fields before the command reaches the engine. A handler
 still reads each field with `field_of`, so a fault in the bridge gives a reply
 and never a wrong write.
 """
+
 from __future__ import annotations
 
 import logging
@@ -26,7 +27,7 @@ _LOGGER = logging.getLogger(__name__)
 PREFIX = "padspan_ha/"
 UNKNOWN = "unknown_command"
 FAILED = "failed"
-INVALID = "invalid_format"          # Home Assistant's code for a command whose fields do not fit its schema
+INVALID = "invalid_format"  # Home Assistant's code for a command whose fields do not fit its schema
 
 Handler = Callable[[dict[str, Any]], Awaitable[Any]]
 
@@ -38,8 +39,14 @@ class CommandError(Exception):
     in the sentence, such as a room's name. The reply carries both beside the English sentence, so a client says it
     in its own language (contract/messages.py, Reply)."""
 
-    def __init__(self, code: str, message: str, *, translation_key: str = "",
-                 translation_placeholders: dict[str, Any] | None = None) -> None:
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        *,
+        translation_key: str = "",
+        translation_placeholders: dict[str, Any] | None = None,
+    ) -> None:
         super().__init__(message)
         self.code = code
         self.translation_key = translation_key
@@ -72,8 +79,13 @@ class CommandRegistry:
         try:
             result = await handler(dict(data))
         except CommandError as err:
-            return messages.Reply(ok=False, error=str(err), code=err.code, translation_key=err.translation_key,
-                                  translation_placeholders=err.translation_placeholders)
+            return messages.Reply(
+                ok=False,
+                error=str(err),
+                code=err.code,
+                translation_key=err.translation_key,
+                translation_placeholders=err.translation_placeholders,
+            )
         except Exception as err:  # noqa: BLE001 - one command that fails must not stop the engine
             _LOGGER.exception("The command %s failed", name)
             return messages.Reply(ok=False, error=f"{type(err).__name__}: {err}", code=FAILED)

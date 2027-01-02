@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
 """The open database: the writer, the readers, the open batch and the daily work (storage/database.py)."""
+
 from __future__ import annotations
 
 import asyncio
@@ -28,6 +29,7 @@ NEW_SPAN = f"INSERT INTO positioning_room_span (device_id, start_ms, end_ms, sta
 
 def run(folder: Path, body: Callable[[Database], Awaitable[Any]]) -> Any:
     """Runs a test's steps on an open database, whose clock counts 1, 2, 3 and so on."""
+
     async def _run() -> Any:
         clock = itertools.count(1)
         database = Database(folder, now_ms=lambda: next(clock))
@@ -42,8 +44,10 @@ def run(folder: Path, body: Callable[[Database], Awaitable[Any]]) -> Any:
 
 def add_floor(name: str) -> Callable[[Write], int]:
     def _add(write: Write) -> int:
-        done = write.db.execute(f"INSERT INTO floor (name, level, placed_z_m, height_m, {WHO}) VALUES (?, 0, 0, 2.8, ?, ?, ?, ?)",
-                                (name, write.now_ms, write.author_id, write.now_ms, write.author_id))
+        done = write.db.execute(
+            f"INSERT INTO floor (name, level, placed_z_m, height_m, {WHO}) VALUES (?, 0, 0, 2.8, ?, ?, ?, ?)",
+            (name, write.now_ms, write.author_id, write.now_ms, write.author_id),
+        )
         assert done.lastrowid is not None
         return done.lastrowid
 
@@ -76,7 +80,9 @@ def test_an_act_is_on_the_disk_when_it_returns_and_an_undo_takes_it_back(tmp_pat
         # Another connection sees it, so the commit is done.
         with closing(connect(database.path, read_only=True)) as other:
             assert other.execute("SELECT id, name FROM floor").fetchall() == [(number, "Ground")]
-        acts = await database.read(query("SELECT c.id, act_type, author_type, name FROM configuration_act c JOIN author a ON a.id = acted_by"))
+        acts = await database.read(
+            query("SELECT c.id, act_type, author_type, name FROM configuration_act c JOIN author a ON a.id = acted_by")
+        )
         assert acts == [(1, "floor_add", "user", "Made-up person")]
         assert await database.undo([1], PERSON) == []
         assert await database.read(query("SELECT count(*) FROM floor")) == [(0,)]
@@ -100,8 +106,16 @@ def test_an_act_that_fails_changes_nothing_and_the_next_one_works(tmp_path) -> N
 
 def test_the_data_and_the_author_are_there_after_a_restart(tmp_path) -> None:
     run(tmp_path, lambda database: database.act("floor_add", PERSON, add_floor("Ground")))
-    run(tmp_path, lambda database: database.act("floor_add", Author("user", "made-up-user", "New name"), add_floor("Upstairs")))
-    found = run(tmp_path, lambda database: database.read(query("SELECT f.name, a.id, a.name FROM floor f JOIN author a ON a.id = f.created_by ORDER BY f.id")))
+    run(
+        tmp_path,
+        lambda database: database.act("floor_add", Author("user", "made-up-user", "New name"), add_floor("Upstairs")),
+    )
+    found = run(
+        tmp_path,
+        lambda database: database.read(
+            query("SELECT f.name, a.id, a.name FROM floor f JOIN author a ON a.id = f.created_by ORDER BY f.id")
+        ),
+    )
     assert found == [("Ground", 1, "New name"), ("Upstairs", 1, "New name")]
 
 
@@ -159,7 +173,9 @@ def test_the_stop_writes_the_open_batch_in_its_order(tmp_path) -> None:
 
     run(tmp_path, _prepare)
     run(tmp_path, _body)
-    assert run(tmp_path, lambda database: database.read(query("SELECT device_id FROM positioning_room_span ORDER BY 1"))) == [(1,), (2,)]
+    assert run(
+        tmp_path, lambda database: database.read(query("SELECT device_id FROM positioning_room_span ORDER BY 1"))
+    ) == [(1,), (2,)]
 
 
 async def _prepare(database: Database) -> None:
@@ -171,7 +187,11 @@ def test_an_act_writes_the_open_batch_first(tmp_path) -> None:
     async def _body(database: Database) -> None:
         database.add_row(NEW_DEVICE, (1,))
         # Without the batch, the device of this update does not exist.
-        updated = await database.act("device_rename", PERSON, lambda write: write.db.execute("UPDATE device SET name = 'Keys' WHERE id = 1").rowcount)
+        updated = await database.act(
+            "device_rename",
+            PERSON,
+            lambda write: write.db.execute("UPDATE device SET name = 'Keys' WHERE id = 1").rowcount,
+        )
         assert (updated, database.waiting_rows()) == (1, [])
 
     run(tmp_path, _prepare)
@@ -180,9 +200,9 @@ def test_an_act_writes_the_open_batch_first(tmp_path) -> None:
 
 def test_a_row_that_breaks_a_rule_costs_only_itself(tmp_path, caplog) -> None:
     async def _body(database: Database) -> None:
-        for device in (1, 2, 2, 3):         # the second row with 2 is refused
+        for device in (1, 2, 2, 3):  # the second row with 2 is refused
             database.add_row(NEW_DEVICE, (device,))
-        database.add_row(NEW_SPAN, (77, 10, 20))        # no such device
+        database.add_row(NEW_SPAN, (77, 10, 20))  # no such device
         database.add_row("INSERT INTO no_such_table VALUES (?)", ("a value",))
         with caplog.at_level(logging.WARNING):
             await database.write_batch()
@@ -206,7 +226,10 @@ def test_a_full_disk_keeps_the_batch_for_the_next_try(tmp_path, monkeypatch) -> 
         database.add_row(NEW_DEVICE, (2,))
         database.add_row(NEW_DEVICE, (3,))
         await database.write_batch()
-        assert ([values for _, values in database.waiting_rows()], database.counts["rows_discarded"]) == ([(2,), (3,)], 1)
+        assert ([values for _, values in database.waiting_rows()], database.counts["rows_discarded"]) == (
+            [(2,), (3,)],
+            1,
+        )
         full[0] = False
         await database.write_batch()
         assert (database.waiting_rows(), database.batch_error) == ([], "")
@@ -259,8 +282,11 @@ def test_old_rows_go_in_steps_and_another_write_runs_between_them(tmp_path, monk
             database.add_row(NEW_SPAN, (1, start, start + 1))
         await database.write_batch()
         monkeypatch.setattr(Database, "write", _write)
-        deleting = database.delete_in_steps("DELETE FROM positioning_room_span WHERE (device_id, start_ms) IN"
-                                            " (SELECT device_id, start_ms FROM positioning_room_span WHERE end_ms < ? LIMIT ?)", (40,))
+        deleting = database.delete_in_steps(
+            "DELETE FROM positioning_room_span WHERE (device_id, start_ms) IN"
+            " (SELECT device_id, start_ms FROM positioning_room_span WHERE end_ms < ? LIMIT ?)",
+            (40,),
+        )
         deleted, _ = await asyncio.gather(deleting, database.write(lambda write: "another write"))
         assert deleted == 39
         assert [size for size in sizes if size != "another write"] == [10, 10, 10, 9]

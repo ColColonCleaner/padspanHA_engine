@@ -26,6 +26,7 @@ piece to the loop.
 `main` starts the engine with no command, no topic and no request of its own.
 The one command that it answers is `padspan_engine/info`.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -76,7 +77,7 @@ def stdin_reader() -> Callable[[], bytes]:
     descriptor takes no lock on a Python object, and the process ends with its own exit code.
     """
     fd = sys.stdin.fileno()
-    if os.name == "nt":
+    if sys.platform == "win32":
         import msvcrt
 
         msvcrt.setmode(fd, os.O_BINARY)
@@ -90,9 +91,18 @@ def log(text: str) -> None:
 class EngineProcess:
     """The frame loop of one engine process, on an asyncio loop."""
 
-    def __init__(self, read: Callable[[], bytes], sink: BinaryIO, heartbeat_s: float = 1.0, *,
-                 commands: CommandRegistry | None = None, topics: Mapping[str, Topic] | None = None,
-                 bridge: BridgeCalls | None = None, database: Database | None = None, window_scale: float = 1.0) -> None:
+    def __init__(
+        self,
+        read: Callable[[], bytes],
+        sink: BinaryIO,
+        heartbeat_s: float = 1.0,
+        *,
+        commands: CommandRegistry | None = None,
+        topics: Mapping[str, Topic] | None = None,
+        bridge: BridgeCalls | None = None,
+        database: Database | None = None,
+        window_scale: float = 1.0,
+    ) -> None:
         self._read_piece = read
         self._sink = sink
         self._heartbeat_s = heartbeat_s
@@ -101,26 +111,34 @@ class EngineProcess:
         self.bridge = bridge if bridge is not None else BridgeCalls()
         self.database = database
         # The task that opens the database and then cares for it, and the exit code when the database does not open.
-        self._database_task: asyncio.Task | None = None
+        self._database_task: asyncio.Task[None] | None = None
         self._exit_code: int | None = None
         # Each open stream by its number, and the task that ends each window of a client class (streams.py). A test
         # makes the windows shorter with `window_scale`.
         self.streams: dict[int, streams.Stream] = {}
-        self._window_tasks: dict[str, asyncio.Task] = {}
+        self._window_tasks: dict[str, asyncio.Task[None]] = {}
         self._window_scale = window_scale
         # The commands that run now. The loop holds only a weak reference to a task, so this set keeps each one alive.
-        self._command_tasks: set[asyncio.Task] = set()
+        self._command_tasks: set[asyncio.Task[None]] = set()
         self._started = time.monotonic()
         self.epoch = time.time_ns() // 1_000_000
         self.init: messages.Init | None = None
-        self.counts = {"unknown_kinds": 0, "not_handled_yet": 0, "bad_payloads": 0, "commands": 0, "requests": 0, "stream_faults": 0}
+        self.counts = {
+            "unknown_kinds": 0,
+            "not_handled_yet": 0,
+            "bad_payloads": 0,
+            "commands": 0,
+            "requests": 0,
+            "stream_faults": 0,
+        }
 
-    def _read(self, loop: asyncio.AbstractEventLoop, inbox: asyncio.Queue) -> None:
+    def _read(self, loop: asyncio.AbstractEventLoop, inbox: asyncio.Queue[bytes | None]) -> None:
         """Runs in its own thread: each piece of stdin goes to the loop's inbox, and None marks its end."""
+
         def _hand_over(item: bytes | None) -> bool:
             try:
                 loop.call_soon_threadsafe(inbox.put_nowait, item)
-            except RuntimeError:        # the loop closed: the engine stops
+            except RuntimeError:  # the loop closed: the engine stops
                 return False
             return True
 
@@ -147,13 +165,26 @@ class EngineProcess:
 
     def info(self) -> dict[str, Any]:
         """What the engine says about itself, for the diagnostics and for the test of the import boundary."""
-        return {"contract_version": CONTRACT_VERSION, "epoch": self.epoch, "pid": os.getpid(),
-                "uptime_s": time.monotonic() - self._started, "init": self.init is not None,
-                "counts": dict(self.counts), "bridge": dict(self.bridge.counts),
-                "database": self.database.info() if self.database is not None else None,
-                "streams": {str(number): {"topic": stream.topic, "client_class": stream.client_class, "role": stream.role,
-                                          "seq": stream.seq} for number, stream in sorted(self.streams.items())},
-                "modules": sorted({name.split(".")[0] for name in sys.modules})}
+        return {
+            "contract_version": CONTRACT_VERSION,
+            "epoch": self.epoch,
+            "pid": os.getpid(),
+            "uptime_s": time.monotonic() - self._started,
+            "init": self.init is not None,
+            "counts": dict(self.counts),
+            "bridge": dict(self.bridge.counts),
+            "database": self.database.info() if self.database is not None else None,
+            "streams": {
+                str(number): {
+                    "topic": stream.topic,
+                    "client_class": stream.client_class,
+                    "role": stream.role,
+                    "seq": stream.seq,
+                }
+                for number, stream in sorted(self.streams.items())
+            },
+            "modules": sorted({name.split(".")[0] for name in sys.modules}),
+        }
 
     # -- frames from the bridge --------------------------------------------------------------------------------------
 
@@ -171,7 +202,7 @@ class EngineProcess:
             return self._subscribe(frame)
         elif frame.kind == Kind.UNSUBSCRIBE:
             self.streams.pop(frame.stream, None)
-        elif frame.kind in (Kind.BATCH, Kind.INPUT):        # no part of the engine reads these two yet
+        elif frame.kind in (Kind.BATCH, Kind.INPUT):  # no part of the engine reads these two yet
             self.counts["not_handled_yet"] += 1
         else:
             self.counts["unknown_kinds"] += 1
@@ -185,14 +216,18 @@ class EngineProcess:
             log(f"an INIT frame that is not an Init message: {err}")
             return
         if self.init.contract_version != CONTRACT_VERSION:
-            log(f"the bridge speaks contract version {self.init.contract_version}, and the engine speaks {CONTRACT_VERSION}")
+            log(
+                f"the bridge speaks contract version {self.init.contract_version}, and the engine speaks {CONTRACT_VERSION}"
+            )
 
     def _command(self, frame: Frame) -> bool:
         try:
             command = messages.from_dict(messages.Command, codec.loads(frame.payload))
         except (codec.CodecError, messages.ContractError) as err:
             self.counts["bad_payloads"] += 1
-            return self._send(Kind.REPLY, messages.Reply(ok=False, error=str(err), code="bad_payload"), stream=frame.stream)
+            return self._send(
+                Kind.REPLY, messages.Reply(ok=False, error=str(err), code="bad_payload"), stream=frame.stream
+            )
         if command.type == INFO_COMMAND:
             return self._send(Kind.REPLY, messages.Reply(ok=True, result=self.info()), stream=frame.stream)
         if command.type not in self.commands:
@@ -201,7 +236,9 @@ class EngineProcess:
         # A command runs as a task, so a command that takes time holds up no other frame. Its reply carries the
         # command frame's stream number, which is the bridge's number for the request.
         self.counts["commands"] += 1
-        task = asyncio.get_running_loop().create_task(self._run_command(frame.stream, command), name=f"padspan-engine-command-{frame.stream}")
+        task = asyncio.get_running_loop().create_task(
+            self._run_command(frame.stream, command), name=f"padspan-engine-command-{frame.stream}"
+        )
         self._command_tasks.add(task)
         task.add_done_callback(self._command_tasks.discard)
         return True
@@ -210,9 +247,13 @@ class EngineProcess:
         reply = await self.commands.run(command.type, command.data)
         try:
             self._send(Kind.REPLY, reply, stream=number)
-        except codec.CodecError as err:         # a result that JSON cannot hold
+        except codec.CodecError as err:  # a result that JSON cannot hold
             log(f"the command {command.type} gave a result that no reply can carry: {err}")
-            self._send(Kind.REPLY, messages.Reply(ok=False, error=f"the result is not a JSON value: {err}", code="failed"), stream=number)
+            self._send(
+                Kind.REPLY,
+                messages.Reply(ok=False, error=f"the result is not a JSON value: {err}", code="failed"),
+                stream=number,
+            )
 
     def _result(self, frame: Frame) -> None:
         """The bridge's answer to one request of the engine. It ends the wait of the rule that asked."""
@@ -254,21 +295,27 @@ class EngineProcess:
             log(f"a SUBSCRIBE frame that is not a Subscribe message: {err}")
             return self._resync(frame.stream, messages.RESYNC_BAD_REQUEST)
         number = frame.stream
-        if number == 0:                         # the number 0 is for the frames with no stream
+        if number == 0:  # the number 0 is for the frames with no stream
             self.counts["bad_payloads"] += 1
             return self._resync(number, messages.RESYNC_BAD_REQUEST)
         stream = self.streams.get(number)
         if stream is None:
             return self._begin(number, request)
-        if (request.topic, request.client_class, request.role, dict(request.params)) != (stream.topic, stream.client_class,
-                                                                                         stream.role, stream.params):
+        if (request.topic, request.client_class, request.role, dict(request.params)) != (
+            stream.topic,
+            stream.client_class,
+            stream.role,
+            stream.params,
+        ):
             self.counts["bad_payloads"] += 1
             return self._resync(number, messages.RESYNC_BAD_REQUEST)
         if not request.epoch and not request.since_seq:
             return self._send_event(number, stream.snapshot())
         missed = stream.since(request.since_seq, request.epoch, time.monotonic())
         if missed is None:
-            return self._resync(number, messages.RESYNC_EPOCH if request.epoch != self.epoch else messages.RESYNC_BEHIND)
+            return self._resync(
+                number, messages.RESYNC_EPOCH if request.epoch != self.epoch else messages.RESYNC_BEHIND
+            )
         return all(self._send_event(number, event) for event in missed)
 
     def _begin(self, number: int, request: messages.Subscribe) -> bool:
@@ -304,7 +351,8 @@ class EngineProcess:
         task = self._window_tasks.get(client_class)
         if task is None or task.done():
             self._window_tasks[client_class] = asyncio.get_running_loop().create_task(
-                self._window_loop(client_class), name=f"padspan-engine-window-{client_class}")
+                self._window_loop(client_class), name=f"padspan-engine-window-{client_class}"
+            )
 
     async def _window_loop(self, client_class: str) -> None:
         """At the end of each window of one client class, each stream of that class takes its topic's state and
@@ -344,23 +392,32 @@ class EngineProcess:
         try:
             return await self._run_frames()
         finally:
-            tasks = [*self._window_tasks.values(), *self._command_tasks, *([self._database_task] if self._database_task else [])]
+            tasks = [
+                *self._window_tasks.values(),
+                *self._command_tasks,
+                *([self._database_task] if self._database_task else []),
+            ]
             self._window_tasks = {}
             for task in tasks:
                 task.cancel()
             for ended in await asyncio.gather(*tasks, return_exceptions=True):
-                if isinstance(ended, Exception):            # a canceled task gives a CancelledError, which is not an Exception
+                if isinstance(ended, Exception):  # a canceled task gives a CancelledError, which is not an Exception
                     log(f"a task ended with a fault at the stop: {type(ended).__name__}: {ended}")
             if self.database is not None:
                 await self.database.close()
 
     async def _run_frames(self) -> int:
         inbox: asyncio.Queue[bytes | None] = asyncio.Queue()
-        threading.Thread(target=self._read, args=(asyncio.get_running_loop(), inbox), name="padspan-engine-stdin", daemon=True).start()
-        if not self._send(Kind.HELLO, messages.Hello(contract_version=CONTRACT_VERSION, epoch=self.epoch, pid=os.getpid())):
+        threading.Thread(
+            target=self._read, args=(asyncio.get_running_loop(), inbox), name="padspan-engine-stdin", daemon=True
+        ).start()
+        if not self._send(
+            Kind.HELLO, messages.Hello(contract_version=CONTRACT_VERSION, epoch=self.epoch, pid=os.getpid())
+        ):
             return EXIT_OK
         decoder = frames.Decoder()
         next_beat = time.monotonic() + self._heartbeat_s
+
         # A task of the engine can ask the bridge between two frames. An empty piece in the inbox wakes this loop,
         # which then sends what waits. The reader's thread never hands over an empty piece: for it, no bytes mean the
         # end of stdin.
@@ -369,7 +426,9 @@ class EngineProcess:
 
         self.bridge.on_waiting = _wake
         if self.database is not None:
-            self._database_task = asyncio.get_running_loop().create_task(self._run_database(self.database, _wake), name="padspan-engine-database")
+            self._database_task = asyncio.get_running_loop().create_task(
+                self._run_database(self.database, _wake), name="padspan-engine-database"
+            )
         while True:
             try:
                 data = await asyncio.wait_for(inbox.get(), timeout=max(0.0, next_beat - time.monotonic()))
@@ -388,7 +447,7 @@ class EngineProcess:
                 log(f"a frame that breaks the wire format: {err}")
                 return EXIT_PROTOCOL
             for frame in arrived:
-                if not self._handle(frame):         # None on SHUTDOWN, False when the parent is gone
+                if not self._handle(frame):  # None on SHUTDOWN, False when the parent is gone
                     return EXIT_OK
             if not self._send_requests():
                 return EXIT_OK
@@ -399,8 +458,12 @@ async def _run(sink: BinaryIO, data_dir: Path, heartbeat_s: float) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="The PadSpan engine. The bridge starts it, and nobody runs it by hand.")
-    parser.add_argument("--data-dir", type=Path, required=True, help="the folder that holds the engine's data and its lock")
+    parser = argparse.ArgumentParser(
+        description="The PadSpan engine. The bridge starts it, and nobody runs it by hand."
+    )
+    parser.add_argument(
+        "--data-dir", type=Path, required=True, help="the folder that holds the engine's data and its lock"
+    )
     parser.add_argument("--heartbeat-s", type=float, default=1.0, help="the time between two heartbeats")
     parser.add_argument("--sys-path", default="[]", help="the bridge's sys.path as a JSON list. The launcher uses it")
     args = parser.parse_args(argv)

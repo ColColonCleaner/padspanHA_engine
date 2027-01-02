@@ -8,6 +8,7 @@ differ for a key that is not text, for NaN and the infinities, and for NaN in th
 each library, so a value that passes in a test run cannot fail in Home Assistant because of the library alone. The cases for
 orjson skip where the package is not installed.
 """
+
 from __future__ import annotations
 
 import dataclasses
@@ -24,7 +25,9 @@ LIBRARIES = ("json", "orjson")
 def library(request, monkeypatch) -> str:
     """The codec with one of its two libraries."""
     if request.param == "orjson":
-        monkeypatch.setattr(codec, "orjson", pytest.importorskip("orjson", reason="orjson is not installed in this Python"))
+        monkeypatch.setattr(
+            codec, "orjson", pytest.importorskip("orjson", reason="orjson is not installed in this Python")
+        )
     else:
         monkeypatch.setattr(codec, "orjson", None)
     return request.param
@@ -45,8 +48,12 @@ def test_a_key_that_is_no_text_goes_out_as_its_text(library) -> None:
 
 def test_nan_and_each_infinity_go_out_as_null_at_each_depth(library) -> None:
     value = {"a": math.nan, "b": [math.inf, -math.inf, 1.5], "c": {"d": (math.nan, 0.0)}, "e": Reading("rx", math.nan)}
-    assert codec.loads(codec.dumps(value)) == {"a": None, "b": [None, None, 1.5], "c": {"d": [None, 0.0]},
-                                               "e": {"source": "rx", "rssi": None}}
+    assert codec.loads(codec.dumps(value)) == {
+        "a": None,
+        "b": [None, None, 1.5],
+        "c": {"d": [None, 0.0]},
+        "e": {"source": "rx", "rssi": None},
+    }
     assert codec.dumps(math.nan) == b"null"
     # A value with no such number keeps each float as it is.
     assert codec.loads(codec.dumps({"x": 1.0, "y": -0.5, "z": 3})) == {"x": 1.0, "y": -0.5, "z": 3}
@@ -61,7 +68,9 @@ def test_bytes_that_hold_nan_or_an_infinity_are_no_json(library) -> None:
 def test_a_dataclass_goes_out_as_an_object_and_utf8_text_stays(library) -> None:
     assert codec.loads(codec.dumps(Reading("rx_hall", -60.5))) == {"source": "rx_hall", "rssi": -60.5}
     assert codec.loads(codec.dumps({"room": "Küche", "list": [Reading("rx", -1.0)]})) == {
-        "room": "Küche", "list": [{"source": "rx", "rssi": -1.0}]}
+        "room": "Küche",
+        "list": [{"source": "rx", "rssi": -1.0}],
+    }
     assert "Küche".encode("utf-8") in codec.dumps({"room": "Küche"})
 
 
@@ -85,5 +94,8 @@ def test_each_library_reads_what_the_other_wrote() -> None:
         read_by_orjson = codec.loads(with_json)
         patch.setattr(codec, "orjson", None)
         read_by_json = codec.loads(with_orjson)
-    assert read_by_orjson == read_by_json == {"devices": [{"key": "ble:02:00:00:5A:5A:41", "rssi": -60.5, "rooms": ["Hall"],
-                                                          "1": None, "nan": None}]}
+    assert (
+        read_by_orjson
+        == read_by_json
+        == {"devices": [{"key": "ble:02:00:00:5A:5A:41", "rssi": -60.5, "rooms": ["Hall"], "1": None, "nan": None}]}
+    )

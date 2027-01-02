@@ -6,6 +6,7 @@
 Such a delete is silent, so somebody judged each line of the two lists. A new foreign key of this kind fails the test
 until its line is here.
 """
+
 from __future__ import annotations
 
 import re
@@ -93,11 +94,18 @@ def _foreign_keys(action: str) -> dict[str, list[str]]:
     """For each table, each foreign key to it with this action on a delete."""
     db = new_database()
     found: dict[str, dict[tuple[str, int], list[str]]] = {}
-    for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").fetchall():
-        for number, _seq, parent, column, _to, _update, at_delete, _match in db.execute(f"PRAGMA foreign_key_list({table})"):
+    for (table,) in db.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+    ).fetchall():
+        for number, _seq, parent, column, _to, _update, at_delete, _match in db.execute(
+            f"PRAGMA foreign_key_list({table})"
+        ):
             if at_delete == action:
                 found.setdefault(parent, {}).setdefault((table, number), []).append(column)
-    return {parent: sorted(f"{table}.{'+'.join(columns)}" for (table, _number), columns in rows.items()) for parent, rows in found.items()}
+    return {
+        parent: sorted(f"{table}.{'+'.join(columns)}" for (table, _number), columns in rows.items())
+        for parent, rows in found.items()
+    }
 
 
 def test_a_delete_deletes_no_other_row_than_the_listed_ones() -> None:
@@ -113,7 +121,9 @@ def test_each_foreign_key_says_what_it_does_at_a_delete() -> None:
 
 
 def test_no_trigger_deletes_or_updates_a_persons_work() -> None:
-    triggers = " ".join(sql for (sql,) in new_database().execute("SELECT sql FROM sqlite_master WHERE type = 'trigger'"))
+    triggers = " ".join(
+        sql for (sql,) in new_database().execute("SELECT sql FROM sqlite_master WHERE type = 'trigger'")
+    )
     # A guess and an identity with no proof are results of the engine's own.
     assert sorted(re.findall(r"DELETE FROM (\w+)", triggers)) == ["identifier_address_guess"]
     assert "UPDATE " not in triggers.replace("AFTER UPDATE ", "")

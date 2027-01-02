@@ -35,6 +35,9 @@ The tests need Python 3.12 or newer, and they do not need Home Assistant.
 python -m pip install -r requirements_test.txt
 python -m pytest
 python -m ruff check
+python -m mypy
+python -m black --check .
+python -m isort --check-only .
 python tools/contract/generate.py --check
 python tools/schema/check_forms.py
 python tools/docs/check_docs.py

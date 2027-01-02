@@ -6,6 +6,7 @@
 An undo reads the changes of its acts from the last to the first and gives each row its values from before. It
 computes nothing, and it is an act itself. A row that it does not change, and why, comes back as a `NotUndone`.
 """
+
 from __future__ import annotations
 
 import json
@@ -17,11 +18,11 @@ from .configuration_changes import LAST_UPDATE, RECORDED, Author, Columns, Write
 
 UNDO = "undo"
 # Why a row is not as it was before the undone acts.
-CHANGED_LATER = "changed_later"         # a later act, or the engine, updated the same columns
-PLACE_TAKEN = "place_taken"             # another row has the key or the name now
-RETIRED = "retired"                     # the act created it, and a measured history references it
-REFERENCED = "referenced"               # the act created it, and a later act built on it
-PARENT_DELETED = "parent_deleted"       # it references a row that no undo creates again
+CHANGED_LATER = "changed_later"  # a later act, or the engine, updated the same columns
+PLACE_TAKEN = "place_taken"  # another row has the key or the name now
+RETIRED = "retired"  # the act created it, and a measured history references it
+REFERENCED = "referenced"  # the act created it, and a later act built on it
+PARENT_DELETED = "parent_deleted"  # it references a row that no undo creates again
 
 OTHER_ROW_IS_THERE = {"SQLITE_CONSTRAINT_UNIQUE", "SQLITE_CONSTRAINT_PRIMARYKEY", "SQLITE_CONSTRAINT_ROWID"}
 
@@ -65,7 +66,9 @@ class _ForeignKey:
 
     def match(self, child: str, parent: str) -> str:
         """The SQL condition that joins the child to its parent, by the two names in the query."""
-        return " AND ".join(f"{parent}.{there} = {child}.{here}" for here, there in zip(self.here, self.there, strict=True))
+        return " AND ".join(
+            f"{parent}.{there} = {child}.{here}" for here, there in zip(self.here, self.there, strict=True)
+        )
 
 
 def acts_after(db: sqlite3.Connection, act_id: int) -> list[int]:
@@ -75,7 +78,12 @@ def acts_after(db: sqlite3.Connection, act_id: int) -> list[int]:
 
 def acts_of_group(db: sqlite3.Connection, first_act_id: int) -> list[int]:
     """The acts of one group, such as those of one session of an AI."""
-    return [number for (number,) in db.execute("SELECT id FROM configuration_act WHERE id = ?1 OR first_act_id = ?1 ORDER BY id", (first_act_id,))]
+    return [
+        number
+        for (number,) in db.execute(
+            "SELECT id FROM configuration_act WHERE id = ?1 OR first_act_id = ?1 ORDER BY id", (first_act_id,)
+        )
+    ]
 
 
 def undo(db: sqlite3.Connection, acts: Iterable[int], author: Author, now_ms: int) -> list[NotUndone]:
@@ -117,20 +125,40 @@ class _Undo:
 
     def _foreign_keys_of(self, table: str) -> list[_ForeignKey]:
         found: dict[int, tuple[str, list[str], list[str], str]] = {}
-        for number, _position, parent, here, there, _on_update, on_delete, _match in self.db.execute(f"PRAGMA foreign_key_list({table})"):
+        for number, _position, parent, here, there, _on_update, on_delete, _match in self.db.execute(
+            f"PRAGMA foreign_key_list({table})"
+        ):
             entry = found.setdefault(number, (parent, [], [], on_delete))
             entry[1].append(here)
             entry[2].append(there or self._columns[parent].key[0])
-        return [_ForeignKey(table, parent, tuple(here), tuple(there), on_delete) for parent, here, there, on_delete in found.values()]
+        return [
+            _ForeignKey(table, parent, tuple(here), tuple(there), on_delete)
+            for parent, here, there, on_delete in found.values()
+        ]
 
     def _changes(self) -> list[_Change]:
         """Each change that the undone acts made, the last one first."""
-        rows = self.db.execute("SELECT id, table_name, row_key, change_type FROM configuration_change"
-                               " WHERE configuration_act_id IN (SELECT value FROM json_each(?)) ORDER BY id DESC", (json.dumps(self.acts),)).fetchall()
+        rows = self.db.execute(
+            "SELECT id, table_name, row_key, change_type FROM configuration_change"
+            " WHERE configuration_act_id IN (SELECT value FROM json_each(?)) ORDER BY id DESC",
+            (json.dumps(self.acts),),
+        ).fetchall()
         changes = []
         for number, table, row_key, change_type in rows:
-            values = self.db.execute("SELECT column_name, before_value, after_value FROM configuration_change_value WHERE configuration_change_id = ?", (number,)).fetchall()
-            changes.append(_Change(number, table, row_key, change_type, {name: before for name, before, _ in values}, {name: after for name, _, after in values}))
+            values = self.db.execute(
+                "SELECT column_name, before_value, after_value FROM configuration_change_value WHERE configuration_change_id = ?",
+                (number,),
+            ).fetchall()
+            changes.append(
+                _Change(
+                    number,
+                    table,
+                    row_key,
+                    change_type,
+                    {name: before for name, before, _ in values},
+                    {name: after for name, _, after in values},
+                )
+            )
         return changes
 
     def _undo_all(self, changes: list[_Change]) -> None:
@@ -150,9 +178,12 @@ class _Undo:
             if len(refused) in (0, len(waiting)):
                 break
             waiting = [change for change, _ in refused]
-        for change, error in refused:
-            if change.change_type == "create" or error.sqlite_errorname not in OTHER_ROW_IS_THERE:
-                raise UndoRefused(f"the undo of a change to the table {change.table} fails: {error}", [NotUndone(change.table, change.row_key, REFERENCED)]) from error
+        for change, refusal in refused:
+            if change.change_type == "create" or refusal.sqlite_errorname not in OTHER_ROW_IS_THERE:
+                raise UndoRefused(
+                    f"the undo of a change to the table {change.table} fails: {refusal}",
+                    [NotUndone(change.table, change.row_key, REFERENCED)],
+                ) from refusal
             self.not_undone.append(NotUndone(change.table, change.row_key, PLACE_TAKEN))
 
     def _undo_change(self, change: _Change) -> str | None:
@@ -172,7 +203,9 @@ class _Undo:
         row = {name: None for name in columns.recorded if name in columns.nullable} | change.before
         if set(LAST_UPDATE) <= set(columns.names):
             row |= {"updated_ms": self.write.now_ms, "updated_by": self.write.author_id}
-        self.db.execute(f"INSERT INTO {change.table} ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", list(row.values()))
+        self.db.execute(
+            f"INSERT INTO {change.table} ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", list(row.values())
+        )
 
     def _undo_update(self, change: _Change) -> str | None:
         old_key = self._key(change)
@@ -187,7 +220,9 @@ class _Undo:
         key = self._key(change)
         columns = self._columns[change.table]
         later = self._columns_updated_later(change)
-        row = self.db.execute(f"SELECT {', '.join(columns.recorded)} FROM {change.table} WHERE {_is(key)}", list(key.values())).fetchone()
+        row = self.db.execute(
+            f"SELECT {', '.join(columns.recorded)} FROM {change.table} WHERE {_is(key)}", list(key.values())
+        ).fetchone()
         if row is None:
             return CHANGED_LATER if later & set(key) else None
         present = dict(zip(columns.recorded, row, strict=True))
@@ -199,16 +234,23 @@ class _Undo:
         elif reason is None:
             self.db.execute(f"DELETE FROM {change.table} WHERE {_is(key)}", list(key.values()))
             # A later change to the row can have stayed until here, and now it is gone with the row.
-            self.not_undone = [row for row in self.not_undone if (row.table, row.row_key) != (change.table, change.row_key)]
+            self.not_undone = [
+                row for row in self.not_undone if (row.table, row.row_key) != (change.table, change.row_key)
+            ]
         return reason
 
     def _columns_updated_later(self, change: _Change) -> set[str]:
         """The row's columns that an act after this change updated. The undone acts and this undo do not count."""
         ours = json.dumps([*self.acts, self.write.act_id])
-        return {name for (name,) in self.db.execute(
-            "SELECT DISTINCT v.column_name FROM configuration_change c JOIN configuration_change_value v ON v.configuration_change_id = c.id"
-            " WHERE c.table_name = ? AND c.row_key = ? AND c.id > ? AND c.change_type = 'update'"
-            " AND c.configuration_act_id NOT IN (SELECT value FROM json_each(?))", (change.table, change.row_key, change.id, ours))}
+        return {
+            name
+            for (name,) in self.db.execute(
+                "SELECT DISTINCT v.column_name FROM configuration_change c JOIN configuration_change_value v ON v.configuration_change_id = c.id"
+                " WHERE c.table_name = ? AND c.row_key = ? AND c.id > ? AND c.change_type = 'update'"
+                " AND c.configuration_act_id NOT IN (SELECT value FROM json_each(?))",
+                (change.table, change.row_key, change.id, ours),
+            )
+        }
 
     def _why_it_stays(self, table: str, key: dict[str, Any]) -> str | None:
         """What stops the delete of a row that an act created. A row that another act created or updated keeps it in the
@@ -221,7 +263,10 @@ class _Undo:
             source = f"FROM {child} AS child JOIN {table} AS parent ON {foreign_key.match('child', 'parent')} WHERE {_is(key, 'parent.')}"
             if child in RECORDED:
                 child_key = f"json_array({', '.join(f'child.{name}' for name in self._columns[child].key)})"
-                if self._exists(f"{source} AND EXISTS (SELECT 1 FROM configuration_change WHERE table_name = '{child}' AND row_key = {child_key})", key):
+                if self._exists(
+                    f"{source} AND EXISTS (SELECT 1 FROM configuration_change WHERE table_name = '{child}' AND row_key = {child_key})",
+                    key,
+                ):
                     return REFERENCED
             if foreign_key.on_delete not in ("CASCADE", "SET NULL") and self._exists(source, key):
                 measured = True
@@ -239,17 +284,27 @@ class _Undo:
                 continue
             lost = " AND ".join(f"{name} IS NOT NULL" for name in foreign_key.here)
             lost += f" AND NOT EXISTS (SELECT 1 FROM {foreign_key.parent} AS parent WHERE {foreign_key.match(table, 'parent')})"
-            keys = [row_key for (row_key,) in self.db.execute(f"SELECT json_array({', '.join(self._columns[table].key)}) FROM {table} WHERE {lost}")]
+            keys = [
+                row_key
+                for (row_key,) in self.db.execute(
+                    f"SELECT json_array({', '.join(self._columns[table].key)}) FROM {table} WHERE {lost}"
+                )
+            ]
             if not keys:
                 continue
             rows = [NotUndone(table, row_key, PARENT_DELETED) for row_key in keys]
             if foreign_key.on_delete == "SET NULL":
-                self.db.execute(f"UPDATE {table} SET {', '.join(f'{name} = NULL' for name in foreign_key.here)} WHERE {lost}")
+                self.db.execute(
+                    f"UPDATE {table} SET {', '.join(f'{name} = NULL' for name in foreign_key.here)} WHERE {lost}"
+                )
             elif foreign_key.on_delete == "CASCADE":
                 for row_key in keys:
                     self._take_back(table, row_key)
             else:
-                raise UndoRefused(f"{len(rows)} rows in the table {table} need a row in the table {foreign_key.parent} that does not exist", rows)
+                raise UndoRefused(
+                    f"{len(rows)} rows in the table {table} need a row in the table {foreign_key.parent} that does not exist",
+                    rows,
+                )
             self.not_undone += rows
             changed = True
         return changed
@@ -272,7 +327,10 @@ class _Undo:
 
     def _set_where(self, table: str, values: dict[str, Any], where: dict[str, Any]) -> bool:
         """Updates the row that has these values. False when no row has them."""
-        done = self.db.execute(f"UPDATE {table} SET {', '.join(f'{name} = ?' for name in values)} WHERE {_is(where)}", [*values.values(), *where.values()])
+        done = self.db.execute(
+            f"UPDATE {table} SET {', '.join(f'{name} = ?' for name in values)} WHERE {_is(where)}",
+            [*values.values(), *where.values()],
+        )
         return done.rowcount > 0
 
     def _is_there(self, table: str, values: dict[str, Any]) -> bool:

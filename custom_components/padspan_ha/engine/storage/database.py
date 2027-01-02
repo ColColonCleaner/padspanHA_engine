@@ -14,6 +14,7 @@ waits for the disk:
 A result arrives only after the commit. The engine's own rows, such as the history, go into the open batch with
 `add_row`, and the engine writes that batch at an interval, before each act and at the stop.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -45,9 +46,19 @@ ROWS_IN_A_DELETE = 5000
 # How many discarded rows of one batch get a log line. Each one is counted.
 DISCARD_LOG_LINES = 5
 # The errors that say something about the disk or another program, and nothing about a row.
-NOT_THE_ROWS_FAULT = frozenset({
-    sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED, sqlite3.SQLITE_NOMEM, sqlite3.SQLITE_READONLY, sqlite3.SQLITE_IOERR,
-    sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_FULL, sqlite3.SQLITE_CANTOPEN, sqlite3.SQLITE_NOTADB})
+NOT_THE_ROWS_FAULT = frozenset(
+    {
+        sqlite3.SQLITE_BUSY,
+        sqlite3.SQLITE_LOCKED,
+        sqlite3.SQLITE_NOMEM,
+        sqlite3.SQLITE_READONLY,
+        sqlite3.SQLITE_IOERR,
+        sqlite3.SQLITE_CORRUPT,
+        sqlite3.SQLITE_FULL,
+        sqlite3.SQLITE_CANTOPEN,
+        sqlite3.SQLITE_NOTADB,
+    }
+)
 
 
 def wall_clock_ms() -> int:
@@ -78,8 +89,15 @@ class Database:
 
     def info(self) -> dict[str, Any]:
         """What the diagnostics show about the database."""
-        return {"open": self.is_open, "sqlite_version": sqlite3.sqlite_version, "schema_version": database_file.SCHEMA_VERSION,
-                "write_ahead_log": self.write_ahead_log, "waiting_rows": len(self._batch), "batch_error": self.batch_error, "counts": dict(self.counts)}
+        return {
+            "open": self.is_open,
+            "sqlite_version": sqlite3.sqlite_version,
+            "schema_version": database_file.SCHEMA_VERSION,
+            "write_ahead_log": self.write_ahead_log,
+            "waiting_rows": len(self._batch),
+            "batch_error": self.batch_error,
+            "counts": dict(self.counts),
+        }
 
     # -- the start and the stop -------------------------------------------------------------------------------------
 
@@ -88,7 +106,10 @@ class Database:
         self.write_ahead_log = await self._on_writer(self._open)
         self.is_open = True
         if not self.write_ahead_log:
-            _LOGGER.warning("The disk of %s does not support SQLite's write-ahead log. PadSpan uses the slower rollback journal", self.path)
+            _LOGGER.warning(
+                "The disk of %s does not support SQLite's write-ahead log. PadSpan uses the slower rollback journal",
+                self.path,
+            )
 
     def _open(self) -> bool:
         try:
@@ -123,7 +144,7 @@ class Database:
         self._reader_connections = []
         try:
             self._writer.submit(self._close)
-        except RuntimeError:            # a second call: the writer's thread has ended
+        except RuntimeError:  # a second call: the writer's thread has ended
             return
         self._writer.shutdown()
 
@@ -134,8 +155,11 @@ class Database:
 
     # -- writing ----------------------------------------------------------------------------------------------------
 
-    async def act(self, act_type: str, author: Author, change: Callable[[Write], T], *, first_act_id: int | None = None) -> T:
+    async def act(
+        self, act_type: str, author: Author, change: Callable[[Write], T], *, first_act_id: int | None = None
+    ) -> T:
         """One act: everything that one command changes, in one transaction. An error changes nothing."""
+
         def _act(db: sqlite3.Connection) -> T:
             with configuration_changes.act(db, act_type, author, self._now_ms(), first_act_id=first_act_id) as opened:
                 return change(opened)
@@ -155,6 +179,7 @@ class Database:
 
     async def write(self, change: Callable[[Write], T], author: Author = ENGINE) -> T:
         """One transaction that is no act, such as the end of a stay."""
+
         def _write(db: sqlite3.Connection) -> T:
             with configuration_changes.write(db, author, self._now_ms()) as opened:
                 return change(opened)
@@ -241,7 +266,9 @@ class Database:
 
     # -- the care for the file --------------------------------------------------------------------------------------
 
-    async def run_care(self, *, batch_interval_s: float = BATCH_INTERVAL_S, maintenance_interval_s: float = MAINTENANCE_INTERVAL_S) -> None:
+    async def run_care(
+        self, *, batch_interval_s: float = BATCH_INTERVAL_S, maintenance_interval_s: float = MAINTENANCE_INTERVAL_S
+    ) -> None:
         """Writes the open batch at each interval and maintains the file once a day, until the task is canceled."""
         next_maintenance = time.monotonic() + maintenance_interval_s
         while True:
@@ -256,6 +283,7 @@ class Database:
 
     async def maintain(self) -> bool:
         """The daily work: new statistics for SQLite's planner, and an empty log. False when a reader blocked the log."""
+
         def _maintain() -> bool:
             self._optimize(at_open=False)
             return database_file.checkpoint(self._connection())
@@ -265,7 +293,7 @@ class Database:
     def _optimize(self, *, at_open: bool) -> None:
         db = self._connection()
         if sqlite3.sqlite_version_info < (3, 46, 0):
-            db.execute("PRAGMA analysis_limit = 400").fetchall()        # a later version limits the work by itself
+            db.execute("PRAGMA analysis_limit = 400").fetchall()  # a later version limits the work by itself
         db.execute("PRAGMA optimize = 0x10002" if at_open else "PRAGMA optimize").fetchall()
 
 

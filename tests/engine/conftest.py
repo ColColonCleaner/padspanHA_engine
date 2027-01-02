@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
 """The engine's tests import the package `padspan_engine`, which the engine's own launcher makes from its folder."""
+
 from __future__ import annotations
 
 import importlib.util

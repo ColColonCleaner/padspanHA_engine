@@ -19,6 +19,7 @@ the type and the data and gives the result at once, and `asked` holds each
 request in its order as the record of what the rules asked. With no `handler`,
 `asked` stays empty, so a running engine keeps no record that grows.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -37,10 +38,12 @@ class BridgeCalls:
         self.counts = {"asked": 0, "refused": 0, "timeouts": 0, "late": 0}
         # The engine's process sets it, so a request goes out at once and does not wait for the next frame from the bridge.
         self.on_waiting: Callable[[], None] | None = None
-        self._pending: dict[int, asyncio.Future] = {}
+        self._pending: dict[int, asyncio.Future[messages.Result]] = {}
         self._number = 0
 
-    async def ask(self, request_type: str, data: dict[str, Any] | None = None, timeout_s: float | None = None) -> messages.Result:
+    async def ask(
+        self, request_type: str, data: dict[str, Any] | None = None, timeout_s: float | None = None
+    ) -> messages.Result:
         """One act of the bridge, and its result. Never raises: a type that the contract does not name, a wait that
         ran out and a handler that failed each give a result that is not ok, with the reason in `error`."""
         if request_type not in messages.BRIDGE_REQUESTS:
@@ -56,7 +59,7 @@ class BridgeCalls:
                 return messages.Result(ok=False, error=f"{type(err).__name__}: {err}")
         self._number += 1
         number = self._number
-        waiting: asyncio.Future = asyncio.get_running_loop().create_future()
+        waiting: asyncio.Future[messages.Result] = asyncio.get_running_loop().create_future()
         self._pending[number] = waiting
         self.outbox.append((number, request))
         if self.on_waiting is not None:

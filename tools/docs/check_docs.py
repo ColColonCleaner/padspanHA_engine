@@ -26,6 +26,7 @@ for each finding, and it exits with 1 when it has one. The rules are:
 A fenced block and inline code are not text of the document, so the other rules
 skip them.
 """
+
 from __future__ import annotations
 
 import re
@@ -51,14 +52,25 @@ HARD_PHRASES = (
     (re.compile(r"\bname of then\b", re.I), "the name that it had"),
     (re.compile(r"\b(?:(?:an?|another|its|own|same|saved|the) looks?|views and looks)\b", re.I), "style"),
     # `In` means inside. An event or a period takes another preposition.
-    (re.compile(r"\bin (?:an?|the|this|that|each|every|one|its|no)(?: [a-z]+)? (?:clean|outing|standstill|restart|upgrade|merge|restore)s?\b(?! (?:guide|page|table|row|list|code))", re.I), "during"),
+    (
+        re.compile(
+            r"\bin (?:an?|the|this|that|each|every|one|its|no)(?: [a-z]+)? (?:clean|outing|standstill|restart|upgrade|merge|restore)s?\b(?! (?:guide|page|table|row|list|code))",
+            re.I,
+        ),
+        "during",
+    ),
     (re.compile(r"\bat (?:an?|the|each|every) (?:read|merge|save|solve|fit|restart|upgrade)\b(?!')", re.I), "during"),
     (re.compile(r"\b(?:period|time|span) in which\b", re.I), "when"),
     (re.compile(r"\btwo times (?:at most|or more|each|every|an?)\b", re.I), "twice"),
     (re.compile(r"\beach \d+ ?(?:ms|s|minutes?|seconds?|hours?|days?|weeks?|months?)\b", re.I), "every"),
     (re.compile(r"(?<!is )(?<!are )(?<!was )\bno person\b", re.I), "nobody"),
     (re.compile(r"\bthe ones? of\b", re.I), "that of"),
-    (re.compile(r"\bother way round\b|\b(?:ring|line|lines|sphere|area|wall|walls|way) round (?:an?|the|one)\b", re.I), "around"),
+    (
+        re.compile(
+            r"\bother way round\b|\b(?:ring|line|lines|sphere|area|wall|walls|way) round (?:an?|the|one)\b", re.I
+        ),
+        "around",
+    ),
     # A word of an earlier version, and the name that Home Assistant's documentation gives the same thing.
     (re.compile(r"\breceivers?\b", re.I), "scanner"),
     (re.compile(r"\brobovacs?\b", re.I), "vacuum"),
@@ -90,14 +102,17 @@ def _lines(text: str) -> list[tuple[int, str]]:
 def headers(text: str) -> list[tuple[int, int, str]]:
     """Each header with its line, its level and its text. The text keeps its inline code."""
     raw = text.split("\n")
-    return [(number, len(match.group(1)), match.group(2)) for number, line in _lines(text)
-            if line.startswith("#") and (match := HEADER.match(raw[number - 1]))]
+    return [
+        (number, len(match.group(1)), match.group(2))
+        for number, line in _lines(text)
+        if line.startswith("#") and (match := HEADER.match(raw[number - 1]))
+    ]
 
 
 def _number_findings(name: str, own: int, text: str) -> list[str]:
     """The headers of one design document whose number is not the next one."""
     found: list[str] = []
-    counts: list[int] = []                  # the number of the last header at each level
+    counts: list[int] = []  # the number of the last header at each level
     for line, level, title in headers(text):
         match = NUMBERED.fullmatch(title)
         if not counts:
@@ -113,7 +128,7 @@ def _number_findings(name: str, own: int, text: str) -> list[str]:
             continue
         else:
             counts = counts[:level]
-            counts = [*counts[:level - 1], counts[level - 1] + 1] if len(counts) == level else [*counts, 1]
+            counts = [*counts[: level - 1], counts[level - 1] + 1] if len(counts) == level else [*counts, 1]
             wanted = ".".join(str(count) for count in counts)
         if match is None or match.group(1) != wanted:
             found.append(f"{name}:{line}: the number of the header is {wanted}: {title}")
@@ -128,7 +143,7 @@ def _link_findings(root: Path, path: Path, texts: dict[Path, str]) -> list[str]:
     found: list[str] = []
     for line, text in _lines(texts[path]):
         for label, target in LINK.findall(text):
-            if re.match(r"[a-z][a-z0-9+.-]*:", target):         # an address on the web
+            if re.match(r"[a-z][a-z0-9+.-]*:", target):  # an address on the web
                 continue
             file, _, fragment = target.partition("#")
             other = (path.parent / unquote(file)).resolve() if file else path
@@ -154,9 +169,17 @@ def schema_names(script: str) -> tuple[dict[str, set[str]], set[str]]:
     database = sqlite3.connect(":memory:")
     database.executescript(script)
     objects = database.execute("SELECT name, type FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").fetchall()
-    tables = {name: {row[1] for row in database.execute(f"PRAGMA table_xinfo({name})")} for name, kind in objects if kind in ("table", "view")}
+    tables = {
+        name: {row[1] for row in database.execute(f"PRAGMA table_xinfo({name})")}
+        for name, kind in objects
+        if kind in ("table", "view")
+    }
     database.close()
-    others = {name for name, _kind in objects} | set(re.findall(r"CONSTRAINT (\w+)", script)) | set(re.findall(r"'(\w+)'", script))
+    others = (
+        {name for name, _kind in objects}
+        | set(re.findall(r"CONSTRAINT (\w+)", script))
+        | set(re.findall(r"'(\w+)'", script))
+    )
     return tables, others.union(*tables.values())
 
 
@@ -171,7 +194,12 @@ def _name_findings(name: str, text: str, tables: dict[str, set[str]], others: se
                 continue
             table, _, column = code.partition(".")
             if column:
-                wrong = column not in tables[table] if table in tables else "_" in table and (table.split("_")[0] in first or any(column in columns for columns in tables.values()))
+                wrong = (
+                    column not in tables[table]
+                    if table in tables
+                    else "_" in table
+                    and (table.split("_")[0] in first or any(column in columns for columns in tables.values()))
+                )
             else:
                 wrong = "_" in code and code.split("_")[0] in first and code not in others
             if wrong:
@@ -196,7 +224,11 @@ def _list_findings(texts: dict[str, str], tables: dict[str, set[str]], others: s
     listed = [(name, line, code) for name, text in texts.items() for line, code in listed_tables(text)]
     if not listed:
         return []
-    found = [f"{name}:{line}: a list of tables names {code}, and the database does not have it" for name, line, code in listed if code not in others]
+    found = [
+        f"{name}:{line}: a list of tables names {code}, and the database does not have it"
+        for name, line, code in listed
+        if code not in others
+    ]
     named = {code for text in texts.values() for code in re.findall(r"`([^`]+)`", text)}
     return found + [f"no document names the table {table}" for table in sorted(set(tables) - named)]
 
@@ -221,7 +253,11 @@ def _part_findings(name: str, text: str, script: str) -> list[str]:
     if start is None or not parts:
         return []
     end = next((line for line, level, _title in headers(text) if level == 2 and line > start), len(text))
-    titles = [(line, NUMBERED.fullmatch(title)[2]) for line, level, title in headers(text) if level == 3 and start < line < end]
+    titles = [
+        (line, numbered[2])
+        for line, level, title in headers(text)
+        if level == 3 and start < line < end and (numbered := NUMBERED.fullmatch(title))
+    ]
     found = []
     if [title for _line, title in titles] != list(parts):
         found.append(f"{name}:{start}: the sections are not the parts of the script: {', '.join(parts)}")
@@ -229,25 +265,36 @@ def _part_findings(name: str, text: str, script: str) -> list[str]:
     for (line, title), (stop, _next) in zip(titles, [*titles[1:], (end, "")], strict=True):
         listed = {code for number, code in listed_tables(text) if line < number < stop} & every
         for table in sorted(listed ^ parts.get(title, set())):
-            found.append(f"{name}:{line}: {table} is {'not ' if table in listed else ''}in the part `{title}` of the script")
+            found.append(
+                f"{name}:{line}: {table} is {'not ' if table in listed else ''}in the part `{title}` of the script"
+            )
     return found
 
 
 def _wording_findings(name: str, lines: list[tuple[int, str]]) -> list[str]:
     """The hard phrases in the lines of one file."""
-    return [f"{name}:{line}: write `{plain}` and not `{phrase}`"
-            for line, text in lines for hard, plain in HARD_PHRASES for phrase in hard.findall(text)]
+    return [
+        f"{name}:{line}: write `{plain}` and not `{phrase}`"
+        for line, text in lines
+        for hard, plain in HARD_PHRASES
+        for phrase in hard.findall(text)
+    ]
 
 
 def findings(root: Path) -> list[str]:
     """Each place where a document breaks a rule, in the order of the files."""
     root = root.resolve()
     documents = sorted((root / "docs").glob("*.md"))
-    texts = {path: path.read_text(encoding="utf-8") for path in [*documents, *(root / name for name in ("CONVERSION_PLAN.md", "README.md"))]
-             if path.exists()}
+    texts = {
+        path: path.read_text(encoding="utf-8")
+        for path in [*documents, *(root / name for name in ("CONVERSION_PLAN.md", "README.md"))]
+        if path.exists()
+    }
     found = [] if documents else ["docs/: the tool found no document to check"]
     numbers: dict[int, str] = {}
-    scripts = {path.name: (root / path).read_text(encoding="utf-8") for path in (SCHEMA, CAPTURE) if (root / path).exists()}
+    scripts = {
+        path.name: (root / path).read_text(encoding="utf-8") for path in (SCHEMA, CAPTURE) if (root / path).exists()
+    }
     tables, others = schema_names("\n".join(scripts.values()))
     for path in documents:
         match = DOCUMENT.fullmatch(path.name)
@@ -270,7 +317,9 @@ def findings(root: Path) -> list[str]:
             found += _wording_findings(path.relative_to(root).as_posix(), _lines(texts[path]))
     for name, script in scripts.items():
         rows = enumerate(script.split("\n"), 1)
-        found += _wording_findings(name, [(number, re.sub(r"`[^`]*`", "", row)) for number, row in rows if row.lstrip().startswith("--")])
+        found += _wording_findings(
+            name, [(number, re.sub(r"`[^`]*`", "", row)) for number, row in rows if row.lstrip().startswith("--")]
+        )
     return found
 
 

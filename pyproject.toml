@@ -1,6 +1,29 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
+[tool.black]
+line-length = 120
+target-version = ["py312", "py313", "py314"]
+
+[tool.isort]
+profile = "black"
+line_length = 120
+# The launcher gives the engine's folder this name, and the tests' helpers are beside the tests.
+known_first_party = ["padspan_engine"]
+src_paths = ["tests/engine"]
+
+[tool.mypy]
+# `python -m mypy` checks the engine and the tools. Home Assistant 2024.8 runs on Python 3.12.
+files = ["custom_components/padspan_ha/engine", "tools"]
+python_version = "3.12"
+strict = true
+
+[[tool.mypy.overrides]]
+# The launcher creates this package while it runs, so the type checker does not find it under this name. It checks the
+# same files as the package `engine`.
+module = "padspan_engine.*"
+ignore_missing_imports = true
+
 [tool.ruff.lint]
 # Each rule holds one form of the code. `python -m ruff check` runs the linter with this table.
 select = [

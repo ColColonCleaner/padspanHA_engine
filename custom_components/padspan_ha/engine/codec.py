@@ -19,13 +19,16 @@ so a value that passes with one library passes with the other:
                              raises. The codec writes null with both.
     NaN in the bytes         orjson refuses it. The standard library reads it. The codec refuses it with both.
 """
+
 from __future__ import annotations
 
 import dataclasses
 import json
 import math
+from types import ModuleType
 from typing import Any
 
+orjson: ModuleType | None
 try:
     import orjson
 except ImportError:  # no Home Assistant beside the engine
@@ -68,13 +71,13 @@ def dumps(value: Any) -> bytes:
     """The bytes of a JSON value. A dataclass goes out as an object."""
     try:
         if orjson is not None:
-            return orjson.dumps(value, option=orjson.OPT_NON_STR_KEYS)
+            return bytes(orjson.dumps(value, option=orjson.OPT_NON_STR_KEYS))
         try:
             return _text(value).encode("utf-8")
         except ValueError:
             # A NaN or an infinity: the second pass writes null in its place. A value with none pays for one pass.
             return _text(_finite(value)).encode("utf-8")
-    except (TypeError, ValueError, RecursionError) as err:      # RecursionError: a value that holds itself
+    except (TypeError, ValueError, RecursionError) as err:  # RecursionError: a value that holds itself
         raise CodecError(str(err) or type(err).__name__) from err
 
 

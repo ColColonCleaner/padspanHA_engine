@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
 """The connection, the database file and its migration (storage/connection.py, database_file.py and migrations.py)."""
+
 from __future__ import annotations
 
 import re
@@ -14,10 +15,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from schema_db import SCHEMA
 
 from padspan_engine.storage import connection, database_file, migrations
 from padspan_engine.storage.connection import DatabaseRefused, connect, pragma, transaction
+from schema_db import SCHEMA
 
 TWO_TABLES = """
     CREATE TABLE floor (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL) STRICT;
@@ -50,7 +51,13 @@ def test_each_connection_has_the_pragmas_and_python_holds_no_transaction(tmp_pat
     with closing(connect(tmp_path / "x.db", create=True)) as db:
         db.execute("CREATE TABLE room (id INTEGER PRIMARY KEY) STRICT")
         assert {name: pragma(db, name) for name in connection.PRAGMAS} == {
-            "foreign_keys": 1, "synchronous": 2, "busy_timeout": 5000, "trusted_schema": 0, "mmap_size": 0, "secure_delete": 2}
+            "foreign_keys": 1,
+            "synchronous": 2,
+            "busy_timeout": 5000,
+            "trusted_schema": 0,
+            "mmap_size": 0,
+            "secure_delete": 2,
+        }
         db.execute("INSERT INTO room VALUES (1)")
         assert not db.in_transaction
 
@@ -128,11 +135,18 @@ def test_a_stop_during_the_creation_leaves_no_database(tmp_path, last_step) -> N
     """A child process ends before the commit, or between the commit and the new name. The next creation succeeds
     beside the leftover."""
     path = tmp_path / database_file.DATABASE_NAME
-    code = ("import os, sys; sys.path.insert(0, sys.argv[1]); import conftest; from pathlib import Path;"
-            "from padspan_engine.storage import database_file;"
-            f"database_file.{last_step} = lambda *_: os._exit(9);"
-            "database_file.create_database(Path(sys.argv[2]))")
-    run = subprocess.run([sys.executable, "-c", code, str(Path(__file__).parent), str(path)], capture_output=True, timeout=60, check=False)
+    code = (
+        "import os, sys; sys.path.insert(0, sys.argv[1]); import conftest; from pathlib import Path;"
+        "from padspan_engine.storage import database_file;"
+        f"database_file.{last_step} = lambda *_: os._exit(9);"
+        "database_file.create_database(Path(sys.argv[2]))"
+    )
+    run = subprocess.run(
+        [sys.executable, "-c", code, str(Path(__file__).parent), str(path)],
+        capture_output=True,
+        timeout=60,
+        check=False,
+    )
     assert run.returncode == 9, run.stderr
     assert not path.exists() and [file.name for file in tmp_path.glob("*.part")] == ["padspan.db.part"]
     database_file.create_database(path)
@@ -142,7 +156,10 @@ def test_a_stop_during_the_creation_leaves_no_database(tmp_path, last_step) -> N
 def test_a_file_of_another_program_or_of_a_newer_padspan_is_refused(old_file) -> None:
     with closing(connect(old_file)) as db:
         assert database_file.schema_version(db, newest=3) == 3
-        with pytest.raises(DatabaseRefused, match="a newer PadSpan HA wrote the database: its schema has version 3, and this one knows 2"):
+        with pytest.raises(
+            DatabaseRefused,
+            match="a newer PadSpan HA wrote the database: its schema has version 3, and this one knows 2",
+        ):
             database_file.schema_version(db, newest=2)
         db.execute("PRAGMA application_id = 7")
         with pytest.raises(DatabaseRefused, match="not a database of PadSpan HA"):
@@ -153,11 +170,15 @@ def test_the_checks_find_a_lost_reference_and_a_damaged_page(old_file) -> None:
     with closing(connect(old_file)) as db:
         database_file.full_check(db)
         database_file.checkpoint(db)
-        root, size = db.execute("SELECT rootpage FROM sqlite_master WHERE name = 'room'").fetchone()[0], pragma(db, "page_size")
+        root, size = db.execute("SELECT rootpage FROM sqlite_master WHERE name = 'room'").fetchone()[0], pragma(
+            db, "page_size"
+        )
         connection.set_pragma(db, "foreign_keys", "OFF", 0)
         db.execute("DELETE FROM floor WHERE id = 1")
         database_file.quick_check(db)
-        with pytest.raises(DatabaseRefused, match="1 rows reference a row that does not exist, the first one in the table room"):
+        with pytest.raises(
+            DatabaseRefused, match="1 rows reference a row that does not exist, the first one in the table room"
+        ):
             database_file.full_check(db)
     with open(old_file, "r+b") as file:
         file.seek((root - 1) * size)
@@ -220,7 +241,7 @@ def test_a_migration_runs_each_step_once_and_keeps_a_copy_until_the_next_start(o
 
 def test_a_step_that_fails_leaves_the_version_before_it(old_file) -> None:
     def _delete_floors(db: sqlite3.Connection) -> None:
-        db.execute("DELETE FROM floor")         # the rooms stay and reference nothing
+        db.execute("DELETE FROM floor")  # the rooms stay and reference nothing
 
     with closing(connect(old_file)) as db:
         with pytest.raises(DatabaseRefused, match="3 rows reference a row that does not exist"):
@@ -245,8 +266,10 @@ def test_a_missing_step_and_a_full_disk_stop_the_migration_before_it_starts(old_
 
 def schema_of(db: sqlite3.Connection) -> list[tuple]:
     """Each table, index, trigger and view. A rename puts the table's name in quotes, which changes nothing."""
-    return [(kind, name, re.sub(r'^CREATE TABLE "(\w+)"', r"CREATE TABLE \1", sql or "")) for kind, name, sql in
-            db.execute("SELECT type, name, sql FROM sqlite_master ORDER BY type, name")]
+    return [
+        (kind, name, re.sub(r'^CREATE TABLE "(\w+)"', r"CREATE TABLE \1", sql or ""))
+        for kind, name, sql in db.execute("SELECT type, name, sql FROM sqlite_master ORDER BY type, name")
+    ]
 
 
 def test_each_table_can_be_created_again_with_its_rows_its_counter_and_all_that_names_it(tmp_path) -> None:
@@ -254,9 +277,13 @@ def test_each_table_can_be_created_again_with_its_rows_its_counter_and_all_that_
     database_file.create_database(path)
     with closing(connect(path)) as db:
         db.execute("INSERT INTO author (author_type) VALUES ('engine')")
-        db.execute("INSERT INTO floor (id, name, level, placed_z_m, height_m, created_ms, created_by, updated_ms, updated_by)"
-                   " VALUES (1, 'Ground', 0, 0, 2.8, 1, 1, 1, 1), (2, 'Upstairs', 1, 2.8, 2.8, 1, 1, 1, 1)")
-        db.execute("INSERT INTO room (floor_id, name, created_ms, created_by, updated_ms, updated_by) VALUES (1, 'Hall', 1, 1, 1, 1)")
+        db.execute(
+            "INSERT INTO floor (id, name, level, placed_z_m, height_m, created_ms, created_by, updated_ms, updated_by)"
+            " VALUES (1, 'Ground', 0, 0, 2.8, 1, 1, 1, 1), (2, 'Upstairs', 1, 2.8, 2.8, 1, 1, 1, 1)"
+        )
+        db.execute(
+            "INSERT INTO room (floor_id, name, created_ms, created_by, updated_ms, updated_by) VALUES (1, 'Hall', 1, 1, 1, 1)"
+        )
         db.execute("DELETE FROM floor WHERE id = 2")
         before = schema_of(db)
         tables = [name for kind, name, _ in before if kind == "table" and not name.startswith("sqlite_")]
@@ -268,11 +295,17 @@ def test_each_table_can_be_created_again_with_its_rows_its_counter_and_all_that_
                 columns = [row[1] for row in step_db.execute(f"PRAGMA table_xinfo({table})") if row[6] == 0]
                 migrations.recreate_table(step_db, table, sql, {name: name for name in columns})
 
-        assert migrations.migrate(db, path, steps={database_file.SCHEMA_VERSION: _create_all_again}, newest=database_file.SCHEMA_VERSION + 1)
+        assert migrations.migrate(
+            db, path, steps={database_file.SCHEMA_VERSION: _create_all_again}, newest=database_file.SCHEMA_VERSION + 1
+        )
         assert schema_of(db) == before
-        assert db.execute("SELECT floor.name, room.name FROM room JOIN floor ON floor.id = floor_id").fetchall() == [("Ground", "Hall")]
+        assert db.execute("SELECT floor.name, room.name FROM room JOIN floor ON floor.id = floor_id").fetchall() == [
+            ("Ground", "Hall")
+        ]
         # No later floor gets the deleted floor's id.
-        new = db.execute("INSERT INTO floor (name, level, placed_z_m, height_m, created_ms, created_by, updated_ms, updated_by) VALUES ('Attic', 2, 5, 2, 1, 1, 1, 1)")
+        new = db.execute(
+            "INSERT INTO floor (name, level, placed_z_m, height_m, created_ms, created_by, updated_ms, updated_by) VALUES ('Attic', 2, 5, 2, 1, 1, 1, 1)"
+        )
         assert new.lastrowid == 3
 
 

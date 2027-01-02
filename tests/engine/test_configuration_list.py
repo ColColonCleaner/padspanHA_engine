@@ -1,4 +1,5 @@
 """The list of the configuration keys in docs/reference/CONFIGURATION.md: each key has the form that the schema takes, and a default that fits its value."""
+
 from __future__ import annotations
 
 import re
@@ -12,7 +13,11 @@ ROWS = re.findall(r"^\| `([^`]+)` \| (.+?) \| (.+?) \| (FN\d{3}) \| (.+?) \|$", 
 
 
 def test_each_line_of_a_table_of_keys_is_read() -> None:
-    lines = [line for line in LIST.split("## Old keys that are not configuration keys")[0].splitlines() if line.startswith("| `")]
+    lines = [
+        line
+        for line in LIST.split("## Old keys that are not configuration keys")[0].splitlines()
+        if line.startswith("| `")
+    ]
     assert len(lines) == len(ROWS) > 100
 
 
@@ -43,12 +48,16 @@ def test_each_default_fits_the_value() -> None:
 
 
 def test_each_function_of_the_list_exists() -> None:
-    functions = set(re.findall(r"^### (FN\d{3}) ", (ROOT / "docs/reference/FUNCTIONS.md").read_text(encoding="utf-8"), re.M))
+    functions = set(
+        re.findall(r"^### (FN\d{3}) ", (ROOT / "docs/reference/FUNCTIONS.md").read_text(encoding="utf-8"), re.M)
+    )
     assert {row[3] for row in ROWS} <= functions
 
 
 def test_each_configuration_key_that_the_schema_names_is_in_the_list() -> None:
-    comments = " ".join(line.strip().removeprefix("--").strip() for line in SCHEMA.splitlines() if line.strip().startswith("--"))
+    comments = " ".join(
+        line.strip().removeprefix("--").strip() for line in SCHEMA.splitlines() if line.strip().startswith("--")
+    )
     named = set(re.findall(r"configuration key '([a-z0-9_]+)'", comments))
     assert named
     assert named <= {row[0] for row in ROWS}
@@ -57,7 +66,11 @@ def test_each_configuration_key_that_the_schema_names_is_in_the_list() -> None:
 def test_each_table_and_column_that_takes_an_old_key_exists() -> None:
     db = sqlite3.connect(":memory:")
     db.executescript(SCHEMA)
-    places = " ".join(line.split(" | ")[-1] for line in LIST.split("## Old keys that are not configuration keys")[1].splitlines() if line.startswith("| `"))
+    places = " ".join(
+        line.split(" | ")[-1]
+        for line in LIST.split("## Old keys that are not configuration keys")[1].splitlines()
+        if line.startswith("| `")
+    )
     tables = {name for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     for name in set(re.findall(r"`([a-z0-9_.]+)`", places)) - {row[0] for row in ROWS}:
         table, _, column = name.partition(".")

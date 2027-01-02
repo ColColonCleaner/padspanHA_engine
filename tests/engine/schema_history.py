@@ -5,13 +5,15 @@
 
 The engine's own functions run. Here each one has made-up authors and a time that the test need not name.
 """
+
 from __future__ import annotations
 
 import re
 import sqlite3
 from contextlib import contextmanager
 
-from padspan_engine.storage import configuration_changes, undo as engine_undo
+from padspan_engine.storage import configuration_changes
+from padspan_engine.storage import undo as engine_undo
 from padspan_engine.storage.configuration_changes import Author
 from schema_db import SCHEMA
 
@@ -21,7 +23,11 @@ AUTHORS = {1: Author("user", "made-up-user"), 2: Author("engine"), 3: Author("us
 
 def lists() -> dict[str, list[str]]:
     """The three lists of tables in the comment of part 1, by the first words of each list."""
-    part = SCHEMA.read_text(encoding="utf-8").partition("-- Each table of the database is in one of three lists:")[2].partition("CREATE TABLE")[0]
+    part = (
+        SCHEMA.read_text(encoding="utf-8")
+        .partition("-- Each table of the database is in one of three lists:")[2]
+        .partition("CREATE TABLE")[0]
+    )
     found: dict[str, list[str]] = {}
     for line in part.splitlines():
         if start := re.match(r"--   (needs an act|recorded with an act|never recorded)", line):

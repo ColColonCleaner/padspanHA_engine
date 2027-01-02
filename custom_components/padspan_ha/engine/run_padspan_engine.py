@@ -12,11 +12,12 @@ The launcher adds each entry of the bridge's `sys.path` that this process
 lacks. So the engine finds numpy wherever Home Assistant installed it, even
 on an install with no virtual environment (CONVERSION_PLAN.md, section 7).
 """
+
 from __future__ import annotations
 
 import sys
 
-if __name__ == "__main__" and not sys.flags.safe_path:      # with `-P`, Python adds no such entry
+if __name__ == "__main__" and not sys.flags.safe_path:  # with `-P`, Python adds no such entry
     del sys.path[0]
 
 import importlib.util
@@ -51,6 +52,7 @@ def load_package() -> None:
     if PACKAGE in sys.modules:
         return
     spec = importlib.util.spec_from_file_location(PACKAGE, HERE / "__init__.py", submodule_search_locations=[str(HERE)])
+    assert spec is not None and spec.loader is not None  # a path to a Python file always gives both
     package = importlib.util.module_from_spec(spec)
     sys.modules[PACKAGE] = package
     spec.loader.exec_module(package)
@@ -63,7 +65,7 @@ def main(argv: list[str]) -> int:
     load_package()
     from padspan_engine.process import main as engine_main
 
-    return engine_main(argv)
+    return int(engine_main(argv))
 
 
 if __name__ == "__main__":

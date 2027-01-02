@@ -2,12 +2,14 @@
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
 """The file of one capture: what each rule of its script refuses, and that it needs nothing from the house (storage/capture.sql)."""
+
 from __future__ import annotations
 
 import re
 import sqlite3
 
 import pytest
+
 from schema_db import CAPTURE, new_database
 
 STATEMENT = "INSERT INTO capture_statement (device_id, start_ms, room_id"
@@ -22,13 +24,28 @@ CASES = [
     ("capture_end_has_reason", "UPDATE capture SET end_ms = 9"),
     ("capture_ends_after_its_start", "UPDATE capture SET end_ms = 4, end_reason = 'user'"),
     ("capture_device_device_name_limit", "UPDATE capture_device SET device_name = ''"),
-    ("capture_device_address_address_or_espresense_id_limit", "UPDATE capture_device_address SET address_or_espresense_id = ''"),
+    (
+        "capture_device_address_address_or_espresense_id_limit",
+        "UPDATE capture_device_address SET address_or_espresense_id = ''",
+    ),
     ("capture_device_address_ends_after_its_start", "UPDATE capture_device_address SET end_ms = 4"),
-    *[("capture_signal_strength_rssi_dbm_limit", f"UPDATE capture_signal_strength SET rssi_dbm = {value}") for value in (-127, 0, 21)],
-    ("capture_signal_strength_espresense_distance_m_limit", "UPDATE capture_signal_strength SET espresense_distance_m = -1"),
+    *[
+        ("capture_signal_strength_rssi_dbm_limit", f"UPDATE capture_signal_strength SET rssi_dbm = {value}")
+        for value in (-127, 0, 21)
+    ],
+    (
+        "capture_signal_strength_espresense_distance_m_limit",
+        "UPDATE capture_signal_strength SET espresense_distance_m = -1",
+    ),
     ("capture_device_location_place_complete", "UPDATE capture_device_location SET z_m = NULL"),
-    ("capture_device_location_room_confidence_fraction_limit", "UPDATE capture_device_location SET room_confidence_fraction = 1.1"),
-    ("capture_device_location_confidence_radius_m_limit", "UPDATE capture_device_location SET confidence_radius_m = -1"),
+    (
+        "capture_device_location_room_confidence_fraction_limit",
+        "UPDATE capture_device_location SET room_confidence_fraction = 1.1",
+    ),
+    (
+        "capture_device_location_confidence_radius_m_limit",
+        "UPDATE capture_device_location SET confidence_radius_m = -1",
+    ),
     ("capture_statement_place_complete", STATEMENT + ", x_m, y_m) VALUES (7, 5, 3, 1, 1)"),
     ("capture_statement_provisional_needs_z", STATEMENT + ", z_is_provisional) VALUES (7, 5, 3, 1)"),
     ("capture_statement_ends_after_its_start", STATEMENT + ", end_ms) VALUES (7, 5, 3, 4)"),
@@ -53,7 +70,10 @@ def capture():
 
 
 def _tables(db: sqlite3.Connection) -> list[str]:
-    return [name for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")]
+    return [
+        name
+        for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+    ]
 
 
 @pytest.mark.parametrize(("rule", "statement"), CASES)
@@ -74,8 +94,11 @@ def test_a_file_has_one_capture(capture) -> None:
 
 
 def test_a_row_about_a_device_needs_the_device_in_the_file(capture) -> None:
-    for statement in ("INSERT INTO capture_device_address (device_id, address_or_espresense_id, start_ms) VALUES (8, 'made-up', 5)",
-                      "INSERT INTO capture_device_location (device_id, solved_ms) VALUES (8, 5)", STATEMENT + ") VALUES (8, 5, 3)"):
+    for statement in (
+        "INSERT INTO capture_device_address (device_id, address_or_espresense_id, start_ms) VALUES (8, 'made-up', 5)",
+        "INSERT INTO capture_device_location (device_id, solved_ms) VALUES (8, 5)",
+        STATEMENT + ") VALUES (8, 5, 3)",
+    ):
         with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY constraint failed"):
             capture.execute(statement)
 
@@ -87,16 +110,25 @@ def test_the_file_and_the_database_share_no_table_and_no_foreign_key(capture) ->
     house = new_database()
     try:
         assert own.isdisjoint(_tables(house))
-        assert [(table, column[1]) for table in _tables(house) for column in house.execute(f"PRAGMA table_info({table})") if "capture" in column[1]] == []
+        assert [
+            (table, column[1])
+            for table in _tables(house)
+            for column in house.execute(f"PRAGMA table_info({table})")
+            if "capture" in column[1]
+        ] == []
     finally:
         house.close()
 
 
 def test_a_replay_reads_the_signals_of_a_device_in_the_order_of_time(capture) -> None:
     # A phone changes its address in the capture, and the replay reads the signals of both.
-    capture.executescript("""
+    capture.executescript(
+        """
         INSERT INTO capture_device_address (id, device_id, address_or_espresense_id, start_ms) VALUES (2, 7, '5A:5A:5A:00:00:02', 7);
-        INSERT INTO capture_signal_strength (capture_device_address_id, reported_ms, scanner_id, rssi_dbm) VALUES (2, 8, 9, -58), (1, 7, 4, -71);""")
-    reports = capture.execute("SELECT r.reported_ms, r.scanner_id, r.rssi_dbm FROM capture_device_address a JOIN capture_signal_strength r ON r.capture_device_address_id = a.id"
-                              " WHERE a.device_id = 7 ORDER BY r.reported_ms").fetchall()
+        INSERT INTO capture_signal_strength (capture_device_address_id, reported_ms, scanner_id, rssi_dbm) VALUES (2, 8, 9, -58), (1, 7, 4, -71);"""
+    )
+    reports = capture.execute(
+        "SELECT r.reported_ms, r.scanner_id, r.rssi_dbm FROM capture_device_address a JOIN capture_signal_strength r ON r.capture_device_address_id = a.id"
+        " WHERE a.device_id = 7 ORDER BY r.reported_ms"
+    ).fetchall()
     assert reports == [(6, 9, -60.0), (7, 4, -71.0), (8, 9, -58.0)]

@@ -5,3 +5,7 @@ pytest==9.2.0
 orjson==3.13.0
 # The linter. The table [tool.ruff.lint] of pyproject.toml names each rule.
 ruff==0.17.8
+# The type checker and the two formatters. pyproject.toml has the configuration of each one.
+mypy==2.4.1
+black==26.12.0
+isort==9.0.2

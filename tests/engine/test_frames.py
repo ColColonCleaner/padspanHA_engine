@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Garry Broeckling
 # Licensed under the GNU General Public License v3.0
 """The frame of the contract: its bytes on the wire, and a decoder that takes bytes in pieces."""
+
 from __future__ import annotations
 
 import struct
@@ -75,7 +76,9 @@ def test_the_decoder_refuses_a_length_shorter_than_the_header() -> None:
         Decoder().feed(struct.pack(">I", 15) + bytes(15))
 
 
-@pytest.mark.parametrize("frame", [Frame(-1), Frame(256), Frame(1, stream=-1), Frame(1, stream=2**32), Frame(1, seq=-1), Frame(1, seq=2**64)])
+@pytest.mark.parametrize(
+    "frame", [Frame(-1), Frame(256), Frame(1, stream=-1), Frame(1, stream=2**32), Frame(1, seq=-1), Frame(1, seq=2**64)]
+)
 def test_a_number_that_does_not_fit_its_field_is_refused(frame: Frame) -> None:
     with pytest.raises(FrameError, match="does not fit"):
         encode(frame)
@@ -85,9 +88,27 @@ def test_the_kinds_of_the_two_directions_do_not_overlap() -> None:
     to_engine = {k for k in Kind if k < 16}
     to_bridge = {k for k in Kind if k > 16}
     assert to_engine | to_bridge == set(Kind)
-    assert {Kind.INIT, Kind.BATCH, Kind.INPUT, Kind.COMMAND, Kind.SUBSCRIBE, Kind.UNSUBSCRIBE, Kind.SHUTDOWN, Kind.RESULT} == to_engine
-    assert {Kind.HELLO, Kind.HEARTBEAT, Kind.SNAPSHOT, Kind.DELTA, Kind.RESYNC, Kind.REPLY, Kind.EVENT, Kind.REQUEST,
-            Kind.POLL} == to_bridge
+    assert {
+        Kind.INIT,
+        Kind.BATCH,
+        Kind.INPUT,
+        Kind.COMMAND,
+        Kind.SUBSCRIBE,
+        Kind.UNSUBSCRIBE,
+        Kind.SHUTDOWN,
+        Kind.RESULT,
+    } == to_engine
+    assert {
+        Kind.HELLO,
+        Kind.HEARTBEAT,
+        Kind.SNAPSHOT,
+        Kind.DELTA,
+        Kind.RESYNC,
+        Kind.REPLY,
+        Kind.EVENT,
+        Kind.REQUEST,
+        Kind.POLL,
+    } == to_bridge
 
 
 def test_the_poll_frame_has_its_own_number_and_no_stream() -> None:
