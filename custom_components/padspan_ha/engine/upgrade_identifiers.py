@@ -179,15 +179,22 @@ def _add_guessed(run: Run, addresses: dict[DeviceKey, OldAddress]) -> None:
 
 
 def _add_guesses(run: Run, book: DeviceBook, addresses: dict[DeviceKey, OldAddress]) -> None:
-    guessed = set()
+    guessed: dict[int, int] = {}
     for rule, text, path in _paths(run):
         device = book.find(text)
         for step in path:
             key = parse(step.get("a"))
             address = addresses.get(key) if key is not None else None
-            if device is None or address is None or address.device is not None or address.id in guessed:
+            if device is None or address is None:
                 continue
-            guessed.add(address.id)
+            owner_id = address.device.id if address.device is not None else guessed.get(address.id)
+            if owner_id is not None:
+                if owner_id != device.id:
+                    store = "padspan_ha.findmy_bridge" if rule == "findmy" else "padspan_ha.label_links"
+                    note = (store, "address", "guessed_address_of_another_device", str(step.get("a")))
+                    run.notes.add(*note, name=device.name, new_value=run.name_of(owner_id))
+                continue
+            guessed[address.id] = device.id
             run.add(
                 "identifier_address_guess",
                 at_ms=seconds_ms(step.get("ts")),

@@ -86,8 +86,12 @@ def create(run: Run) -> None:
     """Creates the floorplans with their images and their known lengths."""
     settings, records = run.stores.data("settings"), as_dict(run.stores.data("model"), "map_transforms")
     hidden = {str(key) for key in as_list(settings, "hidden_map_ids")}
+    moved = as_dict(run.stores.data("model"), "plans_moved_from")
     for plan in plans_of(run):
         key = str(plan["id"])
+        if key in moved:
+            # The old version still offers to move the rooms and the things on this floorplan too.
+            run.notes.add("padspan_ha.model", "floorplan", "floorplan_moved_without_its_things", key, name=_name(plan))
         # The image of a vacuum's map has its place from that map, and the part for the vacuums created its row.
         if key in run.house.floorplans:
             continue

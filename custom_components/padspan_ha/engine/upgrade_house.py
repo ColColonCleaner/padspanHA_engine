@@ -132,6 +132,10 @@ def _floors(run: Run, model: Mapping[str, Any], used: set[str]) -> list[OldFloor
 def _create_floors(run: Run, floors: list[OldFloor]) -> None:
     """One row for each floor. The z of a surface is the sum of all heights below it, as the old version computed it."""
     finishes = as_dict(run.stores.data("house3d"), "floors")
+    for key in finishes:
+        if all(key != floor.key for floor in floors):
+            color = as_dict(finishes, key).get("outside")
+            run.notes.add(HOUSE3D, "floor", "color_of_no_floor", key, old_value=color)
     next_surface = surface = 0.0
     highest = max((floor.level for floor in floors if floor.level is not None), default=-1)
     before: int | None = None

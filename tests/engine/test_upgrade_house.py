@@ -363,11 +363,12 @@ def test_the_old_outdoor_floor_is_home_assistants_floor_with_that_key(home) -> N
     home.floor("outside", 0)
     home.area("Deck")
     home.area("Shed")
-    home.upgrade(
+    notes = home.upgrade(
         model={"room_meta": {"Shed": {"floor_id": "__outside__"}}},
         finishes={"floors": {"outside": {"outside": "#102030"}}},
         __outside__={"Deck": drawing()},
     )
+    assert notes == []
     assert home.rows("SELECT home_assistant_floor_id, outside_wall_color FROM floor ORDER BY name") == [
         ("ground", None),
         ("outside", "#102030"),

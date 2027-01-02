@@ -70,7 +70,18 @@ A person then has two options. They repair the file, for example from a backup, 
 
 `upgrade_note` holds each record that the upgrade omitted or changed, with the id of a sentence for a person and the values in it. The screen shows this list once, and a person can find it later on the configuration screen. A person must learn about a moved floorplan from this list, and not by accident.
 
-A test checks the rule for each store: each record of the file is a row, or it is on that list.
+A test checks the rule for each store: each record is a row, or it is on that list. These parts of a file are neither:
+
+| The store | The omitted part | Why |
+|---|---|---|
+| `model` | 'room_adjacency' | The pre-engine version learned by itself which rooms are neighbors. The engine learns it again |
+| `model` | `world_gauge` | The scale of its old map. Each floorplan has its own placement here |
+| `fabric` | `history` | A log that names each changed room and not its old outline, so it cannot undo anything |
+| `fabric` | `legacy_fingerprint`, `legacy_drift` | Marks of an earlier upgrade |
+| `plan_ai` | `stall` | A count for each month: how often a session of an AI stopped, by reason |
+| `calibration` | `cleared`, for a scanner that no other store names | The time applies to a scanner that has no row |
+| `guests` | `label` of a guest tag | A copy. The name in the device store is the present one |
+| `vacuum` | `added` in the list of vacuums | The time at which a person added the vacuum. The pre-engine version never read it |
 
 ### 7.3.7 The start
 
@@ -123,7 +134,8 @@ When a person continues without a file, the bridge starts the engine again. The 
 - **The upgrade keeps the sessions of an AI** with their reads, even an open session, because a read costs a person money. The answer of a read has the form in which the pre-engine version kept it. The old file has one cost for a whole session, so each answer gets an equal part. A session is open while a question or a suggestion waits for a person.
 - **A suggestion that waits for an answer** is upgraded only when the image and the placement of its floorplan are as the AI saw them. The upgrade's list names every other one, because the pre-engine version refused to save it too. The old file does not say what the suggestion was about, so `basis_sha256` has 64 zeros, which no present state has.
 - **A suggestion that a person called wrong** stays, so that no session proposes it again. When its session is gone, the old file has only its type and its place. Such stairs get the usual size, and such a light gets the type `unknown`. When the floorplan changed after the answer, the pre-engine version no longer used the suggestion, and the upgrade's list names it.
-- **A person can still undo the newest session of each type from which something was saved.** All its saves become one act, in the same way as a correction. A thing that changed after the save stays as it is. The upgrade omits the undo of older sessions.
+- **A person can still undo the newest session of each type from which something was saved.** All its saves become one act, in the same way as a correction. A thing that changed after the save stays as it is. When nothing is left to undo, the upgrade creates no act, and its list names the session. The upgrade omits the undo of older sessions.
+- **After a person moved a floorplan,** the pre-engine version offered to move the rooms and the things on it too. The upgrade moves nothing by itself. When such an offer still waits, the upgrade's list names the floorplan.
 - The upgrade omits the text that a person could give a floorplan or a calibration point, because no screen shows it.
 
 ### 7.5.3 Drawings
@@ -135,7 +147,7 @@ When a person continues without a file, the bridge starts the engine again. The 
 - **The color of one wall** goes to the corner at which that wall starts. The pre-engine version counted the walls after it left out each corner that was almost at the place of another one, and the upgrade counts in the same way.
 - **A room with pavers and another floor material** gets the one that the 3D house showed: the pavers outdoors, and the other one indoors. The upgrade's list names the second one.
 - **The color of a room** that the pre-engine version computed from the room's name becomes NULL, because nobody chose it.
-- **A color** in a form other than `#rrggbb` becomes NULL, and the upgrade's list names it.
+- **A color** in a form other than `#rrggbb` becomes NULL, and the upgrade's list names it. The list also names the outside color of a floor that the house does not have.
 - **A wall whose loss is the usual one for its material** keeps only the material, because the person chose that and typed no number. A wall with another loss keeps the number. So does a door or a window with no material, because an opening with no material and no number counts as the wall around it.
 - **A floor component with no type** gets one from the class of its entity, its material and its name, in this order. The bridge sends the classes before the upgrade starts. A door, a window or an open edge has two ends, so a line with a corner becomes one component for each part.
 - **A door from the 3D house with no wall above it** is a doorway with a height of 10m in the old file. It becomes an open edge.
@@ -147,7 +159,7 @@ When a person continues without a file, the bridge starts the engine again. The 
 - **When a thing has different places on the flat map and in the 3D house,** it gets the place on the map, because the rules use that one. The upgrade's list names each such thing.
 - **A placeholder box** for a room that nobody drew keeps its mark with `starter_house`, so the drawing step is still open for it.
 
-- **A subzone** keeps its outline, its margins, its time and its occupancy sensor. When a person created it from a piece of furniture, it follows that piece. Its room is not stored, because the engine computes the room from the place. The upgrade's list names a subzone on no known floor, and one whose outline nothing can read.
+- **A subzone** keeps its outline, its margins, its time and its occupancy sensor. When a person created it from a piece of furniture, it follows that piece. When the house no longer has the piece, the subzone stays at its place. Its room is not stored, because the engine computes the room from the place. The upgrade's list names a subzone on no known floor, and one whose outline nothing can read.
 
 ## 7.6 Devices and scanners
 
@@ -159,7 +171,7 @@ When a person continues without a file, the bridge starts the engine again. The 
 - **An old key has one form after the upgrade.** The old stores wrote one key in lower or upper case, and a phone's key in two byte orders. The upgrade's list names each key that it cannot read. It shows `irk` in place of a phone's key, because that key is a secret.
 - A device that two stores name by different keys becomes one device when the old device store joined those keys. A key that two devices had stays with the first one.
 - A proof with no time gets the time at which the address was first heard. A phone's key and an iBeacon identity prove more than a list does, so they replace that proof. An address in the old list of public addresses gets a row only when another store names it too.
-- **The addresses that the old version guessed for a tag or a phone** become rows of `identifier_address_guess`. An address that a person confirmed keeps that fact. The open questions and the refused addresses stay, and so does a pause for the questions. A device keeps its newest 64 refused addresses.
+- **The addresses that the old version guessed for a tag or a phone** become rows of `identifier_address_guess`. An address that a person confirmed keeps that fact. An address that belongs to another device gets no such row, and the upgrade's list names both devices. The open questions and the refused addresses stay, and so does a pause for the questions. A device keeps its newest 64 refused addresses.
 - A phone's key that only Home Assistant knew gets a row too, because the old key of that device holds it.
 - **An excluded device that a person knows gets the choice `ignored`.** So does an excluded phone or entity, because no filter rule can name one. Every other excluded address or identity becomes a filter rule. The engine accepts each known device, so a rule that accepts one gets no row.
 - A scanner that sends a beacon of its own gets a reference to the device with that beacon. Its old place as a pinned beacon makes no device stationary, because the scanner has that place.

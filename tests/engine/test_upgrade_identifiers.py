@@ -384,3 +384,22 @@ def test_a_key_that_no_rule_can_have_gives_the_device_its_mark(home, key) -> Non
     assert home.upgrade({"excluded_objects": [key], "ingest_rules": [allow]}) == []
     assert rules(home) == []
     assert home.rows("SELECT tracking_choice FROM device") == [("ignored",), (None,)]
+
+
+def test_a_guessed_address_of_another_device_is_in_the_list(home) -> None:
+    """The address belongs to the bag, and one that two phones took stays with the first."""
+    first = {"path": [{"a": ONE, "ts": LATE}, {"a": TWO, "ts": LATE}, {"a": THREE, "ts": LATE}]}
+    links = {ONE: first, FOUR: {"path": [{"a": THREE, "ts": LATE}]}}
+    notes = home.upgrade(devices=registry(Phone=[ONE], Bag=[TWO], Watch=[FOUR]), label_links={"links": links})
+    assert notes == [
+        ("guessed_address_of_another_device", TWO, "Phone", None),
+        ("guessed_address_of_another_device", THREE, "Watch", None),
+    ]
+    assert home.rows("SELECT device_id FROM identifier_address_guess") == [(1,)]
+
+
+def test_a_guessed_address_of_another_tag_names_its_own_store(home) -> None:
+    tags = {ONE: {"addr": TWO, "type": 1, "last_ts": LATE, "past": [ONE]}}
+    home.upgrade(devices=registry(Tag=[ONE], Bag=[TWO]), findmy_bridge={"tags": tags})
+    found = "SELECT store_file_name, pre_engine_key, new_value FROM upgrade_note WHERE record_type = 'address'"
+    assert home.rows(found) == [("padspan_ha.findmy_bridge", TWO, "Bag")]

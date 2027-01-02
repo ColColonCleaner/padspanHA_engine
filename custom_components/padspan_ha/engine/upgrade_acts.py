@@ -88,7 +88,7 @@ def create(run: Run, house_parts: tuple[Callable[[Run], None], ...], acts: Itera
 
 
 def _add_act(run: Run, past: PastAct, stores: StoreFiles, house_parts: tuple[Callable[[Run], None], ...]) -> bool:
-    """False: the second conversion gave other things, so nothing says which row was which."""
+    """False: nothing is left to undo, or the second conversion gave other things and nothing says which row was which."""
     part = database_file.new_part(run.data_dir / "before_act")
     try:
         database_file.create_tables(part)
@@ -101,16 +101,15 @@ def _add_act(run: Run, past: PastAct, stores: StoreFiles, house_parts: tuple[Cal
         return False
     finally:
         database_file.new_part(run.data_dir / "before_act")
-    if changes:
-        act = run.db.execute(
-            "INSERT INTO configuration_act (act_type, acted_by, acted_ms) VALUES (?, ?, ?)",
-            (past.act_type, run.author_id, past.acted_ms),
-        )
-        for table, old, new in changes:
-            _add_change(run.db, act.lastrowid or 0, table, old, new)
-        run.db.execute(
-            "UPDATE floorplan_ai_session SET first_act_id = ? WHERE id = ?", (act.lastrowid, past.ai_session_id)
-        )
+    if not changes:
+        return False
+    act = run.db.execute(
+        "INSERT INTO configuration_act (act_type, acted_by, acted_ms) VALUES (?, ?, ?)",
+        (past.act_type, run.author_id, past.acted_ms),
+    )
+    for table, old, new in changes:
+        _add_change(run.db, act.lastrowid or 0, table, old, new)
+    run.db.execute("UPDATE floorplan_ai_session SET first_act_id = ? WHERE id = ?", (act.lastrowid, past.ai_session_id))
     return True
 
 

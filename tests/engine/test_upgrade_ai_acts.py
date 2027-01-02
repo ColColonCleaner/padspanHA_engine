@@ -95,7 +95,9 @@ def test_what_changed_after_the_save_stays(home) -> None:
         {"target": "pieces/gone", "before": None, "after": moved},
     )
     after = home_with(sessions={"one": session()}, batches={"b": saves})
-    home.upgrade(**after, house3d={"pieces": {"fur_1": moved | {"y_m": 9}, "fur_2": moved | {"y_m": 9}}})
+    notes = home.upgrade(**after, house3d={"pieces": {"fur_1": moved | {"y_m": 9}, "fur_2": moved | {"y_m": 9}}})
+    # Nothing is left to undo, so the list names the session.
+    assert notes_but_images(notes) == [("ai_session_cannot_be_undone", "one", None, None)]
     assert has_no_act(home)
     assert home.rows("SELECT first_act_id FROM floorplan_ai_session") == [(None,)]
 
