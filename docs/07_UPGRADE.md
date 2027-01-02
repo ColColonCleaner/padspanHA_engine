@@ -163,15 +163,19 @@ A test checks the rule for each store: each record of the file is a row, or it i
 
 ## 7.7 Entities, rules and furniture
 
-- For each entity id, the upgrade creates one row of `entity`, or finds it.
+- For each entity id, the upgrade creates one row of `entity`, or finds it. An entity that one list includes and another one excludes is excluded, as in the pre-engine version. The upgrade's list names an entity whose domain does not fit the choice.
+- **A media player** keeps its room, its position there, its highest volume and its sources. The upgrade's list names the players whose area is not one of the house's rooms.
+- **What the relay wizard created** becomes a row of `relay` with its parts, so a person can still delete all of it.
 - **A light in a saved state of the house** gets the color only in the form that its color mode uses. The old file holds the same color in up to three forms. When a light has no color for its mode, the row keeps only its brightness.
 - **Each different target of a notification becomes one recipient** (`notification_recipient`). It is a notify entity where the old file names one. The name of an action stays a name. A rule with a target and an e-mail address gets two recipients.
 - **The notifications in Home Assistant itself** become one recipient with the action `notify.persistent_notification`. A running stay that showed them there gets this recipient in addition to its others.
-- **The first five targets of the notification rules receive the alarms and the other notifications about the house,** as in the pre-engine version. When the messages about alarms were off, no recipient gets the mark `receives_alarms`, and the configuration key 'alarm_substitute_phone_enabled' is 0. The target of the morning message gets its mark only when that message was on.
+- **When a rule had no target, the pre-engine version picked one by itself.** The bridge says which one that is, and it becomes the recipient with the mark `receives_by_default`. It also gets the alarms when no rule had a target and the home has another recipient, such as the one for the morning message. In a home with no recipient at all, the bridge still picks a phone for the alarms.
+- **A device has one notification rule.** Where two old rules are about one device, the first one stays, and the upgrade's list names the other one. The targets of both stay recipients.
+- **The first five recipients that a notification rule names receive the alarms and the other notifications about the house,** as in the pre-engine version. When the messages about alarms were off, no recipient gets the mark `receives_alarms`, and the configuration key 'alarm_substitute_phone_enabled' is 0. The target of the morning message gets its mark only when that message was on.
 - An entity that an old key names becomes a row of `entity_house_job`. It must still fit the rule for its job, such as a sensor for weather warnings that is not a leak sensor. The upgrade's list names one that does not fit.
 - **A device of Home Assistant can hold entities of PadSpan and of another integration.** Before Home Assistant 2026.8, two integrations that registered the same Bluetooth address shared one device. They still share that device after the upgrade. So the bridge finds its entities by their unique id, and it never treats such a device as its own.
 - The upgrade omits and lists an automation that can never run: one with an unknown trigger or action, or one that fits no device.
-- **An automation that names its device by a text** becomes one rule for each known device with that name. A name decides nothing after the upgrade, so a device that gets the name later gets no rule. Two rules with the same device, event and entity become one.
+- **An automation that names its device by a text** becomes one rule for each known device with that name. A name decides nothing after the upgrade, so a device that gets the name later gets no rule. Two automations with the same device, event and entity become one. One that is on counts before one that is off, and otherwise the later one counts. The upgrade's list names the other one.
 - A rule with several values becomes one rule for each value, in the same order.
 - The upgrade creates no row for a strip with no direction or no points, because no screen draws it.
 - **Each thing that has a place becomes an object,** a row of `house_object` that represents its entity, device or scanner. A piece of furniture that showed an entity becomes one object with both.

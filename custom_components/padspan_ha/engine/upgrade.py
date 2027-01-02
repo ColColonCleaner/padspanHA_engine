@@ -17,11 +17,13 @@ from typing import Callable
 from . import (
     upgrade_configuration,
     upgrade_devices,
+    upgrade_entities,
     upgrade_files,
     upgrade_floor_components,
     upgrade_floorplan_files,
     upgrade_floorplans,
     upgrade_house,
+    upgrade_rules,
     upgrade_scanners,
 )
 from .storage import database_file
@@ -46,6 +48,9 @@ PARTS: tuple[Callable[[Run], None], ...] = (
     upgrade_floor_components.create,
     upgrade_scanners.create,
     upgrade_devices.create,
+    upgrade_entities.create,
+    upgrade_rules.create,
+    upgrade_rules.add_automatic_recipient,
 )
 
 

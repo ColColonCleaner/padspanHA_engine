@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping
 
-from . import upgrade_identifiers
+from . import upgrade_identifiers, upgrade_rules
 from .upgrade_device_keys import ADDRESS, DeviceKey, identity_of, parse, shown
 from .upgrade_readers import as_dict, as_list, dict_of, time_ms
 from .upgrade_run import Run
@@ -44,6 +44,7 @@ class OldDevice:
     alone_in_beacon_report: bool = False
     person_id: int | None = None
     expected_room_id: int | None = None
+    has_rule: bool = False
     id: int = 0
 
     @property
@@ -58,6 +59,7 @@ class OldDevice:
             or self.alone_in_beacon_report
             or self.person_id
             or self.expected_room_id
+            or self.has_rule
             or any(key.kind == "irk" for key in self.keys)
         )
 
@@ -103,6 +105,7 @@ def create(run: Run) -> None:
     book = DeviceBook()
     _collect(run, book)
     _set_marks(run, book)
+    _collect_rules(run, book)
     upgrade_identifiers.add_filter_rules(run, book)
     for device in book.devices:
         device.id = run.add(
@@ -117,6 +120,7 @@ def create(run: Run) -> None:
             person_id=device.person_id,
             expected_room_id=device.expected_room_id,
         )
+    run.devices.update({key: device.id for key, device in book.by_key.items()})
     _add_scanner_beacons(run, book)
     upgrade_identifiers.create(run, book)
 
@@ -290,6 +294,22 @@ def _set_expected_rooms(run: Run, book: DeviceBook, rooms: Mapping[str, Any], pl
 
 def _key_of(device: OldDevice) -> str:
     return "irk" if device.keys[0].kind == "irk" else device.keys[0].value
+
+
+def _collect_rules(run: Run, book: DeviceBook) -> None:
+    """The devices that a notification rule or a presence automation names. A rule can have an address that a phone no longer
+    uses, and then the id in the old device store names the phone."""
+    for key, rule in run.stores.data("follow_alerts").items():
+        if upgrade_rules.is_kept(rule):
+            address, registered = parse(key), book.find(rule.get("padspan_id"))
+            if address is not None and registered is not None:
+                book.by_key.setdefault(address, registered)
+            for device, _ in _named(run, book, "padspan_ha.follow_alerts", "notification_rule", [key]):
+                device.has_rule = True
+    for rule in as_list(run.stores.data("settings"), "padspan_automations"):
+        found = book.get(rule.get("device_key")) if upgrade_rules.can_run(rule) else None
+        if found is not None:
+            found.has_rule = True
 
 
 # -- the beacon that a scanner sends ---------------------------------------------------------------------------------------

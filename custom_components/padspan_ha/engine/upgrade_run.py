@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from .storage.configuration_changes import Author
+from .upgrade_device_keys import DeviceKey, parse
 from .upgrade_files import StoreFiles
 from .upgrade_notes import Notes
 
@@ -23,14 +24,17 @@ UPGRADE = Author("upgrade")
 class Facts:
     """What the bridge says about Home Assistant before the upgrade starts: each floor with its `floor_id`, `name` and
     `level`, each area with its `area_id`, `name` and `floor_id`, the device class of each entity that has one, and the
-    device of each scanner that has one, with its `source`, `device_id` and `area_id`. `persons` has the name
-    of each person by the id of the person's entity."""
+    device of each scanner that has one, with its `source`, `device_id` and `area_id`. `persons` has each
+    person's name by the id of the person's entity. `notify_entities` has the id of each notify entity. The target
+    that the pre-engine version picks for a notification with no target is `automatic_notify_target`."""
 
     floors: tuple[Mapping[str, Any], ...] = ()
     areas: tuple[Mapping[str, Any], ...] = ()
     entity_classes: Mapping[str, str] = field(default_factory=dict)
     scanners: tuple[Mapping[str, Any], ...] = ()
     persons: Mapping[str, str] = field(default_factory=dict)
+    notify_entities: frozenset[str] = frozenset()
+    automatic_notify_target: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,8 +136,20 @@ class Run:
     entities: dict[str, int] = field(default_factory=dict)
     # The `id` of each scanner by its old key.
     scanners: dict[str, int] = field(default_factory=dict)
-    # The `id` of each person by the person's entity.
+    # The `id` of each device by each of its old keys, of each person by the person's entity, and of each recipient by its
+    # target in lower case.
+    devices: dict[DeviceKey, int] = field(default_factory=dict)
     persons: dict[str, int] = field(default_factory=dict)
+    recipients: dict[str, int] = field(default_factory=dict)
+
+    def device(self, old_key: object) -> int | None:
+        """The `id` of a device by any of its old keys. None: no device has the key."""
+        key = parse(old_key)
+        return self.devices.get(key) if key is not None else None
+
+    def name_of(self, device_id: int | None) -> str | None:
+        found = self.db.execute("SELECT name FROM device WHERE id = ?", (device_id,)).fetchone()
+        return found[0] if found else None
 
     def person(self, entity_id: str) -> int | None:
         """The `id` of a person's row, which the first call for the person creates. None: the text names no person."""

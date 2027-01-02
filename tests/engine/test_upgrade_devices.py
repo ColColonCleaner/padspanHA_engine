@@ -30,7 +30,8 @@ class Home:
     def __init__(self, folder: Path) -> None:
         self.folder = folder
         self.data = folder / "padspan_ha"
-        self.persons: dict[str, str] = {}
+        # More facts from the bridge, by their names in `Facts`.
+        self.facts: dict[str, Any] = {}
 
     def upgrade(self, settings: dict[str, Any] | None = None, **stores: dict[str, Any]) -> list[tuple]:
         """Runs the upgrade. Gives the notes: the type, the key, the name and the old value."""
@@ -38,7 +39,7 @@ class Home:
         for name, data in stores.items():
             store(self.folder, name, data)
         areas = tuple({"area_id": name.lower(), "name": name, "floor_id": "ground"} for name in ("Hall", "Kitchen"))
-        facts = Facts(({"floor_id": "ground", "name": "Ground", "level": 0},), areas, persons=self.persons)
+        facts = Facts(({"floor_id": "ground", "name": "Ground", "level": 0},), areas, **self.facts)
         notes = upgrade.run_upgrade(self.folder, self.data, NOW, facts=facts)
         return [
             (note.note_type, note.key, note.name, note.old_value)
@@ -294,7 +295,7 @@ def test_a_device_goes_to_the_first_person_who_has_it_in_a_list(home) -> None:
 
 
 def test_a_device_with_the_name_of_a_person_goes_to_a_person_with_no_list(home) -> None:
-    home.persons = {"person.a": "Ann", "person.b": "Ben"}
+    home.facts = {"persons": {"person.a": "Ann", "person.b": "Ben"}}
     home.upgrade(
         {"atlas_3d_carries": {"person.b": [THREE, FOUR]}},
         devices=registry(ann=[ONE], Ben=[TWO], Phone=[THREE], Ann=[FOUR], ANN=[IBEACON], aNN=[f"irk:{PHONE_KEY}"]),
